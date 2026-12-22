@@ -46,10 +46,12 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -109,6 +111,7 @@ class MessageRepositoryImpl internal constructor(
     internal val followers: dagger.Lazy<PeerFrameFollower> = dagger.Lazy { PeerFrameFollower.None },
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val devices: PeerDevices = PeerDevices.None,
+    internal val inFlight: SendsInFlight = SendsInFlight(),
 ) : MessageRepository,
     AttachmentDispatch,
     ScheduledMessageRepository {
@@ -135,10 +138,11 @@ class MessageRepositoryImpl internal constructor(
         followers: dagger.Lazy<PeerFrameFollower> = dagger.Lazy { PeerFrameFollower.None },
         sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
         devices: PeerDevices = PeerDevices.None,
+        inFlight: SendsInFlight = SendsInFlight(),
     ) : this(
         messageDao, conversationDao, groupMemberDao, groupInviteDao, groupRosterOutboxDao, contactDao, naviaManager,
         webSocketRepository, groupRepository, transaction, mediatorAuthAdvertiser, outgoingAttachments, whistleWire, chatDeleteOutboxDao, { System.currentTimeMillis() }, pay, receiveDids, receipts,
-        followers, sync, devices,
+        followers, sync, devices, inFlight,
     )
 
     companion object {
@@ -149,6 +153,9 @@ class MessageRepositoryImpl internal constructor(
 
         // Messages read from the database at a time by a text search
         private const val SEARCH_PAGE_SIZE = 500
+
+        // The longest single wait before the wall clock is read again by [expiryTicks]
+        private const val EXPIRY_WAKE_SLICE_MS = 30_000L
 
         internal const val FIELD_ID = "id"
         internal const val FIELD_TYPE = "type"
@@ -212,7 +219,6 @@ class MessageRepositoryImpl internal constructor(
      * A count rather than a set: an attempt that registers and then finds the row already claimed
      * backs out, and its exit leaves the registration of the attempt that is still sending intact.
      */
-    private val inFlight = ConcurrentHashMap<String, Int>()
 
     /**
      * One send queue per conversation, so a conversation's messages leave in the order they were
@@ -264,7 +270,7 @@ class MessageRepositoryImpl internal constructor(
 
     /** Whether this phone is what keeps [messageId] from leaving: no connection, or an app the mediator refuses. */
     internal fun isHeldHere(messageId: String): Boolean = heldOffline.containsKey(messageId) ||
-        (inFlight.containsKey(messageId) && !webSocketRepository.isConnected.value) ||
+        (inFlight.holds(messageId) && !webSocketRepository.isConnected.value) ||
         webSocketRepository.updateRequired.value != null
 
     /** Whether [message]'s conversation holds a message written before it that [holdOrFail] left `SENDING`. */
@@ -289,10 +295,26 @@ class MessageRepositoryImpl internal constructor(
         val reactions: Map<String, ConversationReaction>,
     )
 
+    /**
+     * Emits at once, and again each time a message runs out of time, so that a preview of a message that
+     * the chat hides (its row stays until the sweep takes it) is read anew when its time comes.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun expiryTicks(): Flow<Unit> = messageDao.observeNextClock().distinctUntilChanged().flatMapLatest {
+        flow {
+            emit(Unit)
+            while (true) {
+                val next = messageDao.getNextClockAfter(clock()) ?: break
+                while (clock() < next) delay(minOf(next - clock(), EXPIRY_WAKE_SLICE_MS))
+                emit(Unit)
+            }
+        }
+    }
+
     /** Each row as a domain model with its latest message. */
     private fun withLastMessages(rows: Flow<List<ConversationEntity>>): Flow<List<Conversation>> {
         // The per-conversation reads run when the rows change, not when only a call or a nickname does
-        val events = rows.map { conversationEntities ->
+        val events = combine(rows, expiryTicks()) { conversationEntities, _ -> conversationEntities }.map { conversationEntities ->
             val lastMessages = mutableMapOf<String, Message>()
             val lastReactions = mutableMapOf<String, ConversationReaction>()
             conversationEntities.forEach { entity ->
@@ -528,7 +550,7 @@ class MessageRepositoryImpl internal constructor(
         for (entity in stranded) {
             // Checked as each row comes up rather than once for all: a transfer's descriptor
             // dispatch takes a row that was SENDING already, so it can start while this runs
-            if (inFlight.containsKey(entity.id)) continue
+            if (inFlight.holds(entity.id)) continue
             // Queued for the accept, or for the whistle's link, with no retry to wait for: it stays
             // SENDING (Tor may take as long as it likes, and the chat says why)
             if (isLiveWhistle(entity.conversationId)) continue
@@ -546,7 +568,7 @@ class MessageRepositoryImpl internal constructor(
         }
         for (messageId in messageDao.getMessagesWithStaleSendingRecipients(olderThan)) {
             // A row claimed since the query is newer than the bound, so the statement leaves it
-            if (inFlight.containsKey(messageId)) continue
+            if (inFlight.holds(messageId)) continue
             messageDao.failStaleSendingRecipients(messageId, before = olderThan, now = clock())
         }
         if (settled > 0) {
@@ -564,11 +586,11 @@ class MessageRepositoryImpl internal constructor(
      * registration is in place before the row can ever look stale to [failStaleSendingMessages].
      */
     internal suspend fun <T> tracked(messageId: String, block: suspend (holders: Int) -> T): T {
-        val holders = inFlight.merge(messageId, 1) { held, added -> held + added } ?: 1
+        val holders = inFlight.enter(messageId)
         return try {
             block(holders)
         } finally {
-            inFlight.computeIfPresent(messageId) { _, held -> (held - 1).takeIf { it > 0 } }
+            inFlight.leave(messageId)
         }
     }
 
@@ -625,7 +647,7 @@ class MessageRepositoryImpl internal constructor(
         val held = ArrayList<Message>()
         for (id in heldOffline.keys.toList()) {
             // Another attempt is sending it right now
-            if (inFlight.containsKey(id)) continue
+            if (inFlight.holds(id)) continue
             val row = messageDao.getMessageById(id)
             if (row == null || row.status != MessageStatus.SENDING.name) {
                 // Cancelled, deleted or settled by a receipt since: nothing to replay

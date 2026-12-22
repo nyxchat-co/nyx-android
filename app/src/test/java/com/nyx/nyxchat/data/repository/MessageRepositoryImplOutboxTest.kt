@@ -742,6 +742,17 @@ class MessageRepositoryImplOutboxTest {
     }
 
     @Test
+    fun `should start the clock of a message at the send when it is left waiting for a session`() = runTest {
+        givenStoredFailedMessage()
+        whenever(messageDao.getMessageById(MESSAGE_ID)).thenReturn(failedEntity(), failedEntity().copy(status = MessageStatus.SENDING.name))
+        whenever(naviaManager.packRouted(any(), any(), any())).thenAnswer { throw com.nyx.nyxchat.data.ratchet.RatchetNoSessionException() }
+
+        repository.resendMessage(MESSAGE_ID)
+
+        verify(messageDao).startClockWhileWaiting(MESSAGE_ID)
+    }
+
+    @Test
     fun `should leave a message waiting for an Olm session to the session, not the stale sweep`() = runTest {
         val recent = failedEntity(timestamp = System.currentTimeMillis() - 60_000L).copy(status = MessageStatus.SENDING.name)
         whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(recent))
