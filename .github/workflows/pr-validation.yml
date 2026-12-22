@@ -72,7 +72,6 @@ jobs:
       # release-only assertion, which pins the anchors a release build ships, and the foss debug
       # tests that differ from play: its own, its manifest and the architecture ratchets.
       - name: Run all checks (lint + test + others)
-        env:
         # The desktop tests of :app start decode children in bubblewrap, so the Desktop workflow runs them
         run: ./gradlew check -x testPlayReleaseUnitTest -x testFossReleaseUnitTest -x testFossDebugUnitTest -x :app:desktopTest --no-daemon --parallel
 
