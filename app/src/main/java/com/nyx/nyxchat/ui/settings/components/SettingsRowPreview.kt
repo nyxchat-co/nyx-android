@@ -59,47 +59,10 @@ private fun ProfileCardPreview() {
                 displayName = "Mark Anderson",
                 avatarUrl = null,
                 avatar = null,
-                isEditing = false,
-                draft = "Mark Anderson",
-                isSaving = false,
                 avatarContentDescription = "Your profile picture",
                 displayNameLabel = "Display name",
-                placeholder = "Display name",
                 editActionLabel = "Edit display name",
-                saveActionLabel = "Save",
-                cancelActionLabel = "Cancel",
                 onEditClick = {},
-                onDraftChange = {},
-                onSave = {},
-                onCancel = {},
-            )
-        }
-    }
-}
-
-@Preview(name = "Profile — editing with error", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun ProfileCardEditingPreview() {
-    MyApplicationTheme {
-        SettingsSection(title = "Profile") {
-            ProfileCard(
-                displayName = "Mark Anderson",
-                avatarUrl = null,
-                avatar = null,
-                isEditing = true,
-                draft = "",
-                isSaving = false,
-                avatarContentDescription = "Your profile picture",
-                displayNameLabel = "Display name",
-                placeholder = "Display name",
-                editActionLabel = "Edit display name",
-                saveActionLabel = "Save",
-                cancelActionLabel = "Cancel",
-                onEditClick = {},
-                onDraftChange = {},
-                onSave = {},
-                onCancel = {},
-                errorMessage = "Enter a display name.",
             )
         }
     }

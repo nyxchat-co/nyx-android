@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.PlatformCapabilities
@@ -33,9 +30,6 @@ import com.nyx.nyxchat.ui.presence.labelRes as presenceLabelRes
 internal fun ProfileSection(
     state: SettingsUiState,
     onEditDisplayName: () -> Unit,
-    onDraftChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onCancel: () -> Unit,
     onChangePicture: () -> Unit,
     onRemovePicture: () -> Unit,
     modifier: Modifier = Modifier,
@@ -48,23 +42,10 @@ internal fun ProfileSection(
             displayName = state.displayName,
             avatarUrl = state.avatarUrl,
             avatar = state.ownPicture,
-            isEditing = state.isEditingDisplayName,
-            draft = state.displayNameDraft,
-            isSaving = state.isSavingDisplayName,
             avatarContentDescription = stringResource(R.string.settings_profile_avatar_description),
             displayNameLabel = stringResource(R.string.settings_profile_display_name_label),
-            placeholder = stringResource(R.string.settings_profile_display_name_placeholder),
             editActionLabel = stringResource(R.string.settings_profile_edit),
-            saveActionLabel = stringResource(R.string.settings_profile_save),
-            cancelActionLabel = stringResource(R.string.settings_profile_cancel),
             onEditClick = onEditDisplayName,
-            onDraftChange = onDraftChange,
-            onSave = onSave,
-            onCancel = onCancel,
-            errorMessage = state.displayNameError?.let { stringResource(it.messageRes()) },
-            // Polite live region: a rename result is worth announcing, but not worth
-            // interrupting whatever the screen reader is mid-sentence on.
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         SettingsSectionDivider()
         SettingsRow(
