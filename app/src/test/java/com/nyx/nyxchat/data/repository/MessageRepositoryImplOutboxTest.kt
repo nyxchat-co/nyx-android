@@ -753,6 +753,53 @@ class MessageRepositoryImplOutboxTest {
     }
 
     @Test
+    fun `should tell the linked devices of a send only while the message has time left`() = runTest {
+        for ((expiresAt, told) in listOf<Pair<Long?, Boolean>>(null to true, Long.MAX_VALUE to true, 1L to false)) {
+            val sync: com.nyx.nyxchat.domain.sync.SentSync = mock()
+            val withSync = MessageRepositoryImpl(
+                messageDao = messageDao,
+                conversationDao = conversationDao,
+                groupMemberDao = groupMemberDao,
+                groupInviteDao = groupInviteDao,
+                groupRosterOutboxDao = mock(),
+                contactDao = contactDao,
+                naviaManager = naviaManager,
+                webSocketRepository = webSocketRepository,
+                groupRepository = groupRepository,
+                transaction = transaction,
+                mediatorAuthAdvertiser = mock(),
+                chatDeleteOutboxDao = mock(),
+                outgoingAttachments = NoOutgoingAttachments,
+                whistleWire = wire,
+                sync = dagger.Lazy { sync },
+            )
+            whenever(messageDao.getMessageById(MESSAGE_ID)).thenReturn(failedEntity(expiresAt = expiresAt))
+            whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
+            whenever(naviaManager.packRouted(any(), any(), any())).thenReturn(routed("packed"))
+
+            withSync.resendMessage(MESSAGE_ID)
+
+            if (told) verify(sync).sent(any(), any(), any()) else verify(sync, never()).sent(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `should not send a message the sweep deleted while it was being packed`() = runTest {
+        var deleted = false
+        whenever(messageDao.getMessageById(MESSAGE_ID)).thenAnswer { if (deleted) null else failedEntity(expiresAt = 1L) }
+        whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
+        whenever(naviaManager.packRouted(any(), any(), any())).thenAnswer {
+            deleted = true
+            routed("packed")
+        }
+
+        repository.resendMessage(MESSAGE_ID)
+
+        verify(webSocketRepository, never()).sendRouted(any())
+        verify(naviaManager, never()).insert(any(), any(), any())
+    }
+
+    @Test
     fun `should leave a message waiting for an Olm session to the session, not the stale sweep`() = runTest {
         val recent = failedEntity(timestamp = System.currentTimeMillis() - 60_000L).copy(status = MessageStatus.SENDING.name)
         whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(recent))
@@ -1166,6 +1213,7 @@ class MessageRepositoryImplOutboxTest {
         id: String = MESSAGE_ID,
         timestamp: Long = SENT_AT,
         conversationId: String = DIRECT_ID,
+        expiresAt: Long? = null,
     ) = MessageEntity(
         id = id,
         wireId = id,
@@ -1175,6 +1223,7 @@ class MessageRepositoryImplOutboxTest {
         timestamp = timestamp,
         status = MessageStatus.FAILED.name,
         type = MessageType.TEXT.name,
+        expiresAt = expiresAt,
     )
 
     private fun directConversationEntity(): ConversationEntity = ConversationMapper.toEntity(
