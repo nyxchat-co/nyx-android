@@ -434,6 +434,70 @@ class MessageLifetimeRepositoryImplTest {
         assertEquals("old", database.messageDao().getLatestMessageForConversation(DIRECT)!!.id)
     }
 
+    // a message left waiting for the other side
+
+    @Test
+    fun `should start the clock at the send when a message is left waiting`() = runTest {
+        store("m1", received = false, status = MessageStatus.SENDING, ttlSecs = 3_600)
+        store("m2", received = false, status = MessageStatus.SENDING)
+        store("m3", received = false, status = MessageStatus.SENDING, ttlSecs = 3_600, expiresAt = NOW + 5)
+        val before = System.currentTimeMillis()
+
+        database.messageDao().startClockWhileWaiting("m1")
+        database.messageDao().startClockWhileWaiting("m2")
+        database.messageDao().startClockWhileWaiting("m3")
+
+        assertTrue(row("m1")!!.expiresAt!! in (before - 1_000 + HOUR)..(System.currentTimeMillis() + 1_000 + HOUR))
+        assertEquals(MessageStatus.SENDING.name, row("m1")!!.status)
+        assertNull("no lifetime, no clock", row("m2")!!.expiresAt)
+        assertEquals("a clock that runs keeps its time", NOW + 5, row("m3")!!.expiresAt)
+    }
+
+    @Test
+    fun `should hide a waiting message past its time and leave it unswept`() = runTest {
+        store("old", received = false, timestamp = NOW - 10)
+        store("wait", received = false, status = MessageStatus.SENDING, ttlSecs = 60, expiresAt = 1, timestamp = NOW)
+
+        val result = repo.expireDue()
+
+        assertEquals("old", database.messageDao().getLatestMessageForConversation(DIRECT)!!.id)
+        assertEquals(0, result.expired)
+        assertEquals(setOf("old", "wait"), ids())
+        assertEquals("the sweep does not wake for it before its give-up time", NOW + 30 * DAY, repo.observeNextExpiry().first())
+    }
+
+    @Test
+    fun `should delete a hidden message on the next pass once it has gone out`() = runTest {
+        store("wait", received = false, status = MessageStatus.SENDING, ttlSecs = 60, expiresAt = 1, timestamp = NOW)
+        repo.expireDue()
+
+        database.messageDao().transitionStatus("wait", listOf(MessageStatus.SENDING.name), MessageStatus.SENT.name)
+
+        assertNull("it does not reappear in between", database.messageDao().getLatestMessageForConversation(DIRECT))
+        assertEquals(1, repo.expireDue().expired)
+        assertTrue(ids().isEmpty())
+    }
+
+    @Test
+    fun `should delete a hidden message that never goes out 30 days after its send`() = runTest {
+        store("wait", received = false, status = MessageStatus.SENDING, ttlSecs = 60, expiresAt = 1, timestamp = NOW)
+        now = NOW + 30 * DAY - 1
+        assertEquals(0, repo.expireDue().expired)
+
+        now = NOW + 30 * DAY
+
+        assertEquals(1, repo.expireDue().expired)
+        assertTrue(ids().isEmpty())
+    }
+
+    @Test
+    fun `should sweep a row that is not waiting at its own time`() = runTest {
+        store("sent", received = false, status = MessageStatus.SENT, ttlSecs = 60, expiresAt = NOW - 1)
+        store("failed", received = false, status = MessageStatus.FAILED, ttlSecs = 60, expiresAt = NOW - 1)
+
+        assertEquals(2, repo.expireDue().expired)
+    }
+
     // view once
 
     @Test

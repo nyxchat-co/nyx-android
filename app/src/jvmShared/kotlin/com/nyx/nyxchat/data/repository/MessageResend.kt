@@ -245,9 +245,14 @@ internal suspend fun MessageRepositoryImpl.asShown(message: Message): Message {
     return if (awaitsSession(entity) || awaitsFirstMember(entity)) message.copy(status = MessageStatus.SENT) else message
 }
 
-/** [message], left `SENDING` for the other side, with its row written again so that an open chat reads it anew ([asShown]). */
+/**
+ * [message], left `SENDING` for the other side, with its row written again so that an open chat reads it anew ([asShown]).
+ * A lifetime starts at this send, not when the message finally goes out: past its time the row is hidden and kept
+ * until it has gone out, then the sweep deletes it.
+ */
 internal suspend fun MessageRepositoryImpl.leaveWaiting(message: Message): Message {
     messageDao.transitionStatus(message.id, SETTLE_FROM, MessageStatus.SENDING.name)
+    messageDao.startClockWhileWaiting(message.id)
     return getMessage(message.id) ?: message
 }
 
