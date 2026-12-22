@@ -154,20 +154,36 @@ class PaywallViewModelTest {
     }
 
     @Test
-    fun `the setup step leaves with the flag unset when no plans come within eight seconds`() = runTest {
+    fun `the setup step stays while Play is out of reach and draws the plans once Play answers`() = runTest {
         val store = object : RecordingStore(listOf(yearly)) {
+            var asked = 0
             override suspend fun choices(): List<PlanChoice> {
-                delay(Long.MAX_VALUE)
-                return emptyList()
+                if (asked++ == 0) delay(Long.MAX_VALUE)
+                return super.choices()
             }
         }
         val setup = watching(Setup(store))
-        assertEquals(0, setup.left)
 
         advanceTimeBy(PaywallViewModel.LOAD_MS + 1)
-
-        assertEquals(1, setup.left)
+        assertEquals(PaywallNotice.PLAY_UNAVAILABLE, setup.vm.state.value.notice)
         assertFalse(setup.ui.offerSeen)
+
+        advanceTimeBy(PaywallViewModel.CHOICES_RETRY_MS + 1)
+        assertEquals(listOf(yearly), setup.vm.state.value.choices)
+        assertNull(setup.vm.state.value.notice)
+        assertTrue(setup.ui.offerSeen)
+        assertEquals(0, setup.left)
+    }
+
+    @Test
+    fun `Continue free with Play out of reach leaves the offer for Home`() = runTest {
+        val setup = watching(Setup(RecordingStore(emptyList())))
+
+        setup.vm.continueFree()
+
+        assertEquals(PaywallNotice.PLAY_UNAVAILABLE, setup.vm.state.value.notice)
+        assertFalse(setup.ui.offerSeen)
+        assertEquals(0, setup.left)
     }
 
     @Test
