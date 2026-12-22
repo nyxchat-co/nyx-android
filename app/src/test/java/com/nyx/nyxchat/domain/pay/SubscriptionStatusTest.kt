@@ -31,6 +31,7 @@ class SubscriptionStatusTest {
         val wantsOffer: Boolean = false,
         val month: FreeMonthState = FreeMonthState.NONE,
         val startsTrial: Boolean = false,
+        val trialStarting: Boolean = month == FreeMonthState.STARTING,
     )
 
     @Test
@@ -55,7 +56,7 @@ class SubscriptionStatusTest {
             Case("tokens left and Play out of reach", had = true, last = Plan.SOLO, holdings = null, tokens = 5, tier = Tier.ACTIVE, plan = Plan.SOLO),
             Case("a free month that can start, with no store", holdings = null, month = FreeMonthState.AVAILABLE, tier = Tier.FREE, plan = null, wantsOffer = true, startsTrial = true),
             Case("a free month that was asked for", holdings = null, month = FreeMonthState.STARTING, tier = Tier.FREE, plan = null),
-            Case("a free month started, its tokens not in yet", holdings = null, month = FreeMonthState.USED, tier = Tier.FREE, plan = Plan.TRIAL),
+            Case("a free month started, its tokens not in yet, is starting and never free", holdings = null, month = FreeMonthState.USED, tier = Tier.FREE, plan = Plan.TRIAL, trialStarting = true),
             Case("a free month running", holdings = null, month = FreeMonthState.USED, tokens = 20, tier = Tier.ACTIVE, plan = Plan.TRIAL),
             Case("a free month the issuer ended", holdings = null, month = FreeMonthState.USED, batch = true, lapsed = true, tier = Tier.ENDED, plan = Plan.TRIAL),
             Case("a real code replaces the free month", holdings = null, month = FreeMonthState.USED, code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.CODE),
@@ -69,7 +70,7 @@ class SubscriptionStatusTest {
             assertEquals(case.name, case.endedWithinMonth, status.endedWithinMonth)
             assertEquals(case.name, case.wantsOffer, status.wantsOffer)
             assertEquals(case.name, case.startsTrial, status.canStartTrial)
-            assertEquals(case.name, case.month == FreeMonthState.STARTING, status.trialStarting)
+            assertEquals(case.name, case.trialStarting, status.trialStarting)
         }
     }
 
@@ -116,7 +117,10 @@ class SubscriptionStatusTest {
             DateCase("Play out of reach says nothing of the end", holdings = null, label = null),
             DateCase("a code is valid until its last paid day", code = true, told = day(3, 1, 2027), label = DateLabel.VALID_UNTIL, date = day(2, 28, 2027)),
             DateCase("a code with no date is valid to the end of the month", code = true, label = DateLabel.VALID_UNTIL, date = day(12, 31), days = 21),
-            DateCase("a free month always says its days left", holdings = null, month = FreeMonthState.USED, told = day(3, 1, 2027), label = DateLabel.ENDS_ON, date = day(2, 28, 2027), days = 80),
+            DateCase("a free month always says its days left, its last day counted", holdings = null, month = FreeMonthState.USED, told = day(3, 1, 2027), label = DateLabel.ENDS_ON, date = day(2, 28, 2027), days = 81),
+            DateCase("a free month of thirty days says thirty on its first day", holdings = null, month = FreeMonthState.USED, told = day(1, 9, 2027), label = DateLabel.ENDS_ON, date = day(1, 8, 2027), days = 30),
+            DateCase("a free month ends on its own last day, not at the month's end", holdings = null, month = FreeMonthState.USED, told = day(12, 20), label = DateLabel.ENDS_ON, date = day(12, 19), days = 10),
+            DateCase("a free month past its last day has ended, tokens left or not", holdings = null, month = FreeMonthState.USED, told = day(12, 5), label = DateLabel.ENDED_ON, date = day(12, 4)),
             DateCase("a family member is told no date", familyCode = true, code = true, told = day(3, 1, 2027), label = null),
             DateCase("a linked device is told no date", linked = true, store = day(3, 1, 2027), label = null),
             DateCase("an ended plan says the day it ended", lapsed = true, tokens = 0, store = day(11, 20), label = DateLabel.ENDED_ON, date = day(11, 19)),

@@ -124,8 +124,9 @@ data class SubscriptionStatus(
  * who [hadSubscription] and has nothing now is ENDED too: Play expiring or refunding a purchase empties the
  * credentials without the issuer ever saying no. The tokens of the month outlive the purchase, spent or not
  * ([hasBatch]): until the month ends, the plan is the one last bought. A free month that was started is the plan
- * until a code replaces it, and what it was once it is over. [holdings] is null while Play cannot be
- * reached, which says nothing about the purchase, so it ends nothing. A linked device reads no store: its
+ * until a code replaces it, and what it was once it is over: it ends on the day the issuer said, whatever tokens of
+ * the month are left, and until its first tokens are in it is starting, never free. [holdings] is null while Play
+ * cannot be reached, which says nothing about the purchase, so it ends nothing. A linked device reads no store: its
  * tokens come from the main device, and until they do it is free, never ended.
  */
 fun subscriptionStatus(
@@ -147,8 +148,10 @@ fun subscriptionStatus(
     today: LocalDate = LocalDate.now(ZoneOffset.UTC),
 ): SubscriptionStatus {
     val held = if (isLinked) null else heldSubscription(holdings.orEmpty())
+    val onTrial = !isLinked && held == null && !hasFamilyCode && !hasCode && freeMonth == FreeMonthState.USED
+    val trialOver = onTrial && codePaidThrough != null && codePaidThrough <= today
     val tier = when {
-        lapsed -> Tier.ENDED
+        lapsed || trialOver -> Tier.ENDED
         hasBatch || held != null -> Tier.ACTIVE
         isLinked -> Tier.FREE
         hadSubscription && holdings != null -> Tier.ENDED
@@ -168,6 +171,8 @@ fun subscriptionStatus(
         else -> listOfNotNull(storePaidThrough, codePaidThrough).maxOrNull()
     }
     val lastDay = paidThrough?.minusDays(1)
+    // A started month whose first tokens are not in yet, after a restart cut the issue short or before the issuer answered
+    val trialPending = onTrial && tier == Tier.FREE
     val billing = billingPeriodOf(held, choices, lastBasePlan, lastDay, today)
     val renewing = held?.autoRenewing == true
     val (label, date) = when {
@@ -177,6 +182,7 @@ fun subscriptionStatus(
         tier == Tier.ENDED -> DateLabel.ENDED_ON to lastDay?.takeIf { it < today }
         tier == Tier.FREE -> null to null
         plan == Plan.CODE -> DateLabel.VALID_UNTIL to endingDay(lastDay, hasBatch, today)
+        plan == Plan.TRIAL && lastDay != null -> DateLabel.ENDS_ON to lastDay
         renewing -> DateLabel.RENEWS_ON to renewalDay(lastDay, billing, today)
         // A purchase Play no longer holds says nothing through its stored date: a refund ends it today
         else -> DateLabel.ENDS_ON to endingDay(lastDay.takeIf { held != null || plan == Plan.TRIAL }, hasBatch, today)
@@ -191,11 +197,12 @@ fun subscriptionStatus(
         isLinked = isLinked,
         canChangePlan = held?.autoRenewing == true && holdings.orEmpty().none { it.state == HeldState.PENDING && it.products.any { id -> id in PlayProducts.ALL } },
         hasBatch = hasBatch,
-        freeMonth = freeMonth,
+        freeMonth = if (trialPending) FreeMonthState.STARTING else freeMonth,
         billing = billing,
         dateLabel = label,
         date = date,
-        daysLeft = if (date != null && label != DateLabel.ENDED_ON) daysLeftTo(date, today, always = plan == Plan.TRIAL) else null,
+        // The free month counts its last day as a day left, so its first day says all of it
+        daysLeft = if (date != null && label != DateLabel.ENDED_ON) daysLeftTo(if (plan == Plan.TRIAL) date.plusDays(1) else date, today, always = plan == Plan.TRIAL) else null,
         boughtBefore = lastBought != null,
     )
 }
