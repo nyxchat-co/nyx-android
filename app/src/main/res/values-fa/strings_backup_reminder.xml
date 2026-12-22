@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">یادآوری پشتیبان‌گیری</string>
+    <string name="backup_reminder_description">وقتی آخرین پشتیبان شما قدیمی شد، اعلان می‌گیرید.</string>
+    <string name="backup_reminder_off">خاموش</string>
+    <string name="backup_reminder_weekly">هفتگی</string>
+    <string name="backup_reminder_monthly">ماهانه</string>
+    <string name="backup_reminder_title">وقت پشتیبان‌گیری است</string>
+    <string name="backup_reminder_never">هنوز پشتیبان نگرفته‌اید</string>
+    <string name="notification_channel_backup_reminder">یادآوری‌های پشتیبان‌گیری</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">آخرین پشتیبان %d روز پیش بود</item>
+        <item quantity="other">آخرین پشتیبان %d روز پیش بود</item>
+    </plurals>
+</resources>

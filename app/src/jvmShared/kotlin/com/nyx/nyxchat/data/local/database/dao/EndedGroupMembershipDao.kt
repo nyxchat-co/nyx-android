@@ -1,0 +1,90 @@
+package com.nyx.nyxchat.data.local.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Data Access Object for our ended group memberships (`docs/protocols/groups.md`, "Leaving and removal"): the group
+ * DIDs we no longer hold a member row for, why each membership ended, and whether the DID's keys
+ * have been deleted from Navia.
+ */
+@Dao
+interface EndedGroupMembershipDao {
+
+    /**
+     * Record that the membership of [row]'s group DID ended.
+     *
+     * IGNORE: a DID ends one membership, and the first record of it stays.
+     *
+     * @return the new row id, or -1 when the DID was already recorded
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(row: EndedGroupMembershipEntity): Long
+
+    /**
+     * The memberships that ended before [endedBefore] whose DID still has its keys in Navia,
+     * oldest first.
+     */
+    @Query(
+        "SELECT * FROM ended_group_memberships WHERE keys_deleted_at IS NULL AND ended_at < :endedBefore " +
+            "ORDER BY ended_at ASC",
+    )
+    suspend fun getWithKeysEndedBefore(endedBefore: Long): List<EndedGroupMembershipEntity>
+
+    /**
+     * Record that the keys of [ourGroupDid] are deleted. Touches a row whose keys are still
+     * recorded as present only, so the first time stays.
+     *
+     * @return the number of rows changed (0 or 1)
+     */
+    @Query(
+        "UPDATE ended_group_memberships SET keys_deleted_at = :deletedAt " +
+            "WHERE our_group_did = :ourGroupDid AND keys_deleted_at IS NULL",
+    )
+    suspend fun markKeysDeleted(ourGroupDid: String, deletedAt: Long): Int
+
+    /**
+     * Whether the keys of [ourGroupDid] have been deleted, so nothing can be packed from it.
+     */
+    @Query("SELECT COUNT(*) > 0 FROM ended_group_memberships WHERE our_group_did = :ourGroupDid AND keys_deleted_at IS NOT NULL")
+    suspend fun areKeysDeleted(ourGroupDid: String): Boolean
+
+    /**
+     * Delete the rows whose keys are gone and whose group conversation was deleted: nothing reads
+     * them any more, and a deleted group keeps none of its DIDs at rest.
+     *
+     * @return the number of rows deleted
+     */
+    @Query(
+        "DELETE FROM ended_group_memberships WHERE keys_deleted_at IS NOT NULL " +
+            "AND group_id NOT IN (SELECT id FROM conversations)",
+    )
+    suspend fun deleteSettledOfDeletedGroups(): Int
+
+    /**
+     * The groups whose most recent ended membership is one the group's creator ended by removing
+     * us. A group we joined again keeps its row; whether the group is still closed is the
+     * conversation's to say.
+     */
+    @Query(
+        "SELECT ended.group_id FROM ended_group_memberships AS ended WHERE ended.reason = 'REMOVED' " +
+            "AND NOT EXISTS (SELECT 1 FROM ended_group_memberships AS later " +
+            "WHERE later.group_id = ended.group_id AND later.ended_at > ended.ended_at)",
+    )
+    fun getGroupsWeWereRemovedFrom(): Flow<List<String>>
+
+    /**
+     * Whether [groupId] is one of [getGroupsWeWereRemovedFrom]: its most recent ended membership is
+     * one the group's creator ended by removing us.
+     */
+    @Query(
+        "SELECT COUNT(*) > 0 FROM ended_group_memberships AS ended WHERE ended.group_id = :groupId " +
+            "AND ended.reason = 'REMOVED' AND NOT EXISTS (SELECT 1 FROM ended_group_memberships AS later " +
+            "WHERE later.group_id = ended.group_id AND later.ended_at > ended.ended_at)",
+    )
+    suspend fun wereWeRemovedFrom(groupId: String): Boolean
+}

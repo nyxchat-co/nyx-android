@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="other">%d秒</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="other">%d分</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="other">%d時間</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="other">メンバー %d 人</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="other">%d 人を招待</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="other">未読メッセージ %d 件</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="other">%d 件選択中</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="other">%d 件の通話を削除しますか？</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="other">新着メッセージ %d 件</item>
+    </plurals>
+</resources>

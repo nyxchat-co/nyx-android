@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">提醒我备份</string>
+    <string name="backup_reminder_description">上次备份过久时发出通知。</string>
+    <string name="backup_reminder_off">关闭</string>
+    <string name="backup_reminder_weekly">每周</string>
+    <string name="backup_reminder_monthly">每月</string>
+    <string name="backup_reminder_title">该备份了</string>
+    <string name="backup_reminder_never">你还没有备份过</string>
+    <string name="notification_channel_backup_reminder">备份提醒</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="other">上次备份是 %d 天前</item>
+    </plurals>
+</resources>

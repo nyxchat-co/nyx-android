@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">Организации</string>
+    <string name="whistles_directory_subtitle">Выберите, кто получит ваше сообщение.</string>
+    <string name="whistles_directory_search_hint">Поиск организаций</string>
+    <string name="whistles_directory_empty">Сейчас ни одна организация не принимает сообщения</string>
+    <string name="whistles_directory_empty_subtitle">Загляните позже.</string>
+    <string name="whistles_directory_empty_about">Это анонимное сообщение редакции, НКО или другой организации. Оно идёт через Tor с одноразового аккаунта, который не связан с вашим аккаунтом Nyx, и прочитать его может только эта организация.</string>
+    <string name="whistles_directory_no_matches">Нет организаций по запросу «%1$s».</string>
+    <string name="whistles_directory_no_matches_filters">Нет организаций, подходящих под выбранные фильтры.</string>
+    <string name="whistles_directory_offline_hint">Показан последний сохранённый список. Каталог недоступен.</string>
+    <string name="whistles_directory_browse">Посмотреть организации</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">Выбрано</string>
+    <string name="whistles_filter_state_not_selected">Не выбрано</string>
+    <string name="whistles_filter_all_kinds">Все</string>
+    <string name="whistles_filters_title">Фильтры</string>
+    <string name="whistles_filters_button">Фильтры</string>
+    <string name="whistles_filters_button_count">Фильтры (%1$d)</string>
+    <string name="whistles_filters_topics">Темы</string>
+    <string name="whistles_filters_language">Язык</string>
+    <string name="whistles_filters_country">Страна</string>
+    <string name="whistles_filters_clear">Сбросить фильтры</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">Об организации</string>
+    <string name="whistles_org_verified">Проверена</string>
+    <string name="whistles_org_unverified">Не проверена</string>
+    <string name="whistles_org_verification_date">Проверена %1$s</string>
+    <string name="whistles_org_languages">Читает</string>
+    <string name="whistles_org_kind">Тип</string>
+    <string name="whistles_org_topics">Темы</string>
+    <string name="whistles_org_countries">Страны</string>
+    <string name="whistles_org_international">Международная</string>
+    <string name="whistles_org_response_time">Обычное время ответа</string>
+    <string name="whistles_org_policy_link">Прочитать их правила</string>
+    <string name="whistles_org_website">Открыть их сайт</string>
+    <string name="whistles_org_retention">Хранение данных</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">Хранится %1$d день</item>
+        <item quantity="few">Хранится %1$d дня</item>
+        <item quantity="many">Хранится %1$d дней</item>
+        <item quantity="other">Хранится %1$d дня</item>
+    </plurals>
+    <string name="whistles_org_inactive">Не принимает сообщения</string>
+    <string name="whistles_org_inactive_explanation">Сейчас эта организация не принимает новые сообщения.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">Написать организации</string>
+    <string name="whistles_start_title">Написать организации</string>
+    <string name="whistles_start_subtitle">Первое сообщение получит %1$s.</string>
+    <string name="whistles_start_first_message_label">Ваше сообщение</string>
+    <string name="whistles_start_first_message_hint">Напишите то, что хотите им сообщить.</string>
+    <string name="whistles_start_send">Отправить</string>
+    <string name="whistles_start_sending">Отправляем…</string>
+    <string name="whistles_start_error_empty">Напишите сообщение перед отправкой.</string>
+    <string name="whistles_start_error_too_long">Ваше сообщение длиннее %1$d символов.</string>
+    <string name="whistles_thread_error_too_long">Ваше сообщение длиннее %1$d символов.</string>
+
+    <string name="whistles_anonymity_notice_title">Прежде чем писать</string>
+    <string name="whistles_anonymity_notice">Для этого обращения создаётся новая анонимная личность, и ваше имя никогда не отправляется. Организация видит только то, что вы напишете.\n\nСообщения зашифрованы от вашего устройства до почтового ящика организации в Nyx.\n\nИнфраструктура Nyx, через которую идёт сообщение, видит, что ваше устройство обратилось именно к этой организации, но не видит содержания обращения.\n\nСсылки на сайт организации ведут за пределы Nyx. Открыв такую ссылку, вы покажете этому сайту свой IP-адрес, и скрыть его Nyx не может.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Выйти из Nyx, чтобы открыть ссылку?</string>
+    <string name="whistles_external_link_body">Ссылка откроется в браузере в обход Tor: сайт увидит ваш IP-адрес, и посещение не будет анонимным.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">Открыть ссылку</string>
+    <string name="whistles_external_link_cancel">Остаться</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">Ждём ответа организации</string>
+    <string name="whistles_status_closed">Закрыто</string>
+    <string name="whistles_pending_banner">Ждём, пока организация примет обращение. После этого вы сможете писать снова.</string>
+    <string name="whistles_closed_banner">Это обращение закрыто. Читать можно, отправлять — уже нет.</string>
+    <string name="whistles_waiting_for_tor_banner">Подключаемся через Tor. Сообщение сохранено и будет отправлено, как только соединение будет готово.</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">Организация сейчас занята. Обращение сохранено, повторная попытка — в %1$s.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">Закрыть обращение</string>
+    <string name="whistles_close_confirm_title">Закрыть это обращение?</string>
+    <string name="whistles_close_confirm_body">Организация узнает, что вы вышли. Переписка останется на вашем устройстве, но отправлять что-либо не сможет уже ни одна из сторон.</string>
+    <string name="whistles_close_confirm_confirm">Закрыть</string>
+    <string name="whistles_close_confirm_cancel">Отмена</string>
+    <string name="whistles_closed_toast">Обращение закрыто</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">Не удалось связаться с каталогом организаций.</string>
+    <string name="whistles_error_signature_invalid">Каталог не прошёл проверку, поэтому он не был использован.</string>
+    <string name="whistles_error_directory_expired">Список организаций устарел. Новые обращения приостановлены, пока он не обновится. Проверьте дату и время на устройстве и попробуйте снова.</string>
+    <string name="whistles_error_entry_changed">Данные этой организации изменились. Проверьте их и отправьте снова.</string>
+    <string name="whistles_error_org_inactive">Эта организация не принимает новые обращения.</string>
+    <string name="whistles_error_org_not_listed">Этой организации больше нет в каталоге.</string>
+    <string name="whistles_error_generic">Что-то пошло не так. Попробуйте снова.</string>
+    <string name="whistles_error_open_failed">Не удалось начать это обращение.</string>
+    <string name="whistles_error_network">Нет соединения. Проверьте сеть и попробуйте снова.</string>
+    <string name="whistles_error_close_failed">Не удалось закрыть это обращение.</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">Логотип %1$s</string>
+    <string name="content_desc_verified_badge">Проверенная организация</string>
+    <string name="content_desc_whistle_open_org">Открыть сведения об организации</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">СМИ</string>
+    <string name="whistles_kind_ngo">НКО</string>
+    <string name="whistles_kind_public_body">Госорган</string>
+    <string name="whistles_kind_company">Компания</string>
+    <string name="whistles_kind_union">Профсоюз</string>
+    <string name="whistles_kind_legal">Юридическая помощь</string>
+    <string name="whistles_topic_corruption">Коррупция</string>
+    <string name="whistles_topic_public_procurement">Госзакупки</string>
+    <string name="whistles_topic_finance">Финансы</string>
+    <string name="whistles_topic_environment">Экология</string>
+    <string name="whistles_topic_health">Здравоохранение</string>
+    <string name="whistles_topic_food_product_safety">Безопасность продуктов и товаров</string>
+    <string name="whistles_topic_consumer">Защита прав потребителей</string>
+    <string name="whistles_topic_privacy_tech">Приватность и технологии</string>
+    <string name="whistles_topic_labour">Труд</string>
+    <string name="whistles_topic_human_rights">Права человека</string>
+    <string name="whistles_topic_justice_police">Правосудие и полиция</string>
+    <string name="whistles_topic_security_defence">Безопасность и оборона</string>
+    <string name="whistles_topic_politics">Политика</string>
+    <string name="whistles_topic_education">Образование</string>
+    <string name="whistles_topic_transport">Транспорт</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">Написать вместо этого</string>
+    <string name="whistles_voice_warning_title">Ваш голос может вас выдать</string>
+    <string name="whistles_voice_warning_body">Даже без имени люди, которые вас знают, могут узнать ваш голос. В обращении безопаснее писать текстом.</string>
+    <string name="whistles_voice_record_anyway">Всё равно записать</string>
+
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Не удалось создать одноразовый код. Обновите, чтобы повторить попытку.</string>
+    <string name="word_code_limit">Сегодня создано слишком много одноразовых кодов. Повторите попытку позже.</string>
+    <string name="word_code_words_a11y">Одноразовый код: %1$s</string>
+    <string name="word_code_enter">Ввести код</string>
+    <string name="word_code_field_code">Восемь слов</string>
+    <string name="word_code_field_note">Заметка (необязательно)</string>
+    <string name="word_code_note_hint">То, что узнает только он или она.</string>
+    <string name="word_code_send">Отправить</string>
+    <string name="word_code_error_word">Слово %1$d не распознано.</string>
+    <string name="word_code_error_checksum">Эти слова не подходят друг к другу. Проверьте каждое.</string>
+    <string name="word_code_error_length">Код состоит из восьми слов.</string>
+    <string name="word_code_error_invalid">Этот код недействителен или уже использован.</string>
+    <string name="word_code_error_rate">Слишком много попыток. Повторите позже.</string>
+    <string name="word_code_sent">Запрос отправлен. Чат откроется, если его примут.</string>
+    <string name="invite_code_pending_name">Запрос по одноразовому коду</string>
+    <string name="accept_invitation_code_title">Запрос на подключение</string>
+    <string name="accept_invitation_code_description">Принимайте, только если знаете этого человека. Он увидит имя и фото вашего профиля.</string>
+    <string name="accept_invitation_code_from">По вашему одноразовому коду</string>
+</resources>

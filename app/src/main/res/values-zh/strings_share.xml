@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for "Share to Nyx": the picker that opens when another app shares into Nyx
+  (docs/protocols/attachments.md, "On the device"), and the refusal of a share with nothing usable in it.
+-->
+<resources>
+    <string name="share_target_title">分享到</string>
+    <string name="share_target_empty_title">没有可分享的对话</string>
+    <string name="share_target_empty_subtitle">只有活跃的对话才能接收分享。请先开始一个聊天，然后再次分享。</string>
+    <string name="share_error_cannot_share">无法分享此内容</string>
+</resources>

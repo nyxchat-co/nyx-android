@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Erinnerungen</string>
+    <string name="presence_notification_title">Nyx entsperren</string>
+    <string name="presence_notification_text">Öffnen Sie Nyx und entsperren Sie es.</string>
+    <string name="settings_security_presence">Anwesenheitsprüfung</string>
+    <string name="settings_security_presence_off">Nyx löschen, wenn Sie es nicht mehr entsperren</string>
+    <string name="settings_security_presence_on">Löscht Nyx, wenn es %1$s lang nicht entsperrt wurde</string>
+    <string name="presence_explainer">Wenn Sie Nyx über den gewählten Zeitraum nicht entsperren, löscht sich Nyx auf diesem Telefon selbst: jeden Chat, jeden Kontakt, jede Whistle und jeden Schlüssel. Danach sieht die App wie neu installiert aus. Es wird nichts an andere gesendet, und es gibt kein Zurück.</string>
+    <string name="presence_toggle">Nyx löschen, wenn ich weg bin</string>
+    <string name="presence_interval_24h">24 Stunden</string>
+    <string name="presence_interval_3d">3 Tage</string>
+    <string name="presence_interval_7d">7 Tage</string>
+    <string name="presence_interval_14d">14 Tage</string>
+    <string name="presence_interval_30d">30 Tage</string>
+    <string name="presence_unlock_hint">Jedes Entsperren mit Ihrer PIN oder Biometrie startet den Countdown neu. Bevor die Zeit abläuft, sendet Nyx eine Benachrichtigung, die nur „Nyx entsperren“ sagt.</string>
+    <string name="presence_deadline">Nyx entsperren bis %1$s</string>
+    <string name="presence_limits_title">Was es nicht kann</string>
+    <string name="presence_limit_running">Nyx muss laufen, um sich zu löschen. Ist das Telefon ausgeschaltet, wurde es neu gestartet und noch nicht entsperrt oder hat Android Nyx angehalten (Beenden erzwingen oder ein Energiesparmodus, der Hintergrund-Apps blockiert), löscht sich Nyx beim nächsten Start, bevor irgendetwas angezeigt wird.</string>
+    <string name="presence_limit_clock">Solange das Telefon ausgeschaltet ist, kann sich Nyx nur nach der Uhr des Telefons richten.</string>
+    <string name="presence_limit_pin">Es schützt nicht vor jemandem, der Ihre PIN kennt oder den Speicher des Telefons kopiert, bevor die Zeit abgelaufen ist.</string>
+    <string name="presence_limit_backups">Exportierte Sicherungen werden nicht gelöscht. Nachrichten, die Sie gesendet haben, bleiben auf den Telefonen anderer.</string>
+    <string name="presence_enable_title">Anwesenheitsprüfung einschalten?</string>
+    <string name="presence_enable_body">Wenn Sie Nyx %1$s lang nicht entsperren können (ein verlorenes Ladegerät, ein Krankenhausaufenthalt, eine Reise ohne Telefon), wird alles in Nyx auf diesem Telefon endgültig gelöscht. Erstellen Sie vorher eine Sicherung, wenn Sie später wiederherstellen möchten.</string>
+    <string name="presence_enable_confirm">Einschalten</string>
+    <string name="presence_warning_background">Android schränkt Nyx im Hintergrund ein, daher kann das Löschen warten, bis Nyx geöffnet wird.</string>
+    <string name="presence_warning_notifications">Benachrichtigungen sind aus, daher kann Nyx Sie nicht erinnern.</string>
+    <string name="presence_step_up_subtitle">Geben Sie Ihre PIN ein, um die Anwesenheitsprüfung zu ändern.</string>
+
+    <string name="presence_save_failed">Die Anwesenheitsprüfung konnte nicht geändert werden. Bitte versuchen Sie es erneut.</string>
+    <string name="presence_unlock_not_counted">Dieses Entsperren konnte nicht gespeichert werden, deshalb ist die Frist der Anwesenheitsprüfung nicht weitergerückt. Entsperren Sie Nyx bald erneut.</string>
+</resources>

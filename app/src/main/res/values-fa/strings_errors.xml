@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the global error banner (ui/error/ErrorMessageConverter.kt), which maps each AppError
+  onto one of these keys through the constants/ErrorMessages.kt catalog.
+
+  Kept in its own file rather than strings.xml so the banner copy can be translated and reviewed
+  as one unit. Android merges every file under values/ into a single resource table, so keys must
+  still be unique across the whole app.
+-->
+<resources>
+
+    <!-- Authentication -->
+    <string name="error_pin_incorrect_retry">PIN اشتباه است. دوباره تلاش کنید.</string>
+    <string name="error_biometric_failed">احراز هویت زیستی ناموفق بود.</string>
+
+    <!-- Biometric prompt -->
+    <string name="error_biometric_hardware_unavailable">سخت‌افزار زیست‌سنجی در دسترس نیست.</string>
+    <string name="error_biometric_none_enrolled">هیچ اطلاعات زیستی ثبت نشده است.</string>
+    <string name="error_biometric_cancelled">احراز هویت لغو شد.</string>
+    <string name="error_biometric_lockout">تلاش‌های بیش از حد. لطفاً بعداً دوباره امتحان کنید.</string>
+    <string name="error_biometric_lockout_permanent">احراز هویت زیستی غیرفعال شده است.</string>
+
+    <!-- Storage -->
+    <string name="error_database_save_failed">ذخیرهٔ داده‌ها ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- Crypto and messaging -->
+    <string name="error_crypto_identifier_failed">ساخت شناسه ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+    <string name="error_crypto_failed">عملیات امنیتی ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+    <string name="error_message_encrypt_failed">رمزگذاری پیام ناموفق بود.</string>
+    <string name="error_message_decrypt_failed">رمزگشایی پیام ناموفق بود.</string>
+    <string name="error_message_send_failed">ارسال پیام ناموفق بود.</string>
+    <string name="error_message_failed">عملیات پیام ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- Camera and QR scanning -->
+    <string name="error_camera_unavailable">دوربینی در این دستگاه در دسترس نیست. همچنان می‌توانید کدهای اتصال را دستی جای‌گذاری کنید.</string>
+    <string name="error_camera_permission_required">برای اسکن QR به اجازهٔ دسترسی به دوربین نیاز است.</string>
+    <string name="error_camera_init_failed">راه‌اندازی دوربین ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+    <string name="error_camera_detection_failed">تشخیص کد QR ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+    <string name="error_camera_generic">خطای دوربین. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- General -->
+    <string name="error_general_operation_failed">عملیات ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
+    <string name="tapjack_obscured_notice">برنامه‌ای دیگر روی Nyx نمایش داده می‌شود، برای همین لمس‌های شما نادیده گرفته می‌شود. برای ادامه آن را خاموش کنید.</string>
+
+</resources>

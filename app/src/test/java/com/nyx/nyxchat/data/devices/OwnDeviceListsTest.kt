@@ -1,0 +1,218 @@
+package com.nyx.nyxchat.data.devices
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.sync.RecordingStore
+import com.nyx.nyxchat.data.sync.RecordingWire
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.devices.DeviceFrames
+import com.nyx.nyxchat.domain.devices.DeviceKeyBundle
+import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.ListVersions
+import com.nyx.nyxchat.domain.devices.SignedList
+import com.nyx.nyxchat.domain.devices.SpareHandOver
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.nio.ByteBuffer
+import java.util.concurrent.Executor
+
+/** The main device's side of linking: what it does with the DID a linked device minted (protocol 7.7, `device-keys`). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class OwnDeviceListsTest {
+
+    private companion object {
+        const val ROOT = "did:peer:our-root"
+        const val PEER = "did:peer:peer-root"
+        const val DEVICE = "did:peer:linked-device-did"
+        const val OTHER_DEVICE = "did:peer:other-device-did"
+    }
+
+    private lateinit var database: TestAppDatabase
+    private lateinit var lists: OwnDeviceLists
+    private val wire = RecordingWire()
+    private var inUseHere = false
+    private var hasSpare = true
+    private val released = mutableListOf<String>()
+    private val peerDevices = mutableListOf<String>()
+    private val signedVersions = mutableListOf<Long>()
+    private val linkedRow = OwnDeviceEntity("d1", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
+
+    private val signer = object : ListSigner {
+        override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
+            signedVersions += version
+            val blob = ByteBuffer.allocate(9 + devices.size).put("NYXD".toByteArray()).put(1).putInt(version.toInt()).apply { devices.forEach { _ -> put(7) } }.array()
+            return SignedList(blob, "tag-$version")
+        }
+
+        override suspend fun tag(blob: ByteArray): String = "tag"
+    }
+
+    private val spare = SpareHandOver(ROOT, PEER, ByteArray(32) { 1 }, ByteArray(32) { 2 }, ByteArray(1184) { 3 }, 0)
+
+    @Before
+    fun setUp() = runTest {
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        val chat = Conversation(
+            "c1", null,
+            listOf(Participant(ROOT, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
+            null, 0, false, 0L, 0L, ConversationType.DIRECT, ConversationStatus.ACTIVE, null,
+        )
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        database.deviceDao().putOwnDevice(linkedRow)
+        val directory = DeviceDirectory(database.deviceDao())
+        val outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
+        lists = OwnDeviceLists(
+            database.deviceDao(),
+            OwnRoots(database.conversationDao(), database.groupMemberDao()),
+            signer,
+            database.messageControlOutboxDao(),
+            outbox,
+            object : OwnDeviceLists.SpareSource {
+                override suspend fun take(ourDid: String, peerDid: String) = spare.takeIf { peerDid == PEER && hasSpare }
+            },
+            { inUseHere },
+            { 5L },
+            devicesOf = { peer -> listOf(peer) + peerDevices },
+            release = { _, recipient -> released += recipient },
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun keys(did: String = DEVICE, root: String = ROOT) = DeviceKeys(root, did, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(did, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)))
+
+    private suspend fun owedToPeer() = database.messageControlOutboxDao().getAll().filter { it.kind == ControlOutboxKind.DEVICES.name }
+
+    @Test
+    fun `a reported DID is filed under the root and the list is signed with it`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+
+        val row = database.deviceDao().getDevice(DEVICE)!!
+        assertEquals(ROOT, row.rootDid)
+        assertEquals("d1", row.ownerDeviceId)
+        assertEquals(listOf(DEVICE), database.deviceDao().linkedDevicesOf(ROOT).map { it.deviceDid })
+        val stored = database.deviceDao().getList(ROOT)!!
+        assertTrue(stored.own)
+        assertEquals(signedVersions.single(), ListVersions.of(stored.blob))
+    }
+
+    @Test
+    fun `the new device gets its copy of the list and the spares of the peers`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+
+        val item = wire.sent.single().items.single() as SyncItem.Other
+        val handed = LinkItems.parseLists(item)!!
+        assertEquals(ROOT, handed.lists.single().root)
+        assertArrayEquals(database.deviceDao().getList(ROOT)!!.blob, handed.lists.single().blob)
+        assertEquals(PEER, handed.spares.single().peer)
+    }
+
+    @Test
+    fun `the peer of the root is owed the list and the bundle of the new device, quietly`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+
+        val owed = owedToPeer().single()
+        assertEquals(PEER, owed.recipientDid)
+        assertEquals("c1", owed.conversationId)
+        val frame = DeviceFrames.parseDevices(JSONObject(owed.payload!!))!!
+        assertArrayEquals(database.deviceDao().getList(ROOT)!!.blob, frame.list)
+        assertEquals(DEVICE, frame.bundles.single().owner)
+    }
+
+    @Test
+    fun `a peer with no spare to hand over gets the list at once, one with a spare waits for a frame`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        assertEquals(emptyList<String>(), released)
+
+        hasSpare = false
+        lists.takeKeys(linkedRow, keys("did:peer:d2"))
+
+        assertEquals(listOf(PEER), released)
+    }
+
+    @Test
+    fun `a removed device's list goes to the peer at once`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        assertEquals(emptyList<String>(), released)
+
+        lists.withdraw("d1")
+
+        assertEquals(listOf(PEER), released)
+    }
+
+    @Test
+    fun `the list and the bundle are owed to each device of the peer, not to its root alone`() = runTest {
+        peerDevices += "did:peer:peer-device"
+
+        lists.takeKeys(linkedRow, keys())
+
+        assertEquals(setOf(PEER, "did:peer:peer-device"), owedToPeer().map { it.recipientDid }.toSet())
+    }
+
+    @Test
+    fun `the same DID reported again owes its bundle again and signs no new version`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        lists.takeKeys(linkedRow, keys())
+
+        assertEquals(1, signedVersions.size)
+        assertEquals(1, database.deviceDao().linkedDevicesOf(ROOT).size)
+        assertNotNull(owedToPeer().single())
+    }
+
+    @Test
+    fun `a bundle for a peer that is not in the chat is not owed to anyone`() = runTest {
+        val stray = DeviceKeys(ROOT, DEVICE, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(DEVICE, "did:peer:stranger", ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)))
+
+        lists.takeKeys(linkedRow, stray)
+
+        assertTrue(owedToPeer().isEmpty())
+    }
+
+    @Test
+    fun `keys for a DID in use here, for a root with no chat, for a DID of another device and past four devices change nothing`() = runTest {
+        inUseHere = true
+        lists.takeKeys(linkedRow, keys())
+        inUseHere = false
+        lists.takeKeys(linkedRow, keys(root = "did:peer:no-such-root"))
+        database.deviceDao().putDevice(DeviceEntity(OTHER_DEVICE, ROOT, ByteArray(32), ownerDeviceId = "d2"))
+        lists.takeKeys(linkedRow, keys(did = OTHER_DEVICE))
+        repeat(3) { database.deviceDao().putDevice(DeviceEntity("did:peer:filler-$it", ROOT, ByteArray(32), ownerDeviceId = "d2")) }
+        lists.takeKeys(linkedRow, keys())
+
+        assertTrue(signedVersions.isEmpty())
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(owedToPeer().isEmpty())
+    }
+}

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">これはNyxのコードではありません。</string>
+    <string name="qr_scan_error_validation_failed">コードを確認できませんでした。もう一度お試しください。</string>
+    <string name="qr_scan_error_parse_failed">コードを読み取れませんでした。もう一度スキャンしてください。</string>
+    <string name="qr_scan_error_setup_failed">接続を設定できませんでした。もう一度お試しください。</string>
+    <string name="qr_scan_error_chat_create_failed">チャットを作成できませんでした。もう一度お試しください。</string>
+    <string name="qr_scan_error_invite_send_failed">招待を送信できませんでした。もう一度お試しください。</string>
+    <string name="qr_scan_invite_sent">招待を送信しました。</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">%1$s後に再試行</string>
+    <string name="login_pin_check_failed">PINを確認できません。再試行を</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">再試行</string>
+    <string name="error_session_start_failed">セキュアなセッションを開始できませんでした。</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">チャットを読み込めませんでした。</string>
+    <string name="chats_search_failed_title">検索に失敗しました</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">チャットを削除できませんでした。もう一度お試しください。</string>
+    <string name="error_conversation_update_failed">変更を保存できませんでした。もう一度お試しください。</string>
+    <string name="error_whistle_close_failed">Whistleを終了できませんでした。もう一度お試しください。</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">メッセージを送信できませんでした。テキストは入力欄に戻しました。</string>
+    <string name="chat_search_failed">検索を完了できませんでした。</string>
+    <string name="chat_resend_whistle_failed">通報を送信できませんでした。もう一度お試しください。</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">名前を保存できませんでした。もう一度お試しください。</string>
+    <string name="onboarding_complete_failed">セットアップを完了できませんでした。もう一度お試しください。</string>
+    <string name="biometrics_unsupported_device">この端末は生体認証に非対応です</string>
+    <string name="login_unlock_phone_first">端末をPIN/パターンで解除して</string>
+    <string name="biometrics_setup_failed">生体認証を設定できませんでした。もう一度お試しください。</string>
+    <string name="pin_setup_save_failed">PINを保存できません。再試行を</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="other">PINが違います · 残り%d回</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">この端末で問題が発生しました。もう一度お試しください。</string>
+    <string name="error_state_chats_title">チャットを読み込めませんでした</string>
+    <string name="error_state_settings_title">設定を読み込めませんでした</string>
+    <string name="error_state_chat_title">このチャットを読み込めませんでした</string>
+    <string name="error_state_orgs_title">団体を読み込めませんでした</string>
+    <string name="error_state_org_title">この団体を読み込めませんでした</string>
+</resources>

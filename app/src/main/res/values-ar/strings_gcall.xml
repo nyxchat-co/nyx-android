@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">مكالمة جماعية جارية</string>
+    <string name="gcall_join">انضم</string>
+    <string name="gcall_return">العودة</string>
+    <string name="gcall_row_live">جارية</string>
+    <string name="gcall_ring_title">بدأت مكالمة جماعية</string>
+    <string name="gcall_participants">المشاركون</string>
+    <string name="gcall_you">أنت</string>
+    <string name="gcall_waiting">في انتظار انضمام الآخرين…</string>
+    <string name="gcall_error_needs_subscription">بدء مكالمة جماعية يتطلب اشتراكًا</string>
+    <string name="gcall_error_unavailable">المكالمة الجماعية غير متاحة الآن</string>
+    <string name="gcall_error_gone">انتهت هذه المكالمة الجماعية</string>
+    <string name="gcall_muted">مكتوم</string>
+    <string name="gcall_view_grid">عرض الشبكة</string>
+    <string name="gcall_view_speaker">عرض المتحدث</string>
+    <string name="gcall_participants_count">المشاركون: %1$d</string>
+    <string name="gcall_screen_of">شاشة %1$s</string>
+</resources>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the Whistles feature: the organisation directory, the organisation detail screen,
+  the start-a-whistle form, and the whistle status banners inside a conversation.
+
+  Kept in its own file rather than strings.xml so the feature can be translated and reviewed as
+  one unit. Android merges every file under values/ into a single resource table, so keys must
+  still be unique across the whole app.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">Organisations</string>
+    <string name="whistles_directory_subtitle">Pick who receives your whistle.</string>
+    <string name="whistles_directory_search_hint">Search organisations</string>
+    <string name="whistles_directory_empty">No organisation is accepting whistles right now</string>
+    <string name="whistles_directory_empty_subtitle">Please check back later.</string>
+    <string name="whistles_directory_empty_about">A whistle is an anonymous tip to a newsroom, an NGO or another organisation. It travels over Tor from a one-time account that is not linked to your Nyx account, and only that organisation can read it.</string>
+    <!-- Shown when the search box or the filters exclude every organisation. %1$s is the query. -->
+    <string name="whistles_directory_no_matches">No organisation matches “%1$s”.</string>
+    <string name="whistles_directory_no_matches_filters">No organisation matches the filters you picked.</string>
+    <!-- Shown when a refresh failed but a previously verified list is still on the device. -->
+    <string name="whistles_directory_offline_hint">Showing the last saved list. We could not reach the directory.</string>
+    <string name="whistles_directory_browse">Browse organisations</string>
+
+    <!-- Filters -->
+    <!-- Spoken state of a filter chip, so a screen reader says whether it is on. -->
+    <string name="whistles_filter_state_selected">Selected</string>
+    <string name="whistles_filter_state_not_selected">Not selected</string>
+    <string name="whistles_filter_all_kinds">All</string>
+    <string name="whistles_filters_title">Filters</string>
+    <string name="whistles_filters_button">Filters</string>
+    <string name="whistles_filters_button_count">Filters (%1$d)</string>
+    <string name="whistles_filters_topics">Topics</string>
+    <string name="whistles_filters_language">Language</string>
+    <string name="whistles_filters_country">Country</string>
+    <string name="whistles_filters_clear">Clear filters</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">About</string>
+    <string name="whistles_org_verified">Verified</string>
+    <string name="whistles_org_unverified">Not verified</string>
+    <!-- %1$s is the verification day, already formatted in the reader's locale, e.g. "Sep 26, 2026". -->
+    <string name="whistles_org_verification_date">Verified on %1$s</string>
+    <string name="whistles_org_languages">Reads</string>
+    <string name="whistles_org_kind">Type</string>
+    <string name="whistles_org_topics">Topics</string>
+    <string name="whistles_org_countries">Countries</string>
+    <string name="whistles_org_international">International</string>
+    <string name="whistles_org_response_time">Usual reply time</string>
+    <string name="whistles_org_policy_link">Read their policy</string>
+    <string name="whistles_org_website">Visit their website</string>
+    <string name="whistles_org_retention">Data retention</string>
+    <!-- %1$d is a number of days. -->
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">Kept for %1$d day</item>
+        <item quantity="other">Kept for %1$d days</item>
+    </plurals>
+    <string name="whistles_org_inactive">Not accepting whistles</string>
+    <string name="whistles_org_inactive_explanation">This organisation is not accepting new whistles right now.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">Start a whistle</string>
+    <string name="whistles_start_title">Start a whistle</string>
+    <!-- %1$s is the organisation name. -->
+    <string name="whistles_start_subtitle">Your first message goes to %1$s.</string>
+    <string name="whistles_start_first_message_label">Your message</string>
+    <string name="whistles_start_first_message_hint">Write what you want them to know.</string>
+    <!-- %1$d characters used, %2$d allowed. -->
+    <string name="whistles_start_send">Send</string>
+    <string name="whistles_start_sending">Sending…</string>
+    <string name="whistles_start_error_empty">Write a message before sending.</string>
+    <!-- %1$d is the character limit, a fixed 16 000, so the sentence needs no plural form. -->
+    <string name="whistles_start_error_too_long" tools:ignore="PluralsCandidate">Your message is longer than %1$d characters.</string>
+    <!-- Whistle conversation composer, the same limit as the first message. %1$d characters used, %2$d allowed. -->
+    <!-- %1$d is the character limit, a fixed 16 000, so the sentence needs no plural form. -->
+    <string name="whistles_thread_error_too_long" tools:ignore="PluralsCandidate">Your message is longer than %1$d characters.</string>
+
+    <!-- The honest account of what this feature does and does not hide. -->
+    <string name="whistles_anonymity_notice_title">Before you write</string>
+    <string name="whistles_anonymity_notice">A fresh anonymous identity is created for this whistle, and your name is never sent. The organisation sees only what you write.\n\nMessages are encrypted from your device to the organisation\'s Nyx inbox.\n\nNyx infrastructure carrying the message can see that your device opened a whistle with this organisation, but not what the whistle contains.\n\nLinks to the organisation\'s own website leave Nyx. Opening one shows that website your IP address, which Nyx cannot hide.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Leave Nyx to open this link?</string>
+    <string name="whistles_external_link_body">This link opens in your browser, outside Tor, so the site sees your IP address and the visit is not anonymous.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">Open link</string>
+    <string name="whistles_external_link_cancel">Stay here</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">Waiting for the organisation</string>
+    <string name="whistles_status_closed">Closed</string>
+    <string name="whistles_pending_banner">Waiting for the organisation to accept. You can write again once they do.</string>
+    <string name="whistles_closed_banner">This whistle is closed. You can still read it, but you cannot send anything more.</string>
+    <string name="whistles_waiting_for_tor_banner">Connecting through Tor. Your message is saved and will be sent as soon as the connection is ready.</string>
+    <!-- Shown while a message waits for Tor, and while the organisation answered busy. %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">The organisation is busy right now. Your report is saved and will be tried again at %1$s.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">Close whistle</string>
+    <string name="whistles_close_confirm_title">Close this whistle?</string>
+    <string name="whistles_close_confirm_body">The organisation is told you have left. The conversation stays on your device, but neither side can send anything more.</string>
+    <string name="whistles_close_confirm_confirm">Close</string>
+    <string name="whistles_close_confirm_cancel">Cancel</string>
+    <string name="whistles_closed_toast">Whistle closed</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">We could not reach the organisation directory.</string>
+    <string name="whistles_error_signature_invalid">The directory could not be verified, so it was not used.</string>
+    <string name="whistles_error_directory_expired">The organisation list is out of date. New whistles are paused until it updates. Check your device\'s date and time, then try again.</string>
+    <string name="whistles_error_entry_changed">This organisation\'s details changed. Check them and send again.</string>
+    <string name="whistles_error_org_inactive">This organisation is not accepting new whistles.</string>
+    <string name="whistles_error_org_not_listed">This organisation is no longer listed in the directory.</string>
+    <string name="whistles_error_generic">Something went wrong. Please try again.</string>
+    <string name="whistles_error_open_failed">We could not start this whistle.</string>
+    <string name="whistles_error_network">No connection. Check your network and try again.</string>
+    <string name="whistles_error_close_failed">We could not close this whistle.</string>
+
+    <!-- Content descriptions -->
+    <!-- %1$s is the organisation name. -->
+    <string name="content_desc_org_logo">Logo of %1$s</string>
+    <string name="content_desc_verified_badge">Verified organisation</string>
+    <string name="content_desc_whistle_open_org">Open organisation details</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">Media</string>
+    <string name="whistles_kind_ngo">NGO</string>
+    <string name="whistles_kind_public_body">Public body</string>
+    <string name="whistles_kind_company">Company</string>
+    <string name="whistles_kind_union">Trade union</string>
+    <string name="whistles_kind_legal">Legal aid</string>
+    <string name="whistles_topic_corruption">Corruption</string>
+    <string name="whistles_topic_public_procurement">Public procurement</string>
+    <string name="whistles_topic_finance">Finance</string>
+    <string name="whistles_topic_environment">Environment</string>
+    <string name="whistles_topic_health">Health</string>
+    <string name="whistles_topic_food_product_safety">Food and product safety</string>
+    <string name="whistles_topic_consumer">Consumer protection</string>
+    <string name="whistles_topic_privacy_tech">Privacy and technology</string>
+    <string name="whistles_topic_labour">Labour</string>
+    <string name="whistles_topic_human_rights">Human rights</string>
+    <string name="whistles_topic_justice_police">Justice and police</string>
+    <string name="whistles_topic_security_defence">Security and defence</string>
+    <string name="whistles_topic_politics">Politics</string>
+    <string name="whistles_topic_education">Education</string>
+    <string name="whistles_topic_transport">Transport</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">Write instead</string>
+    <string name="whistles_voice_warning_title">Your voice can identify you</string>
+    <string name="whistles_voice_warning_body">Even without your name, people who know you can recognise your voice. In a whistle, writing is safer.</string>
+    <string name="whistles_voice_record_anyway">Record anyway</string>
+
+</resources>

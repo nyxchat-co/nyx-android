@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Also delete for %1$s</string>
+    <string name="delete_also_direct_note">Nyx asks %1$s\'s app to delete this chat too. It can\'t guarantee it: the request waits up to 30 days if they are offline, an app can ignore it, and anything they saved, forwarded or backed up stays.</string>
+    <string name="delete_also_group">Also delete my messages for everyone</string>
+    <string name="delete_also_group_note">Members\' apps are asked to delete the messages you sent. Other people\'s messages stay, and anyone may have kept a copy.</string>
+    <string name="delete_also_whistle">Also delete at %1$s</string>
+    <string name="delete_also_whistle_note">Nyx asks %1$s\'s server to erase the thread: messages, files and the keys that open them. It can\'t take back what operators already read, copied or exported, and an organisation can keep a thread it has placed on legal hold or blocked.</string>
+    <string name="delete_also_many">Also delete on the other side</string>
+    <string name="delete_also_many_note">Nyx asks the other apps and organisations to delete too. It can\'t guarantee that they do.</string>
+    <string name="delete_unreachable_title">Couldn\'t reach %1$s</string>
+    <string name="delete_unreachable_message">The thread was not deleted anywhere.</string>
+    <string name="delete_unreachable_retry">Try again</string>
+    <string name="delete_unreachable_phone_only">Delete on this phone only</string>
+    <string name="delete_both_sides_asked_to_erase">Deleted. %1$s was asked to erase its copy.</string>
+    <string name="chat_no_longer_available">This chat is no longer available.</string>
+
+</resources>

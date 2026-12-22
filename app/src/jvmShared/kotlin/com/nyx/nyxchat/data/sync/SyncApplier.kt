@@ -1,0 +1,126 @@
+package com.nyx.nyxchat.data.sync
+
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.sync.SyncFrameApplier
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncRules
+import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.utils.logging.Logger
+import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Takes the `sync` items that belong to linking, calls and payments: they are not applied by [SyncApplier] itself. */
+fun interface OtherSyncItems {
+    suspend fun take(from: OwnDeviceEntity, item: SyncItem.Other)
+}
+
+/**
+ * Takes the items of a `sync` body that came over a link pair (protocol 7.7). The sender is the
+ * device whose link DID the frame came from; a frame from any other DID is dropped. Every item
+ * is checked against [SyncRules] before it is applied, and a `sent` group removal only from the main device (the creator's own
+ * device: a linked one is no creator), so a device that sends what it may not has
+ * that item dropped and the rest of its frame applied. An item of a chat or setting is applied only
+ * when its rev is above the one held; a `settings` item never lowers the level ([SyncStore.applySettings]).
+ *
+ * While the main device is replaced and unconfirmed ([MainReplacedGuard]), every item of the link pair is dropped, `unlink` and `account-delete` included.
+ *
+ * The items of linking, calls and payments reach [others] ([OtherSyncItems]) and are not applied here.
+ */
+@Singleton
+class SyncApplier internal constructor(
+    private val dao: DeviceDao,
+    private val directory: DeviceDirectory,
+    private val store: SyncStore,
+    private val routes: SyncRoutes = SyncRoutes.LinkPair,
+    private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
+    private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
+) : SyncFrameApplier {
+
+    @Inject
+    constructor(dao: DeviceDao, directory: DeviceDirectory, store: SyncStore, routes: SyncRoutes, others: dagger.Lazy<OtherSyncItems>, mainReplaced: MainReplacedGuard) :
+        this(dao, directory, store, routes, mainReplaced, { device, item -> others.get().take(device, item) })
+
+    /** Applies the items of [body] that [fromDid], the far end of a link pair, sent to [toDid], our end of it. */
+    override suspend fun apply(fromDid: String, toDid: String, body: Any?) {
+        val device = dao.ownDeviceByPeerLink(fromDid)?.takeIf { it.linkOurDid == toDid }
+        if (device == null) {
+            val conversation = routes.conversationOf(fromDid, toDid)
+            when {
+                conversation == null -> Logger.d(TAG, "Sync frame that did not arrive on a link pair dropped")
+                mainReplaced.isReplaced.value -> Logger.w(TAG, "Sync frame dropped: the main device was replaced and the user has not confirmed")
+                else -> applyInConversation(conversation, body)
+            }
+            return
+        }
+        // The main device showed another identity key: the old phone holds the link keys too, so nothing of the pair is taken until the user confirms
+        if (mainReplaced.isReplaced.value) {
+            Logger.w(TAG, "Sync frame dropped: the main device was replaced and the user has not confirmed")
+            return
+        }
+        val receiverIsMain = directory.isMain()
+        for (item in SyncWire.parse(body)) {
+            if (!SyncRules.mayTravel(item.t, senderIsMain = device.main, receiverIsMain = receiverIsMain)) {
+                Logger.d(TAG, "Sync item dropped: its sender may not send it")
+                continue
+            }
+            if (item is SyncItem.Sent && !device.main && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) {
+                Logger.d(TAG, "Sync item dropped: a group removal is the main device's")
+                continue
+            }
+            take(device, item)
+        }
+    }
+
+    /**
+     * A frame between our two devices on the mailboxes of [conversation] (Maximum). It carries items of that chat only: a
+     * linking item or a setting, and an item of any other chat, is dropped, so a chat's mailbox never does what the link pair does.
+     */
+    private suspend fun applyInConversation(conversation: String, body: Any?) {
+        val receiverIsMain = directory.isMain()
+        for (item in SyncWire.parse(body)) {
+            val conv = when (item) {
+                is SyncItem.Sent -> item.conv
+                is SyncItem.Recv -> item.conv
+                is SyncItem.Read -> item.conv
+                is SyncItem.Conv -> item.conv
+                is SyncItem.LocalDelete -> item.conv
+                else -> null
+            }
+            if (conv != conversation || !SyncRules.mayTravel(item.t, senderIsMain = !receiverIsMain, receiverIsMain = receiverIsMain)) {
+                Logger.d(TAG, "Sync item dropped: it does not belong on this chat's mailboxes")
+                continue
+            }
+            if (item is SyncItem.Sent && receiverIsMain && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) continue
+            take(null, item)
+        }
+    }
+
+    private suspend fun take(device: OwnDeviceEntity?, item: SyncItem) {
+        when (item) {
+            is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
+            is SyncItem.Recv -> store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
+            is SyncItem.Read -> store.markRead(item.conv, item.until)
+            is SyncItem.Conv -> if (newer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev)) store.applyConv(item)
+            is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
+            is SyncItem.Settings -> if (newer(SyncOutbox.SETTINGS_SCOPE, item.rev)) store.applySettings(item)
+            is SyncItem.Other -> device?.let { others(it, item) }
+        }
+    }
+
+    /** Whether [rev] is above the one held for [scope]; if so it is kept. */
+    private suspend fun newer(scope: String, rev: Long): Boolean {
+        if (rev <= (dao.revOf(scope) ?: 0L)) return false
+        dao.putRev(SyncRevEntity(scope, rev))
+        return true
+    }
+
+    private companion object {
+        const val TAG = "SYNC_FLOW"
+    }
+}

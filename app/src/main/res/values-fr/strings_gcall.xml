@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">Appel de groupe en cours</string>
+    <string name="gcall_join">Rejoindre</string>
+    <string name="gcall_return">Revenir</string>
+    <string name="gcall_row_live">En cours</string>
+    <string name="gcall_ring_title">Appel de groupe démarré</string>
+    <string name="gcall_participants">Participants</string>
+    <string name="gcall_you">Vous</string>
+    <string name="gcall_waiting">En attente d’autres participants…</string>
+    <string name="gcall_error_needs_subscription">Lancer un appel de groupe nécessite un abonnement</string>
+    <string name="gcall_error_unavailable">L’appel de groupe n’est pas disponible pour le moment</string>
+    <string name="gcall_error_gone">Cet appel de groupe est terminé</string>
+    <string name="gcall_muted">Muet</string>
+    <string name="gcall_view_grid">Vue en grille</string>
+    <string name="gcall_view_speaker">Vue intervenant</string>
+    <string name="gcall_participants_count">Participants : %1$d</string>
+    <string name="gcall_screen_of">Écran de %1$s</string>
+</resources>

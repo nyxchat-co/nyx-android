@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the organisation detail screen: how the directory verified an organisation.
+
+  One sentence per verification method the directory publishes (docs/protocols/whistles.md, "Signed directory").
+  Kept beside strings_whistles.xml so the feature is still translated as one unit. Android merges
+  every file under values/ into a single resource table, so keys stay unique across the whole app.
+-->
+<resources>
+
+    <!-- Directory verification method "manual": the Nyx team checked the organisation itself before listing it. -->
+    <string name="whistles_directory_verification_manual">تم التحقق منها يدويًا من فريق Nyx</string>
+    <!-- Directory verification method "did:web": the organisation proved it controls its own web domain. -->
+    <string name="whistles_directory_verification_did_web">تم التحقق منها عبر نطاق المؤسسة نفسها</string>
+    <!-- Any verification method this app version does not recognise. The entry still comes from the signed Nyx directory. -->
+    <string name="whistles_directory_verification_other">تم التحقق منها عبر دليل Nyx</string>
+
+</resources>

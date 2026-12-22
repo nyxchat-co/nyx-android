@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">Nachricht auswählen</string>
+    <string name="message_action_copy">Kopieren</string>
+    <string name="message_action_select_text">Text auswählen</string>
+    <string name="select_text_sheet_title">Text auswählen</string>
+    <string name="message_action_forward">Weiterleiten</string>
+    <string name="message_delete_for_me">Für mich löschen</string>
+    <string name="message_delete_for_me_supporting">Entfernt sie nur von diesem Telefon.</string>
+    <string name="message_delete_whistle_supporting">Entfernt sie nur von diesem Telefon. Die Organisation behält, was sie erhalten hat.</string>
+    <string name="message_delete_for_everyone">Für alle löschen</string>
+    <string name="message_delete_for_everyone_supporting">Bittet die anderen Nyx-Apps in diesem Chat, sie zu entfernen. Das lässt sich nicht garantieren: Jemand hat sie vielleicht schon gespeichert oder nutzt eine App, die die Anfrage ignoriert.</string>
+    <string name="message_delete_everyone_refused">Diese Nachrichten können nicht für alle gelöscht werden</string>
+    <string name="message_delete_kept">Einige Nachrichten bleiben vorerst, bis die Organisation sie abgeholt hat</string>
+    <string name="message_copied">Kopiert</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">Bearbeitet</string>
+    <string name="chat_edit_title">Nachricht bearbeiten</string>
+    <string name="chat_edit_cancel">Bearbeiten abbrechen</string>
+    <string name="message_action_edit">Bearbeiten</string>
+    <string name="message_edit_refused">Diese Nachricht kann nicht bearbeitet werden</string>
+    <string name="message_react_with">Mit %1$s reagieren</string>
+    <string name="message_react_remove">Ihre Reaktion entfernen</string>
+    <string name="chat_reaction_more">Weitere Reaktionen</string>
+    <string name="emoji_group_recent">Zuletzt verwendet</string>
+    <string name="emoji_group_smileys">Smileys &amp; Emotionen</string>
+    <string name="emoji_group_people">Personen &amp; Körper</string>
+    <string name="emoji_group_animals">Tiere &amp; Natur</string>
+    <string name="emoji_group_food">Essen &amp; Trinken</string>
+    <string name="emoji_group_travel">Reisen &amp; Orte</string>
+    <string name="emoji_group_activities">Aktivitäten</string>
+    <string name="emoji_group_objects">Objekte</string>
+    <string name="emoji_group_symbols">Symbole</string>
+    <string name="emoji_group_flags">Flaggen</string>
+    <string name="message_react_refused">Auf diese Nachricht kann nicht reagiert werden</string>
+    <string name="message_reactors_title">Reaktionen</string>
+    <string name="message_reactors_action">Anzeigen, wer reagiert hat</string>
+    <string name="reactions_container">Reaktionen: %1$s</string>
+    <string name="reactors_tab_all">Alle %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="one">%1$d Person</item>
+        <item quantity="other">%1$d Personen</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="one">%1$d Person, du hast reagiert</item>
+        <item quantity="other">%1$d Personen, du hast reagiert</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s, %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="one">%1$d weitere Reaktion</item>
+        <item quantity="other">%1$d weitere Reaktionen</item>
+    </plurals>
+    <string name="forward_title">Weiterleiten an</string>
+    <string name="forward_search_hint">Chats suchen</string>
+    <string name="forward_recent">Zuletzt</string>
+    <string name="forward_all_chats">Alle Chats</string>
+    <string name="forward_comment_hint">Kommentar hinzufügen</string>
+    <string name="forward_empty">Keine Chats gefunden</string>
+    <string name="forward_started">Wird weitergeleitet …</string>
+    <string name="forward_refused">Diese Nachrichten können nicht weitergeleitet werden</string>
+    <string name="forward_refused_targets">Keiner dieser Chats nimmt Weiterleitungen an</string>
+    <plurals name="message_delete_title">
+        <item quantity="one">Nachricht löschen?</item>
+        <item quantity="other">%d Nachrichten löschen?</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="one">An %d Chat senden</item>
+        <item quantity="other">An %d Chats senden</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">Mitglieder zum Erwähnen</string>
+    <string name="mention_unknown_member">Kein Mitglied mit diesem Namen</string>
+</resources>

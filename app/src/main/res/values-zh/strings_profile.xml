@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$s 将名字改为 %2$s</string>
+    <string name="group_renamed_you">你将群组重命名为 %1$s</string>
+    <string name="group_renamed_other">%1$s 将群组重命名为 %2$s</string>
+    <string name="group_edit_name">群组名称</string>
+    <string name="settings_profile_change_picture">更换头像</string>
+    <string name="settings_profile_remove_picture">移除头像</string>
+    <string name="settings_profile_picture_notice_title">你的头像</string>
+    <string name="settings_profile_picture_notice_body">你的头像会发送给所有联系人。互相比对信息的两位联系人可以得知他们认识同一个人。你可以在某位联系人的资料中对其隐藏头像。头像绝不会发送到 Whistles，也不会发送给不在你联系人中的群成员。</string>
+    <string name="settings_profile_picture_failed">无法使用该图片</string>
+    <string name="contact_info_show_my_picture">向此联系人显示我的头像</string>
+    <string name="group_edit_picture">群头像</string>
+    <string name="group_remove_picture">移除群头像</string>
+    <string name="group_picture_changed_you">你更改了群头像</string>
+    <string name="group_picture_changed_other">%1$s 更改了群头像</string>
+    <string name="contact_device_restored_line">你的联系人已恢复其设备。请重新验证。</string>
+</resources>

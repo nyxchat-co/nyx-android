@@ -1,0 +1,35 @@
+package com.nyx.nyxchat.data.sync
+
+import com.nyx.nyxchat.domain.sync.SyncItem
+import org.json.JSONObject
+
+/** What this device holds of the state `sync` carries: read for the items it sends, written by the ones it takes. */
+interface SyncStore {
+
+    /** The chat state of [conversationId] as an item with rev 0, or null when there is no such chat. */
+    suspend fun conversationState(conversationId: String): SyncItem.Conv?
+
+    /** Takes the mute, pin, archive, block and nickname of [item] over, with the effects the local change has. */
+    suspend fun applyConv(item: SyncItem.Conv)
+
+    /** Clears the by-hand unread mark of the chat and marks what others sent up to [until] read, with the disappearing timers started at [until]. */
+    suspend fun markRead(conversationId: String, until: Long)
+
+    /** Removes the messages [wireIds] of [conversationId] from this device only. */
+    suspend fun deleteLocal(conversationId: String, wireIds: List<String>)
+
+    /** The wire ids of the messages [messageIds] of [conversationId]: what another device knows them by. */
+    suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String>
+
+    /** Whether [conversationId] is the note-to-self conversation of this device. */
+    suspend fun isNote(conversationId: String): Boolean
+
+    /** Takes [item]'s name over without owing it to a peer, and its level only when it is higher than ours. */
+    suspend fun applySettings(item: SyncItem.Settings)
+
+    /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. */
+    suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean
+
+    /** Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its type; a type no handler takes is dropped. */
+    suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject)
+}

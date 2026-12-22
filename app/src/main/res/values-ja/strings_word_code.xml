@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">ワンタイムコードを作成できませんでした。更新して再試行してください。</string>
+    <string name="word_code_limit">本日作成できるワンタイムコードの上限に達しました。後でもう一度お試しください。</string>
+    <string name="word_code_words_a11y">ワンタイムコード: %1$s</string>
+    <string name="word_code_enter">コードを入力</string>
+    <string name="word_code_field_code">8つの単語</string>
+    <string name="word_code_field_note">メモ（任意）</string>
+    <string name="word_code_note_hint">相手だけが分かること。</string>
+    <string name="word_code_send">送信</string>
+    <string name="word_code_error_word">%1$d番目の単語が認識できません。</string>
+    <string name="word_code_error_checksum">これらの単語は一致しません。一つずつ確認してください。</string>
+    <string name="word_code_error_length">コードは8つの単語です。</string>
+    <string name="word_code_error_invalid">このコードは無効か、すでに使用されています。</string>
+    <string name="word_code_error_rate">試行回数が多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="word_code_sent">リクエストを送信しました。承認されるとチャットが開きます。</string>
+    <string name="invite_code_pending_name">ワンタイムコードのリクエスト</string>
+    <string name="accept_invitation_code_title">接続リクエスト</string>
+    <string name="accept_invitation_code_description">相手に心当たりがある場合のみ承認してください。あなたのプロフィール名と写真が相手に表示されます。</string>
+    <string name="accept_invitation_code_from">あなたのワンタイムコードから</string>
+</resources>

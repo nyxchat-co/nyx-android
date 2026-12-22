@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab, Change PIN flow and read-only Terms viewer. See values/strings_settings.xml. -->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_loading">Загрузка ваших настроек…</string>
+    <string name="settings_content_desc_back">Назад</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">Профиль</string>
+    <string name="settings_profile_avatar_description">Ваше фото профиля</string>
+    <string name="settings_profile_display_name_label">Отображаемое имя</string>
+    <string name="settings_profile_display_name_placeholder">Отображаемое имя</string>
+    <string name="settings_profile_edit">Изменить отображаемое имя</string>
+    <string name="settings_profile_save">Сохранить</string>
+    <string name="settings_profile_cancel">Отмена</string>
+    <string name="settings_profile_error_empty">Введите отображаемое имя.</string>
+    <string name="settings_profile_error_too_long">Это отображаемое имя слишком длинное.</string>
+    <string name="settings_profile_error_failed">Не удалось сохранить ваше отображаемое имя.</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">Безопасность</string>
+    <string name="settings_security_change_pin">Изменить PIN-код</string>
+    <string name="settings_security_change_pin_description">Выберите новый PIN-код</string>
+    <string name="settings_security_biometric">Биометрическая разблокировка</string>
+    <string name="settings_security_biometric_description">Разблокируйте Nyx отпечатком пальца или по лицу</string>
+    <string name="settings_security_biometric_state_on">Включено</string>
+    <string name="settings_security_biometric_state_off">Выключено</string>
+    <string name="settings_security_biometric_error">Не удалось изменить настройку биометрической разблокировки.</string>
+    <string name="settings_security_lock_after">Блокировать через</string>
+    <string name="settings_security_lock_after_description">Сколько времени Nyx может оставаться в фоне, прежде чем запросит PIN-код</string>
+    <string name="settings_security_no_screen_lock">Нет блокировки экрана</string>
+    <string name="settings_security_no_screen_lock_description">На этом телефоне нет ни PIN-кода, ни графического ключа, ни пароля на экране блокировки, поэтому открыть его может любой, кто возьмёт его в руки. Задайте блокировку в настройках телефона.</string>
+    <string name="settings_security_no_screen_lock_action">Открыть настройки безопасности</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">Блокировать через</string>
+    <string name="settings_lock_timeout_30_seconds">30 секунд</string>
+    <string name="settings_lock_timeout_1_minute">1 минуту</string>
+    <string name="settings_lock_timeout_5_minutes">5 минут</string>
+    <string name="settings_lock_timeout_15_minutes">15 минут</string>
+    <string name="settings_lock_timeout_selected">Выбрано</string>
+    <string name="settings_lock_timeout_not_selected">Не выбрано</string>
+    <string name="settings_lock_timeout_error">Не удалось сохранить время блокировки.</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">Конфиденциальность</string>
+    <string name="settings_privacy_link_previews">Предпросмотр ссылок</string>
+    <string name="settings_privacy_link_previews_description">Ваш телефон загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются. В сообщениях ничего не загружается: ссылки показывают только домен, поэтому сайт вас не видит.</string>
+    <string name="settings_privacy_default_timer">Таймер по умолчанию для новых чатов</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">Новые чаты и группы, которые вы создаёте, используют этот таймер: их сообщения удаляются на всех телефонах через выбранное время после прочтения.</string>
+    <string name="settings_privacy_default_timer_description">Новые чаты и группы, которые вы создаёте, начинаются с этого таймера. Существующие чаты, сообщения о нарушениях и «Заметки себе» сохраняют свой.</string>
+    <string name="settings_privacy_link_previews_state_on">Включено</string>
+    <string name="settings_privacy_link_previews_state_off">Выключено</string>
+    <string name="settings_privacy_incognito_keyboard">Режим инкогнито для клавиатуры</string>
+    <string name="settings_privacy_incognito_keyboard_description">Просит вашу клавиатуру не запоминать то, что вы вводите в чатах, и отключает там автокоррекцию. Клавиатура может проигнорировать эту просьбу.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">Включено</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">Выключено</string>
+    <string name="settings_privacy_screen_security">Защита экрана</string>
+    <string name="settings_privacy_screen_security_description">Блокирует скриншоты и запись экрана и скрывает Nyx в списке недавних приложений.</string>
+    <string name="settings_privacy_screen_security_state_on">Включено</string>
+    <string name="settings_privacy_screen_security_state_off">Выключено</string>
+    <string name="settings_privacy_allow_notifications">Разрешить уведомления</string>
+    <string name="settings_privacy_allow_notifications_description">Уведомления Nyx отключены, поэтому приложение не может сообщить о новом сообщении. Разрешите их в настройках Android.</string>
+    <string name="settings_privacy_allow_full_screen">Разрешить звонки на весь экран</string>
+    <string name="settings_privacy_allow_full_screen_description">Android не позволяет Nyx показывать входящий звонок на весь экран, когда телефон заблокирован. Разрешите это в настройках Android.</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">Язык</string>
+    <string name="settings_language_label">Язык приложения</string>
+    <string name="settings_language_description">Язык меняется сразу</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">О приложении</string>
+    <string name="settings_about_version">Версия</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">Условия и политика конфиденциальности</string>
+    <string name="settings_about_terms_description">Как Nyx обращается с вашими данными и правила использования</string>
+    <string name="settings_about_licences">Лицензии</string>
+    <string name="settings_about_licences_description">Лицензии с открытым исходным кодом и уведомления о ПО, которое использует Nyx</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">Текущий PIN-код</string>
+    <string name="change_pin_verify_subtitle">Подтвердите свою личность, прежде чем выбрать новый PIN-код.</string>
+    <string name="change_pin_new_title">Новый PIN-код</string>
+    <string name="change_pin_new_subtitle">Этот PIN-код будет использоваться при каждом открытии Nyx.</string>
+    <string name="change_pin_confirm_instruction">Повторите новый PIN-код</string>
+    <string name="change_pin_error_incorrect">Неверный PIN</string>
+    <string name="change_pin_error_mismatch">PIN-коды не совпадают</string>
+    <string name="change_pin_error_same_as_current">Выберите другой PIN</string>
+    <string name="change_pin_error_invalid">PIN — ровно 6 цифр</string>
+    <string name="change_pin_error_locked_out">Слишком много попыток</string>
+    <string name="change_pin_error_failed">PIN не изменён</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">PIN-код принуждения</string>
+    <string name="settings_security_duress_pin_description">Второй PIN-код, который стирает Nyx на этом телефоне</string>
+    <string name="duress_pin_title">PIN-код принуждения</string>
+    <string name="duress_pin_explainer">Если ввести этот PIN-код вместо своего, Nyx на этом телефоне будет стёрт безвозвратно, а приложение станет как после новой установки.</string>
+    <string name="duress_pin_biometric_note">Разблокировка по отпечатку или лицу открывает Nyx без PIN-кода, поэтому обходит PIN-код принуждения. Отключите её в настройках, если PIN-код принуждения должен быть единственным входом.</string>
+    <string name="duress_pin_step_up_subtitle">Введите свой PIN-код, чтобы задать или отключить PIN-код принуждения.</string>
+    <string name="duress_pin_status_on">PIN принуждения задан</string>
+    <string name="duress_pin_turn_off">Отключить</string>
+    <string name="duress_pin_error_same_as_pin">Должен отличаться от PIN</string>
+    <string name="change_pin_duress_cleared">PIN-код принуждения отключён. Если он всё ещё нужен, задайте новый в настройках.</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">Чаты</string>
+    <string name="settings_media_quality">Качество медиа</string>
+    <string name="settings_media_quality_description">Фото и видео всегда перекодируются, а их метаданные удаляются. HD отправляет их крупнее и чётче и расходует больше трафика. В разделе «Сообщения» всегда используется стандартное качество.</string>
+    <string name="settings_media_quality_standard">Стандартное</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">Двойное нажатие на сообщение</string>
+    <string name="settings_double_tap_description">Что делает двойное нажатие на сообщение.</string>
+    <string name="settings_double_tap_react">Реакция</string>
+    <string name="settings_double_tap_react_value">Реакция %1$s</string>
+    <string name="settings_double_tap_reply">Ответить</string>
+    <string name="settings_double_tap_edit">Изменить</string>
+    <string name="settings_double_tap_off">Выкл.</string>
+    <string name="settings_double_tap_emoji">Эмодзи реакции</string>
+    <string name="settings_message_text_size">Размер текста сообщений</string>
+    <string name="settings_message_text_size_description">Размер текста в чатах и в поле ввода сообщения.</string>
+    <string name="settings_message_text_size_small">Маленький</string>
+    <string name="settings_message_text_size_normal">Обычный</string>
+    <string name="settings_message_text_size_large">Крупный</string>
+    <string name="settings_message_text_size_extra_large">Очень крупный</string>
+    <string name="settings_message_text_size_sample">Так будут выглядеть ваши сообщения.</string>
+
+    <string name="settings_name_saved">Имя сохранено</string>
+    <string name="settings_closed_app_delivery_missing">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужны Google Play services или приложение UnifiedPush, например ntfy. Для режима Maximum не нужно ни то, ни другое.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужно приложение UnifiedPush, например ntfy. Для режима Maximum оно не нужно.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">Ваши данные</string>
+    <string name="settings_delete_account">Стереть всё</string>
+    <string name="settings_delete_account_description">Стирает всё, что сервер хранит для доставки ваших сообщений, и стирает Nyx на этом телефоне.</string>
+    <string name="delete_account_body">Это сотрёт всё, что сервер хранит для доставки ваших сообщений, и всё, что есть в Nyx на этом телефоне: сообщения, контакты, медиа и ключи. Отменить это нельзя.</string>
+    <string name="delete_account_limit_contacts">Ваши контакты не получат уведомления. Отправленные вами сообщения останутся на их телефонах.</string>
+    <string name="delete_account_limit_subscription">Подписка не отменяется. Сначала отмените её в магазине приложений.</string>
+    <string name="delete_account_limit_backups">Экспортированные вами файлы резервных копий не стираются.</string>
+    <string name="delete_account_limit_mailboxes">Приватные ящики и вистлы не закрываются вместе, поэтому ничто не показывает, что они ваши. Они истекают в течение 90 дней.</string>
+    <string name="delete_account_action">Стереть всё</string>
+    <string name="delete_account_confirm_title">Стереть всё?</string>
+    <string name="delete_account_confirm_message">Всё, что сервер хранит для вас, и всё, что есть в Nyx на этом телефоне, исчезнет навсегда.</string>
+    <string name="delete_account_step_up_subtitle">Введите PIN-код, чтобы стереть всё.</string>
+    <string name="delete_account_progress">Стираем…</string>
+    <string name="delete_account_failed">Nyx не смог связаться с сервером, поэтому всё, что он хранит для вас, ещё на месте. Повторите попытку или сотрите этот телефон сейчас: то, что останется на сервере, истечёт само в течение 90 дней.</string>
+    <string name="delete_account_retry">Повторить</string>
+    <string name="delete_account_erase_only">Стереть только этот телефон</string>
+    <string name="delete_account_wipe_failed">Сервер больше ничего не хранит для вас, но Nyx не смог стереть этот телефон. Сотрите его сейчас.</string>
+    <string name="delete_account_how_it_works">Как работает стирание</string>
+</resources>

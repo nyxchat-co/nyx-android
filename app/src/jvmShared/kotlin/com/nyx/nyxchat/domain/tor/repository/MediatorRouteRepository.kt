@@ -1,0 +1,39 @@
+package com.nyx.nyxchat.domain.tor.repository
+
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** The person's [PrivacyLevel], and with it how the main account reaches the mediator. */
+interface MediatorRouteRepository {
+    /** The level in force, now and on every change. */
+    val privacyLevel: StateFlow<PrivacyLevel>
+
+    /** Whether all chats go through Tor, now and on every change: every level above [PrivacyLevel.STANDARD]. */
+    val torForAll: Flow<Boolean>
+
+    /** Whether a level has been picked. Until then [privacyLevel] reads as [PrivacyLevel.MAXIMUM], and the socket and Tor wait. */
+    val isLevelChosen: Boolean
+
+    /** Whether this build can offer the levels above standard: it carries a mediator onion address. Without one the setting is hidden. */
+    val isAvailable: Boolean
+
+    /**
+     * Moves to [level]: stores it, then moves the socket to the new route at once when the route
+     * changes. Leaving the clearnet stops every clearnet request of the app first. Chats that already
+     * have a mailbox stay on it whatever the level.
+     *
+     * @return whether the choice was stored. False leaves the level as it was for an unavailable
+     *   build (it cannot go up) and for a lowering that could not be written; a raise that could
+     *   not be written holds for this run of the app all the same, and a restart would not keep it
+     */
+    suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean
+
+    /**
+     * Stores the first choice of a level, which [setPrivacyLevel] does not for the level an unchosen
+     * account already reads as. Nothing runs yet that has to move with it.
+     *
+     * @return whether the choice is stored
+     */
+    fun chooseInitialLevel(level: PrivacyLevel): Boolean
+}

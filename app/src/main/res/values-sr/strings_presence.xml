@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Podsetnici</string>
+    <string name="presence_notification_title">Otključajte Nyx</string>
+    <string name="presence_notification_text">Otvorite Nyx i otključajte ga.</string>
+    <string name="settings_security_presence">Provera prisustva</string>
+    <string name="settings_security_presence_off">Obriši Nyx ako prestanete da ga otključavate</string>
+    <string name="settings_security_presence_on">Briše Nyx nakon %1$s bez otključavanja</string>
+    <string name="presence_explainer">Ako ne otključate Nyx tokom vremena koje izaberete, Nyx se sam briše na ovom telefonu: svaki razgovor, svaki kontakt, Whistle i ključ. Posle toga izgleda kao tek instaliran. Ništa se ne šalje nikome i nema vraćanja.</string>
+    <string name="presence_toggle">Obriši Nyx kada sam odsutan</string>
+    <string name="presence_interval_24h">24 sata</string>
+    <string name="presence_interval_3d">3 dana</string>
+    <string name="presence_interval_7d">7 dana</string>
+    <string name="presence_interval_14d">14 dana</string>
+    <string name="presence_interval_30d">30 dana</string>
+    <string name="presence_unlock_hint">Svako otključavanje PIN-om ili biometrijom ponovo pokreće odbrojavanje. Pre nego što vreme istekne, Nyx šalje obaveštenje u kojem piše samo „Otključajte Nyx“.</string>
+    <string name="presence_deadline">Otključajte Nyx do %1$s</string>
+    <string name="presence_limits_title">Šta ne može</string>
+    <string name="presence_limit_running">Nyx mora da radi da bi se obrisao. Ako je telefon isključen, ponovo je pokrenut a još nije otključan, ili je Android zaustavio Nyx (prinudno zaustavljanje ili štednja baterije koja blokira aplikacije u pozadini), Nyx se briše pri sledećem pokretanju, pre nego što se bilo šta prikaže.</string>
+    <string name="presence_limit_clock">Dok je telefon isključen, Nyx može da se osloni samo na sat telefona.</string>
+    <string name="presence_limit_pin">Ne štiti od nekoga ko zna vaš PIN ili ko kopira memoriju telefona pre nego što vreme istekne.</string>
+    <string name="presence_limit_backups">Rezervne kopije koje ste izvezli ne brišu se. Poruke koje ste poslali ostaju na telefonima drugih ljudi.</string>
+    <string name="presence_enable_title">Uključiti proveru prisustva?</string>
+    <string name="presence_enable_body">Ako ne možete da otključate Nyx %1$s (izgubljen punjač, boravak u bolnici, putovanje bez telefona), sve u Nyx-u na ovom telefonu briše se zauvek. Prvo napravite rezervnu kopiju ako želite da možete da vratite podatke.</string>
+    <string name="presence_enable_confirm">Uključi</string>
+    <string name="presence_warning_background">Android ograničava Nyx u pozadini, pa brisanje može da sačeka dok se Nyx ne otvori.</string>
+    <string name="presence_warning_notifications">Obaveštenja su isključena, pa vas Nyx ne može podsetiti.</string>
+    <string name="presence_step_up_subtitle">Unesite svoj PIN da biste promenili proveru prisustva.</string>
+
+    <string name="presence_save_failed">Provera prisustva nije mogla da se promeni. Pokušajte ponovo.</string>
+    <string name="presence_unlock_not_counted">Ovo otključavanje nije moglo da se sačuva, pa se rok provere prisustva nije pomerio. Uskoro ponovo otključajte Nyx.</string>
+</resources>

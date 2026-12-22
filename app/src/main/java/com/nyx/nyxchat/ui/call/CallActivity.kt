@@ -1,0 +1,169 @@
+package com.nyx.nyxchat.ui.call
+
+import android.app.KeyguardManager
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.util.Rational
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.model.ThemeMode
+import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
+import com.nyx.nyxchat.ui.security.LocalScreenSecurity
+import com.nyx.nyxchat.ui.security.applyScreenSecurity
+import com.nyx.nyxchat.ui.security.excludeFromAutofill
+import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
+import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.theme.applyWindowTheme
+import com.nyx.nyxchat.ui.theme.nyxColorsFor
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * The call's own window (`docs/protocols/calls.md`, "On the device"): over the lock screen, in its own task, out of the
+ * recents and, while "Screen security" is on, `FLAG_SECURE`. A deliberate exception to the single-activity rule.
+ * While the call is generic it shows no name; Answer leads to the app's PIN pad on this screen.
+ * It is not exported, so only the app's own notification intents reach it.
+ */
+@AndroidEntryPoint
+class CallActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var observeScreenSecurity: ObserveScreenSecurityUseCase
+
+    private val viewModel: CallViewModel by viewModels()
+    private var inPip by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showOverLockScreen()
+        applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
+        window.applyScreenSecurity(observeScreenSecurity().value)
+        window.excludeFromAutofill()
+        hideRecentsThumbnail()
+        lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
+        if (savedInstanceState == null) act(intent)
+        dismissKeyguardForPin()
+        setContent {
+            val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
+            MyApplicationTheme(themeMode = ThemeMode.DARK) {
+                CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        CallRoot(
+                            viewModel = viewModel,
+                            onClose = ::finishAndRemoveTask,
+                            onOpenCallLog = ::openApp,
+                            compact = inPip,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        act(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.video.setScreenVisible(true)
+        viewModel.onScreenVisible(true)
+    }
+
+    // Outgoing video pauses while the screen is not showing (`docs/protocols/calls.md`, "On the device"); a picture-in-picture window still shows it
+    override fun onStop() {
+        super.onStop()
+        viewModel.video.setScreenVisible(false)
+        if (!isChangingConfigurations) viewModel.onScreenVisible(false)
+    }
+
+    /** Home or recents during a video call shrinks it to a window; an audio call just goes on in its notification. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val call = viewModel.state.value
+        val video = call.phase == CallPhase.ACTIVE && (call.call?.localMedia == CallMedia.VIDEO || call.call?.remoteMedia == CallMedia.VIDEO)
+        if (video && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).build())
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        // The service holds no camera type, so the local camera stops in the small window
+        viewModel.video.setPictureInPicture(isInPictureInPictureMode)
+    }
+
+    /** The notification's action, taken once when it arrives. A plain open changes nothing. */
+    private fun act(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_ANSWER -> viewModel.send(CallEvent.AnswerTapped)
+            ACTION_HANG_UP -> viewModel.send(CallEvent.HangUp)
+            else -> Unit
+        }
+    }
+
+    /** Answer on a generic ring puts the PIN pad up; the device keyguard is asked to go as the pad shows. */
+    private fun dismissKeyguardForPin() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.map { it.showsPinPad }.distinctUntilChanged().collect { shows ->
+                    val keyguard = getSystemService(KeyguardManager::class.java)
+                    if (shows && keyguard?.isKeyguardLocked == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        keyguard.requestDismissKeyguard(this@CallActivity, null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
+    }
+
+    private fun openApp() {
+        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+        finishAndRemoveTask()
+    }
+
+    companion object {
+        const val ACTION_SHOW = "com.nyx.nyxchat.call.SHOW"
+        const val ACTION_ANSWER = "com.nyx.nyxchat.call.ANSWER"
+        const val ACTION_HANG_UP = "com.nyx.nyxchat.call.HANG_UP"
+        const val ACTION_SHOW_LOG = "com.nyx.nyxchat.call.SHOW_LOG"
+
+        fun intent(context: Context): Intent = Intent(context, CallActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}

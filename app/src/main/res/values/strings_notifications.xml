@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notification copy: the fixed texts of docs/protocols/push.md, "What a woken app does" and the names of the
+  notification channels. A notification never names a sender, a conversation or an organisation,
+  so these texts are all it says, on the lock screen too.
+
+  Kept in its own file so notifications can be translated and reviewed as one unit. Android merges
+  every file under values/ into a single resource table, so keys must still be unique across the
+  whole app.
+-->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <!-- A message in a chat or a whistle thread arrived, or something whose kind the app cannot read, such as a damaged wake. One text for all of them on purpose: it names no organisation, does not say whistle, and a whistle cannot be told from a chat on the lock screen. -->
+    <string name="notification_new_message">New message</string>
+    <!-- Someone accepted the user's invite, or an invite arrived. -->
+    <string name="notification_connection">New connection</string>
+    <string name="notification_reaction_body">Someone reacted to your message</string>
+    <!-- The generic ring of an incoming call. -->
+    <string name="notification_incoming_call">Incoming call</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">Messages</string>
+    <string name="notification_channel_calls_incoming">Incoming calls</string>
+    <string name="notification_channel_calls_incoming_silent">Incoming calls (silent)</string>
+    <string name="notification_channel_calls_ongoing">Ongoing calls</string>
+    <string name="notification_channel_calls_missed">Missed calls</string>
+    <string name="notification_channel_transfers">Attachment transfers</string>
+
+    <!-- The transfers channel's three fixed texts (docs/protocols/attachments.md, "On the device"): never a filename or a media kind. -->
+    <!-- Re-encoding, transcoding or encrypting an attachment before it is sent. -->
+    <string name="notification_transfer_preparing">Preparing attachment</string>
+    <!-- Uploading an attachment. -->
+    <string name="notification_transfer_sending">Sending attachment</string>
+    <!-- Downloading an attachment. -->
+    <string name="notification_transfer_downloading">Downloading attachment</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">Sending your chats to the new phone</string>
+    <string name="notification_transfer_device_receiving">Receiving your chats from the old phone</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">Use %1$s for notifications?</string>
+    <string name="push_app_consent_message">Nyx can wake this phone through %1$s instead of Google. %1$s will see when a notification arrives, never what it says.</string>
+    <string name="push_app_consent_message_no_google">Nyx can wake this phone through %1$s. %1$s will see when a notification arrives, never what it says.</string>
+    <string name="push_app_consent_accept">Use %1$s</string>
+    <string name="push_app_consent_decline">Not now</string>
+    <string name="push_no_distributor_hint">Notifications go through Google. For notifications without Google, install a UnifiedPush app such as ntfy.</string>
+    <string name="push_no_distributor_hint_own_connection">Without a UnifiedPush app, Nyx delivers messages only while it can keep its own connection. Install a UnifiedPush app such as ntfy to get notifications without Google.</string>
+    <string name="tray_open">Open Nyx</string>
+    <string name="tray_lock_now">Lock now</string>
+    <string name="tray_quit">Quit</string>
+
+</resources>

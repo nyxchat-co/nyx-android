@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">سطح حریم خصوصی</string>
+    <string name="tor_settings_subtitle">Nyx چگونه به شبکه می‌رسد و چه چیزی را پنهان می‌کند</string>
+    <string name="tor_settings_when">Whistleها در هر سطحی همیشه از بیشترین محافظت استفاده می‌کنند.</string>
+    <string name="tor_status_title">وضعیت</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">خاموش</string>
+    <string name="tor_status_connecting">در حال اتصال، %1$d%%</string>
+    <string name="tor_status_connected">متصل</string>
+    <string name="tor_status_connecting_snowflake">در حال اتصال از طریق Snowflake، %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">در حال اتصال از طریق Webtunnel، %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">از طریق Snowflake متصل است (خودکار)</string>
+    <string name="tor_status_connected_webtunnel_auto">از طریق Webtunnel متصل است (خودکار)</string>
+    <string name="tor_status_failed">متصل نیست</string>
+    <string name="tor_failure_offline">این گوشی به اینترنت متصل نیست.</string>
+    <string name="tor_failure_blocked">به نظر می‌رسد Tor در این شبکه مسدود است. Nyx همچنان راه‌های دیگری برای اتصال امتحان می‌کند.</string>
+    <string name="tor_failure_clock">تاریخ یا ساعت این گوشی نادرست است. آن را در تنظیمات گوشی اصلاح کنید.</string>
+    <string name="tor_failure_bridge">پل راه‌اندازی نشد. اگر خط‌های پل ذخیره کرده‌اید، آن‌ها را بررسی یا حذف کنید.</string>
+    <string name="tor_failure_unavailable">Tor روی این گوشی راه‌اندازی نشد.</string>
+    <string name="tor_failure_other">مشکلی پیش آمد. چند لحظهٔ دیگر دوباره تلاش کنید.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx نتوانست به Tor برسد، نه مستقیم و نه از طریق Snowflake. همچنان تلاش می‌کند.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx نتوانست به Tor برسد، نه مستقیم و نه از طریق بریج‌های Webtunnel شما. خطوط بریج را بررسی کنید. همچنان تلاش می‌کند.</string>
+    <string name="tor_bridge_lines_label">خطوط بریج Webtunnel</string>
+    <string name="tor_bridge_lines_hint">هر سطر یک خط بریج</string>
+    <string name="tor_bridge_lines_description">اختیاری. اگر خطوط Webtunnel اضافه کنید، Nyx به جای Snowflake از آن‌ها استفاده می‌کند.</string>
+    <string name="tor_bridge_lines_error">این‌ها خطوط بریج webtunnel نیستند. در هر سطر یک خط جای‌گذاری کنید که با «webtunnel» شروع شود.</string>
+    <string name="tor_bridge_use_snowflake">به جای آن از Snowflake استفاده کن</string>
+    <string name="tor_apply">اعمال</string>
+    <string name="tor_notice_applied">خطوط بریج ذخیره شد.</string>
+    <string name="tor_notice_lines_removed">خطوط بریج حذف شد. Nyx هر وقت به بریج نیاز داشته باشد از Snowflake استفاده می‌کند.</string>
+    <string name="tor_notice_reset">Tor بازنشانی شد.</string>
+    <string name="tor_notice_failed">تنظیمات اعمال نشد. دوباره تلاش کنید.</string>
+    <string name="tor_reset_section">عیب‌یابی</string>
+    <string name="tor_reset_title">بازنشانی Tor</string>
+    <string name="tor_reset_description">آنچه Tor روی این گوشی ذخیره کرده حذف می‌شود. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
+    <string name="tor_reset_confirm_title">Tor بازنشانی شود؟</string>
+    <string name="tor_reset_confirm_message">این کار Tor را متوقف می‌کند و هر چه را روی این گوشی ذخیره کرده حذف می‌کند. Whistleها و پیام‌های شما دست‌نخورده می‌مانند. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
+    <string name="tor_reset_confirm">بازنشانی</string>
+    <string name="tor_reset_cancel">لغو</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">پیشرفته</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">تنظیمات اتصال</string>
+
+    <string name="tor_for_all_cancel">لغو</string>
+    <string name="tor_for_all_not_changed">سطح همان‌طور که بود می‌ماند: تغییر نکرد. دوباره تلاش کنید.</string>
+    <string name="tor_for_all_not_saved">سطح جدید روشن است، اما ذخیره نشد. پس از راه‌اندازی مجدد برنامه سطح قبلی برمی‌گردد. برای تلاش دوباره، دوباره آن را انتخاب کنید.</string>
+    <string name="main_tor_banner_connecting">در حال اتصال از طریق Tor…</string>
+    <string name="main_tor_banner_bridging">به نظر می‌رسد Tor اینجا مسدود است. در حال اتصال از طریق بریج…</string>
+    <string name="main_tor_banner_stalled">Tor بیشتر از معمول طول می‌کشد. پیام‌های شما پس از اتصال ارسال می‌شوند.</string>
+    <string name="tor_for_all_banner_action">تنظیمات Tor</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">سطح حریم خصوصی</string>
+    <string name="privacy_level_row_description">استاندارد، متوسط یا بیشینه</string>
+    <string name="privacy_level_standard">استاندارد</string>
+    <string name="privacy_level_standard_description">سریع‌ترین. اعلان‌ها فوراً می‌رسند. سرور نشانی IP شما را می‌بیند.</string>
+    <string name="privacy_level_standard_description_push_app">سریع‌ترین. با برنامهٔ UnifiedPush اعلان‌ها فوراً می‌رسند. سرور نشانی IP شما را می‌بیند.</string>
+    <string name="privacy_level_tor">متوسط</string>
+    <string name="privacy_level_tor_description">پیام‌ها و مخاطبان شما از طریق Tor عبور می‌کنند. اعلان‌ها همچنان گوشی را از طریق Google یا از طریق برنامهٔ UnifiedPush شما، در صورت داشتن، بیدار می‌کنند؛ آن‌ها هیچ محتوایی از پیام‌ها ندارند.</string>
+    <string name="privacy_level_tor_description_push_app">پیام‌ها و مخاطبان شما از طریق Tor عبور می‌کنند. اعلان‌ها گوشی را از طریق برنامهٔ UnifiedPush شما، در صورت داشتن، بیدار می‌کنند؛ آن‌ها هیچ محتوایی از پیام‌ها ندارند.</string>
+    <string name="privacy_level_maximum">بیشینه</string>
+    <string name="privacy_level_maximum_description">همهٔ امکانات سطح متوسط، به‌علاوهٔ یک صندوق پست جداگانه برای هر مخاطب، تا سرور نتواند بفهمد چه کسی با چه کسی گفتگو می‌کند. بدون اعلان پوش و کندتر. Nyx یک اعلان بی‌صدا با عنوان «Nyx متصل می‌ماند» نشان می‌دهد و یک بار می‌خواهد بدون محدودیت باتری اجرا شود.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">سطح حریم خصوصی خود را انتخاب کنید</string>
+    <string name="privacy_setup_subtitle">هر زمان بخواهید می‌توانید آن را از تنظیمات، بخش سطح حریم خصوصی تغییر دهید.</string>
+    <string name="privacy_setup_continue">ادامه</string>
+
+</resources>

@@ -1,0 +1,124 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.AppLockCleanup
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
+import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.LATE_START_MS
+import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
+import com.nyx.nyxchat.domain.gcall.watchRing
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.notification.notificationKindOf
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Whether the device lets the app interrupt the person now: false under Do Not Disturb, which no ring or notification passes. */
+fun interface Interruptions {
+    fun allowed(): Boolean
+}
+
+/**
+ * What a `gcall-start` from another member does (`docs/protocols/group-calls.md`, "Announcing"). It is a group message, so there is no ring push:
+ * the start's own wake rings, in front of the app or behind it, for a group of at most [GroupCallRules.RING_MAX_MEMBERS] that is not muted,
+ * under no Do Not Disturb and outside any other call, for a start younger than [GroupCallRules.RING_MAX_AGE_MS]. Any other start is the generic new-message
+ * notification, which the notifier itself holds back while the app is in front.
+ *
+ * A start that is [LATE_START_MS] old or older is looked at first: its room is peeked once, for [PEEK_BUDGET_MS] at most, and an empty room
+ * is the plain notification, not a ring. A ring that goes on is watched ([watchRing]) and stops when the room is found empty. The watch
+ * stops with the ring: on Join, on Decline ([stopRing]), when the call ends and when the app locks.
+ */
+@Singleton
+class GroupCallAnnouncerImpl internal constructor(
+    private val groups: dagger.Lazy<GroupRepository>,
+    private val conversations: dagger.Lazy<ConversationDao>,
+    private val ringer: GroupCallRinger,
+    private val interruptions: Interruptions,
+    private val engagement: CallEngagement,
+    private val gate: GroupCallGatePort,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long,
+) : GroupCallAnnouncer,
+    AppLockCleanup {
+    @Inject
+    constructor(
+        groups: dagger.Lazy<GroupRepository>,
+        conversations: dagger.Lazy<ConversationDao>,
+        ringer: GroupCallRinger,
+        interruptions: Interruptions,
+        engagement: CallEngagement,
+        gate: GroupCallGatePort,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(groups, conversations, ringer, interruptions, engagement, gate, scope, System::currentTimeMillis)
+
+    private val watches = ConcurrentHashMap<String, Job>()
+
+    override suspend fun started(call: GroupCall): NotificationKind? {
+        val chat = conversations.get().getConversationById(call.groupId)?.let { ConversationMapper.toDomainModel(it) }
+        val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).first().size else 0
+        // A call already on takes no ring over it: the start is the plain chat notification
+        val interrupting = interruptions.allowed() && !engagement.isCallEngaged.value
+        return announce(call, chat, clock(), interrupting, members)
+    }
+
+    override fun stopRing(callId: String) {
+        watches.remove(callId)?.cancel()
+        ringer.stop(callId)
+    }
+
+    override suspend fun onLocked() {
+        watches.keys.toList().forEach { watches.remove(it)?.cancel() }
+    }
+
+    /**
+     * A muted chat stays silent, call or not, as for a message; a hidden one shows the plain chat notification and never
+     * rings; Do Not Disturb stops the ring.
+     */
+    internal suspend fun announce(call: GroupCall, chat: Conversation?, now: Long, interrupting: Boolean, members: Int): NotificationKind? {
+        if (chat?.isMutedAt(now) == true) return null
+        val rings = chat != null &&
+            !chat.isHidden &&
+            interrupting &&
+            members <= GroupCallRules.RING_MAX_MEMBERS &&
+            now - call.receivedAtMs <= GroupCallRules.RING_MAX_AGE_MS &&
+            call.receivedAtMs - call.startedAtMs <= GroupCallRules.RING_MAX_AGE_MS
+        if (rings && !(now - call.receivedAtMs >= LATE_START_MS && roomIsEmpty(call))) {
+            ringer.ring(call)
+            watch(call)
+            return null
+        }
+        return chat?.let { notificationKindOf(it.type, it.isHidden) } ?: NotificationKind.CHAT
+    }
+
+    private suspend fun roomIsEmpty(call: GroupCall): Boolean = gate.holding(call) {
+        withTimeoutOrNull(PEEK_BUDGET_MS) { gate.peek(call).count == 0 } == true
+    }
+
+    private fun watch(call: GroupCall) {
+        // Mapped before it runs, so a watch that ends at once removes its own entry and not a later one's
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val empty = gate.holding(call) { watchRing(call, { gate.peek(it) }, clock, ringing = { !engagement.groupEngaged }) }
+                if (empty) ringer.stop(call.callId)
+            } finally {
+                watches.remove(call.callId, coroutineContext[Job])
+            }
+        }
+        watches.put(call.callId, job)?.cancel()
+        job.start()
+    }
+}

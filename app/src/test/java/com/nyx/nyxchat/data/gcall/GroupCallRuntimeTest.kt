@@ -1,0 +1,383 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.data.call.CallSystem
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.websocket.control.MediatorConnection
+import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
+import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
+import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
+import com.nyx.nyxchat.domain.gcall.GroupCallGrant
+import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
+import com.nyx.nyxchat.domain.gcall.GroupCallMediaEvent
+import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
+import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
+import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
+import com.nyx.nyxchat.domain.gcall.GroupCallPhase
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallSightings
+import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.model.GroupMember
+import com.nyx.nyxchat.domain.repository.ControlFlushSummary
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Base64
+
+/** How [GroupCallRuntime] tells the group of a call it starts (`docs/protocols/group-calls.md`, "Group frames"). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class GroupCallRuntimeTest {
+
+    private companion object {
+        const val GROUP_ID = "group-1"
+        const val OUR_GROUP_DID = "did:peer:2.Ez6LSourGroup"
+        const val MEMBER_DID = "did:peer:2.Ez6LSmember"
+    }
+
+    /** What the runtime asked of the control outbox, in order. */
+    private class RecordingOutbox(unused: ControlOutboxRepository = mock()) : ControlOutboxRepository by unused {
+        val asked = mutableListOf<String>()
+        var start: GroupCallStart? = null
+
+        override suspend fun startGroupCall(start: GroupCallStart): Boolean {
+            asked += "start"
+            this.start = start
+            return true
+        }
+
+        override suspend fun endGroupCall(groupId: String, callId: String) {
+            asked += "end"
+        }
+
+        override suspend fun flush(): ControlFlushSummary {
+            asked += "flush"
+            return ControlFlushSummary(sent = 0, dropped = 0, owed = 0)
+        }
+    }
+
+    private class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
+        override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Opened
+
+        override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = grant?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
+    }
+
+    /** A room that connects at once, records the data messages it is asked to send and holds the frame keys it is given. */
+    private class Room : GroupCallMediaPort by mock() {
+        val emitted = MutableSharedFlow<GroupCallMediaEvent>(extraBufferCapacity = 16)
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val keys = HashMap<String, ByteArray>()
+        var ownPid: String? = null
+        override val events = emitted
+        override val frameKeys = object : GroupCallFrameKeys {
+            override fun setKey(pid: String, material: ByteArray, index: Int) {
+                keys[pid] = material
+            }
+
+            override fun ratchet(pid: String, index: Int): ByteArray? = null
+
+            override fun dropKey(pid: String) {
+                keys.remove(pid)
+            }
+        }
+
+        override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray) {
+            ownPid = pid
+            emitted.emit(GroupCallMediaEvent.Connected)
+        }
+
+        override suspend fun disconnect() = Unit
+        override fun setMicrophone(enabled: Boolean) = Unit
+        override fun setCamera(enabled: Boolean) = Unit
+
+        override suspend fun sendData(pid: String, payload: ByteArray): Boolean {
+            sent += pid to payload
+            return true
+        }
+
+        /** The kind of message each packet sent to [pid] holds, a cover being `cover`. */
+        fun kindsSentTo(pid: String, secret: ByteArray): List<String> = sent.filter { it.first == pid }.map { (_, packet) ->
+            val body = GroupCallEnvelope.open(GroupCallSecrets.dcKey(secret), ownPid!!, pid, packet)!!
+            if (body.isEmpty()) "cover" else JSONObject(String(body)).getString("t")
+        }
+    }
+
+    /** What the joiner [pid] sends us: [body] in a packet sealed under the call's data-channel key. */
+    private fun packetFrom(pid: String, to: String, secret: ByteArray, body: ByteArray): ByteArray = GroupCallEnvelope.seal(GroupCallSecrets.dcKey(secret), pid, to, body)!!
+
+    /** The pair ratchet as the identity: what is sealed is what opens. */
+    private val clearCipher = object : GroupCallPairCipher {
+        override suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray): ByteArray = plaintext
+        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray): ByteArray = ciphertext
+    }
+
+    private val groups: GroupRepository = mock {
+        onBlocking { getOurGroupDid(GROUP_ID) } doReturn OUR_GROUP_DID
+        onBlocking { getOtherMemberDids(GROUP_ID) } doReturn listOf(MEMBER_DID)
+        on { getGroupMembers(any()) } doReturn flowOf(listOf(GroupMember("Member", MEMBER_DID), GroupMember("Us", OUR_GROUP_DID)))
+    }
+
+    private val calls: GroupCallRepository = mock { on { observeFor(any()) } doReturn flowOf(emptyList()) }
+
+    private val control: MediatorControlClient = mock()
+
+    private val sightings = GroupCallSightings()
+
+    init {
+        val connection: MediatorConnection = mock { on { lists(MediatorFeature.GCALL) } doReturn true }
+        whenever(control.connection).thenReturn(MutableStateFlow(connection))
+    }
+
+    private fun TestScope.runtime(
+        outbox: RecordingOutbox,
+        gate: GroupCallGatePort = Gate(null),
+        media: GroupCallMediaPort = mock(),
+        system: CallSystem = mock { on { audio } doReturn emptyFlow() },
+        engagement: CallEngagement = CallEngagement(),
+    ): GroupCallRuntime {
+        val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
+        return GroupCallRuntime(
+            gate = gate,
+            calls = calls,
+            outbox = { outbox },
+            groups = { groups },
+            media = media,
+            video = mock(),
+            cipher = { clearCipher },
+            engagement = engagement,
+            system = { system },
+            surface = { mock() },
+            clock = { testScheduler.currentTime },
+            mailboxes = { mailboxes },
+            routeStore = mock<MediatorRouteStore>(),
+            conversations = { mock() },
+            sightings = sightings,
+            control = control,
+            scope = backgroundScope,
+        ).also { runCurrent() }
+    }
+
+    @Test
+    fun `a start is announced once the starter's room connected, and sent at once, not left for the next reconnect`() = runTest {
+        val outbox = RecordingOutbox()
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
+
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        assertEquals(listOf("start", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `the end of a call its starter leaves alone is sent at once, so an online member's ring stops`() = runTest {
+        val outbox = RecordingOutbox()
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        outbox.asked.clear()
+
+        runtime.hangUp()
+        runCurrent()
+
+        assertEquals(listOf("end", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `a start whose room never connected is announced to nobody`() = runTest {
+        val outbox = RecordingOutbox()
+        val runtime = runtime(outbox)
+
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        runtime.hangUp()
+        runCurrent()
+
+        assertEquals(emptyList<String>(), outbox.asked)
+    }
+
+    @Test
+    fun `a joiner is shown once its key came, whether before it showed or after, and is asked for it when none comes`() {
+        // keyBeforePresent: null sends no key, so the host has to ask for it
+        listOf(true, false, null).forEach { keyBeforePresent ->
+            runTest {
+                val outbox = RecordingOutbox()
+                val room = Room()
+                val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
+                assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+                runCurrent()
+                val start = outbox.start!!
+                val joiner = GroupCallSecrets.newPid(start.secret, MEMBER_DID)
+                val key = JSONObject().put("t", "key").put("call", start.callId).put("pid", joiner).put("i", 0)
+                    .put("k", Base64.getEncoder().encodeToString(ByteArray(32))).toString().toByteArray()
+                val present = GroupCallMediaEvent.RemotePresent(joiner, existing = false)
+                val keyed = GroupCallMediaEvent.Data(joiner, packetFrom(joiner, room.ownPid!!, start.secret, key))
+
+                when (keyBeforePresent) {
+                    true -> listOf(keyed, present)
+                    false -> listOf(present, keyed)
+                    null -> listOf(present)
+                }.forEach { room.emitted.emit(it) }
+                runCurrent()
+                advanceTimeBy(3_001)
+
+                val sent = room.kindsSentTo(joiner, start.secret)
+                assertEquals("key before: $keyBeforePresent", keyBeforePresent != true, "need" in sent)
+                assertEquals("key before: $keyBeforePresent", if (keyBeforePresent == null) 0 else 1, runtime.state.value.participants.size)
+                assertEquals("key before: $keyBeforePresent", keyBeforePresent != null, "key" in sent)
+                runtime.hangUp()
+                runCurrent()
+            }
+        }
+    }
+
+    @Test
+    fun `a member we meet in the room that no roster member owns is shown nothing and sent only a cover`() = runTest {
+        val outbox = RecordingOutbox()
+        val room = Room()
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        val start = outbox.start!!
+
+        room.emitted.emit(GroupCallMediaEvent.RemotePresent("0123456789abcdef0123456789abcdef", existing = true))
+        runCurrent()
+
+        assertEquals(listOf("cover"), room.kindsSentTo("0123456789abcdef0123456789abcdef", start.secret))
+        assertTrue(runtime.state.value.participants.isEmpty())
+    }
+
+    @Test
+    fun `a call ends and tells nobody when we are no longer in the group`() = runTest {
+        val outbox = RecordingOutbox()
+        val room = Room()
+        val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(GroupMember("Member", MEMBER_DID), GroupMember("Us", OUR_GROUP_DID))) }
+        whenever(groups.getGroupMembers(any())).thenReturn(members)
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        members.emit(listOf(GroupMember("Member", MEMBER_DID)))
+        runCurrent()
+
+        assertEquals(GroupCallPhase.ENDED, runtime.state.value.phase)
+        assertEquals(listOf("start", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `a call this device leaves or loses ends the system call and the engagement`() {
+        listOf("hang up alone", "hang up with someone in the call", "media lost").forEach { edge ->
+            runTest {
+                val outbox = RecordingOutbox()
+                val room = Room()
+                val system: CallSystem = mock { on { audio } doReturn emptyFlow() }
+                val engagement = CallEngagement()
+                val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, system, engagement)
+                assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+                runCurrent()
+                assertTrue(edge, engagement.groupEngaged)
+
+                when (edge) {
+                    "hang up alone" -> runtime.hangUp()
+                    "hang up with someone in the call" -> {
+                        val start = outbox.start!!
+                        val other = GroupCallSecrets.newPid(start.secret, MEMBER_DID)
+                        val key = JSONObject().put("t", "key").put("call", start.callId).put("pid", other).put("i", 0)
+                            .put("k", Base64.getEncoder().encodeToString(ByteArray(32))).toString().toByteArray()
+                        room.emitted.emit(GroupCallMediaEvent.RemotePresent(other, existing = true))
+                        room.emitted.emit(GroupCallMediaEvent.Data(other, packetFrom(other, room.ownPid!!, start.secret, key)))
+                        runCurrent()
+                        runtime.hangUp()
+                    }
+                    else -> room.emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
+                }
+                runCurrent()
+
+                inOrder(system) {
+                    verify(system, atLeastOnce()).followGroup(anyOrNull(), any(), any())
+                    verify(system, atLeastOnce()).endGroup()
+                }
+                assertFalse(edge, engagement.groupEngaged)
+                assertEquals("$edge: joinable a while after we left", edge == "hang up with someone in the call", sightings.leftLiveAt(outbox.start!!.callId) != null)
+            }
+        }
+    }
+
+    @Test
+    fun `a leaver's key is dropped and a key of it still on its way is not set again`() = runTest {
+        val outbox = RecordingOutbox()
+        val room = Room()
+        runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room).start(GROUP_ID, video = false, warned = true)
+        runCurrent()
+        val start = outbox.start!!
+        val other = GroupCallSecrets.newPid(start.secret, MEMBER_DID)
+        fun keyed() = GroupCallMediaEvent.Data(
+            other,
+            packetFrom(
+                other,
+                room.ownPid!!,
+                start.secret,
+                JSONObject().put("t", "key").put("call", start.callId).put("pid", other).put("i", 0).put("k", Base64.getEncoder().encodeToString(ByteArray(32))).toString().toByteArray(),
+            ),
+        )
+        room.emitted.emit(GroupCallMediaEvent.RemotePresent(other, existing = true))
+        room.emitted.emit(keyed())
+        runCurrent()
+        assertTrue(other in room.keys)
+
+        room.emitted.emit(GroupCallMediaEvent.RemoteLeft(other))
+        room.emitted.emit(keyed())
+        runCurrent()
+
+        assertFalse(other in room.keys)
+    }
+
+    @Test
+    fun `the call holds its room from the start until it ends, and gives it back once`() = runTest {
+        val holds = mutableListOf<String>()
+        val gate = object : GroupCallGatePort by Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)) {
+            override fun hold(room: String) {
+                holds += "hold"
+            }
+
+            override fun release(room: String) {
+                holds += "release"
+            }
+        }
+        val runtime = runtime(RecordingOutbox(), gate, Room())
+
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        runtime.hangUp()
+        runCurrent()
+        runtime.dismiss()
+        runCurrent()
+
+        assertEquals(listOf("hold", "release"), holds)
+    }
+}

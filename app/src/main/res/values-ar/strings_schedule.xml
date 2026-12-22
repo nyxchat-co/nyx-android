@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">جدولة الإرسال</string>
+    <string name="schedule_sheet_title">جدولة الإرسال</string>
+    <string name="schedule_sheet_explainer">يرسلها Nyx في الوقت الذي تختاره. إذا كان Nyx مقفلًا حينها، تُرسل عند فتح القفل.</string>
+    <string name="schedule_option_later_today">لاحقًا اليوم</string>
+    <string name="schedule_option_tomorrow_morning">صباح الغد</string>
+    <string name="schedule_option_custom">اختيار التاريخ والوقت</string>
+    <string name="schedule_sends_today">تُرسل اليوم في %1$s</string>
+    <string name="schedule_sends_tomorrow">تُرسل غدًا في %1$s</string>
+    <string name="schedule_sends_day">تُرسل %1$s في %2$s</string>
+    <string name="schedule_sends_when_unlocked">ستُرسل عند فتح القفل</string>
+    <string name="schedule_past_time">اختر وقتًا في المستقبل</string>
+    <string name="schedule_done">تمت الجدولة</string>
+    <string name="schedule_error_not_scheduled">تعذّرت جدولة هذه الرسالة</string>
+    <string name="schedule_error_gone">أُرسلت هذه الرسالة أو حُذفت بالفعل</string>
+    <string name="schedule_menu_title">رسالة مجدولة</string>
+    <string name="schedule_menu_edit">تعديل النص</string>
+    <string name="schedule_menu_change_time">تغيير الوقت</string>
+    <string name="schedule_menu_send_now">إرسال الآن</string>
+    <string name="schedule_edit_title">تعديل الرسالة المجدولة</string>
+    <string name="schedule_edit_save">حفظ</string>
+    <string name="schedule_picker_date_title">اختر تاريخًا</string>
+    <string name="schedule_picker_time_title">اختر وقتًا</string>
+    <string name="schedule_picker_next">التالي</string>
+    <string name="schedule_picker_confirm">جدولة</string>
+    <string name="schedule_bubble_action">خيارات الرسالة المجدولة</string>
+
+</resources>

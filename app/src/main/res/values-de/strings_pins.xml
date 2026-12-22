@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_action_pin">Anheften</string>
+    <string name="pin_action_unpin">Lösen</string>
+    <string name="pin_sheet_title">Nachricht anheften</string>
+    <string name="pin_duration_day">24 Stunden</string>
+    <string name="pin_duration_week">7 Tage</string>
+    <string name="pin_duration_month">30 Tage</string>
+    <string name="pin_duration_forever">Für immer</string>
+    <string name="pin_banner_description">Angeheftete Nachricht</string>
+    <string name="pin_bubble_description">Angeheftet</string>
+    <string name="pin_line_you">Du hast eine Nachricht angeheftet</string>
+    <string name="pin_line_other">%1$s hat eine Nachricht angeheftet</string>
+    <string name="pin_line_unknown">Eine Nachricht wurde angeheftet</string>
+    <string name="unpin_line_you">Du hast eine Nachricht gelöst</string>
+    <string name="unpin_line_other">%1$s hat eine Nachricht gelöst</string>
+    <string name="unpin_line_unknown">Eine Nachricht wurde gelöst</string>
+    <string name="pin_refused">Diese Nachricht kann nicht angeheftet werden</string>
+    <string name="pin_banner_go">Zur Nachricht springen</string>
+    <string name="pin_banner_position">Anheftung %1$d von %2$d</string>
+</resources>

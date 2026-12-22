@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">Grupni poziv je u toku</string>
+    <string name="gcall_join">Pridružite se</string>
+    <string name="gcall_return">Vratite se</string>
+    <string name="gcall_row_live">U toku</string>
+    <string name="gcall_ring_title">Grupni poziv je počeo</string>
+    <string name="gcall_participants">Učesnici</string>
+    <string name="gcall_you">Vi</string>
+    <string name="gcall_waiting">Čeka se da se pridruže i drugi…</string>
+    <string name="gcall_error_needs_subscription">Za pokretanje grupnog poziva potrebna je pretplata</string>
+    <string name="gcall_error_unavailable">Grupni poziv trenutno nije dostupan</string>
+    <string name="gcall_error_gone">Ovaj grupni poziv je završen</string>
+    <string name="gcall_muted">Isključen zvuk</string>
+    <string name="gcall_view_grid">Prikaz u mreži</string>
+    <string name="gcall_view_speaker">Prikaz govornika</string>
+    <string name="gcall_participants_count">Učesnika: %1$d</string>
+    <string name="gcall_screen_of">Ekran: %1$s</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The message menu action that pins the selected message -->
+    <string name="pin_action_pin">Pin</string>
+    <!-- The action that takes a pin off, in the message menu and the banner -->
+    <string name="pin_action_unpin">Unpin</string>
+    <!-- The title of the sheet that asks how long a pin lasts -->
+    <string name="pin_sheet_title">Pin message</string>
+    <!-- A pin lasting one day -->
+    <string name="pin_duration_day">24 hours</string>
+    <!-- A pin lasting a week, the one preselected -->
+    <string name="pin_duration_week">7 days</string>
+    <!-- A pin lasting thirty days -->
+    <string name="pin_duration_month">30 days</string>
+    <!-- A pin that never ends -->
+    <string name="pin_duration_forever">Forever</string>
+    <!-- The pinned-message banner under the chat header, and its sheet title -->
+    <string name="pin_banner_description">Pinned message</string>
+    <!-- The mark beside the time of a pinned bubble -->
+    <string name="pin_bubble_description">Pinned</string>
+    <!-- The line a chat draws when we pin a message -->
+    <string name="pin_line_you">You pinned a message</string>
+    <!-- The same, by another member; %1$s is their name -->
+    <string name="pin_line_other">%1$s pinned a message</string>
+    <!-- The same, with no one to name -->
+    <string name="pin_line_unknown">A message was pinned</string>
+    <string name="unpin_line_you">You unpinned a message</string>
+    <string name="unpin_line_other">%1$s unpinned a message</string>
+    <string name="unpin_line_unknown">A message was unpinned</string>
+    <!-- Said when the message can no longer be pinned -->
+    <string name="pin_refused">This message can\'t be pinned</string>
+    <!-- What a screen reader says of the banner: it goes to the pinned message -->
+    <string name="pin_banner_go">Go to message</string>
+    <!-- What a screen reader says of the banner's counter; %1$d is this pin, %2$d how many -->
+    <string name="pin_banner_position">Pin %1$d of %2$d</string>
+</resources>

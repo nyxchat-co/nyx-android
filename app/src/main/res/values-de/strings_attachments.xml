@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">Ein Foto kann Ihr Telefon verraten und wo es aufgenommen wurde; Screenshots zeigen Ihre Bildschirmgröße.</string>
+    <string name="attachment_whistle_warning_document">Was in der Datei erhalten bleibt: Namen der Autoren, Bearbeitungsverlauf und Kommentare, eingebettete Bilder mit ihren EXIF-Daten, Tracking-Punkte des Druckers und der Inhalt selbst.</string>
+    <string name="attachment_whistle_warning_voice">Ihre Stimme kann Sie identifizieren</string>
+    <string name="attachment_whistle_warning_cancel">Abbrechen</string>
+    <string name="attachment_whistle_warning_continue">Weiter</string>
+    <string name="attachment_whistle_warning_send">Senden</string>
+    <string name="attachment_whistle_keep_name">Ursprünglichen Namen behalten</string>
+    <string name="attachment_whistle_keep_name_supporting">Ist dies aus, wird die Datei als „document“ mit der Endung ihres Typs gesendet.</string>
+    <string name="attachment_whistle_keep_name_state_on">An</string>
+    <string name="attachment_whistle_keep_name_state_off">Aus</string>
+    <string name="attachment_error_not_accepted">Die Organisation nimmt diese Datei nicht an</string>
+    <string name="attachment_state_unopenable_by_organisation">Konnte von der Organisation nicht geöffnet werden</string>
+
+    <string name="attachment_fallback_photo">Hat ein Foto gesendet, das auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
+    <string name="attachment_fallback_video">Hat ein Video gesendet, das auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
+    <string name="attachment_fallback_voice">Hat eine Sprachnachricht gesendet, die auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
+    <string name="attachment_fallback_file">Hat eine Datei gesendet, die auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
+
+    <string name="attachment_export_warning_other_app">Die andere App kann eine Verbindung zum Internet herstellen und dabei Ihre IP-Adresse verraten und wann Sie diese Datei geöffnet haben.</string>
+    <string name="attachment_export_warning_office">Office-Dokumente laden beim Öffnen oft Inhalte aus dem Internet.</string>
+
+    <string name="attachment_export_open_with">Öffnen mit…</string>
+    <string name="attachment_export_share">Teilen…</string>
+    <string name="attachment_export_save">Auf dem Gerät speichern</string>
+    <string name="attachment_export_confirm_open_title">In einer anderen App öffnen?</string>
+    <string name="attachment_export_confirm_share_title">Mit einer anderen App teilen?</string>
+    <string name="attachment_export_cancel">Abbrechen</string>
+    <string name="attachment_export_continue">Weiter</string>
+    <string name="attachment_export_saved">Gespeichert</string>
+    <string name="attachment_export_save_failed">Speichern fehlgeschlagen</string>
+    <string name="attachment_export_open_failed">Konnte nicht in einer anderen App geöffnet werden</string>
+    <string name="attachment_export_share_failed">Teilen fehlgeschlagen</string>
+    <string name="attachment_export_no_app">Keine App kann diese Datei öffnen</string>
+    <string name="attachment_export_preparing">Wird vorbereitet…</string>
+
+    <string name="content_desc_attach">Foto oder Datei anhängen</string>
+    <string name="attachment_sheet_title">Anhängen</string>
+    <string name="attachment_sheet_camera">Kamera</string>
+    <string name="attachment_sheet_photos">Fotos</string>
+    <string name="attachment_sheet_files">Dateien</string>
+
+    <string name="attachment_strip_photo">Foto</string>
+    <string name="attachment_strip_camera_photo">Kamerafoto</string>
+    <string name="attachment_strip_file">Datei</string>
+    <string name="content_desc_attachment_remove">%1$s entfernen</string>
+    <string name="attachment_caption_placeholder">Bildunterschrift hinzufügen</string>
+
+    <string name="attachment_send_as_file">Als Datei senden</string>
+    <string name="attachment_send_as_file_item">%1$s als Datei senden</string>
+    <string name="attachment_send_as_file_supporting">Sendet das Original ohne Verkleinerung. Alles, was darin gespeichert ist, etwa der Standort, bleibt erhalten.</string>
+    <string name="attachment_send_as_file_state_on">An</string>
+    <string name="attachment_send_as_file_state_off">Aus</string>
+
+    <string name="attachment_error_too_many_items">Es können höchstens 10 Elemente auf einmal angehängt werden</string>
+    <string name="attachment_error_too_large">Diese Datei ist zu groß (max. 100 MB)</string>
+    <string name="attachment_error_not_available">In dieser Unterhaltung können keine Anhänge gesendet werden</string>
+    <string name="attachment_error_not_sent">Der Anhang konnte nicht gesendet werden</string>
+    <string name="attachment_error_capture_failed">Das Foto konnte nicht aufgenommen werden</string>
+
+    <string name="content_desc_camera_shutter">Foto aufnehmen</string>
+    <string name="content_desc_camera_flip">Kamera wechseln</string>
+    <string name="content_desc_camera_close">Kamera schließen</string>
+    <string name="camera_permission_message">Erlaube den Kamerazugriff, um ein Foto aufzunehmen. Das Foto bleibt in Nyx und wird ohne Standort- und Kameradaten gesendet.</string>
+
+    <string name="camera_mode_photo">Foto</string>
+    <string name="camera_mode_video">Video</string>
+    <string name="content_desc_camera_record">Aufnahme starten</string>
+    <string name="content_desc_camera_stop">Aufnahme beenden</string>
+    <string name="content_desc_camera_recording_time">Aufnahme, %1$s</string>
+    <string name="camera_video_without_sound">Aufnahme ohne Ton</string>
+    <string name="camera_allow_microphone">Mikrofon erlauben</string>
+    <string name="attachment_error_record_failed">Das Video konnte nicht aufgenommen werden</string>
+    <string name="attachment_strip_video">Video</string>
+    <string name="attachment_strip_camera_video">Kameravideo</string>
+    <string name="attachment_error_too_long">Dieses Video ist zu lang (max. 15 Min.)</string>
+
+    <string name="attachment_preview_photo">Foto</string>
+    <string name="attachment_preview_video">Video</string>
+    <string name="attachment_preview_voice">Sprachnachricht</string>
+    <string name="attachment_preview_file">Datei</string>
+
+    <string name="attachment_state_preparing_photo">Foto wird vorbereitet…</string>
+    <string name="attachment_state_preparing_video">Video wird vorbereitet…</string>
+    <string name="attachment_state_preparing_voice">Sprachnachricht wird vorbereitet…</string>
+    <string name="attachment_state_preparing_file">Datei wird vorbereitet…</string>
+    <string name="attachment_state_waiting_to_send">Wartet auf Versand</string>
+    <string name="attachment_state_sending">Wird gesendet…</string>
+    <string name="attachment_state_downloading">Wird heruntergeladen…</string>
+    <string name="attachment_state_expired">Abgelaufen</string>
+    <string name="attachment_state_unavailable">Nicht mehr verfügbar</string>
+    <string name="attachment_state_expired_before_sending">Vor dem Senden abgelaufen</string>
+    <string name="attachment_state_corrupt">Konnte nicht geöffnet werden (beschädigt)</string>
+    <string name="attachment_state_unopenable">Konnte nicht geöffnet werden</string>
+    <string name="attachment_state_type_mismatch">Inhalt passt nicht zum angegebenen Typ</string>
+
+    <string name="attachment_error_source_gone">Quelle nicht mehr verfügbar</string>
+    <string name="attachment_error_server_unavailable">Anhänge sind auf diesem Server noch nicht verfügbar.</string>
+    <string name="attachment_error_daily_limit">Tägliches Anhanglimit erreicht</string>
+    <string name="attachment_error_prepare">Dieses Element konnte nicht vorbereitet werden</string>
+
+    <string name="attachment_action_download">Herunterladen</string>
+    <string name="attachment_action_cancel">Abbrechen</string>
+    <string name="attachment_action_cancel_description">Senden dieser Nachricht abbrechen</string>
+    <string name="attachment_action_cancel_download">Download abbrechen</string>
+    <string name="attachment_action_open_photo">Foto öffnen</string>
+    <string name="attachment_action_play_animation">Animation abspielen</string>
+    <string name="attachment_action_open_video">Video abspielen</string>
+    <string name="attachment_action_play">Abspielen</string>
+    <string name="attachment_action_pause">Pause</string>
+
+    <string name="attachment_content_desc_photo">Fotoanhang</string>
+    <string name="attachment_content_desc_video">Videoanhang</string>
+    <string name="attachment_content_desc_voice">Sprachnachricht</string>
+    <string name="attachment_content_desc_file">Dateianhang</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">Wiedergabegeschwindigkeit %1$sx</string>
+    <string name="attachment_content_desc_voice_position">Position der Sprachnachricht</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">Sprachnachricht aufnehmen</string>
+    <string name="attachment_voice_record_stop">Aufnahme beenden</string>
+    <string name="attachment_voice_record_cancel">Aufnahme abbrechen</string>
+    <string name="attachment_voice_recording">Aufnahme läuft</string>
+    <string name="attachment_voice_hold_hint">Zum Aufnehmen gedrückt halten</string>
+    <string name="attachment_voice_slide_to_cancel">Zum Abbrechen wischen</string>
+    <string name="attachment_voice_locked">Aufnahme gesperrt</string>
+    <string name="attachment_voice_send">Sprachnachricht senden</string>
+    <string name="attachment_voice_permission_message">Erlaube den Mikrofonzugriff, um eine Sprachnachricht aufzunehmen. Die Sprachnachricht bleibt in Nyx und wird ohne Metadaten gesendet.</string>
+    <string name="attachment_voice_permission_allow">Mikrofon zulassen</string>
+    <string name="attachment_voice_permission_settings">Einstellungen öffnen</string>
+    <string name="attachment_strip_voice">Sprachnachricht %1$s</string>
+    <string name="attachment_error_microphone">Das Mikrofon ist nicht verfügbar</string>
+    <string name="attachment_error_voice_alone">Eine Sprachnachricht wird allein gesendet</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">Foto %1$d von %2$d</string>
+    <string name="attachment_album_cell_video">Video %1$d von %2$d</string>
+    <string name="attachment_album_page">Seite %1$d von %2$d</string>
+    <string name="attachment_album_page_next">Nächste Seite</string>
+    <string name="attachment_album_page_previous">Vorherige Seite</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">Einmal ansehen. Zum Öffnen tippen.</string>
+    <string name="view_once_opened">Geöffnet</string>
+    <string name="view_once_sent">Einmal ansehen</string>
+    <string name="view_once_toggle_label">Einmal ansehen</string>
+    <string name="view_once_toggle_on">An</string>
+    <string name="view_once_toggle_off">Aus</string>
+    <string name="view_once_toggle_supporting">Es lässt sich auf ihrem Telefon nur einmal öffnen und wird danach gelöscht. Speichern, Teilen und Weiterleiten sind nicht möglich.</string>
+    <string name="attachment_viewer_view_once">Einmal ansehen</string>
+    <string name="editor_title">Foto bearbeiten</string>
+    <string name="editor_crop">Zuschneiden</string>
+    <string name="editor_rotate">Drehen</string>
+    <string name="editor_draw">Zeichnen</string>
+    <string name="editor_blur">Verpixeln</string>
+    <string name="editor_undo">Rückgängig</string>
+    <string name="editor_done">Fertig</string>
+    <string name="editor_discard_title">Änderungen verwerfen?</string>
+    <string name="editor_discard_body">Das Foto bleibt so, wie es war, bevor Sie den Editor geöffnet haben.</string>
+    <string name="editor_discard_keep">Weiter bearbeiten</string>
+    <string name="editor_discard_confirm">Verwerfen</string>
+    <string name="editor_reset">Zuschnitt zurücksetzen</string>
+    <string name="editor_blur_hint">Verpixeln ist endgültig: Die Bildpunkte darunter gehen verloren.</string>
+    <string name="editor_edit_item">%1$s bearbeiten</string>
+    <string name="editor_width_thin">Dünn</string>
+    <string name="editor_width_medium">Mittel</string>
+    <string name="editor_width_thick">Dick</string>
+    <string name="editor_color_white">Weiß</string>
+    <string name="editor_color_black">Schwarz</string>
+    <string name="editor_color_yellow">Gelb</string>
+    <string name="editor_color_red">Rot</string>
+    <string name="editor_color_blue">Blau</string>
+    <string name="attachment_whistle_warning_edit_hint">Um ein Gesicht, einen Namen oder eine Nummer zu verpixeln, brechen Sie ab und tippen Sie auf den Stift am Foto.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">Teilen</string>
+    <string name="attachment_viewer_save">Speichern</string>
+    <string name="attachment_viewer_show_in_chat">Im Chat zeigen</string>
+    <string name="attachment_viewer_info">Info</string>
+    <string name="attachment_info_sent">Gesendet</string>
+    <string name="attachment_info_received">Empfangen</string>
+    <string name="attachment_info_type">Typ</string>
+    <string name="attachment_info_size">Größe</string>
+    <string name="attachment_info_dimensions">Abmessungen</string>
+</resources>

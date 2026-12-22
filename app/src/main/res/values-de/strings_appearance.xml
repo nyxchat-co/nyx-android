@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">Darstellung</string>
+    <string name="appearance_theme_dark">Dunkel</string>
+    <string name="appearance_theme_light">Hell</string>
+    <string name="appearance_theme_system">System</string>
+    <string name="appearance_setup_title">Wählen Sie, wie Nyx aussieht</string>
+    <string name="appearance_setup_subtitle">Dunkel ist die Voreinstellung. Sie können das jederzeit in den Einstellungen unter „Darstellung“ ändern.</string>
+    <string name="appearance_setup_continue">Weiter</string>
+
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_action_pin">Épingler</string>
+    <string name="pin_action_unpin">Désépingler</string>
+    <string name="pin_sheet_title">Épingler le message</string>
+    <string name="pin_duration_day">24 heures</string>
+    <string name="pin_duration_week">7 jours</string>
+    <string name="pin_duration_month">30 jours</string>
+    <string name="pin_duration_forever">Pour toujours</string>
+    <string name="pin_banner_description">Message épinglé</string>
+    <string name="pin_bubble_description">Épinglé</string>
+    <string name="pin_line_you">Vous avez épinglé un message</string>
+    <string name="pin_line_other">%1$s a épinglé un message</string>
+    <string name="pin_line_unknown">Un message a été épinglé</string>
+    <string name="unpin_line_you">Vous avez désépinglé un message</string>
+    <string name="unpin_line_other">%1$s a désépinglé un message</string>
+    <string name="unpin_line_unknown">Un message a été désépinglé</string>
+    <string name="pin_refused">Ce message ne peut pas être épinglé</string>
+    <string name="pin_banner_go">Aller au message</string>
+    <string name="pin_banner_position">Épingle %1$d sur %2$d</string>
+</resources>

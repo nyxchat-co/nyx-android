@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">Фотография может выдать ваш телефон и место съёмки; снимки экрана показывают размер вашего экрана.</string>
+    <string name="attachment_whistle_warning_document">Что остаётся внутри файла: имена авторов, история правок и комментарии, встроенные изображения с их данными EXIF, следящие точки принтера и само содержимое.</string>
+    <string name="attachment_whistle_warning_voice">Ваш голос может вас выдать</string>
+    <string name="attachment_whistle_warning_cancel">Отмена</string>
+    <string name="attachment_whistle_warning_continue">Продолжить</string>
+    <string name="attachment_whistle_warning_send">Отправить</string>
+    <string name="attachment_whistle_keep_name">Сохранить исходное имя</string>
+    <string name="attachment_whistle_keep_name_supporting">Если выключено, файл отправляется как «document» с расширением его типа.</string>
+    <string name="attachment_whistle_keep_name_state_on">Вкл.</string>
+    <string name="attachment_whistle_keep_name_state_off">Выкл.</string>
+    <string name="attachment_error_not_accepted">Организация не принимает этот файл</string>
+    <string name="attachment_state_unopenable_by_organisation">Организации не удалось его открыть</string>
+
+    <string name="attachment_fallback_photo">Отправлено фото, которое не удалось доставить на это устройство. Обновление Nyx может помочь.</string>
+    <string name="attachment_fallback_video">Отправлено видео, которое не удалось доставить на это устройство. Обновление Nyx может помочь.</string>
+    <string name="attachment_fallback_voice">Отправлено голосовое сообщение, которое не удалось доставить на это устройство. Обновление Nyx может помочь.</string>
+    <string name="attachment_fallback_file">Отправлен файл, который не удалось доставить на это устройство. Обновление Nyx может помочь.</string>
+
+    <string name="content_desc_attach">Прикрепить фото или файл</string>
+    <string name="attachment_sheet_title">Прикрепить</string>
+    <string name="attachment_sheet_camera">Камера</string>
+    <string name="attachment_sheet_photos">Фото</string>
+    <string name="attachment_sheet_files">Файлы</string>
+
+    <string name="attachment_strip_photo">Фото</string>
+    <string name="attachment_strip_camera_photo">Фото с камеры</string>
+    <string name="attachment_strip_file">Файл</string>
+    <string name="content_desc_attachment_remove">Убрать: %1$s</string>
+    <string name="attachment_caption_placeholder">Добавить подпись</string>
+
+    <string name="attachment_send_as_file">Отправить как файл</string>
+    <string name="attachment_send_as_file_item">Отправить %1$s как файл</string>
+    <string name="attachment_send_as_file_supporting">Отправляет оригинал без уменьшения. Всё, что хранится внутри, например местоположение, сохраняется.</string>
+    <string name="attachment_send_as_file_state_on">Вкл.</string>
+    <string name="attachment_send_as_file_state_off">Выкл.</string>
+
+    <string name="attachment_error_too_many_items">За раз можно прикрепить не более 10 элементов</string>
+    <string name="attachment_error_too_large">Файл слишком большой (макс. 100 МБ)</string>
+    <string name="attachment_error_not_available">В этом разговоре нельзя отправлять вложения</string>
+    <string name="attachment_error_not_sent">Не удалось отправить вложение</string>
+    <string name="attachment_error_capture_failed">Не удалось сделать фото</string>
+
+    <string name="content_desc_camera_shutter">Сделать фото</string>
+    <string name="content_desc_camera_flip">Переключить камеру</string>
+    <string name="content_desc_camera_close">Закрыть камеру</string>
+    <string name="camera_permission_message">Разрешите доступ к камере, чтобы сделать фото. Фото остаётся в Nyx и отправляется без местоположения и данных о камере.</string>
+
+    <string name="camera_mode_photo">Фото</string>
+    <string name="camera_mode_video">Видео</string>
+    <string name="content_desc_camera_record">Начать запись</string>
+    <string name="content_desc_camera_stop">Остановить запись</string>
+    <string name="content_desc_camera_recording_time">Запись, %1$s</string>
+    <string name="camera_video_without_sound">Запись без звука</string>
+    <string name="camera_allow_microphone">Разрешить микрофон</string>
+    <string name="attachment_error_record_failed">Не удалось записать видео</string>
+    <string name="attachment_strip_video">Видео</string>
+    <string name="attachment_strip_camera_video">Видео с камеры</string>
+    <string name="attachment_error_too_long">Видео слишком длинное (макс. 15 мин)</string>
+
+    <string name="attachment_export_warning_other_app">Другое приложение может подключиться к интернету и раскрыть ваш IP-адрес и время, когда вы открыли этот файл.</string>
+    <string name="attachment_export_warning_office">Документы Office при открытии часто загружают содержимое из интернета.</string>
+
+    <string name="attachment_export_open_with">Открыть с помощью…</string>
+    <string name="attachment_export_share">Поделиться…</string>
+    <string name="attachment_export_save">Сохранить на устройство</string>
+    <string name="attachment_export_confirm_open_title">Открыть в другом приложении?</string>
+    <string name="attachment_export_confirm_share_title">Поделиться с другим приложением?</string>
+    <string name="attachment_export_cancel">Отмена</string>
+    <string name="attachment_export_continue">Продолжить</string>
+    <string name="attachment_export_saved">Сохранено</string>
+    <string name="attachment_export_save_failed">Не удалось сохранить</string>
+    <string name="attachment_export_open_failed">Не удалось открыть в другом приложении</string>
+    <string name="attachment_export_share_failed">Не удалось поделиться</string>
+    <string name="attachment_export_no_app">Нет приложения, которое может открыть этот файл</string>
+    <string name="attachment_export_preparing">Подготовка…</string>
+
+    <string name="attachment_preview_photo">Фото</string>
+    <string name="attachment_preview_video">Видео</string>
+    <string name="attachment_preview_voice">Голосовое сообщение</string>
+    <string name="attachment_preview_file">Файл</string>
+
+    <string name="attachment_state_preparing_photo">Подготовка фото…</string>
+    <string name="attachment_state_preparing_video">Подготовка видео…</string>
+    <string name="attachment_state_preparing_voice">Подготовка голосового сообщения…</string>
+    <string name="attachment_state_preparing_file">Подготовка файла…</string>
+    <string name="attachment_state_waiting_to_send">Ожидает отправки</string>
+    <string name="attachment_state_sending">Отправка…</string>
+    <string name="attachment_state_downloading">Загрузка…</string>
+    <string name="attachment_state_expired">Срок истёк</string>
+    <string name="attachment_state_unavailable">Больше недоступно</string>
+    <string name="attachment_state_expired_before_sending">Срок истёк до отправки</string>
+    <string name="attachment_state_corrupt">Не удалось открыть (повреждено)</string>
+    <string name="attachment_state_unopenable">Не удалось открыть</string>
+    <string name="attachment_state_type_mismatch">Содержимое не соответствует его типу</string>
+
+    <string name="attachment_error_source_gone">Источник больше недоступен</string>
+    <string name="attachment_error_server_unavailable">Вложения на этом сервере пока недоступны.</string>
+    <string name="attachment_error_daily_limit">Достигнут дневной лимит вложений</string>
+    <string name="attachment_error_prepare">Не удалось подготовить этот элемент</string>
+
+    <string name="attachment_action_download">Скачать</string>
+    <string name="attachment_action_cancel">Отмена</string>
+    <string name="attachment_action_cancel_description">Отменить отправку этого сообщения</string>
+    <string name="attachment_action_cancel_download">Отменить загрузку</string>
+    <string name="attachment_action_open_photo">Открыть фото</string>
+    <string name="attachment_action_play_animation">Воспроизвести анимацию</string>
+    <string name="attachment_action_open_video">Воспроизвести видео</string>
+    <string name="attachment_action_play">Воспроизвести</string>
+    <string name="attachment_action_pause">Пауза</string>
+
+    <string name="attachment_content_desc_photo">Вложенное фото</string>
+    <string name="attachment_content_desc_video">Вложенное видео</string>
+    <string name="attachment_content_desc_voice">Голосовое сообщение</string>
+    <string name="attachment_content_desc_file">Вложенный файл</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">Скорость воспроизведения %1$sx</string>
+    <string name="attachment_content_desc_voice_position">Позиция голосового сообщения</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">Записать голосовое сообщение</string>
+    <string name="attachment_voice_record_stop">Остановить запись</string>
+    <string name="attachment_voice_record_cancel">Отменить запись</string>
+    <string name="attachment_voice_recording">Идёт запись</string>
+    <string name="attachment_voice_hold_hint">Удерживайте для записи</string>
+    <string name="attachment_voice_slide_to_cancel">Сдвиньте для отмены</string>
+    <string name="attachment_voice_locked">Запись зафиксирована</string>
+    <string name="attachment_voice_send">Отправить голосовое сообщение</string>
+    <string name="attachment_voice_permission_message">Разрешите доступ к микрофону, чтобы записать голосовое сообщение. Голосовое сообщение остаётся в Nyx и отправляется без метаданных.</string>
+    <string name="attachment_voice_permission_allow">Разрешить микрофон</string>
+    <string name="attachment_voice_permission_settings">Открыть настройки</string>
+    <string name="attachment_strip_voice">Голосовое сообщение %1$s</string>
+    <string name="attachment_error_microphone">Микрофон недоступен</string>
+    <string name="attachment_error_voice_alone">Голосовое сообщение отправляется отдельно</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">Фото %1$d из %2$d</string>
+    <string name="attachment_album_cell_video">Видео %1$d из %2$d</string>
+    <string name="attachment_album_page">Страница %1$d из %2$d</string>
+    <string name="attachment_album_page_next">Следующая страница</string>
+    <string name="attachment_album_page_previous">Предыдущая страница</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">Просмотр один раз. Нажмите, чтобы открыть.</string>
+    <string name="view_once_opened">Открыто</string>
+    <string name="view_once_sent">Просмотр один раз</string>
+    <string name="view_once_toggle_label">Просмотр один раз</string>
+    <string name="view_once_toggle_on">Вкл.</string>
+    <string name="view_once_toggle_off">Выкл.</string>
+    <string name="view_once_toggle_supporting">Открывается на телефоне получателя один раз, затем удаляется. Его нельзя сохранить, переслать или поделиться им.</string>
+    <string name="attachment_viewer_view_once">Просмотр один раз</string>
+    <string name="editor_title">Редактировать фото</string>
+    <string name="editor_crop">Обрезка</string>
+    <string name="editor_rotate">Повернуть</string>
+    <string name="editor_draw">Рисовать</string>
+    <string name="editor_blur">Размыть</string>
+    <string name="editor_undo">Отменить</string>
+    <string name="editor_done">Готово</string>
+    <string name="editor_discard_title">Отменить правки?</string>
+    <string name="editor_discard_body">Фото вернётся к тому виду, какой был до открытия редактора.</string>
+    <string name="editor_discard_keep">Продолжить</string>
+    <string name="editor_discard_confirm">Отменить правки</string>
+    <string name="editor_reset">Сбросить обрезку</string>
+    <string name="editor_blur_hint">Размытие необратимо: пикселы под ним теряются.</string>
+    <string name="editor_edit_item">Редактировать: %1$s</string>
+    <string name="editor_width_thin">Тонкая</string>
+    <string name="editor_width_medium">Средняя</string>
+    <string name="editor_width_thick">Толстая</string>
+    <string name="editor_color_white">Белый</string>
+    <string name="editor_color_black">Чёрный</string>
+    <string name="editor_color_yellow">Жёлтый</string>
+    <string name="editor_color_red">Красный</string>
+    <string name="editor_color_blue">Синий</string>
+    <string name="attachment_whistle_warning_edit_hint">Чтобы размыть лицо, имя или номер, отмените и нажмите карандаш на фото.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">Поделиться</string>
+    <string name="attachment_viewer_save">Сохранить</string>
+    <string name="attachment_viewer_show_in_chat">Показать в чате</string>
+    <string name="attachment_viewer_info">Информация</string>
+    <string name="attachment_info_sent">Отправлено</string>
+    <string name="attachment_info_received">Получено</string>
+    <string name="attachment_info_type">Тип</string>
+    <string name="attachment_info_size">Размер</string>
+    <string name="attachment_info_dimensions">Размеры</string>
+</resources>

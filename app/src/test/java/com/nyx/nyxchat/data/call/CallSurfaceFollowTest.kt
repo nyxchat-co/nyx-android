@@ -1,0 +1,401 @@
+package com.nyx.nyxchat.data.call
+
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.os.Vibrator
+import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
+import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.ui.call.CallActivity
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
+import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
+import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSettings
+
+/**
+ * What the OS is asked to show for each call state (`docs/protocols/calls.md`, "On the device"): a ring raises the ring, which
+ * falls back to the notification on its own where the service may not start, an engaged call is
+ * hosted by the service, and the ring is taken back once the call is answered or over.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestNyxChatApplication::class)
+class CallSurfaceFollowTest {
+
+    private class RecordingSurface : CallSurface {
+        val calls = mutableListOf<String>()
+
+        override fun raiseRing(aloud: Boolean) {
+            calls += "raiseRing(aloud=$aloud)"
+        }
+
+        override fun raiseFirstRing(aloud: Boolean) {
+            calls += "raiseFirstRing(aloud=$aloud)"
+        }
+
+        override fun postMissedCall() {
+            calls += "postMissedCall"
+        }
+
+        override fun hostCall() {
+            calls += "hostCall"
+        }
+
+        override fun clearRing() {
+            calls += "clearRing"
+        }
+
+        override fun setScreenVisible(visible: Boolean) {
+            calls += "setScreenVisible($visible)"
+        }
+
+        override fun fetchCallLane() {
+            calls += "fetchCallLane"
+        }
+    }
+
+    /** The application as the background sees it: the platform refuses every foreground service start. */
+    private class BackgroundContext(base: Application) : ContextWrapper(base) {
+        override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
+    }
+
+    @Test
+    fun `should raise the ring while a call rings here, quietly after Answer, host an engaged call and clear the ring otherwise`() {
+        val cases = listOf(
+            CallState(CallPhase.RINGING) to listOf("raiseRing(aloud=true)"),
+            CallState(CallPhase.PENDING_UNLOCK) to listOf("raiseRing(aloud=true)"),
+            CallState(CallPhase.RINGING, pinRequested = true) to listOf("raiseRing(aloud=false)"),
+            CallState(CallPhase.UNLOCKING) to listOf("raiseRing(aloud=false)"),
+            CallState(CallPhase.FETCHING) to listOf("raiseRing(aloud=false)"),
+            CallState(CallPhase.ACCEPTING) to listOf("clearRing", "hostCall"),
+            CallState(CallPhase.ENDED) to listOf("clearRing"),
+            CallState(CallPhase.IDLE) to listOf("clearRing"),
+        )
+        cases.forEach { (state, expected) ->
+            val surface = RecordingSurface()
+
+            surface.follow(state)
+
+            assertEquals("$state", expected, surface.calls)
+        }
+    }
+
+    @Test
+    fun `should raise only the first raise of each ring as new, with a push ring and its offer as one ring`() {
+        fun ringing(callId: CallId?) = CallState(CallPhase.RINGING, call = callId?.let { CallView(it, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false) })
+        val first = CallIds.LOW_ID
+        val second = CallIds.HIGH_ID
+        val rings = NewRings()
+        val states = listOf(
+            CallState(CallPhase.PENDING_UNLOCK) to true,
+            ringing(first) to false,
+            ringing(first).copy(pinRequested = true) to false,
+            ringing(second) to true,
+            CallState(CallPhase.ENDED) to false,
+            ringing(first) to true,
+            CallState(CallPhase.IDLE) to false,
+        )
+        states.forEachIndexed { step, (state, expected) -> assertEquals("step $step", expected, rings.isFirstRaise(state)) }
+
+        val surface = RecordingSurface()
+        surface.follow(ringing(first), firstRaise = true)
+        assertEquals(listOf("raiseFirstRing(aloud=true)"), surface.calls)
+    }
+
+    // Before Android 14: Robolectric has no switch for the full-screen intent permission, whose check is the platform's own
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `should open the call screen for the first raise of a loud ring on a locked phone that may draw over others, and not for a muted chat or under Do Not Disturb`() {
+        val cases = listOf(
+            // not muted, filter, first raise, opens
+            listOf(true, NotificationManager.INTERRUPTION_FILTER_ALL, true, true),
+            listOf(false, NotificationManager.INTERRUPTION_FILTER_ALL, true, false),
+            listOf(true, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true, false),
+            listOf(true, NotificationManager.INTERRUPTION_FILTER_ALL, false, false),
+        )
+        cases.forEach { (aloud, filter, firstRaise, opens) ->
+            // Given
+            val background = BackgroundRing()
+            shadowOf(background.app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+            ShadowSettings.setCanDrawOverlays(true)
+            background.manager.setInterruptionFilter(filter as Int)
+            shadowOf(background.app).clearNextStartedActivities()
+
+            // When
+            val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = !(aloud as Boolean))
+            background.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise as Boolean)
+
+            // Then
+            val started = shadowOf(background.app).nextStartedActivity
+            assertEquals("aloud=$aloud filter=$filter first=$firstRaise", opens, started?.component?.className == CallActivity::class.java.name)
+        }
+        ShadowSettings.setCanDrawOverlays(false)
+    }
+
+    @Test
+    fun `should open the call screen for the first raise of a loud ring while the app is open, and not for a muted chat, under Do Not Disturb or for a later raise`() {
+        val cases = listOf(
+            // muted, filter, first raise, opens
+            listOf(false, NotificationManager.INTERRUPTION_FILTER_ALL, true, true),
+            listOf(true, NotificationManager.INTERRUPTION_FILTER_ALL, true, false),
+            listOf(false, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true, false),
+            listOf(false, NotificationManager.INTERRUPTION_FILTER_ALL, false, false),
+        )
+        StartedActivities.install(RuntimeEnvironment.getApplication())
+        val open = Robolectric.buildActivity(Activity::class.java).create().start()
+        try {
+            cases.forEach { (muted, filter, firstRaise, opens) ->
+                // Given
+                val ring = BackgroundRing()
+                ring.manager.setInterruptionFilter(filter as Int)
+                shadowOf(ring.app).clearNextStartedActivities()
+
+                // When
+                val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.NAMED, null, null, null, null, null, false, muted = muted as Boolean)
+                ring.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise as Boolean)
+
+                // Then
+                val started = shadowOf(ring.app).nextStartedActivity
+                assertEquals("muted=$muted filter=$filter first=$firstRaise", opens, started?.component?.className == CallActivity::class.java.name)
+            }
+        } finally {
+            open.stop().destroy()
+        }
+    }
+
+    private class BackgroundRing {
+        val app: Application = RuntimeEnvironment.getApplication()
+        val manager: NotificationManager = app.getSystemService(NotificationManager::class.java)
+        val surface: AndroidCallSurface
+        val engagement = CallEngagement()
+
+        init {
+            val strings = AppLanguageStrings(app)
+            NotificationChannelRegistry(app, strings).register()
+            shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            val context = BackgroundContext(app)
+            val ringer = CallRinger(context)
+            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
+        }
+
+        val ring: Notification get() = shadowOf(manager).getNotification(CallNotifications.RING_ID)
+    }
+
+    @Test
+    fun `should post a ring the service could not host, full screen, looping and timed out, and take it back when the call ends`() {
+        // Given - the app in the background, where the service may not start
+        val background = BackgroundRing()
+
+        // When - an offer over the open socket rings
+        background.surface.follow(CallState(CallPhase.RINGING))
+
+        // Then
+        val ring = background.ring
+        assertNotNull(ring)
+        assertNotNull(ring.fullScreenIntent)
+        assertTrue(ring.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(CallConstants.ANSWERABLE_OFFER_AGE_MS, ring.timeoutAfter)
+
+        // When - the call ends
+        background.surface.follow(CallState(CallPhase.ENDED))
+
+        // Then
+        assertNull(shadowOf(background.manager).getNotification(CallNotifications.RING_ID))
+    }
+
+    @Test
+    fun `should ring loudly only for a chat that is not muted and with Do Not Disturb off, and otherwise silently on the silent channel with no full-screen intent`() {
+        val filters = mapOf(
+            "all" to NotificationManager.INTERRUPTION_FILTER_ALL,
+            "priority" to NotificationManager.INTERRUPTION_FILTER_PRIORITY,
+            "alarms" to NotificationManager.INTERRUPTION_FILTER_ALARMS,
+            "none" to NotificationManager.INTERRUPTION_FILTER_NONE,
+        )
+        for ((name, filter) in filters) {
+            for (muted in listOf(false, true)) {
+                // Given
+                val background = BackgroundRing()
+                background.manager.setInterruptionFilter(filter)
+
+                // When
+                background.surface.raiseRing(aloud = !muted)
+
+                // Then
+                val loud = name == "all" && !muted
+                val ring = background.ring
+                val case = "filter=$name muted=$muted"
+                assertEquals(case, if (loud) NotificationChannelSpec.CALLS_INCOMING.id else NotificationChannelSpec.CALLS_INCOMING_SILENT.id, ring.channelId)
+                assertEquals(case, loud, ring.flags and Notification.FLAG_INSISTENT != 0)
+                // A muted chat or Do Not Disturb never lights the screen
+                assertEquals(case, loud, ring.fullScreenIntent != null)
+            }
+        }
+    }
+
+    @Test
+    fun `should post the ring the service could not host with a timeout, and take it back on clearRing`() {
+        // Given - the service refused every foreground start and hands the ring to the surface
+        val background = BackgroundRing()
+
+        // When
+        background.surface.postRingWithoutService(aloud = true)
+
+        // Then
+        assertEquals(CallConstants.ANSWERABLE_OFFER_AGE_MS, background.ring.timeoutAfter)
+        assertTrue(background.ring.flags and Notification.FLAG_INSISTENT != 0)
+
+        // When
+        background.surface.clearRing()
+
+        // Then
+        assertNull(shadowOf(background.manager).getNotification(CallNotifications.RING_ID))
+    }
+
+    @Test
+    fun `should keep a refused group host start when a 1 to 1 ring is cleared, and retry it when a screen shows`() {
+        // Given - the background refuses the group host start, and the group call is on
+        val app = RuntimeEnvironment.getApplication()
+        var allowed = false
+        val starts = mutableListOf<Intent>()
+        val context = object : ContextWrapper(app) {
+            override fun startForegroundService(service: Intent): ComponentName {
+                if (!allowed) throw IllegalStateException("not allowed from the background")
+                starts += service
+                return ComponentName(app, CallService::class.java)
+            }
+        }
+        val engagement = CallEngagement().apply { setGroup(true) }
+        val ringer = CallRinger(context)
+        val surface = AndroidCallSurface(context, dagger.Lazy { error("unused") }, dagger.Lazy { error("unused") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
+        surface.hostGroupCall()
+
+        // When - a 1:1 call is cleared, and a screen shows with the platform now allowing the start
+        surface.clearRing()
+        allowed = true
+        surface.retryHost()
+
+        // Then
+        assertEquals(1, starts.size)
+
+        // When - the group call is over and a screen shows again
+        engagement.setGroup(false)
+        surface.retryHost()
+
+        // Then - nothing is started for it
+        assertEquals(1, starts.size)
+    }
+
+    @Test
+    fun `should take a sounding ring down and post it again silently when the chat turns out to be muted`() {
+        // Given - the generic push ring sounds
+        val background = BackgroundRing()
+        background.surface.raiseRing(aloud = true)
+        assertEquals(NotificationChannelSpec.CALLS_INCOMING.id, background.ring.channelId)
+
+        // When - the offer is unpacked and the chat is muted
+        background.surface.raiseRing(aloud = false)
+
+        // Then
+        val ring = background.ring
+        assertEquals(NotificationChannelSpec.CALLS_INCOMING_SILENT.id, ring.channelId)
+        assertFalse(ring.flags and Notification.FLAG_INSISTENT != 0)
+        assertNull(ring.fullScreenIntent)
+    }
+
+    @Test
+    fun `should quiet the ring while the call screen shows and ring again from the notification when it goes`() {
+        // Given - a ring in the notification shade
+        val background = BackgroundRing()
+        val ringing = CallState(CallPhase.RINGING)
+        background.surface.follow(ringing)
+
+        // When - the screen comes up over the ring
+        background.surface.setScreenVisible(true)
+        background.surface.follow(ringing)
+
+        // Then - the background ring is taken back, and the screen rings in its place
+        assertNull(shadowOf(background.manager).getNotification(CallNotifications.RING_ID))
+        assertTrue(shadowOf(background.app.getSystemService(Vibrator::class.java)).isVibrating)
+
+        // When - the screen goes while the call still rings
+        background.surface.setScreenVisible(false)
+        background.surface.follow(ringing)
+
+        // Then - the heads-up and the looping ringtone are back, and the screen's ring is off
+        val loud = background.ring
+        assertNotNull(loud)
+        assertFalse(shadowOf(background.app.getSystemService(Vibrator::class.java)).isVibrating)
+        assertEquals(NotificationChannelSpec.CALLS_INCOMING.id, loud.channelId)
+        assertNotNull(loud.fullScreenIntent)
+        assertTrue(loud.flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun `should not ring from the screen once the call has ended`() {
+        // Given - a ring under a visible screen
+        val background = BackgroundRing()
+        background.surface.setScreenVisible(true)
+        background.surface.follow(CallState(CallPhase.RINGING))
+
+        // When - the call ends
+        background.surface.follow(CallState(CallPhase.ENDED))
+
+        // Then
+        assertFalse(shadowOf(background.app.getSystemService(Vibrator::class.java)).isVibrating)
+    }
+
+    @Test
+    fun `should turn the screen on once for a loud ring on a sleeping phone, and never for a quiet one or an awake phone`() {
+        val cases = listOf(
+            // interactive, aloud, filter, wakes
+            listOf(false, true, NotificationManager.INTERRUPTION_FILTER_ALL, true),
+            listOf(false, false, NotificationManager.INTERRUPTION_FILTER_ALL, false),
+            listOf(false, true, NotificationManager.INTERRUPTION_FILTER_PRIORITY, false),
+            listOf(true, true, NotificationManager.INTERRUPTION_FILTER_ALL, false),
+        )
+        cases.forEach { (interactive, aloud, filter, wakes) ->
+            // Given
+            ShadowPowerManager.clearWakeLocks()
+            val background = BackgroundRing()
+            shadowOf(background.app.getSystemService(PowerManager::class.java)).setIsInteractive(interactive as Boolean)
+            background.manager.setInterruptionFilter(filter as Int)
+
+            // When - the ring is raised, and raised again as the offer is read
+            background.surface.raiseRing(aloud as Boolean)
+            background.surface.raiseRing(aloud)
+
+            // Then
+            val wake = ShadowPowerManager.getLatestWakeLock()
+            val case = "interactive=$interactive aloud=$aloud filter=$filter"
+            assertEquals(case, wakes, wake != null)
+            if (wake != null) assertEquals(case, 1, shadowOf(wake).timesHeld)
+        }
+    }
+}

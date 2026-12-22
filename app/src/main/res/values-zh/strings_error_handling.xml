@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">这不是 Nyx 二维码。</string>
+    <string name="qr_scan_error_validation_failed">无法验证该二维码，请重试。</string>
+    <string name="qr_scan_error_parse_failed">无法读取该二维码，请重新扫描。</string>
+    <string name="qr_scan_error_setup_failed">无法建立连接，请重试。</string>
+    <string name="qr_scan_error_chat_create_failed">无法创建聊天，请重试。</string>
+    <string name="qr_scan_error_invite_send_failed">无法发送邀请，请重试。</string>
+    <string name="qr_scan_invite_sent">邀请已发送。</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">%1$s后重试</string>
+    <string name="login_pin_check_failed">无法验证PIN，请重试</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">重试</string>
+    <string name="error_session_start_failed">无法启动安全会话。</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">无法加载你的聊天。</string>
+    <string name="chats_search_failed_title">搜索失败</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">无法删除聊天，请重试。</string>
+    <string name="error_conversation_update_failed">无法保存更改，请重试。</string>
+    <string name="error_whistle_close_failed">无法关闭 Whistle，请重试。</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">无法发送消息。你的文字已放回输入框。</string>
+    <string name="chat_search_failed">无法完成搜索。</string>
+    <string name="chat_resend_whistle_failed">无法发送举报。请重试。</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">无法保存你的名字，请重试。</string>
+    <string name="onboarding_complete_failed">无法完成设置，请重试。</string>
+    <string name="biometrics_unsupported_device">此设备不支持生物识别</string>
+    <string name="login_unlock_phone_first">请用PIN码或图案解锁手机</string>
+    <string name="biometrics_setup_failed">无法设置生物识别，请重试。</string>
+    <string name="pin_setup_save_failed">无法保存PIN，请重试</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="other">PIN错误 · 剩余%d次</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">此设备出了点问题，请重试。</string>
+    <string name="error_state_chats_title">无法加载聊天</string>
+    <string name="error_state_settings_title">无法加载设置</string>
+    <string name="error_state_chat_title">无法加载此聊天</string>
+    <string name="error_state_orgs_title">无法加载组织</string>
+    <string name="error_state_org_title">无法加载此组织</string>
+</resources>

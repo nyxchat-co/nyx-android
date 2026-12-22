@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Data extraction rules (API 31+): nothing leaves the device, through Auto Backup or a
+    device-to-device transfer. Every domain is excluded in full, so the PIN hash, the encrypted
+    database and Navia store, and the Firebase Installation and push state stay on this handset.
+    Device-protected storage (the device_ domains) is a tree of its own that the other excludes do
+    not reach, and each of its domains needs its own exclude.
+    allowBackup="false" alone does not stop a device-to-device transfer on API 31+.
+    backup_rules.xml holds the same exclusions for API 30 and below. BackupRulesTest pins both.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

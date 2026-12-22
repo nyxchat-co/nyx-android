@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Subscription section of Settings says of the plan, how it bills and until when. -->
+<resources>
+
+    <string name="subscription_billing">Naplata</string>
+    <string name="subscription_billing_monthly">Mesečno</string>
+    <string name="subscription_billing_yearly">Godišnje</string>
+    <string name="subscription_renews_on">Obnova</string>
+    <string name="subscription_ends_on">Ističe</string>
+    <string name="subscription_valid_until">Važi do</string>
+    <string name="subscription_ended_on">Isteklo</string>
+    <string name="subscription_paid_with">Plaćeno pomoću</string>
+    <string name="subscription_paid_by">Plaća</string>
+    <string name="subscription_family_organiser">Organizator porodice</string>
+    <string name="subscription_managed_on">Upravlja se na</string>
+    <string name="subscription_main_device">Glavni uređaj</string>
+    <string name="subscription_family_codes_count">%1$d od %2$d</string>
+    <string name="redeem_sold_at">Kodovi se prodaju na nyxchat.co</string>
+
+    <plurals name="subscription_days_left">
+        <item quantity="one">preostaje %d dan</item>
+        <item quantity="few">preostaju %d dana</item>
+        <item quantity="many">preostaje %d dana</item>
+        <item quantity="other">preostaje %d dana</item>
+    </plurals>
+    <string name="subscription_payment">Plaćanje</string>
+    <string name="subscription_payment_problem">Problem, proverite App Store</string>
+</resources>

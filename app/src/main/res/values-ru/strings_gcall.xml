@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">Идёт групповой звонок</string>
+    <string name="gcall_join">Присоединиться</string>
+    <string name="gcall_return">Вернуться</string>
+    <string name="gcall_row_live">Идёт</string>
+    <string name="gcall_ring_title">Начался групповой звонок</string>
+    <string name="gcall_participants">Участники</string>
+    <string name="gcall_you">Вы</string>
+    <string name="gcall_waiting">Ждём остальных участников…</string>
+    <string name="gcall_error_needs_subscription">Для группового звонка нужна подписка</string>
+    <string name="gcall_error_unavailable">Групповой звонок сейчас недоступен</string>
+    <string name="gcall_error_gone">Этот групповой звонок завершён</string>
+    <string name="gcall_muted">Микрофон выключен</string>
+    <string name="gcall_view_grid">Сетка</string>
+    <string name="gcall_view_speaker">Говорящий</string>
+    <string name="gcall_participants_count">Участников: %1$d</string>
+    <string name="gcall_screen_of">Экран: %1$s</string>
+</resources>

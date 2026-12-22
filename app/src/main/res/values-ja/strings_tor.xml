@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">プライバシーレベル</string>
+    <string name="tor_settings_subtitle">Nyxがネットワークにつながる方法と、隠す内容</string>
+    <string name="tor_settings_when">通報は、どのレベルでも常に最大限の保護が使われます。</string>
+    <string name="tor_status_title">状態</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">オフ</string>
+    <string name="tor_status_connecting">接続中、%1$d%%</string>
+    <string name="tor_status_connected">接続済み</string>
+    <string name="tor_status_connecting_snowflake">Snowflake経由で接続中、%1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">Webtunnel経由で接続中、%1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">Snowflake経由で接続済み（自動）</string>
+    <string name="tor_status_connected_webtunnel_auto">Webtunnel経由で接続済み（自動）</string>
+    <string name="tor_status_failed">未接続</string>
+    <string name="tor_failure_offline">この端末はインターネットに接続されていません。</string>
+    <string name="tor_failure_blocked">このネットワークでは Tor がブロックされているようです。Nyx は別の接続方法を試し続けます。</string>
+    <string name="tor_failure_clock">この端末の日付または時刻が正しくありません。端末の設定で修正してください。</string>
+    <string name="tor_failure_bridge">ブリッジを起動できませんでした。ブリッジの行を保存している場合は、確認するか削除してください。</string>
+    <string name="tor_failure_unavailable">この端末でTorを起動できませんでした。</string>
+    <string name="tor_failure_other">問題が発生しました。しばらくしてからもう一度お試しください。</string>
+    <string name="tor_failure_unreachable_snowflake">NyxはTorに到達できませんでした（直接もSnowflake経由も）。再試行を続けています。</string>
+    <string name="tor_failure_unreachable_webtunnel">NyxはTorに到達できませんでした（直接もWebtunnelブリッジ経由も）。ブリッジの行を確認してください。再試行を続けています。</string>
+    <string name="tor_bridge_lines_label">Webtunnelブリッジの行</string>
+    <string name="tor_bridge_lines_hint">1行に1つのブリッジ</string>
+    <string name="tor_bridge_lines_description">任意です。Webtunnelの行を追加すると、NyxはSnowflakeの代わりにそれを使います。</string>
+    <string name="tor_bridge_lines_error">Webtunnelブリッジの行ではありません。1行に1つずつ、それぞれ「webtunnel」で始まる行を貼り付けてください。</string>
+    <string name="tor_bridge_use_snowflake">代わりにSnowflakeを使う</string>
+    <string name="tor_apply">適用</string>
+    <string name="tor_notice_applied">ブリッジの行を保存しました。</string>
+    <string name="tor_notice_lines_removed">ブリッジの行を削除しました。ブリッジが必要なとき、NyxはSnowflakeを使います。</string>
+    <string name="tor_notice_reset">Torをリセットしました。</string>
+    <string name="tor_notice_failed">設定を適用できませんでした。もう一度お試しください。</string>
+    <string name="tor_reset_section">トラブルシューティング</string>
+    <string name="tor_reset_title">Torをリセット</string>
+    <string name="tor_reset_description">この端末にTorが保存したものを削除します。次回の接続は最初からになり、時間がかかります。</string>
+    <string name="tor_reset_confirm_title">Torをリセットしますか？</string>
+    <string name="tor_reset_confirm_message">Torを停止し、この端末に保存されたものをすべて削除します。通報やメッセージには影響しません。次回の接続は最初からになり、時間がかかります。</string>
+    <string name="tor_reset_confirm">リセット</string>
+    <string name="tor_reset_cancel">キャンセル</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">詳細設定</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">接続設定</string>
+
+    <string name="tor_for_all_cancel">キャンセル</string>
+    <string name="tor_for_all_not_changed">レベルは変わっていません。変更できませんでした。もう一度お試しください。</string>
+    <string name="tor_for_all_not_saved">新しいレベルは有効ですが、保存できませんでした。アプリを再起動すると前のレベルに戻ります。もう一度選んで再試行してください。</string>
+    <string name="main_tor_banner_connecting">Torで接続しています…</string>
+    <string name="main_tor_banner_bridging">ここではTorがブロックされているようです。ブリッジ経由で接続しています…</string>
+    <string name="main_tor_banner_stalled">Torの接続に通常より時間がかかっています。接続でき次第、メッセージが送信されます。</string>
+    <string name="tor_for_all_banner_action">Torの設定</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">プライバシーレベル</string>
+    <string name="privacy_level_row_description">標準、中、最大</string>
+    <string name="privacy_level_standard">標準</string>
+    <string name="privacy_level_standard_description">最速です。通知はすぐに届きます。サーバーにはIPアドレスが見えます。</string>
+    <string name="privacy_level_standard_description_push_app">最速です。UnifiedPushアプリがあれば、通知はすぐに届きます。サーバーにはIPアドレスが見えます。</string>
+    <string name="privacy_level_tor">中</string>
+    <string name="privacy_level_tor_description">メッセージと連絡先はTor経由になります。通知は引き続きGoogle経由、またはUnifiedPushアプリがあればそのアプリ経由で端末を起こしますが、メッセージの内容は含まれません。</string>
+    <string name="privacy_level_tor_description_push_app">メッセージと連絡先はTor経由になります。通知はUnifiedPushアプリがあればそのアプリ経由で端末を起こしますが、メッセージの内容は含まれません。</string>
+    <string name="privacy_level_maximum">最大</string>
+    <string name="privacy_level_maximum_description">「中」のすべてに加え、連絡先ごとに専用のメールボックスを使うため、サーバーは誰が誰と話しているかを結び付けられません。プッシュ通知はなく、動作も遅くなります。Nyx は「Nyx は接続を維持しています」という静かな通知を表示し、バッテリー制限なしで動作する許可を一度だけ求めます。</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">プライバシーレベルを選択してください</string>
+    <string name="privacy_setup_subtitle">いつでも「設定」の「プライバシーレベル」から変更できます。</string>
+    <string name="privacy_setup_continue">続ける</string>
+
+</resources>

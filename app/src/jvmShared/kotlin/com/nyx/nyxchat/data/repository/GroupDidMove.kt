@@ -1,0 +1,75 @@
+package com.nyx.nyxchat.data.repository
+
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
+
+/**
+ * Moves the member [from] of [groupId] to the group DID [to], and keeps [from] in the group as a tombstone moved at [at], with [to] as
+ * its successor: the group's retired DIDs. A roster is add-only and a stale one still lists the old DID, and a tombstone is what it
+ * skips ([applyMemberRoster]); the occupancy checks go on counting the DID, so nobody can be given it again; a removal that names it
+ * finds the member through the successor ([currentDidOf]).
+ *
+ * When [to] already has a row in the group (a roster from a member who applied the move named it first), it is the same member: the old
+ * row only becomes the tombstone.
+ *
+ * What named the member by the old DID follows: who added whom, our record of the group's creator, and the invites that name them.
+ * Runs inside the caller's transaction.
+ */
+internal suspend fun GroupMemberDao.moveDid(groupId: String, from: String, to: String, at: Long) {
+    val row = getMember(groupId, from) ?: return
+    if (getMember(groupId, to) != null) {
+        retireInto(groupId, from, to, at)
+    } else {
+        renameMemberDid(groupId, from, to)
+        insertMember(row.copy(groupDid = from, isSelf = false, adminDid = null, leftAt = at, leftReason = GroupMemberLeftReason.MOVED.name, movedTo = to))
+    }
+    repointAddedBy(groupId, from, to)
+    repointAdmin(groupId, from, to)
+    repointAccepter(groupId, from, to)
+    repointInviter(groupId, from, to)
+}
+
+/** The DID [did] stands for now: the one a member who moved went to, followed through every move; [did] itself for anybody else. */
+internal suspend fun GroupMemberDao.currentDidOf(groupId: String, did: String): String {
+    var current = did
+    repeat(MAX_MOVES) {
+        val row = getMember(groupId, current) ?: return current
+        val next = row.movedTo
+        if (row.leftReason != GroupMemberLeftReason.MOVED.name || next == null) return current
+        current = next
+    }
+    return current
+}
+
+/**
+ * Rewrites the participants of [groupId] from its current members, keeping the roles the conversation holds; [movedFrom] to [movedTo]
+ * is the move that was just made, whose role follows the member to the new DID. Read inside the caller's transaction, after the move.
+ */
+internal suspend fun rebuildGroupParticipants(
+    conversationDao: ConversationDao,
+    groupMemberDao: GroupMemberDao,
+    groupId: String,
+    movedFrom: String,
+    movedTo: String,
+) {
+    val conversation = conversationDao.getConversationById(groupId) ?: return
+    val existing = ConversationMapper.toDomainModel(conversation)
+    val roles = existing.participants.associate { (if (it.userId == movedFrom) movedTo else it.userId) to it.role }
+    val participants = groupMemberDao.getMembersForGroupSnapshot(groupId).map { member ->
+        Participant(
+            userId = member.groupDid,
+            displayName = member.displayName,
+            avatarUrl = null,
+            role = roles[member.groupDid] ?: ParticipantRole.MEMBER,
+            joinedAt = member.addedAt,
+            isCurrentUser = member.isSelf,
+        )
+    }
+    conversationDao.updateConversation(ConversationMapper.toEntity(existing.copy(participants = participants)))
+}
+
+private const val MAX_MOVES = 8

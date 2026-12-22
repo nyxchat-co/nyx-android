@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_loading">جارٍ تحميل إعداداتك…</string>
+    <string name="settings_content_desc_back">رجوع</string>
+
+    <string name="settings_profile_section">الملف الشخصي</string>
+    <string name="settings_profile_avatar_description">صورة ملفك الشخصي</string>
+    <string name="settings_profile_display_name_label">الاسم المعروض</string>
+    <string name="settings_profile_display_name_placeholder">الاسم المعروض</string>
+    <string name="settings_profile_edit">تعديل الاسم المعروض</string>
+    <string name="settings_profile_save">حفظ</string>
+    <string name="settings_profile_cancel">إلغاء</string>
+    <string name="settings_profile_error_empty">أدخل اسمًا معروضًا.</string>
+    <string name="settings_profile_error_too_long">الاسم المعروض طويل جدًا.</string>
+    <string name="settings_profile_error_failed">تعذّر حفظ اسمك المعروض.</string>
+
+    <string name="settings_security_section">الأمان</string>
+    <string name="settings_security_change_pin">تغيير PIN</string>
+    <string name="settings_security_change_pin_description">اختر PIN جديدًا</string>
+    <string name="settings_security_biometric">الفتح بالبصمة الحيوية</string>
+    <string name="settings_security_biometric_description">افتح Nyx ببصمة إصبعك أو وجهك</string>
+    <string name="settings_security_biometric_state_on">مفعّل</string>
+    <string name="settings_security_biometric_state_off">متوقف</string>
+    <string name="settings_security_biometric_error">تعذّر تغيير إعداد الفتح بالبصمة الحيوية.</string>
+    <string name="settings_security_lock_after">القفل بعد</string>
+    <string name="settings_security_lock_after_description">المدة التي يمكن أن يبقى فيها Nyx في الخلفية قبل أن يطلب PIN</string>
+    <string name="settings_security_no_screen_lock">لا يوجد قفل للشاشة</string>
+    <string name="settings_security_no_screen_lock_description">لا يحتوي هذا الهاتف على PIN أو نمط أو كلمة مرور في شاشة القفل، لذا يمكن لأي شخص يحمله فتحه. عيّن واحدًا في إعدادات هاتفك.</string>
+    <string name="settings_security_no_screen_lock_action">فتح إعدادات الأمان</string>
+
+    <string name="settings_lock_timeout_title">القفل بعد</string>
+    <string name="settings_lock_timeout_30_seconds">30 ثانية</string>
+    <string name="settings_lock_timeout_1_minute">دقيقة واحدة</string>
+    <string name="settings_lock_timeout_5_minutes">5 دقائق</string>
+    <string name="settings_lock_timeout_15_minutes">15 دقيقة</string>
+    <string name="settings_lock_timeout_selected">محدد</string>
+    <string name="settings_lock_timeout_not_selected">غير محدد</string>
+    <string name="settings_lock_timeout_error">تعذّر حفظ مهلة القفل.</string>
+
+    <string name="settings_privacy_section">الخصوصية</string>
+    <string name="settings_privacy_link_previews">معاينات الروابط</string>
+    <string name="settings_privacy_link_previews_description">يحمّل هاتفك الصفحة التي ترسل رابطها لإنشاء معاينة. تظهر المعاينات المستلمة كما هي. في Whistle لا يُحمَّل أي شيء: تظهر الروابط بنطاقها فقط، فلا يراك الموقع أبدًا.</string>
+    <string name="settings_privacy_default_timer">المؤقت الافتراضي للمحادثات الجديدة</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">تستخدم المحادثات والمجموعات الجديدة التي تبدأها هذا المؤقت: تُحذف رسائلها من كل هاتف بعد المدة التي تختارها، وتُحتسب من وقت قراءتها.</string>
+    <string name="settings_privacy_default_timer_description">تبدأ المحادثات والمجموعات الجديدة التي تنشئها بهذا المؤقت. تحتفظ المحادثات الحالية ومحادثات Whistle وملاحظة لنفسي بمؤقتاتها.</string>
+    <string name="settings_privacy_link_previews_state_on">مفعّل</string>
+    <string name="settings_privacy_link_previews_state_off">متوقف</string>
+    <string name="settings_privacy_incognito_keyboard">لوحة المفاتيح المتخفية</string>
+    <string name="settings_privacy_incognito_keyboard_description">يطلب من لوحة المفاتيح ألا تتعلم مما تكتبه في المحادثات، ويوقف التصحيح التلقائي هناك. قد تتجاهل لوحة المفاتيح الطلب.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">مفعّل</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">متوقف</string>
+    <string name="settings_privacy_screen_security">أمان الشاشة</string>
+    <string name="settings_privacy_screen_security_description">يمنع لقطات الشاشة وتسجيل الشاشة، ويُخفي Nyx في التطبيقات الأخيرة.</string>
+    <string name="settings_privacy_screen_security_state_on">مفعّل</string>
+    <string name="settings_privacy_screen_security_state_off">متوقف</string>
+    <string name="settings_privacy_allow_notifications">السماح بالإشعارات</string>
+    <string name="settings_privacy_allow_notifications_description">الإشعارات متوقفة لـ Nyx، لذا لا يستطيع إخبارك بوصول رسالة. اسمح بها من إعدادات Android.</string>
+    <string name="settings_privacy_allow_full_screen">السماح بالمكالمات بملء الشاشة</string>
+    <string name="settings_privacy_allow_full_screen_description">لا يسمح Android لـ Nyx بعرض المكالمة الواردة بملء الشاشة أثناء قفل هاتفك. اسمح بذلك من إعدادات Android.</string>
+
+    <string name="settings_language_section">اللغة</string>
+    <string name="settings_language_label">لغة التطبيق</string>
+    <string name="settings_language_description">تتغير اللغة فورًا</string>
+
+    <string name="settings_about_section">حول</string>
+    <string name="settings_about_version">الإصدار</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">الشروط وسياسة الخصوصية</string>
+    <string name="settings_about_terms_description">كيف يتعامل Nyx مع بياناتك وقواعد الاستخدام</string>
+    <string name="settings_about_licences">التراخيص</string>
+    <string name="settings_about_licences_description">تراخيص المصدر المفتوح وإشعارات البرمجيات التي يستخدمها Nyx</string>
+
+    <string name="change_pin_verify_title">أدخل PIN الحالي</string>
+    <string name="change_pin_verify_subtitle">أكّد أنك أنت قبل اختيار PIN جديد.</string>
+    <string name="change_pin_new_title">اختر PIN جديدًا</string>
+    <string name="change_pin_new_subtitle">سيُستخدم هذا PIN في كل مرة تفتح فيها Nyx.</string>
+    <string name="change_pin_confirm_instruction">أعد إدخال PIN الجديد</string>
+    <string name="change_pin_error_incorrect">PIN خاطئ</string>
+    <string name="change_pin_error_mismatch">الرمزان غير متطابقين</string>
+    <string name="change_pin_error_same_as_current">استخدم PIN مختلفًا</string>
+    <string name="change_pin_error_invalid">يجب أن يتكوّن PIN من 6 أرقام</string>
+    <string name="change_pin_error_locked_out">محاولات كثيرة جدًا. حاول لاحقًا.</string>
+    <string name="change_pin_error_failed">تعذّر تغيير PIN</string>
+
+    <string name="settings_security_duress_pin">PIN الإكراه</string>
+    <string name="settings_security_duress_pin_description">PIN ثانٍ يمسح Nyx من هذا الهاتف</string>
+    <string name="duress_pin_title">تعيين PIN الإكراه</string>
+    <string name="duress_pin_explainer">إدخال هذا PIN بدلًا من PIN الخاص بك يمسح Nyx من هذا الهاتف نهائيًا ويترك التطبيق كأنه ثُبّت للتو.</string>
+    <string name="duress_pin_biometric_note">فتح القفل بالبصمة أو الوجه يفتح Nyx دون PIN، فيتجاوز PIN الإكراه. أوقفه من الإعدادات إذا كنت تريد أن يكون PIN الإكراه الطريقة الوحيدة للدخول.</string>
+    <string name="duress_pin_step_up_subtitle">أدخل PIN الخاص بك لتعيين PIN الإكراه أو إيقافه.</string>
+    <string name="duress_pin_status_on">تم تعيين PIN الإكراه</string>
+    <string name="duress_pin_turn_off">إيقاف</string>
+    <string name="duress_pin_error_same_as_pin">يجب أن يختلف عن PIN الخاص بك</string>
+    <string name="change_pin_duress_cleared">تم إيقاف PIN الإكراه. عيّن واحدًا جديدًا من الإعدادات إن كنت لا تزال ترغب به.</string>
+
+    <string name="settings_chats_section">المحادثات</string>
+    <string name="settings_media_quality">جودة الوسائط</string>
+    <string name="settings_media_quality_description">يُعاد ترميز الصور والفيديوهات دائمًا وتُزال بياناتها الوصفية. يرسلها HD بحجم أكبر ووضوح أعلى ويستهلك بيانات أكثر. ترسل محادثات Whistle دائمًا بالجودة القياسية.</string>
+    <string name="settings_media_quality_standard">قياسية</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">النقر المزدوج على رسالة</string>
+    <string name="settings_double_tap_description">ما يفعله النقر المزدوج على فقاعة الرسالة.</string>
+    <string name="settings_double_tap_react">تفاعل</string>
+    <string name="settings_double_tap_react_value">تفاعل %1$s</string>
+    <string name="settings_double_tap_reply">رد</string>
+    <string name="settings_double_tap_edit">تعديل</string>
+    <string name="settings_double_tap_off">متوقف</string>
+    <string name="settings_double_tap_emoji">رمز التفاعل</string>
+    <string name="settings_message_text_size">حجم نص الرسائل</string>
+    <string name="settings_message_text_size_description">حجم النص في المحادثات وفي مربع الرسالة.</string>
+    <string name="settings_message_text_size_small">صغير</string>
+    <string name="settings_message_text_size_normal">عادي</string>
+    <string name="settings_message_text_size_large">كبير</string>
+    <string name="settings_message_text_size_extra_large">كبير جدًا</string>
+    <string name="settings_message_text_size_sample">هكذا ستبدو رسائلك.</string>
+
+    <string name="settings_name_saved">تم حفظ الاسم</string>
+    <string name="settings_closed_app_delivery_missing">لا تصل الرسائل إلا أثناء فتح Nyx. لتصلك والتطبيق مغلق، يحتاج هذا الهاتف إلى Google Play services أو تطبيق UnifiedPush مثل ntfy. لا يحتاج Maximum إلى أي منهما.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">لا تصل الرسائل إلا أثناء فتح Nyx. لتصلك والتطبيق مغلق، يحتاج هذا الهاتف إلى تطبيق UnifiedPush مثل ntfy. لا يحتاج Maximum إلى ذلك.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">بياناتك</string>
+    <string name="settings_delete_account">امسح كل شيء</string>
+    <string name="settings_delete_account_description">يمسح كل ما يحتفظ به الخادم لتسليم رسائلك، ويمسح Nyx من هذا الهاتف.</string>
+    <string name="delete_account_body">سيمسح هذا كل ما يحتفظ به الخادم لتسليم رسائلك وكل ما في Nyx على هذا الهاتف: الرسائل وجهات الاتصال والوسائط والمفاتيح. لا يمكن التراجع عن ذلك.</string>
+    <string name="delete_account_limit_contacts">لا يُبلَّغ أصدقاؤك. تبقى الرسائل التي أرسلتها على هواتفهم.</string>
+    <string name="delete_account_limit_subscription">لا يُلغى الاشتراك. ألغِه في المتجر أولًا.</string>
+    <string name="delete_account_limit_backups">لا تُمسح ملفات النسخ الاحتياطي التي صدّرتها.</string>
+    <string name="delete_account_limit_mailboxes">لا تُغلق صناديق البريد الخاصة وقنوات الإبلاغ معًا، فلا شيء يدل على أنها لك. تنتهي صلاحيتها خلال 90 يومًا.</string>
+    <string name="delete_account_action">امسح كل شيء</string>
+    <string name="delete_account_confirm_title">مسح كل شيء؟</string>
+    <string name="delete_account_confirm_message">سيختفي ما يحتفظ به الخادم لك وكل ما في Nyx على هذا الهاتف إلى الأبد.</string>
+    <string name="delete_account_step_up_subtitle">أدخل رمز PIN لمسح كل شيء.</string>
+    <string name="delete_account_progress">جارٍ المسح…</string>
+    <string name="delete_account_failed">تعذّر على Nyx الوصول إلى الخادم، لذا ما زال ما يحتفظ به لك موجودًا. حاول مرة أخرى، أو امسح هذا الهاتف الآن: وما يحتفظ به الخادم تنتهي صلاحيته من تلقاء نفسه خلال 90 يومًا.</string>
+    <string name="delete_account_retry">حاول مرة أخرى</string>
+    <string name="delete_account_erase_only">امسح هذا الهاتف فقط</string>
+    <string name="delete_account_wipe_failed">لم يعد الخادم يحتفظ بأي شيء لك، لكن Nyx لم يتمكن من مسح هذا الهاتف. امسحه الآن.</string>
+    <string name="delete_account_how_it_works">كيف يعمل المسح</string>
+</resources>

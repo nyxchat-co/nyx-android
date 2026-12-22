@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">ذكّرني</string>
+    <string name="reminder_action_edit">تعديل التذكير</string>
+    <string name="reminder_action_remove">إزالة التذكير</string>
+    <string name="reminder_sheet_title">ذكّرني</string>
+    <string name="reminder_date">التاريخ</string>
+    <string name="reminder_time">الوقت</string>
+    <string name="reminder_repeat">التكرار</string>
+    <string name="reminder_repeat_never">أبدًا</string>
+    <string name="reminder_repeat_daily">كل يوم</string>
+    <string name="reminder_repeat_weekly">كل أسبوع</string>
+    <string name="reminder_repeat_monthly">كل شهر</string>
+    <string name="reminder_set">ضبط التذكير</string>
+    <string name="reminder_refused">تعذّر ضبط التذكير</string>
+    <string name="reminder_today">اليوم %1$s</string>
+    <string name="reminder_tomorrow">غدًا %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">السماح بالتذكيرات الدقيقة؟</string>
+    <string name="reminder_exact_text">بدون ذلك قد يسلّم أندرويد التذكير متأخرًا، وأحيانًا بساعات.</string>
+    <string name="reminder_exact_allow">سماح</string>
+    <string name="reminder_exact_later">ليس الآن</string>
+    <string name="reminder_notification_title">تذكير</string>
+    <string name="notification_channel_reminders">تذكيرات الملاحظات</string>
+
+</resources>

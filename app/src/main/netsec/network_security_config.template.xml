@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        This is the template of res/xml/network_security_config.xml, which the build writes
+        (generateNetworkSecurityConfig in app/build.gradle.kts) with the one domain-config of the
+        onion hosts in place of the marker below.
+
+        Cleartext is denied app-wide, in release and in debug builds alike. The mediator is
+        reached over TLS at https://mediator.nyxchat.co and wss://mediator.nyxchat.co/ws, so no
+        build needs cleartext. The one exception is the mediator's onion service, where the
+        stream is not TLS: whistles go through Tor to ws://<onion>/ws and http://<onion>/..., the
+        onion address authenticates the service and the circuit encrypts the stream. Its domain-config
+        names exactly the hosts of MEDIATOR_ONION_HOSTS, never a subdomain and never the onion TLD,
+        and only data/tor/TorHttp dials them (OnionDialPolicy; every other client refuses a .onion
+        name in its DNS, NoOnionDns). With no onion host baked there is no exception at all.
+
+        Certificate pinning for the Navia mediator lives in OkHttp (see
+        data/network/security/CertificatePinningConfig.kt), not here: the mediator's Let's
+        Encrypt leaf renews about every 60 days and its intermediates rotate, and a stale
+        <pin-set> in this file fails closed with no way to ship a fix short of a full app update.
+        OkHttp pins the ISRG roots instead.
+
+        The api.pigeon.com / dev-api.pigeon.com <domain-config> blocks that used to sit here
+        were template leftovers — placeholder AAAA…/BBBB…/DDDD… pins on hosts this app never
+        contacts, with pin-sets that expired 2025-01-01. Removed rather than refreshed.
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <!-- Trust system CAs only -->
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- @ONION_DOMAIN_CONFIG@ -->
+
+    <!--
+        Debug builds only; ignored in release. <debug-overrides> accepts <trust-anchors> and
+        nothing else, so it cannot switch cleartext on: that stays denied by the base-config.
+    -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <!-- Trust user-added CAs for debugging with proxies like Charles -->
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

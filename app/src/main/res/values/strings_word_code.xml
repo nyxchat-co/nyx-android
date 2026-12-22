@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">No one-time code could be made. Refresh to try again.</string>
+    <string name="word_code_limit">Too many one-time codes today. Try again later.</string>
+    <string name="word_code_words_a11y">One-time code: %1$s</string>
+    <string name="word_code_enter">Enter a code</string>
+    <string name="word_code_field_code">The eight words</string>
+    <string name="word_code_field_note">Note (optional)</string>
+    <string name="word_code_note_hint">Something only they would recognise.</string>
+    <string name="word_code_send">Send</string>
+    <string name="word_code_error_word">Word %1$d is not recognised.</string>
+    <string name="word_code_error_checksum">These words do not fit together. Check each one.</string>
+    <string name="word_code_error_length">A code is eight words.</string>
+    <string name="word_code_error_invalid">This code is not valid or was already used.</string>
+    <string name="word_code_error_rate">Too many tries. Try again later.</string>
+    <string name="word_code_sent">Request sent. The chat opens if they accept.</string>
+    <string name="invite_code_pending_name">One-time code request</string>
+    <string name="accept_invitation_code_title">Connection request</string>
+    <string name="accept_invitation_code_description">Only accept if you recognise them. They will see your profile name and photo.</string>
+    <string name="accept_invitation_code_from">From your one-time code</string>
+</resources>

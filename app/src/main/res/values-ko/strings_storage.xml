@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">저장 공간</string>
+    <string name="storage_settings_row">저장 공간</string>
+    <string name="storage_settings_description">이 휴대폰에서 Nyx가 사용하는 공간을 확인하고 공간을 확보하세요.</string>
+    <string name="storage_title">저장 공간</string>
+    <string name="storage_subtitle">이 휴대폰에 Nyx가 보관하는 데이터입니다.</string>
+    <string name="storage_loading">저장 공간 사용량 불러오는 중</string>
+    <string name="storage_usage_title">사용량</string>
+    <string name="storage_total">Nyx 사용량: %1$s</string>
+    <string name="storage_messages">메시지</string>
+    <string name="storage_media">미디어</string>
+    <string name="storage_cache">캐시</string>
+    <string name="storage_actions_title">공간 확보</string>
+    <string name="storage_delete_media">다음보다 오래된 미디어 삭제…</string>
+    <string name="storage_delete_media_description">이 휴대폰에서 사진, 동영상, 음성 메시지, 파일을 삭제합니다. 메시지는 유지됩니다.</string>
+    <string name="storage_delete_media_chat_description">이 채팅의 사진, 동영상, 음성 메시지, 파일을 이 휴대폰에서 삭제합니다. 메시지는 유지됩니다.</string>
+    <string name="storage_age_30_days">30일</string>
+    <string name="storage_age_90_days">90일</string>
+    <string name="storage_age_1_year">1년</string>
+    <string name="storage_age_all">모든 미디어</string>
+    <string name="storage_auto_delete_title">자동 삭제</string>
+    <string name="storage_auto_delete_description">매일 이 휴대폰에서 오래된 미디어를 먼저, 그다음 오래된 메시지를 삭제합니다.</string>
+    <string name="storage_auto_delete_sheet_title">다음보다 오래된 항목 자동 삭제</string>
+    <string name="storage_auto_delete_off">끔</string>
+    <string name="storage_auto_delete_footnote">자동 삭제는 전송 중이거나 실패한 메시지, 시스템 메시지, 수락을 기다리는 채팅은 삭제하지 않습니다.</string>
+    <string name="storage_auto_delete_confirm_title">%1$s보다 오래된 메시지를 삭제할까요?</string>
+    <string name="storage_auto_delete_confirm_body">%1$s보다 오래된 메시지와 미디어는 지금 이 휴대폰에서 삭제되며, 이후 하루에 한 번 정도 삭제됩니다.</string>
+    <string name="storage_auto_delete_confirm_action">삭제</string>
+    <string name="storage_chats_title">채팅</string>
+    <string name="storage_chats_empty">아직 저장 공간을 사용하는 채팅이 없습니다.</string>
+    <string name="storage_chat_open">%1$s의 저장 공간 열기</string>
+    <string name="storage_chat_subtitle">이 채팅이 이 휴대폰에서 차지하는 공간입니다.</string>
+    <string name="storage_clear_chat">이 휴대폰에서 이 채팅 비우기</string>
+    <string name="storage_clear_chat_description">이 휴대폰에서 메시지와 미디어를 삭제합니다. 대화와 연락처는 유지됩니다.</string>
+    <string name="storage_confirm_media_title">이 휴대폰에서 미디어를 삭제할까요?</string>
+    <string name="storage_confirm_media_body_age">%1$s보다 오래된 미디어를 이 휴대폰에서 삭제합니다. 메시지는 유지됩니다. 받은 항목은 전송 후 30일이 지나지 않아 아직 사용 가능한 동안에만 다시 내려받을 수 있습니다.</string>
+    <string name="storage_confirm_media_body_all">모든 미디어를 이 휴대폰에서 삭제합니다. 메시지는 유지됩니다. 받은 항목은 전송 후 30일이 지나지 않아 아직 사용 가능한 동안에만 다시 내려받을 수 있습니다.</string>
+    <string name="storage_confirm_clear_title">이 채팅을 비울까요?</string>
+    <string name="storage_confirm_clear_body">%1$s의 모든 메시지와 미디어를 이 휴대폰에서 삭제합니다. 대화와 연락처는 유지됩니다.</string>
+    <string name="storage_confirm_clear_action">채팅 비우기</string>
+    <string name="storage_confirm_delete">삭제</string>
+    <string name="storage_confirm_cancel">취소</string>
+    <string name="storage_confirm_only_here">이 휴대폰에서만 삭제됩니다. 채팅의 다른 사람은 자신의 사본을 유지합니다.</string>
+    <string name="storage_result_media_removed">이 휴대폰에서 미디어 %1$s을(를) 삭제했습니다</string>
+    <string name="storage_result_nothing_to_remove">삭제할 항목이 없습니다</string>
+    <string name="storage_result_chat_cleared">이 휴대폰에서 채팅을 비웠습니다</string>
+    <string name="storage_error_generic">문제가 발생했습니다. 다시 시도하세요.</string>
+    <string name="storage_low_space_banner">휴대폰 저장 공간이 거의 찼습니다 · Nyx 사용량: %1$s</string>
+    <string name="storage_low_space_open">저장 공간 열기</string>
+    <string name="storage_low_space_dismiss">7일 동안 숨기기</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="other">메시지 %d개</item>
+    </plurals>
+</resources>

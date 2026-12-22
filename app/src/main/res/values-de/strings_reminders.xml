@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Erinnere mich</string>
+    <string name="reminder_action_edit">Erinnerung bearbeiten</string>
+    <string name="reminder_action_remove">Erinnerung entfernen</string>
+    <string name="reminder_sheet_title">Erinnere mich</string>
+    <string name="reminder_date">Datum</string>
+    <string name="reminder_time">Uhrzeit</string>
+    <string name="reminder_repeat">Wiederholen</string>
+    <string name="reminder_repeat_never">Nie</string>
+    <string name="reminder_repeat_daily">Jeden Tag</string>
+    <string name="reminder_repeat_weekly">Jede Woche</string>
+    <string name="reminder_repeat_monthly">Jeden Monat</string>
+    <string name="reminder_set">Erinnerung festlegen</string>
+    <string name="reminder_refused">Die Erinnerung konnte nicht festgelegt werden</string>
+    <string name="reminder_today">Heute %1$s</string>
+    <string name="reminder_tomorrow">Morgen %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Genaue Erinnerungen erlauben?</string>
+    <string name="reminder_exact_text">Ohne diese Erlaubnis kann Android eine Erinnerung verspätet zustellen, manchmal um Stunden.</string>
+    <string name="reminder_exact_allow">Erlauben</string>
+    <string name="reminder_exact_later">Nicht jetzt</string>
+    <string name="reminder_notification_title">Erinnerung</string>
+    <string name="notification_channel_reminders">Notiz-Erinnerungen</string>
+
+</resources>

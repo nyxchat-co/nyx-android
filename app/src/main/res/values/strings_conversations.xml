@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">Pinned</string>
+    <string name="chat_item_marked_unread">Marked as unread</string>
+    <string name="chat_item_mention_mark">You were mentioned</string>
+    <string name="chat_item_draft_prefix">Draft</string>
+    <string name="chat_item_draft_a11y">Draft: %1$s</string>
+    <string name="selection_exit">Cancel selection</string>
+    <string name="selection_count">Selected: %1$d</string>
+    <string name="selection_select_all">Select all</string>
+    <string name="conversation_action_pin">Pin</string>
+    <string name="conversation_action_unpin">Unpin</string>
+    <string name="conversation_action_mark_read">Mark as read</string>
+    <string name="conversation_action_mark_unread">Mark as unread</string>
+    <string name="conversation_action_unhide">Unhide</string>
+    <string name="delete_confirmation_selection">Are you sure you want to delete the selected chats (%1$d)?</string>
+    <string name="settings_security_secret_code">Secret code</string>
+    <string name="settings_security_secret_code_description">A code typed in search that opens your hidden chats</string>
+    <string name="secret_code_title">Secret code</string>
+    <string name="secret_code_explainer">Four to eight digits. Typing it in the chat search opens your hidden chats. Keep it to yourself.</string>
+    <string name="secret_code_hint_new">New code</string>
+    <string name="secret_code_hint_repeat">Repeat the code</string>
+    <string name="secret_code_hint_enter">Enter your code</string>
+    <string name="secret_code_save">Save</string>
+    <string name="secret_code_error_invalid">Use four to eight digits.</string>
+    <string name="secret_code_error_mismatch">The two codes are not the same.</string>
+    <string name="secret_code_error_failed">The code could not be saved. Try again.</string>
+    <string name="secret_code_step_up_subtitle">Enter your PIN to set the secret code</string>
+    <string name="secret_code_status_set">A secret code is set. Saving a new one replaces it.</string>
+    <string name="secret_code_remove">Remove secret code</string>
+    <string name="secret_code_remove_confirm">Every hidden chat comes back to the chat list. Remove the secret code?</string>
+    <string name="secret_code_error_remove_failed">The code could not be removed. Try again.</string>
+    <string name="hidden_chats_row">Hidden chats</string>
+    <string name="hidden_chats_title">Hidden chats</string>
+    <string name="hidden_chats_empty">No hidden chats.</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">Mute notifications</string>
+    <string name="mute_for_1_hour">For 1 hour</string>
+    <string name="mute_for_8_hours">For 8 hours</string>
+    <string name="mute_for_1_day">For 1 day</string>
+    <string name="mute_for_1_week">For 1 week</string>
+    <string name="mute_always">Always</string>
+    <string name="conversation_action_archive">Archive</string>
+    <string name="conversation_action_unarchive">Unarchive</string>
+    <string name="archived_row_title">Archived (%1$d)</string>
+    <string name="archived_screen_title">Archived</string>
+    <string name="archived_empty_title">No archived chats.</string>
+    <string name="filter_unread">Unread</string>
+    <string name="filter_unread_empty">No unread chats</string>
+
+</resources>

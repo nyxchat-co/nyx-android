@@ -1,0 +1,62 @@
+package com.nyx.nyxchat.data.sync
+
+import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
+import org.json.JSONObject
+
+/** A wire that records what it was asked to send and answers [result]. */
+class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
+    class Sent(val envelope: String, val from: String, val to: String) {
+        val items: List<SyncItem> get() = SyncWire.parse(JSONObject(envelope).get("body"))
+    }
+
+    val sent = mutableListOf<Sent>()
+
+    override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        sent += Sent(envelope, from, to)
+        return result
+    }
+}
+
+/** A [SyncStore] that records what it was told and answers from [convs]. */
+class RecordingStore : SyncStore {
+    val convs = mutableMapOf<String, SyncItem.Conv>()
+    val appliedConvs = mutableListOf<SyncItem.Conv>()
+    val reads = mutableListOf<Pair<String, Long>>()
+    val deletes = mutableListOf<Pair<String, List<String>>>()
+    val settings = mutableListOf<SyncItem.Settings>()
+    val sentStored = mutableListOf<Pair<String, String>>()
+    val received = mutableListOf<Triple<String, String, String>>()
+    val notes = mutableSetOf<String>()
+
+    override suspend fun isNote(conversationId: String) = conversationId in notes
+
+    override suspend fun conversationState(conversationId: String) = convs[conversationId]
+    override suspend fun applyConv(item: SyncItem.Conv) {
+        appliedConvs += item
+    }
+
+    override suspend fun markRead(conversationId: String, until: Long) {
+        reads += conversationId to until
+    }
+
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+        deletes += conversationId to wireIds
+    }
+
+    override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>) = messageIds.map { "wire-$it" }
+    override suspend fun applySettings(item: SyncItem.Settings) {
+        settings += item
+    }
+
+    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+        sentStored += conversationId to inner.getString("id")
+        return true
+    }
+
+    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject) {
+        received += Triple(conversationId, from, inner.getString("id"))
+    }
+}

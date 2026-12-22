@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The only files the export provider serves (docs/protocols/attachments.md, "On the device"): the copies "Open with" and
+    "Share" decrypt into cacheDir/export/, each readable by the one app its intent grants it to.
+    Nothing else of the app, the ciphertext under noBackupFilesDir included, has a URI.
+-->
+<paths>
+    <cache-path name="export" path="export/" />
+</paths>

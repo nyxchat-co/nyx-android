@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Authentication -->
+    <string name="error_pin_incorrect_retry">Pogrešan PIN. Pokušajte ponovo.</string>
+    <string name="error_biometric_failed">Biometrijska autentifikacija nije uspela.</string>
+
+    <!-- Biometric prompt -->
+    <string name="error_biometric_hardware_unavailable">Biometrijski hardver nije dostupan.</string>
+    <string name="error_biometric_none_enrolled">Nema registrovanih biometrijskih podataka.</string>
+    <string name="error_biometric_cancelled">Autentifikacija je otkazana.</string>
+    <string name="error_biometric_lockout">Previše pokušaja. Molim pokušajte kasnije.</string>
+    <string name="error_biometric_lockout_permanent">Biometrijska autentifikacija je onemogućena.</string>
+
+    <!-- Storage -->
+    <string name="error_database_save_failed">Čuvanje podataka nije uspelo. Molim pokušajte ponovo.</string>
+
+    <!-- Crypto and messaging -->
+    <string name="error_crypto_identifier_failed">Generisanje identifikatora nije uspelo. Molim pokušajte ponovo.</string>
+    <string name="error_crypto_failed">Bezbednosna operacija nije uspela. Molim pokušajte ponovo.</string>
+    <string name="error_message_encrypt_failed">Šifrovanje poruke nije uspelo.</string>
+    <string name="error_message_decrypt_failed">Dešifrovanje poruke nije uspelo.</string>
+    <string name="error_message_send_failed">Slanje poruke nije uspelo.</string>
+    <string name="error_message_failed">Operacija sa porukom nije uspela. Molim pokušajte ponovo.</string>
+
+    <!-- Camera and QR scanning -->
+    <string name="error_camera_unavailable">Na ovom uređaju nema dostupne kamere. Kodove za povezivanje i dalje možete ručno da nalepite.</string>
+    <string name="error_camera_permission_required">Za skeniranje QR kodova potrebna je dozvola za kameru.</string>
+    <string name="error_camera_init_failed">Pokretanje kamere nije uspelo. Molim pokušajte ponovo.</string>
+    <string name="error_camera_detection_failed">Prepoznavanje QR koda nije uspelo. Molim pokušajte ponovo.</string>
+    <string name="error_camera_generic">Greška kamere. Molim pokušajte ponovo.</string>
+
+    <!-- General -->
+    <string name="error_general_operation_failed">Operacija nije uspela. Molim pokušajte ponovo.</string>
+
+    <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
+    <string name="tapjack_obscured_notice">Druga aplikacija se prikazuje preko Nyx-a, pa se vaši dodiri ignorišu. Isključite je da biste nastavili.</string>
+
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark palette (NyxDarkColors) -->
+    <color name="nyx_window_background">#090C10</color>
+    <color name="nyx_accent">#80AAFF</color>
+    <color name="nyx_on_accent">#090C10</color>
+</resources>

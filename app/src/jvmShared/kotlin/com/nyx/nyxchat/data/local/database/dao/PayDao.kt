@@ -1,0 +1,156 @@
+package com.nyx.nyxchat.data.local.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.nyx.nyxchat.data.local.database.entity.PayCodeEntity
+import com.nyx.nyxchat.data.local.database.entity.PayFundedEntity
+import com.nyx.nyxchat.data.local.database.entity.PayParkedEntity
+import com.nyx.nyxchat.data.local.database.entity.PayPendingIssueEntity
+import com.nyx.nyxchat.data.local.database.entity.PayTokenEntity
+import kotlinx.coroutines.flow.Flow
+
+/** A token held for [did]; [retried] says the reservation was there before this call, so an earlier send of the token may have got through. */
+class TokenReservation(val did: String, val token: PayTokenEntity, val retried: Boolean) {
+    override fun toString(): String = "TokenReservation(retried=$retried)"
+}
+
+/** The wallet: tokens, the batch in flight, the marks this device set, and the entered codes. */
+@Dao
+interface PayDao {
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTokens(tokens: List<PayTokenEntity>)
+
+    @Query("SELECT COUNT(*) FROM pay_tokens WHERE epoch = :epoch")
+    suspend fun countTokens(epoch: String): Int
+
+    @Query("SELECT COUNT(*) FROM pay_tokens WHERE epoch = :epoch AND state = 'FRESH'")
+    fun observeFreshCount(epoch: String): Flow<Int>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pay_tokens)")
+    suspend fun hasTokens(): Boolean
+
+    @Query("SELECT * FROM pay_tokens WHERE epoch = :epoch AND state = 'FRESH' AND reserved_did = :did AND reserved_kind = :kind ORDER BY id LIMIT 1")
+    suspend fun reservedFor(epoch: String, did: String, kind: String): PayTokenEntity?
+
+    @Query("SELECT * FROM pay_tokens WHERE epoch = :epoch AND state = 'FRESH' AND reserved_did IS NULL ORDER BY id LIMIT 1")
+    suspend fun nextUnreserved(epoch: String): PayTokenEntity?
+
+    @Query("SELECT COUNT(*) FROM pay_tokens WHERE epoch = :epoch AND state = 'FRESH' AND reserved_did IS NULL")
+    suspend fun countFree(epoch: String): Int
+
+    @Query("SELECT * FROM pay_tokens WHERE epoch = :epoch AND state = 'FRESH' AND reserved_did IS NULL ORDER BY id LIMIT :count")
+    suspend fun free(epoch: String, count: Int): List<PayTokenEntity>
+
+    @Query("DELETE FROM pay_tokens WHERE id IN (:ids)")
+    suspend fun deleteTokens(ids: List<Long>)
+
+    /** Takes up to [count] unreserved tokens out of the wallet, to hand them to another device. */
+    @Transaction
+    suspend fun takeFree(epoch: String, count: Int): List<PayTokenEntity> = free(epoch, count).also { rows -> deleteTokens(rows.map { it.id }) }
+
+    @Query("UPDATE pay_tokens SET reserved_did = :did, reserved_kind = :kind WHERE id = :id AND state = 'FRESH'")
+    suspend fun reserve(id: Long, did: String, kind: String)
+
+    @Query("UPDATE pay_tokens SET reserved_did = NULL, reserved_kind = NULL WHERE id = :id AND state = 'FRESH'")
+    suspend fun release(id: Long)
+
+    /**
+     * A token for each of [dids], in order: the one already reserved for that DID and kind, which says
+     * the DID was asked for before, or else the next unreserved one, which is reserved for it now. A
+     * DID with neither is left out, and the ones after it still get theirs.
+     */
+    @Transaction
+    suspend fun reserveFor(epoch: String, kind: String, dids: List<String>): List<TokenReservation> = dids.mapNotNull { did ->
+        reservedFor(epoch, did, kind)?.let { return@mapNotNull TokenReservation(did, it, retried = true) }
+        val token = nextUnreserved(epoch) ?: return@mapNotNull null
+        reserve(token.id, did, kind)
+        TokenReservation(did, token, retried = false)
+    }
+
+    /** The mark of [did] and the end of the token's reservation in one step: the token is gone when [spent], free again when not. */
+    @Transaction
+    suspend fun settleFund(id: Long, did: String, kind: String, epoch: String, spent: Boolean, via: String?) {
+        if (spent) spend(id) else release(id)
+        putFunded(PayFundedEntity(did, kind, epoch, via))
+    }
+
+    @Query("UPDATE pay_tokens SET state = 'SPENT' WHERE id = :id AND state = 'FRESH'")
+    suspend fun spend(id: Long): Int
+
+    @Query("DELETE FROM pay_tokens WHERE epoch < :epoch")
+    suspend fun dropTokensBefore(epoch: String)
+
+    @Query("SELECT * FROM pay_pending_issue WHERE epoch = :epoch")
+    suspend fun pending(epoch: String): PayPendingIssueEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putPending(row: PayPendingIssueEntity)
+
+    @Query("DELETE FROM pay_pending_issue WHERE epoch = :epoch")
+    suspend fun dropPending(epoch: String)
+
+    /** Stores the tokens and clears the pending row together, so a crash never leaves a state that was already turned into tokens. */
+    @Transaction
+    suspend fun settleIssue(epoch: String, tokens: List<PayTokenEntity>) {
+        insertTokens(tokens)
+        dropPending(epoch)
+    }
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pay_funded WHERE did = :did AND kind = :kind AND epoch = :epoch)")
+    suspend fun isFunded(did: String, kind: String, epoch: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun putFunded(row: PayFundedEntity)
+
+    @Query("DELETE FROM pay_funded WHERE epoch < :epoch")
+    suspend fun dropFundedBefore(epoch: String)
+
+    @Query("UPDATE pay_funded SET via = :via WHERE did = :did")
+    suspend fun retagFunded(did: String, via: String?)
+
+    @Query("DELETE FROM pay_funded WHERE did = :did")
+    suspend fun dropFundedOf(did: String)
+
+    @Query("DELETE FROM pay_funded WHERE did IN (:dids)")
+    suspend fun dropFundedOfAll(dids: List<String>)
+
+    /** The marks that went out on the link of [mailbox], and the mark on the mailbox itself. */
+    @Query("DELETE FROM pay_funded WHERE via = :mailbox OR did = :mailbox")
+    suspend fun dropFundedVia(mailbox: String)
+
+    @Query("DELETE FROM pay_parked WHERE did IN (:dids)")
+    suspend fun dropParkedOfAll(dids: List<String>)
+
+    @Query("SELECT * FROM pay_funded WHERE epoch = :epoch")
+    suspend fun funded(epoch: String): List<PayFundedEntity>
+
+    @Query("SELECT did FROM pay_parked")
+    suspend fun parked(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun putParked(row: PayParkedEntity)
+
+    @Query("DELETE FROM pay_parked WHERE did = :did")
+    suspend fun dropParked(did: String)
+
+    /** The codes the person redeemed: credentials of this device. A family payer's own slot codes are not, and are left out. */
+    @Query("SELECT * FROM pay_codes WHERE kind <> 'slot' ORDER BY rowid")
+    suspend fun codes(): List<PayCodeEntity>
+
+    /** The codes a family payer made to hand to members. */
+    @Query("SELECT * FROM pay_codes WHERE kind = 'slot' ORDER BY rowid")
+    suspend fun slotCodes(): List<PayCodeEntity>
+
+    @Query("DELETE FROM pay_codes WHERE kind = :kind AND code = :code")
+    suspend fun dropCode(kind: String, code: String)
+
+    @Query("DELETE FROM pay_codes WHERE kind = :kind")
+    suspend fun dropCodes(kind: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun putCode(row: PayCodeEntity)
+}

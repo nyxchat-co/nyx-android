@@ -1,0 +1,61 @@
+package com.nyx.nyxchat.data.devices
+
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
+import com.nyx.nyxchat.domain.devices.PeerDevices
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Where a DID stands among the devices of an account. Everything above the wire names the root, the
+ * DID a peer pinned: a device DID is mapped back to it on the way in, and a root is mapped to the
+ * DID this device speaks as on the way out. An account of one device has no row here, so every
+ * answer is the DID asked about.
+ */
+@Singleton
+class DeviceDirectory @Inject constructor(
+    private val dao: DeviceDao,
+) : PeerDevices {
+
+    override suspend fun fanOut(roots: List<String>): Map<String, String> {
+        val linked = roots.chunked(ROOTS_PER_QUERY).flatMap { dao.linkedDevicesOfAll(it) }.groupBy { it.rootDid }
+        val all = LinkedHashMap<String, String>()
+        for (root in roots) {
+            all.putIfAbsent(root, root)
+            linked[root]?.forEach { all.putIfAbsent(it.deviceDid, root) }
+        }
+        return all
+    }
+
+    /** The root of the device DID [did], or [did] itself when it is a root or names no live device. */
+    override suspend fun rootOf(did: String): String = dao.getDevice(did)?.takeIf { it.retiredAt == null }?.rootDid ?: did
+
+    /** The linked devices of [root] that are not retired, by DID. The root itself is not among them. */
+    override suspend fun linkedOf(root: String): List<String> = dao.linkedDevicesOf(root).map { it.deviceDid }
+
+    /** The DID this device speaks as for our [root]: its own device DID on a linked device, [root] on the main one. */
+    suspend fun ourDeviceDid(root: String): String = dao.thisDeviceOf(root) ?: root
+
+    /** Whether this device is the account's main device: no other device of the account holds that role. */
+    suspend fun isMain(): Boolean = dao.isMain()
+
+    /** Whether [did] was a device of its root that a newer list dropped. */
+    suspend fun isRetired(did: String): Boolean = dao.getDevice(did)?.retiredAt != null
+
+    /** The tag of the list we hold for the peer [root], the `dl` of a message to it, or null when we hold none. */
+    suspend fun listTag(root: String): String? = dao.getList(root)?.takeIf { !it.own }?.tag
+
+    /** The signed list this account holds for our own [root], or null when it has none. */
+    suspend fun ownList(root: String): ByteArray? = dao.getList(root)?.takeIf { it.own }?.blob
+
+    /** [ownList] while the account has a linked device, else null: what an `init` carries, so an account of one device sends nothing extra. */
+    suspend fun announcedList(root: String): ByteArray? = if (dao.linkedDevicesOf(root).isEmpty()) null else ownList(root)
+
+    /** The spare bundle [peerDid] parked with our [ourDid], taken out of the store, or null when it parked none. */
+    suspend fun takeSpare(ourDid: String, peerDid: String): SpareInEntity? = dao.takeSpareIn(ourDid, peerDid)
+
+    private companion object {
+        /** Stays under SQLite's limit on bound variables in one statement. */
+        const val ROOTS_PER_QUERY = 500
+    }
+}

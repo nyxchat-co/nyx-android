@@ -1,0 +1,118 @@
+package com.nyx.nyxchat.ui.gcall
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
+import com.nyx.nyxchat.domain.gcall.GroupCallVideo
+import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.ui.call.PinchZoom
+import com.nyx.nyxchat.ui.components.AvatarImage
+import com.nyx.nyxchat.ui.icons.NyxIcon
+import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.NativeVideo
+import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxTheme
+
+private val TileShape = RoundedCornerShape(16.dp)
+private val TileAvatar = 64.dp
+private const val TILE_FILL_ALPHA = 0.06f
+
+/** What a tile shows: one person of the call, or ourselves ([pid] null). */
+internal class TileModel(
+    val key: String,
+    val pid: String?,
+    val name: String,
+    val avatar: AvatarRef?,
+    val muted: Boolean,
+    val camera: Boolean,
+    val speaking: Boolean,
+)
+
+internal fun TileModel(participant: GroupCallParticipant) = TileModel(participant.pid, participant.pid, participant.name, participant.avatar, participant.muted, participant.camera, participant.speaking)
+
+/**
+ * One person of the call: their picture while their camera is on and the tile is [showVideo], else their avatar, with their
+ * name and a muted mark, and the accent ring while they speak.
+ */
+@Composable
+internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val ring = if (tile.speaking) Modifier.border(2.dp, NyxTheme.colors.accent, TileShape) else Modifier
+    Box(
+        modifier = modifier
+            .clip(TileShape)
+            .background(NyxTheme.colors.content.copy(alpha = TILE_FILL_ALPHA))
+            .then(ring)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (tile.camera && showVideo) {
+            ParticipantVideo(video, tile.pid, Modifier.fillMaxSize())
+        } else {
+            AvatarImage(seed = tile.name, avatar = tile.avatar, size = TileAvatar, cornerRadius = TileAvatar / 2, contentDescription = null)
+        }
+        Row(
+            modifier = Modifier.align(Alignment.BottomStart).padding(Dimensions.spacingSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (tile.muted) {
+                val mutedLabel = stringResource(R.string.gcall_muted)
+                NyxIcon(
+                    glyph = NyxIcons.MicrophoneOffFilled,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp).semantics { contentDescription = mutedLabel },
+                    tint = NyxTheme.colors.content,
+                )
+            }
+            Text(
+                text = tile.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = NyxTheme.colors.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = Dimensions.spacingXSmall),
+            )
+        }
+    }
+}
+
+/** The one screen of the call, drawn whole and large, with the name of whoever shares it. */
+@Composable
+internal fun ScreenTile(sharer: GroupCallParticipant, video: GroupCallVideo, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.clip(TileShape).background(NyxTheme.colors.content.copy(alpha = TILE_FILL_ALPHA))) {
+        PinchZoom(Modifier.fillMaxSize()) {
+            NativeVideo(sharer.pid, { context -> video.createScreenView(context, sharer.pid) }, video::release, Modifier.fillMaxSize())
+        }
+        Text(
+            text = stringResource(R.string.gcall_screen_of, sharer.name),
+            style = MaterialTheme.typography.labelMedium,
+            color = NyxTheme.colors.content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(Dimensions.spacingSmall),
+        )
+    }
+}
+
+@Composable
+private fun ParticipantVideo(video: GroupCallVideo, pid: String?, modifier: Modifier) {
+    NativeVideo(pid, { context -> video.createView(context, pid) }, video::release, modifier)
+}

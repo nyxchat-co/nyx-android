@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Schedule send</string>
+    <string name="schedule_sheet_title">Schedule send</string>
+    <string name="schedule_sheet_explainer">Nyx sends it at the time you pick. If Nyx is locked then, it goes when you unlock.</string>
+    <string name="schedule_option_later_today">Later today</string>
+    <string name="schedule_option_tomorrow_morning">Tomorrow morning</string>
+    <string name="schedule_option_custom">Pick date and time</string>
+    <string name="schedule_sends_today">Sends today at %1$s</string>
+    <string name="schedule_sends_tomorrow">Sends tomorrow at %1$s</string>
+    <string name="schedule_sends_day">Sends %1$s at %2$s</string>
+    <string name="schedule_sends_when_unlocked">Will send when you unlock</string>
+    <string name="schedule_past_time">Pick a time in the future</string>
+    <string name="schedule_done">Scheduled</string>
+    <string name="schedule_error_not_scheduled">Couldn\'t schedule this message</string>
+    <string name="schedule_error_gone">This message was already sent or deleted</string>
+    <string name="schedule_menu_title">Scheduled message</string>
+    <string name="schedule_menu_edit">Edit text</string>
+    <string name="schedule_menu_change_time">Change time</string>
+    <string name="schedule_menu_send_now">Send now</string>
+    <string name="schedule_edit_title">Edit scheduled message</string>
+    <string name="schedule_edit_save">Save</string>
+    <string name="schedule_picker_date_title">Pick a date</string>
+    <string name="schedule_picker_time_title">Pick a time</string>
+    <string name="schedule_picker_next">Next</string>
+    <string name="schedule_picker_confirm">Schedule</string>
+    <string name="schedule_bubble_action">Scheduled message options</string>
+
+</resources>

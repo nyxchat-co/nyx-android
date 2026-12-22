@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">انتخاب پیام</string>
+    <string name="message_action_copy">کپی</string>
+    <string name="message_action_select_text">انتخاب متن</string>
+    <string name="select_text_sheet_title">انتخاب متن</string>
+    <string name="message_action_forward">هدایت</string>
+    <string name="message_delete_for_me">حذف برای من</string>
+    <string name="message_delete_for_me_supporting">فقط از این گوشی حذف می‌شود.</string>
+    <string name="message_delete_whistle_supporting">فقط از این گوشی حذف می‌شود. سازمان آنچه را دریافت کرده نگه می‌دارد.</string>
+    <string name="message_delete_for_everyone">حذف برای همه</string>
+    <string name="message_delete_for_everyone_supporting">از برنامه‌های Nyx دیگر در این چت می‌خواهد آن را حذف کنند. این تضمین‌شده نیست: ممکن است کسی آن را ذخیره کرده باشد یا از برنامه‌ای استفاده کند که این درخواست را نادیده می‌گیرد.</string>
+    <string name="message_delete_everyone_refused">این پیام‌ها را نمی‌توان برای همه حذف کرد</string>
+    <string name="message_delete_kept">برخی پیام‌ها فعلاً می‌مانند، تا زمانی که سازمان آن‌ها را دریافت کند</string>
+    <string name="message_copied">کپی شد</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">ویرایش‌شده</string>
+    <string name="chat_edit_title">ویرایش پیام</string>
+    <string name="chat_edit_cancel">لغو ویرایش</string>
+    <string name="message_action_edit">ویرایش</string>
+    <string name="message_edit_refused">این پیام را نمی‌توان ویرایش کرد</string>
+    <string name="message_react_with">واکنش با %1$s</string>
+    <string name="message_react_remove">حذف واکنش شما</string>
+    <string name="chat_reaction_more">واکنش‌های بیشتر</string>
+    <string name="emoji_group_recent">اخیر</string>
+    <string name="emoji_group_smileys">لبخندها و احساسات</string>
+    <string name="emoji_group_people">آدم‌ها و بدن</string>
+    <string name="emoji_group_animals">حیوانات و طبیعت</string>
+    <string name="emoji_group_food">غذا و نوشیدنی</string>
+    <string name="emoji_group_travel">سفر و مکان‌ها</string>
+    <string name="emoji_group_activities">فعالیت‌ها</string>
+    <string name="emoji_group_objects">اشیا</string>
+    <string name="emoji_group_symbols">نمادها</string>
+    <string name="emoji_group_flags">پرچم‌ها</string>
+    <string name="message_react_refused">این پیام واکنش نمی‌پذیرد</string>
+    <string name="message_reactors_title">واکنش‌ها</string>
+    <string name="message_reactors_action">نمایش واکنش‌دهندگان</string>
+    <string name="reactions_container">واکنش‌ها: %1$s</string>
+    <string name="reactors_tab_all">همه %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="one">%1$d نفر</item>
+        <item quantity="other">%1$d نفر</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="one">%1$d نفر، شما واکنش دادید</item>
+        <item quantity="other">%1$d نفر، شما واکنش دادید</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s، %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="one">%1$d واکنش دیگر</item>
+        <item quantity="other">%1$d واکنش دیگر</item>
+    </plurals>
+    <string name="forward_title">هدایت به</string>
+    <string name="forward_search_hint">جستجوی چت‌ها</string>
+    <string name="forward_recent">اخیر</string>
+    <string name="forward_all_chats">همهٔ چت‌ها</string>
+    <string name="forward_comment_hint">افزودن توضیح</string>
+    <string name="forward_empty">چتی پیدا نشد</string>
+    <string name="forward_started">در حال هدایت…</string>
+    <string name="forward_refused">این پیام‌ها را نمی‌توان هدایت کرد</string>
+    <string name="forward_refused_targets">هیچ‌کدام از این چت‌ها پیام هدایت‌شده نمی‌پذیرد</string>
+    <plurals name="message_delete_title">
+        <item quantity="one">%d پیام حذف شود؟</item>
+        <item quantity="other">%d پیام حذف شود؟</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="one">ارسال به %d چت</item>
+        <item quantity="other">ارسال به %d چت</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">اعضای قابل نام‌بردن</string>
+    <string name="mention_unknown_member">عضوی با این نام نیست</string>
+</resources>

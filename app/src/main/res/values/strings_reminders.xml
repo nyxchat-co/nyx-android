@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Remind me</string>
+    <string name="reminder_action_edit">Edit reminder</string>
+    <string name="reminder_action_remove">Remove reminder</string>
+    <string name="reminder_sheet_title">Remind me</string>
+    <string name="reminder_date">Date</string>
+    <string name="reminder_time">Time</string>
+    <string name="reminder_repeat">Repeat</string>
+    <string name="reminder_repeat_never">Never</string>
+    <string name="reminder_repeat_daily">Every day</string>
+    <string name="reminder_repeat_weekly">Every week</string>
+    <string name="reminder_repeat_monthly">Every month</string>
+    <string name="reminder_set">Set reminder</string>
+    <string name="reminder_refused">Couldn\'t set the reminder</string>
+    <string name="reminder_today">Today %1$s</string>
+    <string name="reminder_tomorrow">Tomorrow %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Allow exact reminders?</string>
+    <string name="reminder_exact_text">Without it, Android may deliver a reminder late, sometimes by hours.</string>
+    <string name="reminder_exact_allow">Allow</string>
+    <string name="reminder_exact_later">Not now</string>
+    <string name="reminder_notification_title">Reminder</string>
+    <string name="notification_channel_reminders">Note reminders</string>
+
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Reminders</string>
+    <string name="presence_notification_title">Unlock Nyx</string>
+    <string name="presence_notification_text">Open Nyx and unlock it.</string>
+    <string name="settings_security_presence">Presence check</string>
+    <string name="settings_security_presence_off">Erase Nyx if you stop unlocking it</string>
+    <string name="settings_security_presence_on">Erases Nyx after %1$s without an unlock</string>
+    <string name="presence_explainer">If you don’t unlock Nyx for the time you choose, Nyx erases itself on this phone: every chat, contact, Whistle and key. Afterwards it looks newly installed. Nothing is sent to anyone and there is no undo.</string>
+    <string name="presence_toggle">Erase Nyx when I’m away</string>
+    <string name="presence_interval_24h">24 hours</string>
+    <string name="presence_interval_3d">3 days</string>
+    <string name="presence_interval_7d">7 days</string>
+    <string name="presence_interval_14d">14 days</string>
+    <string name="presence_interval_30d">30 days</string>
+    <string name="presence_unlock_hint">Every unlock with your PIN or biometrics restarts the countdown. Before time runs out Nyx sends a notification that says only “Unlock Nyx”.</string>
+    <string name="presence_deadline">Unlock Nyx by %1$s</string>
+    <string name="presence_limits_title">What it can’t do</string>
+    <string name="presence_limit_running">Nyx has to run to erase itself. If the phone is switched off, was restarted and not unlocked yet, or Android has stopped Nyx (Force stop, or a battery saver that blocks background apps), Nyx erases itself the next time it starts, before anything is shown.</string>
+    <string name="presence_limit_clock">While the phone is switched off, Nyx can only go by the phone’s clock.</string>
+    <string name="presence_limit_pin">It doesn’t protect against someone who knows your PIN, or who copies the phone’s storage before the time is up.</string>
+    <string name="presence_limit_backups">Backups you exported are not erased. Messages you sent stay on other people’s phones.</string>
+    <string name="presence_enable_title">Turn on presence check?</string>
+    <string name="presence_enable_body">If you can’t unlock Nyx for %1$s (a lost charger, a hospital stay, a trip without your phone), everything in Nyx on this phone is erased for good. Make a backup first if you want to be able to restore.</string>
+    <string name="presence_enable_confirm">Turn on</string>
+    <string name="presence_warning_background">Android is restricting Nyx in the background, so the erase may wait until Nyx is opened.</string>
+    <string name="presence_warning_notifications">Notifications are off, so Nyx can’t remind you.</string>
+    <string name="presence_step_up_subtitle">Enter your PIN to change the presence check.</string>
+
+    <string name="presence_save_failed">The presence check could not be changed. Try again.</string>
+    <string name="presence_unlock_not_counted">This unlock could not be saved, so the presence check’s deadline did not move. Unlock Nyx again soon.</string>
+</resources>

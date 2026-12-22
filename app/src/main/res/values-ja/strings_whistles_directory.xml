@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="whistles_directory_verification_manual">Nyx チームが手動で確認済み</string>
+    <string name="whistles_directory_verification_did_web">団体自身のドメインで確認済み</string>
+    <string name="whistles_directory_verification_other">Nyx ディレクトリで確認済み</string>
+
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">定时发送</string>
+    <string name="schedule_sheet_title">定时发送</string>
+    <string name="schedule_sheet_explainer">Nyx 会在你选定的时间发送。如果届时 Nyx 处于锁定状态，将在你解锁后发送。</string>
+    <string name="schedule_option_later_today">今天稍后</string>
+    <string name="schedule_option_tomorrow_morning">明天早上</string>
+    <string name="schedule_option_custom">选择日期和时间</string>
+    <string name="schedule_sends_today">今天 %1$s 发送</string>
+    <string name="schedule_sends_tomorrow">明天 %1$s 发送</string>
+    <string name="schedule_sends_day">%1$s %2$s 发送</string>
+    <string name="schedule_sends_when_unlocked">解锁后发送</string>
+    <string name="schedule_past_time">请选择未来的时间</string>
+    <string name="schedule_done">已定时</string>
+    <string name="schedule_error_not_scheduled">无法定时发送此消息</string>
+    <string name="schedule_error_gone">此消息已发送或已删除</string>
+    <string name="schedule_menu_title">定时消息</string>
+    <string name="schedule_menu_edit">编辑文字</string>
+    <string name="schedule_menu_change_time">更改时间</string>
+    <string name="schedule_menu_send_now">立即发送</string>
+    <string name="schedule_edit_title">编辑定时消息</string>
+    <string name="schedule_edit_save">保存</string>
+    <string name="schedule_picker_date_title">选择日期</string>
+    <string name="schedule_picker_time_title">选择时间</string>
+    <string name="schedule_picker_next">下一步</string>
+    <string name="schedule_picker_confirm">定时</string>
+    <string name="schedule_bubble_action">打开定时消息选项</string>
+
+</resources>

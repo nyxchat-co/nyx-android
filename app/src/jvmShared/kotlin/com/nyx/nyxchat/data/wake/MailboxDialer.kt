@@ -1,0 +1,28 @@
+package com.nyx.nyxchat.data.wake
+
+/** What the scheduler knows of one mailbox of this phone: when its link last came up and when it last carried a frame, epoch milliseconds. */
+data class MailboxActivity(val did: String, val lastConnectedAtMs: Long, val lastTrafficAtMs: Long)
+
+/**
+ * How [MailboxScheduler] brings a mailbox link up and down. The mailbox links implement it
+ * (`MailboxLinks`); the scheduler never opens a socket itself, and a test hands in a fake.
+ */
+interface MailboxDialer {
+    /** Every mailbox of this phone. */
+    suspend fun mailboxes(): List<MailboxActivity>
+
+    /** The DID of the mailbox whose wake key is [wakeKey], or null. */
+    suspend fun mailboxOf(wakeKey: String): String?
+
+    /** Brings the link of [did] up, if it is not, and returns once it is authenticated; false when it could not be. */
+    suspend fun dial(did: String): Boolean
+
+    /** As [dial], for a wake-log hit: it may dial in the background while the stay-connected service runs. */
+    suspend fun dialForHit(did: String): Boolean = dial(did)
+
+    /** Whether the link of [did] is authenticated now. */
+    fun isUp(did: String): Boolean
+
+    /** Closes the link of [did] once what it has in flight is done. */
+    fun hangUp(did: String)
+}

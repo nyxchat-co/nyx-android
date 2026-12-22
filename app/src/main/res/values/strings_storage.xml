@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">Storage</string>
+    <string name="storage_settings_row">Storage</string>
+    <string name="storage_settings_description">See what Nyx uses on this phone and free up space.</string>
+    <string name="storage_title">Storage</string>
+    <string name="storage_subtitle">What Nyx keeps on this phone.</string>
+    <string name="storage_loading">Loading storage usage</string>
+    <string name="storage_usage_title">Usage</string>
+    <string name="storage_total">Nyx uses %1$s</string>
+    <string name="storage_messages">Messages</string>
+    <string name="storage_media">Media</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_actions_title">Free up space</string>
+    <string name="storage_delete_media">Delete media older than…</string>
+    <string name="storage_delete_media_description">Removes photos, videos, voice notes and files from this phone. Messages stay.</string>
+    <string name="storage_delete_media_chat_description">Removes this chat\'s photos, videos, voice notes and files from this phone. Messages stay.</string>
+    <string name="storage_age_30_days">30 days</string>
+    <string name="storage_age_90_days">90 days</string>
+    <string name="storage_age_1_year">1 year</string>
+    <string name="storage_age_all">All media</string>
+    <string name="storage_auto_delete_title">Auto-delete</string>
+    <string name="storage_auto_delete_description">Every day, removes old media and then old messages from this phone.</string>
+    <string name="storage_auto_delete_sheet_title">Auto-delete older than</string>
+    <string name="storage_auto_delete_off">Off</string>
+    <string name="storage_auto_delete_footnote">Auto-delete never removes messages that are sending or failed, system messages, or chats still waiting to be accepted.</string>
+    <string name="storage_auto_delete_confirm_title">Delete messages older than %1$s?</string>
+    <string name="storage_auto_delete_confirm_body">Messages and media older than %1$s are removed from this phone now, then about once a day.</string>
+    <string name="storage_auto_delete_confirm_action">Delete</string>
+    <string name="storage_chats_title">Chats</string>
+    <string name="storage_chats_empty">No chat is using storage yet.</string>
+    <string name="storage_chat_open">Open storage of %1$s</string>
+    <string name="storage_chat_subtitle">What this chat takes on this phone.</string>
+    <string name="storage_clear_chat">Clear this chat on this phone</string>
+    <string name="storage_clear_chat_description">Deletes its messages and media here. The conversation and the contact stay.</string>
+    <string name="storage_confirm_media_title">Delete media from this phone?</string>
+    <string name="storage_confirm_media_body_age">Media older than %1$s will be deleted from this phone. Messages stay. A received item can be downloaded again only while it is still available, under 30 days after it was sent.</string>
+    <string name="storage_confirm_media_body_all">All media will be deleted from this phone. Messages stay. A received item can be downloaded again only while it is still available, under 30 days after it was sent.</string>
+    <string name="storage_confirm_clear_title">Clear this chat?</string>
+    <string name="storage_confirm_clear_body">All messages and media of %1$s will be deleted from this phone. The conversation and the contact stay.</string>
+    <string name="storage_confirm_clear_action">Clear chat</string>
+    <string name="storage_confirm_delete">Delete</string>
+    <string name="storage_confirm_cancel">Cancel</string>
+    <string name="storage_confirm_only_here">Only from this phone. Others in the chat keep their copies.</string>
+    <string name="storage_result_media_removed">Removed %1$s of media from this phone</string>
+    <string name="storage_result_nothing_to_remove">Nothing to remove</string>
+    <string name="storage_result_chat_cleared">Chat cleared on this phone</string>
+    <string name="storage_error_generic">Something went wrong. Try again.</string>
+    <string name="storage_low_space_banner">Phone is almost full · Nyx uses %1$s</string>
+    <string name="storage_low_space_open">Open Storage</string>
+    <string name="storage_low_space_dismiss">Dismiss for 7 days</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d message</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+</resources>

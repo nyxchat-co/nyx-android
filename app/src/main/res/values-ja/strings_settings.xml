@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab, Change PIN flow and read-only Terms viewer. See values/strings_settings.xml. -->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">設定</string>
+    <string name="settings_loading">設定を読み込んでいます…</string>
+    <string name="settings_content_desc_back">戻る</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">プロフィール</string>
+    <string name="settings_profile_avatar_description">プロフィール画像</string>
+    <string name="settings_profile_display_name_label">表示名</string>
+    <string name="settings_profile_display_name_placeholder">表示名</string>
+    <string name="settings_profile_edit">表示名を編集</string>
+    <string name="settings_profile_save">保存</string>
+    <string name="settings_profile_cancel">キャンセル</string>
+    <string name="settings_profile_error_empty">表示名を入力してください。</string>
+    <string name="settings_profile_error_too_long">表示名が長すぎます。</string>
+    <string name="settings_profile_error_failed">表示名を保存できませんでした。</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">セキュリティ</string>
+    <string name="settings_security_change_pin">PIN を変更</string>
+    <string name="settings_security_change_pin_description">新しい PIN を選択します</string>
+    <string name="settings_security_biometric">生体認証でロック解除</string>
+    <string name="settings_security_biometric_description">指紋または顔で Nyx のロックを解除します</string>
+    <string name="settings_security_biometric_state_on">オン</string>
+    <string name="settings_security_biometric_state_off">オフ</string>
+    <string name="settings_security_biometric_error">生体認証の設定を変更できませんでした。</string>
+    <string name="settings_security_lock_after">ロックまでの時間</string>
+    <string name="settings_security_lock_after_description">PIN の入力を求めるまで Nyx をバックグラウンドに置ける時間</string>
+    <string name="settings_security_no_screen_lock">画面ロックなし</string>
+    <string name="settings_security_no_screen_lock_description">このスマートフォンのロック画面にはPIN、パターン、パスワードのいずれも設定されていないため、手に取った人は誰でも開けます。スマートフォンの設定で画面ロックを設定してください。</string>
+    <string name="settings_security_no_screen_lock_action">セキュリティ設定を開く</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">ロックまでの時間</string>
+    <string name="settings_lock_timeout_30_seconds">30 秒</string>
+    <string name="settings_lock_timeout_1_minute">1 分</string>
+    <string name="settings_lock_timeout_5_minutes">5 分</string>
+    <string name="settings_lock_timeout_15_minutes">15 分</string>
+    <string name="settings_lock_timeout_selected">選択中</string>
+    <string name="settings_lock_timeout_not_selected">未選択</string>
+    <string name="settings_lock_timeout_error">ロックまでの時間を保存できませんでした。</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">プライバシー</string>
+    <string name="settings_privacy_link_previews">リンクプレビュー</string>
+    <string name="settings_privacy_link_previews_description">リンクしたページをスマートフォンが読み込み、プレビューを作成します。受信したプレビューは引き続き表示されます。通報では何も読み込まれません。リンクはドメインのみ表示されるため、サイトにあなたが知られることはありません。</string>
+    <string name="settings_privacy_default_timer">新しいチャットの既定のタイマー</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">新しく作成するチャットとグループにはこのタイマーが使われ、メッセージは既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="settings_privacy_default_timer_description">新しく作成するチャットとグループは、このタイマーで始まります。既存のチャット、通報、自分用メモは変わりません。</string>
+    <string name="settings_privacy_link_previews_state_on">オン</string>
+    <string name="settings_privacy_link_previews_state_off">オフ</string>
+    <string name="settings_privacy_incognito_keyboard">シークレットキーボード</string>
+    <string name="settings_privacy_incognito_keyboard_description">チャットで入力した内容をキーボードが学習しないよう依頼し、チャットでは自動修正をオフにします。キーボードによってはこの依頼が無視されることがあります。</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">オン</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">オフ</string>
+    <string name="settings_privacy_screen_security">画面セキュリティ</string>
+    <string name="settings_privacy_screen_security_description">スクリーンショットと画面録画をブロックし、最近使ったアプリでNyxの画面を隠します。</string>
+    <string name="settings_privacy_screen_security_state_on">オン</string>
+    <string name="settings_privacy_screen_security_state_off">オフ</string>
+    <string name="settings_privacy_allow_notifications">通知を許可</string>
+    <string name="settings_privacy_allow_notifications_description">Nyx の通知がオフになっているため、メッセージが届いてもお知らせできません。Android の設定で許可してください。</string>
+    <string name="settings_privacy_allow_full_screen">全画面での着信表示を許可</string>
+    <string name="settings_privacy_allow_full_screen_description">Android の設定により、スマートフォンのロック中に Nyx は着信を全画面で表示できません。Android の設定で許可してください。</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">言語</string>
+    <string name="settings_language_label">アプリの言語</string>
+    <string name="settings_language_description">言語はすぐに切り替わります</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">アプリについて</string>
+    <string name="settings_about_version">バージョン</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">利用規約とプライバシーポリシー</string>
+    <string name="settings_about_terms_description">Nyx のデータの取り扱いと利用ルール</string>
+    <string name="settings_about_licences">ライセンス</string>
+    <string name="settings_about_licences_description">Nyx が使用するソフトウェアのオープンソースライセンスと通知</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">現在の PIN を入力</string>
+    <string name="change_pin_verify_subtitle">新しい PIN を選ぶ前に本人確認を行います。</string>
+    <string name="change_pin_new_title">新しい PIN を選択</string>
+    <string name="change_pin_new_subtitle">この PIN は Nyx を開くたびに使用されます。</string>
+    <string name="change_pin_confirm_instruction">新しい PIN をもう一度入力してください</string>
+    <string name="change_pin_error_incorrect">PINが違います</string>
+    <string name="change_pin_error_mismatch">PINが一致しません</string>
+    <string name="change_pin_error_same_as_current">別のPINを選択してください</string>
+    <string name="change_pin_error_invalid">PINは6桁必要です</string>
+    <string name="change_pin_error_locked_out">試行が多すぎます。後ほど</string>
+    <string name="change_pin_error_failed">PINを変更できません</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">脅迫時用 PIN</string>
+    <string name="settings_security_duress_pin_description">この端末の Nyx を消去する 2 つ目の PIN</string>
+    <string name="duress_pin_title">脅迫時用 PIN を設定</string>
+    <string name="duress_pin_explainer">自分の PIN の代わりにこの PIN を入力すると、この端末の Nyx は完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
+    <string name="duress_pin_biometric_note">指紋認証または顔認証は PIN なしで Nyx を開くため、脅迫時用 PIN は使われません。脅迫時用 PIN だけを入口にしたい場合は、設定でオフにしてください。</string>
+    <string name="duress_pin_step_up_subtitle">脅迫時用 PIN を設定またはオフにするには、PIN を入力してください。</string>
+    <string name="duress_pin_status_on">脅迫時用PINを設定済み</string>
+    <string name="duress_pin_turn_off">オフにする</string>
+    <string name="duress_pin_error_same_as_pin">通常のPINと別にしてください</string>
+    <string name="change_pin_duress_cleared">脅迫時用 PIN をオフにしました。引き続き使う場合は、設定で新しく設定してください。</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">チャット</string>
+    <string name="settings_media_quality">メディアの画質</string>
+    <string name="settings_media_quality_description">写真と動画は常に再エンコードされ、メタデータが取り除かれます。HDでは、より大きく鮮明な状態で送信され、データ通信量が増えます。通報は常に標準画質で送信されます。</string>
+    <string name="settings_media_quality_standard">標準</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">メッセージをダブルタップ</string>
+    <string name="settings_double_tap_description">メッセージの吹き出しをダブルタップしたときの動作です。</string>
+    <string name="settings_double_tap_react">リアクション</string>
+    <string name="settings_double_tap_react_value">リアクション %1$s</string>
+    <string name="settings_double_tap_reply">返信</string>
+    <string name="settings_double_tap_edit">編集</string>
+    <string name="settings_double_tap_off">オフ</string>
+    <string name="settings_double_tap_emoji">リアクションの絵文字</string>
+    <string name="settings_message_text_size">メッセージの文字サイズ</string>
+    <string name="settings_message_text_size_description">チャットとメッセージ入力欄の文字の大きさです。</string>
+    <string name="settings_message_text_size_small">小</string>
+    <string name="settings_message_text_size_normal">標準</string>
+    <string name="settings_message_text_size_large">大</string>
+    <string name="settings_message_text_size_extra_large">特大</string>
+    <string name="settings_message_text_size_sample">メッセージはこのように表示されます。</string>
+
+    <string name="settings_name_saved">名前を保存しました</string>
+    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に Google Play services か、ntfy などの UnifiedPush アプリが必要です。Maximum ではどちらも不要です。</string>
+    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に ntfy などの UnifiedPush アプリが必要です。Maximum では不要です。</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">あなたのデータ</string>
+    <string name="settings_delete_account">すべてを消去</string>
+    <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、この電話の Nyx も消去します。</string>
+    <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、この電話の Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
+    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手の電話に残ります。</string>
+    <string name="delete_account_limit_subscription">サブスクリプションは解約されません。先にストアで解約してください。</string>
+    <string name="delete_account_limit_backups">書き出したバックアップファイルは消去されません。</string>
+    <string name="delete_account_limit_mailboxes">プライベートメールボックスとホイッスルはまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
+    <string name="delete_account_action">すべてを消去</string>
+    <string name="delete_account_confirm_title">すべてを消去しますか？</string>
+    <string name="delete_account_confirm_message">サーバーがあなたのために保持しているものと、この電話の Nyx にあるすべてが完全に失われます。</string>
+    <string name="delete_account_step_up_subtitle">すべてを消去するには PIN を入力してください。</string>
+    <string name="delete_account_progress">消去しています…</string>
+    <string name="delete_account_failed">Nyx がサーバーに接続できなかったため、サーバーが保持しているものはまだ残っています。もう一度試すか、今すぐこの電話だけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
+    <string name="delete_account_retry">再試行</string>
+    <string name="delete_account_erase_only">この電話だけを消去</string>
+    <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこの電話を消去できませんでした。今すぐ消去してください。</string>
+    <string name="delete_account_how_it_works">消去のしくみ</string>
+</resources>

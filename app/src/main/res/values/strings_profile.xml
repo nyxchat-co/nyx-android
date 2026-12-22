@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The line a chat draws when the other person changes their name; %1$s is the old name, %2$s the new one -->
+    <string name="profile_name_changed_line">%1$s changed their name to %2$s</string>
+    <!-- The line a group draws when we rename it; %1$s is the new name -->
+    <string name="group_renamed_you">You renamed the group to %1$s</string>
+    <!-- The same, by the group's creator; %1$s is their name, %2$s the new group name -->
+    <string name="group_renamed_other">%1$s renamed the group to %2$s</string>
+    <!-- The label of the group name row and its text field, which only the creator sees -->
+    <string name="group_edit_name">Group name</string>
+    <!-- The settings rows that set and remove our profile picture -->
+    <string name="settings_profile_change_picture">Change picture</string>
+    <string name="settings_profile_remove_picture">Remove picture</string>
+    <!-- The notice shown before the first picture is chosen -->
+    <string name="settings_profile_picture_notice_title">Your picture</string>
+    <string name="settings_profile_picture_notice_body">Your picture is sent to all your contacts. Two contacts who compare notes can tell that they know the same person. You can hide it from a single contact in that contact\'s info. It is never sent to Whistles or to group members who are not your contacts.</string>
+    <!-- Shown when the chosen photo cannot be made into a picture -->
+    <string name="settings_profile_picture_failed">That picture could not be used</string>
+    <!-- The switch in contact info that shows or hides our picture for that contact -->
+    <string name="contact_info_show_my_picture">Show my picture to this contact</string>
+    <!-- The group picture rows only the creator sees, and the lines the group draws when it changes; %1$s is the creator's name -->
+    <string name="group_edit_picture">Group picture</string>
+    <string name="group_remove_picture">Remove group picture</string>
+    <string name="group_picture_changed_you">You changed the group picture</string>
+    <string name="group_picture_changed_other">%1$s changed the group picture</string>
+    <!-- The line a chat draws when the other person restored their device from a backup, so their identity key is new and the chat is no longer verified -->
+    <string name="contact_device_restored_line">Your contact restored their device. Verify them again.</string>
+</resources>

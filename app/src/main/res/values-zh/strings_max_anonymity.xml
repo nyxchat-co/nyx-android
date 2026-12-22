@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">已迁移 %1$d/%2$d 个聊天</string>
+    <string name="max_anonymity_progress_waiting">正在等待对方打开 Nyx。</string>
+    <string name="max_anonymity_progress_next">其余聊天会在接下来几天内逐个迁移。</string>
+    <string name="max_anonymity_progress_back">已移回 %1$d/%2$d 个聊天</string>
+    <string name="max_anonymity_progress_back_next">其余聊天会在 Nyx 保持打开时逐个移回。</string>
+    <string name="max_anonymity_list_banner">正在将聊天移至私密邮箱:%1$d/%2$d。有意在接下来几天里逐个移动。</string>
+    <string name="max_anonymity_list_banner_waiting">正在将聊天移至私密邮箱:%1$d/%2$d。正在等待对方打开 Nyx。</string>
+    <string name="max_anonymity_list_banner_back">正在将聊天移回你的账户:%1$d/%2$d。通知和通话会逐个聊天恢复。</string>
+    <string name="max_anonymity_list_banner_back_waiting">正在将聊天移回你的账户:%1$d/%2$d。正在等待对方打开 Nyx。</string>
+    <string name="max_anonymity_chat_label">私人邮箱</string>
+    <string name="call_ip_title">显示你的 IP 地址？</string>
+    <string name="call_ip_message">通话无法经过 Tor。仅限这一次通话，你的手机会直接连接 Nyx 通话服务器，服务器会看到你的 IP 地址，并可能把它与此联系人关联起来。来自同一网络的通话也可能被相互关联。对方永远看不到。你的消息仍然走 Tor，你的隐私级别不会改变。</string>
+    <string name="call_ip_anyway">仍然呼叫</string>
+    <string name="call_ip_answer">仍然接听</string>
+    <string name="call_ip_cancel">取消</string>
+    <string name="max_anonymity_title">最高匿名</string>
+    <string name="max_anonymity_cost_slow">消息可能需要更长时间。通知在 Android 上约每 30 分钟检查一次，在 iPhone 上间隔更长。</string>
+    <string name="max_anonymity_cost_calls">通话会在警告后向 Nyx 通话服务器显示你的 IP 地址，并可能把联系人与你关联起来。</string>
+    <string name="max_anonymity_cost_battery">会消耗更多电量和流量。</string>
+    <string name="max_anonymity_cost_existing">你已有的聊天会在接下来的几天内迁移。服务器可能已经看到过它们在一起；如需最强保护，请用新的代码重新添加联系人。</string>
+    <string name="max_anonymity_cost_timing">长期秘密记录你连接时间的服务器仍然可能做出推测。</string>
+    <string name="max_anonymity_turn_on">开启</string>
+    <string name="max_anonymity_cancel">取消</string>
+    <string name="max_anonymity_off_note">新联系人将使用普通模式。你的聊天会在 Nyx 保持打开时逐个移回主账户，并重新获得通知和后台通话。Nyx 服务器将再次能够看到这些联系人属于同一个账户。Whistle 保持不变。</string>
+    <string name="tor_for_all_turn_off">关闭</string>
+</resources>

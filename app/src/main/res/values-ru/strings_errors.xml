@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Authentication -->
+    <string name="error_pin_incorrect_retry">Неверный PIN. Ещё раз.</string>
+    <string name="error_biometric_failed">Не удалось выполнить биометрическую аутентификацию.</string>
+
+    <!-- Biometric prompt -->
+    <string name="error_biometric_hardware_unavailable">Биометрическое оборудование недоступно.</string>
+    <string name="error_biometric_none_enrolled">Биометрические данные не зарегистрированы.</string>
+    <string name="error_biometric_cancelled">Аутентификация отменена.</string>
+    <string name="error_biometric_lockout">Слишком много попыток. Попробуйте позже.</string>
+    <string name="error_biometric_lockout_permanent">Биометрическая аутентификация отключена.</string>
+
+    <!-- Storage -->
+    <string name="error_database_save_failed">Не удалось сохранить данные. Попробуйте снова.</string>
+
+    <!-- Crypto and messaging -->
+    <string name="error_crypto_identifier_failed">Не удалось создать идентификатор. Попробуйте снова.</string>
+    <string name="error_crypto_failed">Ошибка операции безопасности. Попробуйте снова.</string>
+    <string name="error_message_encrypt_failed">Не удалось зашифровать сообщение.</string>
+    <string name="error_message_decrypt_failed">Не удалось расшифровать сообщение.</string>
+    <string name="error_message_send_failed">Не удалось отправить сообщение.</string>
+    <string name="error_message_failed">Ошибка операции с сообщением. Попробуйте снова.</string>
+
+    <!-- Camera and QR scanning -->
+    <string name="error_camera_unavailable">На этом устройстве нет доступной камеры. Коды подключения по-прежнему можно вставить вручную.</string>
+    <string name="error_camera_permission_required">Для сканирования QR-кодов необходимо разрешение на камеру.</string>
+    <string name="error_camera_init_failed">Не удалось запустить камеру. Попробуйте снова.</string>
+    <string name="error_camera_detection_failed">Не удалось распознать QR-код. Попробуйте снова.</string>
+    <string name="error_camera_generic">Ошибка камеры. Попробуйте снова.</string>
+
+    <!-- General -->
+    <string name="error_general_operation_failed">Операция не выполнена. Попробуйте снова.</string>
+
+    <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
+    <string name="tapjack_obscured_notice">Другое приложение рисуется поверх Nyx, поэтому ваши нажатия игнорируются. Отключите его, чтобы продолжить.</string>
+
+</resources>

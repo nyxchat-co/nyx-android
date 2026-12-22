@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">حذف برای %1$s هم</string>
+    <string name="delete_also_direct_note">Nyx از برنامهٔ %1$s می‌خواهد این گفتگو را هم حذف کند. نمی‌تواند تضمین کند: اگر آفلاین باشد درخواست تا 30 روز منتظر می‌ماند، برنامه می‌تواند آن را نادیده بگیرد و هر چیزی که ذخیره، هدایت یا پشتیبان‌گیری شده باقی می‌ماند.</string>
+    <string name="delete_also_group">حذف پیام‌های من برای همه هم</string>
+    <string name="delete_also_group_note">از برنامهٔ اعضا خواسته می‌شود پیام‌هایی را که فرستاده‌اید حذف کنند. پیام‌های دیگران می‌ماند و ممکن است کسی از آن‌ها نسخه نگه داشته باشد.</string>
+    <string name="delete_also_whistle">حذف در %1$s هم</string>
+    <string name="delete_also_whistle_note">Nyx از سرور %1$s می‌خواهد گفتگو را پاک کند: پیام‌ها، فایل‌ها و کلیدهایی که آن‌ها را باز می‌کنند. آنچه اپراتورها پیش‌تر خوانده، کپی یا صادر کرده‌اند را نمی‌توان پس گرفت، و سازمان می‌تواند گفتگویی را که در وضعیت نگهداری قانونی قرار داده یا مسدود کرده نگه دارد.</string>
+    <string name="delete_also_many">حذف در طرف مقابل هم</string>
+    <string name="delete_also_many_note">Nyx از برنامه‌ها و سازمان‌های دیگر می‌خواهد آن‌ها هم حذف کنند. نمی‌تواند تضمین کند که این کار را بکنند.</string>
+    <string name="delete_unreachable_title">دسترسی به %1$s ممکن نشد</string>
+    <string name="delete_unreachable_message">گفتگو هیچ‌جا حذف نشد.</string>
+    <string name="delete_unreachable_retry">تلاش دوباره</string>
+    <string name="delete_unreachable_phone_only">فقط در این گوشی حذف شود</string>
+    <string name="delete_both_sides_asked_to_erase">حذف شد. از %1$s خواسته شد نسخهٔ خود را پاک کند.</string>
+    <string name="chat_no_longer_available">این گفتگو دیگر در دسترس نیست.</string>
+
+</resources>

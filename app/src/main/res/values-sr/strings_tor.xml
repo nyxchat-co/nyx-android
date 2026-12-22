@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">Nivo privatnosti</string>
+    <string name="tor_settings_subtitle">Kako Nyx dolazi do mreže i šta sakriva</string>
+    <string name="tor_settings_when">Prijave uvek koriste maksimalnu zaštitu, na svakom nivou.</string>
+    <string name="tor_status_title">Stanje</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">Isključen</string>
+    <string name="tor_status_connecting">Povezivanje, %1$d%%</string>
+    <string name="tor_status_connected">Povezano</string>
+    <string name="tor_status_connecting_snowflake">Povezivanje preko Snowflake-a, %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">Povezivanje preko webtunnel-a, %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">Povezano preko Snowflake-a (automatski)</string>
+    <string name="tor_status_connected_webtunnel_auto">Povezano preko webtunnel-a (automatski)</string>
+    <string name="tor_status_failed">Nije povezano</string>
+    <string name="tor_failure_offline">Ovaj telefon nema internet vezu.</string>
+    <string name="tor_failure_blocked">Izgleda da je Tor blokiran na ovoj mreži. Nyx nastavlja da pokušava druge načine povezivanja.</string>
+    <string name="tor_failure_clock">Datum ili vreme na ovom telefonu nisu tačni. Ispravite ih u podešavanjima telefona.</string>
+    <string name="tor_failure_bridge">Most nije mogao da se pokrene. Ako si sačuvao linije mosta, proveri ih ili ih ukloni.</string>
+    <string name="tor_failure_unavailable">Tor nije mogao da se pokrene na ovom telefonu.</string>
+    <string name="tor_failure_other">Nešto je pošlo naopako. Pokušajte ponovo za trenutak.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx nije uspeo da stigne do Tora, ni direktno ni preko Snowflake-a. Nastavlja da pokušava.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx nije uspeo da stigne do Tora, ni direktno ni preko vaših webtunnel mostova. Proverite redove mosta. Nastavlja da pokušava.</string>
+    <string name="tor_bridge_lines_label">Redovi webtunnel mosta</string>
+    <string name="tor_bridge_lines_hint">Jedan red mosta po redu</string>
+    <string name="tor_bridge_lines_description">Opciono. Ako dodate webtunnel redove, Nyx ih koristi umesto Snowflake-a.</string>
+    <string name="tor_bridge_lines_error">Ovo nisu redovi webtunnel mosta. Nalepite jedan red po redu, svaki počinje sa \"webtunnel\".</string>
+    <string name="tor_bridge_use_snowflake">Koristi Snowflake umesto toga</string>
+    <string name="tor_apply">Primeni</string>
+    <string name="tor_notice_applied">Redovi mosta su sačuvani.</string>
+    <string name="tor_notice_lines_removed">Redovi mosta su uklonjeni. Nyx koristi Snowflake kada mu treba most.</string>
+    <string name="tor_notice_reset">Tor je resetovan.</string>
+    <string name="tor_notice_failed">Nije moguće primeniti podešavanja. Pokušajte ponovo.</string>
+    <string name="tor_reset_section">Rešavanje problema</string>
+    <string name="tor_reset_title">Resetuj Tor</string>
+    <string name="tor_reset_description">Briše sve što je Tor sačuvao na ovom telefonu. Sledeće povezivanje kreće iz početka i traje duže.</string>
+    <string name="tor_reset_confirm_title">Resetovati Tor?</string>
+    <string name="tor_reset_confirm_message">Ovo zaustavlja Tor i briše sve što je sačuvao na ovom telefonu. Vaše prijave i poruke ostaju netaknute. Sledeće povezivanje kreće ispočetka i traje duže.</string>
+    <string name="tor_reset_confirm">Resetuj</string>
+    <string name="tor_reset_cancel">Otkaži</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">Napredno</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">Podešavanja veze</string>
+
+    <string name="tor_for_all_cancel">Otkaži</string>
+    <string name="tor_for_all_not_changed">Nivo ostaje kakav je bio: nije mogao da se promeni. Pokušajte ponovo.</string>
+    <string name="tor_for_all_not_saved">Novi nivo je uključen, ali nije mogao da se sačuva. Posle restarta aplikacije vratio bi se prethodni. Izaberite ga ponovo da pokušate.</string>
+    <string name="main_tor_banner_connecting">Povezivanje preko Tora…</string>
+    <string name="main_tor_banner_bridging">Izgleda da je Tor ovde blokiran. Povezivanje preko mosta…</string>
+    <string name="main_tor_banner_stalled">Tor se povezuje duže nego obično. Vaše poruke biće poslate čim se poveže.</string>
+    <string name="tor_for_all_banner_action">Tor podešavanja</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">Nivo privatnosti</string>
+    <string name="privacy_level_row_description">Standardni, Srednji ili Maksimalni</string>
+    <string name="privacy_level_standard">Standardni</string>
+    <string name="privacy_level_standard_description">Najbrže. Obaveštenja stižu odmah. Server vidi vašu IP adresu.</string>
+    <string name="privacy_level_standard_description_push_app">Najbrže. Uz UnifiedPush aplikaciju obaveštenja stižu odmah. Server vidi vašu IP adresu.</string>
+    <string name="privacy_level_tor">Srednji</string>
+    <string name="privacy_level_tor_description">Tvoje poruke i kontakti idu preko Tora. Obaveštenja i dalje bude telefon preko Googlea, ili preko tvoje UnifiedPush aplikacije ako je imaš; ne nose sadržaj poruka.</string>
+    <string name="privacy_level_tor_description_push_app">Tvoje poruke i kontakti idu preko Tora. Obaveštenja bude telefon preko tvoje UnifiedPush aplikacije ako je imaš; ne nose sadržaj poruka.</string>
+    <string name="privacy_level_maximum">Maksimalni</string>
+    <string name="privacy_level_maximum_description">Sve što nudi srednji nivo, plus poseban sandučić za svaki kontakt, pa server ne može da poveže ko s kim razgovara. Bez push obaveštenja i sporije. Nyx prikazuje tiho obaveštenje \"Nyx ostaje povezan\" i jednom traži da radi bez ograničenja baterije.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">Izaberite nivo privatnosti</string>
+    <string name="privacy_setup_subtitle">Možete ga promeniti u bilo kom trenutku u Podešavanjima, u odeljku Nivo privatnosti.</string>
+    <string name="privacy_setup_continue">Nastavi</string>
+
+</resources>

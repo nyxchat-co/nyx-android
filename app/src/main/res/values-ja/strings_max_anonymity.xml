@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">%2$d件中%1$d件のチャットを移行済み</string>
+    <string name="max_anonymity_progress_waiting">相手が Nyx を開くのを待っています。</string>
+    <string name="max_anonymity_progress_next">残りのチャットは数日かけて 1 件ずつ移行します。</string>
+    <string name="max_anonymity_progress_back">%2$d件中%1$d件のチャットを戻しました</string>
+    <string name="max_anonymity_progress_back_next">残りのチャットは Nyx を開いている間に 1 件ずつ戻します。</string>
+    <string name="max_anonymity_list_banner">チャットを非公開のメールボックスへ移動中:%1$d/%2$d。意図的に、今後数日かけて1件ずつ移します。</string>
+    <string name="max_anonymity_list_banner_waiting">チャットを非公開のメールボックスへ移動中:%1$d/%2$d。相手が Nyx を開くのを待っています。</string>
+    <string name="max_anonymity_list_banner_back">チャットをアカウントへ戻しています:%1$d/%2$d。通知と通話はチャットごとに戻ります。</string>
+    <string name="max_anonymity_list_banner_back_waiting">チャットをアカウントへ戻しています:%1$d/%2$d。相手が Nyx を開くのを待っています。</string>
+    <string name="max_anonymity_chat_label">プライベートメールボックス</string>
+    <string name="call_ip_title">IPアドレスを表示しますか？</string>
+    <string name="call_ip_message">通話はTor経由にできません。この通話に限り、あなたの端末はNyxの通話サーバーに直接接続し、サーバーはあなたのIPアドレスを見て、この連絡先と結びつける可能性があります。同じネットワークからの通話どうしも結びつけられる可能性があります。相手にIPアドレスが見えることはありません。メッセージは引き続きTor経由で、プライバシーレベルは変わりません。</string>
+    <string name="call_ip_anyway">それでも発信</string>
+    <string name="call_ip_answer">それでも応答</string>
+    <string name="call_ip_cancel">キャンセル</string>
+    <string name="max_anonymity_title">最大の匿名性</string>
+    <string name="max_anonymity_cost_slow">メッセージの到着に時間がかかることがあります。通知の確認はAndroidでは約30分ごと、iPhoneではそれより少ない頻度です。</string>
+    <string name="max_anonymity_cost_calls">通話は、警告のあと、あなたのIPアドレスをNyxの通話サーバーに示し、連絡先とあなたを結びつける可能性があります。</string>
+    <string name="max_anonymity_cost_battery">バッテリーとデータの消費が増えます。</string>
+    <string name="max_anonymity_cost_existing">すでにあるチャットは今後数日かけて移行されます。サーバーがすでにそれらをまとめて見ている可能性があります。最も強力な保護のためには、新しいコードで連絡先を追加し直してください。</string>
+    <string name="max_anonymity_cost_timing">長期間にわたって接続のタイミングをひそかに計測するサーバーなら、推測できる可能性があります。</string>
+    <string name="max_anonymity_turn_on">オンにする</string>
+    <string name="max_anonymity_cancel">キャンセル</string>
+    <string name="max_anonymity_off_note">新しい連絡先は通常モードを使います。チャットは Nyx を開いている間に 1 件ずつメインアカウントへ戻り、通知とバックグラウンド通話が再び使えるようになります。Nyx のサーバーは、これらの連絡先が 1 つのアカウントに属していることを再び確認できるようになります。Whistle はそのままです。</string>
+    <string name="tor_for_all_turn_off">オフにする</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Напоминания</string>
+    <string name="presence_notification_title">Разблокируйте Nyx</string>
+    <string name="presence_notification_text">Откройте Nyx и разблокируйте его.</string>
+    <string name="settings_security_presence">Проверка присутствия</string>
+    <string name="settings_security_presence_off">Стереть Nyx, если вы перестанете его разблокировать</string>
+    <string name="settings_security_presence_on">Стирает Nyx через %1$s без разблокировки</string>
+    <string name="presence_explainer">Если вы не разблокируете Nyx в течение выбранного времени, Nyx сотрёт себя на этом телефоне: все чаты, контакты, Whistle и ключи. После этого он выглядит как после новой установки. Никому ничего не отправляется, отменить это нельзя.</string>
+    <string name="presence_toggle">Стереть Nyx, когда меня нет</string>
+    <string name="presence_interval_24h">24 часа</string>
+    <string name="presence_interval_3d">3 дня</string>
+    <string name="presence_interval_7d">7 дней</string>
+    <string name="presence_interval_14d">14 дней</string>
+    <string name="presence_interval_30d">30 дней</string>
+    <string name="presence_unlock_hint">Каждая разблокировка PIN-кодом или биометрией запускает отсчёт заново. Перед окончанием срока Nyx отправит уведомление, в котором сказано только «Разблокируйте Nyx».</string>
+    <string name="presence_deadline">Разблокируйте Nyx до %1$s</string>
+    <string name="presence_limits_title">Чего это не может</string>
+    <string name="presence_limit_running">Чтобы стереть себя, Nyx должен работать. Если телефон выключен, был перезагружен и ещё не разблокирован или Android остановил Nyx (принудительная остановка либо экономия заряда, блокирующая фоновые приложения), Nyx сотрёт себя при следующем запуске, прежде чем что-либо будет показано.</string>
+    <string name="presence_limit_clock">Пока телефон выключен, Nyx может ориентироваться только по часам телефона.</string>
+    <string name="presence_limit_pin">Это не защищает от того, кто знает ваш PIN-код или скопирует память телефона до истечения срока.</string>
+    <string name="presence_limit_backups">Экспортированные вами резервные копии не стираются. Отправленные вами сообщения остаются на телефонах других людей.</string>
+    <string name="presence_enable_title">Включить проверку присутствия?</string>
+    <string name="presence_enable_body">Если вы не сможете разблокировать Nyx в течение %1$s (потерянная зарядка, больница, поездка без телефона), всё содержимое Nyx на этом телефоне будет стёрто безвозвратно. Сначала сделайте резервную копию, если хотите иметь возможность восстановить данные.</string>
+    <string name="presence_enable_confirm">Включить</string>
+    <string name="presence_warning_background">Android ограничивает Nyx в фоне, поэтому стирание может подождать до открытия Nyx.</string>
+    <string name="presence_warning_notifications">Уведомления выключены, поэтому Nyx не сможет вам напомнить.</string>
+    <string name="presence_step_up_subtitle">Введите свой PIN-код, чтобы изменить проверку присутствия.</string>
+
+    <string name="presence_save_failed">Не удалось изменить проверку присутствия. Попробуйте ещё раз.</string>
+    <string name="presence_unlock_not_counted">Эту разблокировку не удалось сохранить, поэтому срок проверки присутствия не сдвинулся. Скоро разблокируйте Nyx ещё раз.</string>
+</resources>

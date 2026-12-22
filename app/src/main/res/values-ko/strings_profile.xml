@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$s님이 이름을 %2$s(으)로 변경했습니다</string>
+    <string name="group_renamed_you">그룹 이름을 %1$s(으)로 변경했습니다</string>
+    <string name="group_renamed_other">%1$s님이 그룹 이름을 %2$s(으)로 변경했습니다</string>
+    <string name="group_edit_name">그룹 이름</string>
+    <string name="settings_profile_change_picture">사진 변경</string>
+    <string name="settings_profile_remove_picture">사진 삭제</string>
+    <string name="settings_profile_picture_notice_title">내 사진</string>
+    <string name="settings_profile_picture_notice_body">사진은 모든 연락처에 전송됩니다. 정보를 비교한 두 연락처는 같은 사람을 알고 있다는 것을 알 수 있습니다. 연락처 정보에서 해당 연락처에게만 숨길 수 있습니다. Whistles나 연락처가 아닌 그룹 구성원에게는 절대 전송되지 않습니다.</string>
+    <string name="settings_profile_picture_failed">이 사진을 사용할 수 없습니다</string>
+    <string name="contact_info_show_my_picture">이 연락처에 내 사진 표시</string>
+    <string name="group_edit_picture">그룹 사진</string>
+    <string name="group_remove_picture">그룹 사진 삭제</string>
+    <string name="group_picture_changed_you">그룹 사진을 변경했습니다</string>
+    <string name="group_picture_changed_other">%1$s님이 그룹 사진을 변경했습니다</string>
+    <string name="contact_device_restored_line">연락처가 기기를 복원했습니다. 다시 인증하세요.</string>
+</resources>

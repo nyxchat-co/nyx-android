@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">Uma foto pode identificar o seu telefone e onde foi tirada; capturas de tela mostram o tamanho da sua tela.</string>
+    <string name="attachment_whistle_warning_document">O que permanece dentro do arquivo: nomes dos autores, histórico de edições e comentários, imagens incorporadas com os seus dados EXIF, pontos de rastreamento da impressora e o próprio conteúdo.</string>
+    <string name="attachment_whistle_warning_voice">A sua voz pode identificar você</string>
+    <string name="attachment_whistle_warning_cancel">Cancelar</string>
+    <string name="attachment_whistle_warning_continue">Continuar</string>
+    <string name="attachment_whistle_warning_send">Enviar</string>
+    <string name="attachment_whistle_keep_name">Manter o nome original</string>
+    <string name="attachment_whistle_keep_name_supporting">Desativado, o arquivo é enviado como “document” com a extensão do seu tipo.</string>
+    <string name="attachment_whistle_keep_name_state_on">Ativado</string>
+    <string name="attachment_whistle_keep_name_state_off">Desativado</string>
+    <string name="attachment_error_not_accepted">A organização não aceita este arquivo</string>
+    <string name="attachment_state_unopenable_by_organisation">A organização não conseguiu abri-lo</string>
+
+    <string name="attachment_fallback_photo">Enviou uma foto que não pôde ser entregue neste dispositivo. Atualizar o Nyx pode ajudar.</string>
+    <string name="attachment_fallback_video">Enviou um vídeo que não pôde ser entregue neste dispositivo. Atualizar o Nyx pode ajudar.</string>
+    <string name="attachment_fallback_voice">Enviou uma mensagem de voz que não pôde ser entregue neste dispositivo. Atualizar o Nyx pode ajudar.</string>
+    <string name="attachment_fallback_file">Enviou um arquivo que não pôde ser entregue neste dispositivo. Atualizar o Nyx pode ajudar.</string>
+
+    <string name="attachment_export_warning_other_app">O outro app pode se conectar à internet e revelar o seu endereço IP e quando você abriu este arquivo.</string>
+    <string name="attachment_export_warning_office">Documentos do Office costumam carregar conteúdo da internet ao serem abertos.</string>
+
+    <string name="attachment_export_open_with">Abrir com…</string>
+    <string name="attachment_export_share">Compartilhar…</string>
+    <string name="attachment_export_save">Salvar no dispositivo</string>
+    <string name="attachment_export_confirm_open_title">Abrir em outro app?</string>
+    <string name="attachment_export_confirm_share_title">Compartilhar com outro app?</string>
+    <string name="attachment_export_cancel">Cancelar</string>
+    <string name="attachment_export_continue">Continuar</string>
+    <string name="attachment_export_saved">Salvo</string>
+    <string name="attachment_export_save_failed">Não foi possível salvar</string>
+    <string name="attachment_export_open_failed">Não foi possível abrir em outro app</string>
+    <string name="attachment_export_share_failed">Não foi possível compartilhar</string>
+    <string name="attachment_export_no_app">Nenhum app pode abrir este arquivo</string>
+    <string name="attachment_export_preparing">Preparando…</string>
+
+    <string name="content_desc_attach">Anexar uma foto ou um arquivo</string>
+    <string name="attachment_sheet_title">Anexar</string>
+    <string name="attachment_sheet_camera">Câmera</string>
+    <string name="attachment_sheet_photos">Fotos</string>
+    <string name="attachment_sheet_files">Arquivos</string>
+
+    <string name="attachment_strip_photo">Foto</string>
+    <string name="attachment_strip_camera_photo">Foto da câmera</string>
+    <string name="attachment_strip_file">Arquivo</string>
+    <string name="content_desc_attachment_remove">Remover %1$s</string>
+    <string name="attachment_caption_placeholder">Adicionar uma legenda</string>
+
+    <string name="attachment_send_as_file">Enviar como arquivo</string>
+    <string name="attachment_send_as_file_item">Enviar %1$s como arquivo</string>
+    <string name="attachment_send_as_file_supporting">Envia o original sem reduzi-lo. Tudo o que está guardado dentro dele, como a localização, é mantido.</string>
+    <string name="attachment_send_as_file_state_on">Ativado</string>
+    <string name="attachment_send_as_file_state_off">Desativado</string>
+
+    <string name="attachment_error_too_many_items">É possível anexar até 10 itens de uma vez</string>
+    <string name="attachment_error_too_large">Este arquivo é grande demais (máx. 100 MB)</string>
+    <string name="attachment_error_not_available">Não é possível enviar anexos nesta conversa</string>
+    <string name="attachment_error_not_sent">Não foi possível enviar o anexo</string>
+    <string name="attachment_error_capture_failed">Não foi possível tirar a foto</string>
+
+    <string name="content_desc_camera_shutter">Tirar foto</string>
+    <string name="content_desc_camera_flip">Trocar de câmera</string>
+    <string name="content_desc_camera_close">Fechar a câmera</string>
+    <string name="camera_permission_message">Permita o acesso à câmera para tirar uma foto. A foto fica no Nyx e é enviada sem a localização nem os detalhes da câmera.</string>
+
+    <string name="camera_mode_photo">Foto</string>
+    <string name="camera_mode_video">Vídeo</string>
+    <string name="content_desc_camera_record">Começar a gravar</string>
+    <string name="content_desc_camera_stop">Parar de gravar</string>
+    <string name="content_desc_camera_recording_time">Gravando, %1$s</string>
+    <string name="camera_video_without_sound">Gravando sem som</string>
+    <string name="camera_allow_microphone">Permitir microfone</string>
+    <string name="attachment_error_record_failed">Não foi possível gravar o vídeo</string>
+    <string name="attachment_strip_video">Vídeo</string>
+    <string name="attachment_strip_camera_video">Vídeo da câmera</string>
+    <string name="attachment_error_too_long">Este vídeo é longo demais (máx. 15 min)</string>
+
+    <string name="attachment_preview_photo">Foto</string>
+    <string name="attachment_preview_video">Vídeo</string>
+    <string name="attachment_preview_voice">Mensagem de voz</string>
+    <string name="attachment_preview_file">Arquivo</string>
+
+    <string name="attachment_state_preparing_photo">Preparando foto…</string>
+    <string name="attachment_state_preparing_video">Preparando vídeo…</string>
+    <string name="attachment_state_preparing_voice">Preparando mensagem de voz…</string>
+    <string name="attachment_state_preparing_file">Preparando arquivo…</string>
+    <string name="attachment_state_waiting_to_send">Aguardando envio</string>
+    <string name="attachment_state_sending">Enviando…</string>
+    <string name="attachment_state_downloading">Baixando…</string>
+    <string name="attachment_state_expired">Expirado</string>
+    <string name="attachment_state_unavailable">Não está mais disponível</string>
+    <string name="attachment_state_expired_before_sending">Expirado antes do envio</string>
+    <string name="attachment_state_corrupt">Não foi possível abrir (danificado)</string>
+    <string name="attachment_state_unopenable">Não foi possível abrir</string>
+    <string name="attachment_state_type_mismatch">O conteúdo não corresponde ao seu tipo</string>
+
+    <string name="attachment_error_source_gone">A origem não está mais disponível</string>
+    <string name="attachment_error_server_unavailable">Anexos ainda não estão disponíveis neste servidor.</string>
+    <string name="attachment_error_daily_limit">Limite diário de anexos atingido</string>
+    <string name="attachment_error_prepare">Não foi possível preparar este item</string>
+
+    <string name="attachment_action_download">Baixar</string>
+    <string name="attachment_action_cancel">Cancelar</string>
+    <string name="attachment_action_cancel_description">Cancelar o envio desta mensagem</string>
+    <string name="attachment_action_cancel_download">Cancelar download</string>
+    <string name="attachment_action_open_photo">Abrir foto</string>
+    <string name="attachment_action_play_animation">Reproduzir animação</string>
+    <string name="attachment_action_open_video">Reproduzir vídeo</string>
+    <string name="attachment_action_play">Reproduzir</string>
+    <string name="attachment_action_pause">Pausar</string>
+
+    <string name="attachment_content_desc_photo">Foto anexada</string>
+    <string name="attachment_content_desc_video">Vídeo anexado</string>
+    <string name="attachment_content_desc_voice">Mensagem de voz</string>
+    <string name="attachment_content_desc_file">Arquivo anexado</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">Velocidade de reprodução %1$sx</string>
+    <string name="attachment_content_desc_voice_position">Posição da mensagem de voz</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">Gravar uma mensagem de voz</string>
+    <string name="attachment_voice_record_stop">Parar a gravação</string>
+    <string name="attachment_voice_record_cancel">Cancelar a gravação</string>
+    <string name="attachment_voice_recording">Gravando</string>
+    <string name="attachment_voice_hold_hint">Mantenha pressionado para gravar</string>
+    <string name="attachment_voice_slide_to_cancel">Deslize para cancelar</string>
+    <string name="attachment_voice_locked">Gravação bloqueada</string>
+    <string name="attachment_voice_send">Enviar mensagem de voz</string>
+    <string name="attachment_voice_permission_message">Permita o acesso ao microfone para gravar uma mensagem de voz. A mensagem de voz fica no Nyx e é enviada sem metadados.</string>
+    <string name="attachment_voice_permission_allow">Permitir microfone</string>
+    <string name="attachment_voice_permission_settings">Abrir configurações</string>
+    <string name="attachment_strip_voice">Mensagem de voz %1$s</string>
+    <string name="attachment_error_microphone">O microfone não está disponível</string>
+    <string name="attachment_error_voice_alone">Uma mensagem de voz é enviada sozinha</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">Foto %1$d de %2$d</string>
+    <string name="attachment_album_cell_video">Vídeo %1$d de %2$d</string>
+    <string name="attachment_album_page">Página %1$d de %2$d</string>
+    <string name="attachment_album_page_next">Próxima página</string>
+    <string name="attachment_album_page_previous">Página anterior</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">Ver uma vez. Toque para abrir.</string>
+    <string name="view_once_opened">Aberto</string>
+    <string name="view_once_sent">Ver uma vez</string>
+    <string name="view_once_toggle_label">Ver uma vez</string>
+    <string name="view_once_toggle_on">Ativado</string>
+    <string name="view_once_toggle_off">Desativado</string>
+    <string name="view_once_toggle_supporting">Abre-se uma única vez no telemóvel do destinatário e depois é apagada. Não pode ser guardada, partilhada nem reencaminhada.</string>
+    <string name="attachment_viewer_view_once">Ver uma vez</string>
+    <string name="editor_title">Editar foto</string>
+    <string name="editor_crop">Cortar</string>
+    <string name="editor_rotate">Girar</string>
+    <string name="editor_draw">Desenhar</string>
+    <string name="editor_blur">Desfocar</string>
+    <string name="editor_undo">Desfazer</string>
+    <string name="editor_done">Concluído</string>
+    <string name="editor_discard_title">Descartar as edições?</string>
+    <string name="editor_discard_body">A foto volta a ficar como era antes de abrir o editor.</string>
+    <string name="editor_discard_keep">Continuar a editar</string>
+    <string name="editor_discard_confirm">Descartar</string>
+    <string name="editor_reset">Repor o corte</string>
+    <string name="editor_blur_hint">O desfoque é permanente: os píxeis por baixo perdem-se.</string>
+    <string name="editor_edit_item">Editar %1$s</string>
+    <string name="editor_width_thin">Fino</string>
+    <string name="editor_width_medium">Médio</string>
+    <string name="editor_width_thick">Grosso</string>
+    <string name="editor_color_white">Branco</string>
+    <string name="editor_color_black">Preto</string>
+    <string name="editor_color_yellow">Amarelo</string>
+    <string name="editor_color_red">Vermelho</string>
+    <string name="editor_color_blue">Azul</string>
+    <string name="attachment_whistle_warning_edit_hint">Para desfocar um rosto, um nome ou um número, cancele e toque no lápis da foto.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">Compartilhar</string>
+    <string name="attachment_viewer_save">Salvar</string>
+    <string name="attachment_viewer_show_in_chat">Mostrar na conversa</string>
+    <string name="attachment_viewer_info">Informações</string>
+    <string name="attachment_info_sent">Enviado</string>
+    <string name="attachment_info_received">Recebido</string>
+    <string name="attachment_info_type">Tipo</string>
+    <string name="attachment_info_size">Tamanho</string>
+    <string name="attachment_info_dimensions">Dimensões</string>
+</resources>

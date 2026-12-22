@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab, Change PIN flow and read-only Terms viewer. See values/strings_settings.xml. -->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">Podešavanja</string>
+    <string name="settings_loading">Učitavanje vaših podešavanja…</string>
+    <string name="settings_content_desc_back">Nazad</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">Profil</string>
+    <string name="settings_profile_avatar_description">Vaša slika profila</string>
+    <string name="settings_profile_display_name_label">Prikazano ime</string>
+    <string name="settings_profile_display_name_placeholder">Prikazano ime</string>
+    <string name="settings_profile_edit">Izmenite prikazano ime</string>
+    <string name="settings_profile_save">Sačuvaj</string>
+    <string name="settings_profile_cancel">Otkaži</string>
+    <string name="settings_profile_error_empty">Unesite prikazano ime.</string>
+    <string name="settings_profile_error_too_long">To prikazano ime je predugačko.</string>
+    <string name="settings_profile_error_failed">Nismo uspeli da sačuvamo vaše prikazano ime.</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">Bezbednost</string>
+    <string name="settings_security_change_pin">Promenite PIN</string>
+    <string name="settings_security_change_pin_description">Izaberite novi PIN</string>
+    <string name="settings_security_biometric">Biometrijsko otključavanje</string>
+    <string name="settings_security_biometric_description">Otključajte Nyx otiskom prsta ili licem</string>
+    <string name="settings_security_biometric_state_on">Uključeno</string>
+    <string name="settings_security_biometric_state_off">Isključeno</string>
+    <string name="settings_security_biometric_error">Nismo uspeli da promenimo podešavanje biometrijskog otključavanja.</string>
+    <string name="settings_security_lock_after">Zaključaj nakon</string>
+    <string name="settings_security_lock_after_description">Koliko dugo Nyx može da ostane u pozadini pre nego što zatraži vaš PIN</string>
+    <string name="settings_security_no_screen_lock">Bez zaključavanja ekrana</string>
+    <string name="settings_security_no_screen_lock_description">Ovaj telefon nema PIN, šablon ni lozinku na ekranu za zaključavanje, pa ga svako ko ga uzme u ruke može otvoriti. Podesite zaključavanje u podešavanjima telefona.</string>
+    <string name="settings_security_no_screen_lock_action">Otvori bezbednosna podešavanja</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">Zaključaj nakon</string>
+    <string name="settings_lock_timeout_30_seconds">30 sekundi</string>
+    <string name="settings_lock_timeout_1_minute">1 minut</string>
+    <string name="settings_lock_timeout_5_minutes">5 minuta</string>
+    <string name="settings_lock_timeout_15_minutes">15 minuta</string>
+    <string name="settings_lock_timeout_selected">Izabrano</string>
+    <string name="settings_lock_timeout_not_selected">Nije izabrano</string>
+    <string name="settings_lock_timeout_error">Nismo uspeli da sačuvamo vreme zaključavanja.</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">Privatnost</string>
+    <string name="settings_privacy_link_previews">Pregledi linkova</string>
+    <string name="settings_privacy_link_previews_description">Vaš telefon učitava stranicu koju povežete linkom da bi napravio pregled. Primljeni pregledi se i dalje prikazuju. U prijavama ništa se ne učitava: linkovi prikazuju samo domen, pa vas sajt nikad ne vidi.</string>
+    <string name="settings_privacy_default_timer">Podrazumevani tajmer za nove četove</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">Novi razgovori i grupe koje započneš koriste ovaj tajmer: njihove poruke brišu se na svakom telefonu nakon izabranog vremena, računajući od čitanja.</string>
+    <string name="settings_privacy_default_timer_description">Novi četovi i grupe koje napravite počinju sa ovim tajmerom. Postojeći četovi, prijave i Beleške za sebe zadržavaju svoj.</string>
+    <string name="settings_privacy_link_previews_state_on">Uključeno</string>
+    <string name="settings_privacy_link_previews_state_off">Isključeno</string>
+    <string name="settings_privacy_incognito_keyboard">Inkognito tastatura</string>
+    <string name="settings_privacy_incognito_keyboard_description">Traži od vaše tastature da ne uči iz onoga što kucate u razgovorima i da tamo isključi automatsku ispravku. Vaša tastatura može da ignoriše zahtev.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">Uključeno</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">Isključeno</string>
+    <string name="settings_privacy_screen_security">Bezbednost ekrana</string>
+    <string name="settings_privacy_screen_security_description">Blokira snimke ekrana i snimanje ekrana i sakriva Nyx u nedavnim aplikacijama.</string>
+    <string name="settings_privacy_screen_security_state_on">Uključeno</string>
+    <string name="settings_privacy_screen_security_state_off">Isključeno</string>
+    <string name="settings_privacy_allow_notifications">Dozvolite obaveštenja</string>
+    <string name="settings_privacy_allow_notifications_description">Obaveštenja za Nyx su isključena, pa vas Nyx ne može obavestiti kada stigne poruka. Dozvolite ih u Android podešavanjima.</string>
+    <string name="settings_privacy_allow_full_screen">Dozvolite pozive preko celog ekrana</string>
+    <string name="settings_privacy_allow_full_screen_description">Android ne dozvoljava aplikaciji Nyx da prikaže dolazni poziv preko celog ekrana dok je telefon zaključan. Dozvolite to u Android podešavanjima.</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">Jezik</string>
+    <string name="settings_language_label">Jezik aplikacije</string>
+    <string name="settings_language_description">Jezik se menja odmah</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">O aplikaciji</string>
+    <string name="settings_about_version">Verzija</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">Uslovi i politika privatnosti</string>
+    <string name="settings_about_terms_description">Kako Nyx postupa sa vašim podacima i pravila korišćenja</string>
+    <string name="settings_about_licences">Licence</string>
+    <string name="settings_about_licences_description">Licence otvorenog koda i obaveštenja za softver koji Nyx koristi</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">Vaš trenutni PIN</string>
+    <string name="change_pin_verify_subtitle">Potvrdite svoj identitet pre nego što izaberete novi PIN.</string>
+    <string name="change_pin_new_title">Izaberite novi PIN</string>
+    <string name="change_pin_new_subtitle">Ovaj PIN će se koristiti svaki put kada otvorite Nyx.</string>
+    <string name="change_pin_confirm_instruction">Ponovite svoj novi PIN</string>
+    <string name="change_pin_error_incorrect">Pogrešan PIN</string>
+    <string name="change_pin_error_mismatch">PIN kodovi se ne poklapaju</string>
+    <string name="change_pin_error_same_as_current">Izaberite drugi PIN</string>
+    <string name="change_pin_error_invalid">PIN mora imati 6 cifara</string>
+    <string name="change_pin_error_locked_out">Previše pokušaja. Sačekajte.</string>
+    <string name="change_pin_error_failed">PIN nije promenjen</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">PIN pod prinudom</string>
+    <string name="settings_security_duress_pin_description">Drugi PIN koji briše Nyx na ovom telefonu</string>
+    <string name="duress_pin_title">PIN pod prinudom</string>
+    <string name="duress_pin_explainer">Ako umesto svog upišete ovaj PIN, Nyx se na ovom telefonu briše zauvek, a aplikacija ostaje kao tek instalirana.</string>
+    <string name="duress_pin_biometric_note">Otključavanje otiskom ili licem otvara Nyx bez PIN-a, pa zaobilazi PIN pod prinudom. Isključite ga u podešavanjima ako PIN pod prinudom treba da bude jedini ulaz.</string>
+    <string name="duress_pin_step_up_subtitle">Unesite svoj PIN da biste postavili ili isključili PIN pod prinudom.</string>
+    <string name="duress_pin_status_on">PIN pod prinudom je postavljen</string>
+    <string name="duress_pin_turn_off">Isključi</string>
+    <string name="duress_pin_error_same_as_pin">Mora se razlikovati od PIN-a</string>
+    <string name="change_pin_duress_cleared">Vaš PIN pod prinudom je isključen. Postavite novi u podešavanjima ako ga i dalje želite.</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">Razgovori</string>
+    <string name="settings_media_quality">Kvalitet medija</string>
+    <string name="settings_media_quality_description">Fotografije i video snimci se uvek ponovo kodiraju i lišavaju metapodataka. HD ih šalje veće i oštrije i troši više podataka. Prijave se uvek šalju u standardnom kvalitetu.</string>
+    <string name="settings_media_quality_standard">Standardni</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">Dvostruki dodir na poruku</string>
+    <string name="settings_double_tap_description">Šta se desi kada dvaput dodirnete poruku.</string>
+    <string name="settings_double_tap_react">Reakcija</string>
+    <string name="settings_double_tap_react_value">Reakcija %1$s</string>
+    <string name="settings_double_tap_reply">Odgovor</string>
+    <string name="settings_double_tap_edit">Izmena</string>
+    <string name="settings_double_tap_off">Isključeno</string>
+    <string name="settings_double_tap_emoji">Emoji reakcije</string>
+    <string name="settings_message_text_size">Veličina teksta poruka</string>
+    <string name="settings_message_text_size_description">Veličina teksta u razgovorima i u polju za poruku.</string>
+    <string name="settings_message_text_size_small">Mala</string>
+    <string name="settings_message_text_size_normal">Normalna</string>
+    <string name="settings_message_text_size_large">Velika</string>
+    <string name="settings_message_text_size_extra_large">Vrlo velika</string>
+    <string name="settings_message_text_size_sample">Ovako će izgledati vaše poruke.</string>
+
+    <string name="settings_name_saved">Ime je sačuvano</string>
+    <string name="settings_closed_app_delivery_missing">Poruke stižu samo dok je Nyx otvoren. Da bi stizale i kad je Nyx zatvoren, ovom telefonu trebaju Google Play services ili UnifiedPush aplikacija poput ntfy. Maximum ne traži ništa od toga.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Poruke stižu samo dok je Nyx otvoren. Da bi stizale i kad je Nyx zatvoren, ovom telefonu treba UnifiedPush aplikacija poput ntfy. Maximum je ne traži.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">Tvoji podaci</string>
+    <string name="settings_delete_account">Izbriši sve</string>
+    <string name="settings_delete_account_description">Briše sve što server čuva za isporuku tvojih poruka i briše Nyx sa ovog telefona.</string>
+    <string name="delete_account_body">Ovo briše sve što server čuva za isporuku tvojih poruka i sve u Nyx-u na ovom telefonu: poruke, kontakte, medije i ključeve. Ne može da se poništi.</string>
+    <string name="delete_account_limit_contacts">Tvoje kontakte niko ne obaveštava. Poruke koje si poslao ostaju na njihovim telefonima.</string>
+    <string name="delete_account_limit_subscription">Pretplata se ne otkazuje. Prvo je otkaži u prodavnici.</string>
+    <string name="delete_account_limit_backups">Fajlovi rezervnih kopija koje si izvezao se ne brišu.</string>
+    <string name="delete_account_limit_mailboxes">Privatna sandučad i whistle-ovi se ne zatvaraju zajedno, da ništa ne pokaže da su tvoji. Ističu u roku od 90 dana.</string>
+    <string name="delete_account_action">Izbriši sve</string>
+    <string name="delete_account_confirm_title">Izbrisati sve?</string>
+    <string name="delete_account_confirm_message">Ono što server čuva za tebe i sve u Nyx-u na ovom telefonu nestaće zauvek.</string>
+    <string name="delete_account_step_up_subtitle">Unesi PIN da izbrišeš sve.</string>
+    <string name="delete_account_progress">Brišem…</string>
+    <string name="delete_account_failed">Nyx nije mogao da dođe do servera, pa ono što čuva za tebe i dalje postoji. Pokušaj ponovo ili sada izbriši samo ovaj telefon: ono što server drži tada samo ističe u roku od 90 dana.</string>
+    <string name="delete_account_retry">Pokušaj ponovo</string>
+    <string name="delete_account_erase_only">Izbriši samo ovaj telefon</string>
+    <string name="delete_account_wipe_failed">Server više ne čuva ništa za tebe, ali Nyx nije uspeo da obriše ovaj telefon. Obriši ga sada.</string>
+    <string name="delete_account_how_it_works">Kako funkcioniše brisanje</string>
+</resources>

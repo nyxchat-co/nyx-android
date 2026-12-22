@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="whistles_directory_verification_manual">Manuell vom Nyx-Team verifiziert</string>
+    <string name="whistles_directory_verification_did_web">Über die eigene Domain der Organisation verifiziert</string>
+    <string name="whistles_directory_verification_other">Über das Nyx-Verzeichnis verifiziert</string>
+
+</resources>

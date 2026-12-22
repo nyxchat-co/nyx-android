@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">Livello di privacy</string>
+    <string name="tor_settings_subtitle">Come Nyx raggiunge la rete e cosa nasconde</string>
+    <string name="tor_settings_when">Le segnalazioni usano sempre la massima protezione, a ogni livello.</string>
+    <string name="tor_status_title">Stato</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">Disattivato</string>
+    <string name="tor_status_connecting">Connessione in corso, %1$d%%</string>
+    <string name="tor_status_connected">Connesso</string>
+    <string name="tor_status_connecting_snowflake">Connessione tramite Snowflake, %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">Connessione tramite webtunnel, %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">Connesso tramite Snowflake (automatico)</string>
+    <string name="tor_status_connected_webtunnel_auto">Connesso tramite webtunnel (automatico)</string>
+    <string name="tor_status_failed">Non connesso</string>
+    <string name="tor_failure_offline">Questo telefono non ha una connessione a internet.</string>
+    <string name="tor_failure_blocked">Tor sembra bloccato su questa rete. Nyx continua a provare altri modi per connettersi.</string>
+    <string name="tor_failure_clock">La data o l\'ora di questo telefono non è corretta. Correggila nelle impostazioni del telefono.</string>
+    <string name="tor_failure_bridge">Il bridge non è partito. Se hai salvato righe di bridge, controllale o rimuovile.</string>
+    <string name="tor_failure_unavailable">Tor non è riuscito ad avviarsi su questo telefono.</string>
+    <string name="tor_failure_other">Qualcosa è andato storto. Riprova tra un attimo.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx non è riuscito a raggiungere Tor, né direttamente né tramite Snowflake. Continua a provare.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx non è riuscito a raggiungere Tor, né direttamente né tramite i tuoi bridge webtunnel. Controlla le righe del bridge. Continua a provare.</string>
+    <string name="tor_bridge_lines_label">Righe di bridge webtunnel</string>
+    <string name="tor_bridge_lines_hint">Una riga di bridge per rigo</string>
+    <string name="tor_bridge_lines_description">Facoltativo. Se aggiungi righe webtunnel, Nyx le usa al posto di Snowflake.</string>
+    <string name="tor_bridge_lines_error">Queste non sono righe di bridge webtunnel. Incolla una riga per rigo, ciascuna che inizia con \"webtunnel\".</string>
+    <string name="tor_bridge_use_snowflake">Usa invece Snowflake</string>
+    <string name="tor_apply">Applica</string>
+    <string name="tor_notice_applied">Righe del bridge salvate.</string>
+    <string name="tor_notice_lines_removed">Righe del bridge rimosse. Nyx usa Snowflake quando ha bisogno di un bridge.</string>
+    <string name="tor_notice_reset">Tor è stato reimpostato.</string>
+    <string name="tor_notice_failed">Impossibile applicare le impostazioni. Riprova.</string>
+    <string name="tor_reset_section">Risoluzione dei problemi</string>
+    <string name="tor_reset_title">Reimposta Tor</string>
+    <string name="tor_reset_description">Elimina ciò che Tor ha salvato su questo telefono. La prossima connessione riparte da zero e richiede più tempo.</string>
+    <string name="tor_reset_confirm_title">Reimpostare Tor?</string>
+    <string name="tor_reset_confirm_message">Questo ferma Tor ed elimina tutto ciò che ha salvato su questo telefono. Le tue segnalazioni e i tuoi messaggi non vengono toccati. La prossima connessione riparte da zero e richiede più tempo.</string>
+    <string name="tor_reset_confirm">Reimposta</string>
+    <string name="tor_reset_cancel">Annulla</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">Avanzate</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">Impostazioni di connessione</string>
+
+    <string name="tor_for_all_cancel">Annulla</string>
+    <string name="tor_for_all_not_changed">Il livello resta quello di prima: non è stato possibile modificarlo. Riprova.</string>
+    <string name="tor_for_all_not_saved">Il nuovo livello è attivo, ma non è stato possibile salvarlo. Dopo il riavvio dell\'app tornerebbe quello precedente. Sceglilo di nuovo per riprovare.</string>
+    <string name="main_tor_banner_connecting">Connessione tramite Tor…</string>
+    <string name="main_tor_banner_bridging">Tor sembra bloccato qui. Connessione tramite un bridge…</string>
+    <string name="main_tor_banner_stalled">Tor sta impiegando più tempo del solito. I tuoi messaggi verranno inviati quando si connette.</string>
+    <string name="tor_for_all_banner_action">Impostazioni di Tor</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">Livello di privacy</string>
+    <string name="privacy_level_row_description">Standard, Medio o Massimo</string>
+    <string name="privacy_level_standard">Standard</string>
+    <string name="privacy_level_standard_description">Il più veloce. Le notifiche arrivano subito. Il server vede il tuo indirizzo IP.</string>
+    <string name="privacy_level_standard_description_push_app">Il più veloce. Con un\'app UnifiedPush le notifiche arrivano subito. Il server vede il tuo indirizzo IP.</string>
+    <string name="privacy_level_tor">Medio</string>
+    <string name="privacy_level_tor_description">I tuoi messaggi e contatti passano da Tor. Le notifiche continuano a svegliare il telefono tramite Google, o tramite la tua app UnifiedPush se ne hai una; non contengono il contenuto dei messaggi.</string>
+    <string name="privacy_level_tor_description_push_app">I tuoi messaggi e contatti passano da Tor. Le notifiche svegliano il telefono tramite la tua app UnifiedPush se ne hai una; non contengono il contenuto dei messaggi.</string>
+    <string name="privacy_level_maximum">Massimo</string>
+    <string name="privacy_level_maximum_description">Tutto ciò che offre Medio, più una casella separata per ogni contatto, così il server non può collegare chi parla con chi. Nessuna notifica push, e più lento. Nyx mostra una notifica discreta \"Nyx resta connesso\" e chiede una sola volta di funzionare senza limiti della batteria.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">Scegli il tuo livello di privacy</string>
+    <string name="privacy_setup_subtitle">Puoi cambiarlo in qualsiasi momento in Impostazioni, sotto Livello di privacy.</string>
+    <string name="privacy_setup_continue">Continua</string>
+
+</resources>

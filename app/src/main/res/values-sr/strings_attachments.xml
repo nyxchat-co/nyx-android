@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">Fotografija može da otkrije vaš telefon i gde je snimljena; snimci ekrana pokazuju veličinu vašeg ekrana.</string>
+    <string name="attachment_whistle_warning_document">Šta ostaje u fajlu: imena autora, istorija izmena i komentari, ugrađene slike sa svojim EXIF podacima, tačke za praćenje štampača i sam sadržaj.</string>
+    <string name="attachment_whistle_warning_voice">Vaš glas može da vas otkrije</string>
+    <string name="attachment_whistle_warning_cancel">Otkaži</string>
+    <string name="attachment_whistle_warning_continue">Nastavi</string>
+    <string name="attachment_whistle_warning_send">Pošalji</string>
+    <string name="attachment_whistle_keep_name">Zadrži originalno ime</string>
+    <string name="attachment_whistle_keep_name_supporting">Kada je isključeno, fajl se šalje kao „document“ sa ekstenzijom svog tipa.</string>
+    <string name="attachment_whistle_keep_name_state_on">Uključeno</string>
+    <string name="attachment_whistle_keep_name_state_off">Isključeno</string>
+    <string name="attachment_error_not_accepted">Organizacija ne prihvata ovaj fajl</string>
+    <string name="attachment_state_unopenable_by_organisation">Organizacija nije mogla da ga otvori</string>
+
+    <string name="attachment_fallback_photo">Poslata je fotografija koja nije mogla da bude isporučena na ovaj uređaj. Ažuriranje aplikacije Nyx može pomoći.</string>
+    <string name="attachment_fallback_video">Poslat je video koji nije mogao da bude isporučen na ovaj uređaj. Ažuriranje aplikacije Nyx može pomoći.</string>
+    <string name="attachment_fallback_voice">Poslata je glasovna poruka koja nije mogla da bude isporučena na ovaj uređaj. Ažuriranje aplikacije Nyx može pomoći.</string>
+    <string name="attachment_fallback_file">Poslat je fajl koji nije mogao da bude isporučen na ovaj uređaj. Ažuriranje aplikacije Nyx može pomoći.</string>
+
+    <string name="attachment_export_warning_other_app">Druga aplikacija može da se poveže na internet i otkrije vašu IP adresu i kada ste otvorili ovaj fajl.</string>
+    <string name="attachment_export_warning_office">Office dokumenti pri otvaranju često učitavaju sadržaj sa interneta.</string>
+
+    <string name="attachment_export_open_with">Otvori pomoću…</string>
+    <string name="attachment_export_share">Podeli…</string>
+    <string name="attachment_export_save">Sačuvaj na uređaju</string>
+    <string name="attachment_export_confirm_open_title">Otvoriti u drugoj aplikaciji?</string>
+    <string name="attachment_export_confirm_share_title">Podeliti sa drugom aplikacijom?</string>
+    <string name="attachment_export_cancel">Otkaži</string>
+    <string name="attachment_export_continue">Nastavi</string>
+    <string name="attachment_export_saved">Sačuvano</string>
+    <string name="attachment_export_save_failed">Čuvanje nije uspelo</string>
+    <string name="attachment_export_open_failed">Otvaranje u drugoj aplikaciji nije uspelo</string>
+    <string name="attachment_export_share_failed">Deljenje nije uspelo</string>
+    <string name="attachment_export_no_app">Nijedna aplikacija ne može da otvori ovaj fajl</string>
+    <string name="attachment_export_preparing">Priprema…</string>
+
+    <string name="content_desc_attach">Priloži fotografiju ili fajl</string>
+    <string name="attachment_sheet_title">Priloži</string>
+    <string name="attachment_sheet_camera">Kamera</string>
+    <string name="attachment_sheet_photos">Fotografije</string>
+    <string name="attachment_sheet_files">Fajlovi</string>
+
+    <string name="attachment_strip_photo">Fotografija</string>
+    <string name="attachment_strip_camera_photo">Fotografija sa kamere</string>
+    <string name="attachment_strip_file">Fajl</string>
+    <string name="content_desc_attachment_remove">Ukloni: %1$s</string>
+    <string name="attachment_caption_placeholder">Dodaj opis</string>
+
+    <string name="attachment_send_as_file">Pošalji kao fajl</string>
+    <string name="attachment_send_as_file_item">Pošalji %1$s kao fajl</string>
+    <string name="attachment_send_as_file_supporting">Šalje original bez smanjivanja. Sve što je sačuvano u njemu, poput lokacije, ostaje.</string>
+    <string name="attachment_send_as_file_state_on">Uključeno</string>
+    <string name="attachment_send_as_file_state_off">Isključeno</string>
+
+    <string name="attachment_error_too_many_items">Odjednom se može priložiti najviše 10 stavki</string>
+    <string name="attachment_error_too_large">Ovaj fajl je prevelik (najviše 100 MB)</string>
+    <string name="attachment_error_not_available">U ovom razgovoru nije moguće slati priloge</string>
+    <string name="attachment_error_not_sent">Prilog nije mogao da bude poslat</string>
+    <string name="attachment_error_capture_failed">Fotografija nije mogla da bude snimljena</string>
+
+    <string name="content_desc_camera_shutter">Snimi fotografiju</string>
+    <string name="content_desc_camera_flip">Promeni kameru</string>
+    <string name="content_desc_camera_close">Zatvori kameru</string>
+    <string name="camera_permission_message">Dozvoli pristup kameri da bi snimio fotografiju. Fotografija ostaje u aplikaciji Nyx i šalje se bez lokacije i podataka o kameri.</string>
+
+    <string name="camera_mode_photo">Fotografija</string>
+    <string name="camera_mode_video">Video</string>
+    <string name="content_desc_camera_record">Započni snimanje</string>
+    <string name="content_desc_camera_stop">Zaustavi snimanje</string>
+    <string name="content_desc_camera_recording_time">Snimanje, %1$s</string>
+    <string name="camera_video_without_sound">Snimanje bez zvuka</string>
+    <string name="camera_allow_microphone">Dozvoli mikrofon</string>
+    <string name="attachment_error_record_failed">Video nije mogao da bude snimljen</string>
+    <string name="attachment_strip_video">Video</string>
+    <string name="attachment_strip_camera_video">Video sa kamere</string>
+    <string name="attachment_error_too_long">Ovaj video je predugačak (najviše 15 min)</string>
+
+    <string name="attachment_preview_photo">Fotografija</string>
+    <string name="attachment_preview_video">Video</string>
+    <string name="attachment_preview_voice">Glasovna poruka</string>
+    <string name="attachment_preview_file">Fajl</string>
+
+    <string name="attachment_state_preparing_photo">Priprema fotografije…</string>
+    <string name="attachment_state_preparing_video">Priprema videa…</string>
+    <string name="attachment_state_preparing_voice">Priprema glasovne poruke…</string>
+    <string name="attachment_state_preparing_file">Priprema fajla…</string>
+    <string name="attachment_state_waiting_to_send">Čeka na slanje</string>
+    <string name="attachment_state_sending">Slanje…</string>
+    <string name="attachment_state_downloading">Preuzimanje…</string>
+    <string name="attachment_state_expired">Isteklo</string>
+    <string name="attachment_state_unavailable">Više nije dostupno</string>
+    <string name="attachment_state_expired_before_sending">Isteklo pre slanja</string>
+    <string name="attachment_state_corrupt">Nije moglo da se otvori (oštećeno)</string>
+    <string name="attachment_state_unopenable">Nije moglo da se otvori</string>
+    <string name="attachment_state_type_mismatch">Sadržaj ne odgovara navedenom tipu</string>
+
+    <string name="attachment_error_source_gone">Izvor više nije dostupan</string>
+    <string name="attachment_error_server_unavailable">Prilozi još nisu dostupni na ovom serveru.</string>
+    <string name="attachment_error_daily_limit">Dostignut je dnevni limit priloga</string>
+    <string name="attachment_error_prepare">Ova stavka nije mogla da se pripremi</string>
+
+    <string name="attachment_action_download">Preuzmi</string>
+    <string name="attachment_action_cancel">Otkaži</string>
+    <string name="attachment_action_cancel_description">Otkaži slanje ove poruke</string>
+    <string name="attachment_action_cancel_download">Otkaži preuzimanje</string>
+    <string name="attachment_action_open_photo">Otvori fotografiju</string>
+    <string name="attachment_action_play_animation">Pusti animaciju</string>
+    <string name="attachment_action_open_video">Pusti video</string>
+    <string name="attachment_action_play">Pusti</string>
+    <string name="attachment_action_pause">Pauziraj</string>
+
+    <string name="attachment_content_desc_photo">Priložena fotografija</string>
+    <string name="attachment_content_desc_video">Priloženi video</string>
+    <string name="attachment_content_desc_voice">Glasovna poruka</string>
+    <string name="attachment_content_desc_file">Priloženi fajl</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">Brzina reprodukcije %1$sx</string>
+    <string name="attachment_content_desc_voice_position">Pozicija glasovne poruke</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">Snimi glasovnu poruku</string>
+    <string name="attachment_voice_record_stop">Zaustavi snimanje</string>
+    <string name="attachment_voice_record_cancel">Otkaži snimanje</string>
+    <string name="attachment_voice_recording">Snimanje</string>
+    <string name="attachment_voice_hold_hint">Drži za snimanje</string>
+    <string name="attachment_voice_slide_to_cancel">Prevuci za otkazivanje</string>
+    <string name="attachment_voice_locked">Snimanje je zaključano</string>
+    <string name="attachment_voice_send">Pošalji glasovnu poruku</string>
+    <string name="attachment_voice_permission_message">Dozvoli pristup mikrofonu da bi snimio glasovnu poruku. Glasovna poruka ostaje u aplikaciji Nyx i šalje se bez metapodataka.</string>
+    <string name="attachment_voice_permission_allow">Dozvolite mikrofon</string>
+    <string name="attachment_voice_permission_settings">Otvorite podešavanja</string>
+    <string name="attachment_strip_voice">Glasovna poruka %1$s</string>
+    <string name="attachment_error_microphone">Mikrofon nije dostupan</string>
+    <string name="attachment_error_voice_alone">Glasovna poruka se šalje zasebno</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">Fotografija %1$d od %2$d</string>
+    <string name="attachment_album_cell_video">Video %1$d od %2$d</string>
+    <string name="attachment_album_page">Stranica %1$d od %2$d</string>
+    <string name="attachment_album_page_next">Sledeća stranica</string>
+    <string name="attachment_album_page_previous">Prethodna stranica</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">Jednokratni prikaz. Dodirnite da otvorite.</string>
+    <string name="view_once_opened">Otvoreno</string>
+    <string name="view_once_sent">Jednokratni prikaz</string>
+    <string name="view_once_toggle_label">Jednokratni prikaz</string>
+    <string name="view_once_toggle_on">Uključeno</string>
+    <string name="view_once_toggle_off">Isključeno</string>
+    <string name="view_once_toggle_supporting">Otvara se samo jednom na telefonu primaoca, a zatim se briše. Ne može da se sačuva, podeli ni prosledi.</string>
+    <string name="attachment_viewer_view_once">Jednokratni prikaz</string>
+    <string name="editor_title">Uredi fotografiju</string>
+    <string name="editor_crop">Iseci</string>
+    <string name="editor_rotate">Rotiraj</string>
+    <string name="editor_draw">Crtaj</string>
+    <string name="editor_blur">Zamuti</string>
+    <string name="editor_undo">Poništi</string>
+    <string name="editor_done">Gotovo</string>
+    <string name="editor_discard_title">Odbaciti izmene?</string>
+    <string name="editor_discard_body">Fotografija se vraća na stanje pre otvaranja uređivača.</string>
+    <string name="editor_discard_keep">Nastavi uređivanje</string>
+    <string name="editor_discard_confirm">Odbaci</string>
+    <string name="editor_reset">Poništi isecanje</string>
+    <string name="editor_blur_hint">Zamućenje je trajno: pikseli ispod njega se gube.</string>
+    <string name="editor_edit_item">Uredi: %1$s</string>
+    <string name="editor_width_thin">Tanko</string>
+    <string name="editor_width_medium">Srednje</string>
+    <string name="editor_width_thick">Debelo</string>
+    <string name="editor_color_white">Bela</string>
+    <string name="editor_color_black">Crna</string>
+    <string name="editor_color_yellow">Žuta</string>
+    <string name="editor_color_red">Crvena</string>
+    <string name="editor_color_blue">Plava</string>
+    <string name="attachment_whistle_warning_edit_hint">Da biste zamutili lice, ime ili broj, otkažite i dodirnite olovku na fotografiji.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">Podeli</string>
+    <string name="attachment_viewer_save">Sačuvaj</string>
+    <string name="attachment_viewer_show_in_chat">Prikaži u ćaskanju</string>
+    <string name="attachment_viewer_info">Informacije</string>
+    <string name="attachment_info_sent">Poslato</string>
+    <string name="attachment_info_received">Primljeno</string>
+    <string name="attachment_info_type">Tip</string>
+    <string name="attachment_info_size">Veličina</string>
+    <string name="attachment_info_dimensions">Dimenzije</string>
+</resources>

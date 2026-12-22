@@ -1,0 +1,102 @@
+package com.nyx.nyxchat.data.devices
+
+import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.PendingUnlinkEntity
+import com.nyx.nyxchat.data.ratchet.RatchetService
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.devices.DeviceBook
+import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.OwnDevice
+import com.nyx.nyxchat.domain.devices.RootChat
+import com.nyx.nyxchat.domain.devices.RootChats
+import com.nyx.nyxchat.domain.devices.SpareSessions
+import com.nyx.nyxchat.domain.devices.SyncQueue
+import com.nyx.nyxchat.domain.model.PeerBundle
+import com.nyx.nyxchat.domain.sync.SyncItem
+import uniffi.navia_core.DiagCode
+import uniffi.navia_core.DiagKey
+import javax.inject.Inject
+import javax.inject.Singleton
+
+fun OwnDeviceEntity.toDomain() = OwnDevice(id, name, platform, main, linkOurDid, linkPeerDid)
+
+private fun OwnDevice.toEntity() = OwnDeviceEntity(id, name, platform, main, linkOurDid, linkPeerDid)
+
+/** The [DeviceBook] over the device tables. */
+@Singleton
+class RoomDeviceBook @Inject constructor(private val dao: DeviceDao) : DeviceBook {
+
+    override suspend fun ownDevices() = dao.ownDevices().map { it.toDomain() }
+
+    override suspend fun ownDeviceById(id: String) = dao.ownDeviceById(id)?.toDomain()
+
+    override suspend fun ownDeviceByPeerLink(linkPeerDid: String) = dao.ownDeviceByPeerLink(linkPeerDid)?.toDomain()
+
+    override suspend fun pendingJoinOn(linkOurDid: String) = dao.pendingJoinOn(linkOurDid)?.toDomain()
+
+    override suspend fun putOwnDevice(device: OwnDevice) {
+        dao.putOwnDevice(device.toEntity())
+        DiagLog.event(DiagCode.DEVICE_LINK, DiagKey.OUTCOME to 0)
+    }
+
+    override suspend fun deleteOwnDevice(id: String) {
+        dao.deleteOwnDevice(id)
+    }
+
+    override suspend fun nameOwnDevice(id: String, name: String, platform: String) = dao.nameOwnDevice(id, name, platform) > 0
+
+    override suspend fun owedUnlinks() = dao.pendingUnlinks().map { OwnDevice(it.ownDeviceId, "", "", false, it.linkOurDid, it.linkPeerDid) }
+
+    override suspend fun oweUnlink(device: OwnDevice) = dao.putPendingUnlink(PendingUnlinkEntity(device.id, device.linkOurDid, device.linkPeerDid))
+
+    override suspend fun settleUnlink(id: String) {
+        dao.deletePendingUnlink(id)
+    }
+
+    override suspend fun isMain(): Boolean = dao.isMain()
+
+    override suspend fun thisDeviceRoots(): Set<String> = dao.thisDevices().map { it.rootDid }.toSet()
+
+    override suspend fun thisDeviceDid(root: String): String? = dao.thisDeviceOf(root)
+
+    override suspend fun putThisDevice(did: String, root: String, ik: ByteArray?) = dao.putDevice(DeviceEntity(did, root, ik, thisDevice = true))
+
+    override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
+}
+
+/** The [SyncQueue] over the sync outbox. */
+@Singleton
+class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : SyncQueue {
+
+    override suspend fun queue(item: SyncItem) = outbox.queue(item)
+
+    override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = outbox.queueFor(ownDeviceId, items)
+
+    override suspend fun nothingOwedTo(ownDeviceId: String) = outbox.nothingOwedTo(ownDeviceId)
+
+    override suspend fun owedTo(ownDeviceId: String) = outbox.owedTo(ownDeviceId)
+}
+
+@Singleton
+class OwnRootChats @Inject constructor(private val roots: OwnRoots) : RootChats {
+
+    override suspend fun all() = roots.all().map { RootChat(it.root, it.conversationId, it.peers) }
+}
+
+@Singleton
+class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<OwnDeviceLists>) : DeviceWithdrawal {
+
+    override suspend fun withdraw(ownDeviceId: String) = lists.get().withdraw(ownDeviceId)
+}
+
+@Singleton
+class RatchetSpareSessions @Inject constructor(private val ratchet: dagger.Lazy<RatchetService>) : SpareSessions {
+
+    override suspend fun start(ourDid: String, peerDid: String, bundle: PeerBundle) {
+        ratchet.get().startOutbound(ourDid, peerDid, bundle)
+    }
+}

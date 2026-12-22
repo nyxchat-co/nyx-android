@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab, Change PIN flow and read-only Terms viewer. See values/strings_settings.xml. -->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">设置</string>
+    <string name="settings_loading">正在加载您的设置…</string>
+    <string name="settings_content_desc_back">返回</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">个人资料</string>
+    <string name="settings_profile_avatar_description">您的头像</string>
+    <string name="settings_profile_display_name_label">显示名称</string>
+    <string name="settings_profile_display_name_placeholder">显示名称</string>
+    <string name="settings_profile_edit">编辑显示名称</string>
+    <string name="settings_profile_save">保存</string>
+    <string name="settings_profile_cancel">取消</string>
+    <string name="settings_profile_error_empty">请输入显示名称。</string>
+    <string name="settings_profile_error_too_long">该显示名称过长。</string>
+    <string name="settings_profile_error_failed">无法保存您的显示名称。</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">安全</string>
+    <string name="settings_security_change_pin">更改 PIN 码</string>
+    <string name="settings_security_change_pin_description">选择新的 PIN 码</string>
+    <string name="settings_security_biometric">生物识别解锁</string>
+    <string name="settings_security_biometric_description">使用指纹或面容解锁 Nyx</string>
+    <string name="settings_security_biometric_state_on">已开启</string>
+    <string name="settings_security_biometric_state_off">已关闭</string>
+    <string name="settings_security_biometric_error">无法更改您的生物识别解锁设置。</string>
+    <string name="settings_security_lock_after">锁定时间</string>
+    <string name="settings_security_lock_after_description">Nyx 在后台停留多久后会要求输入 PIN 码</string>
+    <string name="settings_security_no_screen_lock">未设置屏幕锁定</string>
+    <string name="settings_security_no_screen_lock_description">此手机的锁屏上没有 PIN、图案或密码，任何拿到手机的人都可以打开它。请在手机设置中设置屏幕锁定。</string>
+    <string name="settings_security_no_screen_lock_action">打开安全设置</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">锁定时间</string>
+    <string name="settings_lock_timeout_30_seconds">30 秒</string>
+    <string name="settings_lock_timeout_1_minute">1 分钟</string>
+    <string name="settings_lock_timeout_5_minutes">5 分钟</string>
+    <string name="settings_lock_timeout_15_minutes">15 分钟</string>
+    <string name="settings_lock_timeout_selected">已选择</string>
+    <string name="settings_lock_timeout_not_selected">未选择</string>
+    <string name="settings_lock_timeout_error">无法保存您的锁定时间。</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">隐私</string>
+    <string name="settings_privacy_link_previews">链接预览</string>
+    <string name="settings_privacy_link_previews_description">您的手机会加载您所发链接的页面，以生成预览。收到的预览仍会显示。在举报中不会加载任何内容：链接只显示域名，网站永远看不到您。</string>
+    <string name="settings_privacy_default_timer">新聊天的默认定时</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">你新建的聊天和群组会使用此定时：其中的消息在被阅读后，经过你选择的时间会从所有手机上删除。</string>
+    <string name="settings_privacy_default_timer_description">您新建的聊天和群组将以此定时开始。已有的聊天、举报和“给自己的备忘”保持原样。</string>
+    <string name="settings_privacy_link_previews_state_on">已开启</string>
+    <string name="settings_privacy_link_previews_state_off">已关闭</string>
+    <string name="settings_privacy_incognito_keyboard">隐身键盘</string>
+    <string name="settings_privacy_incognito_keyboard_description">请求您的键盘不要学习您在聊天中输入的内容，并在聊天中关闭自动更正。键盘可能会忽略此请求。</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">已开启</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">已关闭</string>
+    <string name="settings_privacy_screen_security">屏幕安全</string>
+    <string name="settings_privacy_screen_security_description">禁止截屏和录屏，并在最近使用的应用中隐藏 Nyx。</string>
+    <string name="settings_privacy_screen_security_state_on">已开启</string>
+    <string name="settings_privacy_screen_security_state_off">已关闭</string>
+    <string name="settings_privacy_allow_notifications">允许通知</string>
+    <string name="settings_privacy_allow_notifications_description">Nyx 的通知已关闭，因此收到消息时无法提醒您。请在 Android 设置中允许通知。</string>
+    <string name="settings_privacy_allow_full_screen">允许全屏来电</string>
+    <string name="settings_privacy_allow_full_screen_description">Android 不允许 Nyx 在手机锁定时全屏显示来电。请在 Android 设置中允许。</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">语言</string>
+    <string name="settings_language_label">应用语言</string>
+    <string name="settings_language_description">语言会立即切换</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">关于</string>
+    <string name="settings_about_version">版本</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">条款和隐私政策</string>
+    <string name="settings_about_terms_description">Nyx 如何处理您的数据以及使用规则</string>
+    <string name="settings_about_licences">许可证</string>
+    <string name="settings_about_licences_description">Nyx 所用软件的开源许可证和声明</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">请输入当前 PIN 码</string>
+    <string name="change_pin_verify_subtitle">在选择新 PIN 码之前，请先确认您的身份。</string>
+    <string name="change_pin_new_title">选择新的 PIN 码</string>
+    <string name="change_pin_new_subtitle">每次打开 Nyx 时都会使用此 PIN 码。</string>
+    <string name="change_pin_confirm_instruction">请再次输入新的 PIN 码</string>
+    <string name="change_pin_error_incorrect">PIN不正确</string>
+    <string name="change_pin_error_mismatch">PIN码不匹配</string>
+    <string name="change_pin_error_same_as_current">请换一个PIN</string>
+    <string name="change_pin_error_invalid">PIN必须为6位数字</string>
+    <string name="change_pin_error_locked_out">尝试次数过多，请稍后再试</string>
+    <string name="change_pin_error_failed">无法更改PIN</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">胁迫 PIN 码</string>
+    <string name="settings_security_duress_pin_description">在这部手机上清除 Nyx 的第二个 PIN 码</string>
+    <string name="duress_pin_title">设置胁迫 PIN 码</string>
+    <string name="duress_pin_explainer">输入此 PIN 码而不是您自己的 PIN 码，将永久清除这部手机上的 Nyx，应用会恢复到刚安装时的状态。</string>
+    <string name="duress_pin_biometric_note">指纹或面部解锁无需 PIN 码即可打开 Nyx，因此会跳过胁迫 PIN 码。如果希望胁迫 PIN 码成为唯一入口，请在设置中关闭它。</string>
+    <string name="duress_pin_step_up_subtitle">请输入您的 PIN 码，以设置或关闭胁迫 PIN 码。</string>
+    <string name="duress_pin_status_on">已设置胁迫PIN</string>
+    <string name="duress_pin_turn_off">关闭</string>
+    <string name="duress_pin_error_same_as_pin">须与您的PIN不同</string>
+    <string name="change_pin_duress_cleared">您的胁迫 PIN 码已关闭。如果仍需要，请在设置中重新设置。</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">聊天</string>
+    <string name="settings_media_quality">媒体质量</string>
+    <string name="settings_media_quality_description">照片和视频始终会重新编码并移除元数据。高清会以更大、更清晰的尺寸发送，并占用更多流量。举报始终以标准质量发送。</string>
+    <string name="settings_media_quality_standard">标准</string>
+    <string name="settings_media_quality_hd">高清</string>
+    <string name="settings_double_tap">双击消息</string>
+    <string name="settings_double_tap_description">双击消息气泡时执行的操作。</string>
+    <string name="settings_double_tap_react">回应</string>
+    <string name="settings_double_tap_react_value">回应 %1$s</string>
+    <string name="settings_double_tap_reply">回复</string>
+    <string name="settings_double_tap_edit">编辑</string>
+    <string name="settings_double_tap_off">关闭</string>
+    <string name="settings_double_tap_emoji">回应表情</string>
+    <string name="settings_message_text_size">消息文字大小</string>
+    <string name="settings_message_text_size_description">聊天和消息输入框中文字的大小。</string>
+    <string name="settings_message_text_size_small">小</string>
+    <string name="settings_message_text_size_normal">标准</string>
+    <string name="settings_message_text_size_large">大</string>
+    <string name="settings_message_text_size_extra_large">特大</string>
+    <string name="settings_message_text_size_sample">您的消息将这样显示。</string>
+
+    <string name="settings_name_saved">名称已保存</string>
+    <string name="settings_closed_app_delivery_missing">只有在 Nyx 处于打开状态时才会收到消息。若想在 Nyx 关闭时也能收到，这部手机需要 Google Play services 或 ntfy 等 UnifiedPush 应用。Maximum 两者都不需要。</string>
+    <string name="settings_closed_app_delivery_missing_push_app">只有在 Nyx 处于打开状态时才会收到消息。若想在 Nyx 关闭时也能收到，这部手机需要 ntfy 等 UnifiedPush 应用。Maximum 不需要。</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">你的数据</string>
+    <string name="settings_delete_account">清除一切</string>
+    <string name="settings_delete_account_description">清除服务器为投递你的消息而保存的一切，并清除此手机上的 Nyx。</string>
+    <string name="delete_account_body">这会清除服务器为投递你的消息而保存的一切，以及此手机上 Nyx 里的所有内容：消息、联系人、媒体和密钥。此操作无法撤销。</string>
+    <string name="delete_account_limit_contacts">你的联系人不会收到通知。你发送的消息会保留在他们的手机上。</string>
+    <string name="delete_account_limit_subscription">订阅不会被取消。请先在应用商店取消订阅。</string>
+    <string name="delete_account_limit_backups">你导出的备份文件不会被清除。</string>
+    <string name="delete_account_limit_mailboxes">私人邮箱和举报通道不会一起关闭，因此没有任何迹象表明它们属于你。它们会在 90 天内过期。</string>
+    <string name="delete_account_action">清除一切</string>
+    <string name="delete_account_confirm_title">清除一切？</string>
+    <string name="delete_account_confirm_message">服务器为你保存的内容以及此手机上 Nyx 里的所有内容将永久消失。</string>
+    <string name="delete_account_step_up_subtitle">输入 PIN 以清除一切。</string>
+    <string name="delete_account_progress">正在清除…</string>
+    <string name="delete_account_failed">Nyx 无法连接服务器，所以服务器为你保存的内容仍然存在。请重试，或现在只清除此手机：服务器上保留的内容会在 90 天内自动过期。</string>
+    <string name="delete_account_retry">重试</string>
+    <string name="delete_account_erase_only">仅清除此手机</string>
+    <string name="delete_account_wipe_failed">服务器已不再为你保存任何内容，但 Nyx 无法清除此手机。请立即清除。</string>
+    <string name="delete_account_how_it_works">清除的运作方式</string>
+</resources>

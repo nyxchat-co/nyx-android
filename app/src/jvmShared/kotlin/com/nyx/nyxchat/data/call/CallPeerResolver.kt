@@ -1,0 +1,70 @@
+package com.nyx.nyxchat.data.call
+
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.utils.logging.Logger
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Which conversation a call belongs to, and who is on its other end (`docs/protocols/calls.md`, "The call protocol `navia-call/1.0`"). Only an
+ * `ACTIVE` `DIRECT` conversation qualifies: a whistle thread, a group and a pending invite never do.
+ */
+@Singleton
+class CallPeerResolver @Inject constructor(
+    private val conversations: dagger.Lazy<ConversationDao>,
+    private val mailboxes: dagger.Lazy<MailboxDids>,
+    private val devices: dagger.Lazy<CallDevices> = dagger.Lazy { CallDevices.None },
+) {
+    /**
+     * A call peer for a call-lane signal from [fromDid] to [toDid], or null when the calls protocol checks fail, a block included.
+     * Either DID may be a device DID: the peer is its root and the chat is the one our own root is in. A DID that is no live device of
+     * a root we know has no chat, so its signal ends here.
+     */
+    suspend fun inbound(fromDid: String, toDid: String): CallPeer? {
+        val peerRoot = devices.get().rootOf(fromDid)
+        val ourRoot = devices.get().rootOf(toDid)
+        // A ring to the new DID of our own move that the contact has not answered yet: the chat still names the DID it leaves
+        val chatDid = mailboxes.get().pendingOldOf(ourRoot) ?: ourRoot
+        val entity = conversations.get().findDirectConversationCandidates(peerRoot)
+            .firstOrNull { it.status == ACTIVE && ConversationMapper.hasParticipant(it, peerRoot) && ConversationMapper.hasParticipant(it, chatDid) }
+            ?: return null
+        if (entity.blocked) return null
+        return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()))
+    }
+
+    /** The peer among [calls], the calls in play, that [fromDid] and [toDid] belong to: a move of the chat since the call began changes its DIDs, not the call. */
+    suspend fun live(fromDid: String, toDid: String, calls: List<CallPeer>): CallPeer? {
+        val peerRoot = devices.get().rootOf(fromDid)
+        val ourRoot = devices.get().rootOf(toDid)
+        return calls.firstOrNull { it.peerDid == peerRoot && it.ourDid == ourRoot }
+    }
+
+    /** The peer of [conversationId], or null when the chat cannot call: not `DIRECT`, not `ACTIVE`, or blocked. */
+    suspend fun outbound(conversationId: String): CallPeer? {
+        val entity = conversations.get().getConversationById(conversationId) ?: return refused("no such chat")
+        if (entity.type != DIRECT || entity.status != ACTIVE || entity.blocked) return refused("chat not callable")
+        val ours = ConversationMapper.currentUserIds(entity.participants).singleOrNull() ?: return refused("participants without exactly one own DID")
+        val peer = ConversationMapper.participantIds(entity.participants).singleOrNull { it != ours } ?: return refused("participants without exactly one peer DID")
+        return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(ours))
+    }
+
+    private fun refused(reason: String): CallPeer? {
+        Logger.w(TAG, "Outgoing call has no peer: $reason")
+        return null
+    }
+
+    /** The conversation's own row, for the name and the avatar shown once the session is usable. */
+    suspend fun conversation(conversationId: String) = conversations.get().getConversationById(conversationId)
+
+    /** What the user calls the peer of [conversationId], or null for the name the peer chose. */
+    suspend fun nickname(conversationId: String) = conversations.get().nicknameOf(conversationId)
+
+    private companion object {
+        const val TAG = "CallPeerResolver"
+        const val ACTIVE = "ACTIVE"
+        const val DIRECT = "DIRECT"
+    }
+}

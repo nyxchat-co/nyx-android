@@ -1,0 +1,1473 @@
+package com.nyx.nyxchat.domain.call
+
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallEnded
+import com.nyx.nyxchat.domain.call.model.CallFailure
+import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallLogEntry
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
+import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.domain.call.model.IceCandidate
+import com.nyx.nyxchat.domain.call.model.IceServersGrant
+import com.nyx.nyxchat.domain.call.model.LinkHolds
+import com.nyx.nyxchat.domain.call.model.LivePeers
+import com.nyx.nyxchat.domain.call.model.RenegotiationReason
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.EnumMap
+
+/**
+ * The call state machine of `docs/protocols/calls.md`, "State machine", with its freshness and dedupe rules, glare
+ * and perfect negotiation of the calls protocol and the callee's silence of the calls protocol. Pure Kotlin: the media
+ * engine, the signal sender, the TURN client, the call log and Telecom sit behind [effects] and
+ * [CallEvent]s, the key and lock state behind [CallEnvironment], `call_seen` behind
+ * [CallSeenStore], and every timer runs on [CallClock], the monotonic clock.
+ *
+ * One call is current at a time; a second valid offer from someone else becomes the call-waiting
+ * ring of [CallState.waiting]. [handle] takes one event at a time under a lock, as do the
+ * timers, which run in [scope] and re-read the clock at least every [TIMER_RECHECK_MS] so that a
+ * deadline passed in deep sleep is seen soon after the device wakes.
+ *
+ * What the callee withholds holds by construction: an incoming call creates no media,
+ * requests no grant and sends nothing before [CallEvent.Accept], and a ring without keys sends
+ * nothing at all. A decline or a missed ring without keys is kept in memory and filed once the
+ * keys open: by `call_id` when the offer is held, or by time when a push-woken ring had none
+ * ([RingOutcomes]). Signals go out, and `call_seen` and the call log are written, only while
+ * [CallEnvironment.keysOpen]; the writes wait in memory until then.
+ *
+ * Readings this code takes where the calls protocol leaves room, each written down so the design can settle it:
+ * - `FETCHING` gives up 15 s after it starts, and again 15 s after AUTH: the dial before AUTH
+ *   needs a bound too. A drained offer there that is stale, or whose `end` arrived first, is "the
+ *   offer is stale or ended": it is filed as missed and `FETCHING` ends at once, with no outcome
+ *   kept, so a fresh offer drained after it still rings.
+ * - `ACCEPTING` gives up at the ring deadline plus the 10 s by which the caller's 60 s timer
+ *   outlasts the 50 s answerable window: past that the answer reaches nobody. After its grant,
+ *   `PREPARING` gives the engine another 10 s for the offer.
+ * - A fresh offer from the peer of a call that only rings, or of the call-waiting ring, replaces
+ *   that ring silently: nothing may be sent before accept. From the peer of an accepted call
+ *   (`ACCEPTING` or later), the peer lost its call state, as the calls protocol says for `CONNECTING` onward.
+ * - An `end` that arrives before its offer marks `call_seen` ended; the offer, when it follows
+ *   in the same process, is filed as missed, unless the end was a glare loser's, whose offer is
+ *   only dropped. After a process death the offer is only dropped.
+ * - A ring wake that may have left for the latest offer the socket already delivered is ignored,
+ *   in `ENDED` as well: the mediator wakes at once whenever presence has lapsed, so a call
+ *   that rang over a live socket and ended can still get its wake. Such a wake left by the
+ *   offer's queue time plus the 6 s presence check and a 2 s margin. With a network time its
+ *   send time is measured; without one it is taken to be its arrival, so a wake that FCM held
+ *   past that window still rings.
+ * - Both description counters start at 1 (the offer and its answer); a renegotiation from the
+ *   peer applies when its `rev` exceeds the last one applied, which starts at 0, so either
+ *   reading of the callee's first `rev` is accepted.
+ * - The glare loser's surviving call is logged as an incoming call: it is the peer's `call_id`,
+ *   and the loser is its polite callee. The loser's own row is dropped.
+ * - TURN credentials are refreshed at 80 % of their lifetime after the grant (480 s of 600 s). The
+ *   replaced usernames are released when the ICE restart onto the new ones completes (the next
+ *   [CallEvent.IceConnected]), and every username at the end.
+ */
+class CallManager(
+    private val clock: CallClock,
+    private val environment: CallEnvironment,
+    private val callSeen: CallSeenStore,
+    private val scope: CoroutineScope,
+    private val newCallId: () -> CallId = CallId::random,
+) {
+    private val mutex = Mutex()
+    private val mutableState = MutableStateFlow(CallState())
+    private val effectChannel = Channel<CallEffect>(Channel.UNLIMITED)
+
+    /** What every call surface observes. */
+    val state: StateFlow<CallState> = mutableState.asStateFlow()
+
+    /** The commands for the layers that carry them out, in order; one collector takes each. */
+    val effects: Flow<CallEffect> = effectChannel.receiveAsFlow()
+
+    private var phase = CallPhase.IDLE
+    private var current: CallRecord? = null
+    private var waiting: CallRecord? = null
+    private var pushRing: PushRing? = null
+    private var ended: CallEnded? = null
+
+    /** The call that just ended, kept so the ended screen still names its peer; null for a push ring that never had an offer. */
+    private var endedRecord: CallRecord? = null
+    private var pinRequested = false
+
+    /** Calls that ended while their `end`, TURN releases or log row still go out: their peers' links stay held until the last of them is done. */
+    private val lingering = ArrayList<CallRecord>()
+
+    /** A description effect went out since the manager last held no call: the engine may hold a link. */
+    private var mediaOpen = false
+
+    /** The PIN step began with the user's tap on Answer, so a correct PIN answers the call. */
+    private var answerOnPin = false
+    private var phaseDeadlineMs: Long? = null
+
+    /** The keyguard as the last event left it, so that a lock that just happened is told from one that has held all along. */
+    private var keyguardWasLocked = false
+
+    /** Effects emitted that still owe a result: a signal on the wire, a TURN release or a log write. */
+    private var owedEffects = 0
+    private val requeuedLogs = HashSet<Pair<CallId, CallOutcome>>()
+
+    private val ringOutcomes = RingOutcomes()
+    private val ringSpam = RingSpamGuard()
+
+    /** Ring ids that are over, cancelled or finished, with the time they were: a wake for one of them does not ring. */
+    private val settledRings = LinkedHashMap<Long, Long>()
+
+    /** `call_id`s whose `end` arrived before their offer, with the time it did. */
+    private val endedBeforeOffer = LinkedHashMap<CallId, Long>()
+
+    /** When the latest offer that reached the device over the socket entered the queue, `receipt − age_ms`. */
+    private var lastOfferQueuedAtMs: Long? = null
+    private val pendingWrites = ArrayDeque<PendingWrite>()
+    private var lastToken = 0L
+    private var lastOp = 0L
+
+    private val timerJobs = EnumMap<Timer, Job>(Timer::class.java)
+    private val timerGenerations = EnumMap<Timer, Long>(Timer::class.java)
+
+    /**
+     * Applies [event]. True when the current state took it; false when it does not apply there
+     * and was dropped. For [CallEvent.SystemAnswer], true means the call was answered.
+     */
+    suspend fun handle(event: CallEvent): Boolean = mutex.withLock {
+        flushPendingWrites()
+        val taken = when (event) {
+            is CallEvent.StartCall -> startCall(event.peer, event.media, event.warned)
+            CallEvent.HangUp -> hangUp()
+            CallEvent.AnswerTapped -> answerTapped()
+            CallEvent.PinVerified -> pinVerified()
+            is CallEvent.Accept -> accept(event.media, event.warned, event.callId)
+            CallEvent.Decline -> decline()
+            is CallEvent.DeclineWaiting -> declineWaiting(event.busy)
+            CallEvent.EndAndAnswerWaiting -> endAndAnswerWaiting()
+            is CallEvent.SetVideo -> setVideo(event.enabled)
+            is CallEvent.SetScreenShare -> setScreenShare(event.sourceId)
+            is CallEvent.ScreenShareChanged -> screenShareChanged(event.callId, event.sharing)
+            CallEvent.SystemAnswer -> systemAnswer()
+            is CallEvent.RingWake -> ringWake(event.sentTimeMs, event.networkNowMs, event.ringId)
+            is CallEvent.RingCancelled -> ringCancelled(event.ringId)
+            CallEvent.SessionOpened -> sessionOpened()
+            CallEvent.Authenticated -> authenticated()
+            CallEvent.SessionClosed -> sessionClosed()
+            CallEvent.AppLocked -> appLocked()
+            CallEvent.LockStateChanged -> lockStateChanged()
+            is CallEvent.EffectFinished -> effectFinished(event.failedLog)
+            is CallEvent.SignalReceived -> signalReceived(event.peer, event.signal, event.ageMs)
+            is CallEvent.PackChecked -> packChecked(event.token, event.packed)
+            is CallEvent.IceServersGranted -> iceServersGranted(event.token, event.grant)
+            is CallEvent.IceServersRefused -> iceServersRefused(event.token, event.failure)
+            is CallEvent.RelayAcked -> relayAcked(event.callId, event.seq)
+            is CallEvent.RelayFailed -> relayFailed(event)
+            is CallEvent.LocalDescriptionReady -> localDescriptionReady(event.callId, event.op, event.sdp)
+            is CallEvent.LocalCandidates -> localCandidates(event)
+            is CallEvent.IceConnected -> iceConnected(event.callId)
+            is CallEvent.IceDisconnected -> iceDisconnected(event.callId)
+            is CallEvent.IceFailed -> connectivityLost(event.callId)
+            CallEvent.NetworkChanged -> current?.let { connectivityLost(it.callId) } ?: false
+            is CallEvent.MediaFailed -> mediaFailed(event.callId)
+        }
+        settle()
+        taken
+    }
+
+    // the user
+
+    /** The call needs the IP warning: our DID in the chat is a mailbox, or the device uses Tor. Read fresh at each decision. */
+    private fun leavesTor(peer: CallPeer): Boolean = peer.mailbox || environment.usesTor()
+
+    private suspend fun startCall(peer: CallPeer, media: CallMedia, warned: Boolean): Boolean {
+        if (!phase.isIdle || !environment.keysOpen() || environment.otherCallEngaged()) return false
+        // The IP warning is the caller's to show; no TURN request goes out before it for a call that leaves Tor or sits on a mailbox
+        if (leavesTor(peer) && !warned) return false
+        val record = CallRecord(newCallId(), CallDirection.OUTGOING, peer, media).apply {
+            localMedia = media
+            desiredMedia = media
+            cameraEnabled = media == CallMedia.VIDEO
+        }
+        adopt(record)
+        requestGrant(record)
+        enter(CallPhase.PREPARING, now() + CallConstants.CONTROL_REPLY_WAIT_MS)
+        return true
+    }
+
+    private suspend fun hangUp(): Boolean {
+        val record = current
+        return when (phase) {
+            CallPhase.IDLE, CallPhase.ENDED -> false
+            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING, CallPhase.RINGING -> decline()
+            CallPhase.PREPARING -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = null)
+            CallPhase.OFFERED -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = CallEndReason.CANCELLED)
+            CallPhase.ACCEPTING -> {
+                if (record == null) return false
+                // Before our answer went out the caller sees a decline; after it, a hang-up.
+                val reason = if (record.answerSeq != null) CallEndReason.HANGUP else CallEndReason.DECLINED
+                endCall(record, CallOutcome.DECLINED, reason, send = reason)
+            }
+            CallPhase.CONNECTING, CallPhase.ACTIVE, CallPhase.RECONNECTING -> {
+                if (record == null) return false
+                val outcome = when {
+                    record.connected -> CallOutcome.ANSWERED
+                    record.direction == CallDirection.OUTGOING -> CallOutcome.CANCELLED
+                    else -> CallOutcome.DECLINED
+                }
+                endCall(record, outcome, CallEndReason.HANGUP, send = CallEndReason.HANGUP)
+            }
+        }
+    }
+
+    private suspend fun decline(): Boolean {
+        val record = current
+        when (phase) {
+            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING -> if (record == null) {
+                finishPushRing(CallOutcome.DECLINED, notify = false, remember = true)
+                return true
+            }
+            CallPhase.RINGING -> Unit
+            else -> return false
+        }
+        if (record == null) return false
+        // Sent only while the keys are open: a decline from the generic ring without keys sends nothing.
+        return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = CallEndReason.DECLINED)
+    }
+
+    private fun answerTapped(): Boolean = when (phase) {
+        CallPhase.PENDING_UNLOCK -> {
+            if (current == null && environment.sessionUsable() && !environment.keyguardLocked()) {
+                // Answer was the consent, so the fetched offer is answered as it lands
+                answerOnPin = true
+                startFetching()
+            } else {
+                enter(CallPhase.UNLOCKING, phaseDeadlineMs)
+                pinRequested = true
+                answerOnPin = true
+            }
+            true
+        }
+        CallPhase.RINGING -> {
+            val record = current
+            if (record == null || pinRequested) {
+                false
+            } else if (presentation(record) == CallPresentation.NAMED) {
+                // Answer on the notification answers a named ring at once, with audio, as a headset does
+                if (record.direction == CallDirection.INCOMING && environment.keysOpen()) {
+                    acceptCall(record, CallMedia.AUDIO)
+                } else {
+                    false
+                }
+            } else {
+                // The PIN pad takes the screen; the user chose to answer, so the PIN answers
+                pinRequested = true
+                answerOnPin = true
+                enter(CallPhase.UNLOCKING, record.ringDeadlineMs)
+                true
+            }
+        }
+        else -> false
+    }
+
+    private fun pinVerified(): Boolean {
+        when (phase) {
+            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING -> {
+                pinRequested = false
+                val record = current
+                if (record != null) {
+                    record.pinUnlocked = true
+                    enter(CallPhase.RINGING, record.ringDeadlineMs)
+                    answerAfterPin(record)
+                } else {
+                    pushRing?.pinUnlocked = true
+                    startFetching()
+                }
+                return true
+            }
+            CallPhase.IDLE, CallPhase.ENDED -> return false
+            else -> {
+                pinRequested = false
+                pushRing?.pinUnlocked = true
+                val calls = listOfNotNull(current, waiting)
+                calls.forEach { it.pinUnlocked = true }
+                return calls.isNotEmpty() || pushRing != null
+            }
+        }
+    }
+
+    /** A PIN that the user's tap on Answer asked for answers the call, with audio: that tap was the consent. */
+    private fun answerAfterPin(record: CallRecord) {
+        val answer = answerOnPin
+        answerOnPin = false
+        if (answer && presentation(record) == CallPresentation.NAMED && phase == CallPhase.RINGING && environment.keysOpen()) acceptCall(record, CallMedia.AUDIO)
+    }
+
+    private fun accept(media: CallMedia, warned: Boolean, callId: CallId?): Boolean {
+        val record = current
+        if (phase != CallPhase.RINGING || record == null || !environment.keysOpen()) return false
+        if (callId != null && record.callId != callId) return false
+        if (leavesTor(record.peer) && !warned) return false
+        if (presentation(record) != CallPresentation.NAMED) return false
+        acceptCall(record, media, warned)
+        return true
+    }
+
+    /**
+     * [warned] is true only from [accept] with the person's confirmation: an answer from a headset or a notification never is.
+     * Such an answer on a call that shows the IP warning answers nothing and raises the ring, where the warning is shown. Returns whether the call was answered.
+     */
+    private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false): Boolean {
+        if (leavesTor(record.peer) && !warned) {
+            emit(CallEffect.RaiseFullScreenRing)
+            return false
+        }
+        val local = media.coerceAtMost(record.requestedMedia)
+        record.localMedia = local
+        record.desiredMedia = local
+        record.cameraEnabled = local == CallMedia.VIDEO
+        pinRequested = false
+        requestGrant(record)
+        enter(CallPhase.ACCEPTING, acceptingDeadline(record))
+        return true
+    }
+
+    private suspend fun declineWaiting(busy: Boolean): Boolean {
+        val call = waiting ?: return false
+        val reason = if (busy) CallEndReason.BUSY else CallEndReason.DECLINED
+        endWaiting(call, if (busy) CallOutcome.BUSY else CallOutcome.DECLINED, send = reason, notify = false)
+        return true
+    }
+
+    private suspend fun endAndAnswerWaiting(): Boolean {
+        if (waiting == null || current == null) return false
+        // Ending the current call promotes the waiting one to the ringing call.
+        return hangUp()
+    }
+
+    private fun setVideo(enabled: Boolean): Boolean {
+        val record = current ?: return false
+        if (!phase.isEngaged) return false
+        if (record.desiredMedia == CallMedia.VIDEO) {
+            if (record.cameraEnabled == enabled) return false
+            record.cameraEnabled = enabled
+            if (record.mediaStarted) emit(CallEffect.SetCameraEnabled(record.callId, enabled))
+            return true
+        }
+        if (!enabled || phase !in RENEGOTIABLE) return false
+        // An audio call becomes a video call by renegotiation; the camera turns on with it.
+        record.desiredMedia = CallMedia.VIDEO
+        record.cameraEnabled = true
+        maybeRenegotiate(record)
+        return true
+    }
+
+    private fun setScreenShare(sourceId: String?): Boolean {
+        val record = current ?: return false
+        if (phase != CallPhase.ACTIVE) return false
+        if (sourceId == null) {
+            record.screenSourceAfterUpgrade = null
+            if (!record.screenSharing && !record.screenStarting) return false
+            emit(CallEffect.SetScreenShare(record.callId, null))
+            return true
+        }
+        if (record.desiredMedia == CallMedia.VIDEO) {
+            record.screenStarting = true
+            emit(CallEffect.SetScreenShare(record.callId, sourceId))
+            return true
+        }
+        // An audio call has no video section yet: it gets one, with the camera off, and the screen follows the answer
+        record.desiredMedia = CallMedia.VIDEO
+        record.cameraEnabled = false
+        record.screenSourceAfterUpgrade = sourceId
+        record.screenStarting = true
+        maybeRenegotiate(record)
+        return true
+    }
+
+    private fun screenShareChanged(callId: CallId, sharing: Boolean): Boolean {
+        val record = current?.takeIf { it.callId == callId } ?: return false
+        record.screenStarting = false
+        if (record.screenSharing == sharing) return false
+        record.screenSharing = sharing
+        send(record, CallSignal.ScreenShare(record.callId, record.nextSeq(), sharing))
+        return true
+    }
+
+    private fun systemAnswer(): Boolean = when (phase) {
+        CallPhase.RINGING -> {
+            val record = current
+            if (record != null && presentation(record) == CallPresentation.NAMED && environment.keysOpen()) {
+                acceptCall(record, CallMedia.AUDIO)
+            } else {
+                emit(CallEffect.RaiseFullScreenRing)
+                false
+            }
+        }
+        CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING -> {
+            emit(CallEffect.RaiseFullScreenRing)
+            false
+        }
+        else -> false
+    }
+
+    // the session and the device
+
+    private fun ringWake(sentTimeMs: Long, networkNowMs: Long?, ringId: Long): Boolean {
+        val now = now()
+        pruneSettledRings(now)
+        // A cancel that came first, or a replay of a ring that is over, rings nothing
+        if (ringId in settledRings) return false
+        if (!phase.isIdle) {
+            // A second wake for a generic ring that still waits: its cancel must not end the ring while the first wake's caller still calls
+            pushRing?.ringIds?.add(ringId)
+            return false
+        }
+        // A wake that left for an offer the socket already delivered is late: that offer rang or
+        // was filed, and its call may be over; ringing again would ring a call that ended.
+        val lastOffer = lastOfferQueuedAtMs
+        if (lastOffer != null && CallFreshness.wakeMatchesOffer(lastOffer, now, sentTimeMs, networkNowMs)) return false
+        val deadline = CallFreshness.ringWakeDeadline(now, sentTimeMs, networkNowMs)
+        pushRing = PushRing(deadline, mutableSetOf(ringId))
+        ended = null
+        pinRequested = false
+        enter(CallPhase.PENDING_UNLOCK, deadline)
+        if (environment.inForeground() && environment.sessionUsable()) {
+            schedule(Timer.FOREGROUND_REDIAL, now + CallConstants.FOREGROUND_REDIAL_MS)
+        }
+        return true
+    }
+
+    /**
+     * The caller ended the ring [ringId]. A generic ring that waits for its offer ends once every id it holds is cancelled; one that
+     * is fetching, ringing or over is left to the offer and the lane's `end`. An id no ring holds is kept in case its wake comes late.
+     */
+    private fun ringCancelled(ringId: Long): Boolean {
+        val now = now()
+        pruneSettledRings(now)
+        settledRings[ringId] = now
+        val ring = pushRing ?: return false
+        val waiting = current == null && (phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING)
+        if (!ring.ringIds.remove(ringId) || !waiting) return false
+        if (ring.ringIds.isNotEmpty()) return false
+        finishPushRing(CallOutcome.MISSED, notify = true, remember = true)
+        return true
+    }
+
+    private fun pruneSettledRings(now: Long) {
+        settledRings.values.removeAll { now - it > CallConstants.SETTLED_RING_KEPT_MS }
+    }
+
+    private fun sessionOpened(): Boolean {
+        val record = current
+        // The user unlocked the app itself: a ring held through the lock rings again, named or not by the predicate.
+        if (phase == CallPhase.PENDING_UNLOCK && record != null) enter(CallPhase.RINGING, record.ringDeadlineMs)
+        return true
+    }
+
+    private fun authenticated(): Boolean {
+        val record = current
+        if (record != null && record.refreshDue && phase in RENEGOTIABLE) {
+            // The TURN refresh that failed for want of an authenticated socket goes out as soon as there is one
+            requestRefresh(record)
+            return true
+        }
+        if (phase != CallPhase.FETCHING) return false
+        enter(CallPhase.FETCHING, now() + CallConstants.FETCH_WAIT_MS)
+        return true
+    }
+
+    private suspend fun sessionClosed(): Boolean {
+        waiting?.pinUnlocked = false
+        val record = current
+        return when {
+            phase == CallPhase.RINGING && record != null -> {
+                // A call that only rings does not hold the keys: the decoded offer stays in memory.
+                record.pinUnlocked = false
+                pinRequested = false
+                answerOnPin = false
+                enter(CallPhase.PENDING_UNLOCK, record.ringDeadlineMs)
+                true
+            }
+            phase == CallPhase.FETCHING -> {
+                pushRing?.pinUnlocked = false
+                pinRequested = false
+                answerOnPin = false
+                // The generic ring goes on to the wake's own deadline.
+                enter(CallPhase.PENDING_UNLOCK, pushRing?.deadlineMs ?: now())
+                true
+            }
+            phase.isEngaged && record != null -> {
+                // The close waits for an engaged call; when it runs anyway (a logout), no signal can go out.
+                endCall(record, failedOutcome(record), reason = null, send = null)
+            }
+            else -> false
+        }
+    }
+
+    private fun appLocked(): Boolean {
+        current?.pinUnlocked = false
+        waiting?.pinUnlocked = false
+        pushRing?.pinUnlocked = false
+        endedRecord?.pinUnlocked = false
+        pinRequested = false
+        answerOnPin = false
+        return current != null || waiting != null || pushRing != null
+    }
+
+    /** The keyguard or the screen changed: a keyguard that just locked takes back the name an earlier PIN gave. */
+    private fun lockStateChanged(): Boolean {
+        if (environment.keyguardLocked() && !keyguardWasLocked) {
+            current?.pinUnlocked = false
+            waiting?.pinUnlocked = false
+            pushRing?.pinUnlocked = false
+            endedRecord?.pinUnlocked = false
+        }
+        return true
+    }
+
+    private suspend fun effectFinished(failedLog: CallLogEntry?): Boolean {
+        if (owedEffects > 0) owedEffects--
+        if (owedEffects == 0) cancel(Timer.FINISH)
+        // A log write that failed waits for the next flush, once
+        if (failedLog != null && requeuedLogs.add(failedLog.callId to failedLog.outcome)) enqueueOrWrite(PendingWrite.Log(failedLog))
+        return true
+    }
+
+    // signalling
+
+    private suspend fun signalReceived(peer: CallPeer, signal: CallSignal, ageMs: Long): Boolean {
+        // A signal is decoded with the keys open; one that races the close is dropped.
+        if (!environment.keysOpen()) return false
+        val held = listOfNotNull(current, waiting).firstOrNull { it.callId == signal.callId }
+        if (held != null) {
+            if (held.peer != peer || !held.inboundSeqs.add(signal.seq)) return false
+            return if (held === waiting) waitingSignal(held, signal) else callSignal(held, signal)
+        }
+        val mark = try {
+            callSeen.lookup(signal.callId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "call_seen lookup failed; the signal is dropped")
+            return false
+        }
+        return when (signal) {
+            is CallSignal.Offer -> newOffer(peer, signal, ageMs.coerceAtLeast(0), mark)
+            is CallSignal.End -> if (mark == null) {
+                markSeen(signal.callId, ended = true)
+                // A glare end is no missed call: its sender lost and is answering our call. Nor is an end from elsewhere: another device of ours took the call.
+                if (signal.reason != CallEndReason.GLARE && signal.reason != CallEndReason.ELSEWHERE) rememberEndedBeforeOffer(signal.callId)
+                true
+            } else {
+                false
+            }
+            else -> false
+        }
+    }
+
+    private suspend fun newOffer(peer: CallPeer, offer: CallSignal.Offer, ageMs: Long, mark: CallSeenMark?): Boolean {
+        val now = now()
+        val queuedAt = CallFreshness.queuedAt(now, ageMs)
+        lastOfferQueuedAtMs = maxOf(lastOfferQueuedAtMs ?: queuedAt, queuedAt)
+        val endedFirst = mark == CallSeenMark.ENDED && endedBeforeOffer.remove(offer.callId) != null
+        if (mark != null && !endedFirst) return false
+
+        ringOutcomes.match(queuedAt, now)?.let { outcome ->
+            fileOffer(peer, offer, outcome, notify = false)
+            return true
+        }
+        if (endedFirst || !CallFreshness.isFresh(ageMs)) {
+            // The generic ring of a push wake has no offer yet: a stale or ended one drained over a live socket ends it at once.
+            // In FETCHING the screen says "Call ended" instead of a notification.
+            val fetching = phase == CallPhase.FETCHING
+            val ringsWithoutOffer = current == null && (fetching || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING)
+            fileOffer(peer, offer, CallOutcome.MISSED, notify = !fetching)
+            if (ringsWithoutOffer) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
+            return true
+        }
+        return freshOffer(peer, offer, CallFreshness.ringDeadline(now, ageMs))
+    }
+
+    private suspend fun freshOffer(peer: CallPeer, offer: CallSignal.Offer, deadline: Long): Boolean {
+        val record = current
+        val now = now()
+        if (phase.isIdle) {
+            if (environment.otherCallEngaged()) {
+                // A group call holds the device: the caller is told busy, and the offer is filed as missed
+                emit(CallEffect.SendSignal(peer, CallSignal.End(offer.callId, offer.seq + 1, CallEndReason.BUSY)))
+                return fileOffer(peer, offer, CallOutcome.MISSED, notify = !peer.muted)
+            }
+            if (!ringSpam.admit(peer.conversationId, now)) return fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
+            ringNew(peer, offer, deadline)
+            return true
+        }
+        if (record == null) {
+            if (phase != CallPhase.PENDING_UNLOCK && phase != CallPhase.UNLOCKING && phase != CallPhase.FETCHING) return false
+            // The push-woken ring had no offer: the first fresh one is the call that rang.
+            if (!ringSpam.admit(peer.conversationId, now)) {
+                fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
+                finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
+                return true
+            }
+            val adopted = incoming(peer, offer, deadline)
+            adopted.pinUnlocked = pushRing?.pinUnlocked == true
+            pushRing = null
+            cancel(Timer.FOREGROUND_REDIAL)
+            adopt(adopted)
+            enter(if (phase == CallPhase.UNLOCKING) CallPhase.UNLOCKING else CallPhase.RINGING, deadline)
+            if (phase == CallPhase.RINGING) answerAfterPin(adopted)
+            return true
+        }
+        if (record.peer == peer) return offerFromCurrentPeer(record, peer, offer, deadline)
+        if (!ringSpam.admit(peer.conversationId, now)) return fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
+        // A waiting caller who calls again supersedes its own waiting ring, silently.
+        waiting?.takeIf { it.peer == peer }?.let { endWaiting(it, CallOutcome.MISSED, send = null, notify = false) }
+        if (waiting != null) return fileOffer(peer, offer, CallOutcome.MISSED, notify = true)
+        val call = incoming(peer, offer, deadline)
+        waiting = call
+        markSeen(call.callId, ended = false)
+        log(call, CallOutcome.IN_PROGRESS)
+        schedule(Timer.WAITING, deadline)
+        return true
+    }
+
+    private suspend fun offerFromCurrentPeer(record: CallRecord, peer: CallPeer, offer: CallSignal.Offer, deadline: Long): Boolean = when (phase) {
+        CallPhase.PREPARING, CallPhase.OFFERED -> glare(record, peer, offer, deadline)
+        CallPhase.RINGING, CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING -> {
+            if (!ringSpam.admit(peer.conversationId, now())) {
+                fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
+            } else {
+                // The peer called again: the first ring is superseded, silently, since nothing goes out before accept.
+                val phaseBefore = phase
+                endCall(record, CallOutcome.MISSED, reason = null, send = null, promoteWaiting = false)
+                val replacement = incoming(peer, offer, deadline)
+                adopt(replacement)
+                enter(phaseBefore, deadline)
+                true
+            }
+        }
+        CallPhase.ACCEPTING, CallPhase.CONNECTING, CallPhase.ACTIVE, CallPhase.RECONNECTING -> {
+            // The peer lost its call state: the old call fails, and the new one rings.
+            endCall(record, failedOutcome(record), CallEndReason.FAILED, send = CallEndReason.FAILED, promoteWaiting = false)
+            ringNew(peer, offer, deadline)
+            true
+        }
+        else -> false
+    }
+
+    /** Simultaneous offers: the lower `call_id` wins on both devices. */
+    private suspend fun glare(ours: CallRecord, peer: CallPeer, offer: CallSignal.Offer, deadline: Long): Boolean {
+        if (ours.callId.winsGlareAgainst(offer.callId)) {
+            // The winner keeps its call, drops the other offer without a ring and sends nothing.
+            markSeen(offer.callId, ended = true)
+            return false
+        }
+        if (ours.offerMayBeQueued) send(ours, CallSignal.End(ours.callId, ours.nextSeq(), CallEndReason.GLARE))
+        if (ours.mediaStarted) emit(CallEffect.CloseMedia(ours.callId))
+        markSeen(ours.callId, ended = true)
+        if (ours.logged) dropLog(ours.callId)
+
+        // The loser answers at once, with only what its own user chose: that choice was the consent.
+        // The camera stays as that user last set it; the peer's offer never turns it on.
+        val call = incoming(peer, offer, deadline).apply {
+            val local = ours.requestedMedia.coerceAtMost(offer.media)
+            localMedia = local
+            desiredMedia = local
+            cameraEnabled = local == CallMedia.VIDEO && ours.cameraEnabled
+            pinUnlocked = ours.pinUnlocked
+            grant = ours.grant
+            grantToken = ours.grantToken
+            mintedUsernames += ours.mintedUsernames
+        }
+        adopt(call)
+        enter(CallPhase.ACCEPTING, acceptingDeadline(call))
+        call.grant?.let { createAnswer(call, it) }
+        return true
+    }
+
+    private suspend fun waitingSignal(call: CallRecord, signal: CallSignal): Boolean = when (signal) {
+        is CallSignal.End -> {
+            val elsewhere = signal.reason == CallEndReason.ELSEWHERE
+            endWaiting(call, CallOutcome.MISSED, send = null, notify = !elsewhere, logged = !elsewhere)
+            true
+        }
+        is CallSignal.Ice -> {
+            bufferRemoteIce(call, signal)
+            true
+        }
+        else -> false
+    }
+
+    private suspend fun callSignal(record: CallRecord, signal: CallSignal): Boolean = when (signal) {
+        is CallSignal.Offer -> false
+        is CallSignal.Answer -> answer(record, signal)
+        is CallSignal.Ice -> remoteIce(record, signal)
+        is CallSignal.Renegotiate -> renegotiate(record, signal)
+        is CallSignal.End -> {
+            val ringing = phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING
+            val elsewhere = signal.reason == CallEndReason.ELSEWHERE
+            endCall(record, remoteEndOutcome(record, signal.reason), signal.reason, send = null, notifyMissed = ringing && !elsewhere, logged = !elsewhere)
+        }
+        is CallSignal.ScreenShare -> if (phase.isEngaged && signal.seq > record.remoteScreenSeq) {
+            record.remoteScreenSeq = signal.seq
+            val changed = record.remoteScreenSharing != signal.sharing
+            record.remoteScreenSharing = signal.sharing
+            changed
+        } else {
+            false
+        }
+        is CallSignal.Ringing -> if (phase == CallPhase.OFFERED) {
+            record.remoteRinging = true
+            true
+        } else {
+            false
+        }
+    }
+
+    private fun answer(record: CallRecord, answer: CallSignal.Answer): Boolean {
+        if (phase == CallPhase.OFFERED && answer.rev == 1L) {
+            record.remoteMedia = answer.media
+            applyRemoteDescription(record, answer.sdp, CallEffect.ApplyAnswer(record.callId, answer.sdp))
+            enter(CallPhase.CONNECTING, now() + CallConstants.CONNECT_TIMEOUT_MS)
+            return true
+        }
+        val pending = record.pendingRenegotiation
+        if (phase !in RENEGOTIABLE || pending == null || !pending.sent || pending.rev != answer.rev) return false
+        record.pendingRenegotiation = null
+        record.remoteMedia = answer.media
+        record.localMedia = pending.media
+        applyRemoteDescription(record, answer.sdp, CallEffect.ApplyAnswer(record.callId, answer.sdp))
+        if (pending.reason == RenegotiationReason.ICE_RESTART) record.awaitingRestartConnected = true
+        // The audio call became a video call: the camera turns on only now, with the video section negotiated
+        if (pending.reason == RenegotiationReason.MEDIA && pending.media == CallMedia.VIDEO && record.cameraEnabled) {
+            emit(CallEffect.SetCameraEnabled(record.callId, true))
+        }
+        if (pending.reason == RenegotiationReason.MEDIA && pending.media == CallMedia.VIDEO) {
+            record.screenSourceAfterUpgrade?.let { source ->
+                record.screenStarting = true
+                emit(CallEffect.SetScreenShare(record.callId, source))
+            }
+            record.screenSourceAfterUpgrade = null
+        }
+        maybeRenegotiate(record)
+        return true
+    }
+
+    private fun remoteIce(record: CallRecord, ice: CallSignal.Ice): Boolean {
+        if (record.remoteDescriptionSet && ice.ufrag == record.remoteUfrag) {
+            emit(CallEffect.AddRemoteCandidates(record.callId, ice.ufrag, ice.candidates, ice.complete))
+        } else {
+            bufferRemoteIce(record, ice)
+        }
+        return true
+    }
+
+    /** Perfect negotiation: the original callee is polite, the original caller impolite. */
+    private fun renegotiate(record: CallRecord, renegotiation: CallSignal.Renegotiate): Boolean {
+        if (phase !in RENEGOTIABLE || renegotiation.rev <= record.lastRemoteRev) return false
+        val collision = (record.descriptionOp != null && record.descriptionKind == DescriptionKind.RENEGOTIATION) ||
+            record.pendingRenegotiation?.sent == true
+        // The impolite peer ignores it and waits for the answer to its own.
+        if (collision && record.direction == CallDirection.OUTGOING) return false
+        // The polite peer rolls back, answers, then sends its own again with a new rev.
+        if (collision) {
+            record.pendingRenegotiation?.apply {
+                sent = false
+                rev = null
+            }
+        }
+        record.lastRemoteRev = renegotiation.rev
+        record.remoteMedia = renegotiation.media
+        if (renegotiation.reason == RenegotiationReason.ICE_RESTART) record.awaitingRestartConnected = true
+        val op = startDescription(record, DescriptionKind.RENEGOTIATION_ANSWER)
+        record.answeringRemoteRev = renegotiation.rev
+        val media = record.localMedia ?: CallMedia.AUDIO
+        applyRemoteDescription(record, renegotiation.sdp, CallEffect.AnswerRenegotiation(record.callId, op, renegotiation.sdp, media, rollback = collision))
+        return true
+    }
+
+    // TURN and the relay
+
+    private suspend fun iceServersGranted(token: Long, grant: IceServersGrant): Boolean {
+        val record = current ?: return false
+        when (token) {
+            record.grantToken -> {
+                record.grantToken = null
+                if (grant.servers.isEmpty()) return failCall(record, CallFailure.UNAVAILABLE)
+                takeGrant(record, grant)
+                when (phase) {
+                    CallPhase.PREPARING -> {
+                        createOffer(record, grant)
+                        enter(CallPhase.PREPARING, now() + CallConstants.CONTROL_REPLY_WAIT_MS)
+                    }
+                    CallPhase.ACCEPTING -> createAnswer(record, grant)
+                    else -> Unit
+                }
+                return true
+            }
+            record.refreshToken -> {
+                record.refreshToken = null
+                if (grant.servers.isEmpty() || phase !in RENEGOTIABLE) return true
+                record.refreshDue = false
+                record.grant?.let { record.retiredUsernames += it.usernames }
+                takeGrant(record, grant)
+                emit(CallEffect.UpdateIceServers(record.callId, grant))
+                record.needsIceRestart = true
+                maybeRenegotiate(record)
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private suspend fun iceServersRefused(token: Long, failure: CallFailure): Boolean {
+        val record = current ?: return false
+        return when (token) {
+            record.grantToken -> {
+                record.grantToken = null
+                failCall(record, failure)
+            }
+            // A failed refresh is tried again when the socket authenticates, while the call is engaged
+            record.refreshToken -> {
+                record.refreshToken = null
+                if (phase in RENEGOTIABLE) record.refreshDue = true
+                true
+            }
+            else -> false
+        }
+    }
+
+    private fun relayAcked(callId: CallId, seq: Long): Boolean {
+        val record = current?.takeIf { it.callId == callId } ?: return false
+        if (phase != CallPhase.ACCEPTING || seq != record.answerSeq) return false
+        enter(CallPhase.CONNECTING, now() + CallConstants.CONNECT_TIMEOUT_MS)
+        return true
+    }
+
+    private suspend fun relayFailed(event: CallEvent.RelayFailed): Boolean {
+        val record = current?.takeIf { it.callId == event.callId } ?: return false
+        return when {
+            phase == CallPhase.OFFERED && event.seq == record.offerSeq -> {
+                val cancel = if (event.mayHaveBeenQueued) CallEndReason.CANCELLED else null
+                endCall(record, CallOutcome.FAILED, cancel, event.failure, send = cancel)
+            }
+            phase == CallPhase.ACCEPTING && event.seq == record.answerSeq ->
+                endCall(record, CallOutcome.FAILED, CallEndReason.FAILED, event.failure, send = CallEndReason.FAILED)
+            else -> false
+        }
+    }
+
+    // the media engine
+
+    private suspend fun localDescriptionReady(callId: CallId, op: Long, sdp: String): Boolean {
+        val record = current?.takeIf { it.callId == callId && it.descriptionOp == op } ?: return false
+        val kind = record.descriptionKind
+        record.descriptionOp = null
+        record.descriptionKind = null
+        if (sdp.isEmpty() || sdp.length > CallConstants.MAX_SDP_CHARS) return failCall(record, CallFailure.MEDIA)
+        record.localUfrag = SdpUfrag.of(sdp)
+        when (kind) {
+            DescriptionKind.OFFER -> {
+                val seq = record.nextSeq()
+                record.offerSeq = seq
+                record.offerMayBeQueued = true
+                send(record, CallSignal.Offer(record.callId, seq, record.requestedMedia, sdp))
+                enter(CallPhase.OFFERED, now() + CallConstants.CALLER_RING_TIMEOUT_MS)
+            }
+            DescriptionKind.ANSWER -> {
+                val seq = record.nextSeq()
+                record.answerSeq = seq
+                send(record, CallSignal.Answer(record.callId, seq, 1L, record.localMedia ?: CallMedia.AUDIO, sdp))
+            }
+            DescriptionKind.RENEGOTIATION -> {
+                val pending = record.pendingRenegotiation ?: return true
+                record.localRev += 1
+                pending.rev = record.localRev
+                pending.sent = true
+                send(record, CallSignal.Renegotiate(record.callId, record.nextSeq(), record.localRev, pending.reason, pending.media, sdp))
+            }
+            DescriptionKind.RENEGOTIATION_ANSWER -> {
+                val rev = record.answeringRemoteRev ?: return true
+                record.answeringRemoteRev = null
+                send(record, CallSignal.Answer(record.callId, record.nextSeq(), rev, record.localMedia ?: CallMedia.AUDIO, sdp))
+                maybeRenegotiate(record)
+            }
+            null -> return false
+        }
+        flushLocalCandidates(record)
+        return true
+    }
+
+    private fun localCandidates(event: CallEvent.LocalCandidates): Boolean {
+        val record = current?.takeIf { it.callId == event.callId && it.mediaStarted } ?: return false
+        return when {
+            event.ufrag == record.localUfrag -> {
+                sendCandidates(record, event.ufrag, event.candidates, event.complete)
+                true
+            }
+            record.descriptionOp != null -> {
+                record.localCandidateBuffer.addLast(event)
+                if (record.localCandidateBuffer.size > MAX_BUFFERED_ICE) record.localCandidateBuffer.removeFirst()
+                true
+            }
+            // A batch for a description that is no longer current is discarded.
+            else -> false
+        }
+    }
+
+    private suspend fun iceConnected(callId: CallId): Boolean {
+        val record = current?.takeIf { it.callId == callId } ?: return false
+        when (phase) {
+            CallPhase.ACCEPTING, CallPhase.CONNECTING -> {
+                if (phase == CallPhase.ACCEPTING && record.answerSeq == null) return false
+                record.connected = true
+                record.connectedAtMs = now()
+                enter(CallPhase.ACTIVE, null)
+                log(record, CallOutcome.IN_PROGRESS)
+                completeRestart(record)
+            }
+            CallPhase.RECONNECTING -> {
+                enter(CallPhase.ACTIVE, null)
+                completeRestart(record)
+            }
+            CallPhase.ACTIVE -> {
+                cancel(Timer.ICE_DISCONNECTED)
+                if (record.awaitingRestartConnected) completeRestart(record)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun iceDisconnected(callId: CallId): Boolean {
+        current?.takeIf { it.callId == callId } ?: return false
+        if (phase != CallPhase.ACTIVE) return false
+        if (!timerJobs.containsKey(Timer.ICE_DISCONNECTED)) schedule(Timer.ICE_DISCONNECTED, now() + CallConstants.ICE_DISCONNECTED_RESTART_MS)
+        return true
+    }
+
+    private suspend fun connectivityLost(callId: CallId): Boolean {
+        val record = current?.takeIf { it.callId == callId } ?: return false
+        if (phase != CallPhase.ACTIVE && phase != CallPhase.RECONNECTING) return false
+        restartIce(record)
+        return true
+    }
+
+    private suspend fun mediaFailed(callId: CallId): Boolean {
+        val record = current?.takeIf { it.callId == callId && it.mediaStarted } ?: return false
+        return failCall(record, CallFailure.MEDIA)
+    }
+
+    /**
+     * An ICE restart for lost connectivity: `ACTIVE` moves to `RECONNECTING`. A restart
+     * already under way absorbs the trigger; a fourth within 60 s gives up instead.
+     */
+    private suspend fun restartIce(record: CallRecord) {
+        cancel(Timer.ICE_DISCONNECTED)
+        val restartUnderWay = record.needsIceRestart || record.pendingRenegotiation?.reason == RenegotiationReason.ICE_RESTART
+        if (!restartUnderWay) {
+            val now = now()
+            while (record.restartTimes.isNotEmpty() && now - record.restartTimes.first() >= CallConstants.RESTART_WINDOW_MS) {
+                record.restartTimes.removeFirst()
+            }
+            if (record.restartTimes.size >= CallConstants.MAX_RESTARTS_IN_WINDOW) {
+                failCall(record, CallFailure.MEDIA)
+                return
+            }
+            record.restartTimes.addLast(now)
+            record.needsIceRestart = true
+        }
+        if (phase == CallPhase.ACTIVE) enter(CallPhase.RECONNECTING, now() + CallConstants.RECONNECT_GIVE_UP_MS)
+        maybeRenegotiate(record)
+    }
+
+    /** Starts our next renegotiation when none is in flight: a resend after a rollback, an ICE restart, then a media change. */
+    private fun maybeRenegotiate(record: CallRecord) {
+        if (phase !in RENEGOTIABLE || record.descriptionOp != null) return
+        val pending = record.pendingRenegotiation
+        if (pending != null) {
+            if (!pending.sent) createRenegotiation(record, pending)
+            return
+        }
+        val desired = record.desiredMedia ?: return
+        val reason = when {
+            record.needsIceRestart -> RenegotiationReason.ICE_RESTART
+            desired != record.localMedia -> RenegotiationReason.MEDIA
+            else -> return
+        }
+        record.needsIceRestart = false
+        val next = PendingRenegotiation(reason, desired)
+        record.pendingRenegotiation = next
+        createRenegotiation(record, next)
+    }
+
+    private fun createRenegotiation(record: CallRecord, pending: PendingRenegotiation) {
+        val op = startDescription(record, DescriptionKind.RENEGOTIATION)
+        emit(CallEffect.CreateRenegotiation(record.callId, op, pending.reason, pending.media))
+    }
+
+    /** The engine starts with the camera as the user last set it, so a camera turned off before the grant never turns on. */
+    private fun createOffer(record: CallRecord, grant: IceServersGrant) {
+        val op = startDescription(record, DescriptionKind.OFFER)
+        record.mediaStarted = true
+        mediaOpen = true
+        val camera = record.requestedMedia == CallMedia.VIDEO && record.cameraEnabled
+        emit(CallEffect.CreateOffer(record.callId, op, record.requestedMedia, camera, grant))
+    }
+
+    private fun createAnswer(record: CallRecord, grant: IceServersGrant) {
+        val offerSdp = record.offerSdp ?: return
+        val media = record.localMedia ?: CallMedia.AUDIO
+        val op = startDescription(record, DescriptionKind.ANSWER)
+        record.mediaStarted = true
+        mediaOpen = true
+        val camera = media == CallMedia.VIDEO && record.cameraEnabled
+        applyRemoteDescription(record, offerSdp, CallEffect.CreateAnswer(record.callId, op, offerSdp, media, camera, grant))
+    }
+
+    private fun startDescription(record: CallRecord, kind: DescriptionKind): Long {
+        val op = ++lastOp
+        record.descriptionOp = op
+        record.descriptionKind = kind
+        return op
+    }
+
+    /** Emits [effect], which sets [sdp] as the remote description, then the buffered candidates that belong to it. */
+    private fun applyRemoteDescription(record: CallRecord, sdp: String, effect: CallEffect) {
+        emit(effect)
+        record.remoteDescriptionSet = true
+        record.remoteUfrag = SdpUfrag.of(sdp)
+        val buffered = record.remoteIceBuffer.toList()
+        record.remoteIceBuffer.clear()
+        buffered.filter { it.ufrag == record.remoteUfrag }.forEach {
+            emit(CallEffect.AddRemoteCandidates(record.callId, it.ufrag, it.candidates, it.complete))
+        }
+    }
+
+    /** Remote candidates wait for the description they belong to; the oldest go first when too many wait. */
+    private fun bufferRemoteIce(record: CallRecord, ice: CallSignal.Ice) {
+        record.remoteIceBuffer.addLast(ice)
+        if (record.remoteIceBuffer.size > MAX_BUFFERED_ICE) record.remoteIceBuffer.removeFirst()
+    }
+
+    private fun flushLocalCandidates(record: CallRecord) {
+        val buffered = record.localCandidateBuffer.toList()
+        record.localCandidateBuffer.clear()
+        buffered.filter { it.ufrag == record.localUfrag }.forEach { sendCandidates(record, it.ufrag, it.candidates, it.complete) }
+    }
+
+    /** Sends [candidates] in batches of at most 16, with `complete` on the last. */
+    private fun sendCandidates(record: CallRecord, ufrag: String, candidates: List<IceCandidate>, complete: Boolean) {
+        val usable = candidates.filter { it.candidate.isNotEmpty() && it.candidate.length <= CallConstants.MAX_CANDIDATE_CHARS }
+        val batches = usable.chunked(CallConstants.MAX_ICE_CANDIDATES)
+        if (batches.isEmpty()) {
+            if (complete) send(record, CallSignal.Ice(record.callId, record.nextSeq(), ufrag, emptyList(), complete = true))
+            return
+        }
+        batches.forEachIndexed { index, batch ->
+            send(record, CallSignal.Ice(record.callId, record.nextSeq(), ufrag, batch, complete && index == batches.lastIndex))
+        }
+    }
+
+    private fun completeRestart(record: CallRecord) {
+        record.awaitingRestartConnected = false
+        emit(CallEffect.VerifyRelayOnly(record.callId))
+        record.retiredUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.ourDid)) }
+        record.mintedUsernames -= record.retiredUsernames
+        record.retiredUsernames.clear()
+    }
+
+    /** A mailbox call proves its signals can be packed before it asks for TURN credentials; any other call asks at once. */
+    private fun requestGrant(record: CallRecord) {
+        val token = ++lastToken
+        record.grantToken = token
+        emit(if (record.peer.mailbox) CallEffect.CheckPack(token, record.peer) else CallEffect.RequestIceServers(token, record.peer.ourDid))
+    }
+
+    private suspend fun packChecked(token: Long, packed: Boolean): Boolean {
+        val record = current?.takeIf { it.grantToken == token } ?: return false
+        if (!packed) {
+            record.grantToken = null
+            return failCall(record, CallFailure.UNAVAILABLE)
+        }
+        emit(CallEffect.RequestIceServers(token, record.peer.ourDid))
+        return true
+    }
+
+    private fun requestRefresh(record: CallRecord) {
+        if (record.refreshToken != null) return
+        record.refreshDue = false
+        val token = ++lastToken
+        record.refreshToken = token
+        emit(CallEffect.RequestIceServers(token, record.peer.ourDid))
+    }
+
+    private fun takeGrant(record: CallRecord, grant: IceServersGrant) {
+        record.grant = grant
+        record.mintedUsernames += grant.usernames
+        val lifetimeMs = grant.ttlSeconds * 1000
+        val refreshInMs = lifetimeMs * CallConstants.TURN_REFRESH_AT_PERCENT / 100
+        schedule(Timer.TURN_REFRESH, now() + refreshInMs)
+    }
+
+    // endings
+
+    /** Ends the current call: a failure sends `end{failed}` unless nothing has gone out to the peer yet. */
+    private suspend fun failCall(record: CallRecord, failure: CallFailure): Boolean {
+        val nothingSent = phase == CallPhase.PREPARING ||
+            phase == CallPhase.RINGING ||
+            phase == CallPhase.PENDING_UNLOCK ||
+            phase == CallPhase.UNLOCKING
+        val send = if (nothingSent) null else CallEndReason.FAILED
+        return endCall(record, failedOutcome(record), if (nothingSent) null else CallEndReason.FAILED, failure, send = send)
+    }
+
+    /**
+     * Ends [record], the current call: sends `end{[send]}` while the keys are open, releases the
+     * media and every TURN username, marks `call_seen` and files the log row. A call-waiting ring
+     * then becomes the ringing call when [promoteWaiting].
+     */
+    private suspend fun endCall(
+        record: CallRecord,
+        outcome: CallOutcome,
+        reason: CallEndReason?,
+        failure: CallFailure? = null,
+        send: CallEndReason?,
+        notifyMissed: Boolean = false,
+        promoteWaiting: Boolean = true,
+        logged: Boolean = true,
+    ): Boolean {
+        if (send != null) send(record, CallSignal.End(record.callId, record.nextSeq(), send))
+        if (record.mediaStarted) emit(CallEffect.CloseMedia(record.callId))
+        record.mintedUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.ourDid)) }
+        record.mintedUsernames.clear()
+        record.retiredUsernames.clear()
+        markSeen(record.callId, ended = true)
+        if (logged) log(record, outcome)
+        if (notifyMissed && !record.peer.muted) emit(CallEffect.NotifyMissedCall)
+        cancel(Timer.ICE_DISCONNECTED)
+        cancel(Timer.TURN_REFRESH)
+        cancel(Timer.FOREGROUND_REDIAL)
+        current = null
+        pushRing = null
+        pinRequested = false
+        answerOnPin = false
+        ended = CallEnded(outcome, reason, failure)
+        endedRecord = record
+        lingering += record
+        enter(CallPhase.ENDED, null)
+        val next = waiting
+        if (promoteWaiting && next != null) {
+            waiting = null
+            cancel(Timer.WAITING)
+            current = next
+            ended = null
+            enter(CallPhase.RINGING, next.ringDeadlineMs)
+        }
+        return true
+    }
+
+    private suspend fun endWaiting(call: CallRecord, outcome: CallOutcome, send: CallEndReason?, notify: Boolean, logged: Boolean = true) {
+        if (send != null) send(call, CallSignal.End(call.callId, call.nextSeq(), send))
+        markSeen(call.callId, ended = true)
+        if (logged) log(call, outcome)
+        if (notify && !call.peer.muted) emit(CallEffect.NotifyMissedCall)
+        waiting = null
+        lingering += call
+        cancel(Timer.WAITING)
+    }
+
+    /** Ends a push-woken ring that holds no offer. [remember] keeps the outcome for the offer that drains later. */
+    private fun finishPushRing(outcome: CallOutcome, notify: Boolean, remember: Boolean) {
+        if (remember) ringOutcomes.remember(outcome, now())
+        if (notify) emit(CallEffect.NotifyMissedCall)
+        cancel(Timer.FOREGROUND_REDIAL)
+        pushRing?.ringIds?.forEach { settledRings[it] = now() }
+        pushRing = null
+        pinRequested = false
+        answerOnPin = false
+        ended = CallEnded(outcome, reason = null, failure = null)
+        endedRecord = null
+        enter(CallPhase.ENDED, null)
+    }
+
+    /** Files an offer that does not ring: `call_seen` and the log, and the missed-call notification when [notify]. */
+    private suspend fun fileOffer(peer: CallPeer, offer: CallSignal.Offer, outcome: CallOutcome, notify: Boolean): Boolean {
+        markSeen(offer.callId, ended = true)
+        enqueueOrWrite(PendingWrite.Log(CallLogEntry(offer.callId, peer.conversationId, CallDirection.INCOMING, offer.media, outcome, connected = false)))
+        if (notify && !peer.muted) emit(CallEffect.NotifyMissedCall)
+        return true
+    }
+
+    private fun failedOutcome(record: CallRecord): CallOutcome = if (record.connected) CallOutcome.ANSWERED else CallOutcome.FAILED
+
+    private fun remoteEndOutcome(record: CallRecord, reason: CallEndReason): CallOutcome = when {
+        record.connected -> CallOutcome.ANSWERED
+        reason == CallEndReason.DECLINED -> CallOutcome.DECLINED
+        reason == CallEndReason.BUSY -> CallOutcome.BUSY
+        reason == CallEndReason.FAILED -> CallOutcome.FAILED
+        record.direction == CallDirection.INCOMING -> CallOutcome.MISSED
+        // The callee hung up before the media connected.
+        else -> CallOutcome.DECLINED
+    }
+
+    // calls, phases and timers
+
+    private suspend fun ringNew(peer: CallPeer, offer: CallSignal.Offer, deadline: Long) {
+        adopt(incoming(peer, offer, deadline))
+        enter(CallPhase.RINGING, deadline)
+    }
+
+    private fun incoming(peer: CallPeer, offer: CallSignal.Offer, deadline: Long): CallRecord = CallRecord(offer.callId, CallDirection.INCOMING, peer, offer.media).apply {
+        offerSdp = offer.sdp
+        ringDeadlineMs = deadline
+        inboundSeqs.add(offer.seq)
+    }
+
+    /** Makes [record] the current call, with its `call_seen` mark (incoming) and its in-progress log row. */
+    private suspend fun adopt(record: CallRecord) {
+        current = record
+        ended = null
+        pinRequested = false
+        if (record.direction == CallDirection.INCOMING) markSeen(record.callId, ended = false)
+        log(record, CallOutcome.IN_PROGRESS)
+    }
+
+    private fun startFetching() {
+        cancel(Timer.FOREGROUND_REDIAL)
+        enter(CallPhase.FETCHING, now() + CallConstants.FETCH_WAIT_MS)
+        emit(CallEffect.FetchCallLane)
+    }
+
+    private fun acceptingDeadline(record: CallRecord): Long = maxOf(record.ringDeadlineMs, now()) + (CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS)
+
+    private fun enter(next: CallPhase, deadlineMs: Long?) {
+        phase = next
+        phaseDeadlineMs = deadlineMs
+        if (deadlineMs == null) cancel(Timer.PHASE) else schedule(Timer.PHASE, deadlineMs)
+    }
+
+    private suspend fun phaseDeadline() {
+        val record = current
+        when (phase) {
+            CallPhase.PREPARING -> if (record != null) failCall(record, if (record.grant == null) CallFailure.NO_REPLY else CallFailure.MEDIA)
+            CallPhase.OFFERED -> if (record != null) endCall(record, CallOutcome.MISSED, CallEndReason.TIMEOUT, send = CallEndReason.TIMEOUT)
+            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.RINGING -> if (record == null) {
+                finishPushRing(CallOutcome.MISSED, notify = true, remember = true)
+            } else {
+                endCall(record, CallOutcome.MISSED, reason = null, send = null, notifyMissed = true)
+            }
+            CallPhase.FETCHING -> finishPushRing(CallOutcome.MISSED, notify = false, remember = true)
+            CallPhase.ACCEPTING -> if (record != null) failCall(record, CallFailure.NO_REPLY)
+            CallPhase.CONNECTING, CallPhase.RECONNECTING -> if (record != null) failCall(record, CallFailure.MEDIA)
+            CallPhase.IDLE, CallPhase.ACTIVE, CallPhase.ENDED -> Unit
+        }
+    }
+
+    private suspend fun onTimer(timer: Timer) {
+        when (timer) {
+            Timer.PHASE -> phaseDeadline()
+            Timer.WAITING -> waiting?.let { endWaiting(it, CallOutcome.MISSED, send = null, notify = true) }
+            Timer.ICE_DISCONNECTED -> current?.takeIf { phase == CallPhase.ACTIVE }?.let { restartIce(it) }
+            Timer.TURN_REFRESH -> current?.takeIf { phase in RENEGOTIABLE && it.refreshToken == null }?.let(::requestRefresh)
+            Timer.FINISH -> owedEffects = 0
+            Timer.FOREGROUND_REDIAL -> if (phase == CallPhase.PENDING_UNLOCK && current == null) emit(CallEffect.FetchCallLane)
+        }
+    }
+
+    private fun schedule(timer: Timer, atMs: Long) {
+        cancel(timer)
+        val generation = timerGenerations.getOrDefault(timer, 0L)
+        timerJobs[timer] = scope.launch {
+            while (true) {
+                val left = atMs - now()
+                if (left <= 0) break
+                delay(minOf(left, TIMER_RECHECK_MS))
+            }
+            mutex.withLock {
+                if (timerGenerations.getOrDefault(timer, 0L) != generation) return@withLock
+                timerJobs.remove(timer)
+                flushPendingWrites()
+                onTimer(timer)
+                settle()
+            }
+        }
+    }
+
+    private fun cancel(timer: Timer) {
+        timerGenerations[timer] = timerGenerations.getOrDefault(timer, 0L) + 1
+        timerJobs.remove(timer)?.cancel()
+    }
+
+    // persistence and output
+
+    private fun send(record: CallRecord, signal: CallSignal) {
+        if (environment.keysOpen()) emit(CallEffect.SendSignal(record.peer, signal))
+    }
+
+    private suspend fun markSeen(callId: CallId, ended: Boolean) = enqueueOrWrite(PendingWrite.Seen(callId, ended))
+
+    private suspend fun log(record: CallRecord, outcome: CallOutcome) {
+        record.logged = true
+        enqueueOrWrite(PendingWrite.Log(CallLogEntry(record.callId, record.peer.conversationId, record.direction, record.requestedMedia, outcome, record.connected)))
+    }
+
+    private suspend fun dropLog(callId: CallId) = enqueueOrWrite(PendingWrite.DropLog(callId))
+
+    private suspend fun enqueueOrWrite(write: PendingWrite) {
+        if (environment.keysOpen() && pendingWrites.isEmpty()) {
+            write(write)
+        } else {
+            pendingWrites.addLast(write)
+            if (pendingWrites.size > MAX_PENDING_WRITES) pendingWrites.removeFirst()
+            flushPendingWrites()
+        }
+    }
+
+    private suspend fun flushPendingWrites() {
+        while (pendingWrites.isNotEmpty() && environment.keysOpen()) write(pendingWrites.removeFirst())
+    }
+
+    private suspend fun write(write: PendingWrite) {
+        when (write) {
+            is PendingWrite.Seen -> try {
+                callSeen.record(write.callId, write.ended)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "call_seen write failed")
+            }
+            is PendingWrite.Log -> emit(CallEffect.LogCall(write.entry))
+            is PendingWrite.DropLog -> emit(CallEffect.DropCallLog(write.callId))
+        }
+    }
+
+    private fun rememberEndedBeforeOffer(callId: CallId) {
+        val now = now()
+        endedBeforeOffer.entries.removeAll { (_, at) -> now - at > CallConstants.OFFER_TTL_MS }
+        endedBeforeOffer[callId] = now
+        if (endedBeforeOffer.size > MAX_ENDED_BEFORE_OFFER) endedBeforeOffer.remove(endedBeforeOffer.keys.first())
+    }
+
+    private fun emit(effect: CallEffect) {
+        if (effect.owesResult()) {
+            owedEffects++
+            if (!timerJobs.containsKey(Timer.FINISH)) schedule(Timer.FINISH, now() + FINISH_HOLD_MAX_MS)
+        }
+        effectChannel.trySend(effect)
+    }
+
+    private fun CallEffect.owesResult(): Boolean = this is CallEffect.SendSignal || this is CallEffect.ReleaseIceServers || this is CallEffect.LogCall || this is CallEffect.DropCallLog
+
+    private fun settle() {
+        if (owedEffects == 0) lingering.clear()
+        // Whatever ended the call, no link outlives it
+        if (phase.isIdle && mediaOpen) {
+            mediaOpen = false
+            emit(CallEffect.ReleaseMedia)
+        }
+        mutableState.value = CallState(
+            phase = phase,
+            call = current?.let(::view),
+            waiting = waiting?.let(::view),
+            ended = ended.takeIf { phase == CallPhase.ENDED },
+            endedCall = endedRecord.takeIf { phase == CallPhase.ENDED }?.let(::view),
+            pinRequested = pinRequested,
+            finishing = owedEffects > 0,
+            linkHolds = LinkHolds((listOfNotNull(current, waiting) + lingering).filter { it.peer.mailbox }.mapTo(HashSet()) { it.peer.ourDid }),
+            livePeers = LivePeers(listOfNotNull(current, waiting).map { it.peer }),
+        )
+        keyguardWasLocked = environment.keyguardLocked()
+    }
+
+    /** The locked predicate of the calls protocol: a surface names the caller only after the PIN for this call, or with the session usable and the keyguard unlocked. */
+    private fun presentation(record: CallRecord): CallPresentation = if (record.pinUnlocked || (environment.sessionUsable() && !environment.keyguardLocked())) CallPresentation.NAMED else CallPresentation.GENERIC
+
+    private fun view(record: CallRecord): CallView = when (presentation(record)) {
+        CallPresentation.NAMED -> CallView(
+            callId = record.callId,
+            direction = record.direction,
+            presentation = CallPresentation.NAMED,
+            // A hidden conversation is never named, so no screen looks up its contact
+            conversationId = record.peer.conversationId.takeUnless { record.peer.hidden },
+            requestedMedia = record.requestedMedia,
+            localMedia = record.localMedia,
+            remoteMedia = record.remoteMedia,
+            cameraEnabled = record.cameraEnabled,
+            remoteRinging = record.remoteRinging,
+            screenSharing = record.screenSharing,
+            screenStarting = record.screenStarting,
+            remoteScreenSharing = record.remoteScreenSharing,
+            connectedAtMs = record.connectedAtMs,
+            muted = record.peer.muted,
+            warns = leavesTor(record.peer),
+        )
+        CallPresentation.GENERIC -> CallView(
+            callId = record.callId,
+            direction = record.direction,
+            presentation = CallPresentation.GENERIC,
+            conversationId = null,
+            requestedMedia = null,
+            localMedia = null,
+            remoteMedia = null,
+            cameraEnabled = null,
+            remoteRinging = record.remoteRinging,
+            connectedAtMs = record.connectedAtMs,
+            muted = record.peer.muted,
+        )
+    }
+
+    private fun now(): Long = clock.elapsedRealtimeMs()
+
+    private val CallPhase.isIdle: Boolean get() = this == CallPhase.IDLE || this == CallPhase.ENDED
+
+    /** A push-woken ring that has no offer yet, and its local ring deadline. */
+    private class PushRing(val deadlineMs: Long, val ringIds: MutableSet<Long>) {
+        var pinUnlocked: Boolean = false
+    }
+
+    private sealed interface PendingWrite {
+        data class Seen(val callId: CallId, val ended: Boolean) : PendingWrite
+        data class Log(val entry: CallLogEntry) : PendingWrite
+        data class DropLog(val callId: CallId) : PendingWrite
+    }
+
+    private enum class Timer { PHASE, WAITING, ICE_DISCONNECTED, TURN_REFRESH, FOREGROUND_REDIAL, FINISH }
+
+    private companion object {
+        const val TAG = "CallManager"
+
+        /** How often a timer re-reads the monotonic clock, so a deadline passed in deep sleep fires soon after waking. */
+        const val TIMER_RECHECK_MS = 5_000L
+
+        /** Remote `ice` batches waiting for their description, and local ones waiting for theirs. */
+        const val MAX_BUFFERED_ICE = 32
+
+        /** Writes waiting for the keys; a ring without keys produces a handful. */
+        const val MAX_PENDING_WRITES = 128
+
+        const val MAX_ENDED_BEFORE_OFFER = 64
+
+        /** The longest an owed result holds the session open: the sender's own deadline is 60 s. */
+        const val FINISH_HOLD_MAX_MS = 90_000L
+
+        /** The phases in which a renegotiation can be sent or applied. */
+        val RENEGOTIABLE = setOf(CallPhase.CONNECTING, CallPhase.ACTIVE, CallPhase.RECONNECTING)
+    }
+}

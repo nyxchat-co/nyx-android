@@ -1,0 +1,423 @@
+package com.nyx.nyxchat.data.repository
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
+import com.nyx.nyxchat.data.gcall.GroupStartRings
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.control.ChatTimerCodec
+import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.devices.DeviceFrames
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+
+/**
+ * Frames that never leave alone ([ControlOutboxRepositoryImpl]): a change of name or picture waits
+ * in the outbox until a frame to the same DID has been taken, so it never wakes a locked phone by itself.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class ControlOutboxQuietTest {
+
+    private companion object {
+        const val DIRECT = "direct-1"
+        const val OTHER = "direct-2"
+        const val OWN_GROUP = "group-own"
+        const val OUR = "did:key:zOur"
+        const val PEER = "did:key:zPeer"
+        const val OTHER_PEER = "did:key:zOtherPeer"
+        const val OWN_GROUP_DID = "did:key:zOurOwnGroup"
+        const val MEMBER_A = "did:key:zMemberA"
+        const val NOW = 1_800_000_000_000L
+        const val DAY = 86_400_000L
+        val JPEG = byteArrayOf(1, 2, 3)
+    }
+
+    private lateinit var database: TestAppDatabase
+    private var now = NOW
+    private var result = WireResult.ACKED
+    private val sent = mutableListOf<Pair<String, String>>()
+    private val scope = TestScope(UnconfinedTestDispatcher())
+    private val receiptReleases = mutableListOf<Pair<String, String>>()
+    private val receipts = object : DeliveredReceiptQueue {
+        override fun enqueue(conversationId: String, senderDid: String, id: String) = Unit
+
+        override fun releaseBehind(conversationId: String, peerDid: String) {
+            receiptReleases += conversationId to peerDid
+        }
+
+        override suspend fun flushNow() = Unit
+    }
+    private var duringSend: suspend (String) -> Unit = {}
+    private val rung = mutableListOf<Triple<String, String, String>>()
+    private val wire = object : ControlWire {
+        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+            sent += JSONObject(envelope).getString("type") to to
+            duringSend(to)
+            return result
+        }
+    }
+
+    @Before
+    fun setUp() = runTest {
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        val conversations = database.conversationDao()
+        conversations.insertConversation(entity(DIRECT, ConversationType.DIRECT, participants = listOf(participant(PEER, false), participant(OUR, true))))
+        conversations.insertConversation(entity(OTHER, ConversationType.DIRECT, participants = listOf(participant(OTHER_PEER, false), participant(OUR, true))))
+        conversations.insertConversation(entity(OWN_GROUP, ConversationType.GROUP, name = "Family", participants = listOf(participant(OWN_GROUP_DID, true), participant(MEMBER_A, false))))
+        for ((did, self, admin) in listOf(Triple(OWN_GROUP_DID, true, OWN_GROUP_DID), Triple(MEMBER_A, false, null))) {
+            database.groupMemberDao().insertMember(GroupMemberEntity(OWN_GROUP, did, "Old", isSelf = self, addedAt = 0, adminDid = admin))
+        }
+        database.contactDao().insertContact(ContactEntity(DIRECT, "Peer", PEER))
+        database.accountDao().setDisplayName("Old")
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun participant(id: String, self: Boolean) = Participant(id, "Old", null, ParticipantRole.MEMBER, 0L, self)
+
+    private fun entity(id: String, type: ConversationType, name: String? = null, participants: List<Participant>) = ConversationMapper.toEntity(Conversation(id, name, participants, null, 0, false, 0, 0, type, ConversationStatus.ACTIVE, null))
+
+    private val repo by lazy {
+        ControlOutboxRepositoryImpl(
+            database.conversationDao(),
+            database.messageDao(),
+            database.messageControlOutboxDao(),
+            database.groupMemberDao(),
+            database.accountDao(),
+            database.avatarDao(),
+            database.chatDeleteOutboxDao(),
+            InlineTransactionRunner,
+            wire,
+            scope,
+            receipts,
+            removePacked = {},
+            rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
+        ) { now }
+    }
+
+    private suspend fun owed() = database.messageControlOutboxDao().getAll().map { ControlOutboxKind.valueOf(it.kind) to it.recipientDid }
+
+    @Test
+    fun `a plain flush leaves a name and a picture queued`() = runTest {
+        val changes = mapOf<ControlOutboxKind, suspend () -> Unit>(
+            ControlOutboxKind.PROFILE_NAME to { repo.setDisplayName("Ana") },
+            ControlOutboxKind.PROFILE_AVATAR to { repo.setAvatar(JPEG) },
+        )
+        for ((kind, change) in changes) {
+            change()
+            repo.flush()
+            assertTrue("$kind went out alone", sent.isEmpty())
+            assertTrue("$kind was dropped", owed().any { it.first == kind })
+        }
+    }
+
+    @Test
+    fun `a rename and a picture the creator sets go to every member in the next flush`() = runTest {
+        repo.renameGroup(OWN_GROUP, "Friends")
+        repo.setGroupAvatar(OWN_GROUP, JPEG)
+
+        repo.flush()
+
+        assertEquals(listOf(DidCommTypes.GROUP_INFO to MEMBER_A, DidCommTypes.GROUP_INFO to MEMBER_A), sent)
+        assertTrue(owed().isEmpty())
+    }
+
+    private suspend fun oweQuiet(kind: ControlOutboxKind, body: String) {
+        database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(kind.name, DIRECT, "", "", PEER, now, body))
+    }
+
+    @Test
+    fun `a devices row and a spare row stay queued on a plain flush, go behind a frame to their recipient, and a newer devices row replaces the older`() = runTest {
+        oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "old").toString())
+        oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "new").toString())
+        oweQuiet(ControlOutboxKind.SPARE, JSONObject().put("otk", "x").toString())
+
+        repo.flush()
+
+        assertTrue(sent.isEmpty())
+        assertEquals(setOf(ControlOutboxKind.DEVICES to PEER, ControlOutboxKind.SPARE to PEER), owed().toSet())
+        assertEquals("new", JSONObject(database.messageControlOutboxDao().getAll().first { it.kind == ControlOutboxKind.DEVICES.name }.payload!!).getString("list"))
+
+        repo.releaseBehind(PEER)
+
+        assertEquals(setOf(DeviceFrames.TYPE_DEVICES to PEER, DeviceFrames.TYPE_SPARE to PEER), sent.toSet())
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `releasing behind a DID sends its quiet rows and no other recipient's`() = runTest {
+        repo.setDisplayName("Ana")
+
+        repo.releaseBehind(PEER)
+
+        assertEquals(listOf(DidCommTypes.PROFILE to PEER), sent)
+        assertEquals(setOf(ControlOutboxKind.PROFILE_NAME to OTHER_PEER, ControlOutboxKind.PROFILE_NAME to MEMBER_A), owed().toSet())
+    }
+
+    @Test
+    fun `a frame that was taken sends the quiet rows of its recipient in the same flush`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.setChatTimer(DIRECT, 300)
+
+        repo.flush()
+
+        assertEquals(listOf(ChatTimerCodec.TYPE_CHAT_TIMER to PEER, DidCommTypes.PROFILE to PEER), sent)
+    }
+
+    @Test
+    fun `a frame that was refused, held or without a session sends nothing behind it`() = runTest {
+        for (answer in listOf(WireResult.REFUSED, WireResult.HELD, WireResult.NO_SESSION, WireResult.UNCONFIRMED)) {
+            sent.clear()
+            result = answer
+            repo.setDisplayName("Ana $answer")
+            repo.setChatTimer(DIRECT, 300 + answer.ordinal)
+
+            repo.flush()
+
+            assertTrue("$answer released a quiet row", sent.none { it.first == DidCommTypes.PROFILE })
+        }
+    }
+
+    @Test
+    fun `a quiet row older than 31 days stays and a plain row is dropped`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.setChatTimer(OTHER, 300)
+        now += 32 * DAY
+
+        val summary = repo.flush()
+
+        assertEquals(1, summary.dropped)
+        assertEquals(setOf(ControlOutboxKind.PROFILE_NAME), owed().map { it.first }.toSet())
+    }
+
+    @Test
+    fun `a released pass that ends held leaves the rows quiet for the next plain flush`() = runTest {
+        repo.setDisplayName("Ana")
+        result = WireResult.HELD
+        repo.releaseBehind(PEER)
+        result = WireResult.ACKED
+        sent.clear()
+
+        repo.flush()
+
+        assertTrue(sent.isEmpty())
+        assertTrue(owed().contains(ControlOutboxKind.PROFILE_NAME to PEER))
+    }
+
+    @Test
+    fun `the profile a handshake owes goes out in the next pass and the one an unblock owes does not`() = runTest {
+        database.accountDao().setNameRev(5)
+
+        repo.owePeerProfile(DIRECT, handshake = false)
+        repo.flush()
+        assertTrue(sent.isEmpty())
+
+        repo.owePeerProfile(DIRECT, handshake = true)
+        repo.flush()
+        assertEquals(listOf(DidCommTypes.PROFILE to PEER), sent)
+    }
+
+    @Test
+    fun `the group name owed to a new member and the profile owed to a peer whose ratchet was reset go out at once`() = runTest {
+        database.accountDao().setNameRev(5)
+        database.conversationDao().setNameRev(OWN_GROUP, 3)
+
+        repo.oweGroupInfo(OWN_GROUP, listOf(MEMBER_A))
+        repo.sendGroupInfoNow(OWN_GROUP, listOf(MEMBER_A))
+        repo.flush()
+        assertEquals(listOf(DidCommTypes.GROUP_INFO to MEMBER_A), sent)
+
+        sent.clear()
+        repo.owePeerProfile(OUR, PEER)
+        repo.flush()
+        assertEquals(listOf(DidCommTypes.PROFILE to PEER), sent)
+    }
+
+    @Test
+    fun `deleting a conversation clears the rows its outbox owed`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.setChatTimer(DIRECT, 300)
+
+        database.conversationDao().deleteConversationById(DIRECT)
+
+        assertTrue(database.messageControlOutboxDao().getAll().none { it.conversationId == DIRECT })
+        assertEquals(2, database.messageControlOutboxDao().getAll().size)
+    }
+
+    @Test
+    fun `a release sends only the quiet rows of its DID, no other chat's frame and no init`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.setChatTimer(OTHER, 300)
+        result = WireResult.NO_SESSION
+
+        repo.releaseBehind(PEER)
+
+        assertEquals(listOf(DidCommTypes.PROFILE to PEER), sent)
+        assertTrue(owed().contains(ControlOutboxKind.TIMER to OTHER_PEER))
+    }
+
+    @Test
+    fun `a new member who has no session yet is sent the group name once the session is ready`() = runTest {
+        database.conversationDao().setNameRev(OWN_GROUP, 3)
+        repo.oweGroupInfo(OWN_GROUP, listOf(MEMBER_A))
+        repo.sendGroupInfoNow(OWN_GROUP, listOf(MEMBER_A))
+        result = WireResult.NO_SESSION
+        repo.flush()
+        result = WireResult.ACKED
+        sent.clear()
+
+        repo.flush()
+
+        assertEquals(listOf(DidCommTypes.GROUP_INFO to MEMBER_A), sent)
+        assertTrue(owed().none { it.second == MEMBER_A && it.first == ControlOutboxKind.GROUP_NAME })
+    }
+
+    @Test
+    fun `a release that comes in during a pass is not lost`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.setChatTimer(DIRECT, 300)
+        duringSend = { to -> if (to == PEER && sent.size == 1) repo.releaseBehind(OTHER_PEER) }
+
+        repo.flush()
+
+        assertEquals(setOf(PEER, OTHER_PEER), sent.filter { it.first == DidCommTypes.PROFILE }.map { it.second }.toSet())
+    }
+
+    @Test
+    fun `a waking frame of a chat releases the receipts owed behind it, a quiet one does not`() = runTest {
+        repo.setDisplayName("Ana")
+        repo.flush()
+        assertTrue(receiptReleases.isEmpty())
+
+        repo.setChatTimer(DIRECT, 300)
+        repo.flush()
+
+        assertEquals(listOf(DIRECT to PEER), receiptReleases)
+    }
+
+    @Test
+    fun `a quiet row whose recipient has left the group is dropped without a frame`() = runTest {
+        repo.renameGroup(OWN_GROUP, "Friends")
+        database.groupMemberDao().markLeft(OWN_GROUP, MEMBER_A, now, "LEFT")
+
+        val summary = repo.flush()
+
+        assertTrue(sent.isEmpty())
+        assertEquals(1, summary.dropped)
+        assertTrue(owed().none { it.first == ControlOutboxKind.GROUP_NAME })
+    }
+
+    // a group call's frames
+
+    private val call = GroupCallStart(OWN_GROUP, "3f2b8c1e-5a7d-4c9e-9b1a-0d4e6f8a2c10", ByteArray(32) { it.toByte() }, GroupCallMedia.AUDIO)
+
+    @Test
+    fun `a start goes to each member as a waking frame carrying its stored body, and its row goes with the ACK`() = runTest {
+        assertTrue(repo.startGroupCall(call))
+
+        repo.flush()
+
+        assertEquals(listOf(DidCommTypes.GCALL_START to MEMBER_A), sent)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a member is rung once its start is taken, and not for a start the mediator refused`() = runTest {
+        result = WireResult.REFUSED
+        repo.startGroupCall(call)
+        repo.flush()
+        assertEquals(emptyList<Triple<String, String, String>>(), rung)
+
+        result = WireResult.ACKED
+        repo.startGroupCall(call)
+        repo.flush()
+        assertEquals(listOf(Triple(call.callId, OWN_GROUP_DID, MEMBER_A)), rung)
+    }
+
+    @Test
+    fun `an end never leaves alone and goes behind the next frame to its member`() = runTest {
+        repo.endGroupCall(OWN_GROUP, call.callId)
+
+        repo.flush()
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+        assertEquals(listOf(ControlOutboxKind.GCALL_END to MEMBER_A), owed())
+
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(listOf(DidCommTypes.GCALL_END to MEMBER_A), sent)
+    }
+
+    @Test
+    fun `a call that ends before its start left tells nobody anything`() = runTest {
+        repo.startGroupCall(call)
+
+        repo.endGroupCall(OWN_GROUP, call.callId)
+        repo.flush()
+
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a call that ends while its start is on the wire still tells the member it ended`() = runTest {
+        repo.startGroupCall(call)
+        duringSend = {
+            duringSend = {}
+            repo.endGroupCall(OWN_GROUP, call.callId)
+        }
+
+        repo.flush()
+
+        assertEquals(listOf(DidCommTypes.GCALL_START to MEMBER_A), sent)
+        assertEquals(listOf(ControlOutboxKind.GCALL_END to MEMBER_A), owed())
+    }
+
+    @Test
+    fun `a start or an end older than the room's 12 hours is dropped, though an end is quiet`() = runTest {
+        repo.startGroupCall(call)
+        repo.endGroupCall(OWN_GROUP, "3f2b8c1e-5a7d-4c9e-9b1a-0d4e6f8a2c11")
+        now += 13 * 60 * 60 * 1000L
+
+        repo.flush()
+
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed().filter { it.first == ControlOutboxKind.GCALL_START })
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+    }
+}

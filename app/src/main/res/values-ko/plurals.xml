@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="other">%d초</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="other">%d분</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="other">%d시간</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="other">멤버 %d명</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="other">%d명 초대</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="other">읽지 않은 메시지 %d개</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="other">%d개 선택됨</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="other">통화 %d건을 삭제할까요?</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="other">새 메시지 %d개</item>
+    </plurals>
+</resources>

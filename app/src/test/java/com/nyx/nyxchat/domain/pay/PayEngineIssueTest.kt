@@ -1,0 +1,323 @@
+package com.nyx.nyxchat.domain.pay
+
+import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class PayEngineIssueTest {
+    private val signed = IssueReply.Signed(ByteArray(8))
+
+    @Test
+    fun `a first activation issues this month's batch with no wait`() = runTest {
+        val wallet = MemoryWallet()
+        val pauses = Pauses()
+
+        engineOf(wallet = wallet, pauses = pauses).ensureIssued()
+
+        assertEquals(4, wallet.freshCount("2026-12"))
+        assertTrue(pauses.taken.isEmpty())
+    }
+
+    @Test
+    fun `the early batch of the next month waits a random time of up to six hours first`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val pauses = Pauses()
+
+        engineOf(wallet = wallet, pauses = pauses, now = LATE_DECEMBER).ensureIssued()
+
+        assertEquals(1, pauses.taken.size)
+        assertTrue(pauses.taken.single() in 0 until PayEngine.RENEWAL_SPREAD_MS)
+        assertEquals(4, wallet.freshCount("2027-01"))
+    }
+
+    @Test
+    fun `a month that has started is asked for at once though older tokens are held`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-11", 2) }
+        val pauses = Pauses()
+
+        engineOf(wallet = wallet, pauses = pauses).ensureIssued()
+
+        assertTrue(pauses.taken.isEmpty())
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a signed reply keeps the day it says by the rules of its kind`() = runTest {
+        data class Case(val name: String, val kind: String, val held: LocalDate?, val told: LocalDate?, val kept: LocalDate?)
+        listOf(
+            Case("a code's first date", "code", null, LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 10)),
+            Case("a code takes a later date", "code", LocalDate.of(2027, 1, 10), LocalDate.of(2027, 2, 10), LocalDate.of(2027, 2, 10)),
+            Case("a code keeps the later date", "code", LocalDate.of(2027, 2, 10), LocalDate.of(2027, 1, 10), LocalDate.of(2027, 2, 10)),
+            Case("a store purchase keeps the latest date", "play", LocalDate.of(2027, 2, 10), LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 10)),
+            Case("a store date whose last day is today is a grace period and is ignored", "play", LocalDate.of(2027, 1, 10), LocalDate.of(2026, 12, 11), LocalDate.of(2027, 1, 10)),
+            Case("a reply with no date leaves the one kept", "play", LocalDate.of(2027, 1, 10), null, LocalDate.of(2027, 1, 10)),
+        ).forEach { case ->
+            val state = MemoryState().apply { case.held?.let { paidThroughs[case.kind] = it } }
+            val issuer = ScriptedIssuer(IssueReply.Signed(ByteArray(8), case.told))
+
+            engineOf(state = state, issuer = issuer, entitlements = setOf(StaticEntitlement(case.kind))).ensureIssued()
+
+            assertEquals(case.name, case.kept, state.paidThroughs[case.kind])
+        }
+    }
+
+    @Test
+    fun `the status is read again once a batch is settled`() = runTest {
+        var refreshed = 0
+
+        engineOf(tokensChanged = { refreshed++ }).ensureIssued()
+
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun `the epochs a wallet wants follow the month and the week before the next`() {
+        listOf(
+            MID_DECEMBER to listOf("2026-12"),
+            LATE_DECEMBER to listOf("2026-12", "2027-01"),
+        ).forEach { (now, expected) -> assertEquals(expected, PayEpoch.wanted(now)) }
+    }
+
+    @Test
+    fun `in the last week both this and next month are issued`() = runTest {
+        val wallet = MemoryWallet()
+
+        engineOf(wallet = wallet, now = LATE_DECEMBER).ensureIssued()
+
+        assertEquals(4, wallet.freshCount("2026-12"))
+        assertEquals(4, wallet.freshCount("2027-01"))
+    }
+
+    @Test
+    fun `a wallet that holds the batch asks nobody`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 3) }
+        val issuer = ScriptedIssuer(signed)
+
+        engineOf(wallet = wallet, issuer = issuer).ensureIssued()
+
+        assertTrue(issuer.requests.isEmpty())
+    }
+
+    @Test
+    fun `without a credential nothing is asked and nothing lapses`() = runTest {
+        val issuer = ScriptedIssuer(signed)
+        val state = MemoryState()
+
+        engineOf(issuer = issuer, state = state, entitlements = emptySet()).ensureIssued()
+
+        assertTrue(issuer.requests.isEmpty())
+        assertFalse(state.lapsed)
+    }
+
+    @Test
+    fun `a request that got no answer is posted again with the same bytes and blinded once`() = runTest {
+        val wallet = MemoryWallet()
+        val crypto = ContractCrypto()
+        val issuer = ScriptedIssuer(IssueReply.Unreachable, signed)
+        val engine = engineOf(wallet = wallet, crypto = crypto, issuer = issuer)
+
+        engine.ensureIssued()
+        assertEquals(setOf("2026-12"), wallet.pendingEpochs())
+        assertEquals(0, wallet.freshCount("2026-12"))
+        engine.ensureIssued()
+
+        assertEquals(2, issuer.requests.size)
+        assertArrayEquals(issuer.requests[0], issuer.requests[1])
+        assertEquals(1, crypto.blinds)
+        assertEquals(4, wallet.freshCount("2026-12"))
+        assertTrue(wallet.pendingEpochs().isEmpty())
+    }
+
+    @Test
+    fun `a batch survives the engine that blinded it`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState()
+        val crypto = ContractCrypto()
+        val issuer = ScriptedIssuer(IssueReply.Unreachable, signed)
+
+        engineOf(wallet = wallet, state = state, crypto = crypto, issuer = issuer).ensureIssued()
+        engineOf(wallet = wallet, state = state, crypto = crypto, issuer = issuer).ensureIssued()
+
+        assertArrayEquals(issuer.requests[0], issuer.requests[1])
+        assertEquals(1, crypto.blinds)
+    }
+
+    @Test
+    fun `already_issued drops the batch and is not asked again until restart`() = runTest {
+        val wallet = MemoryWallet()
+        val issuer = ScriptedIssuer(IssueReply.Refused("already_issued"))
+        val engine = engineOf(wallet = wallet, issuer = issuer)
+
+        engine.ensureIssued()
+        engine.ensureIssued()
+
+        assertEquals(1, issuer.requests.size)
+        assertTrue(wallet.pendingEpochs().isEmpty())
+        assertEquals(0, wallet.tokenCount("2026-12"))
+    }
+
+    @Test
+    fun `rate_limited waits a minute and asks again with the same bytes`() = runTest {
+        val wallet = MemoryWallet()
+        val pauses = Pauses()
+        val issuer = ScriptedIssuer(IssueReply.Refused("rate_limited"), signed)
+
+        engineOf(wallet = wallet, issuer = issuer, pauses = pauses).ensureIssued()
+
+        assertEquals(listOf(PayEngine.RATE_LIMIT_WAIT_MS), pauses.taken)
+        assertArrayEquals(issuer.requests[0], issuer.requests[1])
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a refusal other than not_entitled stops this pass and keeps the batch for the next`() = runTest {
+        listOf("unavailable", "bad_request").forEach { code ->
+            val wallet = MemoryWallet()
+            val state = MemoryState()
+
+            engineOf(wallet = wallet, state = state, issuer = ScriptedIssuer(IssueReply.Refused(code))).ensureIssued()
+
+            assertEquals(code, setOf("2026-12"), wallet.pendingEpochs())
+            assertFalse(code, state.lapsed)
+        }
+    }
+
+    @Test
+    fun `not_entitled from every credential lapses, stops issuing and deletes nothing`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), now = LATE_DECEMBER)
+
+        engine.ensureIssued()
+        assertTrue(state.lapsed)
+        assertEquals(listOf("play", "code"), issuer.credentials)
+        engine.ensureIssued()
+
+        assertEquals(2, issuer.requests.size)
+        assertEquals(2, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a later credential that is entitled issues the batch and no lapse is set`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"), signed)
+
+        engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code"))).ensureIssued()
+
+        assertFalse(state.lapsed)
+        assertEquals(listOf("play", "code"), issuer.credentials)
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `the renewal's not-before time is drawn once and survives a reconnect`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val cut = Pauses(cutBy = CancellationException("the socket went"))
+        runCatching { engineOf(wallet = wallet, state = state, pauses = cut, now = LATE_DECEMBER).ensureIssued() }
+
+        val resumed = Pauses()
+        engineOf(wallet = wallet, state = state, pauses = resumed, now = LATE_DECEMBER).ensureIssued()
+
+        assertEquals(1, cut.taken.size)
+        assertEquals(cut.taken, resumed.taken)
+        assertEquals(1, state.notBefores.size)
+        assertEquals(4, wallet.freshCount("2027-01"))
+    }
+
+    @Test
+    fun `a renewal asleep does not hold the lock, so resume issues at once`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val gate = CompletableDeferred<Unit>()
+        val engine = engineOf(wallet = wallet, pauses = Pauses(gate = gate), now = LATE_DECEMBER)
+        val renewal = launch { engine.ensureIssued() }
+        runCurrent()
+
+        engine.resume()
+
+        assertEquals(4, wallet.freshCount("2027-01"))
+        gate.complete(Unit)
+        renewal.join()
+        assertEquals(4, wallet.freshCount("2027-01"))
+    }
+
+    @Test
+    fun `resume lifts the lapse and issues`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState(lapsed = true)
+
+        engineOf(wallet = wallet, state = state).resume()
+
+        assertFalse(state.lapsed)
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `too_early for a code sets no lapse and posts the same bytes after the hold`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState(lapsed = false)
+        var time = MID_DECEMBER
+        val pauses = Pauses(onPause = { time += it })
+        val issuer = ScriptedIssuer(IssueReply.Refused("too_early"), signed)
+
+        engineOf(wallet = wallet, state = state, issuer = issuer, pauses = pauses, clock = { time }).ensureIssued()
+
+        assertFalse(state.lapsed)
+        val held = pauses.taken.single()
+        assertTrue(held in PayEngine.RENEWAL_SPREAD_MS until 2 * PayEngine.RENEWAL_SPREAD_MS)
+        assertEquals(2, issuer.requests.size)
+        assertArrayEquals(issuer.requests[0], issuer.requests[1])
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a held epoch is not asked early, and resume asks at once`() = runTest {
+        val wallet = MemoryWallet()
+        val issuer = ScriptedIssuer(IssueReply.Refused("too_early"), signed)
+        val engine = engineOf(wallet = wallet, issuer = issuer, pauses = Pauses(cutBy = CancellationException("cut")))
+
+        engine.ensureIssued(immediate = true)
+        assertEquals(1, issuer.requests.size)
+
+        try {
+            engine.ensureIssued()
+        } catch (_: CancellationException) {
+        }
+        assertEquals(1, issuer.requests.size)
+
+        engine.resume()
+        assertEquals(2, issuer.requests.size)
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `run funds and gives to devices before it sleeps through a too_early hold`() = runTest {
+        var linkedAsked = 0
+        val devices = object : PayDevices {
+            override suspend fun isMain() = true
+            override suspend fun linked(): List<String> = emptyList<String>().also { linkedAsked++ }
+            override suspend fun send(deviceId: String, items: List<SyncItem.Other>) = Unit
+        }
+        var askedAtFirstPause = -1
+        val pauses = Pauses(cutBy = CancellationException("cut"), onPause = { if (askedAtFirstPause < 0) askedAtFirstPause = linkedAsked })
+        val engine = engineOf(issuer = ScriptedIssuer(IssueReply.Refused("too_early")), pauses = pauses, devices = devices)
+
+        try {
+            engine.run()
+        } catch (_: CancellationException) {
+        }
+
+        assertEquals(1, askedAtFirstPause)
+    }
+}

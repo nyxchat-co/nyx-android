@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Subscription section of Settings says of the plan, how it bills and until when. -->
+<resources>
+
+    <string name="subscription_billing">الفوترة</string>
+    <string name="subscription_billing_monthly">شهريًا</string>
+    <string name="subscription_billing_yearly">سنويًا</string>
+    <string name="subscription_renews_on">يتجدد في</string>
+    <string name="subscription_ends_on">ينتهي في</string>
+    <string name="subscription_valid_until">صالح حتى</string>
+    <string name="subscription_ended_on">انتهى في</string>
+    <string name="subscription_paid_with">تم الدفع بـ</string>
+    <string name="subscription_paid_by">دفعها</string>
+    <string name="subscription_family_organiser">منظم العائلة</string>
+    <string name="subscription_managed_on">تتم الإدارة على</string>
+    <string name="subscription_main_device">الجهاز الرئيسي</string>
+    <string name="subscription_family_codes_count">%1$d من %2$d</string>
+    <string name="redeem_sold_at">تُباع الرموز على nyxchat.co</string>
+
+    <plurals name="subscription_days_left">
+        <item quantity="zero">متبقٍ %d يوم</item>
+        <item quantity="one">متبقٍ يوم واحد</item>
+        <item quantity="two">متبقٍ يومان</item>
+        <item quantity="few">متبقٍ %d أيام</item>
+        <item quantity="many">متبقٍ %d يومًا</item>
+        <item quantity="other">متبقٍ %d يوم</item>
+    </plurals>
+    <string name="subscription_payment">الدفع</string>
+    <string name="subscription_payment_problem">مشكلة، تحقق من App Store</string>
+</resources>

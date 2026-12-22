@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="one">%d secondo</item>
+        <item quantity="many">%d secondi</item>
+        <item quantity="other">%d secondi</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="many">%d minuti</item>
+        <item quantity="other">%d minuti</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="one">%d ora</item>
+        <item quantity="many">%d ore</item>
+        <item quantity="other">%d ore</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="one">%d membro</item>
+        <item quantity="other">%d membri</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="one">Invita %d persona</item>
+        <item quantity="other">Invita %d persone</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="one">%d messaggio non letto</item>
+        <item quantity="other">%d messaggi non letti</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="one">%d selezionata</item>
+        <item quantity="other">%d selezionate</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="one">Eliminare %d chiamata?</item>
+        <item quantity="other">Eliminare %d chiamate?</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="one">%d nuovo messaggio</item>
+        <item quantity="other">%d nuovi messaggi</item>
+    </plurals>
+</resources>

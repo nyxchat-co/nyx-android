@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notification copy: the fixed texts of docs/protocols/push.md, "What a woken app does" and the names of the
+  notification channels. A notification never names a sender, a conversation or an organisation,
+  so these texts are all it says, on the lock screen too.
+
+  Kept in its own file so notifications can be translated and reviewed as one unit. Android merges
+  every file under values/ into a single resource table, so keys must still be unique across the
+  whole app.
+-->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <!-- A message in a chat or a whistle thread arrived, or something whose kind the app cannot read, such as a damaged wake. One text for all of them on purpose: it names no organisation, does not say whistle, and a whistle cannot be told from a chat on the lock screen. -->
+    <string name="notification_new_message">پیام جدید</string>
+    <!-- Someone accepted the user's invite, or an invite arrived. -->
+    <string name="notification_connection">ارتباط جدید</string>
+    <string name="notification_reaction_body">کسی به پیام شما واکنش نشان داد</string>
+    <!-- The generic ring of an incoming call. -->
+    <string name="notification_incoming_call">تماس ورودی</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">پیام‌ها</string>
+    <string name="notification_channel_calls_incoming">تماس‌های ورودی</string>
+    <string name="notification_channel_calls_incoming_silent">تماس‌های ورودی (بی‌صدا)</string>
+    <string name="notification_channel_calls_ongoing">تماس‌های در جریان</string>
+    <string name="notification_channel_calls_missed">تماس‌های بی‌پاسخ</string>
+    <string name="notification_channel_transfers">انتقال پیوست‌ها</string>
+
+    <!-- The transfers channel's three fixed texts (docs/protocols/attachments.md, "On the device"): never a filename or a media kind. -->
+    <!-- Re-encoding, transcoding or encrypting an attachment before it is sent. -->
+    <string name="notification_transfer_preparing">در حال آماده‌سازی پیوست</string>
+    <!-- Uploading an attachment. -->
+    <string name="notification_transfer_sending">در حال ارسال پیوست</string>
+    <!-- Downloading an attachment. -->
+    <string name="notification_transfer_downloading">در حال دانلود پیوست</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">در حال ارسال چت‌های شما به گوشی جدید</string>
+    <string name="notification_transfer_device_receiving">در حال دریافت چت‌های شما از گوشی قدیمی</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">از %1$s برای اعلان‌ها استفاده شود؟</string>
+    <string name="push_app_consent_message">Nyx می‌تواند به‌جای Google، این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
+    <string name="push_app_consent_message_no_google">Nyx می‌تواند این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
+    <string name="push_app_consent_accept">استفاده از %1$s</string>
+    <string name="push_app_consent_decline">فعلاً نه</string>
+    <string name="push_no_distributor_hint">اعلان‌ها از طریق Google ارسال می‌شوند. برای دریافت اعلان بدون Google، یک برنامه UnifiedPush مانند ntfy نصب کنید.</string>
+    <string name="push_no_distributor_hint_own_connection">بدون برنامه UnifiedPush، Nyx پیام‌ها را فقط تا زمانی که بتواند اتصال خودش را نگه دارد تحویل می‌دهد. برای دریافت اعلان بدون Google، یک برنامه UnifiedPush مانند ntfy نصب کنید.</string>
+    <string name="tray_open">باز کردن Nyx</string>
+    <string name="tray_lock_now">قفل کردن اکنون</string>
+    <string name="tray_quit">خروج</string>
+
+</resources>

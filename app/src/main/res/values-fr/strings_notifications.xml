@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification texts and channel names. See values/strings_notifications.xml. -->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <string name="notification_connection">Nouvelle connexion</string>
+    <string name="notification_reaction_body">Quelqu\'un a réagi à votre message</string>
+    <string name="notification_new_message">Nouveau message</string>
+    <string name="notification_incoming_call">Appel entrant</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">Messages</string>
+    <string name="notification_channel_calls_incoming">Appels entrants</string>
+    <string name="notification_channel_calls_incoming_silent">Appels entrants (silencieux)</string>
+    <string name="notification_channel_calls_ongoing">Appels en cours</string>
+    <string name="notification_channel_calls_missed">Appels manqués</string>
+    <string name="notification_channel_transfers">Transferts de pièces jointes</string>
+
+    <string name="notification_transfer_preparing">Préparation de la pièce jointe</string>
+    <string name="notification_transfer_sending">Envoi de la pièce jointe</string>
+    <string name="notification_transfer_downloading">Téléchargement de la pièce jointe</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">Envoi de vos discussions vers le nouveau téléphone</string>
+    <string name="notification_transfer_device_receiving">Réception de vos discussions depuis l\'ancien téléphone</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">Utiliser %1$s pour les notifications ?</string>
+    <string name="push_app_consent_message">Nyx peut réveiller ce téléphone via %1$s au lieu de Google. %1$s verra quand une notification arrive, jamais son contenu.</string>
+    <string name="push_app_consent_message_no_google">Nyx peut réveiller ce téléphone via %1$s. %1$s verra quand une notification arrive, jamais son contenu.</string>
+    <string name="push_app_consent_accept">Utiliser %1$s</string>
+    <string name="push_app_consent_decline">Pas maintenant</string>
+    <string name="push_no_distributor_hint">Les notifications passent par Google. Pour recevoir des notifications sans Google, installez une application UnifiedPush comme ntfy.</string>
+    <string name="push_no_distributor_hint_own_connection">Sans appli UnifiedPush, Nyx ne livre les messages que tant qu\'il peut garder sa propre connexion. Pour recevoir des notifications sans Google, installez une application UnifiedPush comme ntfy.</string>
+    <string name="tray_open">Ouvrir Nyx</string>
+    <string name="tray_lock_now">Verrouiller maintenant</string>
+    <string name="tray_quit">Quitter</string>
+
+</resources>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">التخزين</string>
+    <string name="storage_settings_row">التخزين</string>
+    <string name="storage_settings_description">اطّلع على ما يستخدمه Nyx على هذا الهاتف وحرّر مساحة.</string>
+    <string name="storage_title">التخزين</string>
+    <string name="storage_subtitle">ما يحتفظ به Nyx على هذا الهاتف.</string>
+    <string name="storage_loading">جارٍ تحميل استخدام التخزين</string>
+    <string name="storage_usage_title">الاستخدام</string>
+    <string name="storage_total">يستخدم Nyx %1$s</string>
+    <string name="storage_messages">الرسائل</string>
+    <string name="storage_media">الوسائط</string>
+    <string name="storage_cache">الذاكرة المؤقتة</string>
+    <string name="storage_actions_title">تحرير مساحة</string>
+    <string name="storage_delete_media">حذف الوسائط الأقدم من…</string>
+    <string name="storage_delete_media_description">يزيل الصور والفيديوهات والرسائل الصوتية والملفات من هذا الهاتف. تبقى الرسائل.</string>
+    <string name="storage_delete_media_chat_description">يزيل صور هذه المحادثة وفيديوهاتها ورسائلها الصوتية وملفاتها من هذا الهاتف. تبقى الرسائل.</string>
+    <string name="storage_age_30_days">30 يومًا</string>
+    <string name="storage_age_90_days">90 يومًا</string>
+    <string name="storage_age_1_year">سنة واحدة</string>
+    <string name="storage_age_all">كل الوسائط</string>
+    <string name="storage_auto_delete_title">الحذف التلقائي</string>
+    <string name="storage_auto_delete_description">يزيل يوميًا الوسائط القديمة ثم الرسائل القديمة من هذا الهاتف.</string>
+    <string name="storage_auto_delete_sheet_title">حذف ما هو أقدم من</string>
+    <string name="storage_auto_delete_off">متوقف</string>
+    <string name="storage_auto_delete_footnote">لا يزيل الحذف التلقائي أبدًا الرسائل قيد الإرسال أو التي فشل إرسالها، ولا رسائل النظام، ولا المحادثات التي لا تزال بانتظار القبول.</string>
+    <string name="storage_auto_delete_confirm_title">حذف الرسائل الأقدم من %1$s؟</string>
+    <string name="storage_auto_delete_confirm_body">تُزال الرسائل والوسائط الأقدم من %1$s من هذا الهاتف الآن، ثم مرة كل يوم تقريبًا.</string>
+    <string name="storage_auto_delete_confirm_action">حذف</string>
+    <string name="storage_chats_title">المحادثات</string>
+    <string name="storage_chats_empty">لا توجد محادثة تستخدم مساحة بعد.</string>
+    <string name="storage_chat_open">فتح تخزين %1$s</string>
+    <string name="storage_chat_subtitle">ما تشغله هذه المحادثة على هذا الهاتف.</string>
+    <string name="storage_clear_chat">مسح هذه المحادثة على هذا الهاتف</string>
+    <string name="storage_clear_chat_description">يحذف رسائلها ووسائطها هنا. تبقى المحادثة وجهة الاتصال.</string>
+    <string name="storage_confirm_media_title">حذف الوسائط من هذا الهاتف؟</string>
+    <string name="storage_confirm_media_body_age">ستُحذف الوسائط الأقدم من %1$s من هذا الهاتف. تبقى الرسائل. لا يمكن تنزيل عنصر مستلم مرة أخرى إلا ما دام متاحًا، أي خلال 30 يومًا من إرساله.</string>
+    <string name="storage_confirm_media_body_all">ستُحذف كل الوسائط من هذا الهاتف. تبقى الرسائل. لا يمكن تنزيل عنصر مستلم مرة أخرى إلا ما دام متاحًا، أي خلال 30 يومًا من إرساله.</string>
+    <string name="storage_confirm_clear_title">مسح هذه المحادثة؟</string>
+    <string name="storage_confirm_clear_body">ستُحذف كل رسائل %1$s ووسائطه من هذا الهاتف. تبقى المحادثة وجهة الاتصال.</string>
+    <string name="storage_confirm_clear_action">مسح المحادثة</string>
+    <string name="storage_confirm_delete">حذف</string>
+    <string name="storage_confirm_cancel">إلغاء</string>
+    <string name="storage_confirm_only_here">من هذا الهاتف فقط. يحتفظ الآخرون في المحادثة بنسخهم.</string>
+    <string name="storage_result_media_removed">تمت إزالة %1$s من الوسائط من هذا الهاتف</string>
+    <string name="storage_result_nothing_to_remove">لا شيء لإزالته</string>
+    <string name="storage_result_chat_cleared">تم مسح المحادثة على هذا الهاتف</string>
+    <string name="storage_error_generic">حدث خطأ ما. حاول مرة أخرى.</string>
+    <string name="storage_low_space_banner">الهاتف شبه ممتلئ · يستخدم Nyx %1$s</string>
+    <string name="storage_low_space_open">فتح التخزين</string>
+    <string name="storage_low_space_dismiss">تجاهل لمدة 7 أيام</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="zero">%d رسالة</item>
+        <item quantity="one">رسالة واحدة</item>
+        <item quantity="two">رسالتان</item>
+        <item quantity="few">%d رسائل</item>
+        <item quantity="many">%d رسالة</item>
+        <item quantity="other">%d رسالة</item>
+    </plurals>
+</resources>

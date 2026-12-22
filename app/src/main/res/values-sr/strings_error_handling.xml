@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">Ovo nije Nyx kod.</string>
+    <string name="qr_scan_error_validation_failed">Kod nije mogao da se proveri. Pokušajte ponovo.</string>
+    <string name="qr_scan_error_parse_failed">Kod nije mogao da se pročita. Skenirajte ga ponovo.</string>
+    <string name="qr_scan_error_setup_failed">Veza nije mogla da se uspostavi. Pokušajte ponovo.</string>
+    <string name="qr_scan_error_chat_create_failed">Ćaskanje nije moglo da se napravi. Pokušajte ponovo.</string>
+    <string name="qr_scan_error_invite_send_failed">Pozivnica nije mogla da se pošalje. Pokušajte ponovo.</string>
+    <string name="qr_scan_invite_sent">Pozivnica poslata.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">Pokušajte ponovo za %1$s</string>
+    <string name="login_pin_check_failed">Provera nije uspela. Ponovite</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">Pokušaj ponovo</string>
+    <string name="error_session_start_failed">Bezbedna sesija nije mogla da se pokrene.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">Ćaskanja nisu mogla da se učitaju.</string>
+    <string name="chats_search_failed_title">Pretraga nije uspela</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">Ćaskanje nije moglo da se obriše. Pokušajte ponovo.</string>
+    <string name="error_conversation_update_failed">Promena nije mogla da se sačuva. Pokušajte ponovo.</string>
+    <string name="error_whistle_close_failed">Whistle razgovor nije mogao da se zatvori. Pokušajte ponovo.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">Poruka nije mogla da se pošalje. Tvoj tekst je vraćen u polje za unos.</string>
+    <string name="chat_search_failed">Pretraga nije mogla da se završi.</string>
+    <string name="chat_resend_whistle_failed">Prijava nije mogla da se pošalje. Pokušajte ponovo.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">Tvoje ime nije moglo da se sačuva. Pokušajte ponovo.</string>
+    <string name="onboarding_complete_failed">Podešavanje nije moglo da se završi. Pokušajte ponovo.</string>
+    <string name="biometrics_unsupported_device">Biometrija ovde nije podržana.</string>
+    <string name="login_unlock_phone_first">Otključajte PIN-om/šablonom</string>
+    <string name="biometrics_setup_failed">Biometrija nije mogla da se podesi. Pokušajte ponovo.</string>
+    <string name="pin_setup_save_failed">PIN nije sačuvan. Ponovite unos</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="one">Pogrešan PIN · još %d pokušaj</item>
+        <item quantity="few">Pogrešan PIN · još %d pokušaja</item>
+        <item quantity="many">Pogrešan PIN · još %d pokušaja</item>
+        <item quantity="other">Pogrešan PIN · još %d pokušaja</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">Nešto je pošlo naopako na ovom uređaju. Pokušajte ponovo.</string>
+    <string name="error_state_chats_title">Ćaskanja nisu mogla da se učitaju</string>
+    <string name="error_state_settings_title">Podešavanja nisu mogla da se učitaju</string>
+    <string name="error_state_chat_title">Ovo ćaskanje nije moglo da se učita</string>
+    <string name="error_state_orgs_title">Organizacije nisu mogle da se učitaju</string>
+    <string name="error_state_org_title">Ova organizacija nije mogla da se učita</string>
+</resources>

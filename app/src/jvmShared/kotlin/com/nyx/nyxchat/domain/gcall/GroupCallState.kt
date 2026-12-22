@@ -1,0 +1,168 @@
+package com.nyx.nyxchat.domain.gcall
+
+import com.nyx.nyxchat.domain.call.CallRoute
+import com.nyx.nyxchat.domain.model.AvatarRef
+
+enum class GroupCallPhase { IDLE, JOINING, ACTIVE, RECONNECTING, ENDED }
+
+/** One participant the screen shows: a member of the group whose key this device has opened. */
+data class GroupCallParticipant(
+    /** The pseudonym in the room; the key of its picture. */
+    val pid: String,
+    val memberDid: String,
+    val name: String,
+    val avatar: AvatarRef?,
+    val muted: Boolean,
+    val camera: Boolean,
+    val speaking: Boolean,
+    val proven: Boolean,
+) {
+    // The DID and the name name a person
+    override fun toString(): String = "GroupCallParticipant(muted=$muted, camera=$camera, speaking=$speaking, proven=$proven)"
+}
+
+/** What the person changes about their own side of the call. */
+data class GroupCallControls(
+    val muted: Boolean = true,
+    val cameraOn: Boolean = false,
+    val frontCamera: Boolean = true,
+    val route: CallRoute? = null,
+    val routes: Set<CallRoute> = emptySet(),
+    /** This device publishes its screen. */
+    val sharingScreen: Boolean = false,
+)
+
+/**
+ * What the group call screen, the chat's strip and the call service read.
+ *
+ * @property participants the other members of the call whose key opened, speakers first
+ * @property connectedAtElapsedMs when the media connected first, on the monotonic clock; null before
+ * @property video whether the call was started with video, so the screen opens on a camera
+ * @property screenSharer the pseudonym of the participant whose screen is shown large; null when none shares. At most one does: a new sharer replaces the old
+ */
+data class GroupCallState(
+    val phase: GroupCallPhase = GroupCallPhase.IDLE,
+    val callId: String? = null,
+    val groupId: String? = null,
+    val participants: List<GroupCallParticipant> = emptyList(),
+    val self: GroupCallControls = GroupCallControls(),
+    val failure: GroupCallFailure? = null,
+    val video: Boolean = false,
+    val connectedAtElapsedMs: Long? = null,
+    val screenSharer: String? = null,
+) {
+    /** The call holds the device: a second call cannot start and the session stays open. */
+    val isEngaged: Boolean get() = phase == GroupCallPhase.JOINING || phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING
+}
+
+/** What happens to a group call. */
+sealed interface GroupCallEvent {
+    /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. */
+    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>) : GroupCallEvent
+
+    /** The person joins [call], from the chat's strip, the notification or the in-app ring ([fromRing]). */
+    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val fromRing: Boolean = false) : GroupCallEvent
+
+    data class Opened(val token: Int) : GroupCallEvent
+
+    data class OpenFailed(val token: Int, val failure: GroupCallFailure) : GroupCallEvent
+
+    data class Granted(val token: Int) : GroupCallEvent
+
+    data class JoinFailed(val token: Int, val failure: GroupCallFailure) : GroupCallEvent
+
+    data object MediaConnected : GroupCallEvent
+
+    data object MediaReconnecting : GroupCallEvent
+
+    data object MediaReconnected : GroupCallEvent
+
+    /** The SDK gave the room up, or the relay guard failed ([failure] [GroupCallFailure.MEDIA]). */
+    data class MediaDropped(val failure: GroupCallFailure) : GroupCallEvent
+
+    data class RemoteJoined(val pid: String) : GroupCallEvent
+
+    data class RemoteLeft(val pid: String) : GroupCallEvent
+
+    data class RemoteState(val pid: String, val muted: Boolean? = null, val camera: Boolean? = null) : GroupCallEvent
+
+    data class Speakers(val pids: Set<String>) : GroupCallEvent
+
+    data class RemoteScreen(val pid: String, val sharing: Boolean) : GroupCallEvent
+
+    /** Share the screen or window [sourceId], or stop sharing for null. */
+    data class SetScreenShare(val sourceId: String?) : GroupCallEvent
+
+    /** The shared screen ended without the person asking. */
+    data object ScreenShareEnded : GroupCallEvent
+
+    /** A key of [pid] opened in the session with [memberDid]: the participant may be shown. */
+    data class Proven(val pid: String, val memberDid: String) : GroupCallEvent
+
+    data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
+
+    /** A lower call id of the same group was seen while this call is ours. */
+    data class LowerCallSeen(val call: GroupCall) : GroupCallEvent
+
+    data class SetMuted(val muted: Boolean) : GroupCallEvent
+
+    data class SetCamera(val on: Boolean) : GroupCallEvent
+
+    data object FlipCamera : GroupCallEvent
+
+    data class RouteChanged(val route: CallRoute?, val routes: Set<CallRoute>) : GroupCallEvent
+
+    data object HangUp : GroupCallEvent
+
+    /** We are no longer in the group: the call ends here and nobody is told. */
+    data object Removed : GroupCallEvent
+
+    /** The ended screen was left. */
+    data object Dismissed : GroupCallEvent
+
+    /** The monotonic clock moved: timers are due. */
+    data object Tick : GroupCallEvent
+}
+
+/** What the screen shows of a member of the roster. */
+data class RosterEntry(val name: String, val avatar: AvatarRef?) {
+    override fun toString(): String = "RosterEntry"
+}
+
+/** What the runtime carries out for the manager; the answers come back as events. */
+sealed interface GroupCallEffect {
+    /** Opens the room with the mediator. */
+    data class OpenRoom(val token: Int, val ourDid: String, val callId: String) : GroupCallEffect
+
+    /** Tells the group the call began: queues the `gcall-start`. */
+    data class AnnounceStart(val start: GroupCallStart) : GroupCallEffect
+
+    /** Tells the group the call is over: queues the held `gcall-end`. */
+    data class AnnounceEnd(val groupId: String, val callId: String) : GroupCallEffect
+
+    /** Asks the mediator for a seat, under a new pseudonym. */
+    data class RequestJoin(val token: Int, val callId: String) : GroupCallEffect
+
+    /** Connects the media with what the grant of attempt [token] says. */
+    data class ConnectMedia(val token: Int, val callId: String) : GroupCallEffect
+
+    data object Disconnect : GroupCallEffect
+
+    data class SetMicrophone(val enabled: Boolean) : GroupCallEffect
+
+    data class SetCamera(val enabled: Boolean) : GroupCallEffect
+
+    data object FlipCamera : GroupCallEffect
+
+    /** Publishes [sourceId] as the screen track, or stops for null; a failure comes back as [GroupCallEvent.ScreenShareEnded]. */
+    data class SetScreenShare(val sourceId: String?) : GroupCallEffect
+
+    /** This device took part in the call: the chat's row says so. */
+    data class MarkJoined(val callId: String) : GroupCallEffect
+
+    /** The call this one gives way to, when two were started at once: join it next. */
+    data class JoinLower(val call: GroupCall) : GroupCallEffect
+
+    /** The media came back after a drop: keys go out again and are asked for. */
+    data object Rekey : GroupCallEffect
+}

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2022 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  ~
+  ~ Modifications Copyright (C) 2025-2026 Nyx Chat D.O.O., under the GNU AGPL version 3
+  -->
+
+<resources>
+
+    <style name="Theme.NyxKotlin" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <!-- Shown before the first frame and behind the app switcher's cover -->
+        <item name="android:windowBackground">@color/nyx_window_background</item>
+        <!-- MaterialComponents' own purple and teal never reach a view -->
+        <item name="colorPrimary">@color/nyx_accent</item>
+        <item name="colorPrimaryVariant">@color/nyx_accent</item>
+        <item name="colorOnPrimary">@color/nyx_on_accent</item>
+        <item name="colorSecondary">@color/nyx_accent</item>
+        <item name="colorSecondaryVariant">@color/nyx_accent</item>
+        <item name="colorOnSecondary">@color/nyx_on_accent</item>
+        <item name="android:colorAccent">@color/nyx_accent</item>
+    </style>
+
+    <!-- The share entry point draws nothing and finishes at once (ShareReceiverActivity) -->
+    <style name="Theme.NyxKotlin.Translucent" parent="Theme.NyxKotlin">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- Splash Screen Theme (base for API < 31) -->
+    <style name="Theme.NyxKotlin.SplashScreen" parent="Theme.SplashScreen">
+        <!-- The splash screen is dark on every phone (see values/colors.xml) -->
+        <item name="windowSplashScreenBackground">@color/nyx_splash_background</item>
+
+        <!-- Set the splash screen icon -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_wrapper</item>
+
+        <!-- Set the theme to be used after the splash screen -->
+        <item name="postSplashScreenTheme">@style/Theme.NyxKotlin</item>
+    </style>
+</resources>

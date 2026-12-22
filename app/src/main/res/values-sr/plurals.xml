@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="one">%d sekunda</item>
+        <item quantity="few">%d sekunde</item>
+        <item quantity="many">%d sekundi</item>
+        <item quantity="other">%d sekundi</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="one">%d minuta</item>
+        <item quantity="few">%d minuta</item>
+        <item quantity="many">%d minuta</item>
+        <item quantity="other">%d minuta</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="one">%d sat</item>
+        <item quantity="few">%d sata</item>
+        <item quantity="many">%d sati</item>
+        <item quantity="other">%d sati</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="one">%d član</item>
+        <item quantity="few">%d člana</item>
+        <item quantity="many">%d članova</item>
+        <item quantity="other">%d članova</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="one">Pozovi %d osobu</item>
+        <item quantity="few">Pozovi %d osobe</item>
+        <item quantity="many">Pozovi %d osoba</item>
+        <item quantity="other">Pozovi %d osoba</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="one">%d nepročitana poruka</item>
+        <item quantity="few">%d nepročitane poruke</item>
+        <item quantity="many">%d nepročitanih poruka</item>
+        <item quantity="other">%d nepročitanih poruka</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="one">Izabran %d</item>
+        <item quantity="few">Izabrana %d</item>
+        <item quantity="many">Izabrano %d</item>
+        <item quantity="other">Izabrano %d</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="one">Obrisati %d poziv?</item>
+        <item quantity="few">Obrisati %d poziva?</item>
+        <item quantity="many">Obrisati %d poziva?</item>
+        <item quantity="other">Obrisati %d poziva?</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="one">%d nova poruka</item>
+        <item quantity="few">%d nove poruke</item>
+        <item quantity="other">%d novih poruka</item>
+    </plurals>
+</resources>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">ストレージ</string>
+    <string name="storage_settings_row">ストレージ</string>
+    <string name="storage_settings_description">このスマートフォンでNyxが使っている容量を確認し、空き容量を増やします。</string>
+    <string name="storage_title">ストレージ</string>
+    <string name="storage_subtitle">このスマートフォンに保存されているNyxのデータです。</string>
+    <string name="storage_loading">ストレージ使用量を読み込み中</string>
+    <string name="storage_usage_title">使用量</string>
+    <string name="storage_total">Nyxの使用量: %1$s</string>
+    <string name="storage_messages">メッセージ</string>
+    <string name="storage_media">メディア</string>
+    <string name="storage_cache">キャッシュ</string>
+    <string name="storage_actions_title">空き容量を増やす</string>
+    <string name="storage_delete_media">次より古いメディアを削除…</string>
+    <string name="storage_delete_media_description">このスマートフォンから写真、動画、音声メッセージ、ファイルを削除します。メッセージは残ります。</string>
+    <string name="storage_delete_media_chat_description">このチャットの写真、動画、音声メッセージ、ファイルをこのスマートフォンから削除します。メッセージは残ります。</string>
+    <string name="storage_age_30_days">30日</string>
+    <string name="storage_age_90_days">90日</string>
+    <string name="storage_age_1_year">1年</string>
+    <string name="storage_age_all">すべてのメディア</string>
+    <string name="storage_auto_delete_title">自動削除</string>
+    <string name="storage_auto_delete_description">毎日、古いメディア、続いて古いメッセージをこのスマートフォンから削除します。</string>
+    <string name="storage_auto_delete_sheet_title">次より古いものを自動削除</string>
+    <string name="storage_auto_delete_off">オフ</string>
+    <string name="storage_auto_delete_footnote">自動削除は、送信中または失敗したメッセージ、システムメッセージ、承認待ちのチャットを削除しません。</string>
+    <string name="storage_auto_delete_confirm_title">%1$sより古いメッセージを削除しますか？</string>
+    <string name="storage_auto_delete_confirm_body">%1$s より古いメッセージとメディアは、今すぐこの端末から削除され、その後はおよそ1日に1回削除されます。</string>
+    <string name="storage_auto_delete_confirm_action">削除</string>
+    <string name="storage_chats_title">チャット</string>
+    <string name="storage_chats_empty">まだストレージを使っているチャットはありません。</string>
+    <string name="storage_chat_open">%1$sのストレージを開く</string>
+    <string name="storage_chat_subtitle">このチャットがこのスマートフォンで使っている容量です。</string>
+    <string name="storage_clear_chat">このスマートフォンでこのチャットを消去</string>
+    <string name="storage_clear_chat_description">このスマートフォンからメッセージとメディアを削除します。会話と連絡先は残ります。</string>
+    <string name="storage_confirm_media_title">このスマートフォンからメディアを削除しますか？</string>
+    <string name="storage_confirm_media_body_age">%1$sより古いメディアをこのスマートフォンから削除します。メッセージは残ります。受信した項目は、送信から30日未満でまだ利用できる間だけ再ダウンロードできます。</string>
+    <string name="storage_confirm_media_body_all">すべてのメディアをこのスマートフォンから削除します。メッセージは残ります。受信した項目は、送信から30日未満でまだ利用できる間だけ再ダウンロードできます。</string>
+    <string name="storage_confirm_clear_title">このチャットを消去しますか？</string>
+    <string name="storage_confirm_clear_body">%1$sのメッセージとメディアをすべてこのスマートフォンから削除します。会話と連絡先は残ります。</string>
+    <string name="storage_confirm_clear_action">チャットを消去</string>
+    <string name="storage_confirm_delete">削除</string>
+    <string name="storage_confirm_cancel">キャンセル</string>
+    <string name="storage_confirm_only_here">このスマートフォンからのみ削除されます。チャットの相手のコピーは残ります。</string>
+    <string name="storage_result_media_removed">このスマートフォンから%1$sのメディアを削除しました</string>
+    <string name="storage_result_nothing_to_remove">削除するものはありません</string>
+    <string name="storage_result_chat_cleared">このスマートフォンでチャットを消去しました</string>
+    <string name="storage_error_generic">問題が発生しました。もう一度お試しください。</string>
+    <string name="storage_low_space_banner">ストレージの空きが少なくなっています · Nyxの使用量: %1$s</string>
+    <string name="storage_low_space_open">ストレージを開く</string>
+    <string name="storage_low_space_dismiss">7日間非表示にする</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="other">%d件のメッセージ</item>
+    </plurals>
+</resources>

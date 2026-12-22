@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Senden planen</string>
+    <string name="schedule_sheet_title">Senden planen</string>
+    <string name="schedule_sheet_explainer">Nyx sendet die Nachricht zur gewählten Zeit. Ist Nyx dann gesperrt, geht sie raus, sobald du entsperrst.</string>
+    <string name="schedule_option_later_today">Später heute</string>
+    <string name="schedule_option_tomorrow_morning">Morgen früh</string>
+    <string name="schedule_option_custom">Datum und Uhrzeit wählen</string>
+    <string name="schedule_sends_today">Wird heute um %1$s gesendet</string>
+    <string name="schedule_sends_tomorrow">Wird morgen um %1$s gesendet</string>
+    <string name="schedule_sends_day">Wird %1$s um %2$s gesendet</string>
+    <string name="schedule_sends_when_unlocked">Wird beim Entsperren gesendet</string>
+    <string name="schedule_past_time">Wähle eine Zeit in der Zukunft</string>
+    <string name="schedule_done">Geplant</string>
+    <string name="schedule_error_not_scheduled">Die Nachricht konnte nicht geplant werden</string>
+    <string name="schedule_error_gone">Diese Nachricht wurde schon gesendet oder gelöscht</string>
+    <string name="schedule_menu_title">Geplante Nachricht</string>
+    <string name="schedule_menu_edit">Text bearbeiten</string>
+    <string name="schedule_menu_change_time">Zeit ändern</string>
+    <string name="schedule_menu_send_now">Jetzt senden</string>
+    <string name="schedule_edit_title">Geplante Nachricht bearbeiten</string>
+    <string name="schedule_edit_save">Speichern</string>
+    <string name="schedule_picker_date_title">Datum wählen</string>
+    <string name="schedule_picker_time_title">Uhrzeit wählen</string>
+    <string name="schedule_picker_next">Weiter</string>
+    <string name="schedule_picker_confirm">Planen</string>
+    <string name="schedule_bubble_action">Optionen der geplanten Nachricht öffnen</string>
+
+</resources>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">Закреплён</string>
+    <string name="chat_item_marked_unread">Отмечен как непрочитанный</string>
+    <string name="chat_item_mention_mark">Вас упомянули</string>
+    <string name="chat_item_draft_prefix">Черновик</string>
+    <string name="chat_item_draft_a11y">Черновик: %1$s</string>
+    <string name="selection_exit">Отменить выбор</string>
+    <string name="selection_count">Выбрано: %1$d</string>
+    <string name="selection_select_all">Выбрать все</string>
+    <string name="conversation_action_pin">Закрепить</string>
+    <string name="conversation_action_unpin">Открепить</string>
+    <string name="conversation_action_mark_read">Отметить как прочитанное</string>
+    <string name="conversation_action_mark_unread">Отметить как непрочитанное</string>
+    <string name="conversation_action_unhide">Показать</string>
+    <string name="delete_confirmation_selection">Точно удалить выбранные чаты (%1$d)?</string>
+    <string name="settings_security_secret_code">Секретный код</string>
+    <string name="settings_security_secret_code_description">Код, который вводится в поиске и открывает скрытые чаты</string>
+    <string name="secret_code_title">Секретный код</string>
+    <string name="secret_code_explainer">От четырёх до восьми цифр. Если ввести его в поиске по чатам, откроются скрытые чаты. Не говорите его никому.</string>
+    <string name="secret_code_hint_new">Новый код</string>
+    <string name="secret_code_hint_repeat">Повторите код</string>
+    <string name="secret_code_hint_enter">Введите код</string>
+    <string name="secret_code_save">Сохранить</string>
+    <string name="secret_code_error_invalid">Используйте от четырёх до восьми цифр.</string>
+    <string name="secret_code_error_mismatch">Коды не совпадают.</string>
+    <string name="secret_code_error_failed">Не удалось сохранить код. Попробуйте ещё раз.</string>
+    <string name="secret_code_step_up_subtitle">Введите PIN-код, чтобы задать секретный код</string>
+    <string name="secret_code_status_set">Секретный код задан. Новый код заменит его.</string>
+    <string name="secret_code_remove">Удалить секретный код</string>
+    <string name="secret_code_remove_confirm">Все скрытые чаты вернутся в список чатов. Удалить секретный код?</string>
+    <string name="secret_code_error_remove_failed">Не удалось удалить код. Попробуйте ещё раз.</string>
+    <string name="hidden_chats_row">Скрытые чаты</string>
+    <string name="hidden_chats_title">Скрытые чаты</string>
+    <string name="hidden_chats_empty">Скрытых чатов нет.</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">Отключить уведомления</string>
+    <string name="mute_for_1_hour">На 1 час</string>
+    <string name="mute_for_8_hours">На 8 часов</string>
+    <string name="mute_for_1_day">На 1 день</string>
+    <string name="mute_for_1_week">На 1 неделю</string>
+    <string name="mute_always">Навсегда</string>
+    <string name="conversation_action_archive">В архив</string>
+    <string name="conversation_action_unarchive">Из архива</string>
+    <string name="archived_row_title">Архив (%1$d)</string>
+    <string name="archived_screen_title">Архив</string>
+    <string name="archived_empty_title">Нет архивных чатов.</string>
+    <string name="filter_unread">Непрочитанные</string>
+    <string name="filter_unread_empty">Нет непрочитанных чатов</string>
+
+</resources>

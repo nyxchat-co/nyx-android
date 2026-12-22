@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification texts and channel names. See values/strings_notifications.xml. -->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <string name="notification_connection">Nova konekcija</string>
+    <string name="notification_reaction_body">Neko je reagovao na vašu poruku</string>
+    <string name="notification_new_message">Nova poruka</string>
+    <string name="notification_incoming_call">Dolazni poziv</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">Poruke</string>
+    <string name="notification_channel_calls_incoming">Dolazni pozivi</string>
+    <string name="notification_channel_calls_incoming_silent">Dolazni pozivi (bez zvuka)</string>
+    <string name="notification_channel_calls_ongoing">Pozivi u toku</string>
+    <string name="notification_channel_calls_missed">Propušteni pozivi</string>
+    <string name="notification_channel_transfers">Prenos priloga</string>
+
+    <string name="notification_transfer_preparing">Priprema priloga</string>
+    <string name="notification_transfer_sending">Slanje priloga</string>
+    <string name="notification_transfer_downloading">Preuzimanje priloga</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">Slanje razgovora na novi telefon</string>
+    <string name="notification_transfer_device_receiving">Primanje razgovora sa starog telefona</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">Koristiti %1$s za obaveštenja?</string>
+    <string name="push_app_consent_message">Nyx može da probudi ovaj telefon preko %1$s umesto preko Googlea. %1$s će videti kada stigne obaveštenje, ali nikad šta u njemu piše.</string>
+    <string name="push_app_consent_message_no_google">Nyx može da probudi ovaj telefon preko %1$s. %1$s će videti kada stigne obaveštenje, ali nikad šta u njemu piše.</string>
+    <string name="push_app_consent_accept">Koristi %1$s</string>
+    <string name="push_app_consent_decline">Ne sada</string>
+    <string name="push_no_distributor_hint">Obaveštenja idu preko Googlea. Za obaveštenja bez Googlea instaliraj UnifiedPush aplikaciju kao što je ntfy.</string>
+    <string name="push_no_distributor_hint_own_connection">Bez UnifiedPush aplikacije Nyx isporučuje poruke samo dok može da održi sopstvenu vezu. Za obaveštenja bez Googlea instaliraj UnifiedPush aplikaciju kao što je ntfy.</string>
+    <string name="tray_open">Otvori Nyx</string>
+    <string name="tray_lock_now">Zaključaj odmah</string>
+    <string name="tray_quit">Izađi</string>
+
+</resources>

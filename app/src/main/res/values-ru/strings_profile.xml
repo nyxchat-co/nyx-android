@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$s сменил(а) имя на %2$s</string>
+    <string name="group_renamed_you">Вы переименовали группу в %1$s</string>
+    <string name="group_renamed_other">%1$s переименовал(а) группу в %2$s</string>
+    <string name="group_edit_name">Название группы</string>
+    <string name="settings_profile_change_picture">Сменить фото</string>
+    <string name="settings_profile_remove_picture">Удалить фото</string>
+    <string name="settings_profile_picture_notice_title">Ваше фото</string>
+    <string name="settings_profile_picture_notice_body">Ваше фото отправляется всем вашим контактам. Два контакта, сравнив данные, поймут, что знают одного и того же человека. Скрыть его от отдельного контакта можно в информации об этом контакте. В Whistles и участникам групп, которых нет в ваших контактах, оно никогда не отправляется.</string>
+    <string name="settings_profile_picture_failed">Не удалось использовать это фото</string>
+    <string name="contact_info_show_my_picture">Показывать моё фото этому контакту</string>
+    <string name="group_edit_picture">Фото группы</string>
+    <string name="group_remove_picture">Удалить фото группы</string>
+    <string name="group_picture_changed_you">Вы изменили фото группы</string>
+    <string name="group_picture_changed_other">%1$s изменил(а) фото группы</string>
+    <string name="contact_device_restored_line">Ваш контакт восстановил своё устройство. Проверьте его заново.</string>
+</resources>

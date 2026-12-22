@@ -1,0 +1,259 @@
+package com.nyx.nyxchat.data.ratchet
+
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.devices.PeerDevices
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.InboundChannel
+import com.nyx.nyxchat.domain.ratchet.RatchetSessions
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.DeviceListsRepository
+import com.nyx.nyxchat.domain.repository.MessageControlRepository
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONException
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * [RatchetSessions] over [RatchetService], the message outbox and the peer directory.
+ *
+ * A resend of history is sent to a peer at most once in [AppConstants.Ratchet.RESEND_MIN_INTERVAL_MS]:
+ * an `init` is taken whenever it is newer than the last, and each one that asks for a resend
+ * would otherwise cost the device the whole of it again. The debt stays in the database
+ * ([RatchetService.owedWork]) and is served when the time is up, so nothing is dropped, only
+ * spread out.
+ */
+@Singleton
+class RatchetSessionsImpl internal constructor(
+    private val service: dagger.Lazy<RatchetService>,
+    private val messages: dagger.Lazy<MessageRepository>,
+    private val directory: RatchetPeerDirectory,
+    private val initSender: dagger.Lazy<RatchetInitSender>,
+    private val control: dagger.Lazy<ControlOutboxRepository>,
+    private val chatLines: dagger.Lazy<MessageControlRepository>,
+    private val peerDevices: PeerDevices,
+    private val lists: dagger.Lazy<DeviceListsRepository>,
+    private val mainReplaced: MainReplacedGuard,
+    private val devices: LinkedDevices,
+    private val now: () -> Long,
+) : RatchetSessions {
+
+    @Inject
+    constructor(
+        service: dagger.Lazy<RatchetService>,
+        messages: dagger.Lazy<MessageRepository>,
+        directory: RatchetPeerDirectory,
+        initSender: dagger.Lazy<RatchetInitSender>,
+        control: dagger.Lazy<ControlOutboxRepository>,
+        chatLines: dagger.Lazy<MessageControlRepository>,
+        peerDevices: PeerDevices,
+        lists: dagger.Lazy<DeviceListsRepository>,
+        mainReplaced: MainReplacedGuard,
+        devices: LinkedDevices,
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, { System.currentTimeMillis() })
+
+    /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
+    private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
+
+    /** Held while a pair is served, so a pass of the main socket and one of a whistle link do not send the same debt twice. */
+    private val serving = Mutex()
+
+    override suspend fun handleInit(message: String) {
+        try {
+            val json = JSONObject(message)
+            if (json.optString("type") != RatchetWire.TYPE_INIT) return
+            // The init is a bare type: one inside a ratchet frame is not the frame the protocol defines
+            if (InboundChannel.isRatchet(json)) return
+            val from = json.optString("from").takeIf { it.isNotEmpty() } ?: return
+            val ourDid = json.optJSONArray("to")?.optString(0)?.takeIf { it.isNotEmpty() } ?: return
+            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body")) { devices ->
+                when {
+                    // Our main device with another key on the link pair: the old phone holds the link keys too, so the pair is shut until the user confirms
+                    directory.isMainLinkPeer(ourDid, from) -> mainReplaced.markReplaced()
+                    // A root with another identity key starts a new list generation, in a group as in a chat; a linked device's key comes from its list
+                    peerDevices.rootOf(from) == from && !directory.isOwnRoot(from) -> lists.get().startGeneration(ourDid, from, devices)
+                }
+                val chat = messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }
+                if (chat != null) chatLines.get().applyDeviceRestored(chat.id)
+            }
+            Logger.d(TAG, "Init settled: ${outcome.name}")
+        } catch (e: JSONException) {
+            Logger.d(TAG, "Unreadable init ignored")
+        }
+    }
+
+    override suspend fun flushUntilCancelled(onSessionReady: suspend () -> Unit) = coroutineScope {
+        val ratchet = service.get()
+        val later = Deferrals(this, ratchet, onSessionReady)
+        ratchet.sessionReady
+            // The sweep runs once the subscription is registered, so a session made while it works is
+            // nudged to the collector rather than lost, and one made before it is in the database
+            .onSubscription { sweep(ratchet, onSessionReady, later) }
+            .collect { ready ->
+                try {
+                    later.after(ready.ourDid, ready.peerDid, serve(ratchet, ready.ourDid, ready.peerDid))
+                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    onSessionReady()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The type only; what stays owed is in the database and the next connect's sweep sends it
+                    Logger.e(TAG, "Flush after a session failed: ${e.javaClass.simpleName}")
+                }
+            }
+    }
+
+    /**
+     * The resends [serve] put off, each served once its time is up, in the scope of the connection:
+     * one per pair at a time, so a flood of `init`s schedules one wait, not one each. What a
+     * connection that ends first leaves owed is served by the next connect's sweep.
+     */
+    private inner class Deferrals(
+        private val scope: CoroutineScope,
+        private val ratchet: RatchetService,
+        private val onSessionReady: suspend () -> Unit,
+    ) {
+        private val waiting = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+        /** Waits [waitMs] to serve ([ourDid], [peerDid]) again, when [waitMs] is not zero. */
+        fun after(ourDid: String, peerDid: String, waitMs: Long) {
+            if (waitMs <= 0 || !waiting.add(ourDid to peerDid)) return
+            scope.launch {
+                try {
+                    delay(waitMs)
+                    waiting.remove(ourDid to peerDid)
+                    serve(ratchet, ourDid, peerDid, due = true)
+                    onSessionReady()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(TAG, "Deferred resend failed: ${e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /**
+     * Serves every pair that a session already exists for and something waits on: what the
+     * sessions owe ([RatchetService.owedWork]) and what the outbox holds for a session that has
+     * arrived since ([MessageRepository.pairsAwaitingSession]). A nudge that nobody collected, a
+     * flush that threw and a process that died between the commit of a session and its flush all
+     * end up here.
+     */
+    private suspend fun sweep(ratchet: RatchetService, onSessionReady: suspend () -> Unit, later: Deferrals) {
+        try {
+            val pairs = LinkedHashSet<Pair<String, String>>()
+            for (work in ratchet.owedWork()) pairs += work.ourDid to work.peerDid
+            for (pair in messages.get().pairsAwaitingSession()) {
+                if (ratchet.hasSession(pair.first, pair.second)) pairs += pair
+            }
+            // A session made while nothing collected [RatchetService.sessionReady] still parks its spare
+            for (peer in directory.allPeers()) {
+                if (ratchet.hasSession(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
+            }
+            for ((ourDid, peerDid) in pairs) {
+                try {
+                    later.after(ourDid, peerDid, serve(ratchet, ourDid, peerDid))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(TAG, "Sweep of a session failed: ${e.javaClass.simpleName}")
+                }
+            }
+            if (pairs.isNotEmpty()) onSessionReady()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "Session sweep failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    override suspend fun serveAccount(ourDid: String) {
+        try {
+            val ratchet = service.get()
+            val pairs = LinkedHashSet<Pair<String, String>>()
+            for (work in ratchet.owedWork()) if (work.ourDid == ourDid) pairs += work.ourDid to work.peerDid
+            for (pair in messages.get().pairsAwaitingSession()) {
+                if (pair.first == ourDid && ratchet.hasSession(pair.first, pair.second)) pairs += pair
+            }
+            for ((_, peerDid) in pairs) {
+                try {
+                    // A resend put off for the minimum interval stays owed: the next pass serves it
+                    serve(ratchet, ourDid, peerDid)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(TAG, "Serving an account failed: ${e.javaClass.simpleName}")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "Serving an account failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * What the session of ([ourDid], [peerDid]) owes, then what waited for it: the first frame of
+     * an accepted `init`, the outbox of the pair, and the resend of what the peer may have lost.
+     * Each debt is cleared once it is done, so a failure leaves the rest owed. A resend that the
+     * last one is too close to is not done and stays owed: the time left is returned, `0` when
+     * nothing waits. [due] serves it whatever the last one was, for the wait that has run out. A
+     * resend of a whistle account stays owed too while its link is down, at the start and at the end,
+     * since a send on a link that is down takes nothing and says nothing.
+     *
+     * One pair is served at a time, whichever pass asks: the flush of the main socket and the link of
+     * a whistle account both do.
+     */
+    private suspend fun serve(ratchet: RatchetService, ourDid: String, peerDid: String, due: Boolean = false): Long = serving.withLock {
+        val owed = ratchet.owedOf(ourDid, peerDid)
+        if (owed?.hello == true && initSender.get().sendHello(ourDid, peerDid)) ratchet.helloDone(ourDid, peerDid)
+        messages.get().flushAwaitingSession(ourDid, peerDid)
+        if (owed?.resend != true) return@withLock 0L
+        val pair = ourDid to peerDid
+        val t = now()
+        val last = resentAt[pair]
+        val remaining = if (due || last == null) 0L else last + AppConstants.Ratchet.RESEND_MIN_INTERVAL_MS - t
+        if (remaining > 0) return@withLock remaining
+        if (!initSender.get().canSendFrom(ourDid)) return@withLock 0L
+        messages.get().resendUndelivered(ourDid, peerDid, owed.haveUntil)
+        // Each older message went out under its own lifetime: the chat's setting is owed on its own
+        control.get().owePeerTimer(ourDid, peerDid)
+        // The same for our name, in each chat and group we share with the peer
+        control.get().owePeerProfile(ourDid, peerDid)
+        if (!initSender.get().canSendFrom(ourDid)) return@withLock 0L
+        resentAt[pair] = t
+        ratchet.resendDone(ourDid, peerDid)
+        0L
+    }
+
+    override suspend fun announceRestored() {
+        // A linked device keeps its sessions under its device DIDs and holds no root ratchet account: an init minted for the root would replace the peer's sessions with ones it cannot open
+        if (!devices.isMain()) return
+        val ratchet = service.get()
+        val t = now()
+        for (peer in directory.allPeers()) {
+            val interval = if (t - peer.since < AppConstants.Ratchet.RESTORE_YOUNG_PAIR_MS) AppConstants.Ratchet.INIT_FAILED_MIN_INTERVAL_MS else AppConstants.Ratchet.RESTORE_OLD_PAIR_INTERVAL_MS
+            // The root and each device its list names: a device accepts the `init` as the root's new generation
+            for (target in listOf(peer.peerDid) + peerDevices.linkedOf(peer.peerDid)) {
+                if (ratchet.needsSession(peer.ourDid, target, interval)) ratchet.requestReset(peer.ourDid, target, InitReason.RESTORED)
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "RatchetSessions"
+    }
+}

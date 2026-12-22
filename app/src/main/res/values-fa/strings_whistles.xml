@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the Whistles feature: the organisation directory, the organisation detail screen,
+  the start-a-whistle form, and the whistle status banners inside a conversation.
+
+  Kept in its own file rather than strings.xml so the feature can be translated and reviewed as
+  one unit. Android merges every file under values/ into a single resource table, so keys must
+  still be unique across the whole app.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">سازمان‌ها</string>
+    <string name="whistles_directory_subtitle">انتخاب کنید Whistle شما به چه کسی برسد.</string>
+    <string name="whistles_directory_search_hint">جستجوی سازمان‌ها</string>
+    <string name="whistles_directory_empty">در حال حاضر هیچ سازمانی گزارش نمی‌پذیرد</string>
+    <string name="whistles_directory_empty_subtitle">لطفاً بعداً دوباره سر بزنید.</string>
+    <string name="whistles_directory_empty_about">گزارش پیامی ناشناس به یک رسانه، سازمان مردم‌نهاد یا سازمانی دیگر است. این پیام از طریق Tor و از حسابی یک‌بارمصرف فرستاده می‌شود که به حساب Nyx شما پیوندی ندارد و فقط همان سازمان می‌تواند آن را بخواند.</string>
+    <!-- Shown when the search box or the filters exclude every organisation. %1$s is the query. -->
+    <string name="whistles_directory_no_matches">هیچ سازمانی با «%1$s» مطابقت ندارد.</string>
+    <string name="whistles_directory_no_matches_filters">هیچ سازمانی با فیلترهای انتخابی شما مطابقت ندارد.</string>
+    <!-- Shown when a refresh failed but a previously verified list is still on the device. -->
+    <string name="whistles_directory_offline_hint">آخرین فهرست ذخیره‌شده نمایش داده می‌شود. به فهرست سازمان‌ها دسترسی نداشتیم.</string>
+    <string name="whistles_directory_browse">مرور سازمان‌ها</string>
+
+    <!-- Filters -->
+    <!-- Spoken state of a filter chip, so a screen reader says whether it is on. -->
+    <string name="whistles_filter_state_selected">انتخاب‌شده</string>
+    <string name="whistles_filter_state_not_selected">انتخاب‌نشده</string>
+    <string name="whistles_filter_all_kinds">همه</string>
+    <string name="whistles_filters_title">فیلترها</string>
+    <string name="whistles_filters_button">فیلترها</string>
+    <string name="whistles_filters_button_count">فیلترها (%1$d)</string>
+    <string name="whistles_filters_topics">موضوع‌ها</string>
+    <string name="whistles_filters_language">زبان</string>
+    <string name="whistles_filters_country">کشور</string>
+    <string name="whistles_filters_clear">پاک کردن فیلترها</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">دربارهٔ سازمان</string>
+    <string name="whistles_org_verified">تأییدشده</string>
+    <string name="whistles_org_unverified">تأییدنشده</string>
+    <!-- %1$s is the verification day, already formatted in the reader's locale, e.g. "Sep 26, 2026". -->
+    <string name="whistles_org_verification_date">تأیید در %1$s</string>
+    <string name="whistles_org_languages">زبان‌های خوانده‌شده</string>
+    <string name="whistles_org_kind">نوع</string>
+    <string name="whistles_org_topics">موضوع‌ها</string>
+    <string name="whistles_org_countries">کشورها</string>
+    <string name="whistles_org_international">بین‌المللی</string>
+    <string name="whistles_org_response_time">زمان معمول پاسخ</string>
+    <string name="whistles_org_policy_link">خواندن سیاست آن‌ها</string>
+    <string name="whistles_org_website">بازدید از وب‌سایت آن‌ها</string>
+    <string name="whistles_org_retention">نگهداری داده‌ها</string>
+    <!-- %1$d is a number of days. -->
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">نگهداری به مدت %1$d روز</item>
+        <item quantity="other">نگهداری به مدت %1$d روز</item>
+    </plurals>
+    <string name="whistles_org_inactive">Whistle نمی‌پذیرد</string>
+    <string name="whistles_org_inactive_explanation">این سازمان فعلاً Whistle جدید نمی‌پذیرد.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">شروع یک Whistle</string>
+    <string name="whistles_start_title">شروع یک Whistle</string>
+    <!-- %1$s is the organisation name. -->
+    <string name="whistles_start_subtitle">اولین پیام شما به %1$s می‌رسد.</string>
+    <string name="whistles_start_first_message_label">پیام شما</string>
+    <string name="whistles_start_first_message_hint">آنچه می‌خواهید بدانند بنویسید.</string>
+    <!-- %1$d characters used, %2$d allowed. -->
+    <string name="whistles_start_send">ارسال</string>
+    <string name="whistles_start_sending">در حال ارسال…</string>
+    <string name="whistles_start_error_empty">پیش از ارسال، پیامی بنویسید.</string>
+    <!-- %1$d is the character limit, a fixed 16 000, so the sentence needs no plural form. -->
+    <string name="whistles_start_error_too_long" tools:ignore="PluralsCandidate">پیام شما از %1$d نویسه بلندتر است.</string>
+    <!-- Whistle conversation composer, the same limit as the first message. %1$d characters used, %2$d allowed. -->
+    <!-- %1$d is the character limit, a fixed 16 000, so the sentence needs no plural form. -->
+    <string name="whistles_thread_error_too_long" tools:ignore="PluralsCandidate">پیام شما از %1$d نویسه بلندتر است.</string>
+
+    <!-- The honest account of what this feature does and does not hide. -->
+    <string name="whistles_anonymity_notice_title">پیش از نوشتن</string>
+    <string name="whistles_anonymity_notice">برای این Whistle یک هویت ناشناس تازه ساخته می‌شود و نام شما هرگز ارسال نمی‌شود. سازمان فقط آنچه را می‌نویسید می‌بیند.\n\nپیام‌ها از دستگاه شما تا صندوق Nyx سازمان رمزگذاری می‌شوند.\n\nزیرساخت Nyx که پیام را منتقل می‌کند می‌تواند ببیند که دستگاه شما با این سازمان یک Whistle باز کرده، اما محتوای آن را نمی‌بیند.\n\nپیوندهای وب‌سایت خود سازمان از Nyx خارج می‌شوند. باز کردن آن‌ها نشانی IP شما را به آن وب‌سایت نشان می‌دهد و Nyx نمی‌تواند آن را پنهان کند.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">برای باز کردن این پیوند از Nyx خارج می‌شوید؟</string>
+    <string name="whistles_external_link_body">این پیوند در مرورگر شما و خارج از Tor باز می‌شود، پس وب‌سایت نشانی IP شما را می‌بیند و بازدید ناشناس نیست.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">باز کردن پیوند</string>
+    <string name="whistles_external_link_cancel">ماندن در اینجا</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">در انتظار سازمان</string>
+    <string name="whistles_status_closed">بسته‌شده</string>
+    <string name="whistles_pending_banner">در انتظار پذیرش سازمان. پس از پذیرش می‌توانید دوباره بنویسید.</string>
+    <string name="whistles_closed_banner">این Whistle بسته شده است. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید چیزی بیشتر ارسال کنید.</string>
+    <string name="whistles_waiting_for_tor_banner">در حال اتصال از طریق Tor. پیام شما ذخیره شده و به محض آماده شدن اتصال ارسال می‌شود.</string>
+    <!-- Shown while a message waits for Tor, and while the organisation answered busy. %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">سازمان فعلاً مشغول است. گزارش شما ذخیره شده و ساعت %1$s دوباره امتحان می‌شود.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">بستن Whistle</string>
+    <string name="whistles_close_confirm_title">این Whistle بسته شود؟</string>
+    <string name="whistles_close_confirm_body">به سازمان اطلاع داده می‌شود که رفته‌اید. گفتگو روی دستگاه شما می‌ماند، اما هیچ‌کدام از دو طرف نمی‌توانند چیزی بیشتر ارسال کنند.</string>
+    <string name="whistles_close_confirm_confirm">بستن</string>
+    <string name="whistles_close_confirm_cancel">لغو</string>
+    <string name="whistles_closed_toast">Whistle بسته شد</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">به فهرست سازمان‌ها دسترسی نداشتیم.</string>
+    <string name="whistles_error_signature_invalid">فهرست تأیید نشد، پس استفاده نشد.</string>
+    <string name="whistles_error_directory_expired">فهرست سازمان‌ها قدیمی است. Whistleهای جدید تا به‌روز شدن آن متوقف هستند. تاریخ و ساعت دستگاه خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="whistles_error_entry_changed">مشخصات این سازمان تغییر کرده است. آن‌ها را بررسی کنید و دوباره ارسال کنید.</string>
+    <string name="whistles_error_org_inactive">این سازمان Whistle جدید نمی‌پذیرد.</string>
+    <string name="whistles_error_org_not_listed">این سازمان دیگر در فهرست نیست.</string>
+    <string name="whistles_error_generic">مشکلی پیش آمد. لطفاً دوباره تلاش کنید.</string>
+    <string name="whistles_error_open_failed">شروع این Whistle ممکن نشد.</string>
+    <string name="whistles_error_network">اتصالی وجود ندارد. شبکهٔ خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="whistles_error_close_failed">بستن این Whistle ممکن نشد.</string>
+
+    <!-- Content descriptions -->
+    <!-- %1$s is the organisation name. -->
+    <string name="content_desc_org_logo">لوگوی %1$s</string>
+    <string name="content_desc_verified_badge">سازمان تأییدشده</string>
+    <string name="content_desc_whistle_open_org">باز کردن جزئیات سازمان</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">رسانه</string>
+    <string name="whistles_kind_ngo">سازمان مردم‌نهاد</string>
+    <string name="whistles_kind_public_body">نهاد عمومی</string>
+    <string name="whistles_kind_company">شرکت</string>
+    <string name="whistles_kind_union">اتحادیهٔ کارگری</string>
+    <string name="whistles_kind_legal">کمک حقوقی</string>
+    <string name="whistles_topic_corruption">فساد</string>
+    <string name="whistles_topic_public_procurement">خریدهای دولتی</string>
+    <string name="whistles_topic_finance">امور مالی</string>
+    <string name="whistles_topic_environment">محیط زیست</string>
+    <string name="whistles_topic_health">سلامت</string>
+    <string name="whistles_topic_food_product_safety">ایمنی مواد غذایی و محصولات</string>
+    <string name="whistles_topic_consumer">حمایت از مصرف‌کننده</string>
+    <string name="whistles_topic_privacy_tech">حریم خصوصی و فناوری</string>
+    <string name="whistles_topic_labour">کار</string>
+    <string name="whistles_topic_human_rights">حقوق بشر</string>
+    <string name="whistles_topic_justice_police">دادگستری و پلیس</string>
+    <string name="whistles_topic_security_defence">امنیت و دفاع</string>
+    <string name="whistles_topic_politics">سیاست</string>
+    <string name="whistles_topic_education">آموزش</string>
+    <string name="whistles_topic_transport">حمل‌ونقل</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">به‌جای آن بنویسید</string>
+    <string name="whistles_voice_warning_title">صدای شما می‌تواند هویتتان را فاش کند</string>
+    <string name="whistles_voice_warning_body">حتی بدون نام شما، کسانی که شما را می‌شناسند صدایتان را تشخیص می‌دهند. در Whistle نوشتن امن‌تر است.</string>
+    <string name="whistles_voice_record_anyway">به‌هرحال ضبط شود</string>
+
+</resources>

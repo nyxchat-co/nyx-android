@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Subscription section of Settings says of the plan, how it bills and until when. -->
+<resources>
+
+    <string name="subscription_billing">Billing</string>
+    <string name="subscription_billing_monthly">Monthly</string>
+    <string name="subscription_billing_yearly">Yearly</string>
+    <string name="subscription_renews_on">Renews on</string>
+    <string name="subscription_ends_on">Ends on</string>
+    <string name="subscription_valid_until">Valid until</string>
+    <string name="subscription_ended_on">Ended on</string>
+    <string name="subscription_paid_with">Paid with</string>
+    <string name="subscription_paid_by">Paid by</string>
+    <string name="subscription_family_organiser">Family organiser</string>
+    <string name="subscription_managed_on">Managed on</string>
+    <string name="subscription_main_device">Main device</string>
+    <string name="subscription_family_codes_count">%1$d of %2$d</string>
+    <string name="redeem_sold_at">Codes are sold at nyxchat.co</string>
+
+    <plurals name="subscription_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <string name="subscription_payment">Payment</string>
+    <string name="subscription_payment_problem">Problem, check App Store</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_action_pin">Fijar</string>
+    <string name="pin_action_unpin">Desfijar</string>
+    <string name="pin_sheet_title">Fijar mensaje</string>
+    <string name="pin_duration_day">24 horas</string>
+    <string name="pin_duration_week">7 días</string>
+    <string name="pin_duration_month">30 días</string>
+    <string name="pin_duration_forever">Para siempre</string>
+    <string name="pin_banner_description">Mensaje fijado</string>
+    <string name="pin_bubble_description">Fijado</string>
+    <string name="pin_line_you">Fijaste un mensaje</string>
+    <string name="pin_line_other">%1$s fijó un mensaje</string>
+    <string name="pin_line_unknown">Se fijó un mensaje</string>
+    <string name="unpin_line_you">Desfijaste un mensaje</string>
+    <string name="unpin_line_other">%1$s desfijó un mensaje</string>
+    <string name="unpin_line_unknown">Se desfijó un mensaje</string>
+    <string name="pin_refused">Este mensaje no se puede fijar</string>
+    <string name="pin_banner_go">Ir al mensaje</string>
+    <string name="pin_banner_position">Fijado %1$d de %2$d</string>
+</resources>

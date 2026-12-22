@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Não foi possível criar um código de uso único. Atualize para tentar de novo.</string>
+    <string name="word_code_limit">Códigos de uso único demais hoje. Tente de novo mais tarde.</string>
+    <string name="word_code_words_a11y">Código de uso único: %1$s</string>
+    <string name="word_code_enter">Digitar um código</string>
+    <string name="word_code_field_code">As oito palavras</string>
+    <string name="word_code_field_note">Nota (opcional)</string>
+    <string name="word_code_note_hint">Algo que só a pessoa reconheceria.</string>
+    <string name="word_code_send">Enviar</string>
+    <string name="word_code_error_word">A palavra %1$d não é reconhecida.</string>
+    <string name="word_code_error_checksum">Estas palavras não combinam. Confira cada uma.</string>
+    <string name="word_code_error_length">Um código tem oito palavras.</string>
+    <string name="word_code_error_invalid">Este código não é válido ou já foi usado.</string>
+    <string name="word_code_error_rate">Muitas tentativas. Tente de novo mais tarde.</string>
+    <string name="word_code_sent">Pedido enviado. A conversa abre se a pessoa aceitar.</string>
+    <string name="invite_code_pending_name">Pedido por código de uso único</string>
+    <string name="accept_invitation_code_title">Pedido de conexão</string>
+    <string name="accept_invitation_code_description">Só aceite se reconhecer a pessoa. Ela verá o nome e a foto do seu perfil.</string>
+    <string name="accept_invitation_code_from">Do seu código de uso único</string>
+</resources>

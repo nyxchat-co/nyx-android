@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Ricordamelo</string>
+    <string name="reminder_action_edit">Modifica promemoria</string>
+    <string name="reminder_action_remove">Rimuovi promemoria</string>
+    <string name="reminder_sheet_title">Ricordamelo</string>
+    <string name="reminder_date">Data</string>
+    <string name="reminder_time">Ora</string>
+    <string name="reminder_repeat">Ripeti</string>
+    <string name="reminder_repeat_never">Mai</string>
+    <string name="reminder_repeat_daily">Ogni giorno</string>
+    <string name="reminder_repeat_weekly">Ogni settimana</string>
+    <string name="reminder_repeat_monthly">Ogni mese</string>
+    <string name="reminder_set">Imposta promemoria</string>
+    <string name="reminder_refused">Impossibile impostare il promemoria</string>
+    <string name="reminder_today">Oggi %1$s</string>
+    <string name="reminder_tomorrow">Domani %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Consentire promemoria precisi?</string>
+    <string name="reminder_exact_text">Senza questo permesso, Android può consegnare un promemoria in ritardo, a volte di ore.</string>
+    <string name="reminder_exact_allow">Consenti</string>
+    <string name="reminder_exact_later">Non ora</string>
+    <string name="reminder_notification_title">Promemoria</string>
+    <string name="notification_channel_reminders">Promemoria delle note</string>
+
+</resources>

@@ -1,0 +1,165 @@
+[versions]
+androidGradlePlugin = "8.13.2"
+androidxCore = "1.17.0"
+androidxLifecycle = "2.10.0"
+androidxActivity = "1.12.2"
+androidxGraphicsShapes = "1.0.1"
+androidxComposeBom = "2025.12.01"
+androidxHilt = "1.3.0"
+work = "2.11.2"
+media3 = "1.11.1"
+exifinterface = "1.4.2"
+androidxNavigation = "2.9.6"
+androidxRoom = "2.8.4"
+androidxTest = "1.7.0"
+androidxTestExt = "1.3.0"
+androidxTestRunner = "1.7.0"
+coroutines = "1.10.2"
+hilt = "2.57.2"
+junit = "4.13.2"
+kotlin = "2.2.10"
+ksp = "2.2.10-2.0.2"
+biometric = "1.1.0"
+appcompat = "1.7.1"
+sqlcipher = "4.21.0"
+sqliteKtx = "2.6.2"
+coil = "3.3.0"
+securityCrypto = "1.1.0"
+splashscreen = "1.2.0"
+okhttp = "5.3.2"
+mockito = "5.21.0"
+mockitoKotlin = "6.1.0"
+robolectric = "4.16"
+navia = "6.8.0"
+# libwebrtc M150 (docs/protocols/calls.md, "On the device"), the prefixed variant: its Java package is livekit.org.webrtc, so a later LiveKit SDK shares one native library.
+# Bump within 14 days of a Chrome stable security update that touches WebRTC, libvpx, libaom, dav1d, openh264 or Opus.
+# A bump must keep a libwebrtc whose binary contains "dropping frame with SIF trailer but unexpected payload" (the frame cryptor's IsKnownSifPayload guard), or a frame with the SIF trailer plays unencrypted.
+webrtc = "150.7871.10"
+# LiveKit 2.32.0 depends on exactly the webrtc build above, so one libwebrtc ships (see :app:dependencies).
+livekit = "2.32.0"
+# The protobuf runtime LiveKit 2.32.0 ships with; compiled against only, to read a track's encryption type.
+protobufJavalite = "3.25.9"
+coreTelecom = "1.0.1"
+dependencyCheck = "12.2.2"
+camera = "1.5.2"
+zxing = "3.5.4"
+zxingCpp = "3.0.2"
+gson = "2.13.2"
+tink = "1.23.0"
+unifiedpushConnector = "3.3.6"
+playServicesBase = "18.5.0"
+playAppUpdate = "2.1.0"
+playBilling = "8.3.0"
+spotless = "7.0.4"
+ktlint = "1.5.0"
+sqliteJdbcCipher = "3.53.4.0"
+androidxSqliteJvm = "2.6.2"
+composeMultiplatform = "1.10.3"
+jetbrainsNavigation = "2.9.2"
+haze = "1.7.2"
+androidJson = "0.0.20131108.vaadin1"
+
+[libraries]
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3"}
+androidx-graphics-shapes = { module = "androidx.graphics:graphics-shapes", version.ref = "androidxGraphicsShapes" }
+androidx-graphics-shapes-desktop = { module = "androidx.graphics:graphics-shapes-desktop", version.ref = "androidxGraphicsShapes" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui"}
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview"}
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4"}
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling"}
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest"}
+androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidxHilt" }
+androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidxHilt" }
+androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidxHilt" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-datasource = { module = "androidx.media3:media3-datasource", version.ref = "media3" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
+androidx-media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
+androidx-media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
+androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "camera" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "androidxLifecycle" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidxLifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigation" }
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "androidxRoom" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "androidxRoom" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "androidxRoom" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTest" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExt" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+androidx-biometric-ktx = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+androidx-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
+material = { module = "com.google.android.material:material", version = "1.12.0" }
+androidx-sqlite-ktx = { module = "androidx.sqlite:sqlite-ktx", version.ref = "sqliteKtx" }
+androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+sqlcipher = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-logging = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "okhttp" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+navia = { module = "com.nyx:navia", version.ref = "navia" }
+androidx-core-telecom = { module = "androidx.core:core-telecom", version.ref = "coreTelecom" }
+livekit-android = { module = "io.livekit:livekit-android", version.ref = "livekit" }
+protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufJavalite" }
+webrtc-android = { module = "io.github.webrtc-sdk:android-prefixed", version.ref = "webrtc" }
+navia-pt = { module = "com.nyx:navia-pt", version.ref = "navia" }
+navia-desktop = { module = "com.nyx:navia-desktop", version.ref = "navia" }
+navia-call = { module = "com.nyx:navia-call", version.ref = "navia" }
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+zxing-cpp-android = { module = "io.github.zxing-cpp:android", version.ref = "zxingCpp" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpushConnector" }
+play-services-base = { module = "com.google.android.gms:play-services-base", version.ref = "playServicesBase" }
+play-billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "playBilling" }
+play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "playAppUpdate" }
+okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3-junit4", version.ref = "okhttp" }
+sqlite-jdbc-cipher = { module = "io.github.willena:sqlite-jdbc", version.ref = "sqliteJdbcCipher" }
+cmp-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+cmp-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+cmp-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.9.0" }
+cmp-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
+cmp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+jb-lifecycle-viewmodel-savedstate = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "androidxLifecycle" }
+jb-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "jetbrainsNavigation" }
+jb-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+jb-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
+android-json = { module = "com.vaadin.external.google:android-json", version.ref = "androidJson" }
+dagger = { module = "com.google.dagger:dagger", version.ref = "hilt" }
+dagger-compiler = { module = "com.google.dagger:dagger-compiler", version.ref = "hilt" }
+jna = { module = "net.java.dev.jna:jna", version = "5.19.1" }
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version = "1.81" }
+androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "androidxSqliteJvm" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
+android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp"}
+hilt-gradle = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+dependency-check = { id = "org.owasp.dependencycheck", version.ref = "dependencyCheck" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

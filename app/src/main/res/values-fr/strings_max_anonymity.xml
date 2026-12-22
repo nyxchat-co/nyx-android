@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">%1$d conversations sur %2$d déplacées</string>
+    <string name="max_anonymity_progress_waiting">En attente que l\'autre personne ouvre Nyx.</string>
+    <string name="max_anonymity_progress_next">Les autres sont déplacées une par une dans les prochains jours.</string>
+    <string name="max_anonymity_progress_back">%1$d conversations sur %2$d ramenées</string>
+    <string name="max_anonymity_progress_back_next">Les autres reviennent une par une tant que Nyx est ouvert.</string>
+    <string name="max_anonymity_list_banner">Déplacement des discussions vers des boîtes privées : %1$d sur %2$d. Une à une sur les prochains jours, volontairement.</string>
+    <string name="max_anonymity_list_banner_waiting">Déplacement des discussions vers des boîtes privées : %1$d sur %2$d. En attente que l\'autre personne ouvre Nyx.</string>
+    <string name="max_anonymity_list_banner_back">Retour des discussions vers votre compte : %1$d sur %2$d. Les notifications et les appels reviennent discussion par discussion.</string>
+    <string name="max_anonymity_list_banner_back_waiting">Retour des discussions vers votre compte : %1$d sur %2$d. En attente que l\'autre personne ouvre Nyx.</string>
+    <string name="max_anonymity_chat_label">Boîte aux lettres privée</string>
+    <string name="call_ip_title">Afficher votre adresse IP ?</string>
+    <string name="call_ip_message">Les appels ne peuvent pas passer par Tor. Pour cet appel seulement, votre téléphone se connecte directement au serveur d\'appels de Nyx, qui voit votre adresse IP et peut la relier à ce contact. Les appels passés depuis le même réseau peuvent aussi être reliés entre eux. L\'autre personne ne la voit jamais. Vos messages restent sur Tor et votre niveau de confidentialité ne change pas.</string>
+    <string name="call_ip_anyway">Appeler quand même</string>
+    <string name="call_ip_answer">Répondre quand même</string>
+    <string name="call_ip_cancel">Annuler</string>
+    <string name="max_anonymity_title">Anonymat maximal</string>
+    <string name="max_anonymity_cost_slow">Les messages peuvent être plus lents. Les notifications sont vérifiées environ toutes les 30 minutes sur Android et moins souvent sur iPhone.</string>
+    <string name="max_anonymity_cost_calls">Les appels montrent votre adresse IP au serveur d\'appels de Nyx, après un avertissement, et peuvent relier un contact à vous.</string>
+    <string name="max_anonymity_cost_battery">Consomme plus de batterie et de données.</string>
+    <string name="max_anonymity_cost_existing">Vos conversations existantes sont déplacées au fil des prochains jours. Les serveurs les ont peut-être déjà vues ensemble ; ajoutez de nouveau un contact avec un nouveau code pour une protection maximale.</string>
+    <string name="max_anonymity_cost_timing">Un serveur qui chronométrerait secrètement vos connexions pendant longtemps pourrait quand même deviner.</string>
+    <string name="max_anonymity_turn_on">Activer</string>
+    <string name="max_anonymity_cancel">Annuler</string>
+    <string name="max_anonymity_off_note">Les nouveaux contacts utiliseront le mode normal. Vos conversations reviennent sur votre compte principal une par une tant que Nyx est ouvert, et retrouvent les notifications et les appels en arrière-plan. Les serveurs de Nyx pourront de nouveau voir que ces contacts appartiennent à un même compte. Les Whistles restent tels quels.</string>
+    <string name="tor_for_all_turn_off">Désactiver</string>
+</resources>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">団体</string>
+    <string name="whistles_directory_subtitle">通報を受け取る団体を選んでください。</string>
+    <string name="whistles_directory_search_hint">団体を検索</string>
+    <string name="whistles_directory_empty">現在、通報を受け付けている団体はありません</string>
+    <string name="whistles_directory_empty_subtitle">しばらくしてからもう一度ご確認ください。</string>
+    <string name="whistles_directory_empty_about">通報は、報道機関やNGOなどの団体に匿名で情報を伝えるメッセージです。Nyxアカウントとは結び付かない使い捨てのアカウントからTor経由で送られ、読めるのはその団体だけです。</string>
+    <string name="whistles_directory_no_matches">「%1$s」に一致する団体はありません。</string>
+    <string name="whistles_directory_no_matches_filters">選択した絞り込みに一致する団体はありません。</string>
+    <string name="whistles_directory_offline_hint">最後に保存した一覧を表示しています。ディレクトリに接続できませんでした。</string>
+    <string name="whistles_directory_browse">団体を見る</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">選択中</string>
+    <string name="whistles_filter_state_not_selected">未選択</string>
+    <string name="whistles_filter_all_kinds">すべて</string>
+    <string name="whistles_filters_title">フィルター</string>
+    <string name="whistles_filters_button">フィルター</string>
+    <string name="whistles_filters_button_count">フィルター (%1$d)</string>
+    <string name="whistles_filters_topics">トピック</string>
+    <string name="whistles_filters_language">言語</string>
+    <string name="whistles_filters_country">国</string>
+    <string name="whistles_filters_clear">フィルターを解除</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">概要</string>
+    <string name="whistles_org_verified">確認済み</string>
+    <string name="whistles_org_unverified">未確認</string>
+    <string name="whistles_org_verification_date">%1$s に確認</string>
+    <string name="whistles_org_languages">読める言語</string>
+    <string name="whistles_org_kind">種類</string>
+    <string name="whistles_org_topics">トピック</string>
+    <string name="whistles_org_countries">国</string>
+    <string name="whistles_org_international">国際</string>
+    <string name="whistles_org_response_time">通常の返信までの時間</string>
+    <string name="whistles_org_policy_link">ポリシーを読む</string>
+    <string name="whistles_org_website">ウェブサイトを開く</string>
+    <string name="whistles_org_retention">データの保存期間</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="other">%1$d 日間保存</item>
+    </plurals>
+    <string name="whistles_org_inactive">通報を受け付けていません</string>
+    <string name="whistles_org_inactive_explanation">この団体は現在、新しい通報を受け付けていません。</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">通報を始める</string>
+    <string name="whistles_start_title">通報を始める</string>
+    <string name="whistles_start_subtitle">最初のメッセージは %1$s に届きます。</string>
+    <string name="whistles_start_first_message_label">メッセージ</string>
+    <string name="whistles_start_first_message_hint">伝えたい内容を書いてください。</string>
+    <string name="whistles_start_send">送信</string>
+    <string name="whistles_start_sending">送信中…</string>
+    <string name="whistles_start_error_empty">送信する前にメッセージを書いてください。</string>
+    <string name="whistles_start_error_too_long">メッセージが %1$d 文字を超えています。</string>
+    <string name="whistles_thread_error_too_long">メッセージが %1$d 文字を超えています。</string>
+
+    <string name="whistles_anonymity_notice_title">書く前に</string>
+    <string name="whistles_anonymity_notice">この通報のために新しい匿名の識別子が作られ、あなたの名前が送られることはありません。団体が見られるのは、あなたが書いた内容だけです。\n\nメッセージはあなたの端末から団体の Nyx 受信箱まで暗号化されます。\n\nメッセージを中継する Nyx の基盤は、あなたの端末がこの団体へ通報を開始したことは分かりますが、その内容は分かりません。\n\n団体のウェブサイトへのリンクは Nyx の外に出ます。開くと、そのサイトにあなたの IP アドレスが見えます。Nyx はこれを隠せません。</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Nyx を離れてリンクを開きますか？</string>
+    <string name="whistles_external_link_body">リンクはブラウザで Tor を経由せずに開くため、サイトにあなたの IP アドレスが見え、閲覧は匿名ではありません。\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">リンクを開く</string>
+    <string name="whistles_external_link_cancel">ここに留まる</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">団体の応答待ち</string>
+    <string name="whistles_status_closed">終了</string>
+    <string name="whistles_pending_banner">団体が受け付けるのを待っています。受け付けられたらまた書けます。</string>
+    <string name="whistles_closed_banner">この通報は終了しました。読むことはできますが、これ以上送信はできません。</string>
+    <string name="whistles_waiting_for_tor_banner">Tor経由で接続しています。メッセージは保存されており、接続できしだい送信されます。</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">団体は現在対応が混み合っています。通報は保存されており、%1$sに再試行します。</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">通報を終了する</string>
+    <string name="whistles_close_confirm_title">この通報を終了しますか？</string>
+    <string name="whistles_close_confirm_body">あなたが離れたことが団体に伝わります。会話は端末に残りますが、どちらからもこれ以上送信できなくなります。</string>
+    <string name="whistles_close_confirm_confirm">終了する</string>
+    <string name="whistles_close_confirm_cancel">キャンセル</string>
+    <string name="whistles_closed_toast">通報を終了しました</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">団体ディレクトリに接続できませんでした。</string>
+    <string name="whistles_error_signature_invalid">ディレクトリを検証できなかったため、使用しませんでした。</string>
+    <string name="whistles_error_directory_expired">団体リストが古くなっています。更新されるまで、新しい通報は一時停止されます。端末の日付と時刻を確認して、もう一度お試しください。</string>
+    <string name="whistles_error_entry_changed">この組織の情報が変更されました。内容を確認して、もう一度送信してください。</string>
+    <string name="whistles_error_org_inactive">この団体は新しい通報を受け付けていません。</string>
+    <string name="whistles_error_org_not_listed">この団体はディレクトリに掲載されなくなりました。</string>
+    <string name="whistles_error_generic">問題が発生しました。もう一度お試しください。</string>
+    <string name="whistles_error_open_failed">この通報を開始できませんでした。</string>
+    <string name="whistles_error_network">接続がありません。ネットワークを確認してもう一度お試しください。</string>
+    <string name="whistles_error_close_failed">この通報を終了できませんでした。</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">%1$s のロゴ</string>
+    <string name="content_desc_verified_badge">確認済みの団体</string>
+    <string name="content_desc_whistle_open_org">団体の詳細を開く</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">メディア</string>
+    <string name="whistles_kind_ngo">NGO</string>
+    <string name="whistles_kind_public_body">公的機関</string>
+    <string name="whistles_kind_company">企業</string>
+    <string name="whistles_kind_union">労働組合</string>
+    <string name="whistles_kind_legal">法律支援</string>
+    <string name="whistles_topic_corruption">汚職</string>
+    <string name="whistles_topic_public_procurement">公共調達</string>
+    <string name="whistles_topic_finance">金融</string>
+    <string name="whistles_topic_environment">環境</string>
+    <string name="whistles_topic_health">医療・健康</string>
+    <string name="whistles_topic_food_product_safety">食品・製品の安全</string>
+    <string name="whistles_topic_consumer">消費者保護</string>
+    <string name="whistles_topic_privacy_tech">プライバシーと技術</string>
+    <string name="whistles_topic_labour">労働</string>
+    <string name="whistles_topic_human_rights">人権</string>
+    <string name="whistles_topic_justice_police">司法・警察</string>
+    <string name="whistles_topic_security_defence">安全保障・防衛</string>
+    <string name="whistles_topic_politics">政治</string>
+    <string name="whistles_topic_education">教育</string>
+    <string name="whistles_topic_transport">交通・運輸</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">代わりに書く</string>
+    <string name="whistles_voice_warning_title">声からあなたが特定される可能性があります</string>
+    <string name="whistles_voice_warning_body">名前がなくても、あなたを知っている人は声で気づくことがあります。通報では、文字で書くほうが安全です。</string>
+    <string name="whistles_voice_record_anyway">このまま録音する</string>
+
+</resources>

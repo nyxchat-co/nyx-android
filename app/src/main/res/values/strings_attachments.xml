@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Attachment copy (docs/protocols/attachments.md, "On the device"). Kept in its own file so attachments can be translated and
+  reviewed as one unit. Android merges every file under values/ into a single resource table, so
+  keys must still be unique across the whole app.
+-->
+<resources>
+
+    <!--
+        The warnings a whistle source sees in the source app (docs/protocols/attachments.md): before the
+        first photo in a whistle thread, on the sheet before a document is sent, and with a
+        voice note.
+    -->
+    <string name="attachment_whistle_warning_photo">A photo can identify your phone and where it was taken; screenshots show your screen size.</string>
+    <string name="attachment_whistle_warning_document">What survives inside the file: author names, edit history and comments, embedded images with their EXIF, printer tracking dots, and the content itself.</string>
+    <string name="attachment_whistle_warning_voice">Your voice can identify you</string>
+
+    <!--
+        The modal those warnings are shown in before Send goes ahead in a whistle thread
+        (docs/protocols/attachments.md): Cancel sends nothing, Continue passes the photo warning, Send passes
+        a document's sheet. The sheet's toggle keeps the document's picked name; off, it is sent as
+        "document" with its type's extension. The state strings are what a screen reader
+        says for the switch.
+    -->
+    <string name="attachment_whistle_warning_cancel">Cancel</string>
+    <string name="attachment_whistle_warning_continue">Continue</string>
+    <string name="attachment_whistle_warning_send">Send</string>
+    <string name="attachment_whistle_keep_name">Keep the original name</string>
+    <string name="attachment_whistle_keep_name_supporting">When this is off, the file is sent as “document” with its type’s extension.</string>
+    <string name="attachment_whistle_keep_name_state_on">On</string>
+    <string name="attachment_whistle_keep_name_state_off">Off</string>
+
+    <!--
+        A whistle thread's organisation does not take an item (docs/protocols/attachments.md),
+        and what the source sees of an item once the organisation's gateway reported on it:
+        fetched, or its download failed there.
+    -->
+    <string name="attachment_error_not_accepted">The organisation doesn\'t accept this file</string>
+    <string name="attachment_state_unopenable_by_organisation">Couldn\'t be opened by the organisation</string>
+
+    <!--
+        The basic message a group member gets whose app cannot receive an attachment
+        (docs/protocols/attachments.md), after the caption, in the sender's language. One per kind of the
+        message's first item.
+    -->
+    <string name="attachment_fallback_photo">Sent a photo that couldn\'t be delivered to this device. Updating Nyx may help.</string>
+    <string name="attachment_fallback_video">Sent a video that couldn\'t be delivered to this device. Updating Nyx may help.</string>
+    <string name="attachment_fallback_voice">Sent a voice message that couldn\'t be delivered to this device. Updating Nyx may help.</string>
+    <string name="attachment_fallback_file">Sent a file that couldn\'t be delivered to this device. Updating Nyx may help.</string>
+
+    <!--
+        The confirmation before "Open with" or "Share" hands a received file to another app
+        (docs/protocols/attachments.md, "On the device"). OOXML and ODF documents show the second line after the first.
+    -->
+    <string name="attachment_export_warning_other_app">The other app may connect to the internet and reveal your IP address and when you opened this file.</string>
+    <string name="attachment_export_warning_office">Office documents often load content from the internet when they open.</string>
+
+    <!--
+        The export menu of a received item, its confirmation and what it says afterwards
+        (docs/protocols/attachments.md, "On the device"). The confirmation's lines are the two warnings above.
+    -->
+    <string name="attachment_export_open_with">Open with…</string>
+    <string name="attachment_export_share">Share…</string>
+    <string name="attachment_export_save">Save to device</string>
+    <string name="attachment_export_confirm_open_title">Open in another app?</string>
+    <string name="attachment_export_confirm_share_title">Share with another app?</string>
+    <string name="attachment_export_cancel">Cancel</string>
+    <string name="attachment_export_continue">Continue</string>
+    <string name="attachment_export_saved">Saved</string>
+    <string name="attachment_export_save_failed">Couldn\'t save</string>
+    <string name="attachment_export_open_failed">Couldn\'t open it in another app</string>
+    <string name="attachment_export_share_failed">Couldn\'t share</string>
+    <string name="attachment_export_no_app">No app can open this file</string>
+    <string name="attachment_export_preparing">Preparing…</string>
+
+    <!-- The composer's "+" attach control (docs/protocols/attachments.md, "On the device") and the sheet it opens. -->
+    <string name="content_desc_attach">Attach a photo or file</string>
+    <string name="attachment_sheet_title">Attach</string>
+    <string name="attachment_sheet_camera">Camera</string>
+    <string name="attachment_sheet_photos">Photos</string>
+    <string name="attachment_sheet_files">Files</string>
+
+    <!--
+        The selection above the composer: one chip per picked item, labelled with the file name the
+        provider gives it, or with what it is when it has none; and the caption field's placeholder.
+    -->
+    <string name="attachment_strip_photo">Photo</string>
+    <string name="attachment_strip_camera_photo">Camera photo</string>
+    <string name="attachment_strip_file">File</string>
+    <!-- Accessible label of a chip's remove button. %1$s is the chip's label (the file name, or Photo, Camera photo, Video, Camera video, File). -->
+    <string name="content_desc_attachment_remove">Remove %1$s</string>
+    <string name="attachment_caption_placeholder">Add a caption</string>
+
+    <!--
+        "Send as file" (docs/protocols/attachments.md, "On the device"), a choice per picked photo: it goes as picked, so nothing
+        inside it is removed. The item string labels the photo's own toggle row, %1$s being the chip's
+        label; the state strings are what a screen reader says for the switch.
+    -->
+    <string name="attachment_send_as_file">Send as file</string>
+    <string name="attachment_send_as_file_item">Send %1$s as file</string>
+    <string name="attachment_send_as_file_supporting">Sends the original without resizing it. Anything stored inside it, such as the location, stays.</string>
+    <string name="attachment_send_as_file_state_on">On</string>
+    <string name="attachment_send_as_file_state_off">Off</string>
+
+    <!--
+        What the composer says when it cannot take or send a pick (docs/protocols/attachments.md). The item
+        limit is the protocol's: a descriptor carries 1 to 10 items.
+    -->
+    <string name="attachment_error_too_many_items">Up to 10 items can be attached at once</string>
+    <string name="attachment_error_too_large">This file is too large (max 100 MB)</string>
+    <string name="attachment_error_not_available">Attachments can\'t be sent in this conversation</string>
+    <string name="attachment_error_not_sent">Couldn\'t send the attachment</string>
+    <string name="attachment_error_capture_failed">Couldn\'t take the photo</string>
+
+    <!-- The in-app camera (docs/protocols/attachments.md, "On the device"). -->
+    <string name="content_desc_camera_shutter">Take photo</string>
+    <string name="content_desc_camera_flip">Switch camera</string>
+    <string name="content_desc_camera_close">Close camera</string>
+    <string name="camera_permission_message">Allow camera access to take a photo. The photo stays in Nyx and is sent without its location or camera details.</string>
+
+    <!--
+        The in-app camera's video mode (docs/protocols/attachments.md, "On the device"): the mode switch, the
+        record control, the elapsed time while it records (%1$s is m:ss), and the line shown when
+        the microphone was refused, so the video is recorded without sound.
+    -->
+    <string name="camera_mode_photo">Photo</string>
+    <string name="camera_mode_video">Video</string>
+    <string name="content_desc_camera_record">Start recording</string>
+    <string name="content_desc_camera_stop">Stop recording</string>
+    <string name="content_desc_camera_recording_time">Recording, %1$s</string>
+    <string name="camera_video_without_sound">Recording without sound</string>
+    <string name="camera_allow_microphone">Allow microphone</string>
+    <string name="attachment_error_record_failed">Couldn\'t record the video</string>
+
+    <!-- A picked or recorded video in the selection above the composer, and the attachments protocol refusal of one over 15 minutes. -->
+    <string name="attachment_strip_video">Video</string>
+    <string name="attachment_strip_camera_video">Camera video</string>
+    <string name="attachment_error_too_long">This video is too long (max 15 min)</string>
+
+    <!-- Chat-list preview of an attachment message with no caption; also the viewer's title -->
+    <string name="attachment_preview_photo">Photo</string>
+    <string name="attachment_preview_video">Video</string>
+    <string name="attachment_preview_voice">Voice message</string>
+    <string name="attachment_preview_file">File</string>
+
+    <!-- What a bubble says about an item's transfer state -->
+    <string name="attachment_state_preparing_photo">Preparing photo…</string>
+    <string name="attachment_state_preparing_video">Preparing video…</string>
+    <string name="attachment_state_preparing_voice">Preparing voice message…</string>
+    <string name="attachment_state_preparing_file">Preparing file…</string>
+    <string name="attachment_state_waiting_to_send">Waiting to send</string>
+    <string name="attachment_state_sending">Sending…</string>
+    <string name="attachment_state_downloading">Downloading…</string>
+    <string name="attachment_state_expired">Expired</string>
+    <string name="attachment_state_unavailable">No longer available</string>
+    <string name="attachment_state_expired_before_sending">Expired before sending</string>
+    <string name="attachment_state_corrupt">Couldn\'t be opened (damaged)</string>
+    <string name="attachment_state_unopenable">Couldn\'t be opened</string>
+    <string name="attachment_state_type_mismatch">Content doesn\'t match its type</string>
+
+    <!-- Why a send failed for good. The reason is known while the process lives. -->
+    <string name="attachment_error_source_gone">Source no longer available</string>
+    <string name="attachment_error_server_unavailable">Attachments aren\'t available on this server yet.</string>
+    <string name="attachment_error_daily_limit">Daily attachment limit reached</string>
+    <string name="attachment_error_prepare">Couldn\'t prepare this item</string>
+
+    <!-- Controls on a bubble and in the viewer -->
+    <string name="attachment_action_download">Download</string>
+    <string name="attachment_action_cancel">Cancel</string>
+    <string name="attachment_action_cancel_description">Cancel sending this message</string>
+    <string name="attachment_action_cancel_download">Cancel download</string>
+    <string name="attachment_action_open_photo">Open photo</string>
+    <string name="attachment_action_play_animation">Play animation</string>
+    <string name="attachment_action_open_video">Play video</string>
+    <string name="attachment_action_play">Play</string>
+    <string name="attachment_action_pause">Pause</string>
+
+    <!-- Accessibility: what a tile is. Never rendered on screen. -->
+    <string name="attachment_content_desc_photo">Photo attachment</string>
+    <string name="attachment_content_desc_video">Video attachment</string>
+    <string name="attachment_content_desc_voice">Voice message</string>
+    <string name="attachment_content_desc_file">File attachment</string>
+
+    <!-- %1$s = speed as a locale number, e.g. 1.5 -->
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <!-- %1$s = speed as a locale number, e.g. 1.5 -->
+    <string name="attachment_content_desc_playback_speed">Playback speed %1$sx</string>
+    <string name="attachment_content_desc_voice_position">Voice message position</string>
+
+    <!-- Position and length of a voice note or a video, both already formatted as m:ss -->
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <!--
+        The composer's hold-to-record mic (docs/protocols/attachments.md, "On the device"): its label and the
+        actions a screen reader offers in place of the hold, what the pill shows while recording, the
+        hint after a tap, and the microphone's rationale, as the camera's. The strip's chip for the
+        recorded note, %1$s being its length as m:ss, and what the composer says when the mic cannot
+        record or a pick meets a held note.
+    -->
+    <string name="content_desc_voice_record">Record a voice message</string>
+    <string name="attachment_voice_record_stop">Stop recording</string>
+    <string name="attachment_voice_record_cancel">Cancel recording</string>
+    <string name="attachment_voice_recording">Recording</string>
+    <string name="attachment_voice_hold_hint">Hold to record</string>
+    <string name="attachment_voice_slide_to_cancel">Slide to cancel</string>
+    <string name="attachment_voice_locked">Recording locked</string>
+    <string name="attachment_voice_send">Send voice message</string>
+    <string name="attachment_voice_permission_message">Allow microphone access to record a voice message. The voice message stays in Nyx and is sent without metadata.</string>
+    <string name="attachment_voice_permission_allow">Allow microphone</string>
+    <string name="attachment_voice_permission_settings">Open settings</string>
+    <string name="attachment_strip_voice">Voice message %1$s</string>
+    <string name="attachment_error_microphone">The microphone isn\'t available</string>
+    <string name="attachment_error_voice_alone">A voice message is sent on its own</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">Photo %1$d of %2$d</string>
+    <string name="attachment_album_cell_video">Video %1$d of %2$d</string>
+    <string name="attachment_album_page">Page %1$d of %2$d</string>
+    <string name="attachment_album_page_next">Next page</string>
+    <string name="attachment_album_page_previous">Previous page</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">View once. Tap to open.</string>
+    <string name="view_once_opened">Opened</string>
+    <string name="view_once_sent">View once</string>
+    <string name="view_once_toggle_label">View once</string>
+    <string name="view_once_toggle_on">On</string>
+    <string name="view_once_toggle_off">Off</string>
+    <string name="view_once_toggle_supporting">It opens one time on their phone, then it is deleted. It cannot be saved, shared or forwarded.</string>
+    <string name="attachment_viewer_view_once">View once</string>
+    <string name="editor_title">Edit photo</string>
+    <string name="editor_crop">Crop</string>
+    <string name="editor_rotate">Rotate</string>
+    <string name="editor_draw">Draw</string>
+    <string name="editor_blur">Blur</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_done">Done</string>
+    <string name="editor_discard_title">Discard your edits?</string>
+    <string name="editor_discard_body">The photo goes back to how it was before you opened the editor.</string>
+    <string name="editor_discard_keep">Keep editing</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_reset">Reset crop</string>
+    <string name="editor_blur_hint">Blur is permanent: the pixels underneath are lost.</string>
+    <string name="editor_edit_item">Edit %1$s</string>
+    <string name="editor_width_thin">Thin</string>
+    <string name="editor_width_medium">Medium</string>
+    <string name="editor_width_thick">Thick</string>
+    <string name="editor_color_white">White</string>
+    <string name="editor_color_black">Black</string>
+    <string name="editor_color_yellow">Yellow</string>
+    <string name="editor_color_red">Red</string>
+    <string name="editor_color_blue">Blue</string>
+    <string name="attachment_whistle_warning_edit_hint">To blur a face, a name or a number, cancel and tap the pencil on the photo.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">Share</string>
+    <string name="attachment_viewer_save">Save</string>
+    <string name="attachment_viewer_show_in_chat">Show in chat</string>
+    <string name="attachment_viewer_info">Info</string>
+    <string name="attachment_info_sent">Sent</string>
+    <string name="attachment_info_received">Received</string>
+    <string name="attachment_info_type">Type</string>
+    <string name="attachment_info_size">Size</string>
+    <string name="attachment_info_dimensions">Dimensions</string>
+</resources>

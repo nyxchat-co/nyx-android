@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Promemoria</string>
+    <string name="presence_notification_title">Sblocchi Nyx</string>
+    <string name="presence_notification_text">Apra Nyx e lo sblocchi.</string>
+    <string name="settings_security_presence">Controllo di presenza</string>
+    <string name="settings_security_presence_off">Cancella Nyx se smette di sbloccarlo</string>
+    <string name="settings_security_presence_on">Cancella Nyx dopo %1$s senza uno sblocco</string>
+    <string name="presence_explainer">Se non sblocca Nyx per il tempo che sceglie, Nyx si cancella da solo su questo telefono: ogni chat, contatto, Whistle e chiave. Poi sembra appena installato. Non viene inviato nulla a nessuno e non si può annullare.</string>
+    <string name="presence_toggle">Cancella Nyx quando sono assente</string>
+    <string name="presence_interval_24h">24 ore</string>
+    <string name="presence_interval_3d">3 giorni</string>
+    <string name="presence_interval_7d">7 giorni</string>
+    <string name="presence_interval_14d">14 giorni</string>
+    <string name="presence_interval_30d">30 giorni</string>
+    <string name="presence_unlock_hint">Ogni sblocco con il suo PIN o con la biometria fa ripartire il conto alla rovescia. Prima che il tempo finisca, Nyx invia una notifica che dice solo «Sblocchi Nyx».</string>
+    <string name="presence_deadline">Sblocchi Nyx entro %1$s</string>
+    <string name="presence_limits_title">Cosa non può fare</string>
+    <string name="presence_limit_running">Nyx deve essere in esecuzione per cancellarsi. Se il telefono è spento, è stato riavviato e non ancora sbloccato, oppure Android ha fermato Nyx (Arresto forzato, o un risparmio energetico che blocca le app in background), Nyx si cancella al successivo avvio, prima di mostrare qualsiasi cosa.</string>
+    <string name="presence_limit_clock">Finché il telefono è spento, Nyx può basarsi solo sull’orologio del telefono.</string>
+    <string name="presence_limit_pin">Non protegge da chi conosce il suo PIN o copia la memoria del telefono prima che il tempo scada.</string>
+    <string name="presence_limit_backups">I backup che ha esportato non vengono cancellati. I messaggi che ha inviato restano sui telefoni degli altri.</string>
+    <string name="presence_enable_title">Attivare il controllo di presenza?</string>
+    <string name="presence_enable_body">Se non riesce a sbloccare Nyx per %1$s (un caricabatterie perso, un ricovero, un viaggio senza telefono), tutto ciò che c’è in Nyx su questo telefono viene cancellato per sempre. Faccia prima un backup se vuole poter ripristinare.</string>
+    <string name="presence_enable_confirm">Attiva</string>
+    <string name="presence_warning_background">Android sta limitando Nyx in background, quindi la cancellazione può attendere finché Nyx non viene aperto.</string>
+    <string name="presence_warning_notifications">Le notifiche sono disattivate, quindi Nyx non può ricordarglielo.</string>
+    <string name="presence_step_up_subtitle">Inserisca il suo PIN per modificare il controllo di presenza.</string>
+
+    <string name="presence_save_failed">Non è stato possibile modificare il controllo di presenza. Riprovi.</string>
+    <string name="presence_unlock_not_counted">Non è stato possibile salvare questo sblocco, quindi la scadenza del controllo di presenza non si è spostata. Sblocchi di nuovo Nyx a breve.</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">Diagnose senden</string>
+    <string name="diag_send_description">Ein anonymer Bericht über aktuelle Fehler, gesendet über Tor. Du siehst ihn vorher, und es wird nichts gesendet, solange du die Taste nicht drückst.</string>
+    <string name="diag_clear_label">Diagnoseprotokoll löschen</string>
+    <string name="diag_cleared">Diagnoseprotokoll gelöscht</string>
+    <string name="diag_sheet_title">Diagnose</string>
+    <string name="diag_sheet_summary">Ein Bericht über %1$s aus den %2$s. Er enthält keine Namen, Kontakte, Nachrichten oder Adressen.</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="one">%d erfassten Fehler</item>
+        <item quantity="other">%d erfasste Fehler</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="one">letzten %d Tag</item>
+        <item quantity="other">letzten %d Tagen</item>
+    </plurals>
+    <string name="diag_show_raw">Gesendeten Inhalt anzeigen</string>
+    <string name="diag_hide_raw">Gesendeten Inhalt ausblenden</string>
+    <string name="diag_sheet_empty">Seit dem letzten Löschen wurde nichts aufgezeichnet.</string>
+    <string name="diag_send_button">Über Tor senden</string>
+    <string name="diag_code_note">Gib diesen Code dem Nyx-Support, falls er danach fragt. Damit lässt sich der Bericht mit dir verknüpfen und löschen.</string>
+    <string name="diag_status_sending">Senden über Tor. Das kann eine Minute dauern.</string>
+    <string name="diag_status_waiting">Tor ist nicht bereit oder der Server ist ausgelastet. Der Bericht bleibt auf diesem Telefon und wird gesendet, sobald es geht.</string>
+    <string name="diag_status_sent">Gesendet.</string>
+</resources>

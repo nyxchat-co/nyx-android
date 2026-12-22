@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">送信を予約</string>
+    <string name="schedule_sheet_title">送信を予約</string>
+    <string name="schedule_sheet_explainer">選んだ時刻にNyxが送信します。その時刻にNyxがロックされている場合は、ロック解除後に送信されます。</string>
+    <string name="schedule_option_later_today">今日のあとで</string>
+    <string name="schedule_option_tomorrow_morning">明日の朝</string>
+    <string name="schedule_option_custom">日付と時刻を選択</string>
+    <string name="schedule_sends_today">今日%1$sに送信</string>
+    <string name="schedule_sends_tomorrow">明日%1$sに送信</string>
+    <string name="schedule_sends_day">%1$s %2$sに送信</string>
+    <string name="schedule_sends_when_unlocked">ロック解除時に送信されます</string>
+    <string name="schedule_past_time">未来の時刻を選んでください</string>
+    <string name="schedule_done">予約済み</string>
+    <string name="schedule_error_not_scheduled">このメッセージを予約できませんでした</string>
+    <string name="schedule_error_gone">このメッセージはすでに送信または削除されています</string>
+    <string name="schedule_menu_title">予約メッセージ</string>
+    <string name="schedule_menu_edit">テキストを編集</string>
+    <string name="schedule_menu_change_time">時刻を変更</string>
+    <string name="schedule_menu_send_now">今すぐ送信</string>
+    <string name="schedule_edit_title">予約メッセージを編集</string>
+    <string name="schedule_edit_save">保存</string>
+    <string name="schedule_picker_date_title">日付を選択</string>
+    <string name="schedule_picker_time_title">時刻を選択</string>
+    <string name="schedule_picker_next">次へ</string>
+    <string name="schedule_picker_confirm">予約する</string>
+    <string name="schedule_bubble_action">予約メッセージのオプションを開く</string>
+
+</resources>

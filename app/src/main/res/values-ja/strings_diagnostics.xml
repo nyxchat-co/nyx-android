@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">診断を送信</string>
+    <string name="diag_send_description">最近のエラーに関する匿名のレポートを Tor 経由で送信します。先に内容を確認でき、ボタンを押さない限り何も送信されません。</string>
+    <string name="diag_clear_label">診断ログを消去</string>
+    <string name="diag_cleared">診断ログを消去しました</string>
+    <string name="diag_sheet_title">診断</string>
+    <string name="diag_sheet_summary">過去%2$sに記録された%1$sのレポートです。名前、連絡先、メッセージ、アドレスは含まれません。</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="other">エラー%d件</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="other">%d日間</item>
+    </plurals>
+    <string name="diag_show_raw">送信される内容を表示</string>
+    <string name="diag_hide_raw">送信される内容を隠す</string>
+    <string name="diag_sheet_empty">ログを最後に消去してから、記録はありません。</string>
+    <string name="diag_send_button">Tor 経由で送信</string>
+    <string name="diag_code_note">Nyx サポートから求められたら、このコードを伝えてください。このコードがあれば、レポートをあなたに結びつけて削除できます。</string>
+    <string name="diag_status_sending">Tor 経由で送信中です。1 分ほどかかることがあります。</string>
+    <string name="diag_status_waiting">Tor の準備ができていないか、サーバーが混み合っています。レポートはこの端末に残り、可能になり次第送信されます。</string>
+    <string name="diag_status_sent">送信しました。</string>
+</resources>

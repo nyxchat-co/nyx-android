@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">مثبّتة</string>
+    <string name="chat_item_marked_unread">معلّمة كغير مقروءة</string>
+    <string name="chat_item_mention_mark">تمت الإشارة إليك</string>
+    <string name="chat_item_draft_prefix">مسودة</string>
+    <string name="chat_item_draft_a11y">مسودة: %1$s</string>
+    <string name="selection_exit">إلغاء التحديد</string>
+    <string name="selection_count">المحدد: %1$d</string>
+    <string name="selection_select_all">تحديد الكل</string>
+    <string name="conversation_action_pin">تثبيت</string>
+    <string name="conversation_action_unpin">إلغاء التثبيت</string>
+    <string name="conversation_action_mark_read">تعليم كمقروءة</string>
+    <string name="conversation_action_mark_unread">تعليم كغير مقروءة</string>
+    <string name="conversation_action_unhide">إظهار</string>
+    <string name="delete_confirmation_selection">هل تريد حذف المحادثات المحددة (%1$d)؟</string>
+    <string name="settings_security_secret_code">الرمز السري</string>
+    <string name="settings_security_secret_code_description">رمز تكتبه في البحث لفتح محادثاتك المخفية</string>
+    <string name="secret_code_title">الرمز السري</string>
+    <string name="secret_code_explainer">من أربعة إلى ثمانية أرقام. عند كتابته في بحث المحادثات تُفتح محادثاتك المخفية. أبقِه سرًا.</string>
+    <string name="secret_code_hint_new">رمز جديد</string>
+    <string name="secret_code_hint_repeat">أعد كتابة الرمز</string>
+    <string name="secret_code_hint_enter">أدخل رمزك</string>
+    <string name="secret_code_save">حفظ</string>
+    <string name="secret_code_error_invalid">استخدم من أربعة إلى ثمانية أرقام.</string>
+    <string name="secret_code_error_mismatch">الرمزان غير متطابقين.</string>
+    <string name="secret_code_error_failed">تعذّر حفظ الرمز. حاول مرة أخرى.</string>
+    <string name="secret_code_step_up_subtitle">أدخل رمز PIN لتعيين الرمز السري</string>
+    <string name="secret_code_status_set">تم تعيين رمز سري. حفظ رمز جديد يستبدله.</string>
+    <string name="secret_code_remove">إزالة الرمز السري</string>
+    <string name="secret_code_remove_confirm">ستعود كل الدردشات المخفية إلى قائمة الدردشات. هل تريد إزالة الرمز السري؟</string>
+    <string name="secret_code_error_remove_failed">تعذرت إزالة الرمز. حاول مرة أخرى.</string>
+    <string name="hidden_chats_row">المحادثات المخفية</string>
+    <string name="hidden_chats_title">المحادثات المخفية</string>
+    <string name="hidden_chats_empty">لا توجد محادثات مخفية.</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">كتم الإشعارات</string>
+    <string name="mute_for_1_hour">لمدة ساعة</string>
+    <string name="mute_for_8_hours">لمدة 8 ساعات</string>
+    <string name="mute_for_1_day">لمدة يوم</string>
+    <string name="mute_for_1_week">لمدة أسبوع</string>
+    <string name="mute_always">دائمًا</string>
+    <string name="conversation_action_archive">أرشفة</string>
+    <string name="conversation_action_unarchive">إلغاء الأرشفة</string>
+    <string name="archived_row_title">المؤرشفة (%1$d)</string>
+    <string name="archived_screen_title">المؤرشفة</string>
+    <string name="archived_empty_title">لا توجد محادثات مؤرشفة.</string>
+    <string name="filter_unread">غير المقروءة</string>
+    <string name="filter_unread_empty">لا توجد محادثات غير مقروءة</string>
+
+</resources>

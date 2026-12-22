@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">Fijado</string>
+    <string name="chat_item_marked_unread">Marcado como no leído</string>
+    <string name="chat_item_mention_mark">Te mencionaron</string>
+    <string name="chat_item_draft_prefix">Borrador</string>
+    <string name="chat_item_draft_a11y">Borrador: %1$s</string>
+    <string name="selection_exit">Cancelar selección</string>
+    <string name="selection_count">Seleccionados: %1$d</string>
+    <string name="selection_select_all">Seleccionar todo</string>
+    <string name="conversation_action_pin">Fijar</string>
+    <string name="conversation_action_unpin">Desfijar</string>
+    <string name="conversation_action_mark_read">Marcar como leído</string>
+    <string name="conversation_action_mark_unread">Marcar como no leído</string>
+    <string name="conversation_action_unhide">Mostrar</string>
+    <string name="delete_confirmation_selection">¿Seguro que quieres eliminar los chats seleccionados (%1$d)?</string>
+    <string name="settings_security_secret_code">Código secreto</string>
+    <string name="settings_security_secret_code_description">Un código que se escribe en la búsqueda y abre tus chats ocultos</string>
+    <string name="secret_code_title">Código secreto</string>
+    <string name="secret_code_explainer">De cuatro a ocho dígitos. Al escribirlo en la búsqueda de chats se abren tus chats ocultos. Guárdalo para ti.</string>
+    <string name="secret_code_hint_new">Código nuevo</string>
+    <string name="secret_code_hint_repeat">Repite el código</string>
+    <string name="secret_code_hint_enter">Introduce tu código</string>
+    <string name="secret_code_save">Guardar</string>
+    <string name="secret_code_error_invalid">Usa de cuatro a ocho dígitos.</string>
+    <string name="secret_code_error_mismatch">Los dos códigos no coinciden.</string>
+    <string name="secret_code_error_failed">No se pudo guardar el código. Inténtalo de nuevo.</string>
+    <string name="secret_code_step_up_subtitle">Introduce tu PIN para establecer el código secreto</string>
+    <string name="secret_code_status_set">Hay un código secreto establecido. Guardar uno nuevo lo reemplaza.</string>
+    <string name="secret_code_remove">Quitar el código secreto</string>
+    <string name="secret_code_remove_confirm">Todos los chats ocultos vuelven a la lista de chats. ¿Quitar el código secreto?</string>
+    <string name="secret_code_error_remove_failed">No se pudo quitar el código. Inténtalo de nuevo.</string>
+    <string name="hidden_chats_row">Chats ocultos</string>
+    <string name="hidden_chats_title">Chats ocultos</string>
+    <string name="hidden_chats_empty">No hay chats ocultos.</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">Silenciar notificaciones</string>
+    <string name="mute_for_1_hour">Durante 1 hora</string>
+    <string name="mute_for_8_hours">Durante 8 horas</string>
+    <string name="mute_for_1_day">Durante 1 día</string>
+    <string name="mute_for_1_week">Durante 1 semana</string>
+    <string name="mute_always">Siempre</string>
+    <string name="conversation_action_archive">Archivar</string>
+    <string name="conversation_action_unarchive">Desarchivar</string>
+    <string name="archived_row_title">Archivados (%1$d)</string>
+    <string name="archived_screen_title">Archivados</string>
+    <string name="archived_empty_title">No hay chats archivados.</string>
+    <string name="filter_unread">No leídos</string>
+    <string name="filter_unread_empty">No hay chats sin leer</string>
+
+</resources>

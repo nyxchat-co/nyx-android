@@ -1,0 +1,5 @@
+# navia 6.7.0, from navia-natives-macos-arm64-6.7.0.zip and navia-call-macos-arm64-6.7.0.zip
+175c7b75f769260d0eaaa36e4e0b74aea1fbf493da370bdae9ddbdeb653dd5b1  libnavia_core.dylib
+481f5af46ea48f944d3bb4edf3e9f559129a16b60047c1263aac87c4dd6283e6  libnavia_tor.dylib
+c34b0414604626d6c922078447df2de2bef42a28cdd1b8141bf8399d038b0376  nyx-pt
+7fbac05f73cde2607683da7cc8cc7d4e0897da4dc20f680a6db7f55fbccf65ad  libnavia_call.dylib

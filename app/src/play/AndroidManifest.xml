@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            FCM auto-init is off, so the Firebase SDK fetches no token and creates no Firebase
+            Installation on its own; the app asks FCM for a token only after a PIN (the push
+            registrar, on a connection whose session lists push/1), and never turns auto-init on. FirebaseInitProvider starts Firebase, and
+            FirebaseMessaging with it, in every process, and before the PIN that start does exactly
+            this (docs/protocols/push.md, NoFirebaseBeforePinTest): on API 29+ FCM writes
+            proxy_notification_initialized to its com.google.firebase.messaging prefs, makes one
+            local call to Google Play services to set proxy-notification retention, and writes
+            proxy_retention once Play services answers; FirebaseApp writes its
+            FirebaseHeartBeat*.preferences_pb file, whose launch dates go out with the first
+            Firebase request after the PIN. Firebase sends no network request before the PIN.
+            Notification delegation is off, so FCM never lets Google Play services post
+            notifications as Nyx; wakes are data messages and the app posts its own notifications.
+        -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_messaging_notification_delegation_enabled" android:value="false" />
+
+        <!--
+            Background delivery's entry point (docs/protocols/push.md, "What a woken app does"): FCM starts it for a
+            wake, for wakes it dropped and for a new token. Not exported; it opens no Navia or
+            SQLCipher key, only the device push key, and posts a notification or nothing.
+        -->
+        <service
+            android:name="com.nyx.nyxchat.data.push.NyxMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

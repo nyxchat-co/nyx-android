@@ -1,0 +1,186 @@
+package com.nyx.nyxchat.ui.gcall
+
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.domain.call.CallLogRow
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallPhase
+import com.nyx.nyxchat.domain.gcall.GroupCallSightings
+import com.nyx.nyxchat.domain.gcall.GroupCallState
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
+import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
+import com.nyx.nyxchat.util.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+
+/** A group with a call on offers one Join of that call, and a start of the group joins it instead of opening a second room. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GroupCallJoinTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    private fun call(id: String, ageMs: Long = 0, status: GroupCallStatus = GroupCallStatus.LIVE): GroupCall {
+        val at = System.currentTimeMillis() - ageMs
+        return GroupCall(id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, status, ByteArray(32).takeIf { status == GroupCallStatus.LIVE }, at, at, null, ownStart = false, joinedAtMs = null)
+    }
+
+    @Test
+    fun `the header joins the call the strip shows or returns to ours, and offers the starts only when none is on`() {
+        val live = call("c")
+        listOf(
+            Triple(GroupCallEntry.READY, null, null) to GroupCallHeader.Call,
+            Triple(GroupCallEntry.WARNED, null, null) to GroupCallHeader.Call,
+            Triple(GroupCallEntry.HIDDEN, null, null) to GroupCallHeader.Hidden,
+            Triple(GroupCallEntry.READY, live, null) to GroupCallHeader.Join("c", inIt = false),
+            Triple(GroupCallEntry.HIDDEN, live, null) to GroupCallHeader.Join("c", inIt = false),
+            Triple(GroupCallEntry.READY, live, "c") to GroupCallHeader.Join("c", inIt = true),
+            Triple(GroupCallEntry.READY, live, "d") to GroupCallHeader.Join("d", inIt = true),
+            Triple(GroupCallEntry.READY, null, "d") to GroupCallHeader.Join("d", inIt = true),
+        ).forEach { (input, expected) ->
+            val (entry, shown, engaged) = input
+            assertEquals("$entry, shown ${shown?.callId}, in $engaged", expected, groupCallHeader(entry, shown, engaged))
+        }
+    }
+
+    @Test
+    fun `a start joins a call the strip has not shown yet only while someone may be in it`() {
+        val left = 1_000L
+        listOf(
+            Triple(GroupCallPeek(2), 600_000L, null) to true,
+            Triple(GroupCallPeek(0), 5_000L, null) to true,
+            Triple(GroupCallPeek(0), STRIP_GRACE_MS + 5_000, null) to false,
+            Triple(GroupCallPeek(null), 30_000L, null) to true,
+            Triple(GroupCallPeek(null), STRIP_UNANSWERED_MS + 5_000, null) to false,
+            Triple(GroupCallPeek(0), 600_000L, left) to false,
+            Triple(GroupCallPeek(2), 600_000L, left) to true,
+            Triple(GroupCallPeek(null), 600_000L, left) to true,
+            Triple(GroupCallPeek(null), 600_000L, GroupCallSightings.LEFT_LIVE_MS) to false,
+        ).forEach { (input, joins) ->
+            val (answer, age, leftAgo) = input
+            val call = call("c", ageMs = age)
+            val now = call.receivedAtMs + age
+            assertEquals("count ${answer.count}, age $age, left $leftAgo ago", joins, joinsInstead(call, answer, now, leftAgo?.let { now - it }))
+        }
+    }
+
+    private fun controller(calls: List<GroupCall>, answers: Map<String, GroupCallPeek>, state: GroupCallState = GroupCallState()): GroupCallController = mock {
+        on { callsOf("g") } doReturn flowOf(calls)
+        onBlocking { peek(any()) } doAnswer { answers[it.getArgument<GroupCall>(0).callId] ?: GroupCallPeek(null) }
+        on { this.state } doReturn MutableStateFlow(state)
+    }
+
+    private fun viewModel(controller: GroupCallController, sightings: GroupCallSightings = GroupCallSightings()) = ChatGroupCallViewModel(dagger.Lazy { controller }, ObserveTorForAllUseCase(FakeMediatorRouteRepository()), mock(), sightings)
+
+    @Test
+    fun `a tap on call joins the open room of the group, in id order, and never starts one beside it`() = runTest {
+        data class Case(val case: String, val calls: List<GroupCall>, val answers: Map<String, GroupCallPeek>, val joins: String?, val state: GroupCallState = GroupCallState(), val hidden: Set<String> = emptySet())
+        val old = 600_000L
+        listOf(
+            Case("no call", emptyList(), emptyMap(), null),
+            Case("an ended call", listOf(call("c", status = GroupCallStatus.ENDED)), emptyMap(), null),
+            Case("a fresh call with no answer", listOf(call("c")), emptyMap(), "c"),
+            Case("an old call with people in it", listOf(call("c", ageMs = old)), mapOf("c" to GroupCallPeek(3)), "c"),
+            Case("an old empty room", listOf(call("c", ageMs = old)), mapOf("c" to GroupCallPeek(0)), null),
+            Case("the lowest id first", listOf(call("d"), call("b")), mapOf("b" to GroupCallPeek(1), "d" to GroupCallPeek(1)), "b"),
+            Case("a stale lower row does not hide a newer call", listOf(call("b", ageMs = old), call("d")), mapOf("b" to GroupCallPeek(null)), "d"),
+            Case("a call the strip hid is not followed", listOf(call("b"), call("d")), emptyMap(), "d", hidden = setOf("b")),
+            Case(
+                "the call of this group this device is in, though not the lowest",
+                listOf(call("b"), call("d")),
+                emptyMap(),
+                "d",
+                state = GroupCallState(GroupCallPhase.ACTIVE, callId = "d", groupId = "g"),
+            ),
+            Case(
+                "a call of another group this device is in is not this group's",
+                listOf(call("c", ageMs = old)),
+                mapOf("c" to GroupCallPeek(0)),
+                null,
+                state = GroupCallState(GroupCallPhase.ACTIVE, callId = "x", groupId = "other"),
+            ),
+        ).forEach { case ->
+            val sightings = GroupCallSightings().apply { case.hidden.forEach(::hide) }
+            assertEquals(case.case, case.joins, viewModel(controller(case.calls, case.answers, case.state), sightings).callToJoin("g"))
+        }
+    }
+
+    @Test
+    fun `a tap with no call shown starts a call only when there is none to join`() {
+        listOf(
+            listOf(call("c")) to "join c",
+            listOf(call("c", ageMs = 600_000)) to "start",
+            emptyList<GroupCall>() to "start",
+        ).forEach { (calls, expected) ->
+            val done = mutableListOf<String>()
+            viewModel(controller(calls, mapOf("c" to GroupCallPeek(0)))).callOrJoin("g", start = { done += "start" }, join = { done += "join $it" })
+
+            assertEquals(expected, listOf(expected), done)
+        }
+    }
+
+    @Test
+    fun `a closed key gate answers a chat's group call reads as unknown and crashes nothing`() = runTest {
+        val gate = KeyGate()
+        val controller: GroupCallController = mock {
+            on { callsOf("g") } doReturn emptyFlow()
+            on { state } doReturn MutableStateFlow(GroupCallState())
+            onBlocking { canCall("g") } doSuspendableAnswer { gate.dbPassphrase().isNotEmpty() }
+            onBlocking { needsWarning("g") } doSuspendableAnswer { gate.dbPassphrase().isEmpty() }
+        }
+        assertTrue(runCatching { controller.canCall("g") }.exceptionOrNull() is KeyGateClosedException)
+        val viewModel = viewModel(controller)
+
+        assertFalse(viewModel.canCall("g"))
+        assertTrue(viewModel.needsWarning("g"))
+        assertNull(viewModel.callToJoin("g"))
+    }
+
+    @Test
+    fun `a second tap while the first one still asks the room does nothing`() {
+        val answer = CompletableDeferred<GroupCallPeek>()
+        val controller: GroupCallController = mock {
+            on { callsOf("g") } doReturn flowOf(listOf(call("c", ageMs = 600_000)))
+            onBlocking { peek(any()) } doSuspendableAnswer { answer.await() }
+            on { state } doReturn MutableStateFlow(GroupCallState())
+        }
+        val viewModel = viewModel(controller)
+        val done = mutableListOf<String>()
+
+        repeat(2) { viewModel.callOrJoin("g", start = { done += "start" }, join = { done += "join $it" }) }
+        answer.complete(GroupCallPeek(2))
+
+        assertEquals(listOf("join c"), done)
+    }
+
+    @Test
+    fun `the row of the call that is on reads as on, not missed`() {
+        fun row(id: String) = CallLogRow(id, "g", null, CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, 0, null, canCall = false)
+        val rows = listOf(row("a"), row("c"))
+
+        assertEquals(rows, withLiveCall(rows, null))
+        assertEquals(listOf(CallOutcome.MISSED, CallOutcome.IN_PROGRESS), withLiveCall(rows, call("c")).map { it.outcome })
+    }
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Напомнить</string>
+    <string name="reminder_action_edit">Изменить напоминание</string>
+    <string name="reminder_action_remove">Удалить напоминание</string>
+    <string name="reminder_sheet_title">Напомнить</string>
+    <string name="reminder_date">Дата</string>
+    <string name="reminder_time">Время</string>
+    <string name="reminder_repeat">Повтор</string>
+    <string name="reminder_repeat_never">Никогда</string>
+    <string name="reminder_repeat_daily">Каждый день</string>
+    <string name="reminder_repeat_weekly">Каждую неделю</string>
+    <string name="reminder_repeat_monthly">Каждый месяц</string>
+    <string name="reminder_set">Установить напоминание</string>
+    <string name="reminder_refused">Не удалось установить напоминание</string>
+    <string name="reminder_today">Сегодня %1$s</string>
+    <string name="reminder_tomorrow">Завтра %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Разрешить точные напоминания?</string>
+    <string name="reminder_exact_text">Без этого Android может доставить напоминание с опозданием, иногда на несколько часов.</string>
+    <string name="reminder_exact_allow">Разрешить</string>
+    <string name="reminder_exact_later">Не сейчас</string>
+    <string name="reminder_notification_title">Напоминание</string>
+    <string name="notification_channel_reminders">Напоминания о заметках</string>
+
+</resources>

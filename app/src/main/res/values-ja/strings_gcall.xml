@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">グループ通話中</string>
+    <string name="gcall_join">参加</string>
+    <string name="gcall_return">戻る</string>
+    <string name="gcall_row_live">通話中</string>
+    <string name="gcall_ring_title">グループ通話が始まりました</string>
+    <string name="gcall_participants">参加者</string>
+    <string name="gcall_you">あなた</string>
+    <string name="gcall_waiting">他の人の参加を待っています…</string>
+    <string name="gcall_error_needs_subscription">グループ通話を始めるにはサブスクリプションが必要です</string>
+    <string name="gcall_error_unavailable">グループ通話は現在利用できません</string>
+    <string name="gcall_error_gone">このグループ通話は終了しました</string>
+    <string name="gcall_muted">ミュート中</string>
+    <string name="gcall_view_grid">グリッド表示</string>
+    <string name="gcall_view_speaker">話者表示</string>
+    <string name="gcall_participants_count">参加者: %1$d</string>
+    <string name="gcall_screen_of">%1$sの画面</string>
+</resources>

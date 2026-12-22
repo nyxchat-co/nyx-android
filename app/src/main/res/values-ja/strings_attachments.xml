@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">写真からあなたの端末と撮影場所が特定される可能性があります。スクリーンショットには画面のサイズが表れます。</string>
+    <string name="attachment_whistle_warning_document">ファイル内に残るもの：作成者名、編集履歴とコメント、EXIF 付きの埋め込み画像、プリンターの追跡ドット、そして内容そのもの。</string>
+    <string name="attachment_whistle_warning_voice">声からあなたが特定される可能性があります</string>
+    <string name="attachment_whistle_warning_cancel">キャンセル</string>
+    <string name="attachment_whistle_warning_continue">続行</string>
+    <string name="attachment_whistle_warning_send">送信</string>
+    <string name="attachment_whistle_keep_name">元のファイル名を保持</string>
+    <string name="attachment_whistle_keep_name_supporting">オフの場合、ファイルは種類に応じた拡張子の「document」として送信されます。</string>
+    <string name="attachment_whistle_keep_name_state_on">オン</string>
+    <string name="attachment_whistle_keep_name_state_off">オフ</string>
+    <string name="attachment_error_not_accepted">この組織はこのファイルを受け付けていません</string>
+    <string name="attachment_state_unopenable_by_organisation">組織で開けませんでした</string>
+
+    <string name="attachment_fallback_photo">この端末に配信できなかった写真を送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_video">この端末に配信できなかった動画を送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_voice">この端末に配信できなかったボイスメッセージを送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_file">この端末に配信できなかったファイルを送信しました。Nyxを更新すると解決する場合があります。</string>
+
+    <string name="content_desc_attach">写真またはファイルを添付</string>
+    <string name="attachment_sheet_title">添付</string>
+    <string name="attachment_sheet_camera">カメラ</string>
+    <string name="attachment_sheet_photos">写真</string>
+    <string name="attachment_sheet_files">ファイル</string>
+
+    <string name="attachment_strip_photo">写真</string>
+    <string name="attachment_strip_camera_photo">カメラの写真</string>
+    <string name="attachment_strip_file">ファイル</string>
+    <string name="content_desc_attachment_remove">%1$sを削除</string>
+    <string name="attachment_caption_placeholder">キャプションを追加</string>
+
+    <string name="attachment_send_as_file">ファイルとして送信</string>
+    <string name="attachment_send_as_file_item">%1$s をファイルとして送信</string>
+    <string name="attachment_send_as_file_supporting">縮小せずに元のまま送信します。位置情報など、中に保存されている情報はそのまま残ります。</string>
+    <string name="attachment_send_as_file_state_on">オン</string>
+    <string name="attachment_send_as_file_state_off">オフ</string>
+
+    <string name="attachment_error_too_many_items">一度に添付できるのは 10 件までです</string>
+    <string name="attachment_error_too_large">このファイルは大きすぎます（最大 100 MB）</string>
+    <string name="attachment_error_not_available">この会話では添付ファイルを送信できません</string>
+    <string name="attachment_error_not_sent">添付ファイルを送信できませんでした</string>
+    <string name="attachment_error_capture_failed">写真を撮影できませんでした</string>
+
+    <string name="content_desc_camera_shutter">写真を撮る</string>
+    <string name="content_desc_camera_flip">カメラを切り替え</string>
+    <string name="content_desc_camera_close">カメラを閉じる</string>
+    <string name="camera_permission_message">写真を撮るにはカメラへのアクセスを許可してください。写真は Nyx 内にとどまり、位置情報やカメラの詳細なしで送信されます。</string>
+
+    <string name="camera_mode_photo">写真</string>
+    <string name="camera_mode_video">動画</string>
+    <string name="content_desc_camera_record">録画を開始</string>
+    <string name="content_desc_camera_stop">録画を停止</string>
+    <string name="content_desc_camera_recording_time">録画中、%1$s</string>
+    <string name="camera_video_without_sound">音声なしで録画中</string>
+    <string name="camera_allow_microphone">マイクを許可</string>
+    <string name="attachment_error_record_failed">動画を録画できませんでした</string>
+    <string name="attachment_strip_video">動画</string>
+    <string name="attachment_strip_camera_video">カメラの動画</string>
+    <string name="attachment_error_too_long">この動画は長すぎます（最大 15 分）</string>
+
+    <string name="attachment_export_warning_other_app">もう一方のアプリがインターネットに接続し、あなたの IP アドレスと、このファイルを開いた時刻が知られる可能性があります。</string>
+    <string name="attachment_export_warning_office">Office 文書は、開くときにインターネットからコンテンツを読み込むことがよくあります。</string>
+
+    <string name="attachment_export_open_with">アプリで開く…</string>
+    <string name="attachment_export_share">共有…</string>
+    <string name="attachment_export_save">端末に保存</string>
+    <string name="attachment_export_confirm_open_title">別のアプリで開きますか？</string>
+    <string name="attachment_export_confirm_share_title">別のアプリと共有しますか？</string>
+    <string name="attachment_export_cancel">キャンセル</string>
+    <string name="attachment_export_continue">続行</string>
+    <string name="attachment_export_saved">保存しました</string>
+    <string name="attachment_export_save_failed">保存できませんでした</string>
+    <string name="attachment_export_open_failed">別のアプリで開けませんでした</string>
+    <string name="attachment_export_share_failed">共有できませんでした</string>
+    <string name="attachment_export_no_app">このファイルを開けるアプリがありません</string>
+    <string name="attachment_export_preparing">準備しています…</string>
+
+    <string name="attachment_preview_photo">写真</string>
+    <string name="attachment_preview_video">動画</string>
+    <string name="attachment_preview_voice">ボイスメッセージ</string>
+    <string name="attachment_preview_file">ファイル</string>
+
+    <string name="attachment_state_preparing_photo">写真を準備しています…</string>
+    <string name="attachment_state_preparing_video">動画を準備しています…</string>
+    <string name="attachment_state_preparing_voice">ボイスメッセージを準備しています…</string>
+    <string name="attachment_state_preparing_file">ファイルを準備しています…</string>
+    <string name="attachment_state_waiting_to_send">送信待ち</string>
+    <string name="attachment_state_sending">送信中…</string>
+    <string name="attachment_state_downloading">ダウンロード中…</string>
+    <string name="attachment_state_expired">期限切れ</string>
+    <string name="attachment_state_unavailable">利用できなくなりました</string>
+    <string name="attachment_state_expired_before_sending">送信前に期限切れになりました</string>
+    <string name="attachment_state_corrupt">開けませんでした（破損）</string>
+    <string name="attachment_state_unopenable">開けませんでした</string>
+    <string name="attachment_state_type_mismatch">内容が種類と一致しません</string>
+
+    <string name="attachment_error_source_gone">元のファイルが利用できなくなりました</string>
+    <string name="attachment_error_server_unavailable">このサーバーではまだ添付ファイルを利用できません。</string>
+    <string name="attachment_error_daily_limit">1日の添付ファイル上限に達しました</string>
+    <string name="attachment_error_prepare">この項目を準備できませんでした</string>
+
+    <string name="attachment_action_download">ダウンロード</string>
+    <string name="attachment_action_cancel">キャンセル</string>
+    <string name="attachment_action_cancel_description">このメッセージの送信をキャンセル</string>
+    <string name="attachment_action_cancel_download">ダウンロードをキャンセル</string>
+    <string name="attachment_action_open_photo">写真を開く</string>
+    <string name="attachment_action_play_animation">アニメーションを再生</string>
+    <string name="attachment_action_open_video">動画を再生</string>
+    <string name="attachment_action_play">再生</string>
+    <string name="attachment_action_pause">一時停止</string>
+
+    <string name="attachment_content_desc_photo">写真の添付ファイル</string>
+    <string name="attachment_content_desc_video">動画の添付ファイル</string>
+    <string name="attachment_content_desc_voice">ボイスメッセージ</string>
+    <string name="attachment_content_desc_file">添付ファイル</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">再生速度 %1$sx</string>
+    <string name="attachment_content_desc_voice_position">ボイスメッセージの再生位置</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">ボイスメッセージを録音</string>
+    <string name="attachment_voice_record_stop">録音を停止</string>
+    <string name="attachment_voice_record_cancel">録音をキャンセル</string>
+    <string name="attachment_voice_recording">録音中</string>
+    <string name="attachment_voice_hold_hint">長押しで録音</string>
+    <string name="attachment_voice_slide_to_cancel">スライドしてキャンセル</string>
+    <string name="attachment_voice_locked">録音をロックしました</string>
+    <string name="attachment_voice_send">ボイスメッセージを送信</string>
+    <string name="attachment_voice_permission_message">ボイスメッセージを録音するにはマイクへのアクセスを許可してください。ボイスメッセージは Nyx 内にとどまり、メタデータなしで送信されます。</string>
+    <string name="attachment_voice_permission_allow">マイクを許可</string>
+    <string name="attachment_voice_permission_settings">設定を開く</string>
+    <string name="attachment_strip_voice">ボイスメッセージ %1$s</string>
+    <string name="attachment_error_microphone">マイクを使用できません</string>
+    <string name="attachment_error_voice_alone">ボイスメッセージは単独で送信されます</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">写真 %1$d/%2$d</string>
+    <string name="attachment_album_cell_video">動画 %1$d/%2$d</string>
+    <string name="attachment_album_page">%1$d/%2$dページ</string>
+    <string name="attachment_album_page_next">次のページ</string>
+    <string name="attachment_album_page_previous">前のページ</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">1回だけ表示。タップして開く。</string>
+    <string name="view_once_opened">開封済み</string>
+    <string name="view_once_sent">1回だけ表示</string>
+    <string name="view_once_toggle_label">1回だけ表示</string>
+    <string name="view_once_toggle_on">オン</string>
+    <string name="view_once_toggle_off">オフ</string>
+    <string name="view_once_toggle_supporting">相手の端末で1回だけ開け、その後は削除されます。保存、共有、転送はできません。</string>
+    <string name="attachment_viewer_view_once">1回だけ表示</string>
+    <string name="editor_title">写真を編集</string>
+    <string name="editor_crop">切り抜き</string>
+    <string name="editor_rotate">回転</string>
+    <string name="editor_draw">描画</string>
+    <string name="editor_blur">ぼかし</string>
+    <string name="editor_undo">元に戻す</string>
+    <string name="editor_done">完了</string>
+    <string name="editor_discard_title">編集を破棄しますか？</string>
+    <string name="editor_discard_body">写真はエディタを開く前の状態に戻ります。</string>
+    <string name="editor_discard_keep">編集を続ける</string>
+    <string name="editor_discard_confirm">破棄</string>
+    <string name="editor_reset">切り抜きをリセット</string>
+    <string name="editor_blur_hint">ぼかしは元に戻せません。下のピクセルは失われます。</string>
+    <string name="editor_edit_item">%1$sを編集</string>
+    <string name="editor_width_thin">細い</string>
+    <string name="editor_width_medium">中</string>
+    <string name="editor_width_thick">太い</string>
+    <string name="editor_color_white">白</string>
+    <string name="editor_color_black">黒</string>
+    <string name="editor_color_yellow">黄</string>
+    <string name="editor_color_red">赤</string>
+    <string name="editor_color_blue">青</string>
+    <string name="attachment_whistle_warning_edit_hint">顔、名前、番号をぼかすには、キャンセルして写真の鉛筆をタップしてください。</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">共有</string>
+    <string name="attachment_viewer_save">保存</string>
+    <string name="attachment_viewer_show_in_chat">チャットで表示</string>
+    <string name="attachment_viewer_info">情報</string>
+    <string name="attachment_info_sent">送信</string>
+    <string name="attachment_info_received">受信</string>
+    <string name="attachment_info_type">種類</string>
+    <string name="attachment_info_size">サイズ</string>
+    <string name="attachment_info_dimensions">寸法</string>
+</resources>

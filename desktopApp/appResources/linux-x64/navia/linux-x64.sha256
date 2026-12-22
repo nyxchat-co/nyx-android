@@ -1,0 +1,5 @@
+# navia 6.7.0, from navia-natives-linux-x64-6.7.0.zip and navia-call-linux-x64-6.7.0.zip
+afcd760019597c6ca4b6adf9e901414713651a19925347f2878ba258f3217832  libnavia_core.so
+18cda62b3dbd71b39d9de2d534d9ba51ef1caae808e941eb632a9ae8fac2acc5  libnavia_tor.so
+dde20b7c8706edbd73c8fab908c1a6f035f07897e17c78949e42240091529d9a  nyx-pt
+6e6555048c947b18420fdc2efc7277da20bd3de7601a7a6ed36d5b4fe5b9405a  libnavia_call.so

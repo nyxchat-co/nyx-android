@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">Nyx 코드가 아닙니다.</string>
+    <string name="qr_scan_error_validation_failed">코드를 확인할 수 없습니다. 다시 시도하세요.</string>
+    <string name="qr_scan_error_parse_failed">코드를 읽을 수 없습니다. 다시 스캔하세요.</string>
+    <string name="qr_scan_error_setup_failed">연결을 설정할 수 없습니다. 다시 시도하세요.</string>
+    <string name="qr_scan_error_chat_create_failed">채팅을 만들 수 없습니다. 다시 시도하세요.</string>
+    <string name="qr_scan_error_invite_send_failed">초대를 보낼 수 없습니다. 다시 시도하세요.</string>
+    <string name="qr_scan_invite_sent">초대를 보냈습니다.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">%1$s 후에 다시 시도</string>
+    <string name="login_pin_check_failed">PIN 확인 실패. 다시 시도하세요</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">다시 시도</string>
+    <string name="error_session_start_failed">보안 세션을 시작할 수 없습니다.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">채팅을 불러올 수 없습니다.</string>
+    <string name="chats_search_failed_title">검색에 실패했습니다</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">채팅을 삭제할 수 없습니다. 다시 시도하세요.</string>
+    <string name="error_conversation_update_failed">변경 사항을 저장할 수 없습니다. 다시 시도하세요.</string>
+    <string name="error_whistle_close_failed">Whistle을 종료할 수 없습니다. 다시 시도하세요.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">메시지를 보낼 수 없습니다. 입력한 내용을 입력창에 되돌려 놓았습니다.</string>
+    <string name="chat_search_failed">검색을 완료할 수 없습니다.</string>
+    <string name="chat_resend_whistle_failed">제보를 보낼 수 없습니다. 다시 시도하세요.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">이름을 저장할 수 없습니다. 다시 시도하세요.</string>
+    <string name="onboarding_complete_failed">설정을 완료할 수 없습니다. 다시 시도하세요.</string>
+    <string name="biometrics_unsupported_device">이 기기는 생체 인식 미지원</string>
+    <string name="login_unlock_phone_first">PIN/패턴으로 휴대전화 잠금 해제</string>
+    <string name="biometrics_setup_failed">생체 인증을 설정할 수 없습니다. 다시 시도하세요.</string>
+    <string name="pin_setup_save_failed">PIN을 저장하지 못했습니다</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="other">PIN 오류 · %d회 남음</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">이 기기에서 문제가 발생했습니다. 다시 시도해 주세요.</string>
+    <string name="error_state_chats_title">채팅을 불러올 수 없습니다</string>
+    <string name="error_state_settings_title">설정을 불러올 수 없습니다</string>
+    <string name="error_state_chat_title">이 채팅을 불러올 수 없습니다</string>
+    <string name="error_state_orgs_title">기관을 불러올 수 없습니다</string>
+    <string name="error_state_org_title">이 기관을 불러올 수 없습니다</string>
+</resources>

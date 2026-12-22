@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">그룹 통화 진행 중</string>
+    <string name="gcall_join">참여</string>
+    <string name="gcall_return">돌아가기</string>
+    <string name="gcall_row_live">진행 중</string>
+    <string name="gcall_ring_title">그룹 통화가 시작되었습니다</string>
+    <string name="gcall_participants">참가자</string>
+    <string name="gcall_you">나</string>
+    <string name="gcall_waiting">다른 사람의 참여를 기다리는 중…</string>
+    <string name="gcall_error_needs_subscription">그룹 통화를 시작하려면 구독이 필요합니다</string>
+    <string name="gcall_error_unavailable">지금은 그룹 통화를 사용할 수 없습니다</string>
+    <string name="gcall_error_gone">이 그룹 통화는 종료되었습니다</string>
+    <string name="gcall_muted">음소거됨</string>
+    <string name="gcall_view_grid">격자 보기</string>
+    <string name="gcall_view_speaker">발언자 보기</string>
+    <string name="gcall_participants_count">참가자: %1$d</string>
+    <string name="gcall_screen_of">%1$s의 화면</string>
+</resources>

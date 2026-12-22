@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">Это не код Nyx.</string>
+    <string name="qr_scan_error_validation_failed">Не удалось проверить код. Попробуйте ещё раз.</string>
+    <string name="qr_scan_error_parse_failed">Не удалось прочитать код. Отсканируйте его ещё раз.</string>
+    <string name="qr_scan_error_setup_failed">Не удалось настроить соединение. Попробуйте ещё раз.</string>
+    <string name="qr_scan_error_chat_create_failed">Не удалось создать чат. Попробуйте ещё раз.</string>
+    <string name="qr_scan_error_invite_send_failed">Не удалось отправить приглашение. Попробуйте ещё раз.</string>
+    <string name="qr_scan_invite_sent">Приглашение отправлено.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">Повторите через %1$s</string>
+    <string name="login_pin_check_failed">PIN не проверен. Ещё раз.</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">Повторить</string>
+    <string name="error_session_start_failed">Не удалось запустить защищённый сеанс.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">Не удалось загрузить чаты.</string>
+    <string name="chats_search_failed_title">Не удалось выполнить поиск</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">Не удалось удалить чат. Попробуйте ещё раз.</string>
+    <string name="error_conversation_update_failed">Не удалось сохранить изменение. Попробуйте ещё раз.</string>
+    <string name="error_whistle_close_failed">Не удалось закрыть обращение Whistle. Попробуйте ещё раз.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">Не удалось отправить сообщение. Текст возвращён в поле ввода.</string>
+    <string name="chat_search_failed">Не удалось завершить поиск.</string>
+    <string name="chat_resend_whistle_failed">Не удалось отправить обращение. Попробуйте ещё раз.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">Не удалось сохранить имя. Попробуйте ещё раз.</string>
+    <string name="onboarding_complete_failed">Не удалось завершить настройку. Попробуйте ещё раз.</string>
+    <string name="biometrics_unsupported_device">Биометрия здесь не работает.</string>
+    <string name="login_unlock_phone_first">Разблокируйте PIN или ключом</string>
+    <string name="biometrics_setup_failed">Не удалось настроить биометрию. Попробуйте ещё раз.</string>
+    <string name="pin_setup_save_failed">PIN не сохранён. Повторите.</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="one">Неверный PIN · ещё %d попытка</item>
+        <item quantity="few">Неверный PIN · ещё %d попытки</item>
+        <item quantity="many">Неверный PIN · ещё %d попыток</item>
+        <item quantity="other">Неверный PIN · ещё %d попыток</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">На этом устройстве что-то пошло не так. Повторите попытку.</string>
+    <string name="error_state_chats_title">Не удалось загрузить чаты</string>
+    <string name="error_state_settings_title">Не удалось загрузить настройки</string>
+    <string name="error_state_chat_title">Не удалось загрузить этот чат</string>
+    <string name="error_state_orgs_title">Не удалось загрузить организации</string>
+    <string name="error_state_org_title">Не удалось загрузить эту организацию</string>
+</resources>

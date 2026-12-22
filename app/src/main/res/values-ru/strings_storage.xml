@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">Хранилище</string>
+    <string name="storage_settings_row">Хранилище</string>
+    <string name="storage_settings_description">Узнайте, сколько места занимает Nyx на этом телефоне, и освободите его.</string>
+    <string name="storage_title">Хранилище</string>
+    <string name="storage_subtitle">Что Nyx хранит на этом телефоне.</string>
+    <string name="storage_loading">Загрузка данных об использовании места</string>
+    <string name="storage_usage_title">Использование</string>
+    <string name="storage_total">Nyx занимает %1$s</string>
+    <string name="storage_messages">Сообщения</string>
+    <string name="storage_media">Медиафайлы</string>
+    <string name="storage_cache">Кэш</string>
+    <string name="storage_actions_title">Освободить место</string>
+    <string name="storage_delete_media">Удалить медиафайлы старше…</string>
+    <string name="storage_delete_media_description">Удаляет с этого телефона фото, видео, голосовые сообщения и файлы. Сообщения остаются.</string>
+    <string name="storage_delete_media_chat_description">Удаляет с этого телефона фото, видео, голосовые сообщения и файлы этого чата. Сообщения остаются.</string>
+    <string name="storage_age_30_days">30 дней</string>
+    <string name="storage_age_90_days">90 дней</string>
+    <string name="storage_age_1_year">1 год</string>
+    <string name="storage_age_all">Все медиафайлы</string>
+    <string name="storage_auto_delete_title">Автоудаление</string>
+    <string name="storage_auto_delete_description">Каждый день удаляет с этого телефона старые медиафайлы, а затем старые сообщения.</string>
+    <string name="storage_auto_delete_sheet_title">Автоудаление старше</string>
+    <string name="storage_auto_delete_off">Выключено</string>
+    <string name="storage_auto_delete_footnote">Автоудаление никогда не затрагивает отправляемые и неотправленные сообщения, системные сообщения и чаты, ожидающие принятия.</string>
+    <string name="storage_auto_delete_confirm_title">Удалить сообщения старше %1$s?</string>
+    <string name="storage_auto_delete_confirm_body">Сообщения и медиафайлы старше %1$s будут удалены с этого телефона сейчас, а затем примерно раз в день.</string>
+    <string name="storage_auto_delete_confirm_action">Удалить</string>
+    <string name="storage_chats_title">Чаты</string>
+    <string name="storage_chats_empty">Пока ни один чат не занимает место.</string>
+    <string name="storage_chat_open">Открыть данные о месте: %1$s</string>
+    <string name="storage_chat_subtitle">Сколько места занимает этот чат на телефоне.</string>
+    <string name="storage_clear_chat">Очистить этот чат на этом телефоне</string>
+    <string name="storage_clear_chat_description">Удаляет здесь сообщения и медиафайлы. Чат и контакт остаются.</string>
+    <string name="storage_confirm_media_title">Удалить медиафайлы с этого телефона?</string>
+    <string name="storage_confirm_media_body_age">Медиафайлы старше %1$s будут удалены с этого телефона. Сообщения останутся. Полученный элемент можно скачать снова, только пока он доступен, то есть менее 30 дней после отправки.</string>
+    <string name="storage_confirm_media_body_all">Все медиафайлы будут удалены с этого телефона. Сообщения останутся. Полученный элемент можно скачать снова, только пока он доступен, то есть менее 30 дней после отправки.</string>
+    <string name="storage_confirm_clear_title">Очистить этот чат?</string>
+    <string name="storage_confirm_clear_body">Все сообщения и медиафайлы чата «%1$s» будут удалены с этого телефона. Чат и контакт останутся.</string>
+    <string name="storage_confirm_clear_action">Очистить чат</string>
+    <string name="storage_confirm_delete">Удалить</string>
+    <string name="storage_confirm_cancel">Отмена</string>
+    <string name="storage_confirm_only_here">Только с этого телефона. У остальных участников чата копии сохранятся.</string>
+    <string name="storage_result_media_removed">С этого телефона удалено медиафайлов: %1$s</string>
+    <string name="storage_result_nothing_to_remove">Удалять нечего</string>
+    <string name="storage_result_chat_cleared">Чат очищен на этом телефоне</string>
+    <string name="storage_error_generic">Что-то пошло не так. Попробуйте ещё раз.</string>
+    <string name="storage_low_space_banner">Память телефона почти заполнена · Nyx занимает %1$s</string>
+    <string name="storage_low_space_open">Открыть «Хранилище»</string>
+    <string name="storage_low_space_dismiss">Скрыть на 7 дней</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d сообщение</item>
+        <item quantity="few">%d сообщения</item>
+        <item quantity="many">%d сообщений</item>
+        <item quantity="other">%d сообщения</item>
+    </plurals>
+</resources>

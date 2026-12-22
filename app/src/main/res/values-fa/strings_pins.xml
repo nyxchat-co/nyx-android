@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The message menu action that pins the selected message -->
+    <string name="pin_action_pin">سنجاق</string>
+    <!-- The action that takes a pin off, in the message menu and the banner -->
+    <string name="pin_action_unpin">برداشتن سنجاق</string>
+    <!-- The title of the sheet that asks how long a pin lasts -->
+    <string name="pin_sheet_title">سنجاق کردن پیام</string>
+    <!-- A pin lasting one day -->
+    <string name="pin_duration_day">24 ساعت</string>
+    <!-- A pin lasting a week, the one preselected -->
+    <string name="pin_duration_week">7 روز</string>
+    <!-- A pin lasting thirty days -->
+    <string name="pin_duration_month">30 روز</string>
+    <!-- A pin that never ends -->
+    <string name="pin_duration_forever">برای همیشه</string>
+    <!-- The pinned-message banner under the chat header, and its sheet title -->
+    <string name="pin_banner_description">پیام سنجاق‌شده</string>
+    <!-- The mark beside the time of a pinned bubble -->
+    <string name="pin_bubble_description">سنجاق‌شده</string>
+    <!-- The line a chat draws when we pin a message -->
+    <string name="pin_line_you">شما یک پیام را سنجاق کردید</string>
+    <!-- The same, by another member; %1$s is their name -->
+    <string name="pin_line_other">%1$s یک پیام را سنجاق کرد</string>
+    <!-- The same, with no one to name -->
+    <string name="pin_line_unknown">یک پیام سنجاق شد</string>
+    <string name="unpin_line_you">شما سنجاق یک پیام را برداشتید</string>
+    <string name="unpin_line_other">%1$s سنجاق یک پیام را برداشت</string>
+    <string name="unpin_line_unknown">سنجاق یک پیام برداشته شد</string>
+    <!-- Said when the message can no longer be pinned -->
+    <string name="pin_refused">این پیام را نمی‌توان سنجاق کرد</string>
+    <!-- What a screen reader says of the banner: it goes to the pinned message -->
+    <string name="pin_banner_go">رفتن به پیام</string>
+    <!-- What a screen reader says of the banner's counter; %1$d is this pin, %2$d how many -->
+    <string name="pin_banner_position">سنجاق %1$d از %2$d</string>
+</resources>

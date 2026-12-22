@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A conversation's media screen: Media, Links and Files. -->
+<resources>
+
+    <!-- The chat menu entry that opens the media screen -->
+    <string name="chat_menu_action_media">Médias, liens et fichiers</string>
+    <!-- The media screen's title -->
+    <string name="media_screen_title">Médias, liens et fichiers</string>
+    <!-- The three tabs of the media screen -->
+    <string name="media_tab_media">Médias</string>
+    <string name="media_tab_links">Liens</string>
+    <string name="media_tab_files">Fichiers</string>
+    <!-- What a tab says while it has nothing to list -->
+    <string name="media_empty_media">Aucune photo ni vidéo pour l\'instant</string>
+    <string name="media_empty_links">Aucun lien pour l\'instant</string>
+    <string name="media_empty_files">Aucun fichier pour l\'instant</string>
+    <!-- Spoken while a tab loads -->
+    <string name="media_loading">Chargement</string>
+    <!-- The spoken label of a picture or a video in the grid: its date -->
+    <string name="media_cell_photo">Photo, %1$s</string>
+    <string name="media_cell_video">Vidéo, %1$s</string>
+    <!-- The line under a file's name: size, date; and under a link: site, date -->
+    <string name="media_file_meta">%1$s · %2$s</string>
+    <string name="media_link_meta">%1$s · %2$s</string>
+    <!-- Spoken actions of a link row -->
+    <string name="media_action_open_link">Ouvrir le lien</string>
+    <string name="media_action_copy_link">Copier le lien</string>
+</resources>

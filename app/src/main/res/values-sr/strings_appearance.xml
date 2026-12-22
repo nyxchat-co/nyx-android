@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">Izgled</string>
+    <string name="appearance_theme_dark">Tamna</string>
+    <string name="appearance_theme_light">Svetla</string>
+    <string name="appearance_theme_system">Sistemska</string>
+    <string name="appearance_setup_title">Izaberite kako Nyx izgleda</string>
+    <string name="appearance_setup_subtitle">Tamna tema je podrazumevana. Možete je promeniti u bilo kom trenutku u Podešavanjima, u odeljku Izgled.</string>
+    <string name="appearance_setup_continue">Nastavi</string>
+
+</resources>

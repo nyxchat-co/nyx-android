@@ -1,0 +1,88 @@
+package com.nyx.nyxchat.data.transfer
+
+import android.app.Notification
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
+import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.utils.logging.Logger
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+
+/**
+ * Keeps the process alive while a device-to-device transfer runs, on the old phone and on the new
+ * one (foreground service type `dataSync`). It holds no transfer logic and no key: the screen that
+ * runs the [TransferServer] or [TransferClient] starts it while visible and stops it when the
+ * session ends. Its intent carries only which side it is, which picks the notification text.
+ *
+ * The notification is ongoing and silent, on the transfers channel (secret on the lock screen), and
+ * says one fixed text: never an address, a code or a name. The platform's `dataSync` time limit
+ * (API 35+) stops the service through [onTimeout]; the session then fails on its own socket.
+ */
+@AndroidEntryPoint
+class TransferService : Service() {
+
+    @Inject
+    lateinit var strings: AppLanguageStrings
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val sending = intent?.getBooleanExtra(EXTRA_SENDING, true) ?: true
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(sending), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } catch (e: IllegalStateException) {
+            // Started outside the foreground (ForegroundServiceStartNotAllowedException): the type only.
+            Logger.w(TAG, "Transfer refused a foreground start: ${e.javaClass.simpleName}")
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Logger.w(TAG, "Transfer ran out of foreground time")
+        stopSelf()
+    }
+
+    private fun notification(sending: Boolean): Notification {
+        val text = if (sending) R.string.notification_transfer_device_sending else R.string.notification_transfer_device_receiving
+        return NotificationChannelSpec.TRANSFERS.builder(this)
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(strings.getString(text))
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "TransferService"
+        private const val EXTRA_SENDING = "sending"
+        const val NOTIFICATION_ID = 2_004
+
+        /** The intent that starts it; [sending] is true on the old phone. */
+        fun intent(context: Context, sending: Boolean): Intent = Intent(context, TransferService::class.java).putExtra(EXTRA_SENDING, sending)
+
+        /** Starts the service; false when the platform refused because the app is not in the foreground. */
+        fun start(context: Context, sending: Boolean): Boolean = try {
+            ContextCompat.startForegroundService(context, intent(context, sending))
+            true
+        } catch (e: IllegalStateException) {
+            false
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, TransferService::class.java))
+        }
+    }
+}

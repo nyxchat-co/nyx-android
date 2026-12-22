@@ -1,0 +1,3 @@
+sync_v1.json is a byte-for-byte copy of rust/navia-core/tests/fixtures/sync_v1.json in the navia repository
+at origin/main c084a6f (protocol.md 7.7 Sync). navia core does not parse sync items; both apps replay this fixture.
+sha256: 4fa8f8d962e1372b60871ef82e7de53d960e5aed6d97b03137843d17f86d5646

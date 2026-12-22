@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">백업 알림</string>
+    <string name="backup_reminder_description">마지막 백업이 오래되면 알려 드립니다.</string>
+    <string name="backup_reminder_off">끔</string>
+    <string name="backup_reminder_weekly">매주</string>
+    <string name="backup_reminder_monthly">매월</string>
+    <string name="backup_reminder_title">백업할 시간입니다</string>
+    <string name="backup_reminder_never">아직 백업하지 않았습니다</string>
+    <string name="notification_channel_backup_reminder">백업 알림</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="other">마지막 백업은 %d일 전입니다</item>
+    </plurals>
+</resources>

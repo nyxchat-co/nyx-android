@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="whistles_directory_verification_manual">Nyx 팀이 직접 확인함</string>
+    <string name="whistles_directory_verification_did_web">기관 자체 도메인으로 확인됨</string>
+    <string name="whistles_directory_verification_other">Nyx 디렉터리를 통해 확인됨</string>
+
+</resources>

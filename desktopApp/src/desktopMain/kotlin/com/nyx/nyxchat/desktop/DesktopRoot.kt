@@ -1,0 +1,333 @@
+package com.nyx.nyxchat.desktop
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.nyx.nyxchat.ui.AppBanners
+import com.nyx.nyxchat.ui.backup.SupersededScreen
+import com.nyx.nyxchat.ui.backup.SupersededViewModel
+import com.nyx.nyxchat.ui.devices.MainReplacedScreen
+import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
+import com.nyx.nyxchat.ui.modal.GlobalModalsOver
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.savedstate.read
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.desktop.call.CallOverlay
+import com.nyx.nyxchat.desktop.di.ComponentViewModelFactory
+import com.nyx.nyxchat.desktop.di.DesktopComponent
+import com.nyx.nyxchat.desktop.files.ClipboardPaste
+import com.nyx.nyxchat.desktop.files.ComposerInbox
+import com.nyx.nyxchat.desktop.files.IncomingMedia
+import com.nyx.nyxchat.desktop.shell.PANE_EMPTY
+import com.nyx.nyxchat.desktop.shell.ShellCommands
+import com.nyx.nyxchat.desktop.shell.ShortcutCommand
+import com.nyx.nyxchat.desktop.shell.TWO_PANE_MIN_WIDTH
+import com.nyx.nyxchat.desktop.shell.TwoPaneShell
+import com.nyx.nyxchat.desktop.shell.openInPane
+import com.nyx.nyxchat.di.LocalAssistedFactories
+import com.nyx.nyxchat.desktop.shell.onEscape
+import com.nyx.nyxchat.di.LocalViewModelFactory
+import com.nyx.nyxchat.resources.LocalResourceLocale
+import com.nyx.nyxchat.domain.onboarding.model.StartDestination
+import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.archivedChatsDestination
+import com.nyx.nyxchat.ui.attachmentViewerDestination
+import com.nyx.nyxchat.ui.chat.components.LocalAttachmentDragSource
+import com.nyx.nyxchat.ui.conversationMediaDestination
+import com.nyx.nyxchat.ui.groupMembersDestination
+import com.nyx.nyxchat.ui.hiddenChatsDestination
+import com.nyx.nyxchat.ui.platform.BackHandlers
+import com.nyx.nyxchat.ui.platform.ChatListSearch
+import com.nyx.nyxchat.ui.platform.LocalChatListSearches
+import com.nyx.nyxchat.ui.platform.LocalChatSearches
+import com.nyx.nyxchat.ui.platform.LocalVisibleChats
+import com.nyx.nyxchat.ui.settingsDestinations
+import com.nyx.nyxchat.ui.chat.DroppedMedia
+import com.nyx.nyxchat.ui.chat.LocalDroppedMedia
+import com.nyx.nyxchat.ui.chat.ReceivedImage
+import com.nyx.nyxchat.ui.chat.components.LocalPictures
+import com.nyx.nyxchat.ui.chatDestination
+import com.nyx.nyxchat.ui.backup.BackupScaffold
+import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
+import com.nyx.nyxchat.ui.call.LocalScreenShare
+import com.nyx.nyxchat.ui.chats.ChatsScreen
+import com.nyx.nyxchat.ui.components.GlassScene
+import com.nyx.nyxchat.ui.navigation.NavigationEvent
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
+import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
+import com.nyx.nyxchat.ui.login.LogInScreen
+import com.nyx.nyxchat.ui.pinsetup.PinSetupScreen
+import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupScreen
+import com.nyx.nyxchat.ui.settings.LinkedHistorySection
+import com.nyx.nyxchat.ui.settings.SettingsScreen
+import com.nyx.nyxchat.ui.settings.components.SettingsRow
+import com.nyx.nyxchat.ui.security.LocalScreenSecurity
+import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
+import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.transfer.LinkJoinScreen
+import com.nyx.nyxchat.ui.welcome.WelcomeScreen
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+@Composable
+fun DesktopRoot(component: DesktopComponent, startRoute: String) {
+    val locale by component.languages.locale.collectAsState()
+    val themeMode by component.observeThemeMode().collectAsState()
+    val messageTextSize by component.observeMessageTextSize().collectAsState()
+    val screenSecurity by component.observeScreenSecurity().collectAsState()
+    val viewModelFactory = remember(component) { ComponentViewModelFactory(component.viewModelComponentFactory()) }
+    val assistedFactories = remember(component) { component.viewModelComponentFactory().create(SavedStateHandle()).assistedFactories }
+    val navigationHandler = remember { NavigationHandlerImpl() }
+    val navController = rememberNavController()
+    val paneNavigation = rememberNavController()
+    PaneAwareNavigation(navigationHandler, navController, paneNavigation)
+    val dropped = remember(component) { component.composerInbox.incoming().map { batch -> droppedOf(batch) } }
+    CompositionLocalProvider(
+        LocalViewModelFactory provides viewModelFactory,
+        LocalAssistedFactories provides assistedFactories,
+        LocalResourceLocale provides locale,
+        LocalPictures provides { model: Any -> component.pictures.load(model) },
+        LocalDroppedMedia provides dropped,
+        LocalCallDeviceSelector provides component.callDevices,
+        LocalScreenShare provides component.screenShare,
+        LocalChatListSearches provides component.shellCommands.chatListSearches,
+        LocalChatSearches provides component.shellCommands.chatSearches,
+        LocalVisibleChats provides component.chatOrder,
+        LocalAttachmentDragSource provides component.attachmentDrag,
+        LocalMessageTextSize provides messageTextSize,
+        LocalScreenSecurity provides screenSecurity,
+        LocalInAppNotifier provides component.inApp,
+    ) {
+        MyApplicationTheme(themeMode = themeMode) {
+            GlassScene {
+                val route by navController.currentBackStackEntryAsState()
+                val signedIn = route?.destination?.route == Destinations.HOME
+                val modals = component.globalModals
+                Column(Modifier.fillMaxSize()) {
+                    AppBanners()
+                    if (signedIn) {
+                        val os = remember { System.getProperty("os.name") }
+                        SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
+                    }
+                    Box(Modifier.weight(1f)) {
+                        val superseded = hiltViewModel<SupersededViewModel>()
+                        val isSuperseded by superseded.isSuperseded.collectAsState()
+                        val mainReplaced = hiltViewModel<MainReplacedViewModel>()
+                        val isReplaced by mainReplaced.isReplaced.collectAsState()
+                        GlobalModalsOver(modals, signedIn) { modalHaze ->
+                            when {
+                                isSuperseded -> SupersededScreen(viewModel = superseded)
+                                isReplaced -> MainReplacedScreen(viewModel = mainReplaced)
+                                else -> NavHost(
+                                    navController,
+                                    startDestination = startRoute,
+                                    modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
+                                ) {
+                                    windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation) }
+                                }
+                            }
+                        }
+                        CallOverlay(component.calls, component.groupCalls)
+                        PaywallNotice(component.paywallRequests)
+                        VideoCodecNotice(component.video::recheck)
+                        NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), component.authState.isLocked)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The screens the right pane serves open there, on top of what is open, and Back returns to what is below; a chat replaces
+ * what is open. Every other route goes through the window's own graph.
+ */
+@Composable
+private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navController: NavHostController, paneNavigation: NavHostController) {
+    LaunchedEffect(navigationHandler, navController, paneNavigation) {
+        navigationHandler.navigationEvents.collect { event ->
+            val paneOpen = paneNavigation.currentDestination?.route.let { it != null && it != PANE_EMPTY }
+            when {
+                event is NavigationEvent.Navigate && event.route.startsWith("${Destinations.CHAT}/") -> paneNavigation.openInPane(event.route)
+                event is NavigationEvent.Navigate && paneNavigation.serves(event.route) -> paneNavigation.navigate(event.route, event.builder)
+                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popBackStack(event.route, event.inclusive)
+                paneOpen && event is NavigationEvent.NavigateUp -> paneNavigation.popBackStack()
+                paneOpen && event is NavigationEvent.ReturnToChat -> paneNavigation.handleNavigationEvent(event)
+                else -> navController.handleNavigationEventIfRouted(event)
+            }
+        }
+    }
+}
+
+/** The screens of the window itself: the way in, and [home], the two-pane shell. */
+internal fun NavGraphBuilder.windowDestinations(navigationHandler: NavigationHandler, home: @Composable () -> Unit) {
+    composable(Destinations.WELCOME) { WelcomeScreen(navigationHandler) }
+    composable(Destinations.LOGIN) { LogInScreen(navigationHandler, routeToResume = { null }) }
+    composable(Destinations.PIN_CODE_SET_UP) { PinSetupScreen(navigationHandler) }
+    composable(Destinations.PRIVACY_LEVEL_SETUP) { PrivacyLevelSetupScreen(navigationHandler) }
+    composable(Destinations.LINK_JOIN) { LinkJoinScreen(navigationHandler) }
+    composable(Destinations.HOME) { home() }
+}
+
+/** The screens of the right pane; [onBack] leaves Settings for the list. */
+internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandler, paneNavigation: NavController, onBack: () -> Unit) {
+    chatDestination(navigationHandler)
+    attachmentViewerDestination()
+    archivedChatsDestination()
+    hiddenChatsDestination(navigationHandler)
+    conversationMediaDestination()
+    groupMembersDestination()
+    settingsDestinations(paneNavigation, navigationHandler)
+    composable(SETTINGS_PANE) {
+        SettingsScreen(navigationHandler, onBack = onBack)
+    }
+    composable(Destinations.LINKED_DEVICES) {
+        BackupScaffold(
+            title = stringResource(R.string.linked_devices_title),
+            subtitle = stringResource(R.string.linked_devices_is_linked),
+            onBack = navigationHandler::navigateUp,
+        ) { LinkedHistorySection() }
+    }
+}
+
+private fun NavHostController.serves(route: String): Boolean = currentDestination != null && graph.findNode(route) != null
+
+/** Routes the window has no screen for are dropped: the actions that lead to them are shared with the phone. */
+internal fun NavController.handleNavigationEventIfRouted(event: NavigationEvent) {
+    try {
+        handleNavigationEvent(event)
+    } catch (e: IllegalArgumentException) {
+        Logger.d("DesktopRoot", "No screen for a ${event::class.simpleName} route")
+    }
+}
+
+@Composable
+private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopComponent, paneNavigation: NavHostController) {
+    val commands = component.shellCommands
+    val twoPanes by rememberUpdatedState(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= TWO_PANE_MIN_WIDTH)
+    LaunchedEffect(component) {
+        withContext(Dispatchers.IO) { component.runMessageExpiry() }
+    }
+    LaunchedEffect(commands, paneNavigation) {
+        commands.shortcuts.collect { command ->
+            when (command) {
+                ShortcutCommand.QuickSwitcher -> searchChatList(commands, twoPanes, ChatListSearch.QUICK_SWITCH)
+                ShortcutCommand.SearchMessages -> searchChatList(commands, twoPanes, ChatListSearch.MESSAGES)
+                ShortcutCommand.SearchInChat -> commands.chatSearches.tryEmit(Unit)
+                ShortcutCommand.Settings -> paneNavigation.openInPane(SETTINGS_PANE)
+                ShortcutCommand.LockNow -> {
+                    component.callHangup.endAll()
+                    component.sessionLock.lockNow()
+                }
+                ShortcutCommand.PreviousChat -> component.chatOrder.step(paneNavigation.openChatId(), -1)
+                ShortcutCommand.NextChat -> component.chatOrder.step(paneNavigation.openChatId(), 1)
+                is ShortcutCommand.JumpToChat -> component.chatOrder.jump(command.position)
+            }
+        }
+    }
+    Box(
+        Modifier.onEscape {
+            val paneOpen = paneNavigation.currentDestination?.route.let { it != null && it != PANE_EMPTY }
+            when {
+                BackHandlers.dispatch() -> true
+                paneOpen -> {
+                    navigationHandler.navigateUp()
+                    true
+                }
+                else -> false
+            }
+        },
+    ) {
+        TwoPaneShell(
+            list = { open ->
+                Column {
+                    Box(Modifier.weight(1f)) { ChatsScreen(navigationHandler) }
+                    SettingsRow(
+                        label = stringResource(R.string.settings_title),
+                        onClick = { open(SETTINGS_PANE) },
+                        onClickLabel = stringResource(R.string.settings_title),
+                    )
+                }
+            },
+            pane = { paneDestinations(navigationHandler, paneNavigation, commands::requestList) },
+            paneNavigation = paneNavigation,
+            showList = commands.showList,
+        )
+    }
+}
+
+/** Opens a search of the chat list, bringing the list back first when the open screen covers it. */
+private fun searchChatList(commands: ShellCommands, listShown: Boolean, search: ChatListSearch) {
+    if (!listShown) commands.requestList()
+    commands.requestChatListSearch(search)
+}
+
+private fun NavHostController.openChatId(): String? = currentBackStackEntry
+    ?.takeIf { it.destination.route?.startsWith("${Destinations.CHAT}/") == true }
+    ?.arguments?.read { getStringOrNull("conversationId") }
+
+/** The right pane's route for Settings, the one screen of it that has no route on the phone: there it is a tab. */
+internal const val SETTINGS_PANE = "settings"
+
+private fun droppedOf(batch: List<IncomingMedia>) = DroppedMedia(
+    files = batch.filterIsInstance<IncomingMedia.FromFile>().map { it.file.toURI().toString() },
+    images = batch.filterIsInstance<IncomingMedia.FromImage>().map { ReceivedImage(it.png, "image/png") },
+)
+
+/** Ctrl+V on Windows and Linux, Cmd+V on macOS, never with Alt: AltGr+V types a character on some layouts. */
+internal fun KeyEvent.isPasteShortcut(mac: Boolean): Boolean =
+    type == KeyEventType.KeyDown && key == Key.V && !isAltPressed && (if (mac) isMetaPressed else isCtrlPressed)
+
+/** Files or a picture on the clipboard go to the open chat's composer, and any other paste is left to the text field. */
+private fun Modifier.pasteMedia(inbox: ComposerInbox): Modifier = onPreviewKeyEvent { event ->
+    if (!event.isPasteShortcut(System.getProperty("os.name").startsWith("Mac"))) return@onPreviewKeyEvent false
+    val media = ClipboardPaste().read()
+    inbox.offer(media)
+    media.isNotEmpty()
+}
+
+/** The route the app opens on, and whether the setup finished here, which the connection waits on; the same answer the phone's start gives. */
+suspend fun DesktopComponent.openingRoute(): String {
+    val result = startDestination()
+    if (!result.checkFailed || result.destination == StartDestination.LOGIN) {
+        authState.setSetupCompletedState(result.destination == StartDestination.LOGIN)
+    }
+    return when (result.destination) {
+        StartDestination.LOGIN -> Destinations.LOGIN
+        StartDestination.WELCOME, StartDestination.CLEAR_APP_DATA -> Destinations.WELCOME
+    }
+}

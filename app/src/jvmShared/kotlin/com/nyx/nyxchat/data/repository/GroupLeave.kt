@@ -1,0 +1,241 @@
+package com.nyx.nyxchat.data.repository
+
+import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
+import com.nyx.nyxchat.data.navia.NaviaClosedException
+import com.nyx.nyxchat.data.repository.GroupRepositoryImpl.Companion.GROUP_FLOW_TAG
+import com.nyx.nyxchat.domain.control.SystemLine
+import com.nyx.nyxchat.domain.control.SystemLineCodec
+import com.nyx.nyxchat.domain.group.GroupFailure
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
+import com.nyx.nyxchat.domain.rebind.LeaveRoute
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.map
+
+// How GroupRepositoryImpl records a member who left, leaves a group itself and drops the keys of
+// ended memberships.
+
+/**
+ * The body of [recordMemberLeft]'s transaction. The caller holds [withRosterLock].
+ *
+ * The member's row stays as a tombstone rather than being deleted: the DID-occupancy checks
+ * keep counting it, a roster cannot add it back, and its name still signs old messages.
+ */
+internal suspend fun GroupRepositoryImpl.applyMemberLeave(
+    groupId: String,
+    memberGroupDid: String,
+    leftAt: Long,
+    lineAt: Long = leftAt,
+): GroupLeaveOutcome {
+    if (groupMemberDao.getSelfMember(groupId) == null) return GroupLeaveOutcome.NOT_OUR_GROUP
+    if (memberGroupDid in groupMemberDao.getAllOurGroupDids()) return GroupLeaveOutcome.OUR_OWN_DID
+
+    val member = groupMemberDao.getMember(groupId, memberGroupDid) ?: return GroupLeaveOutcome.UNKNOWN_MEMBER
+    if (member.isSelf) return GroupLeaveOutcome.OUR_OWN_DID
+    if (member.leftAt != null) return GroupLeaveOutcome.ALREADY_LEFT
+
+    tombstoneMember(groupId, memberGroupDid, leftAt, GroupMemberLeftReason.LEFT)
+    writeMemberLine(groupId, SystemLine.MemberEvent.LEFT, memberGroupDid, byDid = null, at = lineAt)
+    return GroupLeaveOutcome.LEFT
+}
+
+/**
+ * Writes the system line that tells the chat of [groupId] what happened to [memberDid], inside
+ * the caller's transaction. Nothing is written when the group has no conversation here: the
+ * line's foreign key would fail and roll the member change back, and the frame would come again
+ * for ever. The line is read and unattributed, so it never touches the conversation's timestamp,
+ * its unread count or a notification.
+ */
+internal suspend fun GroupRepositoryImpl.writeMemberLine(
+    groupId: String,
+    event: SystemLine.MemberEvent,
+    memberDid: String,
+    byDid: String?,
+    at: Long,
+) {
+    if (conversationDao.getConversationById(groupId) == null) return
+    messageDao.insertNewMessage(MessageControlOps.systemLine(groupId, SystemLineCodec.memberContent(event, memberDid, byDid), at))
+}
+
+/**
+ * Turns a current member's row into a tombstone for [reason], rewrites the conversation's
+ * participants from the members who remain, drops the member's rows from the roster outbox and,
+ * unless [keepSession], the member's Olm session. Runs inside the caller's transaction, under
+ * [withRosterLock].
+ *
+ * The creator's own removal keeps the session: the removed member is still owed the
+ * `group-remove` that tells it, and that frame needs a session to be packed. It goes once the
+ * mediator has taken that frame ([deliverQueuedRemove]).
+ */
+internal suspend fun GroupRepositoryImpl.tombstoneMember(
+    groupId: String,
+    memberGroupDid: String,
+    at: Long,
+    reason: GroupMemberLeftReason,
+    keepSession: Boolean = false,
+) {
+    groupMemberDao.markLeft(groupId, memberGroupDid, at, reason.name)
+    updateConversationParticipants(groupId)
+    groupRosterOutboxDao.remove(groupId, memberGroupDid)
+    // Nothing renews the mark on a member who is gone
+    pay.forget(listOf(memberGroupDid))
+    if (!keepSession) dropSessionOf(groupId, memberGroupDid)
+}
+
+// Keys of ended memberships
+
+internal suspend fun GroupRepositoryImpl.purgeEndedKeys(endedBefore: Long): Result<Int> = try {
+    var deleted = 0
+    for (membership in endedGroupMembershipDao.getWithKeysEndedBefore(endedBefore)) {
+        val outcome = try {
+            withRosterLock { deleteKeysIfNothingOwed(membership) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: NaviaClosedException) {
+            // The app lock closed Navia: every DID after this one would fail the same way
+            Logger.i(GROUP_FLOW_TAG, "Navia is closed; the keys of ended memberships wait for a later pass")
+            break
+        } catch (e: Exception) {
+            // One DID whose keys cannot be deleted does not hold up the rest
+            Logger.w(GROUP_FLOW_TAG, "Could not delete the keys of an ended membership: ${e.javaClass.simpleName}")
+            false
+        }
+        if (outcome) deleted++
+    }
+    val forgotten = endedGroupMembershipDao.deleteSettledOfDeletedGroups()
+    if (deleted > 0 || forgotten > 0) {
+        Logger.i(GROUP_FLOW_TAG, "Deleted the keys of $deleted ended membership(s); forgot $forgotten of deleted groups")
+    }
+    Result.success(deleted)
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
+    Logger.e(GROUP_FLOW_TAG, "Deleting the keys of ended memberships failed: ${e.javaClass.simpleName}")
+    Result.failure(e)
+}
+
+/**
+ * Deletes the keys of [membership]'s group DID when nothing needs them any more. The caller
+ * holds [withRosterLock], so no delivery packs from the DID and no late accept queues a leave from
+ * it between the check and the deletion.
+ *
+ * The keys stay while a `group-leave` or a `group-remove` is still queued from the DID, while
+ * one of our member rows holds it, and while we are in the group again under another DID: a
+ * group we joined again keeps them until that membership ends too. They are recorded as deleted
+ * only after Navia removed them, so a crash in between deletes them again on the next pass.
+ *
+ * @return whether the keys were deleted
+ */
+private suspend fun GroupRepositoryImpl.deleteKeysIfNothingOwed(membership: EndedGroupMembershipEntity): Boolean {
+    val did = membership.ourGroupDid
+    if (groupLeaveOutboxDao.hasQueuedFrom(did) || groupRemoveOutboxDao.hasQueuedFrom(did)) return false
+    if (did in groupMemberDao.getAllOurGroupDids()) return false
+    if (groupMemberDao.getSelfMember(membership.groupId) != null) return false
+
+    // A group mailbox is closed before its keys go: its link authenticates with them
+    if (!receiveDids.discard(did)) return false
+    pay.forget(listOf(did))
+    naviaManager.removeDidKeysIfOpen(did)
+    endedGroupMembershipDao.markKeysDeleted(did, System.currentTimeMillis())
+    return true
+}
+
+// Our Own Leave
+
+/** The body of [leaveGroup]: the leave's transaction, then its closing advertise and its first delivery. */
+internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine: Boolean): Result<GroupFanOutResult> {
+    val leftAt = System.currentTimeMillis()
+    // The checks share the transaction with the writes they guard, and rosterLock keeps an
+    // accept or a roster delivery from working on the group's rows halfway through.
+    // The new DID's link is dialled before the leave picks the DIDs it goes from, and never inside the transaction
+    groupMoves.get().beforeLeave(groupId)
+    val left = withRosterLock {
+        transaction { applyOwnLeave(groupId, leftAt, eraseMine) }
+    }
+
+    if (left == null) {
+        Logger.w(GROUP_FLOW_TAG, "Refusing to leave a group that is not an active group of ours")
+        return Result.failure(GroupFailure.NotActiveGroup())
+    }
+
+    Logger.i(GROUP_FLOW_TAG, "Left a group; telling ${left.recipients} member(s)")
+    // Nothing receives on the DID any more: the writer sends its one closing advertise, as a
+    // delete does, right after the commit. It returns at once, and the frames below do not
+    // need it.
+    mediatorAuthAdvertiser.advertiseLater(left.ourGroupDid)
+    left.otherDids.forEach { mediatorAuthAdvertiser.advertiseLater(it) }
+    // A removal we still owe goes first: a member who applies our leave before it no longer
+    // takes a removal from us
+    deliverRemove(groupId)
+    // The leave has committed whatever this delivery does: a failure here leaves the rows
+    // queued for the reconnect sweep, which is what the outbox is for.
+    val delivered = deliverLeave(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
+    return Result.success(delivered)
+}
+
+/** What [applyOwnLeave] committed: the group DID we left from and how many members are owed the leave. */
+internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherDids: List<String> = emptyList())
+
+/**
+ * The body of [leaveGroup]'s transaction. The caller holds [withRosterLock].
+ *
+ * - Only an ACTIVE group conversation for which we hold our own member row can be left.
+ * - The members owed the leave are read before their rows go: every current member other than
+ *   us. A member who already left has a tombstone and gets nothing.
+ * - The roster queue goes with the members it was for, and so do the answers we still owed to
+ *   invites into the group and the removals kept for a creator we never learned. Our invites
+ *   still waiting for an answer become CANCELLED: an accept that arrives later writes no member
+ *   into a group we are no longer in, and its accepter is owed the leave instead
+ *   ([recordInviteAccept]).
+ * - Every current member row of the group goes, ours included, so routing finds no group for
+ *   any of its DIDs and a message still sent to us there is dropped. The tombstones of members
+ *   who left before us stay: they still name those members' old messages, which the
+ *   participant list no longer does, and keep their DIDs spoken for on this device.
+ * - The conversation keeps its participant list: it is what still names the senders of the
+ *   old messages and marks ours as our own.
+ * - The membership is recorded as ended by our leave, with the group DID we left from, whose
+ *   keys are deleted once nothing is owed from it ([deleteKeysOfEndedMemberships]).
+ * - A removal we sent as the creator and still owe stays queued: it goes out ahead of the leave.
+ * - [eraseMine] marks every row, so that its frame carries `"erase": true` on every retry.
+ *
+ * @return null when the group cannot be left, and nothing was written
+ */
+internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: Long, eraseMine: Boolean = false): OwnLeave? {
+    val conversation = conversationDao.getConversationById(groupId) ?: return null
+    if (conversation.type != ConversationType.GROUP.name || conversation.status != ConversationStatus.ACTIVE.name) return null
+    val ourGroupDid = groupMemberDao.getOurGroupDid(groupId) ?: return null
+
+    val recipients = groupMemberDao.getOtherMemberDids(groupId)
+    // A group that is moving onto a mailbox has two DIDs: each member is told from the one they know
+    val routes = groupMoves.get().leaveRoutes(groupId, ourGroupDid, recipients)
+    val rows = recipients.flatMap { recipientDid ->
+        (routes[recipientDid] ?: listOf(LeaveRoute(ourGroupDid))).map { route ->
+            GroupLeaveOutboxEntity(
+                groupId = groupId,
+                recipientDid = recipientDid,
+                ourGroupDid = route.did,
+                queuedAt = leftAt,
+                erase = eraseMine,
+                notBefore = leftAt + route.delayMs,
+            )
+        }
+    }
+    if (rows.isNotEmpty()) groupLeaveOutboxDao.enqueue(rows)
+
+    val otherDids = rows.map { it.ourGroupDid }.filter { it != ourGroupDid }.distinct()
+    for (did in listOf(ourGroupDid) + otherDids) recordEndedMembership(groupId, did, GroupMemberLeftReason.LEFT, leftAt)
+    groupRosterOutboxDao.clearGroup(groupId)
+    groupInviteAnswerOutboxDao.clearGroup(groupId)
+    groupPendingRemovalDao.clearGroup(groupId)
+    groupPendingFrameDao.clearGroup(groupId)
+    groupInviteDao.cancelPendingInvitesForGroup(groupId)
+    groupMemberDao.deleteCurrentMembersForGroup(groupId)
+    conversationDao.updateStatus(groupId, ConversationStatus.CLOSED.name)
+    return OwnLeave(ourGroupDid = ourGroupDid, recipients = recipients.size, otherDids = otherDids)
+}

@@ -1,0 +1,113 @@
+package com.nyx.nyxchat.data.call
+
+import com.nyx.nyxchat.data.navia.NaviaClosedException
+import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.websocket.CallFrameSink
+import com.nyx.nyxchat.data.websocket.InboundOrigin
+import com.nyx.nyxchat.data.websocket.MediatorEnvelope
+import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
+
+/**
+ * The call lane's decode path (`docs/protocols/calls.md`, "On the device"): unpack, ACK by `delivery_id` at once, drop what
+ * is not a `navia-call/1.0` message, run the calls protocol checks, and hand the signal to the runtime. It
+ * writes no journal row and no receipt. A frame that arrives while Navia is closed stays unACKed.
+ */
+@Singleton
+class CallFrameHandler @Inject constructor(
+    private val navia: NaviaManager,
+    private val codec: CallSignalCodec,
+    private val peers: CallPeerResolver,
+    private val runtime: Provider<CallRuntime>,
+    private val routes: CallRoutes = CallRoutes(),
+) : CallFrameSink {
+
+    override suspend fun onCallFrame(frame: String, origin: InboundOrigin?, ack: (String) -> Unit) {
+        try {
+            val envelope = MediatorEnvelope.parse(frame)
+            val deliveryId = envelope.deliveryId
+            val unpacked = try {
+                navia.unpackIfOpen(envelope.payload)
+            } catch (e: NaviaClosedException) {
+                Logger.d(TAG, "Navia closed - call frame left for redelivery")
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A verdict on the frame or a fault that redelivery will not change: settle it
+                Logger.w(TAG, "Call frame not unpacked (${e.javaClass.simpleName})")
+                deliveryId?.let(ack)
+                return
+            }
+            if (!CallSignalCodec.isCallType(unpacked.msgType)) {
+                deliveryId?.let(ack)
+                return dropped("not a call type")
+            }
+            // Asked before the ACK, for every recipient: a Navia that closes in between leaves the frame for redelivery
+            val mailboxOnMain = origin == null &&
+                try {
+                    unpacked.to.any { navia.isMailboxDidIfOpen(it) }
+                } catch (e: NaviaClosedException) {
+                    Logger.d(TAG, "Navia closed - call frame left for redelivery")
+                    return
+                }
+            deliveryId?.let(ack)
+            val to = unpacked.to.firstOrNull() ?: return dropped("no recipient")
+            if (origin != null) {
+                if (!origin.isMailbox) return dropped("link is not a mailbox")
+                if (unpacked.to != listOf(origin.whistleDid)) return dropped("addressed to another account than its link")
+            } else if (mailboxOnMain) {
+                return dropped("mailbox signal on the main socket")
+            }
+            val body = try {
+                JSONObject(unpacked.body)
+            } catch (e: Exception) {
+                return dropped("body is not JSON")
+            }
+            val parsed = codec.parse(unpacked.msgType, body, unpacked.body.toByteArray(Charsets.UTF_8).size) as? CallSignalParseResult.Valid
+                ?: return dropped("signal failed validation")
+            val peer = peers.inbound(unpacked.from, to)
+                ?: peers.live(unpacked.from, to, runtime.get().state.value.livePeers.peers)
+                ?: return dropped("no active direct chat for the pair")
+            val signal = parsed.signal
+            // The first device of the peer heard from settles the call; another device of the peer is not taken any more (protocol 10.4)
+            if (!routes.settle(signal.callId, unpacked.from)) return dropped("call is settled with another device")
+            val taken = runtime.get().onSignal(peer, signal, ageOf(frame))
+            if (taken && routes.isPlaced(signal.callId) && settlesOurCall(signal)) runtime.get().releaseOtherDevices(peer, signal.callId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "Call frame dropped (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** An answer, a decline or a busy from one device of the callee: the callee's other devices stop ringing. */
+    private fun settlesOurCall(signal: CallSignal): Boolean = when (signal) {
+        is CallSignal.Answer -> signal.rev == 1L
+        is CallSignal.End -> signal.reason == CallEndReason.DECLINED || signal.reason == CallEndReason.BUSY
+        else -> false
+    }
+
+    private fun dropped(reason: String) {
+        Logger.w(TAG, "Call frame dropped: $reason")
+    }
+
+    /** Only the mediator sets `age_ms`; a frame without it cannot be shown to be fresh, so it counts as too old to ring. */
+    private fun ageOf(frame: String): Long = try {
+        val json = JSONObject(frame)
+        if (json.has("age_ms")) json.getLong("age_ms") else CallConstants.ANSWERABLE_OFFER_AGE_MS
+    } catch (e: Exception) {
+        CallConstants.ANSWERABLE_OFFER_AGE_MS
+    }
+
+    private companion object {
+        const val TAG = "CallFrameHandler"
+    }
+}

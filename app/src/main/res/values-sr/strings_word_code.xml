@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Jednokratni kod nije mogao da se napravi. Osveži da pokušaš ponovo.</string>
+    <string name="word_code_limit">Danas je napravljeno previše jednokratnih kodova. Pokušaj ponovo kasnije.</string>
+    <string name="word_code_words_a11y">Jednokratni kod: %1$s</string>
+    <string name="word_code_enter">Unesi kod</string>
+    <string name="word_code_field_code">Osam reči</string>
+    <string name="word_code_field_note">Beleška (nije obavezno)</string>
+    <string name="word_code_note_hint">Nešto što bi prepoznao samo on ili ona.</string>
+    <string name="word_code_send">Pošalji</string>
+    <string name="word_code_error_word">Reč %1$d nije prepoznata.</string>
+    <string name="word_code_error_checksum">Ove reči ne idu zajedno. Proveri svaku.</string>
+    <string name="word_code_error_length">Kod ima osam reči.</string>
+    <string name="word_code_error_invalid">Ovaj kod nije važeći ili je već iskorišćen.</string>
+    <string name="word_code_error_rate">Previše pokušaja. Pokušaj ponovo kasnije.</string>
+    <string name="word_code_sent">Zahtev je poslat. Ćaskanje se otvara ako ga prihvati.</string>
+    <string name="invite_code_pending_name">Zahtev jednokratnim kodom</string>
+    <string name="accept_invitation_code_title">Zahtev za povezivanje</string>
+    <string name="accept_invitation_code_description">Prihvati samo ako ga prepoznaješ. Videće ime i sliku tvog profila.</string>
+    <string name="accept_invitation_code_from">Sa tvog jednokratnog koda</string>
+</resources>

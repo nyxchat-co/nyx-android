@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">إرسال التشخيص</string>
+    <string name="diag_send_description">تقرير مجهول عن الأخطاء الأخيرة يُرسل عبر Tor. تراه أولًا، ولا يُرسل أي شيء ما لم تضغط الزر.</string>
+    <string name="diag_clear_label">مسح سجل التشخيص</string>
+    <string name="diag_cleared">تم مسح سجل التشخيص</string>
+    <string name="diag_sheet_title">التشخيص</string>
+    <string name="diag_sheet_summary">تقرير عن %1$s خلال %2$s. لا يحتوي على أسماء أو جهات اتصال أو رسائل أو عناوين.</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="zero">%d خطأ مسجّل</item>
+        <item quantity="one">خطأ مسجّل واحد</item>
+        <item quantity="two">خطأين مسجّلين</item>
+        <item quantity="few">%d أخطاء مسجّلة</item>
+        <item quantity="many">%d خطأً مسجّلًا</item>
+        <item quantity="other">%d خطأ مسجّل</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="zero">آخر %d يوم</item>
+        <item quantity="one">آخر يوم</item>
+        <item quantity="two">آخر يومين</item>
+        <item quantity="few">آخر %d أيام</item>
+        <item quantity="many">آخر %d يومًا</item>
+        <item quantity="other">آخر %d يوم</item>
+    </plurals>
+    <string name="diag_show_raw">إظهار ما يُرسل</string>
+    <string name="diag_hide_raw">إخفاء ما يُرسل</string>
+    <string name="diag_sheet_empty">لم يُسجَّل شيء منذ آخر مرة مُسح فيها السجل.</string>
+    <string name="diag_send_button">إرسال عبر Tor</string>
+    <string name="diag_code_note">أعطِ هذا الرمز لدعم Nyx إذا طلبه. به يمكن ربط التقرير بك وحذفه.</string>
+    <string name="diag_status_sending">جارٍ الإرسال عبر Tor. قد يستغرق ذلك دقيقة.</string>
+    <string name="diag_status_waiting">Tor غير جاهز أو الخادم مشغول. يبقى التقرير على هذا الهاتف ويُرسل عندما يتاح ذلك.</string>
+    <string name="diag_status_sent">تم الإرسال.</string>
+</resources>

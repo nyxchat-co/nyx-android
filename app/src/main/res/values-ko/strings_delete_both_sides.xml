@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">%1$s 쪽에서도 삭제</string>
+    <string name="delete_also_direct_note">Nyx가 %1$s 님의 앱에도 이 채팅을 삭제하도록 요청합니다. 삭제를 보장할 수는 없습니다. 상대가 오프라인이면 요청은 최대 30일간 대기하고, 앱이 요청을 무시할 수 있으며, 상대가 저장하거나 전달하거나 백업한 내용은 남습니다.</string>
+    <string name="delete_also_group">내가 보낸 메시지를 모두에게서 삭제</string>
+    <string name="delete_also_group_note">멤버들의 앱에 회원님이 보낸 메시지를 삭제하도록 요청합니다. 다른 사람의 메시지는 그대로 남으며, 누구든 사본을 보관했을 수 있습니다.</string>
+    <string name="delete_also_whistle">%1$s 쪽에서도 삭제</string>
+    <string name="delete_also_whistle_note">Nyx가 %1$s의 서버에 스레드(메시지, 파일, 그리고 이를 여는 키)를 지우도록 요청합니다. 운영자가 이미 읽거나 복사하거나 내보낸 내용은 되돌릴 수 없으며, 조직은 법적 보존 상태로 두었거나 차단한 스레드를 보관할 수 있습니다.</string>
+    <string name="delete_also_many">상대방 쪽에서도 삭제</string>
+    <string name="delete_also_many_note">Nyx가 상대방의 앱과 조직에도 삭제를 요청합니다. 실제로 삭제된다는 보장은 없습니다.</string>
+    <string name="delete_unreachable_title">%1$s에 연결하지 못했습니다</string>
+    <string name="delete_unreachable_message">스레드는 어디에서도 삭제되지 않았습니다.</string>
+    <string name="delete_unreachable_retry">다시 시도</string>
+    <string name="delete_unreachable_phone_only">이 휴대폰에서만 삭제</string>
+    <string name="delete_both_sides_asked_to_erase">삭제했습니다. %1$s에 사본을 지워 달라고 요청했습니다.</string>
+    <string name="chat_no_longer_available">이 채팅은 더 이상 사용할 수 없습니다.</string>
+
+</resources>

@@ -1,0 +1,265 @@
+package com.nyx.nyxchat.data.call
+
+import com.nyx.nyxchat.CallTokenKat
+import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.navia.WhistleDidOnMainSocketException
+import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
+import com.nyx.nyxchat.data.whistle.ControlReply
+import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.data.whistle.PeerDirectPacked
+import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallFailure
+import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.pay.FakeUiState
+import com.nyx.nyxchat.domain.pay.FundResult
+import com.nyx.nyxchat.domain.pay.MarkKind
+import com.nyx.nyxchat.domain.pay.MemoryWallet
+import com.nyx.nyxchat.domain.pay.PayFunding
+import com.nyx.nyxchat.domain.pay.PayUiState
+import com.nyx.nyxchat.domain.pay.ScriptedFunds
+import com.nyx.nyxchat.domain.pay.engineOf
+import com.nyx.nyxchat.domain.websocket.model.ControlResult
+import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.utils.Base64Url
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What a `call-relay` comes to for each answer of the mediator (`docs/protocols/calls.md`, "Mediator control plane"). */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class CallSignalSenderTest {
+
+    private val peer = CallPeer("c1", "did:peer:2.EzOur", "did:peer:2.EzPeer")
+    private val signal = CallSignal.End(requireNotNull(CallId.parse("6f1c2b0e-8d3a-4e55-9a7b-0123456789ab")), seq = 3, reason = CallEndReason.HANGUP)
+
+    private val links: MailboxLinks = mock()
+
+    private val offer = CallSignal.Offer(requireNotNull(CallId.parse("6f1c2b0e-8d3a-4e55-9a7b-0123456789ab")), seq = 1, media = CallMedia.AUDIO, sdp = "v=0")
+
+    private suspend fun outcomeOf(vararg answers: ControlResult, pay: PayFunding = PayFunding.None, ui: PayUiState = FakeUiState()): Pair<RelayOutcome, Int> {
+        val control: MediatorControlClient = mock()
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(answers.first(), *answers.drop(1).toTypedArray())
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+        val outcome = CallSignalSender(control, navia, CallSignalCodec(), pay, dagger.Lazy { links }, ui).send(peer, offer)
+        verify(control, times(answers.size.coerceAtMost(3))).request(any(), any(), any(), any(), anyOrNull(), any())
+        return outcome to answers.size
+    }
+
+    @Test
+    fun `a call from a mailbox did sends its signal on the mailbox link and never on the main socket`() = runTest {
+        val control: MediatorControlClient = mock()
+        val navia: NaviaManager = mock()
+        // Navia refuses a main-socket pack from a mailbox DID exactly as the real one does
+        whenever(navia.packDirectIfOpen(any(), eq(peer.ourDid), any())).thenAnswer { throw WhistleDidOnMainSocketException() }
+        whenever(navia.packPeerDirectIfOpen(any(), eq(peer.ourDid), any())).thenReturn(PeerDirectPacked(peer.ourDid, """{"protected":"x"}"""))
+        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+        whenever(links.owns(peer.ourDid)).thenReturn(true)
+        whenever(links.dial(peer.ourDid)).thenReturn(true)
+        whenever(links.request(eq(peer.ourDid), any(), any(), any(), any())).thenReturn(ControlReply(ControlResult.Acked, 1))
+
+        val outcome = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, signal)
+
+        assertEquals(RelayOutcome.Acked, outcome)
+        verify(links).request(eq(peer.ourDid), eq("https://didcomm.org/navia/1.0/call-relay"), any(), any(), any())
+        verify(control, never()).request(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `a relay carries the ring token of the known-answer vector as auth and no sender`() = runTest {
+        val control: MediatorControlClient = mock()
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        val ring = CallTokenKat.aliceRingsBob
+        whenever(navia.callTokenIfOpen(ring.caller, ring.callee)).thenReturn(ring.token)
+        val aliceCallsBob = CallPeer("c1", ring.caller, ring.callee)
+
+        CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(aliceCallsBob, signal)
+
+        val members = argumentCaptor<JSONObject>()
+        verify(control).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
+        assertEquals(ring.tokenB64Url, members.firstValue.getString("auth"))
+        assertEquals(ring.callee, members.firstValue.getString("next"))
+        assertFalse(members.firstValue.has("sender"))
+    }
+
+    @Test
+    fun `a call whose token cannot be derived is not sent`() = runTest {
+        val control: MediatorControlClient = mock()
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        whenever(navia.callTokenIfOpen(any(), any())).thenThrow(IllegalStateException("no key"))
+
+        val outcome = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, signal)
+
+        assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), outcome)
+        verify(control, never()).request(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `the pack check reads the registries and packs nothing`() = runTest {
+        val navia: NaviaManager = mock()
+        whenever(navia.isMailboxDidIfOpen(peer.ourDid)).thenReturn(true)
+        whenever(links.owns(peer.ourDid)).thenReturn(true)
+        val sender = CallSignalSender(mock(), navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+
+        assertEquals(true, sender.canPack(peer))
+
+        whenever(links.owns(peer.ourDid)).thenReturn(false)
+        assertEquals(false, sender.canPack(peer))
+        verify(navia, never()).packPeerDirectIfOpen(any(), any(), any())
+        verify(navia, never()).packDirectIfOpen(any(), any(), any())
+    }
+
+    @Test
+    fun `should settle each answer of the mediator as the design says`() = runTest {
+        assertEquals(RelayOutcome.Acked, outcomeOf(ControlResult.Acked).first)
+        assertEquals("replayed means the first attempt went through", RelayOutcome.Acked, outcomeOf(ControlResult.Nacked(NackCode.REPLAYED, null)).first)
+        assertEquals(RelayOutcome.Failed(CallFailure.NOT_CALLABLE, false), outcomeOf(ControlResult.Nacked(NackCode.NOT_CALLABLE, null)).first)
+        assertEquals(RelayOutcome.Failed(CallFailure.RATE_LIMITED, false), outcomeOf(ControlResult.Nacked(NackCode.RATE_LIMITED, null)).first)
+    }
+
+    @Test
+    fun `should send once more under a fresh id after a stale session, and only once`() = runTest {
+        assertEquals(RelayOutcome.Acked, outcomeOf(ControlResult.Nacked(NackCode.STALE_SESSION, null), ControlResult.Acked).first)
+        assertEquals(
+            RelayOutcome.Failed(CallFailure.UNAVAILABLE, false),
+            outcomeOf(ControlResult.Nacked(NackCode.STALE_SESSION, null), ControlResult.Nacked(NackCode.STALE_SESSION, null)).first,
+        )
+    }
+
+    @Test
+    fun `should fund the callee with a ring mark and send once more when the mediator wants payment`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val funds = ScriptedFunds()
+        val pay = engineOf(wallet = wallet, funds = funds)
+
+        val outcome = outcomeOf(ControlResult.Nacked(NackCode.PAYMENT_REQUIRED, null), ControlResult.Acked, pay = pay)
+
+        assertEquals(RelayOutcome.Acked, outcome.first)
+        assertEquals(listOf(listOf(peer.ourDid to MarkKind.IN), listOf(peer.peerDid to MarkKind.RING)), funds.frames.map { frame -> frame.map { it.did to it.kind } })
+        assertEquals(2, wallet.spentCount("2026-12"))
+    }
+
+    @Test
+    fun `should mark the own did for answers on the first call only`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 3) }
+        val funds = ScriptedFunds()
+        val pay = engineOf(wallet = wallet, funds = funds)
+
+        outcomeOf(ControlResult.Acked, pay = pay)
+        outcomeOf(ControlResult.Acked, pay = pay)
+
+        assertEquals(listOf(listOf(peer.ourDid to MarkKind.IN)), funds.frames.map { frame -> frame.map { it.did to it.kind } })
+        assertEquals(1, wallet.spentCount("2026-12"))
+    }
+
+    @Test
+    fun `should mark the own did before the offer only, never for another signal`() = runTest {
+        val asked = ArrayList<MarkKind>()
+        val pay = object : PayFunding by PayFunding.None {
+            override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult {
+                asked += kind
+                return FundResult(emptySet(), emptySet(), emptySet())
+            }
+        }
+        val control: MediatorControlClient = mock()
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+        val sender = CallSignalSender(control, navia, CallSignalCodec(), pay, dagger.Lazy { links }, FakeUiState())
+
+        sender.send(peer, signal)
+        assertEquals(emptyList<MarkKind>(), asked)
+
+        sender.send(peer, offer)
+        assertEquals(listOf(MarkKind.IN), asked)
+    }
+
+    @Test
+    fun `should not end the send loop when the own mark throws`() = runTest {
+        val pay = object : PayFunding by PayFunding.None {
+            override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult = throw IllegalStateException("gate closed")
+        }
+
+        val outcome = outcomeOf(ControlResult.Acked, pay = pay)
+
+        assertEquals(RelayOutcome.Acked, outcome.first)
+    }
+
+    @Test
+    fun `should fail before ringing when the own mark is missing and enforcement is on`() = runTest {
+        val control: MediatorControlClient = mock()
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+        val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState(enforcedNow = true))
+
+        assertEquals(RelayOutcome.Failed(CallFailure.NEEDS_SUBSCRIPTION, false), sender.send(peer, offer))
+        verify(control, never()).request(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `should say the call needs a subscription when there is no token, and refuse it when the callee is still unpaid after funding`() = runTest {
+        val refused = RelayOutcome.Failed(CallFailure.REFUSED, false)
+        assertEquals(RelayOutcome.Failed(CallFailure.NEEDS_SUBSCRIPTION, false), outcomeOf(ControlResult.Nacked(NackCode.PAYMENT_REQUIRED, null), pay = engineOf()).first)
+
+        val wallet = MemoryWallet().apply { give("2026-12", 3) }
+        val twice = outcomeOf(ControlResult.Nacked(NackCode.PAYMENT_REQUIRED, null), ControlResult.Nacked(NackCode.PAYMENT_REQUIRED, null), pay = engineOf(wallet = wallet))
+        assertEquals(refused, twice.first)
+        assertEquals(2, wallet.spentCount("2026-12"))
+    }
+
+    @Test
+    fun `a group ring goes to the member with the group's ring token and a ring wake, and not_callable ends it`() = runTest {
+        val member = "did:peer:2.EzMemberGroupDid"
+        val control: MediatorControlClient = mock()
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Nacked(NackCode.NOT_CALLABLE, null))
+        whenever(links.owns(any())).thenReturn(false)
+        val navia: NaviaManager = mock()
+        val inner = argumentCaptor<String>()
+        whenever(navia.packDirectIfOpen(inner.capture(), eq(peer.ourDid), eq(member))).thenReturn("""{"protected":"x"}""")
+
+        val taken = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+            .ringGroup("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, member, Base64Url.decode("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I")!!, ttlS = 31)
+
+        assertFalse(taken)
+        val members = argumentCaptor<JSONObject>()
+        verify(control, times(1)).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
+        assertEquals(member, members.firstValue.getString("next"))
+        assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", members.firstValue.getString("auth"))
+        assertEquals("ring", members.firstValue.getJSONObject("wake").getString("kind"))
+        assertEquals(31, members.firstValue.getInt("ttl_s"))
+        val ring = JSONObject(inner.firstValue)
+        assertEquals("https://didcomm.org/navia/1.0/gcall-ring", ring.getString("type"))
+        assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", ring.getJSONObject("body").getString("call_id"))
+    }
+}

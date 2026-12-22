@@ -1,0 +1,199 @@
+package com.nyx.nyxchat.domain.devices
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.OutboxSyncQueue
+import com.nyx.nyxchat.data.devices.RoomDeviceBook
+import com.nyx.nyxchat.data.devices.toDomain
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.sync.RecordingStore
+import com.nyx.nyxchat.data.sync.RecordingWire
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+
+/** What a linked device asks of its main device, and what the main device answers (protocol 7.7, `ask` and `answer`). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class RootRequestsTest {
+
+    private lateinit var database: TestAppDatabase
+    private lateinit var requests: RootRequests
+    private val wire = RecordingWire()
+    private val taken = mutableListOf<String>()
+    private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
+
+    private val ops = object : RootOps {
+        override suspend fun showCode(): String? = "code"
+
+        override suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome {
+            taken += code
+            return takeResult
+        }
+
+        override suspend fun createGroup(name: String, members: List<String>): String? = "group-1"
+
+        override suspend fun acceptGroup(groupId: String): Boolean = true
+
+        override suspend fun history(): String? = null
+    }
+
+    private val linkedDevice = OwnDeviceEntity("d-linked", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
+    private val mainDevice = OwnDeviceEntity("d-main", "Phone", "android", main = true, linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4")
+
+    @Before
+    fun setUp() {
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        val directory = DeviceDirectory(database.deviceDao())
+        requests = RootRequests(RoomDeviceBook(database.deviceDao()), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    /** This install is a linked device: its own-device row names the main device. */
+    private suspend fun asLinked() = database.deviceDao().putOwnDevice(mainDevice)
+
+    /** This install is the main device: its own-device row names a linked one. */
+    private suspend fun asMain() = database.deviceDao().putOwnDevice(linkedDevice)
+
+    private fun askOf(code: String) = Ask("a1", LinkItems.OP_TAKE_CODE, JSONObject().put("code", code))
+
+    private fun sentAnswer(): Answer = LinkItems.parseAnswer(wire.sent.last().items.single() as SyncItem.Other)!!
+
+    @Test
+    fun `an ask goes to the main device and its answer ends the wait`() = runTest {
+        asLinked()
+
+        val reply = async { requests.ask(LinkItems.OP_SHOW_CODE) }
+        runCurrent()
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        requests.onAnswer(Answer(ask.id, true, JSONObject().put("code", "abc")))
+
+        assertEquals("abc", (reply.await() as RootRequests.Reply.Done).result.getString("code"))
+    }
+
+    @Test
+    fun `an ask the main device never answers times out, and a late answer changes nothing`() = runTest {
+        asLinked()
+
+        val reply = requests.ask(LinkItems.OP_SHOW_CODE, timeoutMs = 100)
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        requests.onAnswer(Answer(ask.id, true, JSONObject()))
+
+        assertEquals(RootRequests.Reply.TimedOut, reply)
+    }
+
+    @Test
+    fun `a main device that answers it could not is reported with its error`() = runTest {
+        asLinked()
+
+        val reply = async { requests.ask(LinkItems.OP_TAKE_CODE, JSONObject().put("code", "x")) }
+        runCurrent()
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        requests.onAnswer(Answer(ask.id, false, JSONObject().put("error", RootRequests.ERROR_UNSUPPORTED)))
+
+        assertEquals(RootRequests.ERROR_UNSUPPORTED, (reply.await() as RootRequests.Reply.Failed).error)
+    }
+
+    @Test
+    fun `a device with no main device has nobody to ask and sends nothing`() = runTest {
+        assertEquals(RootRequests.Reply.NoMainDevice, requests.ask(LinkItems.OP_SHOW_CODE))
+
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `the main device takes the code of a linked device with its existing use case and answers with the chat`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), askOf("one two three"))
+
+        assertEquals(listOf("one two three"), taken)
+        val answer = sentAnswer()
+        assertEquals("a1", answer.id)
+        assertTrue(answer.ok)
+        assertEquals("conv-1", answer.result.getString("conv"))
+    }
+
+    @Test
+    fun `a code the main device could not take is answered as failed, not left to time out`() = runTest {
+        asMain()
+        takeResult = RequestWithQrUseCase.Outcome.Failed
+
+        requests.take(linkedDevice.toDomain(), askOf("one two three"))
+
+        val answer = sentAnswer()
+        assertFalse(answer.ok)
+        assertEquals(RootRequests.ERROR_FAILED, answer.result.getString("error"))
+    }
+
+    @Test
+    fun `a take-code with no code is refused without running the use case`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_TAKE_CODE, JSONObject()))
+
+        assertTrue(taken.isEmpty())
+        assertFalse(sentAnswer().ok)
+    }
+
+    @Test
+    fun `a take-code that was refused is answered with the reason the person can read`() = runTest {
+        asMain()
+        val cases = mapOf(
+            RequestWithQrUseCase.Outcome.Invalid to RootRequests.ERROR_INVALID,
+            RequestWithQrUseCase.Outcome.Known to RootRequests.ERROR_KNOWN,
+            RequestWithQrUseCase.Outcome.Failed to RootRequests.ERROR_FAILED,
+        )
+        for ((outcome, error) in cases) {
+            takeResult = outcome
+            requests.take(linkedDevice.toDomain(), askOf("{\"did\":1}"))
+            val answer = sentAnswer()
+            assertFalse(answer.ok)
+            assertEquals(error, answer.result.getString("error"))
+        }
+    }
+
+    @Test
+    fun `an operation the main device does not know is answered as unsupported`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a3", "make-coffee", JSONObject()))
+
+        assertEquals(RootRequests.ERROR_UNSUPPORTED, sentAnswer().result.getString("error"))
+    }
+
+    @Test
+    fun `a linked device does not answer an ask`() = runTest {
+        asLinked()
+
+        requests.take(mainDevice.toDomain(), askOf("one two three"))
+
+        assertTrue(taken.isEmpty())
+        assertTrue(wire.sent.isEmpty())
+    }
+}

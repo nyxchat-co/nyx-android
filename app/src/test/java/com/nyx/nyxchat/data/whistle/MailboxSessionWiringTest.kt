@@ -1,0 +1,233 @@
+package com.nyx.nyxchat.data.whistle
+
+import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.wake.MailboxActivity
+import com.nyx.nyxchat.data.wake.MailboxDialer
+import com.nyx.nyxchat.data.wake.MailboxScheduler
+import com.nyx.nyxchat.data.wake.TEST_PAD_SEED
+import com.nyx.nyxchat.data.wake.WakeKey
+import com.nyx.nyxchat.data.wake.WakeLogFollower
+import com.nyx.nyxchat.data.wake.WakeLogScheduler
+import com.nyx.nyxchat.data.wake.WakeSlot
+import com.nyx.nyxchat.data.wake.WakeState
+import com.nyx.nyxchat.data.wake.WakeTagStore
+import com.nyx.nyxchat.domain.devices.UnlinkRetry
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
+import com.nyx.nyxchat.utils.Base64Url
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import kotlin.random.Random
+
+/**
+ * [MailboxSessionWiring]: what the open app does with the mailbox links, the wake stream and the
+ * wake store. Every collaborator is scripted; time is virtual.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MailboxSessionWiringTest {
+
+    private class RecordingDialer(val owners: Map<String, String> = emptyMap()) : MailboxDialer {
+        val dialed = mutableListOf<String>()
+        private val up = mutableSetOf<String>()
+        override suspend fun mailboxes(): List<MailboxActivity> = emptyList()
+        override suspend fun mailboxOf(wakeKey: String): String? = owners[wakeKey]
+        override suspend fun dial(did: String): Boolean {
+            dialed += did
+            up += did
+            return true
+        }
+        override fun isUp(did: String): Boolean = did in up
+        override fun hangUp(did: String) {
+            up -= did
+        }
+    }
+
+    private val authentications = MutableSharedFlow<String>()
+    private val sends = MutableSharedFlow<String>()
+    private val traffic = MutableSharedFlow<String>()
+    private val hits = MutableSharedFlow<Set<String>>()
+    private val rows = MutableStateFlow<List<MailboxWakeRow>>(emptyList())
+
+    private val links: MailboxLinks = mock()
+    private val registry: MailboxRegistry = mock()
+    private val follower: WakeLogFollower = mock()
+    private val store: WakeTagStore = mock<WakeTagStore>().also { whenever(it.read()).thenReturn(WakeState()) }
+    private val wakeJob: WakeLogScheduler = mock()
+    private val accountDao: AccountDao = mock<AccountDao>().also { runBlocking { whenever(it.wakePadSeed()).thenReturn(Base64Url.encode(TEST_PAD_SEED)) } }
+    private val messages: MessageRepository = mock()
+    private val unlinks: UnlinkRetry = mock()
+    private var maximum = false
+    private val stayConnected = FakeStayConnectedRepository()
+    private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
+
+    private fun TestScope.wiring(): MailboxSessionWiring {
+        whenever(links.authentications).thenReturn(authentications)
+        whenever(links.sends).thenReturn(sends)
+        whenever(links.traffic).thenReturn(traffic)
+        whenever(registry.observeWake()).thenReturn(rows)
+        whenever(follower.hits).thenReturn(hits)
+        val scheduler = MailboxScheduler(dialer, backgroundScope, { testScheduler.currentTime }, Random(3))
+        return MailboxSessionWiring(
+            links, registry, scheduler, follower, store,
+            object : MaxAnonymityMode {
+                override fun isOn() = maximum
+
+                override val isLevelChosen = true
+            },
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, backgroundScope, StandardTestDispatcher(testScheduler),
+        )
+            .also { it.start() }
+    }
+
+    @Test
+    fun `a message written while the mailbox link was down is sent when that link authenticates`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        wiring()
+        runCurrent()
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
+    }
+
+    @Test
+    fun `a link pair that authenticates retries the unlinks it owes`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(null)
+        wiring()
+        runCurrent()
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(unlinks).run()
+    }
+
+    @Test
+    fun `a slot that hits dials the mailbox it belongs to`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        wiring()
+        runCurrent()
+
+        hits.emit(setOf(WakeSlot.id(KEY_A)))
+        runCurrent()
+        advanceTimeBy(3_001L)
+        runCurrent()
+
+        assertEquals(listOf(BOX_A), dialer.dialed)
+    }
+
+    @Test
+    fun `the stay-connected service follows the level at the start of every session, whatever the last run left`() = runTest {
+        listOf(true, false).forEach { level ->
+            maximum = level
+            stayConnected.calls.clear()
+
+            wiring()
+            runCurrent()
+
+            assertEquals("$level", listOf(level), stayConnected.calls)
+        }
+    }
+
+    @Test
+    fun `the open app follows the wake stream at every level`() = runTest {
+        maximum = true
+        wiring()
+        runCurrent()
+
+        verify(follower).follow()
+    }
+
+    @Test
+    fun `a slot that hit while no one listened is dialled when the session opens`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        whenever(store.takePending()).thenReturn(setOf(WakeSlot.id(KEY_A)))
+        wiring()
+        runCurrent()
+        advanceTimeBy(3_001L)
+        runCurrent()
+
+        assertEquals(listOf(BOX_A), dialer.dialed)
+    }
+
+    @Test
+    fun `the wake store is synced from the mailboxes table, without the ones that are closing`() = runTest {
+        rows.value = listOf(
+            MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null),
+            MailboxWakeRow(KEY_B, "PREPARING", null, null),
+            MailboxWakeRow(KEY_C, "CLOSING", null, null),
+        )
+        wiring()
+        runCurrent()
+
+        verify(store).sync(listOf(WakeKey(KEY_A), WakeKey(KEY_B)), TEST_PAD_SEED)
+        verify(wakeJob, org.mockito.kotlin.atLeastOnce()).sync()
+    }
+
+    @Test
+    fun `the first sync makes the padding seed, and the next ones reuse it`() = runTest {
+        var stored: String? = null
+        runBlocking {
+            whenever(accountDao.wakePadSeed()).thenAnswer { stored }
+            whenever(accountDao.createWakePadSeed(org.mockito.kotlin.any())).thenAnswer { stored = it.getArgument(0) }
+        }
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        wiring()
+        runCurrent()
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, 5_000L))
+        runCurrent()
+
+        val seed = Base64Url.decode(checkNotNull(stored), 32)!!
+        verify(store).sync(listOf(WakeKey(KEY_A, 0L)), seed)
+        verify(store).sync(listOf(WakeKey(KEY_A, 5_000L)), seed)
+        verify(accountDao, org.mockito.kotlin.times(1)).createWakePadSeed(org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `muting and unmuting a chat reaches the wake store`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        wiring()
+        runCurrent()
+        verify(store).sync(listOf(WakeKey(KEY_A, 0L)), TEST_PAD_SEED)
+
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, 5_000L))
+        runCurrent()
+        verify(store).sync(listOf(WakeKey(KEY_A, 5_000L)), TEST_PAD_SEED)
+
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        runCurrent()
+        verify(store, org.mockito.kotlin.times(2)).sync(listOf(WakeKey(KEY_A, 0L)), TEST_PAD_SEED)
+    }
+
+    @Test
+    fun `a blocked contact's mailbox is muted for good`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null, blocked = true))
+        wiring()
+        runCurrent()
+
+        verify(store).sync(listOf(WakeKey(KEY_A, Long.MAX_VALUE)), TEST_PAD_SEED)
+    }
+
+    private companion object {
+        const val BOX_A = "did:peer:2.EzMailboxA"
+        val KEY_A: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 1 })
+        val KEY_B: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 2 })
+        val KEY_C: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 3 })
+        const val CONVERSATION = "conversation-1"
+    }
+}

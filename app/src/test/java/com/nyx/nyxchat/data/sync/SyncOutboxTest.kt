@@ -1,0 +1,428 @@
+package com.nyx.nyxchat.data.sync
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.devices.ContactRow
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class SyncOutboxTest {
+
+    private companion object {
+        const val CONV = "c1"
+        const val OUR_LINK = "did:peer:link-ours"
+        const val PEER_LINK = "did:peer:link-theirs"
+        const val NOW = 1_800_000_000_000L
+        const val ENVELOPE = """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"https://example.org/protocols/basic/1.0/message","from":"did:peer:a","to":["did:peer:b"],"body":"hello"}"""
+    }
+
+    private lateinit var database: TestAppDatabase
+    private lateinit var outbox: SyncOutbox
+    private val wire = RecordingWire()
+    private val store = RecordingStore()
+    private var now = NOW
+
+    @Before
+    fun setUp() {
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire) { now++ }
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    /** The other device of the account; [otherIsMain] says this device is the linked one. */
+    private suspend fun pairWith(otherIsMain: Boolean, id: String = "d1", link: String = PEER_LINK) {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity(id, "Laptop", "desktop", main = otherIsMain, linkOurDid = OUR_LINK, linkPeerDid = link))
+    }
+
+    private suspend fun owed() = database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") }
+
+    @Test
+    fun `an account of one device stores nothing and sends nothing`() = runTest {
+        outbox.sent(CONV, ENVELOPE, NOW)
+        outbox.read(CONV, NOW)
+        outbox.conversationsChanged(listOf(CONV))
+        outbox.flush()
+
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `a sent message leaves over the link pair as the inner message and is removed once ACKed`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+
+        val frame = wire.sent.single()
+        assertEquals(OUR_LINK, frame.from)
+        assertEquals(PEER_LINK, frame.to)
+        val item = frame.items.single() as SyncItem.Sent
+        assertEquals(CONV, item.conv)
+        val inner = JSONObject(item.inner)
+        assertEquals("hello", inner.getString("body"))
+        assertEquals(NOW, inner.getLong("created_time"))
+        assertEquals(false, inner.has("from"))
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `a note leaves as a sent item of the note's sync id, with no contact announced`() = runTest {
+        pairWith(otherIsMain = false)
+        store.notes += CONV
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+
+        val item = wire.sent.single().items.single() as SyncItem.Sent
+        assertEquals(Conversation.NOTE_TO_SELF_SYNC_ID, item.conv)
+        assertEquals("hello", JSONObject(item.inner).getString("body"))
+    }
+
+    @Test
+    fun `a note deleted here is deleted on the other devices under the note's sync id`() = runTest {
+        pairWith(otherIsMain = false)
+        store.notes += CONV
+
+        outbox.localDelete(CONV, listOf("w1"))
+        outbox.flush()
+
+        val item = wire.sent.single().items.single() as SyncItem.LocalDelete
+        assertEquals(Conversation.NOTE_TO_SELF_SYNC_ID, item.conv)
+        assertEquals(listOf("w1"), item.ids)
+    }
+
+    @Test
+    fun `an item stays owed while the wire cannot send, and goes at the next pass`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+        assertEquals(listOf("sent"), owed())
+
+        wire.result = WireResult.ACKED
+        outbox.flush()
+
+        assertTrue(owed().isEmpty())
+        assertEquals(2, wire.sent.size)
+    }
+
+    @Test
+    fun `a read waits in the outbox for a user frame or a connect and never leaves alone`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.read(CONV, NOW)
+        assertTrue(wire.sent.isEmpty())
+        assertEquals(listOf("read"), owed())
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+
+        assertEquals(listOf("read", "sent"), wire.sent.single().items.map { it.t })
+    }
+
+    @Test
+    fun `below Maximum a read and a mute leave on their own after the debounce, in one frame`() = runTest {
+        pairWith(otherIsMain = false)
+        val prompt = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, scope = backgroundScope) { now++ }
+
+        prompt.read(CONV, NOW)
+        prompt.conversationsChanged(listOf(CONV))
+        advanceTimeBy(SyncOutbox.FLUSH_DEBOUNCE_MS - 1)
+        assertTrue(wire.sent.isEmpty())
+        advanceTimeBy(2)
+
+        assertEquals(listOf("read"), wire.sent.single().items.map { it.t })
+    }
+
+    @Test
+    fun `at Maximum a read still waits for a frame of its chat`() = runTest {
+        pairWith(otherIsMain = false)
+        val perChat = object : SyncRoutes {
+            override fun perConversation() = true
+
+            override suspend fun pairOf(device: OwnDeviceEntity, conversationId: String) = OUR_LINK to PEER_LINK
+
+            override suspend fun conversationOf(from: String, to: String): String? = null
+        }
+        val quiet = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, perChat, scope = backgroundScope) { now++ }
+
+        quiet.read(CONV, NOW)
+        advanceTimeBy(SyncOutbox.FLUSH_DEBOUNCE_MS * 5)
+
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `a read goes at a connect`() = runTest {
+        pairWith(otherIsMain = false)
+        outbox.read(CONV, NOW)
+
+        outbox.flush()
+
+        assertEquals(listOf("read"), wire.sent.single().items.map { it.t })
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `the same item is not queued twice`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+        outbox.sent(CONV, ENVELOPE, NOW)
+
+        assertEquals(listOf("sent"), owed())
+    }
+
+    @Test
+    fun `a chat change goes out with its state and a rev above the last one`() = runTest {
+        pairWith(otherIsMain = false)
+        store.convs[CONV] = SyncItem.Conv(CONV, 0, Long.MAX_VALUE, pinned = true, archived = false, blocked = false, nickname = "Ana")
+
+        outbox.conversationsChanged(listOf(CONV))
+        outbox.conversationsChanged(listOf(CONV))
+        outbox.flush()
+
+        val items = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Conv>()
+        assertEquals(2, items.size)
+        assertTrue(items[1].rev > items[0].rev)
+        assertEquals(Long.MAX_VALUE, items[0].muteUntil)
+        assertEquals("Ana", items[0].nickname)
+    }
+
+    @Test
+    fun `a linked device queues no item the main device alone sends, and the main device does`() = runTest {
+        pairWith(otherIsMain = true)
+
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(owed().isEmpty())
+
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.flush()
+
+        assertEquals(listOf("recv"), wire.sent.single().items.map { it.t })
+    }
+
+    @Test
+    fun `a delete for me leaves with the wire ids read before the rows went`() = runTest {
+        pairWith(otherIsMain = false)
+
+        val wireIds = outbox.wireIdsOf(CONV, listOf("m1", "m2"))
+        outbox.localDelete(CONV, wireIds)
+        outbox.flush()
+
+        val item = wire.sent.single().items.single() as SyncItem.LocalDelete
+        assertEquals(listOf("wire-m1", "wire-m2"), item.ids)
+    }
+
+    @Test
+    fun `a settings change goes out with what changed`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.settingsChanged(name = "Ana")
+        outbox.flush()
+
+        val item = wire.sent.single().items.single() as SyncItem.Settings
+        assertEquals("Ana", item.name)
+        assertEquals(null, item.level)
+    }
+
+    @Test
+    fun `a settings change keeps the name or level still queued and replaces the queued item`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+
+        outbox.settingsChanged(name = "Ana")
+        outbox.settingsChanged(level = "tor")
+        outbox.settingsChanged(level = "maximum")
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }
+        assertEquals(1, queued.size)
+        assertEquals("Ana", queued.single().name)
+        assertEquals("maximum", queued.single().level)
+    }
+
+    @Test
+    fun `a read replaces the queued read of its chat when it is later and is dropped when it is not`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.read(CONV, NOW)
+        outbox.read(CONV, NOW + 5)
+        outbox.read(CONV, NOW + 2)
+        outbox.read("c2", NOW)
+
+        val reads = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Read }
+        assertEquals(listOf(CONV to NOW + 5, "c2" to NOW), reads.map { it.conv to it.until })
+    }
+
+    @Test
+    fun `a chat deleted for everyone leaves as a chat-delete for the chat`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.chatDeleted(CONV)
+
+        val item = wire.sent.single().items.single() as SyncItem.Sent
+        assertEquals(CONV, item.conv)
+        assertEquals(ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject(item.inner).getString("type"))
+    }
+
+    @Test
+    fun `a frame refused for good drops its items`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.REFUSED
+
+        outbox.sent(CONV, ENVELOPE, NOW)
+
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `a chat, a delete for me, a setting and a relayed message wait for a user frame or a connect`() = runTest {
+        pairWith(otherIsMain = false)
+        store.convs[CONV] = SyncItem.Conv(CONV, 0, 0, pinned = true, archived = false, blocked = false, nickname = null)
+
+        outbox.conversationsChanged(listOf(CONV))
+        outbox.localDelete(CONV, listOf("w1"))
+        outbox.settingsChanged(name = "Ana")
+
+        assertTrue(wire.sent.isEmpty())
+        assertEquals(listOf("conv", "local-delete", "settings"), owed())
+    }
+
+    @Test
+    fun `a relayed message waits behind the inbound frame that brought it`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
+
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+
+        assertTrue(wire.sent.isEmpty())
+        assertEquals(listOf("recv"), owed())
+    }
+
+    @Test
+    fun `nothing leaves while the main device is thought replaced`() = runTest {
+        pairWith(otherIsMain = true)
+        val replaced = object : MainReplacedGuard {
+            override val isReplaced = kotlinx.coroutines.flow.MutableStateFlow(true)
+            override fun markReplaced() = Unit
+            override fun confirm() = Unit
+        }
+        val held = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, replaced) { now++ }
+
+        held.sent(CONV, ENVELOPE, NOW)
+        held.flush()
+
+        assertTrue(wire.sent.isEmpty())
+        assertEquals(listOf("sent"), owed())
+
+        replaced.isReplaced.value = false
+        held.flush()
+
+        assertEquals(listOf("sent"), wire.sent.single().items.map { it.t })
+    }
+
+    @Test
+    fun `a chat made after linking is announced ahead of its first message, and a chat the link carried is not`() = runTest {
+        pairWith(otherIsMain = true)
+        val chats = mutableListOf(ContactRow("old", LinkItems.KIND_DIRECT, "Old", emptyList()))
+        val source = object : ContactSource {
+            override suspend fun chats(only: String?) = chats.map { it.conv }.filter { only == null || it == only }
+
+            override suspend fun rows(conversation: String) = chats.firstOrNull { it.conv == conversation }
+
+            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+        }
+        val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source) { now++ }
+
+        announcing.flush()
+        assertTrue(wire.sent.isEmpty())
+
+        chats += ContactRow("fresh", LinkItems.KIND_GROUP, "Fresh", emptyList())
+        announcing.sent("fresh", ENVELOPE, NOW)
+
+        val items = wire.sent.single().items
+        assertEquals(listOf("contact", "sent"), items.map { it.t })
+        assertEquals("fresh", LinkItems.parseContact(items.first() as SyncItem.Other)!!.single().conv)
+
+        announcing.sent("fresh", ENVELOPE.replace("5f0b1c52", "6a0b1c52"), NOW)
+        assertEquals(listOf("sent"), wire.sent.last().items.map { it.t })
+    }
+
+    @Test
+    fun `no chat counts as told while the join is still filing its snapshot`() = runTest {
+        pairWith(otherIsMain = true)
+        var joining = true
+        val chats = mutableListOf(ContactRow("old", LinkItems.KIND_DIRECT, "Old", emptyList()))
+        val source = object : ContactSource {
+            override suspend fun chats(only: String?) = chats.map { it.conv }.filter { only == null || it == only }
+
+            override suspend fun rows(conversation: String) = chats.firstOrNull { it.conv == conversation }
+
+            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+        }
+        val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source, joining = { joining }) { now++ }
+
+        announcing.flush()
+        assertEquals(null, database.deviceDao().revOf(SyncOutbox.CONTACT_SEEDED))
+
+        joining = false
+        announcing.flush()
+
+        assertEquals(1L, database.deviceDao().revOf(SyncOutbox.CONTACT_SEEDED))
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `a flush with every chat already announced reads no rows`() = runTest {
+        pairWith(otherIsMain = true)
+        val chats = (1..5).map { ContactRow("chat$it", LinkItems.KIND_DIRECT, "Chat $it", emptyList()) }
+        var reads = 0
+        val source = object : ContactSource {
+            override suspend fun chats(only: String?) = chats.map { it.conv }
+
+            override suspend fun rows(conversation: String): ContactRow? {
+                reads++
+                return chats.firstOrNull { it.conv == conversation }
+            }
+
+            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+        }
+        val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source) { now++ }
+
+        announcing.flush()
+        announcing.flush()
+
+        assertEquals(0, reads)
+    }
+}

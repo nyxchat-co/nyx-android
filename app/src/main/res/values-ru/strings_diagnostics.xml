@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">Отправить диагностику</string>
+    <string name="diag_send_description">Анонимный отчёт о недавних ошибках, отправляется через Tor. Вы увидите его заранее, и ничего не уйдёт, пока вы не нажмёте кнопку.</string>
+    <string name="diag_clear_label">Очистить журнал диагностики</string>
+    <string name="diag_cleared">Журнал диагностики очищен</string>
+    <string name="diag_sheet_title">Диагностика</string>
+    <string name="diag_sheet_summary">Отчёт с %1$s за %2$s. В нём нет имён, контактов, сообщений и адресов.</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="one">%d записанной ошибкой</item>
+        <item quantity="few">%d записанными ошибками</item>
+        <item quantity="many">%d записанными ошибками</item>
+        <item quantity="other">%d записанными ошибками</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="one">последний %d день</item>
+        <item quantity="few">последние %d дня</item>
+        <item quantity="many">последние %d дней</item>
+        <item quantity="other">последние %d дня</item>
+    </plurals>
+    <string name="diag_show_raw">Показать, что отправляется</string>
+    <string name="diag_hide_raw">Скрыть, что отправляется</string>
+    <string name="diag_sheet_empty">С последней очистки журнала ничего не записано.</string>
+    <string name="diag_send_button">Отправить через Tor</string>
+    <string name="diag_code_note">Назовите этот код поддержке Nyx, если она попросит. По нему отчёт можно связать с вами и удалить.</string>
+    <string name="diag_status_sending">Отправка через Tor. Это может занять минуту.</string>
+    <string name="diag_status_waiting">Tor не готов или сервер занят. Отчёт остаётся на этом телефоне и уйдёт, как только получится.</string>
+    <string name="diag_status_sent">Отправлено.</string>
+</resources>

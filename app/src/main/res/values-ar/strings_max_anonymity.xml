@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">تم نقل %1$d من %2$d محادثة</string>
+    <string name="max_anonymity_progress_waiting">في انتظار أن يفتح الطرف الآخر Nyx.</string>
+    <string name="max_anonymity_progress_next">تُنقل بقية المحادثات واحدة تلو الأخرى خلال الأيام القادمة.</string>
+    <string name="max_anonymity_progress_back">أُعيد نقل %1$d من %2$d محادثة</string>
+    <string name="max_anonymity_progress_back_next">تُعاد بقية المحادثات واحدة تلو الأخرى ما دام Nyx مفتوحًا.</string>
+    <string name="max_anonymity_list_banner">جارٍ نقل المحادثات إلى صناديق بريد خاصة: %1$d من %2$d. واحدة تلو الأخرى خلال الأيام القادمة، عن قصد.</string>
+    <string name="max_anonymity_list_banner_waiting">جارٍ نقل المحادثات إلى صناديق بريد خاصة: %1$d من %2$d. في انتظار أن يفتح الطرف الآخر Nyx.</string>
+    <string name="max_anonymity_list_banner_back">جارٍ إعادة نقل المحادثات إلى حسابك: %1$d من %2$d. تعود الإشعارات والمكالمات محادثة بعد أخرى.</string>
+    <string name="max_anonymity_list_banner_back_waiting">جارٍ إعادة نقل المحادثات إلى حسابك: %1$d من %2$d. في انتظار أن يفتح الطرف الآخر Nyx.</string>
+    <string name="max_anonymity_chat_label">صندوق بريد خاص</string>
+    <string name="call_ip_title">إظهار عنوان IP الخاص بك؟</string>
+    <string name="call_ip_message">لا يمكن إجراء المكالمات عبر Tor. في هذه المكالمة فقط، يتصل هاتفك مباشرة بخادم مكالمات Nyx، الذي يرى عنوان IP الخاص بك ويمكنه ربطه بجهة الاتصال هذه. ويمكن أيضًا ربط المكالمات التي تُجرى من الشبكة نفسها ببعضها. لا يراه الطرف الآخر أبدًا. تبقى رسائلك عبر Tor ولا يتغير مستوى الخصوصية لديك.</string>
+    <string name="call_ip_anyway">اتصل على أي حال</string>
+    <string name="call_ip_answer">أجب على أي حال</string>
+    <string name="call_ip_cancel">إلغاء</string>
+    <string name="max_anonymity_title">أقصى درجات إخفاء الهوية</string>
+    <string name="max_anonymity_cost_slow">قد تستغرق الرسائل وقتاً أطول. يتم التحقق من الإشعارات كل 30 دقيقة تقريباً على أندرويد وبشكل أقل على آيفون.</string>
+    <string name="max_anonymity_cost_calls">تكشف المكالمات عنوان IP الخاص بك لخادم مكالمات Nyx بعد تحذير، وقد تربط جهة اتصال بك.</string>
+    <string name="max_anonymity_cost_battery">يستهلك مزيداً من البطارية والبيانات.</string>
+    <string name="max_anonymity_cost_existing">تُنقل المحادثات الموجودة لديك خلال الأيام القادمة. ربما رأت الخوادم هذه المحادثات معاً بالفعل؛ أضف جهة الاتصال مجدداً برمز جديد لأقوى حماية.</string>
+    <string name="max_anonymity_cost_timing">قد يظل بإمكان خادم يقيس توقيت اتصالاتك سراً لفترة طويلة أن يخمّن.</string>
+    <string name="max_anonymity_turn_on">تفعيل</string>
+    <string name="max_anonymity_cancel">إلغاء</string>
+    <string name="max_anonymity_off_note">ستستخدم جهات الاتصال الجديدة الوضع العادي. تعود محادثاتك إلى حسابك الرئيسي واحدة تلو الأخرى ما دام Nyx مفتوحًا، وتصلك الإشعارات والمكالمات في الخلفية من جديد. ستتمكن خوادم Nyx من جديد من رؤية أن جهات الاتصال هذه تنتمي إلى حساب واحد. تبقى Whistles كما هي.</string>
+    <string name="tor_for_all_turn_off">إيقاف</string>
+</resources>

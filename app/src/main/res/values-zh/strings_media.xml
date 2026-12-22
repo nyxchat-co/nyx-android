@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A conversation's media screen: Media, Links and Files. -->
+<resources>
+
+    <!-- The chat menu entry that opens the media screen -->
+    <string name="chat_menu_action_media">媒体、链接和文件</string>
+    <!-- The media screen's title -->
+    <string name="media_screen_title">媒体、链接和文件</string>
+    <!-- The three tabs of the media screen -->
+    <string name="media_tab_media">媒体</string>
+    <string name="media_tab_links">链接</string>
+    <string name="media_tab_files">文件</string>
+    <!-- What a tab says while it has nothing to list -->
+    <string name="media_empty_media">还没有照片或视频</string>
+    <string name="media_empty_links">还没有链接</string>
+    <string name="media_empty_files">还没有文件</string>
+    <!-- Spoken while a tab loads -->
+    <string name="media_loading">正在加载</string>
+    <!-- The spoken label of a picture or a video in the grid: its date -->
+    <string name="media_cell_photo">照片，%1$s</string>
+    <string name="media_cell_video">视频，%1$s</string>
+    <!-- The line under a file's name: size, date; and under a link: site, date -->
+    <string name="media_file_meta">%1$s · %2$s</string>
+    <string name="media_link_meta">%1$s · %2$s</string>
+    <!-- Spoken actions of a link row -->
+    <string name="media_action_open_link">打开链接</string>
+    <string name="media_action_copy_link">复制链接</string>
+</resources>

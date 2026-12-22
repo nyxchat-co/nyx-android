@@ -1,0 +1,96 @@
+name: Security Database Update
+
+on:
+  schedule:
+    # Run every Sunday at 2 AM UTC to update CVE database
+    - cron: '0 2 * * 0'
+  workflow_dispatch: # Allow manual trigger
+
+concurrency:
+  group: security-update-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  update-security-database:
+    name: Update CVE Database
+    runs-on: ${{ vars.RUNNER_LINUX_X64 || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    env:
+      HAS_NVD_API_KEY: ${{ secrets.NVD_API_KEY != '' }}
+    steps:
+      - name: Say that the update is skipped
+        if: env.HAS_NVD_API_KEY != 'true'
+        run: |
+          echo "::warning title=CVE database update SKIPPED::The secret NVD_API_KEY is not set, so there was no update and no vulnerability scan."
+          echo "**Skipped:** the secret \`NVD_API_KEY\` is not set, so there was no update and no vulnerability scan." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-security-update'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Clear old CVE database cache
+        if: env.HAS_NVD_API_KEY == 'true'
+        run: |
+          rm -rf ~/.gradle/dependency-check-data
+          echo "🗑️ Cleared old CVE database cache"
+
+      - name: Download and update CVE database
+        if: env.HAS_NVD_API_KEY == 'true'
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          echo "📥 Downloading latest CVE database with NVD API key..."
+          ./gradlew dependencyCheckUpdate --no-daemon --no-configuration-cache
+          echo "✅ CVE database updated successfully"
+
+      - name: Run security scan with updated database
+        if: env.HAS_NVD_API_KEY == 'true'
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          echo "🔍 Running security scan with updated database..."
+          ./gradlew dependencyCheckAnalyze --no-daemon --no-configuration-cache
+
+      - name: Cache updated database
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/dependency-check-data
+            androidApp/build/reports/dependency-check-*
+          key: dependency-check-${{ runner.os }}-${{ github.run_number }}
+
+      - name: Upload updated security results
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: weekly-security-scan-${{ github.run_number }}
+          path: |
+            androidApp/build/reports/dependency-check-report.html
+            androidApp/build/reports/dependency-check-vulnerability.html
+          retention-days: 30
+
+      - name: Check for new vulnerabilities
+        if: env.HAS_NVD_API_KEY == 'true'
+        run: |
+          if [ -f "androidApp/build/reports/dependency-check-report.html" ]; then
+            # Extract vulnerability count from report
+            VULN_COUNT=$(grep -o "Total Dependencies Scanned:" androidApp/build/reports/dependency-check-report.html | wc -l || echo "0")
+            echo "📊 Security scan completed - check artifacts for details"
+            echo "🔍 Dependencies scanned, see report for vulnerability details"
+          fi

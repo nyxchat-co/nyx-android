@@ -1,0 +1,168 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.tor.OnionFixtures
+import com.nyx.nyxchat.data.tor.routeStore
+import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class GroupCallJoinClientTest {
+
+    private fun grant(vararg edits: Pair<String, String?>): String {
+        val members = linkedMapOf(
+            "sfu" to "\"wss://media.example.org\"",
+            "token" to "\"jwt\"",
+            "ice_servers" to """[{"urls":["turns:media.example.org:5349"],"username":"1:ab","credential":"c"}]""",
+            "ice_transport_policy" to "\"relay\"",
+            "ttl_s" to "600",
+        )
+        for ((key, value) in edits) if (value == null) members.remove(key) else members[key] = value
+        return members.entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
+    }
+
+    @Test
+    fun `a grant is taken only whole and relay-only`() {
+        val accepted = mapOf(
+            "not json" to "<html>",
+            "any policy" to grant("ice_transport_policy" to "\"all\""),
+            "no policy" to grant("ice_transport_policy" to null),
+            "plain ws" to grant("sfu" to "\"ws://media.example.org\""),
+            "no token" to grant("token" to "\"\""),
+            "no servers" to grant("ice_servers" to "[]"),
+            "servers not objects" to grant("ice_servers" to "[1]"),
+            "server with no url" to grant("ice_servers" to """[{"urls":[]}]"""),
+        ).filter { (_, text) -> GroupCallJoinClient.parseGrant(text) != null }.keys
+
+        assertEquals(emptySet<String>(), accepted)
+        val taken = GroupCallJoinClient.parseGrant(grant("ttl_s" to "30"))!!
+        assertEquals(30, taken.ttlSeconds)
+        assertEquals("1:ab", taken.iceServers.single().username)
+        assertNotNull(GroupCallJoinClient.parseGrant(grant("ice_servers" to """[{"urls":"stun:a:3478"}]""")))
+    }
+
+    @Test
+    fun `a peek answer is a count only when it is a whole non-negative n`() {
+        mapOf(
+            """{"n":3}""" to 3,
+            """{"n":0}""" to 0,
+            """{"n":-1}""" to null,
+            """{"count":3}""" to null,
+            "not json" to null,
+            null to null,
+        ).forEach { (text, count) -> assertEquals(text, count, GroupCallJoinClient.parseCount(text)) }
+    }
+
+    /**
+     * What a client of [GroupCallJoinClient] on Tor asked for: the isolation key each client was made for and the keys given back.
+     * A request waits for [proceed] after it has [entered], so a test can act while it is in flight.
+     */
+    private class Tor(val proceed: CountDownLatch = CountDownLatch(0)) {
+        val made = CopyOnWriteArrayList<String>()
+        val released = CopyOnWriteArrayList<String>()
+        val entered = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Boolean>()
+        val client: suspend (String) -> OkHttpClient = { key ->
+            made += key
+            OkHttpClient.Builder().addInterceptor(
+                Interceptor { chain ->
+                    entered.complete(Unit)
+                    proceed.await()
+                    cancelled.complete(chain.call().isCanceled())
+                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body("""{"n":2}""".toResponseBody()).build()
+                },
+            ).build()
+        }
+    }
+
+    @Test
+    fun `a join and a peek over Tor use the key of their room, never the blob key, and two rooms have two keys`() = runBlocking {
+        val tor = Tor()
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+        client.hold("room-a")
+        client.hold("room-b")
+
+        client.peek("room-a", "auth")
+        client.peek("room-b", "auth")
+        client.join("room-a", "auth", "pid")
+        client.release("room-a")
+
+        assertEquals(listOf("nyx-gcall-room-a", "nyx-gcall-room-b", "nyx-gcall-room-a"), tor.made)
+        assertEquals(listOf("nyx-gcall-room-a"), tor.released)
+        client.release("room-b")
+        assertEquals(listOf("nyx-gcall-room-a", "nyx-gcall-room-b"), tor.released)
+    }
+
+    @Test
+    fun `a holder that lets go while the call's join is in flight leaves the key open until the call gives it back`() = runBlocking {
+        val tor = Tor(CountDownLatch(1))
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+        client.hold("room-a")
+        client.hold("room-a")
+
+        val join = async(Dispatchers.IO) { client.join("room-a", "auth", "pid") }
+        tor.entered.await()
+        client.release("room-a")
+        tor.proceed.countDown()
+        join.await()
+
+        assertEquals(emptyList<String>(), tor.released)
+        client.release("room-a")
+        assertEquals(listOf("nyx-gcall-room-a"), tor.released)
+    }
+
+    @Test
+    fun `a request that nobody holds the room for gives the key back when it is done`() = runBlocking {
+        val tor = Tor()
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+
+        client.peek("room-a", "auth")
+
+        assertEquals(listOf("nyx-gcall-room-a"), tor.released)
+    }
+
+    @Test
+    fun `a peek that has no answer in three seconds is cancelled and unknown`() = runBlocking {
+        val proceed = CountDownLatch(1)
+        val tor = Tor(proceed)
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+
+        val started = System.nanoTime()
+        val answer = client.peek("room-a", "auth")
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        proceed.countDown()
+
+        assertEquals(null, answer.count)
+        assertTrue("took $tookMs ms", tookMs in PEEK_BUDGET_MS until PEEK_BUDGET_MS + 2_000)
+        assertTrue(tor.cancelled.await())
+    }
+
+    @Test
+    fun `off Tor a request opens no isolation key and there is none to give back`() = runBlocking {
+        val tor = Tor()
+        val client = GroupCallJoinClient(routeStore(torForAll = false), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+
+        client.hold("room-a")
+        client.peek("room-a", "auth")
+        client.release("room-a")
+
+        assertEquals(emptyList<String>(), tor.made + tor.released)
+    }
+}

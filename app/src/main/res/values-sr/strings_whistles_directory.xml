@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="whistles_directory_verification_manual">Ručno proverena od strane Nyx tima</string>
+    <string name="whistles_directory_verification_did_web">Proverena preko domena same organizacije</string>
+    <string name="whistles_directory_verification_other">Proverena preko Nyx imenika</string>
+
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="other">%d秒</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="other">%d分钟</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="other">%d小时</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="other">%d 位成员</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="other">邀请 %d 人</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="other">%d 条未读消息</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="other">删除 %d 条通话记录？</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="other">%d 条新消息</item>
+    </plurals>
+</resources>

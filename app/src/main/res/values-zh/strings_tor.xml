@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">隐私级别</string>
+    <string name="tor_settings_subtitle">Nyx 如何连接网络，以及隐藏什么</string>
+    <string name="tor_settings_when">无论哪个级别，举报始终使用最高级别的保护。</string>
+    <string name="tor_status_title">状态</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">已关闭</string>
+    <string name="tor_status_connecting">正在连接，%1$d%%</string>
+    <string name="tor_status_connected">已连接</string>
+    <string name="tor_status_connecting_snowflake">正在通过 Snowflake 连接，%1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">正在通过 Webtunnel 连接，%1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">已通过 Snowflake 连接（自动）</string>
+    <string name="tor_status_connected_webtunnel_auto">已通过 Webtunnel 连接（自动）</string>
+    <string name="tor_status_failed">未连接</string>
+    <string name="tor_failure_offline">这部手机没有网络连接。</string>
+    <string name="tor_failure_blocked">此网络上的 Tor 似乎被屏蔽了。Nyx 会继续尝试其他连接方式。</string>
+    <string name="tor_failure_clock">这部手机的日期或时间不正确。请在手机设置中更正。</string>
+    <string name="tor_failure_bridge">网桥无法启动。如果你保存了网桥行，请检查或删除它们。</string>
+    <string name="tor_failure_unavailable">Tor 无法在这部手机上启动。</string>
+    <string name="tor_failure_other">出了点问题。请稍后再试。</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx 无法连接 Tor，直连和通过 Snowflake 都不行。它会继续尝试。</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx 无法连接 Tor，直连和通过你的 Webtunnel 网桥都不行。请检查网桥行。它会继续尝试。</string>
+    <string name="tor_bridge_lines_label">Webtunnel 网桥行</string>
+    <string name="tor_bridge_lines_hint">每行一个网桥</string>
+    <string name="tor_bridge_lines_description">可选。如果添加 Webtunnel 行，Nyx 会用它们代替 Snowflake。</string>
+    <string name="tor_bridge_lines_error">这些不是 Webtunnel 网桥行。请每行粘贴一条，每条都以“webtunnel”开头。</string>
+    <string name="tor_bridge_use_snowflake">改用 Snowflake</string>
+    <string name="tor_apply">应用</string>
+    <string name="tor_notice_applied">网桥行已保存。</string>
+    <string name="tor_notice_lines_removed">网桥行已删除。需要网桥时，Nyx 使用 Snowflake。</string>
+    <string name="tor_notice_reset">Tor 已重置。</string>
+    <string name="tor_notice_failed">无法应用设置。请重试。</string>
+    <string name="tor_reset_section">故障排除</string>
+    <string name="tor_reset_title">重置 Tor</string>
+    <string name="tor_reset_description">删除 Tor 在这部手机上保存的内容。下次连接将从头开始，耗时更长。</string>
+    <string name="tor_reset_confirm_title">重置 Tor？</string>
+    <string name="tor_reset_confirm_message">这会停止 Tor，并删除它在这部手机上保存的所有内容。你的举报和消息不受影响。下次连接将从头开始，耗时更长。</string>
+    <string name="tor_reset_confirm">重置</string>
+    <string name="tor_reset_cancel">取消</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">高级</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">连接设置</string>
+
+    <string name="tor_for_all_cancel">取消</string>
+    <string name="tor_for_all_not_changed">级别保持不变：无法更改。请重试。</string>
+    <string name="tor_for_all_not_saved">新级别已生效，但无法保存。应用重启后将恢复为之前的级别。请再次选择以重试。</string>
+    <string name="main_tor_banner_connecting">正在通过 Tor 连接…</string>
+    <string name="main_tor_banner_bridging">这里似乎屏蔽了 Tor。正在通过网桥连接…</string>
+    <string name="main_tor_banner_stalled">Tor 连接用时比平时更长。连接后，你的消息会立即发送。</string>
+    <string name="tor_for_all_banner_action">Tor 设置</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">隐私级别</string>
+    <string name="privacy_level_row_description">标准、中等 或最高</string>
+    <string name="privacy_level_standard">标准</string>
+    <string name="privacy_level_standard_description">最快。通知即时送达。服务器可以看到你的 IP 地址。</string>
+    <string name="privacy_level_standard_description_push_app">最快。有 UnifiedPush 应用时，通知即时送达。服务器可以看到你的 IP 地址。</string>
+    <string name="privacy_level_tor">中等</string>
+    <string name="privacy_level_tor_description">你的消息和联系人都经由 Tor 传输。通知仍会通过 Google 唤醒手机，如果你有 UnifiedPush 应用，则通过该应用唤醒；通知不含消息内容。</string>
+    <string name="privacy_level_tor_description_push_app">你的消息和联系人都经由 Tor 传输。如果你有 UnifiedPush 应用，通知会通过该应用唤醒手机；通知不含消息内容。</string>
+    <string name="privacy_level_maximum">最高</string>
+    <string name="privacy_level_maximum_description">包含“中等”的全部功能，并为每位联系人使用独立邮箱，服务器无法关联谁在和谁交谈。无推送通知，速度更慢。Nyx 会显示一条安静的“Nyx 正在保持连接”通知，并只请求一次不受电池限制地运行。</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">选择您的隐私级别</string>
+    <string name="privacy_setup_subtitle">您可以随时在“设置”的“隐私级别”中更改。</string>
+    <string name="privacy_setup_continue">继续</string>
+
+</resources>

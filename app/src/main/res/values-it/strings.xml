@@ -1,0 +1,628 @@
+<resources>
+    <string name="app_name">Nyx</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_chat_better">Chatta meglio.</string>
+    <string name="welcome_subtitle">Privatamente. Sicuro. Anonimo.</string>
+    <string name="welcome_set_up">Configura</string>
+    <string name="clear_app_data_message">Nyx non è riuscita a cancellare i vecchi dati di questo telefono. Apri le impostazioni di sistema, vai su App, Nyx, Spazio di archiviazione e cancella i dati.</string>
+
+    <!-- Language Selection -->
+    <string name="search_languages">Cerca lingue</string>
+
+    <!-- Invite Connection Modal -->
+    <string name="invite_contact_name_placeholder">Mark Anderson</string>
+    <string name="invite_modal_title">%s vuole connettersi con te. Inviagli un invito.</string>
+    <string name="invite_modal_description">Una volta che accettano, puoi iniziare a chattare</string>
+    <string name="invite_modal_cancel">Annulla</string>
+    <string name="invite_modal_invite">Invita</string>
+
+    <!-- Accept Invitation Modal -->
+    <string name="accept_invitation_title">%s ti ha inviato un invito di connessione.</string>
+    <string name="accept_invitation_description">Accettalo per iniziare a chattare.</string>
+    <string name="accept_invitation_ignore">Ignora</string>
+    <string name="accept_invitation_accept">Accetta</string>
+    <string name="invite_error_no_longer_valid">Questo invito non è più valido.</string>
+    <string name="invite_error_expired">Questo invito è scaduto.</string>
+    <string name="connection_status_waiting">In attesa</string>
+    <string name="connection_status_expired">Scaduto</string>
+    <string name="connection_waiting_banner">In attesa che la persona accetti il tuo invito. Potrai scrivere appena lo farà.</string>
+    <string name="connection_expired_banner">Il tuo invito è scaduto prima di essere accettato. Scansiona di nuovo il suo codice per connetterti.</string>
+    <string name="invite_error_accept_failed">Non è stato possibile accettare l’invito. Riprovare.</string>
+
+    <!-- PIN Code Setup Screen -->
+
+    <!-- Biometrics Screen -->
+    <string name="biometrics_maybe_later">Forse più tardi</string>
+    <string name="biometrics_prompt_title">Abilita autenticazione biometrica</string>
+    <string name="biometrics_prompt_subtitle">Usa la tua impronta digitale o il viso per sbloccare l\'app</string>
+    <string name="biometrics_prompt_retry">Tocca di nuovo il sensore</string>
+    <string name="biometrics_prompt_cancel">Annulla</string>
+    <string name="login_biometric_invalidated_notice">Biometria cambiata. Usi il PIN.</string>
+    <string name="login_biometric_failed_notice">Impronta fallita. Usi il PIN.</string>
+    <string name="biometrics_reconfirm_subtitle">Conferma la tua impronta o il tuo viso per continuare a sbloccare Nyx con essi</string>
+
+    <!-- About You Screen -->
+    <string name="about_you_title">Scegli il tuo nome di visualizzazione</string>
+    <string name="about_you_subtitle">Può essere il tuo vero nome, un soprannome o qualsiasi altra cosa ti piaccia.</string>
+    <string name="display_name_placeholder">Nome di visualizzazione</string>
+    <string name="about_you_next">Avanti</string>
+    <string name="about_you_add_picture">Aggiungi una foto (facoltativo)</string>
+
+    <!-- Terms and Conditions Screen -->
+    <string name="welcome_terms_privacy">Termini e informativa sulla privacy</string>
+    <string name="site_language">it</string>
+
+    <!-- Login Screen -->
+    <string name="login_account_locked">App Bloccata</string>
+
+    <!-- Security Warning Dialog -->
+    <string name="security_warning_title">Avviso di Sicurezza</string>
+    <string name="button_exit_app">Esci dall\'App</string>
+    <string name="button_cancel">Annulla</string>
+    <string name="button_close">Chiudi</string>
+    <string name="button_i_understand">Capisco</string>
+
+    <!-- Security Messages -->
+    <string name="security_title_phone_unsafe">Questo telefono potrebbe non essere sicuro</string>
+    <string name="security_msg_phone_rooted">Sembra avere il root, quindi altre app potrebbero leggere i tuoi messaggi in Nyx.</string>
+    <string name="security_msg_app_watched">Un altro programma potrebbe stare osservando Nyx e leggere i tuoi messaggi.</string>
+    <string name="security_title_phone_blocked">Nyx non si apre su questo telefono</string>
+    <string name="security_msg_phone_blocked">Il telefono ha il root, quindi altre app potrebbero leggere i tuoi messaggi in Nyx.</string>
+    <string name="security_title_app_changed">Questo non è il Nyx originale</string>
+    <string name="security_msg_app_changed">Qualcuno ha modificato questa app. Eliminala e installa di nuovo Nyx da nyxchat.co.</string>
+
+    <!-- Message Screen -->
+
+    <!-- Bottom Navigation -->
+    <string name="nav_chats">Chat</string>
+
+    <!-- Error Messages -->
+
+    <!-- Content Descriptions for Accessibility -->
+    <string name="content_desc_no_chats">Nessuna chat</string>
+    <string name="content_desc_no_whistles">Nessuna segnalazione</string>
+
+    <!-- Whistles Screen -->
+    <string name="whistles_title">Segnalazioni</string>
+    <string name="whistles_empty_title">Ancora nessuna conversazione di segnalazione</string>
+    <string name="whistles_empty_subtitle">Connettiti con testate giornalistiche, ONG e organizzazioni per condividere informazioni in sicurezza.</string>
+
+    <!-- Calls Screen -->
+    <string name="calls_title">Chiamate</string>
+
+    <!-- Authentication Error Messages -->
+    <string name="error_pin_required">PIN è richiesto</string>
+    <string name="error_pin_invalid_length">Il PIN deve avere %d cifre</string>
+    <string name="error_authentication_failed_retry">Autenticazione non riuscita</string>
+    <string name="error_biometric_error">Errore di autenticazione biometrica</string>
+
+    <!-- Validation Error Messages -->
+    <string name="error_display_name_required">Nome di visualizzazione è richiesto</string>
+    <string name="error_display_name_too_short">Nome di visualizzazione deve essere di almeno %d caratteri</string>
+    <string name="error_display_name_too_long">Nome di visualizzazione deve essere inferiore a %d caratteri</string>
+    <string name="error_display_name_invalid_chars">Nome di visualizzazione può contenere solo lettere, numeri, spazi, underscore e trattini</string>
+    <string name="error_message_empty">Il messaggio non può essere vuoto</string>
+    <string name="error_message_too_long">Il messaggio è troppo lungo</string>
+    <string name="error_invalid_input">Input non valido. Controlla e riprova.</string>
+
+    <!-- Network Error Messages -->
+    <string name="error_no_internet">Nessuna connessione internet. Controlla le impostazioni di rete.</string>
+    <string name="error_unknown_error">Si è verificato un errore inaspettato. Riprova.</string>
+
+    <!-- Connection strip -->
+    <string name="connection_strip_waiting_for_network">In attesa della rete…</string>
+    <string name="connection_strip_connecting">Connessione…</string>
+    <string name="error_needs_connection">Serve una connessione al server. Riprova quando sei online.</string>
+
+    <!-- Security Error Messages -->
+    <string name="error_permission_denied">Permesso negato. Concedi i permessi richiesti.</string>
+
+    <!-- Storage Error Messages -->
+
+    <!-- General Error Messages -->
+    <string name="error_general_something_wrong">Qualcosa è andato storto. Riprova.</string>
+
+    <!-- Success Messages -->
+    <string name="success_message_sent">Messaggio inviato</string>
+
+    <!-- Domain Layer Error Messages -->
+    <string name="error_unable_to_open_settings">Impossibile aprire le impostazioni</string>
+
+    <!-- Screen Titles and Subtitles -->
+    <string name="chats_screen_title">Chat</string>
+
+    <!-- Placeholder Messages -->
+
+    <!-- UI Elements -->
+
+    <!-- WebSocket Status -->
+
+    <!-- Time-based Greetings -->
+    <string name="greeting_good_morning">Buongiorno</string>
+    <string name="greeting_good_afternoon">Buon pomeriggio</string>
+    <string name="greeting_good_evening">Buonasera</string>
+
+    <!-- Login Screen -->
+    <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto\nper verificare la tua impronta.</string>
+    <string name="login_use_pin_instead">Usa PIN invece</string>
+    <string name="login_enter_passcode_instruction">Inserisci il tuo codice di accesso per accedere.</string>
+
+    <!-- PIN Setup Screen -->
+    <string name="pin_setup_main_title">Imposta un PIN</string>
+    <string name="pin_setup_main_description">Questo codice PIN verrà utilizzato ogni volta che vorrai sbloccare l\'app Nyx.</string>
+    <string name="pin_setup_confirm_instruction">Conferma il PIN</string>
+    <string name="pin_setup_mismatch_error">I PIN non corrispondono</string>
+    <string name="pin_entry_continue">Continua</string>
+    <string name="pin_step_up_title">Inserisca il suo PIN</string>
+    <string name="pin_step_up_subtitle">Questa azione consegna le chiavi dei suoi messaggi, quindi Nyx le chiede di nuovo il PIN.</string>
+    <string name="pin_step_up_error_failed">Impossibile verificare il PIN</string>
+
+    <!-- Wrong PIN Modal -->
+    <string name="modal_account_locked_message">L\'app è stata bloccata a causa di troppi tentativi di codice di accesso errati. Riprova tra %s.\n\nL\'app si chiuderà ora.</string>
+    <string name="modal_warning_last_attempt">Attenzione: Ti rimane 1 tentativo prima che l\'app venga bloccata.\n\nSe inserisci di nuovo un codice di accesso errato, l\'app verrà temporaneamente bloccata e dovrai aspettare prima di riprovare.</string>
+    <string name="modal_i_understand">Capisco</string>
+
+    <!-- PIN Error Messages -->
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_nyx_logo">Logo Nyx</string>
+    <string name="content_desc_warning_modal">Avviso</string>
+    <string name="content_desc_fingerprint_button">Impronta digitale</string>
+
+    <!-- Security Feature Carousel Usernames -->
+    <string name="security_username_newsdesk">RedazioneNotizie_Alpha</string>
+    <string name="security_username_detective">Detective_Phoenix</string>
+    <string name="security_username_patriot">Patriota_Anonimo</string>
+    <string name="security_username_tips">LineaConsigli_Sicura</string>
+    <string name="security_username_deepthroat">GolaProfondata_2024</string>
+    <string name="security_username_support">SupportoInformatori</string>
+    <string name="security_username_investigative">UnitàInvestigativa</string>
+    <string name="security_username_seeker">CercatoreVerità_99</string>
+    <string name="security_username_filmmaker">DocumentaristaFilm</string>
+    <string name="security_username_insider">IndicatoreAziendale</string>
+
+    <!-- Biometric Type Names -->
+    <string name="biometric_type_fingerprint">Impronta digitale</string>
+    <string name="biometric_type_face_recognition">Riconoscimento facciale</string>
+    <string name="biometric_type_biometric">Biometrico</string>
+
+    <!-- Biometric Screen -->
+    <string name="biometrics_title_main">Abilita accesso\nbiometrico</string>
+    <string name="biometrics_subtitle_main">Consenti all\'app di utilizzare la biometria del tuo dispositivo per sbloccare l\'app Nyx.</string>
+    <string name="biometrics_button_allow">Consenti</string>
+    <string name="biometrics_button_go_to_settings">Vai alle impostazioni</string>
+
+    <!-- Biometric Error Messages -->
+    <string name="biometric_error_authentication_failed">Autenticazione fallita. Riprova.</string>
+    <string name="biometric_error_not_available">L\'autenticazione biometrica non è disponibile</string>
+    <string name="biometric_error_start_failed">Avvio dell\'autenticazione biometrica fallito</string>
+
+    <!-- Biometric Settings Modal -->
+    <string name="biometric_settings_modal_title">Abilita autenticazione biometrica</string>
+    <string name="biometric_settings_modal_message">Per utilizzare l\'accesso biometrico, devi prima configurare l\'autenticazione biometrica nelle impostazioni del tuo dispositivo.</string>
+    <string name="biometric_settings_modal_ok">Vai alle impostazioni</string>
+    <string name="biometric_settings_modal_cancel">Annulla</string>
+
+    <!-- NEW: Bottom Navigation -->
+    <string name="nav_whistles">Segnalazioni</string>
+    <string name="nav_calls">Chiamate</string>
+    <string name="nav_settings">Impostazioni</string>
+
+    <!-- NEW: Chat Empty State -->
+    <string name="chats_empty_title">Al momento non hai\nconversazioni attive</string>
+    <string name="chats_empty_subtitle">Collegati con il tuo amico e\ninizia a chattare in sicurezza.</string>
+
+    <!-- Chat Filters -->
+    <string name="filter_all">Tutti</string>
+    <string name="filter_messages">Messaggi</string>
+    <string name="filter_groups">Gruppi</string>
+    <string name="filter_people">Persone</string>
+
+    <!-- Search -->
+    <string name="search_conversations">Cerca conversazioni</string>
+    <string name="search_whistles">Cerca segnalazioni</string>
+    <string name="search_recent">Recenti</string>
+
+    <!-- Search Results -->
+    <string name="search_result_you_prefix">"Tu: "</string>
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_user_avatar">Avatar di %1$s</string>
+    <string name="content_desc_group_avatar">Avatar del gruppo</string>
+
+    <!-- Chat Menu Modal -->
+    <string name="chat_menu_action_chat">Chat</string>
+    <string name="chat_menu_action_mute">Silenzia</string>
+    <string name="chat_menu_action_hide">Nascondi</string>
+    <string name="chat_menu_action_delete">Elimina</string>
+    <string name="chat_menu_action_unmute">Riattiva audio</string>
+    <!-- Marks a conversation whose notifications are silenced -->
+    <string name="chat_muted_label">Silenziato</string>
+
+    <!-- Search Strings -->
+    <string name="content_desc_back">Indietro</string>
+    <string name="search_no_results_title">Nessun risultato trovato</string>
+    <string name="search_no_results_subtitle">Nessuna conversazione trovata per "%1$s"</string>
+
+    <!-- Delete Confirmation Modal -->
+    <string name="delete_confirmation_chat">Sei sicuro di voler eliminare questa chat?</string>
+    <string name="delete_confirmation_group">Sei sicuro di voler eliminare questo gruppo?</string>
+    <string name="delete_confirmation_active_group">Sei sicuro di voler eliminare questo gruppo? Prima ne uscirai, e i suoi membri verranno avvisati.</string>
+    <string name="delete_confirmation_contact">Sei sicuro di voler eliminare questo contatto?</string>
+    <string name="delete_confirmation_cancel">Annulla</string>
+    <string name="delete_confirmation_delete">Elimina</string>
+    <string name="content_desc_delete_warning">Avviso di eliminazione</string>
+
+    <!-- Individual Chat Screen -->
+    <string name="chat_unknown_user">Utente Sconosciuto</string>
+    <string name="chat_back">Indietro</string>
+    <string name="chat_menu_action_search">Cerca</string>
+    <string name="chat_search_placeholder">Cerca</string>
+    <string name="chat_search_field_description">Cerca in questa conversazione</string>
+    <string name="chat_search_position">%1$d di %2$d</string>
+    <string name="chat_search_no_results">Nessun risultato</string>
+    <string name="chat_search_previous">Risultato precedente</string>
+    <string name="chat_search_next">Risultato successivo</string>
+    <string name="chat_search_clear">Cancella ricerca</string>
+    <string name="chat_search_close">Chiudi ricerca</string>
+    <string name="chat_search_current_match">Risultato corrente</string>
+    <string name="chat_more_options">Altre opzioni</string>
+    <string name="chat_date_today">Oggi</string>
+    <string name="chat_date_yesterday">Ieri</string>
+    <string name="chat_message_placeholder">Scrivi il tuo messaggio</string>
+    <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
+    <string name="chat_message_status_failed">Non inviato</string>
+    <string name="chat_message_retry">Tocca per riprovare</string>
+    <string name="chat_message_retry_action">Invia di nuovo questo messaggio</string>
+    <string name="chat_reply_action">Rispondi</string>
+    <string name="chat_reply_cancel">Annulla risposta</string>
+    <string name="chat_reply_to_you">Tu</string>
+    <string name="chat_link_preview_dismiss">Rimuovi l\'anteprima del link</string>
+    <string name="chat_link_copy">Copia link</string>
+    <string name="chat_link_copied">Link copiato</string>
+    <string name="chat_link_no_app">Nessuna app può aprire questo link</string>
+    <string name="desktop_capture_not_blocked">La protezione dalle acquisizioni dello schermo non è disponibile in questa finestra</string>
+    <string name="desktop_keeps_running">Nyx resta attivo nella barra dei menu o nell\'area di notifica</string>
+    <string name="desktop_vault_not_device_bound">Non è stato trovato un portachiavi di sistema, quindi questa cassaforte non è legata a questo computer</string>
+    <string name="permission_microphone_denied_title">L\'accesso al microfono è disattivato</string>
+    <string name="permission_microphone_denied_message">Consenti a Nyx di usare il microfono nelle Impostazioni di Sistema, poi riprova.</string>
+    <string name="permission_camera_denied_title">L\'accesso alla fotocamera è disattivato</string>
+    <string name="permission_camera_denied_message">Consenti a Nyx di usare la fotocamera nelle Impostazioni di Sistema, poi riprova.</string>
+    <string name="attachment_viewer_view_once_capture">Questa finestra non può tenere un elemento da vedere una sola volta fuori da screenshot e registrazioni, quindi qui resta chiuso. Aprilo sul telefono.</string>
+    <string name="desktop_drop_without_chat">Apri prima una chat, poi trascina lì il file</string>
+    <string name="desktop_menu_quick_switcher">Vai alla chat</string>
+    <string name="desktop_menu_search_messages">Cerca in tutti i messaggi</string>
+    <string name="desktop_menu_previous_chat">Chat precedente</string>
+    <string name="desktop_menu_next_chat">Chat successiva</string>
+    <string name="desktop_menu_jump_to_chat">Chat %1$d</string>
+    <string name="call_device_microphone">Microfono</string>
+    <string name="call_device_speaker">Altoparlante</string>
+    <string name="call_devices">Dispositivi</string>
+    <string name="call_device_camera">Fotocamera</string>
+    <string name="desktop_key_store_unavailable">Il portachiavi del sistema non è disponibile, quindi le impostazioni salvate non si possono aprire</string>
+    <string name="chat_link_confirm_title">Aprire questo link?</string>
+    <string name="chat_link_confirm_body">Il link si apre nel browser, fuori da Tor: il sito vede il tuo indirizzo IP e la visita non è anonima.</string>
+    <string name="chat_link_confirm_open">Apri</string>
+    <string name="chat_link_preview_a11y">Anteprima del link: %1$s, %2$s</string>
+    <string name="chat_link_domain_a11y">Link a %1$s</string>
+    <string name="chat_quote_unavailable">Messaggio originale non disponibile</string>
+    <string name="chat_quote_image">Foto</string>
+    <string name="chat_quote_voice">Messaggio vocale</string>
+    <string name="chat_quote_file">File</string>
+
+    <!-- New Contact Screen -->
+    <string name="new_contact_title">Nuova chat</string>
+    <string name="contact_filter_contacts">Contatti</string>
+    <string name="contact_filter_scan_code">Scansiona codice</string>
+    <string name="contact_filter_generate_code">Codici</string>
+    <string name="contact_start_button">Inizia</string>
+
+    <!-- QR Code Scanning Screen -->
+    <string name="qr_scan_title">Scansiona codice QR per connetterti</string>
+    <string name="qr_scan_subtitle">Posiziona il codice QR nell\'area e la scansione inizierà automaticamente, oppure inserisci un codice.</string>
+    <string name="qr_scan_camera_permission_denied">Autorizzazione fotocamera necessaria per scansionare codici QR</string>
+    <string name="qr_scan_processing">Elaborazione codice QR…</string>
+    <string name="qr_scan_checking_contact">Controllo dei contatti…</string>
+
+    <!-- Connection Success Modal -->
+
+    <!-- Content Descriptions for QR Scanning -->
+
+    <!-- QR Code Generation Screen -->
+    <string name="qr_generate_title">Codici</string>
+    <string name="qr_generate_subtitle">Lascia che l\'altra persona scansioni il codice QR, condivida un link o inserisca le parole per connettervi.</string>
+    <string name="qr_generate_share_link">Condividi link</string>
+    <string name="qr_generate_valid_for">Funziona una volta · scade tra 24 h</string>
+    <string name="invite_link_share_text">Apri questo link in Nyx per connetterti con me: %1$s\n\nFunziona una sola volta e scade dopo 24 ore. Non inoltrarlo.</string>
+    <string name="invite_link_confirm_title">Aggiungere %1$s?</string>
+    <string name="invite_link_confirm_body">Aggiungi solo persone da cui te lo aspetti.</string>
+    <string name="invite_link_confirm_add">Aggiungi</string>
+    <string name="invite_link_invalid">Questo link di invito non è valido.</string>
+    <string name="qr_generate_generating">Generazione codice di connessione…</string>
+    <string name="qr_generate_error_title">Impossibile generare il codice</string>
+    <string name="qr_generate_error_no_profile">Profilo non trovato. Completa prima la configurazione dell\'app.</string>
+    <string name="qr_generate_retry">Riprova</string>
+
+    <!-- Navigation -->
+
+    <!-- Content Descriptions for QR Generation -->
+    <string name="content_desc_qr_code_image">Codice QR generato</string>
+    <string name="content_desc_refresh_button">Pulsante aggiorna codice</string>
+
+    <!-- Create Group Modal -->
+    <string name="create_group_title">Crea un nuovo gruppo</string>
+    <string name="create_group_subtitle">Dai un nome al tuo gruppo per iniziare</string>
+    <string name="create_group_name_placeholder">Nome del gruppo</string>
+    <string name="create_group_cancel">Annulla</string>
+    <string name="create_group_create">Crea</string>
+
+    <!-- Group Invite Modal -->
+    <string name="group_invite_title">%s ti ha invitato a unirti a un gruppo</string>
+    <string name="group_invite_subtitle">Accetta per unirti al gruppo e iniziare a chattare con i membri</string>
+    <string name="group_invite_ignore">Ignora</string>
+    <string name="group_invite_join">Unisciti</string>
+
+    <!-- Group Actions -->
+    <string name="group_new_group">Nuovo gruppo</string>
+    <string name="group_members_title">Membri del gruppo</string>
+
+    <!-- Group chat: new-chat chooser, member picker, members list -->
+    <string name="new_chat_chooser_title">Inizia qualcosa di nuovo</string>
+    <string name="new_chat_chooser_direct_title">Nuova chat</string>
+    <string name="new_chat_chooser_direct_subtitle">Scrivi a una persona in privato</string>
+    <string name="new_chat_chooser_group_subtitle">Invita più persone in un\'unica conversazione</string>
+    <string name="note_to_self_title">Note personali</string>
+    <string name="new_chat_chooser_note_subtitle">Conserva note, link e file solo su questo dispositivo</string>
+    <string name="new_chat_chooser_whistle_title">Nuova segnalazione</string>
+    <string name="new_chat_chooser_whistle_subtitle">Condividi informazioni in sicurezza con un\'organizzazione</string>
+    <string name="content_desc_new_conversation">Inizia una nuova conversazione</string>
+    <string name="group_members_picker_title">Aggiungi membri</string>
+    <string name="group_members_picker_subtitle">Puoi invitare solo le persone con cui chatti già.</string>
+    <string name="group_members_picker_search_placeholder">Cerca nelle tue chat</string>
+    <string name="group_members_picker_invite">Invita</string>
+    <string name="group_members_picker_skip">Salta</string>
+    <string name="group_members_picker_empty_title">Non c\'è ancora nessuno da invitare</string>
+    <string name="group_members_picker_empty_subtitle">Inizia prima una chat privata con qualcuno, poi potrai aggiungerlo a questo gruppo.</string>
+    <string name="group_members_picker_no_matches">Nessuna chat corrisponde a \"%1$s\"</string>
+    <string name="group_members_picker_select">Seleziona %1$s</string>
+    <string name="group_members_picker_deselect">Deseleziona %1$s</string>
+    <string name="group_members_picker_partial_failure">Impossibile invitare %1$s. Gli altri inviti sono stati inviati.</string>
+    <string name="group_members_picker_all_failed">Impossibile inviare gli inviti. Riprova.</string>
+    <string name="content_desc_member_selected">Selezionato</string>
+    <string name="content_desc_member_not_selected">Non selezionato</string>
+    <string name="group_members_add">Aggiungi membri</string>
+    <string name="group_members_sheet_empty">Ancora nessun membro</string>
+    <string name="content_desc_group_open_members">Mostra i membri del gruppo</string>
+    <string name="chat_message_sender_you">Tu</string>
+    <string name="chat_item_group_preview">%1$s: %2$s</string>
+    <string name="chat_preview_reacted">%1$s ha reagito %2$s</string>
+    <string name="chat_preview_you_reacted">Hai reagito %1$s</string>
+    <string name="group_invite_member_hint">Chi è già nel gruppo ti vedrà appena entri.</string>
+    <string name="group_unnamed">Gruppo senza nome</string>
+    <string name="create_group_error_name_required">Inserisci un nome per il gruppo.</string>
+    <string name="create_group_error_failed">Impossibile creare il gruppo. Riprova.</string>
+    <string name="group_invite_error_invalid">Questo invito non è più disponibile.</string>
+    <string name="group_invite_error_accept_failed">Impossibile entrare nel gruppo. Riprova.</string>
+    <string name="group_members_picker_invite_failed">Invito non riuscito</string>
+    <string name="invite_error_contact_name_required">Inserisci un nome per il contatto.</string>
+    <string name="invite_error_qr_generation_failed">Impossibile creare il codice di invito dopo %1$d tentativi. Riprova.</string>
+    <string name="group_members_picker_already_invited">Già invitato</string>
+    <string name="group_members_picker_already_in_group">Già nel gruppo</string>
+    <string name="group_members_picker_removed_by_creator">Solo chi ha creato il gruppo può invitarlo di nuovo</string>
+    <string name="group_leave_action">Esci dal gruppo</string>
+    <string name="group_leave_confirm_title">Uscire da questo gruppo?</string>
+    <string name="group_leave_confirm_body">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo.</string>
+    <string name="group_leave_confirm_confirm">Esci</string>
+    <string name="group_leave_confirm_cancel">Annulla</string>
+    <string name="group_left_banner">Sei uscito da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>
+    <string name="group_left_toast">Sei uscito dal gruppo.</string>
+    <string name="group_leave_failed">Impossibile uscire dal gruppo. Riprova.</string>
+    <string name="group_status_left">Uscito</string>
+    <string name="group_remove_member_action">Rimuovi %1$s dal gruppo</string>
+    <string name="group_remove_confirm_title">Rimuovere %1$s?</string>
+    <string name="group_remove_confirm_body">Non riceverà più i messaggi di questo gruppo, e tutti i membri verranno avvisati. Solo un nuovo invito può riportarlo nel gruppo.</string>
+    <string name="group_remove_confirm_confirm">Rimuovi</string>
+    <string name="group_remove_confirm_cancel">Annulla</string>
+    <string name="group_removed_toast">Rimosso dal gruppo.</string>
+    <string name="group_remove_failed">Impossibile rimuovere questo membro. Riprova.</string>
+    <string name="group_removed_banner">Sei stato rimosso da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>
+    <string name="group_status_removed">Rimosso</string>
+    <string name="group_member_joined">%1$s è entrato nel gruppo.</string>
+    <string name="group_member_left">%1$s è uscito dal gruppo.</string>
+    <string name="group_member_removed_you">Hai rimosso %1$s dal gruppo.</string>
+    <string name="group_member_removed_other">%1$s ha rimosso %2$s dal gruppo.</string>
+    <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
+    <string name="invite_accepted_confirmation">Connesso. Apertura della chat.</string>
+    <string name="invite_connection_active">Il tuo invito è stato accettato. Ora puoi chattare.</string>
+    <string name="contact_exists_title">Già nei tuoi contatti</string>
+    <string name="contact_exists_message">Hai già una chat con %1$s, quindi non serve un nuovo invito.</string>
+    <string name="contact_exists_open_chat">Apri chat</string>
+    <string name="contact_exists_verified_in_person">Verificato di persona</string>
+
+    <!-- Accessibility: spoken labels, states and actions. Never rendered on screen. -->
+    <string name="content_desc_send_message">Invia messaggio</string>
+    <string name="content_desc_change_language">Cambia lingua</string>
+    <string name="content_desc_pin_progress">PIN, %1$d cifre su %2$d inserite</string>
+    <string name="content_desc_pin_backspace">Elimina l\'ultima cifra</string>
+    <string name="content_desc_error">Errore</string>
+    <string name="welcome_carousel_description">Illustrazione di messaggi cifrati in arrivo su Nyx</string>
+
+    <!-- Camera permission prompt on the QR scan screen -->
+    <string name="qr_permission_camera_needed">Accesso alla fotocamera necessario</string>
+    <string name="qr_permission_allow_camera">Consenti fotocamera</string>
+    <!-- The round button that scrolls a chat back to its newest message -->
+    <string name="chat_jump_to_latest">Vai al messaggio più recente</string>
+    <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
+    <string name="chat_encryption_notice">I messaggi sono cifrati end-to-end. Nessuno al di fuori di questa chat, nemmeno Nyx, può leggerli.</string>
+    <string name="chat_needs_subscription">Potrai rispondere quando %1$s ti scriverà</string>
+    <string name="chat_timer_set_you">Hai impostato la scomparsa dei messaggi dopo %1$s.</string>
+    <string name="chat_timer_set_other">%1$s ha impostato la scomparsa dei messaggi dopo %2$s.</string>
+    <string name="chat_timer_set_unknown">I messaggi ora scompaiono dopo %1$s.</string>
+    <string name="chat_timer_off_you">Hai disattivato i messaggi temporanei.</string>
+    <string name="chat_timer_off_other">%1$s ha disattivato i messaggi temporanei.</string>
+    <string name="chat_timer_off_unknown">I messaggi temporanei sono disattivati.</string>
+    <!-- The sheet that says the mediator no longer takes this version's messages -->
+    <string name="update_required_title">Aggiorna Nyx per continuare a chattare</string>
+    <!-- The sheet's message: sending is off, reading and receiving carry on -->
+    <string name="update_required_message">Questa versione di Nyx non può più inviare né ricevere messaggi. Le vecchie chat e l\'esportazione restano accessibili. Aggiorna per usare di nuovo Nyx.</string>
+    <!-- The sheet's main button: opens the store listing -->
+    <string name="update_required_action">Aggiorna</string>
+    <!-- The sheet's way out: the app stays, read-only -->
+    <string name="update_required_read_only">Continua a leggere</string>
+    <!-- The line under the disabled composer while the mediator refuses this version -->
+    <string name="update_required_composer_line">Aggiorna Nyx per inviare e ricevere messaggi</string>
+    <string name="update_flexible_available">È disponibile una nuova versione</string>
+    <string name="update_urgent_message">Aggiornamento di sicurezza disponibile. Aggiorna Nyx ora.</string>
+    <string name="update_flexible_downloading">Download dell\'aggiornamento…</string>
+    <string name="update_flexible_ready">L\'aggiornamento è pronto</string>
+    <string name="update_flexible_restart">Riavvia per aggiornare</string>
+    <string name="update_flexible_dismiss">Chiudi</string>
+    <!-- The banner shown while frames fail the time check on this phone -->
+    <string name="clock_fault_message">L\'ora del tuo telefono sembra sbagliata: impostala su automatica</string>
+    <!-- The banner's button: opens the system date and time settings -->
+    <string name="clock_fault_action">Impostazioni</string>
+    <string name="chat_menu_action_disappearing">Messaggi a scomparsa</string>
+    <string name="chat_timer_explainer">I nuovi messaggi di questa chat vengono eliminati su ogni telefono dopo il tempo scelto, contato da quando vengono letti.</string>
+    <string name="chat_timer_option_off">Disattivato</string>
+    <string name="chat_message_timed_desc">Messaggio a scomparsa</string>
+    <string name="chat_menu_action_contact_info">Info contatto</string>
+    <string name="chat_menu_block">Blocca</string>
+    <string name="chat_menu_unblock">Sblocca</string>
+    <string name="chat_menu_report">Segnala</string>
+    <string name="chat_block_title">Bloccare %1$s?</string>
+    <string name="chat_block_message">Non potrà scriverti né chiamarti, e non riceverà alcun avviso.</string>
+    <string name="chat_blocked_bar">Hai bloccato %1$s.</string>
+    <string name="chat_blocked_subtitle">Bloccato</string>
+    <string name="chat_report_title">Segnala %1$s</string>
+    <string name="chat_report_reason_spam">Spam</string>
+    <string name="chat_report_reason_threats">Minacce o molestie</string>
+    <string name="chat_report_reason_illegal">Contenuti illegali</string>
+    <string name="chat_report_reason_other">Altro</string>
+    <string name="chat_report_hint">Cos\'è successo?</string>
+    <string name="chat_report_also_block">Blocca anche %1$s</string>
+    <string name="chat_report_note">Nyx non può leggere le tue chat, quindi riceviamo solo ciò che scrivi qui. Viene inviato come e-mail dal tuo indirizzo.</string>
+    <string name="chat_report_send">Scrivi l\'e-mail</string>
+    <string name="chat_report_no_mail">Nessuna app di posta. Scrivi a report@nyxchat.co.</string>
+    <string name="chat_report_copy">Copia indirizzo</string>
+    <string name="chat_report_copied">Indirizzo copiato</string>
+    <string name="chat_report_state_on">Attivo</string>
+    <string name="chat_report_state_off">Disattivo</string>
+    <string name="contact_info_verified">Verificato</string>
+    <string name="contact_info_advanced">Avanzate</string>
+    <string name="contact_info_security_code">Codice di sicurezza</string>
+    <string name="contact_info_security_code_hint">Confronta queste cifre con quelle di %1$s, di persona o in chiamata. Se sono uguali su entrambi i telefoni, nessuno si frappone.</string>
+    <string name="contact_info_they_match">Corrispondono</string>
+    <string name="contact_info_send_link">Invia link di verifica</string>
+    <string name="contact_info_send_link_hint">Non potete confrontarlo di persona o in chiamata? Invia un link di verifica fuori da Nyx. Quando lo apre sul suo telefono, viene controllato lo stesso codice.</string>
+    <string name="contact_info_clear_verification">Cancella verifica</string>
+    <string name="contact_info_nickname_label">Soprannome</string>
+    <string name="contact_info_nickname_hint">Solo tu vedi questo nome</string>
+    <string name="contact_info_nickname_clear">Rimuovi soprannome</string>
+    <string name="contact_info_their_name">Il suo nome: %1$s</string>
+    <string name="contact_info_link_share_text">Apri questo link in Nyx per verificare la nostra chat: %1$s</string>
+    <string name="verify_link_title">Verificare %1$s?</string>
+    <string name="verify_link_body">Continua solo se te l\'ha inviato fuori da Nyx.</string>
+    <string name="verify_link_confirm">Verifica</string>
+    <string name="verify_link_ok">OK</string>
+    <string name="verify_link_own">Invialo al tuo contatto.</string>
+    <string name="verify_link_no_match">Questo link non corrisponde al codice di sicurezza attuale di nessun contatto. Chiedine uno nuovo.</string>
+    <string name="chat_link_verify_outside">Aprilo da dove te l\'hanno inviato, fuori da Nyx.</string>
+    <string name="chat_item_disappearing_desc">Messaggi a scomparsa: %1$s</string>
+    <string name="format_bold">Grassetto</string>
+    <string name="format_italic">Corsivo</string>
+    <string name="format_strikethrough">Barrato</string>
+    <string name="format_monospace">Monospazio</string>
+    <string name="paywall_title">Abbonamento</string>
+    <string name="video_codec_title">Il video richiede un codec di sistema</string>
+    <string name="video_codec_missing">Questo computer non supporta il video H.264, quindi Nyx non può riprodurre né inviare video qui. Nyx non include né scarica codec.</string>
+    <string name="video_codec_install">Per aggiungerlo, esegui questo comando in un terminale, poi scegli Controlla di nuovo:</string>
+    <string name="video_codec_install_generic">Per aggiungerlo, installa il supporto video H.264 per il tuo sistema con il suo gestore di pacchetti, poi scegli Controlla di nuovo.</string>
+    <string name="video_codec_no_encoder">Questo computer può riprodurre video ma non prepararli per l’invio. Un video allegato viene inviato come file, con i suoi metadati originali.</string>
+    <string name="video_codec_windows">Questa edizione di Windows non ha codec multimediali, quindi Nyx non può riprodurre né inviare video qui. Installa il Media Feature Pack in Impostazioni, Sistema, Funzionalità facoltative, poi scegli Controlla di nuovo.</string>
+    <string name="video_codec_copy">Copia</string>
+    <string name="video_codec_send_as_file">Invia come file</string>
+    <string name="video_codec_check_again">Controlla di nuovo</string>
+    <string name="paywall_reason_arrival">Scegli un piano o continua gratis.</string>
+    <string name="paywall_reason_group">I nuovi gruppi richiedono un abbonamento.</string>
+    <string name="paywall_reason_call">Le chiamate richiedono un abbonamento.</string>
+    <string name="paywall_reason_contact">Uno di voi ha bisogno di un abbonamento</string>
+    <string name="paywall_reason_linked">I dispositivi collegati richiedono l’abbonamento dell’account.</string>
+    <string name="paywall_reason_settings">Scegli un piano.</string>
+    <string name="paywall_reason_arrival_code">Acquista un codice di attivazione su nyxchat.co e riscattalo qui o continua gratis.</string>
+    <string name="paywall_reason_settings_code">Acquista un codice di attivazione su nyxchat.co e riscattalo qui.</string>
+    <string name="paywall_reason_arrival_trial">Prova tutto gratis per 30 giorni. Senza carta, senza account. Oppure riscatta un codice di attivazione, o continua gratis.</string>
+    <string name="paywall_reason_settings_trial">Prova tutto gratis per 30 giorni. Senza carta, senza account. Oppure acquista un codice di attivazione su nyxchat.co e riscattalo qui.</string>
+    <string name="paywall_code_link">Acquista un codice di attivazione su nyxchat.co</string>
+    <string name="paywall_already_this_plan">Hai già questo piano.</string>
+    <string name="paywall_reason_change">Scegli un nuovo piano. Google Play mostra quanto paghi prima che tu confermi.</string>
+    <string name="paywall_preparing">Preparazione</string>
+    <string name="paywall_play_unavailable">Google Play non è raggiungibile ora. Riprova più tardi.</string>
+    <string name="paywall_pending">Il pagamento è in sospeso. L’abbonamento parte quando Google lo conferma.</string>
+    <string name="paywall_plan_family">Famiglia (5 persone)</string>
+    <string name="paywall_price_month">%1$s / mese</string>
+    <string name="paywall_price_year">%1$s / anno</string>
+    <string name="paywall_trial_note">Il primo mese è gratis. Annulla prima che finisca e non paghi nulla.</string>
+    <string name="paywall_trial_free_note">30 giorni gratis. Senza carta, senza account.</string>
+    <string name="paywall_trial_starting">Il tuo mese gratis sta iniziando. Può richiedere qualche minuto.</string>
+    <string name="paywall_start_trial">Inizia il mese gratis</string>
+    <string name="paywall_subscribe">Abbonati</string>
+    <string name="paywall_renewal_note">L’abbonamento si rinnova finché non lo annulli in Google Play. Puoi annullare quando vuoi.</string>
+    <string name="paywall_terms_link">Terms of Use</string>
+    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_have_one">Hai già un abbonamento?</string>
+    <string name="paywall_restore">Ripristina acquisti</string>
+    <string name="paywall_continue_free">Continua gratis</string>
+    <string name="paywall_compare_reply">Ricevere e rispondere</string>
+    <string name="paywall_compare_answer">Rispondere alle chiamate</string>
+    <string name="paywall_compare_start">Avviare chat</string>
+    <string name="paywall_compare_group">Creare gruppi e chiamare</string>
+    <string name="paywall_compare_note">Gratis puoi rispondere solo a chi è abbonato.</string>
+    <string name="redeem_title">Riscatta un codice di attivazione</string>
+    <string name="redeem_field">Codice di attivazione</string>
+    <string name="redeem_confirm">Riscatta</string>
+    <string name="redeem_accepted">Codice di attivazione accettato</string>
+    <string name="redeem_refused">Questo codice di attivazione non è valido</string>
+    <string name="redeem_unknown">Server non raggiungibile. Il codice di attivazione resta salvato e sarà ritentato.</string>
+    <string name="redeem_already_issued">Questo codice di attivazione è già stato usato per questo mese. Resta salvato per il prossimo.</string>
+    <string name="redeem_not_yet">Non ancora pronto. Nyx riproverà questo codice di attivazione da solo.</string>
+    <string name="subscription_section">Abbonamento</string>
+    <string name="subscription_failed">L’acquisto non è andato a buon fine. Riprova.</string>
+    <string name="subscription_nothing_to_restore">Il tuo account %1$s non ha un abbonamento Nyx attivo. Se ti sei abbonato con un altro account, accedi a quello e riprova.</string>
+    <string name="subscription_nothing_to_restore_title">Nessun abbonamento attivo</string>
+    <string name="subscription_plan">Piano</string>
+    <string name="subscription_plan_free">Gratis</string>
+    <string name="subscription_plan_solo">Personale</string>
+    <string name="subscription_plan_family">Famiglia</string>
+    <string name="subscription_paid_by_code">Codice di attivazione</string>
+    <string name="subscription_plan_trial">Mese gratis</string>
+    <string name="subscription_see_plans">Vedi i piani</string>
+    <string name="subscription_renew">Rinnova</string>
+    <string name="subscription_renews">Si rinnova automaticamente</string>
+    <string name="subscription_tokens_left">Avvii di chat rimasti questo mese</string>
+    <string name="subscription_manage">Gestisci in Google Play</string>
+    <string name="subscription_change_plan">Cambia piano</string>
+    <string name="subscription_ended_banner">Abbonamento terminato. Continui a ricevere e puoi rispondere agli abbonati.</string>
+    <string name="subscription_trial_ended_banner">Il tuo mese gratis è finito. Continui a ricevere e puoi rispondere agli abbonati.</string>
+    <string name="family_title">Codici famiglia</string>
+    <string name="family_intro">Dai un codice di attivazione a ogni persona. Lo inserisce in Nyx, in Impostazioni, Abbonamento. Fino a %1$d persone oltre a te.</string>
+    <string name="family_codes_section">Codici</string>
+    <string name="family_add">Aggiungi un codice</string>
+    <string name="family_copy">Copia codice</string>
+    <string name="family_remove">Rimuovi</string>
+    <string name="family_remove_title">Rimuovere questo codice?</string>
+    <string name="family_remove_body">La persona che lo ha perde l’accesso.</string>
+    <string name="family_cancel">Annulla</string>
+    <string name="family_full">Tutti i codici sono stati creati.</string>
+    <string name="family_no_purchase">Serve un abbonamento famiglia.</string>
+    <string name="family_failed">Impossibile aggiornare i codici. Riprova.</string>
+    <string name="family_reset">Rimuovi tutti i codici</string>
+    <string name="family_reset_confirm">Questo rimuove ogni codice, e le persone che li usano perdono l’accesso. Continuare?</string>
+    <string name="family_rejected">Questi codici appartengono a un acquisto precedente. Rimuovili per ricominciare.</string>
+
+    <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
+    <string name="attachment_share_name_photo">Nyx foto</string>
+    <string name="attachment_share_name_video">Nyx video</string>
+    <string name="attachment_share_name_voice">Nyx messaggio vocale</string>
+    <string name="attachment_share_name_file">Nyx file</string>
+</resources>

@@ -1,0 +1,407 @@
+name: Release and Publish
+
+on:
+  push:
+    branches:
+      - main
+    # Only the file that carries VERSION_NAME/VERSION_CODE. app/build.gradle.kts
+    # used to be listed here, but it no longer holds the version, so every
+    # dependency bump or reformat of it was asking for a production release.
+    paths:
+      - 'gradle.properties'
+  workflow_dispatch:
+
+# Prevent concurrent releases
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  # A push publishes only a new version, and only with the signing key: everything else costs no build.
+  # A run started by hand always builds, so it can make the unsigned files for a look.
+  plan:
+    name: Plan
+    runs-on: ${{ vars.RUNNER_LINUX_ARM64 || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Decide whether to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          HAS_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v$(sed -n 's/^VERSION_NAME=//p' gradle.properties | tail -1)
+          build=true
+          if [ "$EVENT" = push ]; then
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+              build=false
+              echo "::notice::$tag is already released."
+            elif [ "$HAS_KEYSTORE" != true ]; then
+              build=false
+              echo "::warning title=Release of $tag SKIPPED::The release signing secrets are not set. Start this workflow by hand for unsigned files."
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  release-and-publish:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_X64 || 'ubuntu-24.04' }}
+    permissions:
+      contents: write
+    # Human gate. GitHub creates the environment on first run; add required
+    # reviewers in Settings > Environments > release to make it block.
+    # Approval is requested before the first step, so it fires even on a run
+    # whose tag already exists - keep the trigger paths narrow.
+    environment: release
+    timeout-minutes: 90
+    steps:
+      - name: Free up disk space
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          sudo apt-get clean
+          df -h
+      
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      
+      - name: Get version from gradle.properties
+        id: get_version
+        run: |
+          set -euo pipefail
+
+          # Last uncommented assignment wins, matching how Gradle loads the file.
+          read_prop() {
+            sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\(.*\)/\1/p" gradle.properties \
+              | tail -n 1 \
+              | sed 's/[[:space:]]*$//'
+          }
+
+          VERSION_NAME="$(read_prop VERSION_NAME)"
+          VERSION_CODE="$(read_prop VERSION_CODE)"
+
+          if [ -z "$VERSION_NAME" ]; then
+            echo "::error::VERSION_NAME is missing or empty in gradle.properties - the release cannot be versioned or tagged"
+            exit 1
+          fi
+          if [ -z "$VERSION_CODE" ]; then
+            echo "::error::VERSION_CODE is missing or empty in gradle.properties - the release cannot be versioned"
+            exit 1
+          fi
+          if ! printf '%s' "$VERSION_NAME" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]*$'; then
+            echo "::error::VERSION_NAME '$VERSION_NAME' is not usable as a git tag (allowed: alphanumerics, dot, dash, underscore)"
+            exit 1
+          fi
+          if ! printf '%s' "$VERSION_CODE" | grep -qE '^[0-9]+$'; then
+            echo "::error::VERSION_CODE '$VERSION_CODE' is not a positive integer"
+            exit 1
+          fi
+
+          echo "VERSION_NAME=v$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "RAW_VERSION=$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_OUTPUT
+          echo "Detected version: v$VERSION_NAME (code: $VERSION_CODE)"
+      
+      - name: Check if tag exists
+        id: check_tag
+        run: |
+          if git rev-parse "${{ steps.get_version.outputs.VERSION_NAME }}" >/dev/null 2>&1; then
+            echo "EXISTS=true" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.get_version.outputs.VERSION_NAME }} already exists"
+          else
+            echo "EXISTS=false" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.get_version.outputs.VERSION_NAME }} does not exist"
+          fi
+      
+      - name: Read production mediator values
+        id: prod
+        run: |
+          set -euo pipefail
+          for key in PROD_WEBSOCKET_URL PROD_MEDIATOR_DID PROD_MEDIATOR_ONION_HOSTS; do
+            echo "$key=$(sed -n "s/^$key=//p" config/release.env)" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Setup Android Build Environment
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-release'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          websocket-url: ${{ steps.prod.outputs.PROD_WEBSOCKET_URL || 'https://example.com/ws' }}
+          mediator-did: ${{ steps.prod.outputs.PROD_MEDIATOR_DID || 'did:peer:test' }}
+          mediator-onion-hosts: ${{ steps.prod.outputs.PROD_MEDIATOR_ONION_HOSTS }}
+          release-keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          release-keystore-password: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          release-key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+          release-key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
+
+      # Skip tests - they already passed in PR validation
+      - name: Build release APK
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        run: ./gradlew assemblePlayRelease --no-daemon --parallel -PVERSION_NAME=${{ steps.get_version.outputs.RAW_VERSION }} -PVERSION_CODE=${{ steps.get_version.outputs.VERSION_CODE }}
+      
+      - name: Build release bundle (AAB)
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        run: ./gradlew bundlePlayRelease --no-daemon --parallel -PVERSION_NAME=${{ steps.get_version.outputs.RAW_VERSION }} -PVERSION_CODE=${{ steps.get_version.outputs.VERSION_CODE }}
+
+      # AGP names the APK app-play-release.apk when a signing config applies and
+      # app-play-release-unsigned.apk when none does, so resolve it instead of guessing.
+      # The published files keep their names from before the flavours (app-release.apk, app-release.aab):
+      # they are copied to dist/ under those names.
+      - name: Verify release signing
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        id: signing
+        run: |
+          set -uo pipefail
+          apk_dir="androidApp/build/outputs/apk/play/release"
+          aab="androidApp/build/outputs/bundle/playRelease/app-play-release.aab"
+
+          if [ -f "$apk_dir/app-play-release.apk" ]; then
+            apk="$apk_dir/app-play-release.apk"
+          elif [ -f "$apk_dir/app-play-release-unsigned.apk" ]; then
+            apk="$apk_dir/app-play-release-unsigned.apk"
+          else
+            echo "::error::No release APK in $apk_dir"
+            ls -la "$apk_dir" || true
+            exit 1
+          fi
+          mkdir -p dist
+          published="dist/$(basename "$apk" | sed 's/^app-play-/app-/')"
+          cp "$apk" "$published"
+          echo "APK_PATH=$published" >> $GITHUB_OUTPUT
+          echo "Release APK: $apk"
+
+          apksigner="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+
+          apk_signed=false
+          echo "--- apksigner verify --verbose --print-certs $apk ---"
+          if "$apksigner" verify --verbose --print-certs "$apk"; then
+            apk_signed=true
+          fi
+
+          # apksigner cannot read bundles; AABs carry a JAR (v1) signature instead.
+          aab_signed=false
+          if [ -f "$aab" ]; then
+            cp "$aab" dist/app-release.aab
+            echo "--- keytool -printcert -jarfile $aab ---"
+            aab_certs="$(keytool -printcert -jarfile "$aab" 2>&1 || true)"
+            echo "$aab_certs"
+            if printf '%s' "$aab_certs" | grep -q "Owner:"; then
+              aab_signed=true
+            fi
+          fi
+
+          echo "APK_SIGNED=$apk_signed" >> $GITHUB_OUTPUT
+          echo "AAB_SIGNED=$aab_signed" >> $GITHUB_OUTPUT
+
+          # PUBLISH gates the tag + GitHub Release. It is true only when signing
+          # was requested AND both artifacts actually verified, so an unsigned run
+          # can never burn a version number on a release nobody can ship.
+          echo "SIGNING_ENABLED=${RELEASE_SIGNING_ENABLED:-false}" >> $GITHUB_OUTPUT
+
+          if [ "${RELEASE_SIGNING_ENABLED:-false}" = "true" ]; then
+            if [ "$apk_signed" != "true" ] || [ "$aab_signed" != "true" ]; then
+              echo "PUBLISH=false" >> $GITHUB_OUTPUT
+              echo "::error::Signing secrets were supplied but the artifacts are unsigned (APK signed=$apk_signed, AAB signed=$aab_signed). Refusing to publish."
+              exit 1
+            fi
+            echo "PUBLISH=true" >> $GITHUB_OUTPUT
+            echo "✅ APK and AAB are signed with the release key"
+          else
+            echo "PUBLISH=false" >> $GITHUB_OUTPUT
+            echo "::warning::No release signing secrets configured - the tag and GitHub Release will be SKIPPED. Unsigned artifacts are attached to this workflow run instead."
+          fi
+
+      - name: Create and push tag
+        if: steps.check_tag.outputs.EXISTS == 'false' && steps.signing.outputs.PUBLISH == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Create annotated tag with commit message as annotation
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          git tag -a "${{ steps.get_version.outputs.VERSION_NAME }}" -m "$COMMIT_MSG"
+          
+          git push origin "${{ steps.get_version.outputs.VERSION_NAME }}"
+          
+          echo "✅ Created and pushed tag ${{ steps.get_version.outputs.VERSION_NAME }}"
+      
+      - name: Generate APK checksum
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        env:
+          APK_PATH: ${{ steps.signing.outputs.APK_PATH }}
+        run: |
+          set -euo pipefail
+          sha256sum "$APK_PATH" | awk -v n="$(basename "$APK_PATH")" '{print $1 "  " n}' > "$APK_PATH.sha256"
+          echo "APK SHA256:"
+          cat "$APK_PATH.sha256"
+
+      - name: Generate AAB checksum
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        run: |
+          cd dist
+          sha256sum app-release.aab > app-release.aab.sha256
+          echo "AAB SHA256:"
+          cat app-release.aab.sha256
+      
+      - name: Create GitHub Release
+        if: steps.check_tag.outputs.EXISTS == 'false' && steps.signing.outputs.PUBLISH == 'true'
+        id: create_release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.get_version.outputs.VERSION_NAME }}
+          name: Nyx Android ${{ steps.get_version.outputs.VERSION_NAME }}
+          body: |
+            ## Nyx Android ${{ steps.get_version.outputs.VERSION_NAME }}
+            
+            ${{ github.event.head_commit.message }}
+            
+            ### 📱 Installation
+            
+            #### From GitHub Releases
+            1. Download the APK from assets below
+            2. Enable "Install from unknown sources" in Android settings
+            3. Install the downloaded APK
+            
+            #### From Google Play Store
+            *(Coming soon)*
+            
+            ### 🔒 Security Features
+            - ✅ End-to-end encrypted messaging with DIDComm v2
+            - ✅ Decentralized identity management
+            - ✅ PIN + biometric authentication
+            - ✅ Hardware-backed key storage
+            - ✅ Database encryption with SQLCipher
+            - ✅ Certificate pinning for network security
+            - ✅ Root detection and app integrity checks
+            
+            ### 🌍 Internationalization
+            - ✅ 10 languages supported (EN, SR, FR, ES, DE, IT, RU, ZH, JA, KO)
+            
+            ### 📋 Technical Details
+            - **Version Code**: ${{ steps.get_version.outputs.VERSION_CODE }}
+            - **Min SDK**: 26 (Android 8.0+)
+            - **Target SDK**: 35 (Android 15)
+            - **Architecture**: arm64-v8a, x86_64
+            - **Signed with release key**: ${{ steps.signing.outputs.APK_SIGNED }} (APK) / ${{ steps.signing.outputs.AAB_SIGNED }} (AAB)
+            
+            ### 🔍 File Verification
+            Verify download integrity using SHA256 checksums provided in assets.
+            
+            ---
+            *This release was automatically created when the version was bumped in gradle.properties*
+          draft: false
+          prerelease: false
+          files: |
+            ./${{ steps.signing.outputs.APK_PATH }}
+            ./${{ steps.signing.outputs.APK_PATH }}.sha256
+            ./dist/app-release.aab
+            ./dist/app-release.aab.sha256
+      
+      # Unsigned path: nothing is tagged or published, so the build still has to
+      # go somewhere reviewable. 14 days is long enough to wire up the secrets and
+      # re-run without holding a 120 MB APK forever.
+      - name: Upload unsigned release artifacts
+        if: steps.check_tag.outputs.EXISTS == 'false' && steps.signing.outputs.PUBLISH != 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: unsigned-release-${{ steps.get_version.outputs.VERSION_NAME }}
+          path: |
+            ${{ steps.signing.outputs.APK_PATH }}
+            ${{ steps.signing.outputs.APK_PATH }}.sha256
+            dist/app-release.aab
+            dist/app-release.aab.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Explain skipped publish
+        if: steps.check_tag.outputs.EXISTS == 'false' && steps.signing.outputs.PUBLISH != 'true'
+        env:
+          TAG: ${{ steps.get_version.outputs.VERSION_NAME }}
+        run: |
+          echo "::warning::Tag $TAG was NOT created and no GitHub Release was published - the release signing secrets are not configured. The unsigned APK and AAB are attached to this run as artifacts (14-day retention). Add the four RELEASE_* secrets and re-run to publish $TAG."
+          {
+            echo "## ⏸️ Release held back - no signing key"
+            echo ""
+            echo "**Version**: $TAG (code ${{ steps.get_version.outputs.VERSION_CODE }})"
+            echo ""
+            echo "This run built the release APK and AAB successfully, but **did not** create the"
+            echo "\`$TAG\` tag and **did not** publish a GitHub Release, because no release signing"
+            echo "key is configured. Publishing an unsigned build would consume the version number"
+            echo "for artifacts that can never reach Play Console."
+            echo ""
+            echo "### What you get instead"
+            echo "- Artifact \`unsigned-release-$TAG\` on this run (APK, AAB, SHA256 checksums), kept 14 days"
+            echo ""
+            echo "### To publish this version"
+            echo "1. Add the repository secrets \`RELEASE_KEYSTORE_BASE64\`, \`RELEASE_KEYSTORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\`, \`RELEASE_KEY_PASSWORD\` (see DEVELOPMENT.md > Release Process)"
+            echo "2. Re-run this workflow - the version in \`gradle.properties\` is untouched, so \`$TAG\` is still free"
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Build summary
+        if: steps.check_tag.outputs.EXISTS == 'false' && steps.signing.outputs.PUBLISH == 'true'
+        run: |
+          echo "## 🚀 Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Version**: ${{ steps.get_version.outputs.VERSION_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Version Code**: ${{ steps.get_version.outputs.VERSION_CODE }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📦 Release Assets" >> $GITHUB_STEP_SUMMARY
+          echo "- APK: nyx-android-${{ steps.get_version.outputs.RAW_VERSION }}.apk" >> $GITHUB_STEP_SUMMARY
+          echo "- AAB: nyx-android-${{ steps.get_version.outputs.RAW_VERSION }}.aab" >> $GITHUB_STEP_SUMMARY
+          echo "- Checksums: SHA256 files for integrity verification" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔏 Signing" >> $GITHUB_STEP_SUMMARY
+          echo "- Release keystore supplied: ${RELEASE_SIGNING_ENABLED:-false}" >> $GITHUB_STEP_SUMMARY
+          echo "- APK signed: ${{ steps.signing.outputs.APK_SIGNED }}" >> $GITHUB_STEP_SUMMARY
+          echo "- AAB signed: ${{ steps.signing.outputs.AAB_SIGNED }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Links" >> $GITHUB_STEP_SUMMARY
+          echo "- [GitHub Release](https://github.com/${{ github.repository }}/releases/tag/${{ steps.get_version.outputs.VERSION_NAME }})" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ **Release completed successfully!**" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Confirm distribution ready
+        if: steps.check_tag.outputs.EXISTS == 'false'
+        env:
+          APK_PATH: ${{ steps.signing.outputs.APK_PATH }}
+        run: |
+          echo "📱 APK: $(ls -lh "$APK_PATH" | awk '{print $5}')"
+          echo "📱 AAB: $(ls -lh dist/app-release.aab | awk '{print $5}')"
+          echo "🔏 Signed: APK=${{ steps.signing.outputs.APK_SIGNED }} AAB=${{ steps.signing.outputs.AAB_SIGNED }}"
+          echo ""
+          if [ "${{ steps.signing.outputs.PUBLISH }}" = "true" ]; then
+            echo "✅ Nyx Android v${{ steps.get_version.outputs.RAW_VERSION }} published and ready for distribution"
+            echo "🔍 Verify downloads with SHA256 checksums"
+            echo "🚀 Ready for GitHub Releases and Google Play Store"
+          else
+            echo "⏸️  Nyx Android v${{ steps.get_version.outputs.RAW_VERSION }} built but NOT published - no signing key"
+            echo "📦 Unsigned artifacts attached to this run (14-day retention)"
+            echo "🔑 Add the RELEASE_* secrets and re-run to publish this version"
+          fi

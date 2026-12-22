@@ -1,0 +1,70 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.domain.group.usecase.AcceptGroupInviteUseCase
+import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
+import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
+import com.nyx.nyxchat.domain.invite.InviteLinkCodec
+import com.nyx.nyxchat.domain.invite.repository.InviteRepository
+import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
+import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What the main device does for a linked device that asks it to make a root (protocol 7.7, `ask`): its own use cases,
+ * unchanged. `take-code` runs the one-time code request without its screen ([RequestWithCodeUseCase]), or, when its `code` is the text of a contact's QR code or invite link, the scan without its modal ([RequestWithQrUseCase]).
+ */
+@Singleton
+class AccountRootOps @Inject constructor(
+    private val invites: InviteRepository,
+    private val users: UserRepository,
+    private val createGroupUseCase: CreateGroupUseCase,
+    private val sendInviteUseCase: SendGroupInviteUseCase,
+    private val acceptGroupUseCase: AcceptGroupInviteUseCase,
+    private val messages: MessageRepository,
+    private val requestWithCode: RequestWithCodeUseCase,
+    private val requestWithQr: RequestWithQrUseCase,
+    private val historyServer: HistoryServer,
+) : RootOps {
+
+    override suspend fun showCode(): String? {
+        val name = users.getCurrentUser()?.displayName.orEmpty()
+        return invites.generateInviteLink(name).getOrNull()
+    }
+
+    /** A contact's QR code or invite link starts a scan of it; anything else is read as a word code. */
+    override suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome {
+        val name = users.getCurrentUser()?.displayName ?: return RequestWithQrUseCase.Outcome.Failed
+        val text = code.trim()
+        val qr = InviteLinkCodec.decode(text) ?: text.takeIf { it.startsWith("{") }
+        if (qr != null) return requestWithQr(qr, name)
+        return requestWithCode(code, name)?.let { RequestWithQrUseCase.Outcome.Sent(it) } ?: RequestWithQrUseCase.Outcome.Failed
+    }
+
+    override suspend fun createGroup(name: String, members: List<String>): String? {
+        val group = createGroupUseCase(name).getOrNull() ?: return null
+        for (member in members) {
+            try {
+                val chat = messages.findConversationByParticipantDid(member) ?: continue
+                sendInviteUseCase(group.id, member, chat.name.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "A group invite for a linked device's group was not sent: ${e.javaClass.simpleName}")
+            }
+        }
+        return group.id
+    }
+
+    override suspend fun acceptGroup(groupId: String): Boolean = acceptGroupUseCase(groupId).isSuccess
+
+    override suspend fun history(): String? = historyServer.open()
+
+    private companion object {
+        const val TAG = "DEVICE_LINK"
+    }
+}

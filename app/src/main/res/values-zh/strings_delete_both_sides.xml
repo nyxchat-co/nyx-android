@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">同时为%1$s删除</string>
+    <string name="delete_also_direct_note">Nyx 会请求%1$s的应用也删除此聊天。这无法保证：如果对方离线，请求最多等待 30 天；应用可能会忽略请求；对方已保存、转发或备份的内容仍会保留。</string>
+    <string name="delete_also_group">同时为所有人删除我的消息</string>
+    <string name="delete_also_group_note">将请求成员的应用删除您发送的消息。其他人的消息会保留，任何人都可能保留了副本。</string>
+    <string name="delete_also_whistle">同时在%1$s删除</string>
+    <string name="delete_also_whistle_note">Nyx 会请求%1$s的服务器擦除该会话：消息、文件以及打开它们的密钥。运营人员已经阅读、复制或导出的内容无法收回，组织也可以保留已设为法律保全或已屏蔽的会话。</string>
+    <string name="delete_also_many">同时在对方一侧删除</string>
+    <string name="delete_also_many_note">Nyx 会请求对方的应用和组织也删除。无法保证他们一定会删除。</string>
+    <string name="delete_unreachable_title">无法联系%1$s</string>
+    <string name="delete_unreachable_message">该会话没有在任何地方被删除。</string>
+    <string name="delete_unreachable_retry">重试</string>
+    <string name="delete_unreachable_phone_only">仅在此手机上删除</string>
+    <string name="delete_both_sides_asked_to_erase">已删除。已请求%1$s清除其副本。</string>
+    <string name="chat_no_longer_available">此聊天已不可用。</string>
+
+</resources>

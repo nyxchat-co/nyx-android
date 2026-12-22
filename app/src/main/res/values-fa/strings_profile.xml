@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The line a chat draws when the other person changes their name; %1$s is the old name, %2$s the new one -->
+    <string name="profile_name_changed_line">%1$s نام خود را به %2$s تغییر داد</string>
+    <!-- The line a group draws when we rename it; %1$s is the new name -->
+    <string name="group_renamed_you">شما نام گروه را به %1$s تغییر دادید</string>
+    <!-- The same, by the group's creator; %1$s is their name, %2$s the new group name -->
+    <string name="group_renamed_other">%1$s نام گروه را به %2$s تغییر داد</string>
+    <!-- The label of the group name row and its text field, which only the creator sees -->
+    <string name="group_edit_name">نام گروه</string>
+    <!-- The settings rows that set and remove our profile picture -->
+    <string name="settings_profile_change_picture">تغییر تصویر</string>
+    <string name="settings_profile_remove_picture">حذف تصویر</string>
+    <!-- The notice shown before the first picture is chosen -->
+    <string name="settings_profile_picture_notice_title">تصویر شما</string>
+    <string name="settings_profile_picture_notice_body">تصویر شما برای همهٔ مخاطبانتان ارسال می‌شود. دو مخاطبی که با هم مقایسه کنند، می‌فهمند که یک نفر را می‌شناسند. می‌توانید آن را در اطلاعات هر مخاطب، فقط از آن مخاطب پنهان کنید. هرگز برای Whistles و همچنین برای اعضای گروه‌هایی که مخاطب شما نیستند ارسال نمی‌شود.</string>
+    <!-- Shown when the chosen photo cannot be made into a picture -->
+    <string name="settings_profile_picture_failed">این تصویر قابل استفاده نبود</string>
+    <!-- The switch in contact info that shows or hides our picture for that contact -->
+    <string name="contact_info_show_my_picture">نمایش تصویر من به این مخاطب</string>
+    <!-- The group picture rows only the creator sees, and the lines the group draws when it changes; %1$s is the creator's name -->
+    <string name="group_edit_picture">تصویر گروه</string>
+    <string name="group_remove_picture">حذف تصویر گروه</string>
+    <string name="group_picture_changed_you">شما تصویر گروه را تغییر دادید</string>
+    <string name="group_picture_changed_other">%1$s تصویر گروه را تغییر داد</string>
+    <string name="contact_device_restored_line">مخاطب شما دستگاه خود را بازیابی کرد. دوباره او را تأیید کنید.</string>
+</resources>

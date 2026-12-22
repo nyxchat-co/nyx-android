@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">No se pudo crear un código de un solo uso. Actualiza para intentarlo de nuevo.</string>
+    <string name="word_code_limit">Hoy se han creado demasiados códigos de un solo uso. Inténtalo más tarde.</string>
+    <string name="word_code_words_a11y">Código de un solo uso: %1$s</string>
+    <string name="word_code_enter">Introducir un código</string>
+    <string name="word_code_field_code">Las ocho palabras</string>
+    <string name="word_code_field_note">Nota (opcional)</string>
+    <string name="word_code_note_hint">Algo que solo esa persona reconocería.</string>
+    <string name="word_code_send">Enviar</string>
+    <string name="word_code_error_word">No se reconoce la palabra %1$d.</string>
+    <string name="word_code_error_checksum">Estas palabras no encajan entre sí. Revisa cada una.</string>
+    <string name="word_code_error_length">Un código son ocho palabras.</string>
+    <string name="word_code_error_invalid">Este código no es válido o ya se usó.</string>
+    <string name="word_code_error_rate">Demasiados intentos. Inténtalo más tarde.</string>
+    <string name="word_code_sent">Solicitud enviada. El chat se abre si la aceptan.</string>
+    <string name="invite_code_pending_name">Solicitud con código de un solo uso</string>
+    <string name="accept_invitation_code_title">Solicitud de conexión</string>
+    <string name="accept_invitation_code_description">Acepta solo si la reconoces. Verá el nombre y la foto de tu perfil.</string>
+    <string name="accept_invitation_code_from">De tu código de un solo uso</string>
+</resources>

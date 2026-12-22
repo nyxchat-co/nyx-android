@@ -1,0 +1,226 @@
+package com.nyx.nyxchat.data.crypto
+
+import android.app.Application
+import android.content.Context
+import androidx.room.withTransaction
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import com.nyx.nyxchat.data.local.database.AppDatabase
+import com.nyx.nyxchat.data.local.database.endOnLock
+import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.openWithTestKeys
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Real Room, built as the app builds it, over [SessionOpenHelper]: what Room's cached database
+ * object does across the lock and the next PIN. SQLCipher's native library cannot load under
+ * Robolectric, so the delegate is the framework helper; the lock logic does not depend on which.
+ *
+ * Room keeps one database object for every DAO, Flow and transaction, so a helper that closes the
+ * database it handed out would leave Room with a dead object after the next PIN. Room's auto-close
+ * object is the stable one: it asks the helper for the database on each call and tells the
+ * invalidation tracker when the connection goes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class SessionOpenHelperRoomTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val keyGate = KeyGate()
+    private val factory = SessionOpenHelperFactory(keyGate) { FrameworkSQLiteOpenHelperFactory() }
+    private val encryption = DatabaseEncryptionHelper(keyGate, factory)
+    private lateinit var database: AppDatabase
+    private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+    private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> collectorFailures += e })
+
+    @Before
+    fun setUp() {
+        keyGate.openWithTestKeys()
+        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, "session-helper-room-test.db").build()
+        encryption.attachToLock(database)
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        runCatching { database.close() }
+        context.deleteDatabase("session-helper-room-test.db")
+    }
+
+    private fun contact(id: String) = ContactEntity(id = id, displayName = "name $id", did = "did:$id")
+
+    private suspend fun lock() {
+        keyGate.close()
+        factory.closeForLock()
+    }
+
+    @Test
+    fun `an open database overwrites what is deleted`() {
+        val secureDelete = database.openHelper.writableDatabase.query("PRAGMA secure_delete").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+
+        assertEquals(1, secureDelete)
+    }
+
+    @Test
+    fun `a DAO works after the lock and the next PIN, and the same Flow collector sees a write made after it`() = runBlocking {
+        val dao = database.contactDao()
+
+        // 1. a write and a read
+        dao.insertContact(contact("a"))
+        assertEquals(1, dao.getContactCount())
+
+        // 2. a Flow collector, which stays active across the lock
+        val emissions = Channel<List<String>>(Channel.UNLIMITED)
+        dao.getAllContacts().onEach { list -> emissions.send(list.map { it.id }) }.launchIn(scope)
+        assertEquals(listOf("a"), next(emissions))
+
+        // 3. after the lock a DAO call is the key gate's refusal, not a dead database
+        lock()
+        val refusal = assertThrows(Throwable::class.java) { runBlocking { dao.getContactCount() } }
+        assertEquals(KeyGateClosedException::class.java, refusal.rootOf(KeyGateClosedException::class.java)?.javaClass)
+
+        // 4. after the PIN the DAO works again, over the same Room database object
+        keyGate.openWithTestKeys()
+        assertEquals(1, dao.getContactCount())
+
+        // 5. the same collector gets the next emission for a write after the reopen
+        dao.insertContact(contact("b"))
+        var latest = next(emissions)
+        while (latest.size < 2) latest = next(emissions)
+        assertEquals(listOf("a", "b"), latest)
+
+        // 6. a transaction works too, and a second lock and PIN do the same
+        database.withTransaction {
+            dao.insertContact(contact("c"))
+            dao.insertContact(contact("d"))
+        }
+        assertEquals(4, dao.getContactCount())
+        // The collector has seen the write before the lock: a Flow that is told of a change after
+        // the lock re-queries into the refusal and ends with it, which is the next test's case
+        var settled = next(emissions)
+        while (settled.size < 4) settled = next(emissions)
+        lock()
+        assertThrows(Throwable::class.java) { runBlocking { dao.getContactCount() } }
+        keyGate.openWithTestKeys()
+        dao.insertContact(contact("e"))
+        assertEquals(5, dao.getContactCount())
+        var again = next(emissions)
+        while (again.size < 5) again = next(emissions)
+        assertEquals(5, again.size)
+    }
+
+    @Test
+    fun `Room's own invalidation work against the locked database never escapes as an uncaught exception`() = runBlocking {
+        val uncaught = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
+        try {
+            val dao = database.contactDao()
+            dao.insertContact(contact("a"))
+            val emissions = Channel<List<String>>(Channel.UNLIMITED)
+            dao.getAllContacts().onEach { emissions.send(it.map { c -> c.id }) }.launchIn(scope)
+            next(emissions)
+
+            // When - a write is followed at once by the lock, and a new collector starts while locked
+            dao.insertContact(contact("b"))
+            lock()
+            dao.getAllContacts().onEach { }.launchIn(scope)
+            kotlinx.coroutines.delay(1_000)
+
+            // Then - nothing Room runs on its own threads died uncaught; the new collector, which
+            // is this test's own, got the key gate's refusal
+            assertEquals(emptyList<Throwable>(), uncaught.toList())
+            assertTrue(collectorFailures.all { f -> f.rootOf(KeyGateClosedException::class.java) != null })
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+        }
+    }
+
+    @Test
+    fun `a Flow ended on lock completes quietly when a write is followed at once by the lock`() = runBlocking {
+        val failures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val collectorScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> failures += e })
+        try {
+            val dao = database.contactDao()
+            dao.insertContact(contact("a"))
+            val emissions = Channel<List<String>>(Channel.UNLIMITED)
+            val collector: Job = dao.getAllContacts().endOnLock().onEach { emissions.send(it.map { c -> c.id }) }.launchIn(collectorScope)
+            next(emissions)
+
+            // When - a write, then the lock at once: the collector is told of the change after it
+            dao.insertContact(contact("b"))
+            lock()
+
+            // Then - the racing collector did not die: Room either re-queried before the lock, and
+            // it idles until the next PIN, or after it, and the operator ended it quietly
+            kotlinx.coroutines.delay(500)
+            assertEquals(emptyList<Throwable>(), failures.toList())
+
+            // and a collector that reaches the locked database ends at once, quietly
+            val late = dao.getAllContacts().endOnLock().onEach { }.launchIn(collectorScope)
+            withTimeout(10_000) { late.join() }
+            assertTrue(late.isCompleted && !late.isCancelled)
+            assertEquals(emptyList<Throwable>(), failures.toList())
+        } finally {
+            collectorScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a Flow ended on lock still fails for an error that is not the lock`() = runBlocking {
+        val boom = IllegalStateException("not the lock")
+        val failure = runCatching { kotlinx.coroutines.flow.flow<Int> { throw boom }.endOnLock().collect { } }.exceptionOrNull()
+        assertEquals(boom, failure)
+    }
+
+    @Test
+    fun `a transaction refuses with the key gate's refusal while locked`() = runBlocking {
+        lock()
+
+        val refusal = assertThrows(Throwable::class.java) {
+            runBlocking { database.withTransaction { database.contactDao().insertContact(contact("x")) } }
+        }
+
+        assertEquals(KeyGateClosedException::class.java, refusal.rootOf(KeyGateClosedException::class.java)?.javaClass)
+    }
+
+    @Test
+    fun `a query the database closes under is the key gate's refusal while locked, and its own failure otherwise`() = runBlocking {
+        fun query() = database.openHelper.writableDatabase.query("SELECT * FROM contacts")
+
+        val underTheLock = query()
+        lock()
+        assertThrows(KeyGateClosedException::class.java) { underTheLock.moveToFirst() }
+
+        keyGate.openWithTestKeys()
+        val underAnOpenGate = query()
+        factory.closeForLock()
+        val failure = assertThrows(IllegalStateException::class.java) { underAnOpenGate.moveToFirst() }
+        assertEquals(null, failure.rootOf(KeyGateClosedException::class.java))
+    }
+
+    private suspend fun next(channel: Channel<List<String>>): List<String> = withTimeout(10_000) { channel.receive() }
+
+    private fun <T : Throwable> Throwable.rootOf(type: Class<T>): Throwable? = generateSequence(this) { it.cause }.firstOrNull { type.isInstance(it) }
+}

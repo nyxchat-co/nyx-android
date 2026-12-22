@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Recuérdame</string>
+    <string name="reminder_action_edit">Editar recordatorio</string>
+    <string name="reminder_action_remove">Quitar recordatorio</string>
+    <string name="reminder_sheet_title">Recuérdame</string>
+    <string name="reminder_date">Fecha</string>
+    <string name="reminder_time">Hora</string>
+    <string name="reminder_repeat">Repetir</string>
+    <string name="reminder_repeat_never">Nunca</string>
+    <string name="reminder_repeat_daily">Cada día</string>
+    <string name="reminder_repeat_weekly">Cada semana</string>
+    <string name="reminder_repeat_monthly">Cada mes</string>
+    <string name="reminder_set">Crear recordatorio</string>
+    <string name="reminder_refused">No se pudo crear el recordatorio</string>
+    <string name="reminder_today">Hoy %1$s</string>
+    <string name="reminder_tomorrow">Mañana %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">¿Permitir recordatorios exactos?</string>
+    <string name="reminder_exact_text">Sin este permiso, Android puede entregar un recordatorio tarde, a veces con horas de retraso.</string>
+    <string name="reminder_exact_allow">Permitir</string>
+    <string name="reminder_exact_later">Ahora no</string>
+    <string name="reminder_notification_title">Recordatorio</string>
+    <string name="notification_channel_reminders">Recordatorios de notas</string>
+
+</resources>

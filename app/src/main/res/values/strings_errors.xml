@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the global error banner (ui/error/ErrorMessageConverter.kt), which maps each AppError
+  onto one of these keys through the constants/ErrorMessages.kt catalog.
+
+  Kept in its own file rather than strings.xml so the banner copy can be translated and reviewed
+  as one unit. Android merges every file under values/ into a single resource table, so keys must
+  still be unique across the whole app.
+-->
+<resources>
+
+    <!-- Authentication -->
+    <string name="error_pin_incorrect_retry">Wrong PIN. Try again.</string>
+    <string name="error_biometric_failed">Biometric authentication failed.</string>
+
+    <!-- Biometric prompt -->
+    <string name="error_biometric_hardware_unavailable">Biometric hardware is unavailable.</string>
+    <string name="error_biometric_none_enrolled">No biometric credentials are enrolled.</string>
+    <string name="error_biometric_cancelled">Authentication was cancelled.</string>
+    <string name="error_biometric_lockout">Too many attempts. Please try again later.</string>
+    <string name="error_biometric_lockout_permanent">Biometric authentication is disabled.</string>
+
+    <!-- Storage -->
+    <string name="error_database_save_failed">Unable to save data. Please try again.</string>
+
+    <!-- Crypto and messaging -->
+    <string name="error_crypto_identifier_failed">Failed to generate identifier. Please try again.</string>
+    <string name="error_crypto_failed">Security operation failed. Please try again.</string>
+    <string name="error_message_encrypt_failed">Failed to encrypt message.</string>
+    <string name="error_message_decrypt_failed">Failed to decrypt message.</string>
+    <string name="error_message_send_failed">Failed to send message.</string>
+    <string name="error_message_failed">Message operation failed. Please try again.</string>
+
+    <!-- Camera and QR scanning -->
+    <string name="error_camera_unavailable">No camera available on this device. You can still paste connection codes manually.</string>
+    <string name="error_camera_permission_required">Camera permission required for QR scanning.</string>
+    <string name="error_camera_init_failed">Failed to initialize camera. Please try again.</string>
+    <string name="error_camera_detection_failed">QR code detection failed. Please try again.</string>
+    <string name="error_camera_generic">Camera error. Please try again.</string>
+
+    <!-- General -->
+    <string name="error_general_operation_failed">Operation failed. Please try again.</string>
+
+    <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
+    <string name="tapjack_obscured_notice">Another app is drawing over Nyx, so your taps are ignored. Turn it off to continue.</string>
+
+</resources>

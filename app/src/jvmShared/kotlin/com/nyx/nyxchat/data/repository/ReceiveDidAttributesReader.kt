@@ -1,0 +1,128 @@
+package com.nyx.nyxchat.data.repository
+
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
+import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
+import com.nyx.nyxchat.domain.websocket.model.DidClass
+import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
+import com.nyx.nyxchat.domain.websocket.model.WakeType
+import com.nyx.nyxchat.domain.whistle.MailboxDids
+import javax.inject.Inject
+
+/**
+ * Works out what one advertise of one of our DIDs says (`docs/protocols/push.md`, "Advertise attributes and hints") from
+ * what Room holds at the moment it is asked. The advertise writer asks under the DID's lock, right
+ * before it writes, so a mute, a conversation turning ACTIVE or a delete made since the request was
+ * queued is what goes out.
+ *
+ * The attributes are those with background delivery on; the writer applies the switch, and the
+ * features of the connection. Per DID:
+ * - an ACTIVE DIRECT conversation and our group DID: `chat`, with a message wake unless muted or blocked;
+ * - a pending invite, and a PENDING DIRECT conversation younger than the invite TTL: `connection`
+ *   with a message wake;
+ * - a DID nothing receives on any more: the closing advertise, for a change only.
+ *
+ * Our DID on a DIRECT or WHISTLE row is the participant marked as us. In a group every member is a
+ * participant, so our group DID is read from the member table instead. Nothing here logs a DID.
+ */
+class ReceiveDidAttributesReader internal constructor(
+    private val conversationDao: ConversationDao,
+    private val groupMemberDao: GroupMemberDao,
+    /** The root a device DID of this install speaks for, or null for a DID that is not one: a linked device advertises its own DID where the chat names the root. */
+    private val rootOfThisDevice: suspend (String) -> String? = { null },
+    /** The own DID of the chat whose unconfirmed move names the DID as its new one: that new DID is advertised for the chat from its first advertise. */
+    private val pendingOldOf: suspend (String) -> String? = { null },
+    private val now: () -> Long,
+) {
+    @Inject
+    constructor(
+        conversationDao: ConversationDao,
+        groupMemberDao: GroupMemberDao,
+        deviceDao: DeviceDao,
+        mailboxDids: MailboxDids,
+    ) : this(conversationDao, groupMemberDao, deviceDao::thisDeviceRootOf, mailboxDids::pendingOldOf, System::currentTimeMillis)
+
+    constructor(
+        conversationDao: ConversationDao,
+        groupMemberDao: GroupMemberDao,
+    ) : this(conversationDao, groupMemberDao, { null }, { null }, System::currentTimeMillis)
+
+    /**
+     * The attributes of an advertise of [did] for [request], or null when there is nothing to send:
+     * a DID the pass listed that its source no longer holds, since the change that removed it sent
+     * its own advertise.
+     */
+    suspend fun attributesFor(did: String, request: AdvertiseRequest): AdvertiseAttrs? = when (request) {
+        is AdvertiseRequest.Opening -> AdvertiseAttrs.of(request.didClass)
+        is AdvertiseRequest.Listed -> listed(did, request.source)
+        AdvertiseRequest.Changed -> stored(did) ?: AdvertiseAttrs.CLOSING
+        AdvertiseRequest.Link -> AdvertiseAttrs.LINK
+    }
+
+    private suspend fun listed(did: String, source: ReceiveDidSource): AdvertiseAttrs? = when (source) {
+        // An invite's DID becomes the inviter's conversation DID; once that conversation is ACTIVE
+        // the DID is advertised as the conversation (`docs/protocols/push.md`, "Advertise attributes and hints", "connection is
+        // not sticky"), including in the moment before the accept burns the invite.
+        ReceiveDidSource.INVITE -> ownRow(did, ConversationType.DIRECT)
+            ?.takeIf { it.status == ConversationStatus.ACTIVE }
+            ?.let { direct(it) }
+            ?: AdvertiseAttrs.of(DidClass.CONNECTION)
+
+        ReceiveDidSource.CONVERSATION -> stored(did)
+    }
+
+    /** Our DID on a DIRECT conversation, or our group DID: its attributes, or null when it receives nothing any more. */
+    private suspend fun stored(deviceOrRoot: String): AdvertiseAttrs? {
+        val did = rootOfThisDevice(deviceOrRoot) ?: pendingOldOf(deviceOrRoot) ?: deviceOrRoot
+        ownRow(did, ConversationType.DIRECT)?.let { row -> return direct(row) }
+        val groupId = groupMemberDao.findAllRowsByGroupDid(did).firstOrNull { it.isSelf }?.groupId ?: return null
+        val group = conversationDao.getConversationById(groupId) ?: return null
+        return AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
+    }
+
+    /** ACTIVE: `chat`; PENDING within the invite TTL: `connection`; anything else receives nothing. */
+    private fun direct(row: Conversation): AdvertiseAttrs? = when (row.status) {
+        ConversationStatus.ACTIVE -> callable(row, AdvertiseAttrs.of(DidClass.CHAT, muted = row.mutedUntil == Conversation.MUTED_ALWAYS || row.blocked))
+        ConversationStatus.PENDING -> if (now() - row.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS) {
+            AdvertiseAttrs.of(DidClass.CONNECTION)
+        } else {
+            null
+        }
+        ConversationStatus.CLOSED -> null
+    }
+
+    /**
+     * The row of [type] on which [did] is our own participant, the ACTIVE one first. The query
+     * matches the DID anywhere in the serialized participants, display names included, so each
+     * candidate is confirmed on the participant marked as us.
+     */
+    /** An ACTIVE `DIRECT` DID is callable unless the contact is blocked (`docs/protocols/calls.md`, "Mediator control plane"); then the DID says `call: false`. A DID of a chat that is muted at all (always or timed) or hidden keeps `call` and `call_auth` but asks for no ring wake, so no ring push ever arrives for it. */
+    private fun callable(row: Conversation, attrs: AdvertiseAttrs): AdvertiseAttrs {
+        val peer = row.participants.firstOrNull { !it.isCurrentUser }?.userId
+        return if (!row.blocked && peer != null) {
+            attrs.copy(call = true, callPeer = peer, wake = if (attrs.wake.isEmpty() || !rings(row.mutedUntil, row.isHidden, now())) attrs.wake else attrs.wake + WakeType.RING)
+        } else {
+            attrs.copy(call = false)
+        }
+    }
+
+    private suspend fun ownRow(did: String, type: ConversationType): Conversation? = conversationDao
+        .findAnyConversationCandidates(did)
+        .asSequence()
+        .map { ConversationMapper.toDomainModel(it) }
+        .filter { row -> row.type == type && row.participants.any { it.isCurrentUser && it.userId == did } }
+        .sortedBy { if (it.status == ConversationStatus.ACTIVE) 0 else 1 }
+        .firstOrNull()
+
+    companion object {
+        /** Whether a chat takes a ring now: not muted at all, a timed mute included, and not hidden. */
+        internal fun rings(mutedUntil: Long?, hidden: Boolean, now: Long): Boolean = !hidden && (mutedUntil == null || mutedUntil <= now)
+    }
+}

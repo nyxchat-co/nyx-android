@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plurals for lockout time formatting -->
+    <plurals name="lockout_seconds">
+        <item quantity="zero">%d ثانية</item>
+        <item quantity="one">ثانية واحدة</item>
+        <item quantity="two">ثانيتان</item>
+        <item quantity="few">%d ثوانٍ</item>
+        <item quantity="many">%d ثانية</item>
+        <item quantity="other">%d ثانية</item>
+    </plurals>
+
+    <plurals name="lockout_minutes">
+        <item quantity="zero">%d دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
+
+    <plurals name="lockout_hours">
+        <item quantity="zero">%d ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%d ساعات</item>
+        <item quantity="many">%d ساعة</item>
+        <item quantity="other">%d ساعة</item>
+    </plurals>
+
+    <!-- Group chat -->
+    <plurals name="group_member_count">
+        <item quantity="zero">لا يوجد أعضاء</item>
+        <item quantity="one">عضو واحد</item>
+        <item quantity="two">عضوان</item>
+        <item quantity="few">%d أعضاء</item>
+        <item quantity="many">%d عضوًا</item>
+        <item quantity="other">%d عضو</item>
+    </plurals>
+    <plurals name="group_members_picker_invite_count">
+        <item quantity="zero">دعوة %d شخص</item>
+        <item quantity="one">دعوة شخص واحد</item>
+        <item quantity="two">دعوة شخصين</item>
+        <item quantity="few">دعوة %d أشخاص</item>
+        <item quantity="many">دعوة %d شخصًا</item>
+        <item quantity="other">دعوة %d شخص</item>
+    </plurals>
+
+    <!-- Unread-message count announced on the chats tab badge -->
+    <plurals name="unread_messages_count">
+        <item quantity="zero">لا توجد رسائل غير مقروءة</item>
+        <item quantity="one">رسالة واحدة غير مقروءة</item>
+        <item quantity="two">رسالتان غير مقروءتين</item>
+        <item quantity="few">%d رسائل غير مقروءة</item>
+        <item quantity="many">%d رسالة غير مقروءة</item>
+        <item quantity="other">%d رسالة غير مقروءة</item>
+    </plurals>
+    <plurals name="calls_selected_count">
+        <item quantity="zero">لم يتم تحديد أي مكالمة</item>
+        <item quantity="one">تم تحديد مكالمة واحدة</item>
+        <item quantity="two">تم تحديد مكالمتين</item>
+        <item quantity="few">تم تحديد %d مكالمات</item>
+        <item quantity="many">تم تحديد %d مكالمة</item>
+        <item quantity="other">تم تحديد %d مكالمة</item>
+    </plurals>
+    <plurals name="calls_delete_selected_confirm">
+        <item quantity="zero">حذف %d مكالمة؟</item>
+        <item quantity="one">حذف المكالمة؟</item>
+        <item quantity="two">حذف المكالمتين؟</item>
+        <item quantity="few">حذف %d مكالمات؟</item>
+        <item quantity="many">حذف %d مكالمة؟</item>
+        <item quantity="other">حذف %d مكالمة؟</item>
+    </plurals>
+
+    <plurals name="chat_new_messages_divider">
+        <item quantity="zero">لا توجد رسائل جديدة</item>
+        <item quantity="one">رسالة جديدة واحدة</item>
+        <item quantity="two">رسالتان جديدتان</item>
+        <item quantity="few">%d رسائل جديدة</item>
+        <item quantity="many">%d رسالة جديدة</item>
+        <item quantity="other">%d رسالة جديدة</item>
+    </plurals>
+</resources>

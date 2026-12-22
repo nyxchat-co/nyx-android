@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">یادآوری کن</string>
+    <string name="reminder_action_edit">ویرایش یادآور</string>
+    <string name="reminder_action_remove">حذف یادآور</string>
+    <string name="reminder_sheet_title">یادآوری کن</string>
+    <string name="reminder_date">تاریخ</string>
+    <string name="reminder_time">زمان</string>
+    <string name="reminder_repeat">تکرار</string>
+    <string name="reminder_repeat_never">هرگز</string>
+    <string name="reminder_repeat_daily">هر روز</string>
+    <string name="reminder_repeat_weekly">هر هفته</string>
+    <string name="reminder_repeat_monthly">هر ماه</string>
+    <string name="reminder_set">تنظیم یادآور</string>
+    <string name="reminder_refused">یادآور تنظیم نشد</string>
+    <string name="reminder_today">امروز %1$s</string>
+    <string name="reminder_tomorrow">فردا %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">اجازهٔ یادآورهای دقیق؟</string>
+    <string name="reminder_exact_text">بدون این اجازه، اندروید ممکن است یادآور را دیر برساند، گاهی تا چند ساعت.</string>
+    <string name="reminder_exact_allow">اجازه بده</string>
+    <string name="reminder_exact_later">فعلاً نه</string>
+    <string name="reminder_notification_title">یادآور</string>
+    <string name="notification_channel_reminders">یادآورهای یادداشت</string>
+
+</resources>

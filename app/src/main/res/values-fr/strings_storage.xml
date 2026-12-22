@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">Stockage</string>
+    <string name="storage_settings_row">Stockage</string>
+    <string name="storage_settings_description">Voyez ce que Nyx occupe sur ce téléphone et libérez de la place.</string>
+    <string name="storage_title">Stockage</string>
+    <string name="storage_subtitle">Ce que Nyx conserve sur ce téléphone.</string>
+    <string name="storage_loading">Chargement de l\'utilisation du stockage</string>
+    <string name="storage_usage_title">Utilisation</string>
+    <string name="storage_total">Nyx utilise %1$s</string>
+    <string name="storage_messages">Messages</string>
+    <string name="storage_media">Médias</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_actions_title">Libérer de la place</string>
+    <string name="storage_delete_media">Supprimer les médias de plus de…</string>
+    <string name="storage_delete_media_description">Supprime les photos, vidéos, messages vocaux et fichiers de ce téléphone. Les messages restent.</string>
+    <string name="storage_delete_media_chat_description">Supprime de ce téléphone les photos, vidéos, messages vocaux et fichiers de cette discussion. Les messages restent.</string>
+    <string name="storage_age_30_days">30 jours</string>
+    <string name="storage_age_90_days">90 jours</string>
+    <string name="storage_age_1_year">1 an</string>
+    <string name="storage_age_all">Tous les médias</string>
+    <string name="storage_auto_delete_title">Suppression automatique</string>
+    <string name="storage_auto_delete_description">Chaque jour, supprime de ce téléphone les anciens médias, puis les anciens messages.</string>
+    <string name="storage_auto_delete_sheet_title">Supprimer automatiquement au-delà de</string>
+    <string name="storage_auto_delete_off">Désactivé</string>
+    <string name="storage_auto_delete_footnote">La suppression automatique ne retire jamais les messages en cours d\'envoi ou en échec, les messages système ni les discussions encore en attente d\'acceptation.</string>
+    <string name="storage_auto_delete_confirm_title">Supprimer les messages de plus de %1$s ?</string>
+    <string name="storage_auto_delete_confirm_body">Les messages et médias de plus de %1$s sont supprimés de ce téléphone maintenant, puis environ une fois par jour.</string>
+    <string name="storage_auto_delete_confirm_action">Supprimer</string>
+    <string name="storage_chats_title">Discussions</string>
+    <string name="storage_chats_empty">Aucune discussion n\'utilise encore de stockage.</string>
+    <string name="storage_chat_open">Ouvrir le stockage de %1$s</string>
+    <string name="storage_chat_subtitle">Ce que cette discussion occupe sur ce téléphone.</string>
+    <string name="storage_clear_chat">Vider cette discussion sur ce téléphone</string>
+    <string name="storage_clear_chat_description">Supprime ici ses messages et ses médias. La conversation et le contact restent.</string>
+    <string name="storage_confirm_media_title">Supprimer les médias de ce téléphone ?</string>
+    <string name="storage_confirm_media_body_age">Les médias de plus de %1$s seront supprimés de ce téléphone. Les messages restent. Un élément reçu ne peut être retéléchargé que tant qu\'il est disponible, moins de 30 jours après son envoi.</string>
+    <string name="storage_confirm_media_body_all">Tous les médias seront supprimés de ce téléphone. Les messages restent. Un élément reçu ne peut être retéléchargé que tant qu\'il est disponible, moins de 30 jours après son envoi.</string>
+    <string name="storage_confirm_clear_title">Vider cette discussion ?</string>
+    <string name="storage_confirm_clear_body">Tous les messages et médias de %1$s seront supprimés de ce téléphone. La conversation et le contact restent.</string>
+    <string name="storage_confirm_clear_action">Vider la discussion</string>
+    <string name="storage_confirm_delete">Supprimer</string>
+    <string name="storage_confirm_cancel">Annuler</string>
+    <string name="storage_confirm_only_here">Uniquement sur ce téléphone. Les autres participants gardent leurs copies.</string>
+    <string name="storage_result_media_removed">%1$s de médias supprimés de ce téléphone</string>
+    <string name="storage_result_nothing_to_remove">Rien à supprimer</string>
+    <string name="storage_result_chat_cleared">Discussion vidée sur ce téléphone</string>
+    <string name="storage_error_generic">Une erreur s\'est produite. Réessayez.</string>
+    <string name="storage_low_space_banner">Le téléphone est presque plein · Nyx utilise %1$s</string>
+    <string name="storage_low_space_open">Ouvrir Stockage</string>
+    <string name="storage_low_space_dismiss">Masquer pendant 7 jours</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d message</item>
+        <item quantity="many">%d messages</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+</resources>

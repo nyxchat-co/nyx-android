@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">Перенесено чатов: %1$d из %2$d</string>
+    <string name="max_anonymity_progress_waiting">Ждём, пока собеседник откроет Nyx.</string>
+    <string name="max_anonymity_progress_next">Остальные чаты будут перенесены по одному в ближайшие дни.</string>
+    <string name="max_anonymity_progress_back">Возвращено чатов: %1$d из %2$d</string>
+    <string name="max_anonymity_progress_back_next">Остальные чаты возвращаются по одному, пока Nyx открыт.</string>
+    <string name="max_anonymity_list_banner">Чаты переносятся в частные почтовые ящики: %1$d из %2$d. По одному в течение ближайших дней, намеренно.</string>
+    <string name="max_anonymity_list_banner_waiting">Чаты переносятся в частные почтовые ящики: %1$d из %2$d. Ждём, пока собеседник откроет Nyx.</string>
+    <string name="max_anonymity_list_banner_back">Чаты возвращаются на ваш аккаунт: %1$d из %2$d. Уведомления и звонки возвращаются чат за чатом.</string>
+    <string name="max_anonymity_list_banner_back_waiting">Чаты возвращаются на ваш аккаунт: %1$d из %2$d. Ждём, пока собеседник откроет Nyx.</string>
+    <string name="max_anonymity_chat_label">Личный почтовый ящик</string>
+    <string name="call_ip_title">Показать ваш IP-адрес?</string>
+    <string name="call_ip_message">Звонки не могут идти через Tor. Только для этого звонка телефон подключается напрямую к серверу звонков Nyx, который видит ваш IP-адрес и может связать его с этим контактом. Звонки из одной и той же сети тоже можно связать между собой. Собеседник его никогда не видит. Сообщения по-прежнему идут через Tor, уровень приватности не меняется.</string>
+    <string name="call_ip_anyway">Всё равно позвонить</string>
+    <string name="call_ip_answer">Всё равно ответить</string>
+    <string name="call_ip_cancel">Отмена</string>
+    <string name="max_anonymity_title">Максимальная анонимность</string>
+    <string name="max_anonymity_cost_slow">Сообщения могут идти дольше. Уведомления проверяются примерно раз в 30 минут на Android и реже на iPhone.</string>
+    <string name="max_anonymity_cost_calls">Звонки показывают ваш IP-адрес серверу звонков Nyx после предупреждения и могут связать контакт с вами.</string>
+    <string name="max_anonymity_cost_battery">Расходует больше заряда и трафика.</string>
+    <string name="max_anonymity_cost_existing">Уже существующие чаты переносятся в ближайшие дни. Серверы могли уже видеть их вместе; добавьте контакт заново по новому коду для самой сильной защиты.</string>
+    <string name="max_anonymity_cost_timing">Сервер, который долго тайно измерял бы время ваших соединений, всё же мог бы делать выводы.</string>
+    <string name="max_anonymity_turn_on">Включить</string>
+    <string name="max_anonymity_cancel">Отмена</string>
+    <string name="max_anonymity_off_note">Новые контакты будут использовать обычный режим. Ваши чаты возвращаются на основной аккаунт по одному, пока Nyx открыт, и снова получают уведомления и фоновые звонки. Серверы Nyx снова смогут видеть, что эти контакты принадлежат одному аккаунту. Whistle остаются как есть.</string>
+    <string name="tor_for_all_turn_off">Выключить</string>
+</resources>

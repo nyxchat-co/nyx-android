@@ -1,0 +1,191 @@
+name: PR Validation
+
+# A pull request runs on Linux. The macOS and Windows legs run only in a run started by hand with all_platforms.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['**', '!**.md', '!docs/**', '!LICENSE', '!NOTICE', '!.github/**', '.github/actions/**', '.github/workflows/pr-validation.yml']
+  workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: Also test the desktop vault on macOS and Windows (needs a Mac runner; Windows costs 2 minutes each)
+        type: boolean
+        default: false
+
+# A new push cancels the run it replaces
+concurrency:
+  group: pr-validation-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  # In the order that fails fastest; one job, as each step reuses what the one before it compiled
+  android-build-test:
+    name: Android Build & Test
+    runs-on: ${{ vars.RUNNER_LINUX_X64 || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - name: Free up disk space
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          sudo apt-get clean
+          df -h
+
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-build'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Check compilation
+        run: ./gradlew compilePlayDebugKotlin compileFossDebugKotlin --no-daemon
+
+      - name: Run Android Lint
+        run: ./gradlew lintPlayDebug --no-daemon
+
+      # Builds both flavours: the foss one is the check that its Hilt graph is complete
+      - name: Build debug APKs
+        run: ./gradlew assembleDebug --no-daemon --parallel
+
+      # R8 minifies the foss release on a classpath without the Google libraries, so a missing class fails here and not at release time; unsigned without a key.
+      # A release build refuses a mediator URL that no pin names, and the placeholder URL of the setup step is not one.
+      - name: Build the foss release APK
+        run: ./gradlew :androidApp:assembleFossRelease -PBASE_URL_WEBSOCKET=wss://mediator.nyxchat.co/ws --no-daemon
+
+      # The release variants' unit tests are not run in full: running them in parallel doubled the
+      # time and ran the runner out of memory, and the tests that verify the dev-signed directory
+      # fixture only pass in debug, where the dev trust anchor exists. The next steps run the one
+      # release-only assertion, which pins the anchors a release build ships, and the foss debug
+      # tests that differ from play: its own, its manifest and the architecture ratchets.
+      - name: Run all checks (lint + test + others)
+        env:
+        # The desktop tests of :app start decode children in bubblewrap, so the Desktop workflow runs them
+        run: ./gradlew check -x testPlayReleaseUnitTest -x testFossReleaseUnitTest -x testFossDebugUnitTest -x :app:desktopTest --no-daemon --parallel
+
+      - name: Run the foss flavour tests
+        run: ./gradlew :app:testFossDebugUnitTest --tests '*Foss*' --tests '*MergedManifestTest' --tests 'com.nyx.nyxchat.architecture.*' --no-daemon
+
+      - name: Check release trust anchors
+        run: ./gradlew :app:testPlayReleaseUnitTest --tests '*DirectoryTrustAnchorsTest' --no-daemon
+
+      - name: Upload test results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: test-results-${{ github.event.number || 'main' }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          retention-days: 7
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: apk-artifacts-${{ github.event.number || 'main' }}
+          path: androidApp/build/outputs/apk/play/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # The vault's OS stores can only be tried on their own OS: Keychain, DPAPI, Secret Service
+  desktop-vault:
+    name: Desktop Vault (${{ matrix.os }})
+    runs-on: ${{ vars[matrix.runner] || matrix.hosted }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.all_platforms && '[{"os":"linux","runner":"RUNNER_LINUX_X64","hosted":"ubuntu-24.04"},{"os":"macos","runner":"RUNNER_MAC","hosted":"macos-26"},{"os":"windows","runner":"RUNNER_WINDOWS","hosted":"windows-2025"}]' || '[{"os":"linux","runner":"RUNNER_LINUX_X64","hosted":"ubuntu-24.04"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-desktop-vault'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Test the vault on desktop
+        shell: bash
+        run: ./gradlew :app:desktopTest --tests "*KeyVault*" --tests "*PinKek*" :desktopApp:desktopTest --tests "*security*" --no-daemon
+
+  security-checks:
+    name: Security Checks
+    runs-on: ${{ vars.RUNNER_LINUX_X64 || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    env:
+      HAS_NVD_API_KEY: ${{ secrets.NVD_API_KEY != '' }}
+    steps:
+      # Without a key the NVD answers so slowly that the download never ends
+      - name: Say that the vulnerability scan is skipped
+        if: env.HAS_NVD_API_KEY != 'true'
+        run: |
+          echo "::warning title=Vulnerability scan SKIPPED::The secret NVD_API_KEY is not set, so the dependencies were NOT checked for known vulnerabilities."
+          echo "**Vulnerability scan skipped:** the secret \`NVD_API_KEY\` is not set, so the dependencies were not checked." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-security'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Cache OWASP Dependency Check data
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/dependency-check-data
+            androidApp/build/reports/dependency-check-*
+          key: dependency-check-${{ runner.os }}-${{ hashFiles('**/build.gradle.kts', '**/gradle.properties') }}
+          restore-keys: |
+            dependency-check-${{ runner.os }}-
+
+      - name: Run dependency vulnerability check
+        if: env.HAS_NVD_API_KEY == 'true'
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          # Tolerate only a genuine timeout (exit 124): the CVE download can
+          # exceed 15 minutes on a cold cache. Any other failure is a broken
+          # scan and must fail the job - an earlier catch-all here hid a
+          # classpath crash for weeks while this check reported green.
+          rc=0
+          timeout 15m ./gradlew dependencyCheckAnalyze --no-daemon --no-configuration-cache || rc=$?
+          if [ "$rc" -eq 124 ]; then
+            echo "Dependency check timed out after 15 minutes - CVE database download is large on a cold cache"
+            exit 0
+          fi
+          exit "$rc"
+
+      - name: Upload security results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && env.HAS_NVD_API_KEY == 'true'
+        with:
+          name: security-results-${{ github.event.number || 'main' }}
+          path: |
+            androidApp/build/reports/dependency-check-report.html
+            androidApp/build/reports/dependency-check-vulnerability.html
+          retention-days: 7

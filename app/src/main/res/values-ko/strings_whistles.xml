@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">기관</string>
+    <string name="whistles_directory_subtitle">신고를 받을 기관을 선택하세요.</string>
+    <string name="whistles_directory_search_hint">기관 검색</string>
+    <string name="whistles_directory_empty">지금은 신고를 받는 기관이 없습니다</string>
+    <string name="whistles_directory_empty_subtitle">나중에 다시 확인해 주세요.</string>
+    <string name="whistles_directory_empty_about">신고는 언론사, NGO 또는 다른 기관에 보내는 익명 제보입니다. Nyx 계정과 연결되지 않은 일회용 계정에서 Tor를 통해 전송되며, 해당 기관만 읽을 수 있습니다.</string>
+    <string name="whistles_directory_no_matches">‘%1$s’과(와) 일치하는 기관이 없습니다.</string>
+    <string name="whistles_directory_no_matches_filters">선택한 필터와 일치하는 기관이 없습니다.</string>
+    <string name="whistles_directory_offline_hint">마지막으로 저장한 목록입니다. 디렉터리에 연결하지 못했습니다.</string>
+    <string name="whistles_directory_browse">기관 둘러보기</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">선택됨</string>
+    <string name="whistles_filter_state_not_selected">선택 안 됨</string>
+    <string name="whistles_filter_all_kinds">전체</string>
+    <string name="whistles_filters_title">필터</string>
+    <string name="whistles_filters_button">필터</string>
+    <string name="whistles_filters_button_count">필터 (%1$d)</string>
+    <string name="whistles_filters_topics">주제</string>
+    <string name="whistles_filters_language">언어</string>
+    <string name="whistles_filters_country">국가</string>
+    <string name="whistles_filters_clear">필터 지우기</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">소개</string>
+    <string name="whistles_org_verified">확인됨</string>
+    <string name="whistles_org_unverified">확인되지 않음</string>
+    <string name="whistles_org_verification_date">%1$s에 확인</string>
+    <string name="whistles_org_languages">읽는 언어</string>
+    <string name="whistles_org_kind">유형</string>
+    <string name="whistles_org_topics">주제</string>
+    <string name="whistles_org_countries">국가</string>
+    <string name="whistles_org_international">국제</string>
+    <string name="whistles_org_response_time">보통 답변 시간</string>
+    <string name="whistles_org_policy_link">정책 읽기</string>
+    <string name="whistles_org_website">웹사이트 열기</string>
+    <string name="whistles_org_retention">데이터 보관</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="other">%1$d일 보관</item>
+    </plurals>
+    <string name="whistles_org_inactive">신고를 받지 않음</string>
+    <string name="whistles_org_inactive_explanation">이 기관은 현재 새로운 신고를 받지 않습니다.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">신고 시작</string>
+    <string name="whistles_start_title">신고 시작</string>
+    <string name="whistles_start_subtitle">첫 메시지는 %1$s에 전달됩니다.</string>
+    <string name="whistles_start_first_message_label">메시지</string>
+    <string name="whistles_start_first_message_hint">알리고 싶은 내용을 적어 주세요.</string>
+    <string name="whistles_start_send">보내기</string>
+    <string name="whistles_start_sending">보내는 중…</string>
+    <string name="whistles_start_error_empty">보내기 전에 메시지를 작성하세요.</string>
+    <string name="whistles_start_error_too_long">메시지가 %1$d자를 넘었습니다.</string>
+    <string name="whistles_thread_error_too_long">메시지가 %1$d자를 넘었습니다.</string>
+
+    <string name="whistles_anonymity_notice_title">쓰기 전에</string>
+    <string name="whistles_anonymity_notice">이 신고를 위해 새로운 익명 신원이 만들어지며, 당신의 이름은 전송되지 않습니다. 기관은 당신이 쓴 내용만 볼 수 있습니다.\n\n메시지는 당신의 기기에서 기관의 Nyx 수신함까지 암호화됩니다.\n\n메시지를 전달하는 Nyx 인프라는 당신의 기기가 이 기관에 신고를 열었다는 사실은 알 수 있지만, 그 내용은 알 수 없습니다.\n\n기관 웹사이트로 가는 링크는 Nyx를 벗어납니다. 링크를 열면 해당 사이트가 당신의 IP 주소를 보게 되며, Nyx는 이를 가릴 수 없습니다.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Nyx를 벗어나 링크를 열까요?</string>
+    <string name="whistles_external_link_body">링크는 Tor를 거치지 않고 브라우저에서 열리므로 사이트가 당신의 IP 주소를 보게 되며 방문은 익명이 아닙니다.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">링크 열기</string>
+    <string name="whistles_external_link_cancel">여기 남기</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">기관의 응답 대기 중</string>
+    <string name="whistles_status_closed">종료됨</string>
+    <string name="whistles_pending_banner">기관이 수락하기를 기다리는 중입니다. 수락하면 다시 쓸 수 있습니다.</string>
+    <string name="whistles_closed_banner">이 신고는 종료되었습니다. 계속 읽을 수는 있지만 더 보낼 수는 없습니다.</string>
+    <string name="whistles_waiting_for_tor_banner">Tor를 통해 연결하는 중입니다. 메시지는 저장되었으며 연결이 준비되는 대로 전송됩니다.</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">기관이 지금 바쁩니다. 신고는 저장되었으며 %1$s에 다시 시도합니다.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">신고 종료</string>
+    <string name="whistles_close_confirm_title">이 신고를 종료할까요?</string>
+    <string name="whistles_close_confirm_body">기관에 당신이 떠났다고 알립니다. 대화는 기기에 남지만 양쪽 모두 더 보낼 수 없습니다.</string>
+    <string name="whistles_close_confirm_confirm">종료</string>
+    <string name="whistles_close_confirm_cancel">취소</string>
+    <string name="whistles_closed_toast">신고를 종료했습니다</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">기관 디렉터리에 연결하지 못했습니다.</string>
+    <string name="whistles_error_signature_invalid">디렉터리를 확인할 수 없어 사용하지 않았습니다.</string>
+    <string name="whistles_error_directory_expired">기관 목록이 오래되었습니다. 목록이 업데이트될 때까지 새 신고는 일시 중지됩니다. 기기의 날짜와 시간을 확인한 뒤 다시 시도하세요.</string>
+    <string name="whistles_error_entry_changed">이 조직의 정보가 변경되었습니다. 내용을 확인한 뒤 다시 보내세요.</string>
+    <string name="whistles_error_org_inactive">이 기관은 새로운 신고를 받지 않습니다.</string>
+    <string name="whistles_error_org_not_listed">이 기관은 더 이상 디렉터리에 없습니다.</string>
+    <string name="whistles_error_generic">문제가 발생했습니다. 다시 시도해 주세요.</string>
+    <string name="whistles_error_open_failed">이 신고를 시작하지 못했습니다.</string>
+    <string name="whistles_error_network">연결이 없습니다. 네트워크를 확인하고 다시 시도하세요.</string>
+    <string name="whistles_error_close_failed">이 신고를 종료하지 못했습니다.</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">%1$s 로고</string>
+    <string name="content_desc_verified_badge">확인된 기관</string>
+    <string name="content_desc_whistle_open_org">기관 상세 정보 열기</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">언론</string>
+    <string name="whistles_kind_ngo">NGO</string>
+    <string name="whistles_kind_public_body">공공기관</string>
+    <string name="whistles_kind_company">기업</string>
+    <string name="whistles_kind_union">노동조합</string>
+    <string name="whistles_kind_legal">법률 지원</string>
+    <string name="whistles_topic_corruption">부패</string>
+    <string name="whistles_topic_public_procurement">공공조달</string>
+    <string name="whistles_topic_finance">금융</string>
+    <string name="whistles_topic_environment">환경</string>
+    <string name="whistles_topic_health">보건</string>
+    <string name="whistles_topic_food_product_safety">식품·제품 안전</string>
+    <string name="whistles_topic_consumer">소비자 보호</string>
+    <string name="whistles_topic_privacy_tech">개인정보·기술</string>
+    <string name="whistles_topic_labour">노동</string>
+    <string name="whistles_topic_human_rights">인권</string>
+    <string name="whistles_topic_justice_police">사법·경찰</string>
+    <string name="whistles_topic_security_defence">안보·국방</string>
+    <string name="whistles_topic_politics">정치</string>
+    <string name="whistles_topic_education">교육</string>
+    <string name="whistles_topic_transport">교통</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">대신 글로 쓰기</string>
+    <string name="whistles_voice_warning_title">목소리로 당신이 식별될 수 있습니다</string>
+    <string name="whistles_voice_warning_body">이름이 없어도 당신을 아는 사람은 목소리를 알아볼 수 있습니다. 신고에서는 글로 쓰는 편이 더 안전합니다.</string>
+    <string name="whistles_voice_record_anyway">그래도 녹음하기</string>
+
+</resources>

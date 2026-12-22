@@ -1,0 +1,209 @@
+package com.nyx.nyxchat.data.devices
+
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
+import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.ratchet.RatchetService
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.data.sync.SyncRoutes
+import com.nyx.nyxchat.domain.devices.DeviceBundle
+import com.nyx.nyxchat.domain.devices.DeviceFrames
+import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.devices.DevicesFrame
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.ListVersions
+import com.nyx.nyxchat.domain.devices.OwnList
+import com.nyx.nyxchat.domain.devices.OwnLists
+import com.nyx.nyxchat.domain.devices.SpareHandOver
+import com.nyx.nyxchat.domain.rebind.RebindLists
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.utils.logging.Logger
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The main device's book of the lists it signs (protocol 7.6): for each of our roots, the linked devices of
+ * the account and the signed list that names them. A linked device tells the main device the DID it minted
+ * under a root ([takeKeys]); the main device signs the next version, owes each peer of that root the list as a
+ * quiet `devices` row, and hands the linked devices their copy and the peers' spares ([OwnLists]). Removing a
+ * device ([withdraw]) signs the next version without it and owes the peers that, quietly, the same way.
+ *
+ * A root that moves to a new DID with `did-rebind` gets a fresh list under the new root ([listFor]), and the devices follow it
+ * once the chat has moved ([moved]).
+ *
+ * Only the main device calls this: it is the one device that holds the keys of the roots.
+ */
+@Singleton
+class OwnDeviceLists internal constructor(
+    private val dao: DeviceDao,
+    private val roots: OwnRoots,
+    private val signer: ListSigner,
+    private val control: MessageControlOutboxDao,
+    private val outbox: SyncOutbox,
+    private val spares: SpareSource,
+    private val usedLocally: suspend (String) -> Boolean,
+    private val clock: () -> Long,
+    private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Unit = { _, _, _ -> },
+    private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
+    private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
+) : RebindLists {
+
+    @Inject
+    constructor(
+        dao: DeviceDao,
+        roots: OwnRoots,
+        signer: ListSigner,
+        control: MessageControlOutboxDao,
+        outbox: SyncOutbox,
+        directory: DeviceDirectory,
+        ratchet: dagger.Lazy<RatchetService>,
+        conversationDao: ConversationDao,
+        groupMemberDao: GroupMemberDao,
+        clock: StorageClock,
+        rings: dagger.Lazy<RingTokens>,
+        controlRepository: dagger.Lazy<ControlOutboxRepository>,
+        routes: SyncRoutes,
+    ) : this(
+        dao,
+        roots,
+        signer,
+        control,
+        outbox,
+        object : SpareSource {
+            override suspend fun take(ourDid: String, peerDid: String): SpareHandOver? {
+                val spare = directory.takeSpare(ourDid, peerDid) ?: return null
+                val ik = ratchet.get().pinnedKey(ourDid, peerDid) ?: return null
+                return SpareHandOver(ourDid, peerDid, ik, spare.otk, spare.kem, spare.caps)
+            }
+        },
+        { did -> conversationDao.findAnyConversationCandidates(did).isNotEmpty() || groupMemberDao.findAllRowsByGroupDid(did).isNotEmpty() },
+        clock::nowMillis,
+        { ownDeviceId, ourRoot, peers -> rings.get().giveTo(ownDeviceId, ourRoot, directory.fanOut(peers).keys.toList()) },
+        { peer -> directory.fanOut(listOf(peer)).keys.toList() },
+        // At Maximum a frame sent to every chat at once would tie the mailboxes together in time: the row waits for a frame of its chat
+        { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
+    )
+
+    /** Where the spares of the peers come from, so the book is tested without a ratchet. */
+    internal interface SpareSource {
+        suspend fun take(ourDid: String, peerDid: String): SpareHandOver?
+    }
+
+    /**
+     * Takes what linked device [device] reports of the DID it minted under [keys]`.root`: the DID is filed, the
+     * list is signed anew, the peers named by the bundles are owed it, and the device gets its copy with the spares.
+     */
+    suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys) {
+        val chat = roots.of(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
+        val known = dao.getDevice(keys.did)
+        var list = dao.getList(keys.root)?.takeIf { it.own }
+        var withoutSpare = emptyList<String>()
+        if (known == null) {
+            if (usedLocally(keys.did) || dao.linkedDevicesOf(keys.root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
+            dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
+            list = sign(keys.root) ?: return
+            val handedOver = handOverSpares(chat)
+            withoutSpare = chat.peers - handedOver.map { it.peer }.toSet()
+            outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, list.blob)), handedOver))))
+            // It can ring every device of every contact of the chat from now on
+            ringTokens(device.id, keys.root, chat.peers)
+        } else if (known.rootDid != keys.root || known.ownerDeviceId != device.id) {
+            return Logger.d(TAG, "Device keys refused: the DID belongs to another")
+        }
+        val blob = list?.blob ?: return
+        for (bundle in keys.bundles) {
+            if (bundle.peer !in chat.peers) continue
+            // A contact that parked no spare cannot be started from the new device, which then sends an `init` from its device DID: the contact has to know the device first
+            owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))), immediately = bundle.peer in withoutSpare)
+        }
+    }
+
+    /**
+     * Signs the next version of the lists without the devices of [ownDeviceId], and owes each peer of those roots the new
+     * list, quietly. The device's rows are retired, so no frame of it is taken again. The roots that changed are returned.
+     */
+    suspend fun withdraw(ownDeviceId: String): List<String> {
+        val gone = dao.devicesOfOwn(ownDeviceId)
+        val changed = ArrayList<String>()
+        for (row in gone) {
+            dao.retireDevice(row.deviceDid, clock())
+            val list = sign(row.rootDid) ?: continue
+            changed += row.rootDid
+            val chat = roots.of(row.rootDid) ?: continue
+            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList()), immediately = true)
+        }
+        val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
+        for (device in remaining) {
+            val lists = changed.mapNotNull { root -> dao.getList(root)?.takeIf { it.own }?.let { OwnList(root, it.blob) } }
+            if (lists.isNotEmpty()) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
+        }
+        return changed
+    }
+
+    /**
+     * The list that goes with the `did-rebind` from [old] to [new]. The new root has no list yet, so it starts at a version
+     * of its own, which also keeps the old and the new root from being matched by number. Signed once and kept: every
+     * repeat of the rebind carries the same bytes.
+     */
+    override suspend fun listFor(old: String, new: String): ByteArray? {
+        dao.getList(new)?.takeIf { it.own }?.let { return it.blob }
+        val linked = dao.linkedDevicesOf(old).mapNotNull { row -> row.ik?.let { row.deviceDid to it } }
+        if (linked.isEmpty()) return null
+        val version = ListVersions.next(null) ?: return null
+        val signed = signer.sign(new, version, linked)
+        dao.putList(DeviceListEntity(new, own = true, version = version, tag = signed.tag, blob = signed.blob))
+        return signed.blob
+    }
+
+    override suspend fun moved(old: String, new: String) {
+        val list = dao.getList(new)?.takeIf { it.own } ?: return
+        dao.moveDevices(old, new)
+        dao.deleteList(old)
+        for (device in dao.ownDevices()) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, list.blob)), emptyList()))))
+    }
+
+    override suspend fun dropped(new: String) {
+        dao.getList(new)?.takeIf { it.own }?.let { dao.deleteList(new) }
+    }
+
+    private suspend fun sign(root: String): DeviceListEntity? {
+        val linked = dao.linkedDevicesOf(root).mapNotNull { row -> row.ik?.let { row.deviceDid to it } }
+        val version = ListVersions.next(dao.getList(root)?.takeIf { it.own }?.version) ?: return null.also { Logger.w(TAG, "A list version ran out of range") }
+        val signed = signer.sign(root, version, linked)
+        return DeviceListEntity(root, own = true, version = version, tag = signed.tag, blob = signed.blob).also { dao.putList(it) }
+    }
+
+    private suspend fun handOverSpares(chat: OwnRootChat): List<SpareHandOver> = chat.peers.mapNotNull { spares.take(chat.root, it) }
+
+    /** Owes [frame] to the peer root and to each of its linked devices (protocol 7.6: each device of each peer). */
+    private suspend fun owe(conversationId: String, peer: String, frame: DevicesFrame, immediately: Boolean = false) {
+        for (recipient in devicesOf(peer)) {
+            val now = clock()
+            val queuedAt = control.queuedAt(ControlOutboxKind.DEVICES.name, conversationId, "", "", recipient)
+            control.enqueue(
+                MessageControlOutboxEntity(
+                    kind = ControlOutboxKind.DEVICES.name,
+                    conversationId = conversationId,
+                    targetSenderDid = "",
+                    targetWireId = "",
+                    recipientDid = recipient,
+                    queuedAt = if (queuedAt == null) now else maxOf(now, queuedAt + 1),
+                    payload = DeviceFrames.devicesBody(frame).toString(),
+                ),
+            )
+            if (immediately) release(conversationId, recipient)
+        }
+    }
+
+    private companion object {
+        const val TAG = "DEVICE_LINK"
+    }
+}

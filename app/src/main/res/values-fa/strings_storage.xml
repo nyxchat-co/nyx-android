@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">حافظه</string>
+    <string name="storage_settings_row">حافظه</string>
+    <string name="storage_settings_description">ببینید Nyx چقدر از این گوشی را اشغال کرده و فضا آزاد کنید.</string>
+    <string name="storage_title">حافظه</string>
+    <string name="storage_subtitle">آنچه Nyx روی این گوشی نگه می‌دارد.</string>
+    <string name="storage_loading">در حال بارگذاری میزان مصرف حافظه</string>
+    <string name="storage_usage_title">مصرف</string>
+    <string name="storage_total">Nyx از %1$s استفاده می‌کند</string>
+    <string name="storage_messages">پیام‌ها</string>
+    <string name="storage_media">رسانه</string>
+    <string name="storage_cache">حافظهٔ پنهان</string>
+    <string name="storage_actions_title">آزاد کردن فضا</string>
+    <string name="storage_delete_media">حذف رسانه‌های قدیمی‌تر از…</string>
+    <string name="storage_delete_media_description">عکس‌ها، ویدیوها، پیام‌های صوتی و فایل‌ها را از این گوشی حذف می‌کند. پیام‌ها می‌مانند.</string>
+    <string name="storage_delete_media_chat_description">عکس‌ها، ویدیوها، پیام‌های صوتی و فایل‌های این چت را از این گوشی حذف می‌کند. پیام‌ها می‌مانند.</string>
+    <string name="storage_age_30_days">30 روز</string>
+    <string name="storage_age_90_days">90 روز</string>
+    <string name="storage_age_1_year">1 سال</string>
+    <string name="storage_age_all">همهٔ رسانه‌ها</string>
+    <string name="storage_auto_delete_title">حذف خودکار</string>
+    <string name="storage_auto_delete_description">هر روز رسانه‌های قدیمی و سپس پیام‌های قدیمی را از این گوشی حذف می‌کند.</string>
+    <string name="storage_auto_delete_sheet_title">حذف خودکار قدیمی‌تر از</string>
+    <string name="storage_auto_delete_off">خاموش</string>
+    <string name="storage_auto_delete_footnote">حذف خودکار هرگز پیام‌های در حال ارسال یا ناموفق، پیام‌های سیستمی و چت‌هایی را که هنوز منتظر پذیرفته شدن هستند حذف نمی‌کند.</string>
+    <string name="storage_auto_delete_confirm_title">پیام‌های قدیمی‌تر از %1$s حذف شوند؟</string>
+    <string name="storage_auto_delete_confirm_body">پیام‌ها و رسانه‌های قدیمی‌تر از %1$s همین حالا از این گوشی حذف می‌شوند و بعد تقریباً روزی یک بار.</string>
+    <string name="storage_auto_delete_confirm_action">حذف</string>
+    <string name="storage_chats_title">چت‌ها</string>
+    <string name="storage_chats_empty">هنوز هیچ چتی حافظه مصرف نمی‌کند.</string>
+    <string name="storage_chat_open">باز کردن حافظهٔ %1$s</string>
+    <string name="storage_chat_subtitle">آنچه این چت روی این گوشی اشغال می‌کند.</string>
+    <string name="storage_clear_chat">پاک کردن این چت روی این گوشی</string>
+    <string name="storage_clear_chat_description">پیام‌ها و رسانه‌های آن را از اینجا حذف می‌کند. گفتگو و مخاطب می‌مانند.</string>
+    <string name="storage_confirm_media_title">رسانه‌ها از این گوشی حذف شوند؟</string>
+    <string name="storage_confirm_media_body_age">رسانه‌های قدیمی‌تر از %1$s از این گوشی حذف می‌شوند. پیام‌ها می‌مانند. مورد دریافتی را فقط تا وقتی هنوز در دسترس است، یعنی کمتر از 30 روز پس از ارسال، می‌توان دوباره دانلود کرد.</string>
+    <string name="storage_confirm_media_body_all">همهٔ رسانه‌ها از این گوشی حذف می‌شوند. پیام‌ها می‌مانند. مورد دریافتی را فقط تا وقتی هنوز در دسترس است، یعنی کمتر از 30 روز پس از ارسال، می‌توان دوباره دانلود کرد.</string>
+    <string name="storage_confirm_clear_title">این چت پاک شود؟</string>
+    <string name="storage_confirm_clear_body">همهٔ پیام‌ها و رسانه‌های %1$s از این گوشی حذف می‌شوند. گفتگو و مخاطب می‌مانند.</string>
+    <string name="storage_confirm_clear_action">پاک کردن چت</string>
+    <string name="storage_confirm_delete">حذف</string>
+    <string name="storage_confirm_cancel">لغو</string>
+    <string name="storage_confirm_only_here">فقط از این گوشی. بقیهٔ اعضای چت نسخهٔ خود را نگه می‌دارند.</string>
+    <string name="storage_result_media_removed">%1$s رسانه از این گوشی حذف شد</string>
+    <string name="storage_result_nothing_to_remove">چیزی برای حذف نیست</string>
+    <string name="storage_result_chat_cleared">چت روی این گوشی پاک شد</string>
+    <string name="storage_error_generic">مشکلی پیش آمد. دوباره تلاش کنید.</string>
+    <string name="storage_low_space_banner">حافظهٔ گوشی تقریباً پر است · Nyx از %1$s استفاده می‌کند</string>
+    <string name="storage_low_space_open">باز کردن حافظه</string>
+    <string name="storage_low_space_dismiss">رد کردن برای 7 روز</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d پیام</item>
+        <item quantity="other">%d پیام</item>
+    </plurals>
+</resources>

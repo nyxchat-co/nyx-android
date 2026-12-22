@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Напоминать о резервной копии</string>
+    <string name="backup_reminder_description">Уведомление, когда последняя копия становится старой.</string>
+    <string name="backup_reminder_off">Выключено</string>
+    <string name="backup_reminder_weekly">Раз в неделю</string>
+    <string name="backup_reminder_monthly">Раз в месяц</string>
+    <string name="backup_reminder_title">Пора сделать резервную копию</string>
+    <string name="backup_reminder_never">Вы ещё не делали резервную копию</string>
+    <string name="notification_channel_backup_reminder">Напоминания о резервной копии</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">Последняя копия была %d день назад</item>
+        <item quantity="few">Последняя копия была %d дня назад</item>
+        <item quantity="many">Последняя копия была %d дней назад</item>
+        <item quantity="other">Последняя копия была %d дня назад</item>
+    </plurals>
+</resources>

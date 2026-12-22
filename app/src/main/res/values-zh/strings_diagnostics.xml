@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">发送诊断信息</string>
+    <string name="diag_send_description">通过 Tor 发送一份关于近期错误的匿名报告。你会先看到内容，不按下按钮就不会发送任何内容。</string>
+    <string name="diag_clear_label">清除诊断日志</string>
+    <string name="diag_cleared">诊断日志已清除</string>
+    <string name="diag_sheet_title">诊断</string>
+    <string name="diag_sheet_summary">这是一份报告，包含最近 %2$s 内记录的 %1$s。其中没有姓名、联系人、消息或地址。</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="other">%d 个错误</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="other">%d 天</item>
+    </plurals>
+    <string name="diag_show_raw">显示将发送的内容</string>
+    <string name="diag_hide_raw">隐藏将发送的内容</string>
+    <string name="diag_sheet_empty">自上次清除日志以来没有任何记录。</string>
+    <string name="diag_send_button">通过 Tor 发送</string>
+    <string name="diag_code_note">如果 Nyx 支持人员需要，请把这个代码告诉他们。凭此代码可以将报告与你关联并删除。</string>
+    <string name="diag_status_sending">正在通过 Tor 发送，可能需要一分钟。</string>
+    <string name="diag_status_waiting">Tor 尚未就绪或服务器繁忙。报告会保留在这部手机上，并在可以发送时发出。</string>
+    <string name="diag_status_sent">已发送。</string>
+</resources>

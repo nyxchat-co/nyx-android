@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">外観</string>
+    <string name="appearance_theme_dark">ダーク</string>
+    <string name="appearance_theme_light">ライト</string>
+    <string name="appearance_theme_system">システム</string>
+    <string name="appearance_setup_title">Nyxの外観を選択してください</string>
+    <string name="appearance_setup_subtitle">初期設定はダークです。いつでも「設定」の「外観」から変更できます。</string>
+    <string name="appearance_setup_continue">続ける</string>
+
+</resources>

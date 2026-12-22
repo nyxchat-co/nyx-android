@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">メッセージを選択</string>
+    <string name="message_action_copy">コピー</string>
+    <string name="message_action_select_text">テキストを選択</string>
+    <string name="select_text_sheet_title">テキストを選択</string>
+    <string name="message_action_forward">転送</string>
+    <string name="message_delete_for_me">自分用に削除</string>
+    <string name="message_delete_for_me_supporting">この端末からのみ削除します。</string>
+    <string name="message_delete_whistle_supporting">この端末からのみ削除します。組織は受信した内容を保持します。</string>
+    <string name="message_delete_for_everyone">全員用に削除</string>
+    <string name="message_delete_for_everyone_supporting">このチャットのほかの Nyx アプリに削除を依頼します。保証はできません。すでに保存されていたり、依頼を無視するアプリが使われている可能性があります。</string>
+    <string name="message_delete_everyone_refused">これらのメッセージは全員用に削除できません</string>
+    <string name="message_delete_kept">一部のメッセージは、組織が取得するまで一時的に残ります</string>
+    <string name="message_copied">コピーしました</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">編集済み</string>
+    <string name="chat_edit_title">メッセージを編集</string>
+    <string name="chat_edit_cancel">編集をキャンセル</string>
+    <string name="message_action_edit">編集</string>
+    <string name="message_edit_refused">このメッセージは編集できません</string>
+    <string name="message_react_with">%1$sでリアクション</string>
+    <string name="message_react_remove">リアクションを取り消す</string>
+    <string name="chat_reaction_more">その他のリアクション</string>
+    <string name="emoji_group_recent">最近使った絵文字</string>
+    <string name="emoji_group_smileys">顔と気持ち</string>
+    <string name="emoji_group_people">人と体</string>
+    <string name="emoji_group_animals">動物と自然</string>
+    <string name="emoji_group_food">食べ物と飲み物</string>
+    <string name="emoji_group_travel">旅行と場所</string>
+    <string name="emoji_group_activities">アクティビティ</string>
+    <string name="emoji_group_objects">物</string>
+    <string name="emoji_group_symbols">記号</string>
+    <string name="emoji_group_flags">旗</string>
+    <string name="message_react_refused">このメッセージにはリアクションできません</string>
+    <string name="message_reactors_title">リアクション</string>
+    <string name="message_reactors_action">リアクションした人を表示</string>
+    <string name="reactions_container">リアクション: %1$s</string>
+    <string name="reactors_tab_all">すべて %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="other">%1$d人</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="other">%1$d人、あなたがリアクションしました</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s、%2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="other">ほか%1$d件のリアクション</item>
+    </plurals>
+    <string name="forward_title">転送先</string>
+    <string name="forward_search_hint">チャットを検索</string>
+    <string name="forward_recent">最近</string>
+    <string name="forward_all_chats">すべてのチャット</string>
+    <string name="forward_comment_hint">コメントを追加</string>
+    <string name="forward_empty">チャットが見つかりません</string>
+    <string name="forward_started">転送しています…</string>
+    <string name="forward_refused">これらのメッセージは転送できません</string>
+    <string name="forward_refused_targets">転送できるチャットがありません</string>
+    <plurals name="message_delete_title">
+        <item quantity="other">メッセージ %d 件を削除しますか？</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="other">%d 件のチャットに送信</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">メンションするメンバー</string>
+    <string name="mention_unknown_member">その名前のメンバーはいません</string>
+</resources>

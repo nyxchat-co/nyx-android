@@ -1,0 +1,627 @@
+<resources>
+    <string name="app_name">Nyx</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_chat_better">更好的聊天。</string>
+    <string name="welcome_subtitle">私密地。安全地。匿名地。</string>
+    <string name="welcome_set_up">设置</string>
+    <string name="clear_app_data_message">Nyx 无法清除这台手机上的旧数据。请打开系统设置，进入应用、Nyx、存储，然后清除数据。</string>
+
+    <!-- Language Selection -->
+    <string name="search_languages">搜索语言</string>
+
+    <!-- Invite Connection Modal -->
+    <string name="invite_contact_name_placeholder">Mark Anderson</string>
+    <string name="invite_modal_title">%s想要与您连接。向他们发送邀请。</string>
+    <string name="invite_modal_description">一旦他们接受，您就可以开始聊天</string>
+    <string name="invite_modal_cancel">取消</string>
+    <string name="invite_modal_invite">邀请</string>
+
+    <!-- Accept Invitation Modal -->
+    <string name="accept_invitation_title">%s向您发送了连接邀请。</string>
+    <string name="accept_invitation_description">接受邀请开始聊天。</string>
+    <string name="accept_invitation_ignore">忽略</string>
+    <string name="accept_invitation_accept">接受</string>
+    <string name="invite_error_no_longer_valid">此邀请已失效。</string>
+    <string name="invite_error_expired">此邀请已过期。</string>
+    <string name="connection_status_waiting">等待中</string>
+    <string name="connection_status_expired">已过期</string>
+    <string name="connection_waiting_banner">正在等待对方接受你的邀请。对方接受后即可发送消息。</string>
+    <string name="connection_expired_banner">你的邀请在对方接受前已过期。请重新扫描对方的二维码以建立连接。</string>
+    <string name="invite_error_accept_failed">无法接受邀请，请重试。</string>
+
+    <!-- PIN Code Setup Screen -->
+
+    <!-- Biometrics Screen -->
+    <string name="biometrics_maybe_later">稍后再说</string>
+    <string name="biometrics_prompt_title">启用生物识别身份验证</string>
+    <string name="biometrics_prompt_subtitle">使用您的指纹或面部解锁应用</string>
+    <string name="biometrics_prompt_retry">请再次触摸传感器</string>
+    <string name="biometrics_prompt_cancel">取消</string>
+    <string name="login_biometric_invalidated_notice">生物识别已变更，请输入PIN</string>
+    <string name="login_biometric_failed_notice">指纹验证失败，请输入PIN</string>
+    <string name="biometrics_reconfirm_subtitle">请确认您的指纹或面部，以便继续用它解锁 Nyx</string>
+
+    <!-- About You Screen -->
+    <string name="about_you_title">选择您的显示名称</string>
+    <string name="about_you_subtitle">这可以是您的真实姓名、昵称或任何您喜欢的名称。</string>
+    <string name="display_name_placeholder">显示名称</string>
+    <string name="about_you_next">下一步</string>
+    <string name="about_you_add_picture">添加头像（可选）</string>
+
+    <!-- Terms and Conditions Screen -->
+    <string name="welcome_terms_privacy">条款和隐私政策</string>
+    <string name="site_language">zh</string>
+
+    <!-- Login Screen -->
+    <string name="login_account_locked">应用已锁定</string>
+
+    <!-- Security Warning Dialog -->
+    <string name="security_warning_title">安全警告</string>
+    <string name="button_exit_app">退出应用</string>
+    <string name="button_cancel">取消</string>
+    <string name="button_close">关闭</string>
+    <string name="button_i_understand">我明白</string>
+
+    <!-- Security Messages -->
+    <string name="security_title_phone_unsafe">这部手机可能不安全</string>
+    <string name="security_msg_phone_rooted">它似乎已获取 root 权限，其他应用可能会读取您在 Nyx 中的消息。</string>
+    <string name="security_msg_app_watched">其他程序可能正在监视 Nyx，并可能读取您的消息。</string>
+    <string name="security_title_phone_blocked">Nyx 无法在这部手机上打开</string>
+    <string name="security_msg_phone_blocked">这部手机已获取 root 权限，其他应用可能会读取您在 Nyx 中的消息。</string>
+    <string name="security_title_app_changed">这不是原版 Nyx</string>
+    <string name="security_msg_app_changed">有人修改了这个应用。请将其删除，并从 nyxchat.co 重新安装 Nyx。</string>
+
+    <!-- Message Screen -->
+
+    <!-- Bottom Navigation -->
+    <string name="nav_chats">聊天</string>
+
+    <!-- Error Messages -->
+
+    <!-- Content Descriptions for Accessibility -->
+    <string name="content_desc_no_chats">没有聊天</string>
+    <string name="content_desc_no_whistles">没有举报</string>
+
+    <!-- Whistles Screen -->
+    <string name="whistles_title">举报</string>
+    <string name="whistles_empty_title">暂无举报对话</string>
+    <string name="whistles_empty_subtitle">与新闻机构、非政府组织和团体建立连接，安全地分享信息。</string>
+
+    <!-- Calls Screen -->
+    <string name="calls_title">通话</string>
+
+    <!-- Authentication Error Messages -->
+    <string name="error_pin_required">PIN是必需的</string>
+    <string name="error_pin_invalid_length">PIN必须为%d位数字</string>
+    <string name="error_authentication_failed_retry">身份验证失败</string>
+    <string name="error_biometric_error">生物识别身份验证错误</string>
+
+    <!-- Validation Error Messages -->
+    <string name="error_display_name_required">显示名称是必需的</string>
+    <string name="error_display_name_too_short">显示名称必须至少%d个字符</string>
+    <string name="error_display_name_too_long">显示名称必须少于%d个字符</string>
+    <string name="error_display_name_invalid_chars">显示名称只能包含字母、数字、空格、下划线和连字符</string>
+    <string name="error_message_empty">消息不能为空</string>
+    <string name="error_message_too_long">消息太长</string>
+    <string name="error_invalid_input">输入无效。请检查并重试。</string>
+
+    <!-- Network Error Messages -->
+    <string name="error_no_internet">无网络连接。请检查您的网络设置。</string>
+    <string name="error_unknown_error">发生未知错误。请重试。</string>
+
+    <!-- Connection strip -->
+    <string name="connection_strip_waiting_for_network">正在等待网络…</string>
+    <string name="connection_strip_connecting">正在连接…</string>
+    <string name="error_needs_connection">此操作需要连接到服务器。请在联网后重试。</string>
+
+    <!-- Security Error Messages -->
+    <string name="error_permission_denied">权限被拒绝。请授予所需权限。</string>
+
+    <!-- Storage Error Messages -->
+
+    <!-- General Error Messages -->
+    <string name="error_general_something_wrong">出现问题。请重试。</string>
+
+    <!-- Success Messages -->
+    <string name="success_message_sent">消息已发送</string>
+
+    <!-- Domain Layer Error Messages -->
+    <string name="error_unable_to_open_settings">无法打开设置</string>
+
+    <!-- Screen Titles and Subtitles -->
+    <string name="chats_screen_title">聊天</string>
+
+    <!-- Placeholder Messages -->
+
+    <!-- UI Elements -->
+
+    <!-- WebSocket Status -->
+
+    <!-- Time-based Greetings -->
+    <string name="greeting_good_morning">早上好</string>
+    <string name="greeting_good_afternoon">下午好</string>
+    <string name="greeting_good_evening">晚上好</string>
+
+    <!-- Login Screen -->
+    <string name="login_touch_fingerprint_instruction">请触摸下方的指纹传感器\n来验证您的指纹。</string>
+    <string name="login_use_pin_instead">改用PIN码</string>
+    <string name="login_enter_passcode_instruction">输入您的密码以登录。</string>
+
+    <!-- PIN Setup Screen -->
+    <string name="pin_setup_main_title">设置 PIN 码</string>
+    <string name="pin_setup_main_description">每次您想要登录Nyx账户时都会使用这个PIN码。</string>
+    <string name="pin_setup_confirm_instruction">确认 PIN 码</string>
+    <string name="pin_setup_mismatch_error">PIN码不匹配</string>
+    <string name="pin_entry_continue">继续</string>
+    <string name="pin_step_up_title">输入您的PIN</string>
+    <string name="pin_step_up_subtitle">此操作会交出您消息的密钥，因此Nyx会再次要求输入PIN。</string>
+    <string name="pin_step_up_error_failed">无法验证PIN</string>
+
+    <!-- Wrong PIN Modal -->
+    <string name="modal_account_locked_message">由于密码错误次数过多，应用已被锁定。请在%s后重试。\n\n应用程序现在将关闭。</string>
+    <string name="modal_warning_last_attempt">警告：您还有1次尝试机会，之后您的账户将被锁定。\n\n如果您再次输入错误的密码，您的账户将被临时锁定，您需要等待后才能重试。</string>
+    <string name="modal_i_understand">我明白</string>
+
+    <!-- PIN Error Messages -->
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_nyx_logo">Nyx标志</string>
+    <string name="content_desc_warning_modal">警告</string>
+    <string name="content_desc_fingerprint_button">指纹</string>
+
+    <!-- Security Feature Carousel Usernames -->
+    <string name="security_username_newsdesk">新闻编辑部_Alpha</string>
+    <string name="security_username_detective">侦探_Phoenix</string>
+    <string name="security_username_patriot">匿名爱国者</string>
+    <string name="security_username_tips">举报热线_安全</string>
+    <string name="security_username_deepthroat">深喉_2024</string>
+    <string name="security_username_support">举报者支持</string>
+    <string name="security_username_investigative">调查组</string>
+    <string name="security_username_seeker">真相寻求者_99</string>
+    <string name="security_username_filmmaker">纪录片导演</string>
+    <string name="security_username_insider">企业内部人</string>
+
+    <!-- Biometric Type Names -->
+    <string name="biometric_type_fingerprint">指纹</string>
+    <string name="biometric_type_face_recognition">面部识别</string>
+    <string name="biometric_type_biometric">生物识别</string>
+
+    <!-- Biometric Screen -->
+    <string name="biometrics_title_main">启用生物识别\n登录</string>
+    <string name="biometrics_subtitle_main">允许应用使用您设备的生物识别功能登录到您的Nyx账户。</string>
+    <string name="biometrics_button_allow">允许</string>
+    <string name="biometrics_button_go_to_settings">前往设置</string>
+
+    <!-- Biometric Error Messages -->
+    <string name="biometric_error_authentication_failed">认证失败。请重试。</string>
+    <string name="biometric_error_not_available">生物识别认证不可用</string>
+    <string name="biometric_error_start_failed">启动生物识别认证失败</string>
+
+    <!-- Biometric Settings Modal -->
+    <string name="biometric_settings_modal_title">启用生物识别认证</string>
+    <string name="biometric_settings_modal_message">要使用生物识别登录，您需要首先在设备设置中设置生物识别认证。</string>
+    <string name="biometric_settings_modal_ok">前往设置</string>
+    <string name="biometric_settings_modal_cancel">取消</string>
+
+    <!-- NEW: Bottom Navigation -->
+    <string name="nav_whistles">举报</string>
+    <string name="nav_calls">通话</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- NEW: Chat Empty State -->
+    <string name="chats_empty_title">您目前没有\n活跃的对话</string>
+    <string name="chats_empty_subtitle">与您的朋友连接，\n开始安全聊天。</string>
+
+    <!-- Chat Filters -->
+    <string name="filter_all">全部</string>
+    <string name="filter_messages">消息</string>
+    <string name="filter_groups">群组</string>
+    <string name="filter_people">人员</string>
+
+    <!-- Search -->
+    <string name="search_conversations">搜索对话</string>
+    <string name="search_whistles">搜索举报</string>
+    <string name="search_recent">最近</string>
+
+    <!-- Search Results -->
+    <string name="search_result_you_prefix">"您: "</string>
+
+    <string name="content_desc_back">返回</string>
+    <string name="search_no_results_title">未找到结果</string>
+    <string name="search_no_results_subtitle">未找到匹配 "%1$s" 的对话</string>
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_user_avatar">%1$s的头像</string>
+    <string name="content_desc_group_avatar">群组头像</string>
+
+    <!-- Chat Menu Modal -->
+    <string name="chat_menu_action_chat">聊天</string>
+    <string name="chat_menu_action_mute">静音</string>
+    <string name="chat_menu_action_hide">隐藏</string>
+    <string name="chat_menu_action_delete">删除</string>
+    <string name="chat_menu_action_unmute">取消静音</string>
+    <!-- Marks a conversation whose notifications are silenced -->
+    <string name="chat_muted_label">已静音</string>
+
+    <!-- Delete Confirmation Modal -->
+    <string name="delete_confirmation_chat">您确定要删除此聊天吗？</string>
+    <string name="delete_confirmation_group">您确定要删除此群组吗？</string>
+    <string name="delete_confirmation_active_group">您确定要删除此群组吗？你会先退出该群组，群组成员会收到通知。</string>
+    <string name="delete_confirmation_contact">您确定要删除此联系人吗？</string>
+    <string name="delete_confirmation_cancel">取消</string>
+    <string name="delete_confirmation_delete">删除</string>
+    <string name="content_desc_delete_warning">删除警告</string>
+
+    <!-- New Contact Screen -->
+    <string name="new_contact_title">新建聊天</string>
+    <string name="contact_filter_contacts">联系人</string>
+    <string name="contact_filter_scan_code">扫描二维码</string>
+    <string name="contact_filter_generate_code">连接码</string>
+    <string name="contact_start_button">开始</string>
+
+    <!-- Individual Chat Screen -->
+    <string name="chat_unknown_user">未知用户</string>
+    <string name="chat_back">返回</string>
+    <string name="chat_menu_action_search">搜索</string>
+    <string name="chat_search_placeholder">搜索</string>
+    <string name="chat_search_field_description">在此对话中搜索</string>
+    <string name="chat_search_position">第 %1$d 项，共 %2$d 项</string>
+    <string name="chat_search_no_results">无结果</string>
+    <string name="chat_search_previous">上一个匹配项</string>
+    <string name="chat_search_next">下一个匹配项</string>
+    <string name="chat_search_clear">清除搜索</string>
+    <string name="chat_search_close">关闭搜索</string>
+    <string name="chat_search_current_match">当前匹配项</string>
+    <string name="chat_more_options">更多选项</string>
+    <string name="chat_date_today">今天</string>
+    <string name="chat_date_yesterday">昨天</string>
+    <string name="chat_message_placeholder">输入您的消息</string>
+    <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
+    <string name="chat_message_status_failed">未发送</string>
+    <string name="chat_message_retry">点按以重试</string>
+    <string name="chat_message_retry_action">重新发送这条消息</string>
+    <string name="chat_reply_action">回复</string>
+    <string name="chat_reply_cancel">取消回复</string>
+    <string name="chat_reply_to_you">你</string>
+    <string name="chat_link_preview_dismiss">移除链接预览</string>
+    <string name="chat_link_copy">复制链接</string>
+    <string name="chat_link_copied">链接已复制</string>
+    <string name="chat_link_no_app">没有应用可以打开此链接</string>
+    <string name="desktop_capture_not_blocked">此窗口无法使用屏幕截图保护</string>
+    <string name="desktop_keeps_running">Nyx 将在菜单栏或系统托盘中继续运行</string>
+    <string name="desktop_vault_not_device_bound">未找到系统钥匙串，因此此保险库未与这台电脑绑定</string>
+    <string name="permission_microphone_denied_title">麦克风权限已关闭</string>
+    <string name="permission_microphone_denied_message">请在系统设置中允许 Nyx 使用麦克风，然后重试。</string>
+    <string name="permission_camera_denied_title">摄像头权限已关闭</string>
+    <string name="permission_camera_denied_message">请在系统设置中允许 Nyx 使用摄像头，然后重试。</string>
+    <string name="attachment_viewer_view_once_capture">此窗口无法让“仅查看一次”的内容避开截屏和录屏，因此无法在此打开。请在手机上打开。</string>
+    <string name="desktop_drop_without_chat">请先打开一个聊天，再把文件拖到其中</string>
+    <string name="desktop_menu_quick_switcher">转到聊天</string>
+    <string name="desktop_menu_search_messages">搜索所有消息</string>
+    <string name="desktop_menu_previous_chat">上一个聊天</string>
+    <string name="desktop_menu_next_chat">下一个聊天</string>
+    <string name="desktop_menu_jump_to_chat">聊天 %1$d</string>
+    <string name="call_device_microphone">麦克风</string>
+    <string name="call_device_speaker">扬声器</string>
+    <string name="call_devices">设备</string>
+    <string name="call_device_camera">摄像头</string>
+    <string name="desktop_key_store_unavailable">系统密钥库不可用，无法打开已保存的设置</string>
+    <string name="chat_link_confirm_title">打开此链接？</string>
+    <string name="chat_link_confirm_body">该链接将在浏览器中打开，不经过 Tor，网站会看到你的 IP 地址，访问并非匿名。</string>
+    <string name="chat_link_confirm_open">打开</string>
+    <string name="chat_link_preview_a11y">链接预览：%1$s，%2$s</string>
+    <string name="chat_link_domain_a11y">链接到 %1$s</string>
+    <string name="chat_quote_unavailable">原消息不可用</string>
+    <string name="chat_quote_image">照片</string>
+    <string name="chat_quote_voice">语音消息</string>
+    <string name="chat_quote_file">文件</string>
+
+    <!-- QR Code Scanning Screen -->
+    <string name="qr_scan_title">扫描二维码连接</string>
+    <string name="qr_scan_subtitle">将二维码放置在区域内，扫描将自动开始，也可以改为输入代码。</string>
+    <string name="qr_scan_camera_permission_denied">需要摄像头权限才能扫描二维码</string>
+    <string name="qr_scan_processing">正在处理二维码…</string>
+    <string name="qr_scan_checking_contact">正在检查您的联系人…</string>
+
+    <!-- Connection Success Modal -->
+
+    <!-- Content Descriptions for QR Scanning -->
+
+    <!-- QR Code Generation Screen -->
+    <string name="qr_generate_title">连接码</string>
+    <string name="qr_generate_subtitle">让对方扫描二维码、分享链接或输入这些单词即可连接。</string>
+    <string name="qr_generate_share_link">分享链接</string>
+    <string name="qr_generate_valid_for">仅限一次 · 24 小时后过期</string>
+    <string name="invite_link_share_text">在 Nyx 中打开此链接，即可与我联系：%1$s\n\n链接仅可使用一次，24 小时后过期。请勿转发。</string>
+    <string name="invite_link_confirm_title">添加 %1$s？</string>
+    <string name="invite_link_confirm_body">仅添加你预期会收到其邀请的人。</string>
+    <string name="invite_link_confirm_add">添加</string>
+    <string name="invite_link_invalid">此邀请链接无效。</string>
+    <string name="qr_generate_generating">正在生成连接代码…</string>
+    <string name="qr_generate_error_title">生成代码失败</string>
+    <string name="qr_generate_error_no_profile">未找到个人资料。请先完成应用设置。</string>
+    <string name="qr_generate_retry">重试</string>
+
+    <!-- Navigation -->
+
+    <!-- Content Descriptions for QR Generation -->
+    <string name="content_desc_qr_code_image">生成的二维码</string>
+    <string name="content_desc_refresh_button">刷新代码按钮</string>
+
+    <!-- Create Group Modal -->
+    <string name="create_group_title">创建新群组</string>
+    <string name="create_group_subtitle">为您的群组命名以开始</string>
+    <string name="create_group_name_placeholder">群组名称</string>
+    <string name="create_group_cancel">取消</string>
+    <string name="create_group_create">创建</string>
+
+    <!-- Group Invite Modal -->
+    <string name="group_invite_title">%s 邀请您加入群组</string>
+    <string name="group_invite_subtitle">接受邀请即可加入群组并开始与成员聊天</string>
+    <string name="group_invite_ignore">忽略</string>
+    <string name="group_invite_join">加入</string>
+
+    <!-- Group Actions -->
+    <string name="group_new_group">新建群组</string>
+    <string name="group_members_title">群组成员</string>
+
+    <!-- Group chat: new-chat chooser, member picker, members list -->
+    <string name="new_chat_chooser_title">开始新的对话</string>
+    <string name="new_chat_chooser_direct_title">新建聊天</string>
+    <string name="new_chat_chooser_direct_subtitle">与一个人私密聊天</string>
+    <string name="new_chat_chooser_group_subtitle">邀请多人加入同一个对话</string>
+    <string name="note_to_self_title">给自己的笔记</string>
+    <string name="new_chat_chooser_note_subtitle">仅在此设备上保存笔记、链接和文件</string>
+    <string name="new_chat_chooser_whistle_title">新建举报</string>
+    <string name="new_chat_chooser_whistle_subtitle">与组织安全地分享信息</string>
+    <string name="content_desc_new_conversation">开始新的对话</string>
+    <string name="group_members_picker_title">添加成员</string>
+    <string name="group_members_picker_subtitle">只能邀请已经与您聊天的人。</string>
+    <string name="group_members_picker_search_placeholder">搜索您的聊天</string>
+    <string name="group_members_picker_invite">邀请</string>
+    <string name="group_members_picker_skip">跳过</string>
+    <string name="group_members_picker_empty_title">暂时没有可邀请的人</string>
+    <string name="group_members_picker_empty_subtitle">先与某人开始私密聊天，然后即可将其添加到该群组。</string>
+    <string name="group_members_picker_no_matches">没有与“%1$s”匹配的聊天</string>
+    <string name="group_members_picker_select">选择%1$s</string>
+    <string name="group_members_picker_deselect">取消选择%1$s</string>
+    <string name="group_members_picker_partial_failure">无法邀请%1$s。其余邀请已发送。</string>
+    <string name="group_members_picker_all_failed">无法发送邀请。请重试。</string>
+    <string name="content_desc_member_selected">已选择</string>
+    <string name="content_desc_member_not_selected">未选择</string>
+    <string name="group_members_add">添加成员</string>
+    <string name="group_members_sheet_empty">暂无成员</string>
+    <string name="content_desc_group_open_members">显示群组成员</string>
+    <string name="chat_message_sender_you">我</string>
+    <string name="chat_item_group_preview">%1$s：%2$s</string>
+    <string name="chat_preview_reacted">%1$s 回应了 %2$s</string>
+    <string name="chat_preview_you_reacted">你回应了 %1$s</string>
+    <string name="group_invite_member_hint">您加入后，群组中的所有人都会看到您。</string>
+    <string name="group_unnamed">未命名群组</string>
+    <string name="create_group_error_name_required">请输入群组名称。</string>
+    <string name="create_group_error_failed">无法创建群组。请重试。</string>
+    <string name="group_invite_error_invalid">此邀请已不再有效。</string>
+    <string name="group_invite_error_accept_failed">无法加入群组。请重试。</string>
+    <string name="group_members_picker_invite_failed">邀请发送失败</string>
+    <string name="invite_error_contact_name_required">请输入联系人姓名。</string>
+    <string name="invite_error_qr_generation_failed">尝试 %1$d 次后仍无法创建邀请码。请重试。</string>
+    <string name="group_members_picker_already_invited">已邀请</string>
+    <string name="group_members_picker_already_in_group">已在群组中</string>
+    <string name="group_members_picker_removed_by_creator">只有群组创建者可以再次邀请</string>
+    <string name="group_leave_action">退出群组</string>
+    <string name="group_leave_confirm_title">退出这个群组？</string>
+    <string name="group_leave_confirm_body">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。</string>
+    <string name="group_leave_confirm_confirm">退出</string>
+    <string name="group_leave_confirm_cancel">取消</string>
+    <string name="group_left_banner">你已退出这个群组。你仍可以阅读，但无法再发送内容。</string>
+    <string name="group_left_toast">你已退出群组。</string>
+    <string name="group_leave_failed">无法退出群组。请重试。</string>
+    <string name="group_status_left">已退出</string>
+    <string name="group_remove_member_action">将 %1$s 移出群组</string>
+    <string name="group_remove_confirm_title">移除 %1$s？</string>
+    <string name="group_remove_confirm_body">对方将不再收到这个群组的消息，群组中的所有人都会收到通知。只有新的邀请才能让对方回来。</string>
+    <string name="group_remove_confirm_confirm">移除</string>
+    <string name="group_remove_confirm_cancel">取消</string>
+    <string name="group_removed_toast">已移出群组。</string>
+    <string name="group_remove_failed">无法移除该成员。请重试。</string>
+    <string name="group_removed_banner">你已被移出这个群组。你仍可以阅读，但无法再发送内容。</string>
+    <string name="group_status_removed">已被移出</string>
+    <string name="group_member_joined">%1$s加入了群组。</string>
+    <string name="group_member_left">%1$s退出了群组。</string>
+    <string name="group_member_removed_you">你已将%1$s移出群组。</string>
+    <string name="group_member_removed_other">%1$s将%2$s移出了群组。</string>
+    <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
+    <string name="invite_accepted_confirmation">已连接。正在打开聊天。</string>
+    <string name="invite_connection_active">您的邀请已被接受。现在可以聊天了。</string>
+    <string name="contact_exists_title">已在您的联系人中</string>
+    <string name="contact_exists_message">您已与 %1$s 有聊天，因此无需新的邀请。</string>
+    <string name="contact_exists_open_chat">打开聊天</string>
+    <string name="contact_exists_verified_in_person">已当面验证</string>
+
+    <!-- Accessibility: spoken labels, states and actions. Never rendered on screen. -->
+    <string name="content_desc_send_message">发送消息</string>
+    <string name="content_desc_change_language">更改语言</string>
+    <string name="content_desc_pin_progress">PIN，已输入 %2$d 位中的 %1$d 位</string>
+    <string name="content_desc_pin_backspace">删除最后一位数字</string>
+    <string name="content_desc_error">错误</string>
+    <string name="welcome_carousel_description">加密消息到达 Nyx 的示意图</string>
+
+    <!-- Camera permission prompt on the QR scan screen -->
+    <string name="qr_permission_camera_needed">需要相机权限</string>
+    <string name="qr_permission_allow_camera">允许使用相机</string>
+    <!-- The round button that scrolls a chat back to its newest message -->
+    <string name="chat_jump_to_latest">转到最新消息</string>
+    <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
+    <string name="chat_encryption_notice">消息采用端到端加密。此聊天之外的任何人，包括 Nyx，都无法读取这些消息。</string>
+    <string name="chat_needs_subscription">当 %1$s 给你发消息后，你就可以回复</string>
+    <string name="chat_timer_set_you">你设置了消息在 %1$s后消失。</string>
+    <string name="chat_timer_set_other">%1$s设置了消息在 %2$s后消失。</string>
+    <string name="chat_timer_set_unknown">消息现在会在 %1$s后消失。</string>
+    <string name="chat_timer_off_you">你关闭了阅后即焚消息。</string>
+    <string name="chat_timer_off_other">%1$s关闭了阅后即焚消息。</string>
+    <string name="chat_timer_off_unknown">阅后即焚消息已关闭。</string>
+    <!-- The sheet that says the mediator no longer takes this version's messages -->
+    <string name="update_required_title">更新 Nyx 以继续收发消息</string>
+    <!-- The sheet's message: sending is off, reading and receiving carry on -->
+    <string name="update_required_message">此版本的 Nyx 已无法发送或接收消息。你的旧聊天记录和导出功能仍可使用。更新后即可继续使用 Nyx。</string>
+    <!-- The sheet's main button: opens the store listing -->
+    <string name="update_required_action">更新</string>
+    <!-- The sheet's way out: the app stays, read-only -->
+    <string name="update_required_read_only">继续阅读</string>
+    <!-- The line under the disabled composer while the mediator refuses this version -->
+    <string name="update_required_composer_line">更新 Nyx 以收发消息</string>
+    <string name="update_flexible_available">有新版本可用</string>
+    <string name="update_urgent_message">有安全更新可用。请立即更新 Nyx。</string>
+    <string name="update_flexible_downloading">正在下载更新…</string>
+    <string name="update_flexible_ready">更新已准备就绪</string>
+    <string name="update_flexible_restart">重启以更新</string>
+    <string name="update_flexible_dismiss">关闭</string>
+    <!-- The banner shown while frames fail the time check on this phone -->
+    <string name="clock_fault_message">你手机的时间似乎不对，请设为自动</string>
+    <!-- The banner's button: opens the system date and time settings -->
+    <string name="clock_fault_action">设置</string>
+    <string name="chat_menu_action_disappearing">阅后即焚消息</string>
+    <string name="chat_timer_explainer">此聊天中的新消息在被阅读后，经过你选择的时间会从所有手机上删除。</string>
+    <string name="chat_timer_option_off">关闭</string>
+    <string name="chat_message_timed_desc">阅后即焚消息</string>
+    <string name="chat_menu_action_contact_info">联系人信息</string>
+    <string name="chat_menu_block">屏蔽</string>
+    <string name="chat_menu_unblock">取消屏蔽</string>
+    <string name="chat_menu_report">举报</string>
+    <string name="chat_block_title">要屏蔽%1$s吗？</string>
+    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。</string>
+    <string name="chat_blocked_bar">你已屏蔽%1$s。</string>
+    <string name="chat_blocked_subtitle">已屏蔽</string>
+    <string name="chat_report_title">举报%1$s</string>
+    <string name="chat_report_reason_spam">垃圾信息</string>
+    <string name="chat_report_reason_threats">威胁或骚扰</string>
+    <string name="chat_report_reason_illegal">非法内容</string>
+    <string name="chat_report_reason_other">其他</string>
+    <string name="chat_report_hint">发生了什么？</string>
+    <string name="chat_report_also_block">同时屏蔽%1$s</string>
+    <string name="chat_report_note">Nyx 无法读取你的聊天，所以我们只会收到你在这里写的内容。它会以电子邮件的形式，从你自己的邮箱地址发出。</string>
+    <string name="chat_report_send">写邮件</string>
+    <string name="chat_report_no_mail">这里没有邮件应用。请发邮件至 report@nyxchat.co。</string>
+    <string name="chat_report_copy">复制地址</string>
+    <string name="chat_report_copied">地址已复制</string>
+    <string name="chat_report_state_on">开</string>
+    <string name="chat_report_state_off">关</string>
+    <string name="contact_info_verified">已验证</string>
+    <string name="contact_info_advanced">高级</string>
+    <string name="contact_info_security_code">安全码</string>
+    <string name="contact_info_security_code_hint">请当面或通过通话，将这些数字与 %1$s 的数字进行比对。如果两部手机上相同，就没有人插在中间。</string>
+    <string name="contact_info_they_match">一致</string>
+    <string name="contact_info_send_link">发送验证链接</string>
+    <string name="contact_info_send_link_hint">无法当面或通话核对？请在 Nyx 之外发送验证链接。对方在自己的手机上打开后，会核对同一个验证码。</string>
+    <string name="contact_info_clear_verification">清除验证</string>
+    <string name="contact_info_nickname_label">昵称</string>
+    <string name="contact_info_nickname_hint">只有你能看到这个名称</string>
+    <string name="contact_info_nickname_clear">移除昵称</string>
+    <string name="contact_info_their_name">对方的名称：%1$s</string>
+    <string name="contact_info_link_share_text">在 Nyx 中打开此链接，验证我们的聊天：%1$s</string>
+    <string name="verify_link_title">验证 %1$s？</string>
+    <string name="verify_link_body">仅当对方在 Nyx 之外将此链接发给你时才继续。</string>
+    <string name="verify_link_confirm">验证</string>
+    <string name="verify_link_ok">确定</string>
+    <string name="verify_link_own">请将此链接发给你的联系人。</string>
+    <string name="verify_link_no_match">此链接与任何联系人当前的安全码都不匹配。请对方重新发送。</string>
+    <string name="chat_link_verify_outside">请在对方于 Nyx 之外发给你的位置打开它。</string>
+    <string name="chat_item_disappearing_desc">阅后即焚消息:%1$s</string>
+    <string name="format_bold">粗体</string>
+    <string name="format_italic">斜体</string>
+    <string name="format_strikethrough">删除线</string>
+    <string name="format_monospace">等宽</string>
+    <string name="paywall_title">订阅</string>
+    <string name="video_codec_title">视频需要系统编解码器</string>
+    <string name="video_codec_missing">此电脑不支持 H.264 视频，因此 Nyx 无法在这里播放或发送视频。Nyx 不包含也不会下载编解码器。</string>
+    <string name="video_codec_install">要添加它，请在终端中运行以下命令，然后选择“重新检查”：</string>
+    <string name="video_codec_install_generic">要添加它，请用系统的包管理器安装 H.264 视频支持，然后选择“重新检查”。</string>
+    <string name="video_codec_no_encoder">此电脑可以播放视频，但无法将其处理后发送。你添加的视频会作为文件发送，并保留原始元数据。</string>
+    <string name="video_codec_windows">此版本的 Windows 没有媒体编解码器，因此 Nyx 无法在这里播放或发送视频。请在“设置”“系统”“可选功能”中安装 Media Feature Pack，然后选择“重新检查”。</string>
+    <string name="video_codec_copy">复制</string>
+    <string name="video_codec_send_as_file">作为文件发送</string>
+    <string name="video_codec_check_again">重新检查</string>
+    <string name="paywall_reason_arrival">选择套餐，或继续免费使用。</string>
+    <string name="paywall_reason_group">新建群组需要订阅。</string>
+    <string name="paywall_reason_call">通话需要订阅。</string>
+    <string name="paywall_reason_contact">你们两人中有一人需要订阅</string>
+    <string name="paywall_reason_linked">已关联的设备需要账户订阅</string>
+    <string name="paywall_reason_settings">选择套餐。</string>
+    <string name="paywall_reason_arrival_code">在 nyxchat.co 购买激活码，并在此兑换，或继续免费使用。</string>
+    <string name="paywall_reason_settings_code">在 nyxchat.co 购买激活码，并在此兑换。</string>
+    <string name="paywall_reason_arrival_trial">免费试用全部功能 30 天。无需银行卡，无需账号。也可以兑换激活码，或继续免费使用。</string>
+    <string name="paywall_reason_settings_trial">免费试用全部功能 30 天。无需银行卡，无需账号。也可以在 nyxchat.co 购买激活码，并在此兑换。</string>
+    <string name="paywall_code_link">在 nyxchat.co 购买激活码</string>
+    <string name="paywall_already_this_plan">你已经在使用这个套餐。</string>
+    <string name="paywall_reason_change">选择新套餐。确认前，Google Play 会显示你要支付的金额。</string>
+    <string name="paywall_preparing">准备中</string>
+    <string name="paywall_play_unavailable">目前无法连接 Google Play。请稍后再试。</string>
+    <string name="paywall_pending">你的付款待处理。Google 确认后订阅开始。</string>
+    <string name="paywall_plan_family">家庭（5 人）</string>
+    <string name="paywall_price_month">%1$s / 月</string>
+    <string name="paywall_price_year">%1$s / 年</string>
+    <string name="paywall_trial_note">第一个月免费。在结束前取消则不会扣费。</string>
+    <string name="paywall_trial_free_note">免费 30 天。无需银行卡，无需账号。</string>
+    <string name="paywall_trial_starting">你的免费一个月正在开始。这可能需要几分钟。</string>
+    <string name="paywall_start_trial">开始免费一个月</string>
+    <string name="paywall_subscribe">订阅</string>
+    <string name="paywall_renewal_note">订阅会自动续订，直到你在 Google Play 中取消。可随时取消。</string>
+    <string name="paywall_terms_link">Terms of Use</string>
+    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_have_one">已经订阅？</string>
+    <string name="paywall_restore">恢复购买</string>
+    <string name="paywall_continue_free">继续免费使用</string>
+    <string name="paywall_compare_reply">接收和回复</string>
+    <string name="paywall_compare_answer">接听通话</string>
+    <string name="paywall_compare_start">发起聊天</string>
+    <string name="paywall_compare_group">创建群组和通话</string>
+    <string name="paywall_compare_note">免费用户只能回复已订阅的人。</string>
+    <string name="redeem_title">兑换激活码</string>
+    <string name="redeem_field">激活码</string>
+    <string name="redeem_confirm">兑换</string>
+    <string name="redeem_accepted">激活码已接受</string>
+    <string name="redeem_refused">此激活码无效</string>
+    <string name="redeem_unknown">无法连接服务器。激活码已保存，稍后会再次尝试。</string>
+    <string name="redeem_already_issued">此激活码已用于本月。它会保留到下个月。</string>
+    <string name="redeem_not_yet">尚未就绪。Nyx 会自动再次尝试此激活码。</string>
+    <string name="subscription_section">订阅</string>
+    <string name="subscription_failed">购买未完成。请重试。</string>
+    <string name="subscription_nothing_to_restore">您的 %1$s 账户没有有效的 Nyx 订阅。如果您使用其他账户订阅，请登录该账户后重试。</string>
+    <string name="subscription_nothing_to_restore_title">没有有效订阅</string>
+    <string name="subscription_plan">套餐</string>
+    <string name="subscription_plan_free">免费</string>
+    <string name="subscription_plan_solo">个人</string>
+    <string name="subscription_plan_family">家庭</string>
+    <string name="subscription_paid_by_code">激活码</string>
+    <string name="subscription_plan_trial">免费一个月</string>
+    <string name="subscription_see_plans">查看套餐</string>
+    <string name="subscription_renew">续订</string>
+    <string name="subscription_renews">自动续订</string>
+    <string name="subscription_tokens_left">本月剩余可发起聊天次数</string>
+    <string name="subscription_manage">在 Google Play 中管理</string>
+    <string name="subscription_change_plan">更改套餐</string>
+    <string name="subscription_ended_banner">订阅已结束。你仍可接收消息，并回复已订阅的人。</string>
+    <string name="subscription_trial_ended_banner">你的免费一个月已结束。你仍可接收消息，并回复已订阅的人。</string>
+    <string name="family_title">家庭代码</string>
+    <string name="family_intro">给每个人一个激活码。对方在 Nyx 的设置、订阅中输入。除你之外最多 %1$d 人。</string>
+    <string name="family_codes_section">代码</string>
+    <string name="family_add">添加代码</string>
+    <string name="family_copy">复制代码</string>
+    <string name="family_remove">移除</string>
+    <string name="family_remove_title">移除此代码？</string>
+    <string name="family_remove_body">持有该代码的人将失去访问权限。</string>
+    <string name="family_cancel">取消</string>
+    <string name="family_full">所有代码已生成。</string>
+    <string name="family_no_purchase">需要家庭订阅。</string>
+    <string name="family_failed">无法更新代码。请重试。</string>
+    <string name="family_reset">移除所有代码</string>
+    <string name="family_reset_confirm">这将移除所有代码，使用这些代码的人将失去访问权限。要继续吗？</string>
+    <string name="family_rejected">这些代码属于之前的购买。请移除它们以重新开始。</string>
+
+    <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
+    <string name="attachment_share_name_photo">Nyx 照片</string>
+    <string name="attachment_share_name_video">Nyx 视频</string>
+    <string name="attachment_share_name_voice">Nyx 语音消息</string>
+    <string name="attachment_share_name_file">Nyx 文件</string>
+</resources>

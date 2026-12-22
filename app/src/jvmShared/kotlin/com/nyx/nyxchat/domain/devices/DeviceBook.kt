@@ -1,0 +1,101 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.domain.model.PeerBundle
+import com.nyx.nyxchat.domain.sync.SyncItem
+
+/**
+ * One other device of this account and the link pair that reaches it. [main] says this other device is the main one;
+ * a single-device account has none.
+ */
+data class OwnDevice(
+    val id: String,
+    val name: String,
+    val platform: String,
+    val main: Boolean,
+    val linkOurDid: String,
+    val linkPeerDid: String,
+) {
+    override fun toString(): String = "OwnDevice(main=$main)"
+}
+
+/** What the linking of devices keeps about the account's devices, its link pairs and the lists this device holds for its own roots. */
+interface DeviceBook {
+
+    suspend fun ownDevices(): List<OwnDevice>
+
+    suspend fun ownDeviceById(id: String): OwnDevice?
+
+    suspend fun ownDeviceByPeerLink(linkPeerDid: String): OwnDevice?
+
+    /** The device that showed a link code of ours and has not been answered by the main device yet. */
+    suspend fun pendingJoinOn(linkOurDid: String): OwnDevice?
+
+    suspend fun putOwnDevice(device: OwnDevice)
+
+    suspend fun deleteOwnDevice(id: String)
+
+    /** Names the pending device [id], which the new device answered; false when it is gone or already named, so a link that was undone meanwhile is not brought back. */
+    suspend fun nameOwnDevice(id: String, name: String, platform: String): Boolean
+
+    /** Removed devices whose `unlink` the mediator has not yet taken, each with the pair it is owed over. */
+    suspend fun owedUnlinks(): List<OwnDevice>
+
+    /** Keeps [device] and its pair until its `unlink` is taken. */
+    suspend fun oweUnlink(device: OwnDevice)
+
+    /** The `unlink` of the device [id] was taken: the debt is paid. */
+    suspend fun settleUnlink(id: String)
+
+    /** Whether this device is the account's main device: no other device of the account holds that role. */
+    suspend fun isMain(): Boolean
+
+    /** The roots this device has a DID of its own under. */
+    suspend fun thisDeviceRoots(): Set<String>
+
+    /** The DID this device speaks as under [root], or null when it has none. */
+    suspend fun thisDeviceDid(root: String): String?
+
+    /** Records the DID [did] this device made under [root], with its identity key. */
+    suspend fun putThisDevice(did: String, root: String, ik: ByteArray?)
+
+    /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
+    suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
+}
+
+/** The items of linking, owed to the other devices of the account and sent over the link pairs. */
+interface SyncQueue {
+
+    /** [item], owed to every device that may take it. */
+    suspend fun queue(item: SyncItem)
+
+    /** [items], in order, owed to the one device [ownDeviceId] only. */
+    suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>)
+
+    /** Whether every item owed to [ownDeviceId] has been taken by the mediator. */
+    suspend fun nothingOwedTo(ownDeviceId: String): Boolean
+
+    /** How many items are still owed to [ownDeviceId]. */
+    suspend fun owedTo(ownDeviceId: String): Int
+}
+
+/** One of our roots: our DID in a direct chat or a group, the chat it belongs to and the peer roots there. */
+class RootChat(val root: String, val conversationId: String, val peers: List<String>) {
+    override fun toString() = "RootChat(peers=${peers.size})"
+}
+
+/** Our roots, as the chats name them, the most recently active first. */
+fun interface RootChats {
+    suspend fun all(): List<RootChat>
+}
+
+/** Takes a removed device out of the lists we sign. */
+fun interface DeviceWithdrawal {
+
+    /** Signs the next version of the lists without the devices of [ownDeviceId]; the roots that changed. */
+    suspend fun withdraw(ownDeviceId: String): List<String>
+}
+
+/** Starts the outbound session of a spare bundle a peer parked for one of our DIDs. */
+fun interface SpareSessions {
+    suspend fun start(ourDid: String, peerDid: String, bundle: PeerBundle)
+}

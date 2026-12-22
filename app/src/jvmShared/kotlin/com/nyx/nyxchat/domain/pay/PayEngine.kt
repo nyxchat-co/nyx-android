@@ -1,0 +1,502 @@
+package com.nyx.nyxchat.domain.pay
+
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.random.Random
+
+/** Starts the engine's work for one authenticated connection; the socket's initializer runs it beside the outbox sweep. */
+fun interface PaySession {
+    suspend fun run()
+}
+
+/**
+ * The client side of the subscription tokens (`docs/protocols/pay.md`): it asks the issuer for the
+ * month's batch when the wallet lacks it, and spends tokens on `fund` frames when the mediator
+ * refuses a forward for want of a mark. Who funds whom is decided by the send paths; this class
+ * only keeps the wallet and the two conversations.
+ *
+ * The blinding state is stored before the request goes out, together with the exact request, so a
+ * crash or a lost answer repeats the same bytes, which the issuer signs again. An issuer that has
+ * signed other bytes for the credential (`already_issued`) cannot be helped: the epoch is left alone
+ * until the process restarts. `not_entitled` from every credential sets [PayStateStore.lapsed] and
+ * stops issuing until [resume]; nothing in the wallet is deleted.
+ */
+@Singleton
+class PayEngine internal constructor(
+    private val wallet: PayWallet,
+    private val keys: PayKeys,
+    private val crypto: PayCrypto,
+    private val issuer: IssueTransport,
+    private val funds: FundTransport,
+    private val entitlements: Set<EntitlementSource>,
+    private val state: PayStateStore,
+    private val parking: PayParking,
+    private val clock: () -> Long,
+    private val pause: suspend (Long) -> Unit,
+    private val random: Random,
+    private val devices: PayDevices = PayDevices.Alone,
+    private val tokensChanged: () -> Unit = {},
+) : PayFunding,
+    PaySession {
+
+    @Inject
+    constructor(
+        wallet: PayWallet,
+        keys: PayKeys,
+        crypto: PayCrypto,
+        issuer: IssueTransport,
+        funds: FundTransport,
+        entitlements: @JvmSuppressWildcards Set<EntitlementSource>,
+        state: PayStateStore,
+        parking: PayParking,
+        devices: PayDevices,
+        status: dagger.Lazy<ObserveSubscriptionUseCase>,
+    ) : this(wallet, keys, crypto, issuer, funds, entitlements, state, parking, System::currentTimeMillis, { delay(it) }, Random.Default, devices, { status.get().refresh() })
+
+    private val issueLock = Mutex()
+    private val fundLock = Mutex()
+    private val giveLock = Mutex()
+    private val abandoned = HashSet<String>()
+    private val acknowledged = HashSet<String>()
+
+    /** Whether the issuer said no credential of this person is entitled. A banner of the paywall lane reads it. */
+    val lapsed: Boolean get() = state.lapsed
+
+    override suspend fun run() {
+        parking.restore()
+        var hold = issueAll(immediate = false, sleepHolds = false)
+        renewFunding()
+        giveToDevices()
+        while (hold != null) {
+            pause(hold)
+            hold = issueAll(immediate = false, sleepHolds = false)
+            renewFunding()
+            giveToDevices()
+        }
+    }
+
+    /** Lifts a lapse after a new purchase or a redeemed code, and issues at once: the renewal wait is for a month's turn, not for a new purchase. */
+    suspend fun resume() {
+        state.lapsed = false
+        PayEpoch.wanted(clock()).forEach { state.setNotBefore("$WAIT$it", 0) }
+        ensureIssued(immediate = true)
+    }
+
+    /**
+     * Issues the batch of this month, and of next month from a week before it starts, for each epoch
+     * the wallet has none of. A renewal of a month that has not started waits a random time of up to
+     * [RENEWAL_SPREAD_MS] first, so renewals do not bunch at the month's turn; a month that has started
+     * is asked for at once, and so is a first activation. The time is drawn once for an epoch and stored as "not before", so a reconnect neither
+     * draws again nor starts the wait over. No wait, of the renewal or of a rate limit, is spent
+     * while holding [issueLock], so [resume] is never held back by one.
+     */
+    suspend fun ensureIssued(immediate: Boolean = false) {
+        issueAll(immediate, sleepHolds = true)
+    }
+
+    /** Issues like [ensureIssued]; with [sleepHolds] false, a wait that is only the issuer's `too_early` hold is returned and not slept. */
+    private suspend fun issueAll(immediate: Boolean, sleepHolds: Boolean): Long? {
+        // A linked device holds no credential: the main device's batch is given to it
+        if (!devices.isMain()) return null
+        var waited = immediate
+        var rateLimited = 0
+        while (true) {
+            val wait = issueLock.withLock { issueOnce(waited) } ?: return null
+            if (wait.rateLimited) {
+                if (rateLimited++ >= RATE_LIMIT_RETRIES) return null
+            } else if (immediate) {
+                return null
+            } else if (wait.held && !sleepHolds) {
+                return wait.millis
+            }
+            pause(wait.millis)
+            // The renewal's time has come; a rate limit leaves the renewal as it was
+            waited = waited || !wait.rateLimited
+        }
+    }
+
+    /**
+     * Shows [credential] alone to the issuer, for the epoch still missing or else the current one, and says what the issuer
+     * said of it: a code typed by the person must not be told "accepted" because another credential covers the month. A
+     * refusal does not lapse the person, and a credential the issuer signed before for other bytes is neither accepted nor refused.
+     * A lapse is lifted until the answer is in: it spoke of the credentials before this one, and it would stop the retry of an
+     * answer the network or the lock lost.
+     */
+    suspend fun issueWith(credential: Credential): IssueResult = issueLock.withLock {
+        if (!devices.isMain()) return@withLock IssueResult.UNKNOWN
+        val wasLapsed = state.lapsed
+        state.lapsed = false
+        val now = clock()
+        val epoch = PayEpoch.wanted(now).firstOrNull { wallet.tokenCount(it) == 0 } ?: PayEpoch.of(now)
+        val pending = pendingFor(epoch, credential) ?: return@withLock IssueResult.UNKNOWN
+        when (val reply = issuer.post(credential, epoch, pending.request)) {
+            is IssueReply.Signed -> if (settle(epoch, pending, reply, credential.kind)) IssueResult.ISSUED else IssueResult.UNKNOWN
+            is IssueReply.Unreachable -> IssueResult.UNKNOWN
+            is IssueReply.Refused -> when (reply.code) {
+                NOT_ENTITLED -> {
+                    state.lapsed = wasLapsed
+                    IssueResult.REFUSED
+                }
+                ALREADY_ISSUED -> {
+                    state.lapsed = wasLapsed
+                    IssueResult.ALREADY_ISSUED
+                }
+                TOO_EARLY -> IssueResult.NOT_YET
+                else -> IssueResult.UNKNOWN
+            }
+        }
+    }
+
+    private class Wait(val millis: Long, val rateLimited: Boolean, val held: Boolean = false)
+
+    private sealed interface Step {
+        data object Next : Step
+
+        data object Halt : Step
+
+        class Retry(val millis: Long) : Step
+
+        class Later(val millis: Long) : Step
+    }
+
+    /** One pass over the missing epochs; the wait to make before the next pass, or null when nothing is left to do. */
+    private suspend fun issueOnce(renewalDue: Boolean): Wait? {
+        val now = clock()
+        val credentials = entitlements.flatMap { it.credentials() }.sortedBy { it.kind == CODE }
+        presentUnacknowledged(credentials, now)?.let { return it }
+        if (state.lapsed) return null
+        val missing = PayEpoch.wanted(now).filter { it !in abandoned && wallet.tokenCount(it) == 0 }
+        if (missing.isEmpty()) return null
+        if (credentials.isEmpty()) return null
+        val renewing = !renewalDue && wallet.hasAnyTokens()
+        var renewalWait: Long? = null
+        var holdWait: Long? = null
+        for (epoch in missing) {
+            val held = (state.notBefore("$WAIT$epoch") ?: 0L) - now
+            if (held > 0) {
+                holdWait = minOf(holdWait ?: held, held)
+                continue
+            }
+            // The spread is for the early batch of the next month; a month that has started is asked for at once
+            if (renewing && epoch != PayEpoch.of(now) && wallet.pending(epoch) == null) {
+                val wait = notBeforeOf("issue-$epoch", now) - now
+                if (wait > 0) {
+                    renewalWait = minOf(renewalWait ?: wait, wait)
+                    continue
+                }
+            }
+            when (val step = issue(epoch, credentials)) {
+                Step.Next -> Unit
+                Step.Halt -> break
+                is Step.Retry -> return Wait(step.millis, rateLimited = true)
+                is Step.Later -> {
+                    holdWait = minOf(holdWait ?: step.millis, step.millis)
+                    break
+                }
+            }
+        }
+        wallet.dropBefore(PayEpoch.of(now))
+        val next = listOfNotNull(renewalWait, holdWait).minOrNull() ?: return null
+        return Wait(next, rateLimited = false, held = renewalWait == null)
+    }
+
+    /**
+     * A store purchase the store has not seen acknowledged is shown to the issuer at once, which acknowledges
+     * it while it checks it, whether or not another credential already covers the month: Play refunds it
+     * after three days. It is a batch like any other, for the epoch still missing or else the current one,
+     * and no renewal wait comes before it. A refusal does not lapse the person, as the other credentials may
+     * be entitled. Once per process for each purchase, unless the issuer could not be reached.
+     */
+    private suspend fun presentUnacknowledged(credentials: List<Credential>, now: Long): Wait? {
+        val fresh = credentials.filter { it.unacknowledged && sha256(it.value.toByteArray()).toHex() !in acknowledged }
+        if (fresh.isEmpty()) return null
+        val epoch = PayEpoch.wanted(now).firstOrNull { wallet.tokenCount(it) == 0 } ?: PayEpoch.of(now)
+        when (val step = issue(epoch, fresh, lapseOnRefusal = false)) {
+            Step.Next -> fresh.forEach { acknowledged += sha256(it.value.toByteArray()).toHex() }
+            Step.Halt -> Unit
+            is Step.Retry -> return Wait(step.millis, rateLimited = true)
+            is Step.Later -> return Wait(step.millis, rateLimited = false, held = true)
+        }
+        return null
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+    /** The time a renewal under [key] may start, drawn the first time it is asked and kept after. */
+    private fun notBeforeOf(key: String, now: Long): Long = state.notBefore(key) ?: (now + random.nextLong(RENEWAL_SPREAD_MS)).also { state.setNotBefore(key, it) }
+
+    private suspend fun issue(epoch: String, credentials: List<Credential>, lapseOnRefusal: Boolean = true): Step {
+        var alreadyIssued = false
+        var notYet = false
+        for (credential in inTurn(epoch, credentials)) {
+            val pending = pendingFor(epoch, credential) ?: return Step.Halt
+            when (val reply = issuer.post(credential, epoch, pending.request)) {
+                is IssueReply.Signed -> return if (settle(epoch, pending, reply, credential.kind)) Step.Next else Step.Halt
+                is IssueReply.Unreachable -> return Step.Halt
+                is IssueReply.Refused -> when (reply.code) {
+                    NOT_ENTITLED -> Unit
+                    RATE_LIMITED -> return Step.Retry(RATE_LIMIT_WAIT_MS)
+                    TOO_EARLY -> notYet = true
+                    // The issuer signed other bytes for this credential: another credential may still be signed for these
+                    ALREADY_ISSUED -> alreadyIssued = true
+                    else -> {
+                        Logger.w(TAG, "The issuer refused a batch: ${reply.code}")
+                        return Step.Halt
+                    }
+                }
+            }
+        }
+        if (notYet) {
+            val wait = RENEWAL_SPREAD_MS + random.nextLong(RENEWAL_SPREAD_MS)
+            state.setNotBefore("$WAIT$epoch", clock() + wait)
+            return Step.Later(wait)
+        }
+        if (alreadyIssued) {
+            dropPending(epoch)
+            abandoned += epoch
+            return Step.Next
+        }
+        if (!lapseOnRefusal) return Step.Next
+        state.lapsed = true
+        return Step.Halt
+    }
+
+    /**
+     * The batch of [epoch] blinded for [credential]. A request belongs to the one credential it was first sent
+     * under: any other credential is shown fresh bytes, so no two credentials ever see the same request. The owner
+     * is written after the batch is saved and before anything is sent; a batch without a matching owner is foreign.
+     */
+    private suspend fun pendingFor(epoch: String, credential: Credential): PendingBatch? {
+        val kept = wallet.pending(epoch)
+        if (kept != null && state.pendingOwner(epoch) == tagOf(kept.request, credential)) return kept
+        if (kept != null) dropPending(epoch)
+        val blinded = keys.blind(epoch) ?: return null
+        val batch = PendingBatch(blinded.state, blinded.request)
+        wallet.savePending(epoch, batch, sha256(blinded.request))
+        state.setPendingOwner(epoch, tagOf(blinded.request, credential))
+        return batch
+    }
+
+    /** The owner tag: the request as sent, bound to the one credential it was blinded for. */
+    private fun tagOf(request: ByteArray, credential: Credential): String = sha256(request + credential.kind.toByteArray() + 0 + credential.value.toByteArray()).toHex()
+
+    private suspend fun dropPending(epoch: String) {
+        wallet.dropPending(epoch)
+        state.clearPendingOwner(epoch)
+    }
+
+    /** The credential the held request belongs to goes first, so its signed-but-unanswered request is repeated before any other is asked; then store purchases, then codes. */
+    private suspend fun inTurn(epoch: String, credentials: List<Credential>): List<Credential> {
+        val kept = wallet.pending(epoch)
+        val tag = state.pendingOwner(epoch)
+        return credentials.sortedBy { c ->
+            when {
+                kept != null && tag == tagOf(kept.request, c) -> 0
+                c.kind != CODE -> 1
+                else -> 2
+            }
+        }
+    }
+
+    private suspend fun settle(epoch: String, pending: PendingBatch, reply: IssueReply.Signed, kind: String): Boolean {
+        val tokens = try {
+            crypto.finalize(pending.state, reply.response)
+        } catch (e: PayCryptoException) {
+            Logger.w(TAG, "A batch was not finalized: ${e.code}")
+            if (e.code == PayCryptoException.BAD_STATE) dropPending(epoch)
+            return false
+        }
+        wallet.settleIssue(epoch, tokens)
+        state.clearPendingOwner(epoch)
+        keepPaidThrough(kind, reply.paidThrough)
+        state.lapsed = false
+        tokensChanged()
+        return true
+    }
+
+    /** A code keeps the later date it was told. A store purchase keeps the latest, unless its last paid day is already past: that is a grace period, not the end of what was paid. */
+    private fun keepPaidThrough(kind: String, date: LocalDate?) {
+        date ?: return
+        val held = state.paidThrough(kind)
+        val today = Instant.ofEpochMilli(clock()).atZone(ZoneOffset.UTC).toLocalDate()
+        val keep = if (kind == CODE) held == null || date > held else date.minusDays(1) > today
+        if (keep) state.setPaidThrough(kind, date)
+    }
+
+    /**
+     * In the week before an epoch ends, marks again for the next epoch every DID this device marked in
+     * this one, so a chat does not stop at the turn of the month. It waits a random time of up to
+     * [RENEWAL_SPREAD_MS] first, drawn once and stored like the renewal of the batch, and does nothing
+     * until the next epoch's tokens are in the wallet.
+     */
+    private suspend fun renewFunding() {
+        val now = clock()
+        val current = PayEpoch.of(now)
+        val next = PayEpoch.next(current)
+        if (next !in PayEpoch.wanted(now) || wallet.tokenCount(next) == 0) return
+        val due = wallet.funded(current).filter { it.via == null }.filterNot { wallet.isFunded(it.did, it.kind, next) }
+        if (due.isEmpty()) return
+        val wait = notBeforeOf("fund-$next", now) - now
+        if (wait > 0) pause(wait)
+        fundLock.withLock {
+            due.groupBy({ it.kind }, { it.did }).forEach { (kind, dids) -> fundIn(next, dids, kind, ownDid = null, group = null) }
+        }
+    }
+
+    /**
+     * The renewal of the marks that went out on the link of [mailbox], called when that link has just
+     * authenticated: they are marked again for the next epoch, on that link and no other, once a due time has
+     * passed that was drawn at random in the week before the epoch starts and kept for this mailbox. A link
+     * that connects before it waits for its next connect.
+     */
+    override suspend fun moveMarks(peer: String, oldOwn: String, via: String?) = fundLock.withLock { wallet.moveMarks(peer, oldOwn, via) }
+
+    // Not under [fundLock]: a delete does not wait for a fund that is on the wire
+    override suspend fun forget(dids: Collection<String>) = wallet.forgetMarks(dids)
+
+    override suspend fun forgetMailbox(mailbox: String) = wallet.forgetMarksVia(mailbox)
+
+    override suspend fun renewVia(mailbox: String) {
+        val now = clock()
+        val current = PayEpoch.of(now)
+        val next = PayEpoch.next(current)
+        if (next !in PayEpoch.wanted(now) || wallet.tokenCount(next) == 0) return
+        val due = wallet.funded(current).filter { it.via == mailbox }.filterNot { wallet.isFunded(it.did, it.kind, next) }
+        if (due.isEmpty()) return
+        val notBefore = state.mailboxNotBefore(mailbox, next)
+            ?: (PayEpoch.startMillis(next) - PayEpoch.EARLY_MS + random.nextLong(PayEpoch.EARLY_MS)).also { state.setMailboxNotBefore(mailbox, next, it) }
+        if (now < notBefore) return
+        fundLock.withLock {
+            due.groupBy({ it.kind }, { it.did }).forEach { (kind, dids) -> fundIn(next, dids, kind, ownDid = mailbox, group = null) }
+        }
+    }
+
+    override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult = fundLock.withLock {
+        fundIn(funds.sessionEpoch() ?: PayEpoch.of(clock()), dids, kind, ownDid, group)
+    }
+
+    /**
+     * Marks [dids] for [kind], each with a token reserved for it first ([PayWallet.reserve]), so a
+     * token is only ever sent for one DID. What the mediator says of an item:
+     *  - `ok`: the token is spent and the DID marked, in one step;
+     *  - `already`: the DID was marked before; the token is not taken and goes back to the free ones;
+     *  - `spent`: the DID counts as marked only when the token had been sent for it before (a lost
+     *    answer); a token that is spent on its first send went to someone else, and the DID is asked
+     *    for again with a fresh one, once;
+     *  - `invalid`: the token is dead;
+     *  - anything else (`gone`): the token goes back, the DID is not marked.
+     * [group] says how a DID left without a token is parked, or null to leave it alone.
+     */
+    private suspend fun fundIn(epoch: String, dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean?): FundResult {
+        val wanted = dids.distinct()
+        // The own DID rides on a token left over: it is asked for last, so no peer goes without for it
+        val mailbox = ownDid?.takeIf { funds.isMailbox(it) }
+        var pending = wanted + listOfNotNull(ownDid?.takeIf { it !in wanted && !wallet.isFunded(it, kind, epoch) })
+        val funded = HashSet<String>()
+        val noToken = HashSet<String>()
+        for (round in 0 until FUND_ROUNDS) {
+            val reserved = wallet.reserve(epoch, kind, pending)
+            noToken += pending.filter { did -> reserved.none { it.did == did } }
+            val again = ArrayList<String>()
+            for (chunk in reserved.chunked(MAX_ITEMS)) {
+                val reply = funds.fund(chunk.map { FundItem(it.did, kind, it.bytes) }, ownDid)
+                if (reply !is FundReply.Results || reply.words.size != chunk.size) continue
+                chunk.zip(reply.words).forEach { (token, word) ->
+                    withContext(NonCancellable) {
+                        when {
+                            word == "ok" || (word == "spent" && token.retried) -> {
+                                wallet.settleFund(token.id, token.did, kind, epoch, spent = true, via = mailbox)
+                                funded += token.did
+                            }
+                            word == "already" -> {
+                                wallet.settleFund(token.id, token.did, kind, epoch, spent = false, via = mailbox)
+                                funded += token.did
+                            }
+                            word == "spent" -> {
+                                wallet.spend(token.id)
+                                again += token.did
+                            }
+                            word == "invalid" -> wallet.spend(token.id)
+                            else -> wallet.release(token.id)
+                        }
+                    }
+                }
+            }
+            pending = again
+            if (pending.isEmpty()) break
+        }
+        val unpaid = noToken.filter { it in wanted }.toSet()
+        if (group != null) unpaid.forEach { parking.park(it, group) }
+        parking.funded(funded)
+        val inWanted = funded.filter { it in wanted }.toSet()
+        val ownStands = ownDid == null || ownDid in funded || wallet.isFunded(ownDid, kind, epoch)
+        return FundResult(inWanted, unpaid, wanted.filter { it !in inWanted && it !in unpaid }.toSet(), ownStands, ownNoToken = !ownStands && ownDid in noToken)
+    }
+
+    /**
+     * Gives each linked device the tokens it needs of the months in [PayEpoch.wanted], out of the batch this main device
+     * holds (protocol 7.7, `tokens`). What a device needs is read from the marks this device has set, as a linked device marks
+     * the same chats with DIDs of its own, and never less than [TokenShares.MIN_NEED]; the main device keeps the part its own need
+     * asks for. It tops up on every call, by what the device is still owed. A lapsed subscription gives nothing more, so the linked
+     * devices run out with the month. The tokens leave the wallet before the item is queued: the queue is durable, and a token
+     * given twice would only be refused as spent.
+     */
+    suspend fun giveToDevices() = giveLock.withLock {
+        if (!devices.isMain() || state.lapsed) return@withLock
+        val linked = devices.linked()
+        if (linked.isEmpty()) return@withLock
+        val now = clock()
+        for (epoch in PayEpoch.wanted(now)) {
+            val need = TokenShares.need(wallet.funded(epoch).map { it.did }.distinct().size)
+            val pool = wallet.freeCount(epoch) + linked.sumOf { state.given(it, epoch) }
+            val targets = TokenShares.targets(pool, need, linked.associateWith { need })
+            for (device in linked) {
+                val count = TokenShares.delta(targets.getValue(device), state.given(device, epoch), wallet.freeCount(epoch))
+                if (count == 0) continue
+                val tokens = wallet.takeFree(epoch, count)
+                if (tokens.isEmpty()) continue
+                state.setGiven(device, epoch, state.given(device, epoch) + tokens.size)
+                devices.send(device, TokenItems.items(epoch, tokens))
+            }
+        }
+    }
+
+    /**
+     * The tokens the main device gave this linked device (`tokens`). Only a linked device takes them, and only for a month
+     * it may spend in; they go into the wallet as if issued here, and the chats that waited for a token try again.
+     */
+    suspend fun take(given: GivenTokens) {
+        if (devices.isMain() || given.epoch !in PayEpoch.wanted(clock())) return
+        wallet.addTokens(given.epoch, given.tokens)
+        // The status reads the wallet, so a notice that said the tokens ran out is taken back
+        tokensChanged()
+        parking.tokensArrived()
+    }
+
+    private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+    companion object {
+        const val RENEWAL_SPREAD_MS = 6L * 60 * 60 * 1000
+        const val RATE_LIMIT_WAIT_MS = 60_000L
+        const val RATE_LIMIT_RETRIES = 3
+        const val MAX_ITEMS = 64
+        private const val FUND_ROUNDS = 2
+        private const val TAG = "PayEngine"
+        private const val NOT_ENTITLED = "not_entitled"
+        private const val ALREADY_ISSUED = "already_issued"
+        private const val RATE_LIMITED = "rate_limited"
+        private const val TOO_EARLY = "too_early"
+        private const val CODE = "code"
+        private const val WAIT = "wait-"
+    }
+}

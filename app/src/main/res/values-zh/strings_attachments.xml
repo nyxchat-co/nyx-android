@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">照片可能暴露你的手机和拍摄地点；截图会显示你的屏幕尺寸。</string>
+    <string name="attachment_whistle_warning_document">文件中会保留的内容：作者姓名、编辑历史和批注、带 EXIF 的嵌入图片、打印机追踪点，以及内容本身。</string>
+    <string name="attachment_whistle_warning_voice">你的声音可能暴露你的身份</string>
+    <string name="attachment_whistle_warning_cancel">取消</string>
+    <string name="attachment_whistle_warning_continue">继续</string>
+    <string name="attachment_whistle_warning_send">发送</string>
+    <string name="attachment_whistle_keep_name">保留原始名称</string>
+    <string name="attachment_whistle_keep_name_supporting">关闭时，文件将以“document”加上其类型的扩展名发送。</string>
+    <string name="attachment_whistle_keep_name_state_on">开</string>
+    <string name="attachment_whistle_keep_name_state_off">关</string>
+    <string name="attachment_error_not_accepted">该组织不接受此文件</string>
+    <string name="attachment_state_unopenable_by_organisation">组织无法打开</string>
+
+    <string name="attachment_fallback_photo">发送了一张无法送达此设备的照片。更新 Nyx 可能会有帮助。</string>
+    <string name="attachment_fallback_video">发送了一段无法送达此设备的视频。更新 Nyx 可能会有帮助。</string>
+    <string name="attachment_fallback_voice">发送了一条无法送达此设备的语音消息。更新 Nyx 可能会有帮助。</string>
+    <string name="attachment_fallback_file">发送了一个无法送达此设备的文件。更新 Nyx 可能会有帮助。</string>
+
+    <string name="content_desc_attach">附加照片或文件</string>
+    <string name="attachment_sheet_title">附加</string>
+    <string name="attachment_sheet_camera">相机</string>
+    <string name="attachment_sheet_photos">照片</string>
+    <string name="attachment_sheet_files">文件</string>
+
+    <string name="attachment_strip_photo">照片</string>
+    <string name="attachment_strip_camera_photo">相机照片</string>
+    <string name="attachment_strip_file">文件</string>
+    <string name="content_desc_attachment_remove">移除%1$s</string>
+    <string name="attachment_caption_placeholder">添加说明</string>
+
+    <string name="attachment_send_as_file">以文件形式发送</string>
+    <string name="attachment_send_as_file_item">以文件形式发送%1$s</string>
+    <string name="attachment_send_as_file_supporting">发送原件，不缩小。其中保存的所有信息（如位置）都会保留。</string>
+    <string name="attachment_send_as_file_state_on">开</string>
+    <string name="attachment_send_as_file_state_off">关</string>
+
+    <string name="attachment_error_too_many_items">一次最多可附加 10 项</string>
+    <string name="attachment_error_too_large">此文件过大（最大 100 MB）</string>
+    <string name="attachment_error_not_available">此对话中无法发送附件</string>
+    <string name="attachment_error_not_sent">无法发送附件</string>
+    <string name="attachment_error_capture_failed">无法拍照</string>
+
+    <string name="content_desc_camera_shutter">拍照</string>
+    <string name="content_desc_camera_flip">切换相机</string>
+    <string name="content_desc_camera_close">关闭相机</string>
+    <string name="camera_permission_message">请允许使用相机以拍照。照片保留在 Nyx 中，发送时不含位置和相机信息。</string>
+
+    <string name="camera_mode_photo">照片</string>
+    <string name="camera_mode_video">视频</string>
+    <string name="content_desc_camera_record">开始录制</string>
+    <string name="content_desc_camera_stop">停止录制</string>
+    <string name="content_desc_camera_recording_time">正在录制，%1$s</string>
+    <string name="camera_video_without_sound">正在无声录制</string>
+    <string name="camera_allow_microphone">允许使用麦克风</string>
+    <string name="attachment_error_record_failed">无法录制视频</string>
+    <string name="attachment_strip_video">视频</string>
+    <string name="attachment_strip_camera_video">相机视频</string>
+    <string name="attachment_error_too_long">此视频过长（最长 15 分钟）</string>
+
+    <string name="attachment_export_warning_other_app">另一个应用可能会连接互联网，从而暴露你的 IP 地址以及你打开此文件的时间。</string>
+    <string name="attachment_export_warning_office">Office 文档在打开时经常会从互联网加载内容。</string>
+
+    <string name="attachment_export_open_with">打开方式…</string>
+    <string name="attachment_export_share">分享…</string>
+    <string name="attachment_export_save">保存到设备</string>
+    <string name="attachment_export_confirm_open_title">在其他应用中打开？</string>
+    <string name="attachment_export_confirm_share_title">与其他应用分享？</string>
+    <string name="attachment_export_cancel">取消</string>
+    <string name="attachment_export_continue">继续</string>
+    <string name="attachment_export_saved">已保存</string>
+    <string name="attachment_export_save_failed">无法保存</string>
+    <string name="attachment_export_open_failed">无法在其他应用中打开</string>
+    <string name="attachment_export_share_failed">无法分享</string>
+    <string name="attachment_export_no_app">没有应用可以打开此文件</string>
+    <string name="attachment_export_preparing">正在准备…</string>
+
+    <string name="attachment_preview_photo">照片</string>
+    <string name="attachment_preview_video">视频</string>
+    <string name="attachment_preview_voice">语音消息</string>
+    <string name="attachment_preview_file">文件</string>
+
+    <string name="attachment_state_preparing_photo">正在准备照片…</string>
+    <string name="attachment_state_preparing_video">正在准备视频…</string>
+    <string name="attachment_state_preparing_voice">正在准备语音消息…</string>
+    <string name="attachment_state_preparing_file">正在准备文件…</string>
+    <string name="attachment_state_waiting_to_send">等待发送</string>
+    <string name="attachment_state_sending">发送中…</string>
+    <string name="attachment_state_downloading">下载中…</string>
+    <string name="attachment_state_expired">已过期</string>
+    <string name="attachment_state_unavailable">已不可用</string>
+    <string name="attachment_state_expired_before_sending">发送前已过期</string>
+    <string name="attachment_state_corrupt">无法打开（已损坏）</string>
+    <string name="attachment_state_unopenable">无法打开</string>
+    <string name="attachment_state_type_mismatch">内容与其类型不符</string>
+
+    <string name="attachment_error_source_gone">来源已不可用</string>
+    <string name="attachment_error_server_unavailable">此服务器尚不支持附件。</string>
+    <string name="attachment_error_daily_limit">已达到每日附件上限</string>
+    <string name="attachment_error_prepare">无法准备此项目</string>
+
+    <string name="attachment_action_download">下载</string>
+    <string name="attachment_action_cancel">取消</string>
+    <string name="attachment_action_cancel_description">取消发送此消息</string>
+    <string name="attachment_action_cancel_download">取消下载</string>
+    <string name="attachment_action_open_photo">打开照片</string>
+    <string name="attachment_action_play_animation">播放动画</string>
+    <string name="attachment_action_open_video">播放视频</string>
+    <string name="attachment_action_play">播放</string>
+    <string name="attachment_action_pause">暂停</string>
+
+    <string name="attachment_content_desc_photo">照片附件</string>
+    <string name="attachment_content_desc_video">视频附件</string>
+    <string name="attachment_content_desc_voice">语音消息</string>
+    <string name="attachment_content_desc_file">文件附件</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">播放速度 %1$sx</string>
+    <string name="attachment_content_desc_voice_position">语音消息进度</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">录制语音消息</string>
+    <string name="attachment_voice_record_stop">停止录制</string>
+    <string name="attachment_voice_record_cancel">取消录制</string>
+    <string name="attachment_voice_recording">正在录制</string>
+    <string name="attachment_voice_hold_hint">按住录音</string>
+    <string name="attachment_voice_slide_to_cancel">滑动取消</string>
+    <string name="attachment_voice_locked">录音已锁定</string>
+    <string name="attachment_voice_send">发送语音消息</string>
+    <string name="attachment_voice_permission_message">请允许使用麦克风以录制语音消息。语音消息保留在 Nyx 中，发送时不含元数据。</string>
+    <string name="attachment_voice_permission_allow">允许使用麦克风</string>
+    <string name="attachment_voice_permission_settings">打开设置</string>
+    <string name="attachment_strip_voice">语音消息 %1$s</string>
+    <string name="attachment_error_microphone">麦克风不可用</string>
+    <string name="attachment_error_voice_alone">语音消息需单独发送</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">第 %1$d 项（照片），共 %2$d 项</string>
+    <string name="attachment_album_cell_video">第 %1$d 项（视频），共 %2$d 项</string>
+    <string name="attachment_album_page">第 %1$d 页，共 %2$d 页</string>
+    <string name="attachment_album_page_next">下一页</string>
+    <string name="attachment_album_page_previous">上一页</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">仅可查看一次。点按打开。</string>
+    <string name="view_once_opened">已打开</string>
+    <string name="view_once_sent">仅可查看一次</string>
+    <string name="view_once_toggle_label">仅可查看一次</string>
+    <string name="view_once_toggle_on">开</string>
+    <string name="view_once_toggle_off">关</string>
+    <string name="view_once_toggle_supporting">对方的手机上只能打开一次，之后会被删除。无法保存、分享或转发。</string>
+    <string name="attachment_viewer_view_once">仅可查看一次</string>
+    <string name="editor_title">编辑照片</string>
+    <string name="editor_crop">裁剪</string>
+    <string name="editor_rotate">旋转</string>
+    <string name="editor_draw">绘制</string>
+    <string name="editor_blur">模糊</string>
+    <string name="editor_undo">撤销</string>
+    <string name="editor_done">完成</string>
+    <string name="editor_discard_title">放弃编辑？</string>
+    <string name="editor_discard_body">照片将恢复为打开编辑器之前的样子。</string>
+    <string name="editor_discard_keep">继续编辑</string>
+    <string name="editor_discard_confirm">放弃</string>
+    <string name="editor_reset">重置裁剪</string>
+    <string name="editor_blur_hint">模糊无法撤回：下面的像素会丢失。</string>
+    <string name="editor_edit_item">编辑%1$s</string>
+    <string name="editor_width_thin">细</string>
+    <string name="editor_width_medium">中</string>
+    <string name="editor_width_thick">粗</string>
+    <string name="editor_color_white">白色</string>
+    <string name="editor_color_black">黑色</string>
+    <string name="editor_color_yellow">黄色</string>
+    <string name="editor_color_red">红色</string>
+    <string name="editor_color_blue">蓝色</string>
+    <string name="attachment_whistle_warning_edit_hint">要模糊人脸、姓名或号码，请先取消，再点照片上的铅笔。</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">分享</string>
+    <string name="attachment_viewer_save">保存</string>
+    <string name="attachment_viewer_show_in_chat">在聊天中显示</string>
+    <string name="attachment_viewer_info">信息</string>
+    <string name="attachment_info_sent">已发送</string>
+    <string name="attachment_info_received">已接收</string>
+    <string name="attachment_info_type">类型</string>
+    <string name="attachment_info_size">大小</string>
+    <string name="attachment_info_dimensions">尺寸</string>
+</resources>

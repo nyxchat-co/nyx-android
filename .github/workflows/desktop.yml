@@ -1,0 +1,180 @@
+name: Desktop
+
+# A pull request builds the Linux app. macOS and Windows are built only in a run started by hand with all_platforms.
+on:
+  pull_request:
+    paths: ['app/**', 'desktopApp/**', 'gradle/**', '*.gradle.kts', 'gradle.properties', 'gradlew', '.github/actions/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: Also build and test macOS and Windows (needs a Mac runner; Windows costs 2 minutes each)
+        type: boolean
+        default: false
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  desktop:
+    name: Desktop ${{ matrix.system }}
+    runs-on: ${{ vars[matrix.runner] || matrix.hosted }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Linux leg runs FFmpeg in bubblewrap, whose user namespace AppArmor refuses on our own runners
+        include: >-
+          ${{ fromJSON(inputs.all_platforms && '[
+          {"system":"linux-x64","runner":"RUNNER_LINUX_BWRAP","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"},
+          {"system":"macos-arm64","runner":"RUNNER_MAC","hosted":"macos-26","package":"packageDmg","installers":"desktopApp/build/compose/binaries/main/dmg/*.dmg"},
+          {"system":"windows-x64","runner":"RUNNER_WINDOWS","hosted":"windows-2025","package":"packageMsi","installers":"desktopApp/build/compose/binaries/main/msi/*.msi"}]' || '[
+          {"system":"linux-x64","runner":"RUNNER_LINUX_BWRAP","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: gradle-desktop
+
+      - name: Install bubblewrap
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
+
+      - name: Test and compile
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :desktopApp:test :app:compileKotlinDesktop --no-daemon
+
+      # On Linux all desktop tests of :app, which PR Validation leaves to this job
+      - name: Run the desktop tests of the app
+        if: runner.os == 'Linux'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :app:desktopTest --no-daemon
+
+      - name: Run the isolation tests of the decode child
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :app:desktopTest --tests 'com.nyx.nyxchat.data.attachments.decode.*' --no-daemon
+
+      - name: Check the LGPL FFmpeg and run the voice codec through it, sandboxed
+        if: runner.os == 'Linux'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew :desktopApp:downloadFfmpeg --no-daemon
+          dir="$PWD/desktopApp/build/ffmpeg/${{ matrix.system }}"
+          "$dir/ffmpeg" -buildconf | tee buildconf.txt
+          if grep -E -e '--enable-(gpl|nonfree|version3)' buildconf.txt; then
+            echo 'FFmpeg is not LGPL' >&2
+            exit 1
+          fi
+          NYX_FFMPEG_DIR="$dir" ./gradlew :desktopApp:desktopTest --tests '*VoiceNoteDecoderTest' --tests '*DesktopVoiceEncoderTest' --tests '*FfmpegToolTest' --tests '*SandboxedFfmpegTest' --no-daemon
+
+      - name: Run the video path through the system ffmpeg, sandboxed
+        if: runner.os == 'Linux'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NYX_TEST_BWRAP: '1'
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ./gradlew :app:desktopTest --tests '*FfmpegMediaDecodeSessionTest' --tests '*LinuxVideoTest' --tests '*LinuxDistroTest' --tests '*FfmpegCommandsTest' --tests '*AnnexBTest' --no-daemon
+
+      - name: Run the video codecs of Media Foundation
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :app:desktopTest --tests '*AnnexBTest' :desktopApp:desktopTest --tests '*Nv12Test' --tests '*WindowsVideoCodecTest' --no-daemon
+
+      - name: Build the installer
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :desktopApp:${{ matrix.package }} --no-daemon
+
+      - name: Run the self-check of the packaged app
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew :desktopApp:createDistributable --no-daemon
+          app=desktopApp/build/compose/binaries/main/app
+          case "$RUNNER_OS" in
+            macOS) launcher="$app/Nyx.app/Contents/MacOS/Nyx" ;;
+            Linux) launcher=$(find "$app" -maxdepth 3 -path '*/bin/*' -type f -perm -u+x | head -1) ;;
+            Windows) launcher=$(find "$app" -maxdepth 2 -name '*.exe' | head -1) ;;
+          esac
+          result="$RUNNER_TEMP/self-check.txt"
+          rm -f "$result"
+          status=0
+          "$launcher" --self-check "$result" || status=$?
+          cat "$result"
+          [ "$status" -eq 0 ] && grep -q '^ok ' "$result"
+
+      - name: Run the self-check of the app signed with the hardened runtime
+        if: runner.os == 'macOS'
+        timeout-minutes: 15
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/signing"
+          keychain="$dir/ci.keychain"
+          mkdir -p "$dir"
+          cat > "$dir/cert.cnf" <<'EOF'
+          [req]
+          distinguished_name = dn
+          x509_extensions = ext
+          prompt = no
+          [dn]
+          CN = Developer ID Application: Nyx CI
+          [ext]
+          keyUsage = critical, digitalSignature
+          extendedKeyUsage = critical, codeSigning
+          EOF
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -config "$dir/cert.cnf" -keyout "$dir/key.pem" -out "$dir/cert.pem"
+          openssl pkcs12 -export -inkey "$dir/key.pem" -in "$dir/cert.pem" -out "$dir/cert.p12" -passout pass:ci -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+          security create-keychain -p ci "$keychain"
+          security set-keychain-settings "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security unlock-keychain -p ci "$keychain"
+          security import "$dir/cert.p12" -k "$keychain" -P ci -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$keychain"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$dir/cert.pem"
+          security find-identity -v -p codesigning "$keychain"
+          ./gradlew :desktopApp:createDistributable --no-daemon -Pnyx.macos.signingIdentity="Nyx CI" -Pnyx.macos.signingKeychain="$keychain" || { cat desktopApp/build/compose/logs/createDistributable/codesign-*-err.txt; exit 1; }
+          app=desktopApp/build/compose/binaries/main/app/Nyx.app
+          codesign --verify --deep --strict "$app"
+          for bundle in "$app" "$app/Contents/runtime"; do
+            codesign -d --entitlements - "$bundle" 2>&1 | grep -q disable-library-validation && { echo "$bundle disables library validation" >&2; exit 1; }
+          done
+          result="$RUNNER_TEMP/self-check-signed.txt"
+          rm -f "$result"
+          "$app/Contents/MacOS/Nyx" --self-check "$result"
+          grep -q '^ok ' "$result"
+
+      - name: Check that the deb holds FFmpeg
+        if: runner.os == 'Linux'
+        run: dpkg -c desktopApp/build/compose/binaries/main/deb/*.deb | grep -E '^-rwx.*/resources/ffmpeg/ffmpeg$'
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: nyx-desktop-${{ matrix.system }}
+          path: ${{ matrix.installers }}
+          if-no-files-found: error
+          retention-days: 14

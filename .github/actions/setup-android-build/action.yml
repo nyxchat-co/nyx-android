@@ -1,0 +1,189 @@
+name: 'Setup Android Build Environment'
+description: 'Sets up Java, Android SDK, dependencies and credentials for Android builds'
+
+inputs:
+  java-version:
+    description: 'Java version to setup'
+    required: false
+    default: '17'
+  cache-key-prefix:
+    description: 'Prefix for Gradle cache key'
+    required: false
+    default: 'gradle'
+  websocket-url:
+    description: 'WebSocket URL for .env file'
+    required: false
+    default: 'https://test.example.com/ws'
+  mediator-did:
+    description: 'Mediator DID for .env file'
+    required: false
+    default: 'did:peer:test'
+  mediator-onion-hosts:
+    description: 'Onion addresses of the mediator for .env file, comma separated; empty builds without a Tor path'
+    required: false
+    default: ''
+  google-services-json:
+    description: 'Contents of androidApp/google-services.json (Firebase config); leave empty to build without Firebase'
+    required: false
+    default: ''
+  release-keystore-base64:
+    description: 'Base64-encoded release/upload keystore; leave empty to build unsigned release artifacts'
+    required: false
+    default: ''
+  release-keystore-password:
+    description: 'Password of the release keystore; required when release-keystore-base64 is set'
+    required: false
+    default: ''
+  release-key-alias:
+    description: 'Alias of the signing key inside the keystore; required when release-keystore-base64 is set'
+    required: false
+    default: ''
+  release-key-password:
+    description: 'Password of the signing key; required when release-keystore-base64 is set'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up JDK
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      with:
+        java-version: ${{ inputs.java-version }}
+        distribution: 'temurin'
+    
+    # Our own runners carry the SDK in ANDROID_HOME, with the licences the company accepted
+    - name: Setup Android SDK
+      if: runner.environment == 'github-hosted'
+      # v3's default cmdline-tools install the legacy 'tools' package, which
+      # Google removed from the SDK repository on 2026-09-17 - every job that
+      # ran setup after that date died in sdkmanager. v4 (4.0.2+) drops the
+      # removed package and defaults to current cmdline-tools.
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+    
+    - name: Cache Gradle dependencies
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.android/build-cache
+        # The key covers every file that decides the dependency graph: build
+        # scripts, the wrapper, the version catalog and gradle.properties.
+        key: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}
+        # The last restore-keys let a job start from the dependencies another one saved
+        restore-keys: |
+          ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ runner.arch }}-
+          gradle-${{ runner.os }}-${{ runner.arch }}-
+          gradle-build-${{ runner.os }}-${{ runner.arch }}-
+          gradle-security-${{ runner.os }}-${{ runner.arch }}-
+    
+    - name: Create local.properties
+      shell: bash
+      run: |
+        echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+    
+    - name: Create .env file
+      shell: bash
+      run: |
+        echo "BASE_URL_WEBSOCKET=${{ inputs.websocket-url }}" > .env
+        echo "FIXED_MEDIATOR_DID=${{ inputs.mediator-did }}" >> .env
+        echo "MEDIATOR_ONION_HOSTS=${{ inputs.mediator-onion-hosts }}" >> .env
+    
+    - name: Write google-services.json when provided
+      shell: bash
+      env:
+        GOOGLE_SERVICES_JSON: ${{ inputs.google-services-json }}
+      run: |
+        if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+          printf '%s' "$GOOGLE_SERVICES_JSON" > androidApp/google-services.json
+          echo "google-services.json written"
+        else
+          echo "No google-services.json provided; building without Firebase configuration"
+        fi
+
+    - name: Decode release keystore when provided
+      shell: bash
+      env:
+        RELEASE_KEYSTORE_BASE64: ${{ inputs.release-keystore-base64 }}
+        RELEASE_KEYSTORE_PASSWORD_IN: ${{ inputs.release-keystore-password }}
+        RELEASE_KEY_ALIAS_IN: ${{ inputs.release-key-alias }}
+        RELEASE_KEY_PASSWORD_IN: ${{ inputs.release-key-password }}
+      run: |
+        set -euo pipefail
+
+        if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+          echo "RELEASE_SIGNING_ENABLED=false" >> "$GITHUB_ENV"
+          echo "No release keystore provided; release artifacts from this run will be UNSIGNED."
+          exit 0
+        fi
+
+        # A keystore without its credentials can only produce an unsigned build,
+        # so stop here rather than discovering it after a 40-minute release run.
+        missing=""
+        [ -n "$RELEASE_KEYSTORE_PASSWORD_IN" ] || missing="$missing release-keystore-password"
+        [ -n "$RELEASE_KEY_ALIAS_IN" ] || missing="$missing release-key-alias"
+        [ -n "$RELEASE_KEY_PASSWORD_IN" ] || missing="$missing release-key-password"
+        if [ -n "$missing" ]; then
+          echo "::error::Release keystore was provided but these inputs are empty:$missing"
+          exit 1
+        fi
+
+        keystore_path="$GITHUB_WORKSPACE/androidApp/release.keystore"
+        mkdir -p "$GITHUB_WORKSPACE/androidApp"
+        if ! printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"; then
+          echo "::error::RELEASE_KEYSTORE_BASE64 is not valid base64 (re-run: base64 -i nyx-release.keystore | pbcopy)"
+          exit 1
+        fi
+        if [ ! -s "$keystore_path" ]; then
+          echo "::error::Decoded release keystore is empty"
+          exit 1
+        fi
+        chmod 600 "$keystore_path"
+
+        # Proves the store password and alias actually open the keystore before
+        # Gradle silently falls back to an unsigned build. Output is discarded so
+        # no certificate material lands in the log.
+        if ! printf '%s\n' "$RELEASE_KEYSTORE_PASSWORD_IN" \
+          | keytool -list -keystore "$keystore_path" -alias "$RELEASE_KEY_ALIAS_IN" > /dev/null 2>&1; then
+          echo "::error::Release keystore could not be opened - RELEASE_KEYSTORE_BASE64 is corrupt, or the password/alias is wrong"
+          exit 1
+        fi
+
+        # Random heredoc delimiters: credential values are never parsed as
+        # GITHUB_ENV syntax, whatever characters they contain.
+        write_env() {
+          local delimiter
+          delimiter="env-$(openssl rand -hex 16)"
+          {
+            printf '%s<<%s\n' "$1" "$delimiter"
+            printf '%s\n' "$2"
+            printf '%s\n' "$delimiter"
+          } >> "$GITHUB_ENV"
+        }
+
+        write_env RELEASE_KEYSTORE_PATH "$keystore_path"
+        write_env RELEASE_KEYSTORE_PASSWORD "$RELEASE_KEYSTORE_PASSWORD_IN"
+        write_env RELEASE_KEY_ALIAS "$RELEASE_KEY_ALIAS_IN"
+        write_env RELEASE_KEY_PASSWORD "$RELEASE_KEY_PASSWORD_IN"
+        echo "RELEASE_SIGNING_ENABLED=true" >> "$GITHUB_ENV"
+
+        echo "Release keystore decoded to androidApp/release.keystore ($(wc -c < "$keystore_path" | tr -d ' ') bytes); release artifacts will be SIGNED."
+
+    - name: Ensure resources.properties exists for AGP locale extraction
+      shell: bash
+      run: |
+        # Ensure resources.properties exists for AGP 8.1.0+ extractDebugSupportedLocales task
+        mkdir -p androidApp/src/main/res
+        if [ ! -f "androidApp/src/main/res/resources.properties" ]; then
+          echo "unqualifiedResLocale=en" > androidApp/src/main/res/resources.properties
+        fi
+        # Verify file exists and is readable
+        echo "Resources.properties content:"
+        cat androidApp/src/main/res/resources.properties
+        echo "File permissions:"
+        ls -la androidApp/src/main/res/resources.properties
+    
+    - name: Grant execute permission for gradlew
+      shell: bash
+      run: chmod +x gradlew

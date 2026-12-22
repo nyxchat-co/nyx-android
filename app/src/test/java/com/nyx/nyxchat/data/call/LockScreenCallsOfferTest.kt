@@ -1,0 +1,96 @@
+package com.nyx.nyxchat.data.call
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class LockScreenCallsOfferTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val inCall = MutableStateFlow(false)
+    private var doNotDisturb = false
+    private var colorOs = true
+    private var overlayGranted = false
+
+    private fun newOffer(marker: File = File(folder.root, "offered")) = LockScreenCallsOffer(
+        isColorOs = { colorOs },
+        canDrawOverlays = { overlayGranted },
+        doNotDisturb = { doNotDisturb },
+        inCall = inCall,
+        marker = marker,
+    )
+
+    @Test
+    fun `should show the sheet once after the first missed call`() = runTest {
+        // Given
+        val offer = newOffer()
+
+        // When
+        offer.onMissedCall()
+        val first = offer.visible.first()
+        offer.shown()
+        offer.dismiss()
+        offer.onMissedCall()
+        val again = offer.visible.first()
+        val afterRestart = newOffer().also { it.onMissedCall() }.visible.first()
+
+        // Then
+        assertEquals(listOf(true, false, false), listOf(first, again, afterRestart))
+    }
+
+    @Test
+    fun `should keep a pending offer across a process restart until it is dismissed`() = runTest {
+        // Given - a missed call made the offer pending, and the process died before the sheet came up
+        newOffer().onMissedCall()
+
+        // When
+        val restarted = newOffer()
+        val afterRestart = restarted.visible.first()
+        restarted.dismiss()
+        val afterDismiss = newOffer().visible.first()
+
+        // Then
+        assertEquals(listOf(true, false), listOf(afterRestart, afterDismiss))
+    }
+
+    @Test
+    fun `should not show the sheet off ColorOS or with the permission granted`() = runTest {
+        // Given
+        colorOs = false
+        val other = newOffer().also { it.onMissedCall() }
+        colorOs = true
+        overlayGranted = true
+        val granted = newOffer().also { it.onMissedCall() }
+
+        // Then
+        assertFalse(other.visible.first())
+        assertFalse(granted.visible.first())
+    }
+
+    @Test
+    fun `should not show the sheet under Do Not Disturb or during a call`() = runTest {
+        // Given
+        val offer = newOffer()
+        offer.onMissedCall()
+
+        // When
+        doNotDisturb = true
+        val underDnd = offer.visible.first()
+        doNotDisturb = false
+        inCall.value = true
+        val inACall = offer.visible.first()
+        inCall.value = false
+
+        // Then
+        assertEquals(listOf(false, false), listOf(underDnd, inACall))
+        assertTrue(offer.visible.first())
+    }
+}

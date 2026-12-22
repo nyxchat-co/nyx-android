@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Impossible de créer un code à usage unique. Actualisez pour réessayer.</string>
+    <string name="word_code_limit">Trop de codes à usage unique aujourd\'hui. Réessayez plus tard.</string>
+    <string name="word_code_words_a11y">Code à usage unique : %1$s</string>
+    <string name="word_code_enter">Saisir un code</string>
+    <string name="word_code_field_code">Les huit mots</string>
+    <string name="word_code_field_note">Note (facultatif)</string>
+    <string name="word_code_note_hint">Quelque chose que seule cette personne reconnaîtrait.</string>
+    <string name="word_code_send">Envoyer</string>
+    <string name="word_code_error_word">Le mot %1$d n\'est pas reconnu.</string>
+    <string name="word_code_error_checksum">Ces mots ne vont pas ensemble. Vérifiez chacun d\'eux.</string>
+    <string name="word_code_error_length">Un code compte huit mots.</string>
+    <string name="word_code_error_invalid">Ce code n\'est pas valide ou a déjà été utilisé.</string>
+    <string name="word_code_error_rate">Trop d\'essais. Réessayez plus tard.</string>
+    <string name="word_code_sent">Demande envoyée. La discussion s\'ouvre si elle est acceptée.</string>
+    <string name="invite_code_pending_name">Demande par code à usage unique</string>
+    <string name="accept_invitation_code_title">Demande de connexion</string>
+    <string name="accept_invitation_code_description">N\'acceptez que si vous reconnaissez cette personne. Elle verra le nom et la photo de votre profil.</string>
+    <string name="accept_invitation_code_from">De votre code à usage unique</string>
+</resources>

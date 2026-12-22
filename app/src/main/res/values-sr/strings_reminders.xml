@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Podseti me</string>
+    <string name="reminder_action_edit">Izmeni podsetnik</string>
+    <string name="reminder_action_remove">Ukloni podsetnik</string>
+    <string name="reminder_sheet_title">Podseti me</string>
+    <string name="reminder_date">Datum</string>
+    <string name="reminder_time">Vreme</string>
+    <string name="reminder_repeat">Ponavljanje</string>
+    <string name="reminder_repeat_never">Nikad</string>
+    <string name="reminder_repeat_daily">Svaki dan</string>
+    <string name="reminder_repeat_weekly">Svake nedelje</string>
+    <string name="reminder_repeat_monthly">Svakog meseca</string>
+    <string name="reminder_set">Postavi podsetnik</string>
+    <string name="reminder_refused">Podsetnik nije postavljen</string>
+    <string name="reminder_today">Danas %1$s</string>
+    <string name="reminder_tomorrow">Sutra %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Dozvoliti tačne podsetnike?</string>
+    <string name="reminder_exact_text">Bez toga Android može da isporuči podsetnik sa zakašnjenjem, ponekad i satima.</string>
+    <string name="reminder_exact_allow">Dozvoli</string>
+    <string name="reminder_exact_later">Ne sada</string>
+    <string name="reminder_notification_title">Podsetnik</string>
+    <string name="notification_channel_reminders">Podsetnici za beleške</string>
+
+</resources>

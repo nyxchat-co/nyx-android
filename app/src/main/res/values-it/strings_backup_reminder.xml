@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Ricordami di fare il backup</string>
+    <string name="backup_reminder_description">Una notifica quando l\'ultimo backup è piuttosto vecchio.</string>
+    <string name="backup_reminder_off">Disattivato</string>
+    <string name="backup_reminder_weekly">Ogni settimana</string>
+    <string name="backup_reminder_monthly">Ogni mese</string>
+    <string name="backup_reminder_title">È ora di fare il backup</string>
+    <string name="backup_reminder_never">Non hai ancora fatto un backup</string>
+    <string name="notification_channel_backup_reminder">Promemoria di backup</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">L\'ultimo backup risale a %d giorno fa</item>
+        <item quantity="many">L\'ultimo backup risale a %d giorni fa</item>
+        <item quantity="other">L\'ultimo backup risale a %d giorni fa</item>
+    </plurals>
+</resources>

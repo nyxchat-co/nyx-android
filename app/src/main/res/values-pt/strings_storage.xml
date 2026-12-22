@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">Armazenamento</string>
+    <string name="storage_settings_row">Armazenamento</string>
+    <string name="storage_settings_description">Veja o que o Nyx ocupa neste telemóvel e liberte espaço.</string>
+    <string name="storage_title">Armazenamento</string>
+    <string name="storage_subtitle">O que o Nyx guarda neste telemóvel.</string>
+    <string name="storage_loading">A carregar a utilização do armazenamento</string>
+    <string name="storage_usage_title">Utilização</string>
+    <string name="storage_total">O Nyx ocupa %1$s</string>
+    <string name="storage_messages">Mensagens</string>
+    <string name="storage_media">Multimédia</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_actions_title">Libertar espaço</string>
+    <string name="storage_delete_media">Eliminar multimédia com mais de…</string>
+    <string name="storage_delete_media_description">Remove fotografias, vídeos, notas de voz e ficheiros deste telemóvel. As mensagens ficam.</string>
+    <string name="storage_delete_media_chat_description">Remove deste telemóvel as fotografias, vídeos, notas de voz e ficheiros desta conversa. As mensagens ficam.</string>
+    <string name="storage_age_30_days">30 dias</string>
+    <string name="storage_age_90_days">90 dias</string>
+    <string name="storage_age_1_year">1 ano</string>
+    <string name="storage_age_all">Toda a multimédia</string>
+    <string name="storage_auto_delete_title">Eliminação automática</string>
+    <string name="storage_auto_delete_description">Todos os dias, remove deste telemóvel a multimédia antiga e, depois, as mensagens antigas.</string>
+    <string name="storage_auto_delete_sheet_title">Eliminar automaticamente o que tem mais de</string>
+    <string name="storage_auto_delete_off">Desativada</string>
+    <string name="storage_auto_delete_footnote">A eliminação automática nunca remove mensagens em envio ou falhadas, mensagens do sistema nem conversas ainda à espera de serem aceites.</string>
+    <string name="storage_auto_delete_confirm_title">Excluir mensagens com mais de %1$s?</string>
+    <string name="storage_auto_delete_confirm_body">Mensagens e mídia com mais de %1$s são removidas deste telefone agora e depois cerca de uma vez por dia.</string>
+    <string name="storage_auto_delete_confirm_action">Excluir</string>
+    <string name="storage_chats_title">Conversas</string>
+    <string name="storage_chats_empty">Ainda nenhuma conversa ocupa armazenamento.</string>
+    <string name="storage_chat_open">Abrir o armazenamento de %1$s</string>
+    <string name="storage_chat_subtitle">O que esta conversa ocupa neste telemóvel.</string>
+    <string name="storage_clear_chat">Limpar esta conversa neste telemóvel</string>
+    <string name="storage_clear_chat_description">Elimina aqui as mensagens e a multimédia. A conversa e o contacto ficam.</string>
+    <string name="storage_confirm_media_title">Eliminar multimédia deste telemóvel?</string>
+    <string name="storage_confirm_media_body_age">A multimédia com mais de %1$s será eliminada deste telemóvel. As mensagens ficam. Um item recebido só pode ser transferido de novo enquanto ainda estiver disponível, menos de 30 dias após o envio.</string>
+    <string name="storage_confirm_media_body_all">Toda a multimédia será eliminada deste telemóvel. As mensagens ficam. Um item recebido só pode ser transferido de novo enquanto ainda estiver disponível, menos de 30 dias após o envio.</string>
+    <string name="storage_confirm_clear_title">Limpar esta conversa?</string>
+    <string name="storage_confirm_clear_body">Todas as mensagens e a multimédia de %1$s serão eliminadas deste telemóvel. A conversa e o contacto ficam.</string>
+    <string name="storage_confirm_clear_action">Limpar conversa</string>
+    <string name="storage_confirm_delete">Eliminar</string>
+    <string name="storage_confirm_cancel">Cancelar</string>
+    <string name="storage_confirm_only_here">Apenas neste telemóvel. Os outros na conversa mantêm as suas cópias.</string>
+    <string name="storage_result_media_removed">Removidos %1$s de multimédia deste telemóvel</string>
+    <string name="storage_result_nothing_to_remove">Nada para remover</string>
+    <string name="storage_result_chat_cleared">Conversa limpa neste telemóvel</string>
+    <string name="storage_error_generic">Algo correu mal. Tente novamente.</string>
+    <string name="storage_low_space_banner">O telemóvel está quase cheio · O Nyx ocupa %1$s</string>
+    <string name="storage_low_space_open">Abrir Armazenamento</string>
+    <string name="storage_low_space_dismiss">Ocultar durante 7 dias</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d mensagem</item>
+        <item quantity="many">%d mensagens</item>
+        <item quantity="other">%d mensagens</item>
+    </plurals>
+</resources>

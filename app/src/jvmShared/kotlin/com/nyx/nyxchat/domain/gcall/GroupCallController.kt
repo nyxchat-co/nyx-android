@@ -1,0 +1,67 @@
+package com.nyx.nyxchat.domain.gcall
+
+import com.nyx.nyxchat.domain.call.CallRoute
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** What a group call surface (the screen, the chat, the ring) may do and observe: the one door from `ui/` to the group call layer. */
+interface GroupCallController {
+    val state: StateFlow<GroupCallState>
+
+    /** The pictures of the call. */
+    val video: GroupCallVideo
+
+    /** The mediator session lists `gcall/1`: the only case in which a group call can start or be joined. */
+    val available: StateFlow<Boolean>
+
+    suspend fun callOf(callId: String): GroupCall?
+
+    /** The name of the group chat [groupId], for the call screen's title. */
+    suspend fun groupName(groupId: String): String?
+
+    /** The calls of [groupId], live ones first; the chat's rows and strip read this. */
+    fun callsOf(groupId: String): Flow<List<GroupCall>>
+
+    /** How many are in [call]'s room now, on the route a join of it takes. */
+    suspend fun peek(call: GroupCall): GroupCallPeek
+
+    /** The strip or a tap starts asking about [call]'s room: the route keeps it apart until the matching [stopPeeking]. */
+    fun startPeeking(call: GroupCall)
+
+    /** The strip or a tap stopped asking about [call]'s room: what the route kept apart for it is given back once nobody asks. */
+    fun stopPeeking(call: GroupCall)
+
+    /** [groupId] is reached over a mailbox or the device uses Tor, so the call needs the person's IP warning first. */
+    suspend fun needsWarning(groupId: String): Boolean
+
+    /** The group has someone to call and we are in it. */
+    suspend fun canCall(groupId: String): Boolean
+
+    /** Starts a call in [groupId]; false when it cannot start. A refused start shows in [state] as an ended call with its failure. */
+    suspend fun start(groupId: String, video: Boolean, warned: Boolean = false): Boolean
+
+    /** Joins [callId]; [fromRing] when the person answered the in-app ring. */
+    suspend fun join(callId: String, fromRing: Boolean = false, warned: Boolean = false): Boolean
+
+    fun setMuted(muted: Boolean)
+
+    fun setCamera(on: Boolean)
+
+    fun flipCamera()
+
+    /** Shares the screen or window [sourceId], or stops sharing for null. */
+    fun setScreenShare(sourceId: String?)
+
+    fun setRoute(route: CallRoute)
+
+    fun hangUp()
+
+    /** The ended screen was left. */
+    fun dismiss()
+
+    /** The call screen is visible, which lifts the background restriction: a host start the platform refused is tried again. */
+    fun onScreenVisible()
+
+    /** The screen shows the pictures of the pseudonyms [visible], [focused] in full quality: the others stay audio only. */
+    fun showVideoOf(visible: Set<String>, focused: String?)
+}

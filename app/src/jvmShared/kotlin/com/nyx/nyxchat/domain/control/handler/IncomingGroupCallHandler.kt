@@ -1,0 +1,111 @@
+package com.nyx.nyxchat.domain.control.handler
+
+import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.InboundSync
+import com.nyx.nyxchat.domain.control.resolveFor
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupCallCodec
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.InboundReceivedAt
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import org.json.JSONException
+import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Applies a `gcall-start`, a `gcall-end` or a `gcall-ring-key` (`docs/protocols/group-calls.md`, "Group frames"). The sender must
+ * resolve to the group the frame names as a member that has not left; anything else is dropped, as for a `group-leave`.
+ * A start makes one `group_calls` row, and announces the call once: a call id seen before is ignored,
+ * so a frame the journal runs again announces nothing twice. An end closes the row and blanks its secret. A ring key is kept
+ * for the DID that sent it, and only over an older one.
+ */
+@Singleton
+class IncomingGroupCallHandler @Inject constructor(
+    private val sender: ControlFrameSender,
+    private val calls: GroupCallRepository,
+    private val announcer: GroupCallAnnouncer,
+    private val notifier: IncomingNotifier,
+    private val clock: StorageClock,
+) {
+
+    suspend fun handleMessage(message: String) {
+        try {
+            val json = JSONObject(message)
+            when (json.optString("type", "")) {
+                DidCommTypes.GCALL_START -> start(json)
+                DidCommTypes.GCALL_END -> end(json)
+                DidCommTypes.GCALL_RING_KEY -> ringKey(json)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: JSONException) {
+            // The same bytes read the same way on every run, so a retry cannot help: settled
+            Logger.d(TAG, "Unreadable group call frame ignored")
+        } catch (e: Exception) {
+            // The type only. Rethrown: the journal keeps the frame PENDING and sends no ACK, so it is handled again.
+            Logger.e(TAG, "Exception while handling a group call frame: ${e.javaClass.simpleName}")
+            throw e
+        }
+    }
+
+    private suspend fun start(json: JSONObject) {
+        val from = json.optString("from", "").ifBlank { return }
+        val frame = GroupCallCodec.parseStart(json.opt("body") as? JSONObject)
+        if (frame == null) {
+            Logger.d(TAG, "Unreadable gcall-start dropped")
+            return
+        }
+        val own = InboundSync.conversationOf(json)
+        val conversation = sender.resolveFor(from, own)?.conversation
+        if (conversation == null || conversation.type != ConversationType.GROUP || conversation.id != frame.groupId) {
+            Logger.d(TAG, "Gcall-start from a sender that is not a member of the group it names dropped")
+            return
+        }
+        val receivedAt = InboundReceivedAt.timestampOf(json, clock.nowMillis())
+        val call = calls.record(frame, from, receivedAt, receivedAt, ownStart = own != null)
+        if (call == null) {
+            Logger.d(TAG, "Gcall-start of a call already known ignored")
+            return
+        }
+        if (own == null) announcer.started(call)?.let { notifier.notifyIncoming(it) }
+    }
+
+    private suspend fun end(json: JSONObject) {
+        val from = json.optString("from", "").ifBlank { return }
+        val frame = GroupCallCodec.parseEnd(json.opt("body") as? JSONObject) ?: return
+        val conversation = sender.resolve(from)?.conversation
+        if (conversation == null || conversation.type != ConversationType.GROUP || conversation.id != frame.groupId) {
+            Logger.d(TAG, "Gcall-end from a sender that is not a member of the group it names dropped")
+            return
+        }
+        val call = calls.get(frame.callId)
+        if (call == null || call.groupId != frame.groupId) return
+        calls.end(frame.callId, InboundReceivedAt.timestampOf(json, clock.nowMillis()))
+        announcer.stopRing(frame.callId)
+    }
+
+    private suspend fun ringKey(json: JSONObject) {
+        val from = json.optString("from", "").ifBlank { return }
+        val key = GroupCallCodec.parseRingKey(json.opt("body") as? JSONObject)
+        if (key == null) {
+            Logger.d(TAG, "Unreadable gcall-ring-key dropped")
+            return
+        }
+        val conversation = sender.resolve(from)?.conversation
+        if (conversation == null || conversation.type != ConversationType.GROUP || conversation.id != key.groupId) {
+            Logger.d(TAG, "Gcall-ring-key from a sender that is not a member of the group it names dropped")
+            return
+        }
+        calls.storeRingKey(key.groupId, from, key)
+    }
+
+    private companion object {
+        const val TAG = "GCALL_FLOW"
+    }
+}

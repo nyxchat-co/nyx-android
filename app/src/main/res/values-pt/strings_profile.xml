@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$s alterou o seu nome para %2$s</string>
+    <string name="group_renamed_you">Você renomeou o grupo para %1$s</string>
+    <string name="group_renamed_other">%1$s renomeou o grupo para %2$s</string>
+    <string name="group_edit_name">Nome do grupo</string>
+    <string name="settings_profile_change_picture">Alterar foto</string>
+    <string name="settings_profile_remove_picture">Remover foto</string>
+    <string name="settings_profile_picture_notice_title">Sua foto</string>
+    <string name="settings_profile_picture_notice_body">Sua foto é enviada a todos os seus contatos. Dois contatos que comparam informações podem perceber que conhecem a mesma pessoa. Você pode ocultá-la de um contato nas informações desse contato. Ela nunca é enviada ao Whistles nem a membros de grupos que não são seus contatos.</string>
+    <string name="settings_profile_picture_failed">Não foi possível usar essa foto</string>
+    <string name="contact_info_show_my_picture">Mostrar minha foto a este contato</string>
+    <string name="group_edit_picture">Foto do grupo</string>
+    <string name="group_remove_picture">Remover foto do grupo</string>
+    <string name="group_picture_changed_you">Você alterou a foto do grupo</string>
+    <string name="group_picture_changed_other">%1$s alterou a foto do grupo</string>
+    <string name="contact_device_restored_line">Seu contato restaurou o dispositivo. Verifique-o novamente.</string>
+</resources>

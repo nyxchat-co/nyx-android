@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">تحديد الرسالة</string>
+    <string name="message_action_copy">نسخ</string>
+    <string name="message_action_select_text">تحديد النص</string>
+    <string name="select_text_sheet_title">تحديد النص</string>
+    <string name="message_action_forward">إعادة توجيه</string>
+    <string name="message_delete_for_me">حذف لدي</string>
+    <string name="message_delete_for_me_supporting">تُزال من هذا الهاتف فقط.</string>
+    <string name="message_delete_whistle_supporting">تُزال من هذا الهاتف فقط. تحتفظ المؤسسة بما استلمته.</string>
+    <string name="message_delete_for_everyone">حذف للجميع</string>
+    <string name="message_delete_for_everyone_supporting">يطلب من تطبيقات Nyx الأخرى في هذه المحادثة إزالتها. لا يمكن ضمان ذلك: فقد يكون أحدهم قد حفظها بالفعل، أو يستخدم تطبيقًا يتجاهل الطلب.</string>
+    <string name="message_delete_everyone_refused">لا يمكن حذف هذه الرسائل للجميع</string>
+    <string name="message_delete_kept">تبقى بعض الرسائل حاليًا، إلى أن تستلمها المؤسسة</string>
+    <string name="message_copied">تم النسخ</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">معدّلة</string>
+    <string name="chat_edit_title">تعديل الرسالة</string>
+    <string name="chat_edit_cancel">إلغاء التعديل</string>
+    <string name="message_action_edit">تعديل</string>
+    <string name="message_edit_refused">لا يمكن تعديل هذه الرسالة</string>
+    <string name="message_react_with">التفاعل بـ %1$s</string>
+    <string name="message_react_remove">إزالة تفاعلك</string>
+    <string name="chat_reaction_more">مزيد من التفاعلات</string>
+    <string name="emoji_group_recent">الأخيرة</string>
+    <string name="emoji_group_smileys">الوجوه والمشاعر</string>
+    <string name="emoji_group_people">الأشخاص والجسم</string>
+    <string name="emoji_group_animals">الحيوانات والطبيعة</string>
+    <string name="emoji_group_food">الطعام والشراب</string>
+    <string name="emoji_group_travel">السفر والأماكن</string>
+    <string name="emoji_group_activities">الأنشطة</string>
+    <string name="emoji_group_objects">الأشياء</string>
+    <string name="emoji_group_symbols">الرموز</string>
+    <string name="emoji_group_flags">الأعلام</string>
+    <string name="message_react_refused">لا يمكن التفاعل مع هذه الرسالة</string>
+    <string name="message_reactors_title">التفاعلات</string>
+    <string name="message_reactors_action">عرض من تفاعل</string>
+    <string name="reactions_container">التفاعلات: %1$s</string>
+    <string name="reactors_tab_all">الكل %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="zero">%1$d شخص</item>
+        <item quantity="one">%1$d شخص</item>
+        <item quantity="two">%1$d شخصان</item>
+        <item quantity="few">%1$d أشخاص</item>
+        <item quantity="many">%1$d شخصًا</item>
+        <item quantity="other">%1$d شخص</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="zero">%1$d شخص، بينهم أنت</item>
+        <item quantity="one">%1$d شخص، وهو أنت</item>
+        <item quantity="two">%1$d شخصان، بينهما أنت</item>
+        <item quantity="few">%1$d أشخاص، بينهم أنت</item>
+        <item quantity="many">%1$d شخصًا، بينهم أنت</item>
+        <item quantity="other">%1$d شخص، بينهم أنت</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s، %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="zero">%1$d تفاعل إضافي</item>
+        <item quantity="one">تفاعل إضافي واحد</item>
+        <item quantity="two">تفاعلان إضافيان</item>
+        <item quantity="few">%1$d تفاعلات إضافية</item>
+        <item quantity="many">%1$d تفاعلًا إضافيًا</item>
+        <item quantity="other">%1$d تفاعل إضافي</item>
+    </plurals>
+    <string name="forward_title">إعادة توجيه إلى</string>
+    <string name="forward_search_hint">البحث في المحادثات</string>
+    <string name="forward_recent">الأخيرة</string>
+    <string name="forward_all_chats">كل المحادثات</string>
+    <string name="forward_comment_hint">أضف تعليقًا</string>
+    <string name="forward_empty">لم يتم العثور على محادثات</string>
+    <string name="forward_started">جارٍ إعادة التوجيه…</string>
+    <string name="forward_refused">لا يمكن إعادة توجيه هذه الرسائل</string>
+    <string name="forward_refused_targets">لا تقبل أيٌّ من هذه المحادثات إعادة التوجيه</string>
+    <plurals name="message_delete_title">
+        <item quantity="zero">حذف %d رسالة؟</item>
+        <item quantity="one">حذف الرسالة؟</item>
+        <item quantity="two">حذف الرسالتين؟</item>
+        <item quantity="few">حذف %d رسائل؟</item>
+        <item quantity="many">حذف %d رسالة؟</item>
+        <item quantity="other">حذف %d رسالة؟</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="zero">إرسال إلى %d محادثة</item>
+        <item quantity="one">إرسال إلى محادثة واحدة</item>
+        <item quantity="two">إرسال إلى محادثتين</item>
+        <item quantity="few">إرسال إلى %d محادثات</item>
+        <item quantity="many">إرسال إلى %d محادثة</item>
+        <item quantity="other">إرسال إلى %d محادثة</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">أعضاء للإشارة إليهم</string>
+    <string name="mention_unknown_member">لا يوجد عضو بهذا الاسم</string>
+</resources>

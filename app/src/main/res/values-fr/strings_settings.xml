@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab, Change PIN flow and read-only Terms viewer. See values/strings_settings.xml. -->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_loading">Chargement de vos paramètres…</string>
+    <string name="settings_content_desc_back">Retour</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">Profil</string>
+    <string name="settings_profile_avatar_description">Votre photo de profil</string>
+    <string name="settings_profile_display_name_label">Nom affiché</string>
+    <string name="settings_profile_display_name_placeholder">Nom affiché</string>
+    <string name="settings_profile_edit">Modifier le nom affiché</string>
+    <string name="settings_profile_save">Enregistrer</string>
+    <string name="settings_profile_cancel">Annuler</string>
+    <string name="settings_profile_error_empty">Saisissez un nom affiché.</string>
+    <string name="settings_profile_error_too_long">Ce nom affiché est trop long.</string>
+    <string name="settings_profile_error_failed">Nous n\'avons pas pu enregistrer votre nom affiché.</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">Sécurité</string>
+    <string name="settings_security_change_pin">Modifier le code PIN</string>
+    <string name="settings_security_change_pin_description">Choisissez un nouveau code PIN</string>
+    <string name="settings_security_biometric">Déverrouillage biométrique</string>
+    <string name="settings_security_biometric_description">Déverrouillez Nyx avec votre empreinte ou votre visage</string>
+    <string name="settings_security_biometric_state_on">Activé</string>
+    <string name="settings_security_biometric_state_off">Désactivé</string>
+    <string name="settings_security_biometric_error">Nous n\'avons pas pu modifier votre réglage de déverrouillage biométrique.</string>
+    <string name="settings_security_lock_after">Verrouiller après</string>
+    <string name="settings_security_lock_after_description">Durée pendant laquelle Nyx peut rester en arrière-plan avant de demander votre code PIN</string>
+    <string name="settings_security_no_screen_lock">Aucun verrouillage d\'écran</string>
+    <string name="settings_security_no_screen_lock_description">Ce téléphone n\'a ni code PIN, ni schéma, ni mot de passe sur son écran de verrouillage : quiconque le prend peut l\'ouvrir. Définissez-en un dans les paramètres du téléphone.</string>
+    <string name="settings_security_no_screen_lock_action">Ouvrir les paramètres de sécurité</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">Verrouiller après</string>
+    <string name="settings_lock_timeout_30_seconds">30 secondes</string>
+    <string name="settings_lock_timeout_1_minute">1 minute</string>
+    <string name="settings_lock_timeout_5_minutes">5 minutes</string>
+    <string name="settings_lock_timeout_15_minutes">15 minutes</string>
+    <string name="settings_lock_timeout_selected">Sélectionné</string>
+    <string name="settings_lock_timeout_not_selected">Non sélectionné</string>
+    <string name="settings_lock_timeout_error">Nous n\'avons pas pu enregistrer votre délai de verrouillage.</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">Confidentialité</string>
+    <string name="settings_privacy_link_previews">Aperçus des liens</string>
+    <string name="settings_privacy_link_previews_description">Votre téléphone charge la page que vous liez pour créer un aperçu. Les aperçus reçus s\'affichent toujours. Dans les signalements, rien n\'est chargé : les liens n\'affichent que leur domaine, le site ne vous voit donc jamais.</string>
+    <string name="settings_privacy_default_timer">Minuteur par défaut des nouvelles discussions</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">Les nouvelles discussions et les nouveaux groupes que vous créez utilisent ce minuteur : leurs messages sont supprimés sur chaque téléphone après la durée choisie, à compter de leur lecture.</string>
+    <string name="settings_privacy_default_timer_description">Les nouvelles discussions et les groupes que vous créez démarrent avec ce minuteur. Les discussions existantes, les signalements et « Note à soi-même » gardent le leur.</string>
+    <string name="settings_privacy_link_previews_state_on">Activé</string>
+    <string name="settings_privacy_link_previews_state_off">Désactivé</string>
+    <string name="settings_privacy_incognito_keyboard">Clavier incognito</string>
+    <string name="settings_privacy_incognito_keyboard_description">Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans les conversations, et y désactive la correction automatique. Votre clavier peut ignorer cette demande.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">Activé</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">Désactivé</string>
+    <string name="settings_privacy_screen_security">Sécurité de l’écran</string>
+    <string name="settings_privacy_screen_security_description">Bloque les captures et les enregistrements d’écran, et masque Nyx dans les applications récentes.</string>
+    <string name="settings_privacy_screen_security_state_on">Activé</string>
+    <string name="settings_privacy_screen_security_state_off">Désactivé</string>
+    <string name="settings_privacy_allow_notifications">Autoriser les notifications</string>
+    <string name="settings_privacy_allow_notifications_description">Les notifications de Nyx sont désactivées, Nyx ne peut donc pas vous prévenir quand un message arrive. Autorisez-les dans les paramètres d\'Android.</string>
+    <string name="settings_privacy_allow_full_screen">Autoriser les appels en plein écran</string>
+    <string name="settings_privacy_allow_full_screen_description">Android n\'autorise pas Nyx à afficher un appel entrant en plein écran quand votre téléphone est verrouillé. Autorisez-le dans les paramètres d\'Android.</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">Langue</string>
+    <string name="settings_language_label">Langue de l\'application</string>
+    <string name="settings_language_description">La langue change tout de suite</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">À propos</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">Conditions et politique de confidentialité</string>
+    <string name="settings_about_terms_description">Comment Nyx traite vos données et les règles d’utilisation</string>
+    <string name="settings_about_licences">Licences</string>
+    <string name="settings_about_licences_description">Licences open source et mentions des logiciels utilisés par Nyx</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">Votre PIN actuel</string>
+    <string name="change_pin_verify_subtitle">Confirmez votre identité avant de choisir un nouveau code PIN.</string>
+    <string name="change_pin_new_title">Nouveau PIN</string>
+    <string name="change_pin_new_subtitle">Ce code PIN sera utilisé à chaque ouverture de Nyx.</string>
+    <string name="change_pin_confirm_instruction">Répétez votre nouveau code PIN</string>
+    <string name="change_pin_error_incorrect">PIN incorrect</string>
+    <string name="change_pin_error_mismatch">Les PIN ne correspondent pas</string>
+    <string name="change_pin_error_same_as_current">Choisissez un autre PIN</string>
+    <string name="change_pin_error_invalid">Le PIN doit avoir 6 chiffres</string>
+    <string name="change_pin_error_locked_out">Trop d\'essais. Patientez.</string>
+    <string name="change_pin_error_failed">PIN non modifié</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">Code PIN de contrainte</string>
+    <string name="settings_security_duress_pin_description">Un second code PIN qui efface Nyx sur ce téléphone</string>
+    <string name="duress_pin_title">PIN de contrainte</string>
+    <string name="duress_pin_explainer">Saisir ce code PIN à la place du vôtre efface Nyx de ce téléphone définitivement et laisse l\'application comme si elle venait d\'être installée.</string>
+    <string name="duress_pin_biometric_note">Le déverrouillage par empreinte ou visage ouvre Nyx sans code PIN et contourne donc le code PIN de contrainte. Désactivez-le dans les réglages si le code PIN de contrainte doit être le seul accès.</string>
+    <string name="duress_pin_step_up_subtitle">Saisissez votre code PIN pour définir ou désactiver le code PIN de contrainte.</string>
+    <string name="duress_pin_status_on">Code PIN de contrainte défini</string>
+    <string name="duress_pin_turn_off">Désactiver</string>
+    <string name="duress_pin_error_same_as_pin">Doit différer de votre PIN</string>
+    <string name="change_pin_duress_cleared">Votre code PIN de contrainte a été désactivé. Définissez-en un nouveau dans les réglages si vous en voulez toujours un.</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">Conversations</string>
+    <string name="settings_media_quality">Qualité des médias</string>
+    <string name="settings_media_quality_description">Les photos et les vidéos sont toujours réencodées et débarrassées de leurs métadonnées. HD les envoie plus grandes et plus nettes et consomme plus de données. Les signalements sont toujours envoyés en Standard.</string>
+    <string name="settings_media_quality_standard">Standard</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">Double appui sur un message</string>
+    <string name="settings_double_tap_description">Ce que fait un double appui sur la bulle d\'un message.</string>
+    <string name="settings_double_tap_react">Réagir</string>
+    <string name="settings_double_tap_react_value">Réagir %1$s</string>
+    <string name="settings_double_tap_reply">Répondre</string>
+    <string name="settings_double_tap_edit">Modifier</string>
+    <string name="settings_double_tap_off">Désactivé</string>
+    <string name="settings_double_tap_emoji">Emoji de réaction</string>
+    <string name="settings_message_text_size">Taille du texte des messages</string>
+    <string name="settings_message_text_size_description">La taille du texte dans les conversations et dans la zone de saisie.</string>
+    <string name="settings_message_text_size_small">Petite</string>
+    <string name="settings_message_text_size_normal">Normale</string>
+    <string name="settings_message_text_size_large">Grande</string>
+    <string name="settings_message_text_size_extra_large">Très grande</string>
+    <string name="settings_message_text_size_sample">Voici l\'aspect de vos messages.</string>
+
+    <string name="settings_name_saved">Nom enregistré</string>
+    <string name="settings_closed_app_delivery_missing">Les messages n\'arrivent que lorsque Nyx est ouvert. Pour les recevoir quand Nyx est fermé, ce téléphone a besoin de Google Play services ou d\'une appli UnifiedPush comme ntfy. Maximum n\'a besoin ni de l\'un ni de l\'autre.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Les messages n\'arrivent que lorsque Nyx est ouvert. Pour les recevoir quand Nyx est fermé, ce téléphone a besoin d\'une appli UnifiedPush comme ntfy. Maximum n\'en a pas besoin.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">Vos données</string>
+    <string name="settings_delete_account">Tout effacer</string>
+    <string name="settings_delete_account_description">Efface tout ce que le serveur conserve pour livrer vos messages et efface Nyx de ce téléphone.</string>
+    <string name="delete_account_body">Cela efface tout ce que le serveur conserve pour livrer vos messages et tout ce que contient Nyx sur ce téléphone : messages, contacts, médias et clés. C’est irréversible.</string>
+    <string name="delete_account_limit_contacts">Vos contacts ne sont pas prévenus. Les messages que vous avez envoyés restent sur leurs téléphones.</string>
+    <string name="delete_account_limit_subscription">Un abonnement n’est pas résilié. Résiliez-le d’abord dans la boutique.</string>
+    <string name="delete_account_limit_backups">Les fichiers de sauvegarde que vous avez exportés ne sont pas effacés.</string>
+    <string name="delete_account_limit_mailboxes">Les boîtes privées et les whistles ne sont pas fermés ensemble, pour que rien n’indique qu’ils sont à vous. Ils expirent sous 90 jours.</string>
+    <string name="delete_account_action">Tout effacer</string>
+    <string name="delete_account_confirm_title">Tout effacer ?</string>
+    <string name="delete_account_confirm_message">Ce que le serveur conserve pour vous et tout ce que contient Nyx sur ce téléphone disparaîtront définitivement.</string>
+    <string name="delete_account_step_up_subtitle">Saisissez votre PIN pour tout effacer.</string>
+    <string name="delete_account_progress">Effacement…</string>
+    <string name="delete_account_failed">Nyx n’a pas pu joindre le serveur, ce qu’il conserve pour vous est donc toujours là. Réessayez, ou effacez ce téléphone maintenant : ce que le serveur conserve expire alors de lui-même sous 90 jours.</string>
+    <string name="delete_account_retry">Réessayer</string>
+    <string name="delete_account_erase_only">Effacer ce téléphone seulement</string>
+    <string name="delete_account_wipe_failed">Le serveur ne conserve plus rien pour vous, mais Nyx n’a pas pu effacer ce téléphone. Effacez-le maintenant.</string>
+    <string name="delete_account_how_it_works">Comment fonctionne l’effacement</string>
+</resources>

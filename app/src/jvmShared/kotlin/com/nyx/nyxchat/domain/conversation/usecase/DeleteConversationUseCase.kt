@@ -1,0 +1,146 @@
+package com.nyx.nyxchat.domain.conversation.usecase
+
+import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.conversation.DeleteReach
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import com.nyx.nyxchat.domain.model.Result as DomainResult
+
+/**
+ * Deletes a conversation and its local history.
+ *
+ * No protocol message goes to the other participants of a chat unless the delete is for everyone
+ * ([invoke]'s `forEveryone`), so they keep their copy of it. An ACTIVE group we are in is left first (`docs/protocols/groups.md`, "Leaving and removal"), with the same leave the chat
+ * offers: its members are told through the leave outbox, which outlives the delete, so the group
+ * stops sending to us instead of sending to a DID nothing reads. A group that cannot be left stays
+ * as it is, history included. A CLOSED group is deleted as any other conversation. The repository
+ * tells the mediator, on a connection that lists `push/1`, that our DID in the conversation wakes
+ * nothing any more.
+ *
+ * ## For everyone
+ * Offered where [DeleteReach.offeredFor] says so, and a request, never a promise:
+ * - an ACTIVE direct chat queues one `chat-delete` for its peer in the delete's own transaction,
+ *   and the control outbox sends it from the application scope;
+ * - an ACTIVE group is left with `"erase": true`, which asks the members to delete our messages;
+ * - a PENDING or ACTIVE whistle first asks its organisation to erase the thread, synchronously.
+ *   When the organisation cannot be reached nothing is deleted, here or there, and the result is
+ *   [Result.Unreachable]: the person is asked again, or deletes on this phone only.
+ *
+ * Our own blobs of the conversation are asked to be dropped on the mediator in each case.
+ */
+class DeleteConversationUseCase @Inject constructor(
+    private val messageRepository: MessageRepository,
+    private val groupRepository: GroupRepository,
+    private val whistleRepository: WhistleRepository,
+    private val messageDeletion: MessageDeletionRepository,
+    private val flush: FlushControlOutboxUseCase,
+    @ApplicationScope private val scope: CoroutineScope,
+    private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
+) {
+    /**
+     * Outcome of the delete. [Error.errorType] names the failure for the log: the failure's type
+     * (`BlankConversationId` for a blank id, `LeaveGroupFailed` for a leave that failed without
+     * one), never its text, which can quote ids or DIDs. The UI renders its own localized copy.
+     */
+    sealed class Result {
+        data object Success : Result()
+
+        data class Error(val errorType: String) : Result()
+
+        /** Deleted here, and the other side ([name]: the contact, group or organisation) was asked to erase its copy. */
+        data class Asked(val name: String) : Result()
+
+        /** A delete for everyone of a whistle that its organisation could not be asked about: nothing was deleted. */
+        data object Unreachable : Result()
+    }
+
+    suspend operator fun invoke(conversationId: String, forEveryone: Boolean = false): Result {
+        if (conversationId.isBlank()) {
+            return Result.Error(BLANK_CONVERSATION_ID)
+        }
+
+        return try {
+            val conversation = messageRepository.getConversationById(conversationId)
+            if (forEveryone && conversation != null && DeleteReach.offeredFor(conversation)) {
+                return deleteForEveryone(conversation)
+            }
+            if (isActiveGroupOfOurs(conversationId)) {
+                val left = groupRepository.leaveGroup(conversationId)
+                // A leave that failed may still have committed before its delivery failed; only a
+                // group we are still in keeps its history
+                if (left.isFailure && isActiveGroupOfOurs(conversationId)) {
+                    return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
+                }
+            }
+            messageRepository.deleteConversation(conversationId)
+            Result.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.Error(e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun deleteForEveryone(conversation: Conversation): Result {
+        val id = conversation.id
+        val name = conversation.displayName
+        // Read before the rows go: the blobs of our own messages
+        val leftovers = messageDeletion.leftoversOf(id)
+        when (conversation.type) {
+            ConversationType.WHISTLE -> {
+                if (whistleRepository.eraseAtOrganisation(id) is DomainResult.Error) return Result.Unreachable
+                // The organisation took the request: leaving the screen now must not leave the thread half here.
+                // The blobs go on the whistle's own lane, which the delete ends, so they go first
+                withContext(NonCancellable) {
+                    messageDeletion.clearLeftovers(id, leftovers)
+                    messageRepository.deleteConversation(id)
+                }
+            }
+            ConversationType.GROUP -> {
+                if (isActiveGroupOfOurs(id)) {
+                    val left = groupRepository.leaveGroup(id, eraseMine = true)
+                    if (left.isFailure && isActiveGroupOfOurs(id)) {
+                        return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
+                    }
+                }
+                messageRepository.deleteConversation(id)
+                // The person does not wait on the mediator for the blobs
+                scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
+            }
+            else -> {
+                messageRepository.deleteConversation(id, forEveryone = true)
+                sync.get().chatDeleted(id)
+                // Leaving the screen right after the tap must not cancel the send or the blob deletes
+                scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
+                scope.launch { flush() }
+            }
+        }
+        return Result.Asked(name)
+    }
+
+    /** An ACTIVE group conversation we hold our own member record for. */
+    private suspend fun isActiveGroupOfOurs(conversationId: String): Boolean {
+        val conversation = messageRepository.getConversationById(conversationId) ?: return false
+        return conversation.type == ConversationType.GROUP &&
+            conversation.status == ConversationStatus.ACTIVE &&
+            groupRepository.getOurGroupDid(conversationId) != null
+    }
+
+    private companion object {
+        const val BLANK_CONVERSATION_ID = "BlankConversationId"
+        const val LEAVE_GROUP_FAILED = "LeaveGroupFailed"
+    }
+}

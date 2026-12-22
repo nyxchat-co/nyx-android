@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">테마</string>
+    <string name="appearance_theme_dark">다크</string>
+    <string name="appearance_theme_light">라이트</string>
+    <string name="appearance_theme_system">시스템</string>
+    <string name="appearance_setup_title">Nyx의 테마를 선택하세요</string>
+    <string name="appearance_setup_subtitle">기본값은 다크입니다. 언제든지 설정의 테마에서 바꿀 수 있습니다.</string>
+    <string name="appearance_setup_continue">계속</string>
+
+</resources>

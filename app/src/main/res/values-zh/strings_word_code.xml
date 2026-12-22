@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">无法生成一次性代码。请刷新后重试。</string>
+    <string name="word_code_limit">今天生成的一次性代码过多。请稍后再试。</string>
+    <string name="word_code_words_a11y">一次性代码：%1$s</string>
+    <string name="word_code_enter">输入代码</string>
+    <string name="word_code_field_code">八个单词</string>
+    <string name="word_code_field_note">备注（可选）</string>
+    <string name="word_code_note_hint">只有对方能认出的内容。</string>
+    <string name="word_code_send">发送</string>
+    <string name="word_code_error_word">无法识别第 %1$d 个单词。</string>
+    <string name="word_code_error_checksum">这些单词不匹配，请逐个检查。</string>
+    <string name="word_code_error_length">代码由八个单词组成。</string>
+    <string name="word_code_error_invalid">此代码无效或已被使用。</string>
+    <string name="word_code_error_rate">尝试次数过多，请稍后再试。</string>
+    <string name="word_code_sent">请求已发送。对方接受后聊天将打开。</string>
+    <string name="invite_code_pending_name">一次性代码请求</string>
+    <string name="accept_invitation_code_title">连接请求</string>
+    <string name="accept_invitation_code_description">只有在你认识对方时才接受。对方将看到你的资料名称和头像。</string>
+    <string name="accept_invitation_code_from">来自你的一次性代码</string>
+</resources>

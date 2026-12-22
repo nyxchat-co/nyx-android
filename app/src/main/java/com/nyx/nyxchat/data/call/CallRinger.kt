@@ -1,0 +1,133 @@
+package com.nyx.nyxchat.data.call
+
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The ring while the call screen is up (`docs/protocols/calls.md`, "On the device"). The incoming notification rings through
+ * its channel until the screen shows; from then on it posts silently, with no heads-up over the
+ * screen, and this plays the device's ringtone and the vibration in its place until the ring is
+ * answered, declined or over. It follows the ringer switch: silent plays nothing, vibrate only shakes.
+ */
+@Singleton
+class CallRinger @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    /** The call screen is on screen; it owns the ring, and the notification stays quiet. */
+    @Volatile
+    var screenVisible = false
+
+    /** When the call screen was last launched and has not shown yet, or 0. */
+    @Volatile
+    var launchedAt = 0L
+
+    /** An activity other than the call screen is started on an unlocked device: the platform lets a new ring open the call screen. */
+    fun appInForeground(): Boolean = StartedActivities.any &&
+        context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+
+    /** The lock screen shows or the screen is off: where the platform shows a ring's full-screen intent instead of a heads-up. */
+    fun lockedOrDark(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true ||
+        context.getSystemService(PowerManager::class.java)?.isInteractive == false
+
+    /**
+     * The user let the app draw over other apps, the one exemption a background ring has to start the call screen itself.
+     * ColorOS lowers the ring of apps off its own list to default importance, and the system then drops the full-screen intent.
+     */
+    fun mayStartFromBackground(): Boolean = Settings.canDrawOverlays(context)
+
+    /** The user has not turned off full-screen calls for the app (Android 14 and later), which the call screen opened by hand respects too. */
+    fun mayUseFullScreen(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+        context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() != false
+
+    /**
+     * Turns the screen on for a ring on a sleeping device. The full-screen intent does that by itself, but some OEM
+     * builds lower the ring's importance below high and the system then drops the intent, leaving a phone that rings
+     * with its screen dark.
+     */
+    @Suppress("DEPRECATION")
+    fun wakeScreen() {
+        val power = context.getSystemService(PowerManager::class.java) ?: return
+        if (power.isInteractive) return
+        power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, WAKE_TAG).acquire(WAKE_MS)
+    }
+
+    /** The notification stays quiet while the screen shows or its launch is still pending. */
+    fun screenOwnsRing(): Boolean = ringQuiet(screenVisible, launchedAt, SystemClock.elapsedRealtime())
+
+    private var ringtone: Ringtone? = null
+    private var focus: AudioFocusRequest? = null
+
+    /** Plays while a ring is [aloud] under a visible screen, and stops otherwise. */
+    @Synchronized
+    fun follow(aloud: Boolean) {
+        if (aloud && screenVisible) start() else stop()
+    }
+
+    @Synchronized
+    fun stop() {
+        ringtone?.stop()
+        ringtone = null
+        focus?.let { context.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(it) }
+        focus = null
+        context.getSystemService(Vibrator::class.java)?.cancel()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun start() {
+        if (ringtone != null || focus != null) return
+        val doNotDisturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        if (doNotDisturb) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build().also { audio?.requestAudioFocus(it) }
+        if (mode == AudioManager.RINGER_MODE_NORMAL) {
+            ringtone = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))?.apply {
+                audioAttributes = attributes
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isLooping = true
+                play()
+            }
+        }
+        if (mode != AudioManager.RINGER_MODE_SILENT) {
+            context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(VIBRATION_PATTERN, 0), attributes)
+        }
+    }
+
+    companion object {
+        /** How long a launched call screen may take to show before the heads-up comes back. */
+        const val LAUNCH_TIMEOUT_MS = 1_500L
+
+        private val VIBRATION_PATTERN = longArrayOf(0, 1_000, 1_000)
+
+        private const val WAKE_TAG = "nyx:ring-wake"
+
+        /** How long the ring holds the screen on; the device's own screen timeout takes over after it. */
+        private const val WAKE_MS = 3_000L
+    }
+}
+
+internal fun ringQuiet(screenVisible: Boolean, launchedAt: Long, now: Long): Boolean = screenVisible || (launchedAt != 0L && now - launchedAt < CallRinger.LAUNCH_TIMEOUT_MS)
+
+/**
+ * Only a new ring opens the call screen, never over a call screen already up: from a foreground, or [overLockScreen], a loud
+ * ring on a locked or dark device of an app that may draw over others.
+ */
+internal fun opensCallScreen(foreground: Boolean, screenVisible: Boolean, newRing: Boolean, overLockScreen: Boolean): Boolean = newRing && !screenVisible && (foreground || overLockScreen)

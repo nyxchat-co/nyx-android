@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Zakaži slanje</string>
+    <string name="schedule_sheet_title">Zakaži slanje</string>
+    <string name="schedule_sheet_explainer">Nyx je šalje u vreme koje izaberete. Ako je Nyx tada zaključan, poruka odlazi kad ga otključate.</string>
+    <string name="schedule_option_later_today">Kasnije danas</string>
+    <string name="schedule_option_tomorrow_morning">Sutra ujutru</string>
+    <string name="schedule_option_custom">Izaberi datum i vreme</string>
+    <string name="schedule_sends_today">Šalje se danas u %1$s</string>
+    <string name="schedule_sends_tomorrow">Šalje se sutra u %1$s</string>
+    <string name="schedule_sends_day">Šalje se %1$s u %2$s</string>
+    <string name="schedule_sends_when_unlocked">Biće poslata kad otključate</string>
+    <string name="schedule_past_time">Izaberite vreme u budućnosti</string>
+    <string name="schedule_done">Zakazano</string>
+    <string name="schedule_error_not_scheduled">Poruku nije moguće zakazati</string>
+    <string name="schedule_error_gone">Ova poruka je već poslata ili obrisana</string>
+    <string name="schedule_menu_title">Zakazana poruka</string>
+    <string name="schedule_menu_edit">Izmeni tekst</string>
+    <string name="schedule_menu_change_time">Promeni vreme</string>
+    <string name="schedule_menu_send_now">Pošalji odmah</string>
+    <string name="schedule_edit_title">Izmeni zakazanu poruku</string>
+    <string name="schedule_edit_save">Sačuvaj</string>
+    <string name="schedule_picker_date_title">Izaberite datum</string>
+    <string name="schedule_picker_time_title">Izaberite vreme</string>
+    <string name="schedule_picker_next">Dalje</string>
+    <string name="schedule_picker_confirm">Zakaži</string>
+    <string name="schedule_bubble_action">Otvori opcije zakazane poruke</string>
+
+</resources>

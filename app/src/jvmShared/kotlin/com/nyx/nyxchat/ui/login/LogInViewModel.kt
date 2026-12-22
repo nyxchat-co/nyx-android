@@ -1,0 +1,587 @@
+package com.nyx.nyxchat.ui.login
+
+import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
+import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
+import com.nyx.nyxchat.domain.auth.usecase.GetPinAttemptInfoUseCase
+import com.nyx.nyxchat.domain.auth.usecase.HasBiometricBlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricEnrolCipherUseCase
+import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricUnlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.RemoveBiometricBlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.ScheduleBiometricRekeyUseCase
+import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
+import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
+import com.nyx.nyxchat.domain.backup.RecoverInterruptedRestoreUseCase
+import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
+import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
+import com.nyx.nyxchat.domain.user.usecase.GetLockScreenProfileUseCase
+import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.crypto.Cipher
+import javax.inject.Inject
+
+data class LogInUiState(
+    val isLoading: Boolean = true,
+    val biometricsEnabled: Boolean = false,
+    val showPinInput: Boolean = false,
+    val pinLength: Int = 0, // Only track length, not the actual PIN
+    val showError: Boolean = false,
+    val errorMessage: String = "",
+    val loginSuccess: Boolean = false,
+    val showBiometricPrompt: Boolean = false,
+    val isLockedOut: Boolean = false,
+    val lockoutMessage: String = "",
+    val lockoutTimeOnly: String = "",
+    val remainingAttempts: Int = AppConstants.Security.MAX_PIN_ATTEMPTS,
+    val showWrongPinModal: Boolean = false,
+    val shouldResetPin: Boolean = false,
+    /** The decrypt cipher the login prompt's `CryptoObject` wraps; set with [showBiometricPrompt]. */
+    val biometricCipher: Cipher? = null,
+    /** True while the login prompt is the second try after the Keystore dropped the first, so it asks to touch the sensor again. */
+    val biometricRetry: Boolean = false,
+    /** The encrypt cipher of the one-time enrolment prompt that follows a PIN login; null when none is due. */
+    val biometricEnrolCipher: Cipher? = null,
+)
+
+@HiltViewModel
+class LogInViewModel
+@Inject
+constructor(
+    // The texts the state carries as strings, in the language picked in Nyx on every API level
+    private val strings: AppLanguageStrings,
+    private val getLockScreenProfileUseCase: GetLockScreenProfileUseCase,
+    private val validatePinUseCase: ValidatePinUseCase,
+    private val getPinAttemptInfoUseCase: GetPinAttemptInfoUseCase,
+    private val clearExpiredLockoutUseCase: ClearExpiredLockoutUseCase,
+    private val authStateManager: AuthenticationStateManager,
+    private val recoverInterruptedRestore: RecoverInterruptedRestoreUseCase,
+    private val hasBiometricBlock: HasBiometricBlockUseCase,
+    private val prepareBiometricUnlock: PrepareBiometricUnlockUseCase,
+    private val unlockWithBiometric: UnlockWithBiometricUseCase,
+    private val prepareBiometricEnrolCipher: PrepareBiometricEnrolCipherUseCase,
+    private val enrollBiometricWrap: EnrollBiometricWrapUseCase,
+    private val removeBiometricBlock: RemoveBiometricBlockUseCase,
+    private val scheduleBiometricRekey: ScheduleBiometricRekeyUseCase,
+    private val setBiometricsEnabled: SetBiometricsEnabledUseCase,
+    private val repairSetupFlag: RepairSetupFlagUseCase,
+) : BaseViewModel() {
+    private val _uiState = MutableStateFlow(LogInUiState())
+    val uiState: StateFlow<LogInUiState> = _uiState.asStateFlow()
+
+    // No profile could be read although the login was reached: the setup flag is lost while the key
+    // vault is committed. The PIN that opens the vault writes the flag again.
+    private var setupFlagLost = false
+
+    /**
+     * The digits typed so far, kept in memory only so a rotation of the screen does not empty the
+     * pad: never in [uiState], never saved with the instance state, and gone once a check starts
+     * or the pad resets.
+     */
+    var typedPin: String = ""
+        private set
+
+    // The biometric prompt opens by itself once per visit to this screen. Dismissing it leaves
+    // the fingerprint button to open it again, and a reload must not reopen it uninvited.
+    private var biometricPromptOffered = false
+
+    // A lockout at load took the fingerprint away without using up the offer; the end of the lockout gives it back
+    private var biometricWaitsOnLockout = false
+
+    // The prompt is repeated once per visit when the Keystore dropped its operation while it waited
+    private var biometricRetried = false
+
+    // Biometrics are on but the vault has no biometric block yet: one whose Keystore
+    // key a new enrolment invalidated and the user turned on again.
+    // The PIN login that follows raises one enrolment prompt, exactly once.
+    private var biometricEnrolDue = false
+
+    private var isCountdownRunning = false
+
+    // A PIN is being checked. The check counts its attempt before it runs, and a lockout that
+    // the fifth attempt writes then shows in the attempt flow even if the PIN turns out right;
+    // the check's own result is what the screen shows.
+    @Volatile
+    private var isValidating = false
+
+    // A fingerprint unlock is running; it can wait behind a running backup or transfer
+    private var isBiometricUnlocking = false
+
+    /**
+     * Formats lockout time into a human-readable string using proper pluralization.
+     *
+     * @param seconds Number of seconds to format
+     * @return Formatted string like "30 seconds", "5 minutes", or "2 hours"
+     */
+    private fun formatLockoutTime(seconds: Long): String = when {
+        seconds <= 1 -> "" // Don't show anything for 1 second or less
+        seconds < 60 -> strings.getQuantityString(R.plurals.lockout_seconds, seconds.toInt())
+        seconds < 3600 -> strings.getQuantityString(R.plurals.lockout_minutes, (seconds / 60).toInt())
+        else -> strings.getQuantityString(R.plurals.lockout_hours, (seconds / 3600).toInt())
+    }
+
+    init {
+        observePinAttempts()
+    }
+
+    private fun observePinAttempts() {
+        viewModelScope.launch {
+            getPinAttemptInfoUseCase().collect { info ->
+                if (isValidating) return@collect
+                val timeFormatted = formatLockoutTime(info.remainingLockoutSeconds)
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLockedOut = info.isLockedOut,
+                        lockoutMessage =
+                        if (info.isLockedOut) {
+                            strings.getString(R.string.login_lockout_message, timeFormatted)
+                        } else {
+                            ""
+                        },
+                        lockoutTimeOnly = timeFormatted,
+                        remainingAttempts = info.remainingAttempts,
+                    )
+
+                // Show modal immediately if already locked out when screen loads
+                if (info.isLockedOut && !_uiState.value.showWrongPinModal) {
+                    _uiState.value = _uiState.value.copy(showWrongPinModal = true)
+                }
+
+                // Start countdown timer if locked out
+                if (info.isLockedOut) {
+                    startLockoutCountdown()
+                }
+            }
+        }
+    }
+
+    private fun startLockoutCountdown() {
+        if (isCountdownRunning) return
+
+        isCountdownRunning = true
+        viewModelScope.launch {
+            while (_uiState.value.isLockedOut) {
+                val info = getPinAttemptInfoUseCase().first()
+
+                // One second left counts as expired, so the UI never shows 0
+                if (!info.isLockedOut || info.remainingLockoutSeconds <= 1) {
+                    // Lockout expired or about to expire - clear it from storage and reset UI to clean state
+                    clearExpiredLockoutUseCase()
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isLockedOut = false,
+                            lockoutMessage = "",
+                            lockoutTimeOnly = "",
+                            showError = false,
+                            errorMessage = "",
+                            showWrongPinModal = false, // Close the modal
+                            pinLength = 0, // Reset PIN length to 0 immediately
+                            shouldResetPin = true, // Reset PIN input field
+                            remainingAttempts = AppConstants.Security.MAX_PIN_ATTEMPTS, // Reset attempts to full
+                        )
+                    break
+                }
+
+                // Update the countdown message (only show if more than 1 second remaining)
+                val timeFormatted = formatLockoutTime(info.remainingLockoutSeconds)
+                _uiState.value =
+                    _uiState.value.copy(
+                        lockoutMessage = strings.getString(R.string.login_lockout_message, timeFormatted),
+                        lockoutTimeOnly = timeFormatted,
+                    )
+
+                // Wait before updating again
+                delay(AppConstants.UI.COUNTDOWN_INTERVAL_MS)
+            }
+            isCountdownRunning = false
+            if (biometricWaitsOnLockout && !_uiState.value.isLockedOut) {
+                biometricWaitsOnLockout = false
+                biometricPromptOffered = true
+                launchWithErrorHandling { preparePrompt(promptNow = false) }
+            }
+        }
+    }
+
+    /**
+     * Loads whether biometrics unlock the app, which picks the layout. Only the lock screen's
+     * profile is read: the display name and avatar are in the database, which the PIN opens, so
+     * the greeting has no name.
+     */
+    fun loadUserData() {
+        launchWithErrorHandling {
+            try {
+                when (val result = getLockScreenProfileUseCase()) {
+                    is GetLockScreenProfileUseCase.Result.Success -> {
+                        val profile = result.profile
+                        val pinShown = _uiState.value.showPinInput
+                        _uiState.value =
+                            _uiState.value.copy(
+                                // The spinner stays while the biometric cipher is prepared, so the PIN pad does not flash
+                                isLoading = profile.biometricsEnabled,
+                                biometricsEnabled = profile.biometricsEnabled,
+                                showPinInput = true,
+                            )
+                        if (profile.biometricsEnabled) {
+                            try {
+                                prepareBiometricLogin(pinShown)
+                            } finally {
+                                _uiState.value = _uiState.value.copy(isLoading = false)
+                            }
+                        }
+                    }
+                    is GetLockScreenProfileUseCase.Result.NoUser -> {
+                        // No profile is readable: the setup flag is lost while the vault is committed
+                        // (the start check sent us here). The PIN pad still shows, and the PIN that
+                        // opens the vault writes the flag again.
+                        setupFlagLost = true
+                        _uiState.value =
+                            _uiState.value.copy(
+                                isLoading = false,
+                                biometricsEnabled = false,
+                                showPinInput = true,
+                            )
+                    }
+                }
+            } catch (e: Exception) {
+                // If there's an error loading preferences, show the PIN pad
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        biometricsEnabled = false,
+                        showPinInput = true,
+                    )
+                handleError(e)
+            }
+        }
+    }
+
+    /**
+     * Offers the fingerprint login when biometrics are on and the vault has a biometric block; the
+     * prompt opens by itself once per visit. Without a block the PIN pad stays and the PIN login
+     * enrols one ([biometricEnrolDue]). A key a new biometric enrolment invalidated turns
+     * biometrics off and says so. A reload after the prompt was offered keeps the page the user
+     * was on, as [pinShown] says.
+     */
+    private suspend fun prepareBiometricLogin(pinShown: Boolean) {
+        if (!hasBiometricBlock()) {
+            biometricEnrolDue = true
+            return
+        }
+        if (biometricPromptOffered) {
+            _uiState.value = _uiState.value.copy(showPinInput = pinShown)
+            return
+        }
+        biometricPromptOffered = true
+        preparePrompt(promptNow = true)
+    }
+
+    /** Prepares a decrypt cipher and shows the fingerprint screen, with the prompt when [promptNow]. */
+    private suspend fun preparePrompt(promptNow: Boolean) {
+        if (_uiState.value.isLockedOut) {
+            // The PIN lockout covers the fingerprint too; the offer is not spent
+            biometricWaitsOnLockout = true
+            biometricPromptOffered = false
+            _uiState.value = _uiState.value.copy(showPinInput = true)
+            return
+        }
+        when (val prepared = prepareBiometricUnlock()) {
+            is BiometricVault.UnlockCipher.Ready ->
+                _uiState.value = _uiState.value.copy(
+                    showPinInput = false,
+                    showBiometricPrompt = promptNow,
+                    biometricCipher = prepared.cipher,
+                )
+            BiometricVault.UnlockCipher.Invalidated -> onBiometricInvalidated()
+            BiometricVault.UnlockCipher.Unavailable -> _uiState.value = _uiState.value.copy(showPinInput = true)
+        }
+    }
+
+    /** The biometric key is gone: biometrics go off, the block goes, and the PIN pad says why. */
+    private suspend fun onBiometricInvalidated() {
+        setBiometricsEnabled(SetBiometricsEnabledUseCase.Params(false))
+        removeBiometricBlock()
+        _uiState.value =
+            _uiState.value.copy(
+                biometricsEnabled = false,
+                showPinInput = true,
+                showBiometricPrompt = false,
+                biometricCipher = null,
+                showError = true,
+                errorMessage = strings.getString(R.string.login_biometric_invalidated_notice),
+            )
+    }
+
+    fun onPinChange(newPin: String) {
+        typedPin = newPin
+        // Only update the length in UI state, not the actual PIN
+        _uiState.value =
+            _uiState.value.copy(
+                pinLength = newPin.length,
+                showError = false,
+                errorMessage = "",
+            )
+
+        if (newPin.length == AppConstants.Security.PIN_LENGTH) {
+            // Immediately validate and clear from memory
+            validatePin(newPin)
+        }
+    }
+
+    /**
+     * Starts the check of a PIN unless one is already running: every check counts an attempt, so a
+     * second call during the Argon2 check would burn a second attempt for the one PIN typed. The
+     * flag is set before the launch, so a second call in the same frame is turned away too.
+     */
+    private fun validatePin(enteredPin: String) {
+        if (isValidating) return
+        isValidating = true
+        typedPin = ""
+        launchWithErrorHandling(onError = { resetPinPad() }) {
+            try {
+                checkPin(enteredPin)
+            } finally {
+                isValidating = false
+            }
+        }
+    }
+
+    private suspend fun checkPin(enteredPin: String) {
+        // The unlock and the start of the session are one step, so the close of a lock cannot
+        // zero the keys between them. Navia initialises for returning users inside it.
+        // It runs before loginSuccess, which navigates to HOME: the session is open
+        // before HOME shows, even when the close of a lock still holds the start up.
+        val unlocked = authStateManager.unlockAndStartSession(
+            unlock = { validatePinUseCase(ValidatePinUseCase.Params(enteredPin)) },
+            opened = { it is ValidatePinUseCase.Result.Success },
+        )
+        when (val result = unlocked) {
+            is ValidatePinUseCase.Result.Success -> {
+                // The gate is open: an interrupted restore's leftovers go before HOME shows.
+                recoverInterruptedRestore()
+                // And a setup flag that was lost is written again, so the profile reads next time
+                if (setupFlagLost) {
+                    repairSetupFlag()
+                    setupFlagLost = false
+                }
+
+                // The keys are in the gate: a biometric block is wrapped before HOME shows
+                if (biometricEnrolDue) startBiometricEnrol() else _uiState.value = _uiState.value.copy(loginSuccess = true)
+            }
+            is ValidatePinUseCase.Result.InvalidPin -> {
+                val attemptInfo = getPinAttemptInfoUseCase().first()
+                val remainingAttempts = attemptInfo.remainingAttempts
+
+                // Show modal warning when user has only 1 attempt left before lockout
+                val shouldShowModal = remainingAttempts == 1
+
+                val errorMessage =
+                    when {
+                        shouldShowModal -> "" // No inline error when modal shows
+                        remainingAttempts > 1 -> strings.getQuantityString(R.plurals.login_pin_attempts_remaining, remainingAttempts)
+                        else -> strings.getString(R.string.error_pin_incorrect_retry)
+                    }
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        showError = !shouldShowModal && errorMessage.isNotEmpty(),
+                        errorMessage = errorMessage,
+                        pinLength = 0,
+                        showWrongPinModal = shouldShowModal,
+                        shouldResetPin = true,
+                    )
+            }
+            is ValidatePinUseCase.Result.LockedOut -> {
+                _uiState.value =
+                    _uiState.value.copy(
+                        showError = false, // Don't show inline error when locked out
+                        errorMessage = "",
+                        pinLength = 0,
+                        isLockedOut = true,
+                        showWrongPinModal = true, // Show modal immediately for lockout
+                    )
+                startLockoutCountdown()
+            }
+            is ValidatePinUseCase.Result.Error -> {
+                // A check that could not run (the Keystore or the storage failed) is no wrong PIN:
+                // it says so and clears the pad, so the person retypes against a clean field
+                val errorRes = when (result.errorType) {
+                    ValidatePinUseCase.Result.ErrorType.AUTHENTICATION_FAILED -> R.string.error_authentication_failed_retry
+                    ValidatePinUseCase.Result.ErrorType.VALIDATION_ERROR -> R.string.login_pin_check_failed
+                    ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED -> R.string.login_unlock_phone_first
+                }
+                _uiState.value =
+                    _uiState.value.copy(
+                        showError = true,
+                        errorMessage = strings.getString(errorRes),
+                        pinLength = 0,
+                        shouldResetPin = true,
+                    )
+            }
+        }
+    }
+
+    /** Empties the PIN pad after a check that ended without an answer. */
+    private fun resetPinPad() {
+        typedPin = ""
+        _uiState.value = _uiState.value.copy(pinLength = 0, shouldResetPin = true)
+    }
+
+    fun switchToPin() {
+        _uiState.value =
+            _uiState.value.copy(
+                showPinInput = true,
+                pinLength = 0,
+                showError = false,
+                errorMessage = "",
+            )
+    }
+
+    /** The fingerprint button: a prompt needs a fresh cipher, since one serves a single prompt. */
+    fun requestBiometricAuthentication() {
+        launchWithErrorHandling { preparePrompt(promptNow = true) }
+    }
+
+    /**
+     * The login prompt succeeded. [cipher] is the one its `CryptoObject` carried, now authorised:
+     * it opens the vault's biometric block, which loads the data keys into the key gate.
+     */
+    fun onBiometricSuccess(cipher: Cipher?) {
+        launchWithErrorHandling {
+            _uiState.value = _uiState.value.copy(showBiometricPrompt = false, biometricCipher = null)
+            if (cipher == null) {
+                _uiState.value = _uiState.value.copy(showPinInput = true)
+                return@launchWithErrorHandling
+            }
+            isBiometricUnlocking = true
+            try {
+                unlockWithFingerprint(cipher)
+            } finally {
+                isBiometricUnlocking = false
+            }
+        }
+    }
+
+    private suspend fun unlockWithFingerprint(cipher: Cipher) {
+        // One step with the session start; see validatePin
+        val unlocked = authStateManager.unlockAndStartSession(
+            unlock = { unlockWithBiometric(UnlockWithBiometricUseCase.Params(cipher)) },
+            opened = { it == UnlockWithBiometricUseCase.Result.Success },
+        )
+        when (unlocked) {
+            UnlockWithBiometricUseCase.Result.Success -> {
+                recoverInterruptedRestore()
+
+                _uiState.value = _uiState.value.copy(loginSuccess = true)
+            }
+            UnlockWithBiometricUseCase.Result.Invalidated -> onBiometricInvalidated()
+            UnlockWithBiometricUseCase.Result.Expired -> retryBiometricOrFallBack()
+            UnlockWithBiometricUseCase.Result.NotAuthenticated -> {
+                scheduleBiometricRekey()
+                biometricEnrolDue = true
+                fallBackToPin()
+            }
+            UnlockWithBiometricUseCase.Result.Error -> fallBackToPin()
+        }
+    }
+
+    /**
+     * The user left the screen for the background: the next load offers the fingerprint prompt
+     * again, as an unlock after a lock does. A rotation does not call this. Nothing is re-armed
+     * while an unlock or the login is under way, or the enrolment prompt is due, so no second
+     * prompt can queue a second unlock.
+     */
+    fun rearmBiometricPrompt() {
+        val state = _uiState.value
+        if (isValidating || isBiometricUnlocking || state.loginSuccess || state.biometricEnrolCipher != null) return
+        biometricPromptOffered = false
+        biometricRetried = false
+    }
+
+    fun onBiometricCancelled() {
+        _uiState.value = _uiState.value.copy(showBiometricPrompt = false, biometricCipher = null, biometricRetry = false)
+    }
+
+    /** One more prompt with a fresh cipher after the Keystore dropped the idle operation; the second failure shows the PIN pad. */
+    private suspend fun retryBiometricOrFallBack() {
+        if (biometricRetried) {
+            fallBackToPin()
+            return
+        }
+        biometricRetried = true
+        _uiState.value = _uiState.value.copy(biometricRetry = true)
+        preparePrompt(promptNow = true)
+    }
+
+    /** The PIN pad with a notice, so a failed fingerprint login is never silent. Biometrics and the block stay. */
+    private fun fallBackToPin() {
+        _uiState.value =
+            _uiState.value.copy(
+                showPinInput = true,
+                showBiometricPrompt = false,
+                biometricCipher = null,
+                biometricRetry = false,
+                showError = true,
+                errorMessage = strings.getString(R.string.login_biometric_failed_notice),
+            )
+    }
+
+    /** Raises the one enrolment prompt after a PIN login; without a cipher biometrics go off. */
+    private suspend fun startBiometricEnrol() {
+        biometricEnrolDue = false
+        when (val prepared = prepareBiometricEnrolCipher()) {
+            is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
+                _uiState.value = _uiState.value.copy(biometricEnrolCipher = prepared.cipher)
+            PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.Unsupported -> declineBiometricEnrol()
+        }
+    }
+
+    /** The enrolment prompt succeeded: the data keys in the gate are wrapped under its cipher. */
+    fun onBiometricEnrolSuccess(cipher: Cipher?) {
+        launchWithErrorHandling {
+            _uiState.value = _uiState.value.copy(biometricEnrolCipher = null)
+            if (cipher != null && enrollBiometricWrap(EnrollBiometricWrapUseCase.Params(cipher)) == EnrollBiometricWrapUseCase.Result.Success) {
+                _uiState.value = _uiState.value.copy(loginSuccess = true)
+            } else {
+                declineBiometricEnrol()
+            }
+        }
+    }
+
+    /** The enrolment prompt was cancelled or failed: biometrics go off and the login goes on. */
+    fun onBiometricEnrolDeclined() {
+        launchWithErrorHandling {
+            _uiState.value = _uiState.value.copy(biometricEnrolCipher = null)
+            declineBiometricEnrol()
+        }
+    }
+
+    private suspend fun declineBiometricEnrol() {
+        setBiometricsEnabled(SetBiometricsEnabledUseCase.Params(false))
+        removeBiometricBlock()
+        _uiState.value = _uiState.value.copy(biometricsEnabled = false, biometricEnrolCipher = null, loginSuccess = true)
+    }
+
+    fun onWrongPinModalDismissed() {
+        _uiState.value =
+            _uiState.value.copy(
+                showWrongPinModal = false,
+                shouldResetPin = if (!_uiState.value.isLockedOut) true else false, // Only reset if not locked out
+            )
+    }
+
+    fun onPinResetHandled() {
+        typedPin = ""
+        _uiState.value = _uiState.value.copy(shouldResetPin = false)
+    }
+}

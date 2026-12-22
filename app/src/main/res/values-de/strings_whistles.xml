@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">Organisationen</string>
+    <string name="whistles_directory_subtitle">Wählen Sie, wer Ihren Hinweis erhält.</string>
+    <string name="whistles_directory_search_hint">Organisationen suchen</string>
+    <string name="whistles_directory_empty">Derzeit nimmt keine Organisation Hinweise entgegen</string>
+    <string name="whistles_directory_empty_subtitle">Schauen Sie später wieder vorbei.</string>
+    <string name="whistles_directory_empty_about">Ein Hinweis ist eine anonyme Nachricht an eine Redaktion, eine NGO oder eine andere Organisation. Er wird über Tor von einem Einmalkonto gesendet, das nicht mit Ihrem Nyx-Konto verknüpft ist, und nur diese Organisation kann ihn lesen.</string>
+    <string name="whistles_directory_no_matches">Keine Organisation passt zu „%1$s“.</string>
+    <string name="whistles_directory_no_matches_filters">Keine Organisation passt zu den gewählten Filtern.</string>
+    <string name="whistles_directory_offline_hint">Zuletzt gespeicherte Liste. Das Verzeichnis war nicht erreichbar.</string>
+    <string name="whistles_directory_browse">Organisationen durchsuchen</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">Ausgewählt</string>
+    <string name="whistles_filter_state_not_selected">Nicht ausgewählt</string>
+    <string name="whistles_filter_all_kinds">Alle</string>
+    <string name="whistles_filters_title">Filter</string>
+    <string name="whistles_filters_button">Filter</string>
+    <string name="whistles_filters_button_count">Filter (%1$d)</string>
+    <string name="whistles_filters_topics">Themen</string>
+    <string name="whistles_filters_language">Sprache</string>
+    <string name="whistles_filters_country">Land</string>
+    <string name="whistles_filters_clear">Filter zurücksetzen</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">Über</string>
+    <string name="whistles_org_verified">Verifiziert</string>
+    <string name="whistles_org_unverified">Nicht verifiziert</string>
+    <string name="whistles_org_verification_date">Verifiziert am %1$s</string>
+    <string name="whistles_org_languages">Liest</string>
+    <string name="whistles_org_kind">Art</string>
+    <string name="whistles_org_topics">Themen</string>
+    <string name="whistles_org_countries">Länder</string>
+    <string name="whistles_org_international">International</string>
+    <string name="whistles_org_response_time">Übliche Antwortzeit</string>
+    <string name="whistles_org_policy_link">Richtlinie lesen</string>
+    <string name="whistles_org_website">Website besuchen</string>
+    <string name="whistles_org_retention">Speicherdauer</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">%1$d Tag gespeichert</item>
+        <item quantity="other">%1$d Tage gespeichert</item>
+    </plurals>
+    <string name="whistles_org_inactive">Nimmt keine Hinweise an</string>
+    <string name="whistles_org_inactive_explanation">Diese Organisation nimmt derzeit keine neuen Hinweise an.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">Hinweis starten</string>
+    <string name="whistles_start_title">Hinweis starten</string>
+    <string name="whistles_start_subtitle">Ihre erste Nachricht geht an %1$s.</string>
+    <string name="whistles_start_first_message_label">Ihre Nachricht</string>
+    <string name="whistles_start_first_message_hint">Schreiben Sie, was die Organisation wissen soll.</string>
+    <string name="whistles_start_send">Senden</string>
+    <string name="whistles_start_sending">Wird gesendet…</string>
+    <string name="whistles_start_error_empty">Schreiben Sie eine Nachricht, bevor Sie senden.</string>
+    <string name="whistles_start_error_too_long">Ihre Nachricht ist länger als %1$d Zeichen.</string>
+    <string name="whistles_thread_error_too_long">Ihre Nachricht ist länger als %1$d Zeichen.</string>
+
+    <string name="whistles_anonymity_notice_title">Bevor Sie schreiben</string>
+    <string name="whistles_anonymity_notice">Für diesen Hinweis wird eine neue anonyme Identität erzeugt, und Ihr Name wird nie übermittelt. Die Organisation sieht nur das, was Sie schreiben.\n\nNachrichten sind von Ihrem Gerät bis zum Nyx-Posteingang der Organisation verschlüsselt.\n\nDie Infrastruktur von Nyx, die die Nachricht befördert, kann sehen, dass Ihr Gerät einen Hinweis an diese Organisation begonnen hat, aber nicht, was darin steht.\n\nLinks zur eigenen Website der Organisation verlassen Nyx. Wer einen davon öffnet, zeigt dieser Website seine IP-Adresse, und Nyx kann das nicht verbergen.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Nyx verlassen, um diesen Link zu öffnen?</string>
+    <string name="whistles_external_link_body">Der Link wird in Ihrem Browser außerhalb von Tor geöffnet, die Website sieht Ihre IP-Adresse und der Besuch ist nicht anonym.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">Link öffnen</string>
+    <string name="whistles_external_link_cancel">Hier bleiben</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">Wartet auf die Organisation</string>
+    <string name="whistles_status_closed">Geschlossen</string>
+    <string name="whistles_pending_banner">Wartet darauf, dass die Organisation annimmt. Danach können Sie weiterschreiben.</string>
+    <string name="whistles_closed_banner">Dieser Hinweis ist geschlossen. Sie können ihn weiter lesen, aber nichts mehr senden.</string>
+    <string name="whistles_waiting_for_tor_banner">Verbindung über Tor wird aufgebaut. Ihre Nachricht ist gespeichert und wird gesendet, sobald die Verbindung steht.</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">Die Organisation ist gerade ausgelastet. Ihr Hinweis ist gespeichert und wird um %1$s erneut versucht.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">Hinweis schließen</string>
+    <string name="whistles_close_confirm_title">Diesen Hinweis schließen?</string>
+    <string name="whistles_close_confirm_body">Die Organisation erfährt, dass Sie den Hinweis verlassen haben. Das Gespräch bleibt auf Ihrem Gerät, aber keine Seite kann noch etwas senden.</string>
+    <string name="whistles_close_confirm_confirm">Schließen</string>
+    <string name="whistles_close_confirm_cancel">Abbrechen</string>
+    <string name="whistles_closed_toast">Hinweis geschlossen</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">Das Organisationsverzeichnis war nicht erreichbar.</string>
+    <string name="whistles_error_signature_invalid">Das Verzeichnis ließ sich nicht verifizieren und wurde deshalb nicht verwendet.</string>
+    <string name="whistles_error_directory_expired">Die Organisationsliste ist veraltet. Neue Hinweise sind pausiert, bis sie aktualisiert wird. Prüfe Datum und Uhrzeit deines Geräts und versuche es dann erneut.</string>
+    <string name="whistles_error_entry_changed">Die Angaben dieser Organisation haben sich geändert. Prüfe sie und sende erneut.</string>
+    <string name="whistles_error_org_inactive">Diese Organisation nimmt keine neuen Hinweise an.</string>
+    <string name="whistles_error_org_not_listed">Diese Organisation steht nicht mehr im Verzeichnis.</string>
+    <string name="whistles_error_generic">Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.</string>
+    <string name="whistles_error_open_failed">Der Hinweis konnte nicht gestartet werden.</string>
+    <string name="whistles_error_network">Keine Verbindung. Prüfen Sie Ihr Netzwerk und versuchen Sie es erneut.</string>
+    <string name="whistles_error_close_failed">Der Hinweis konnte nicht geschlossen werden.</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">Logo von %1$s</string>
+    <string name="content_desc_verified_badge">Verifizierte Organisation</string>
+    <string name="content_desc_whistle_open_org">Details zur Organisation öffnen</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">Medien</string>
+    <string name="whistles_kind_ngo">NGO</string>
+    <string name="whistles_kind_public_body">Behörde</string>
+    <string name="whistles_kind_company">Unternehmen</string>
+    <string name="whistles_kind_union">Gewerkschaft</string>
+    <string name="whistles_kind_legal">Rechtshilfe</string>
+    <string name="whistles_topic_corruption">Korruption</string>
+    <string name="whistles_topic_public_procurement">Öffentliche Beschaffung</string>
+    <string name="whistles_topic_finance">Finanzen</string>
+    <string name="whistles_topic_environment">Umwelt</string>
+    <string name="whistles_topic_health">Gesundheit</string>
+    <string name="whistles_topic_food_product_safety">Lebensmittel- und Produktsicherheit</string>
+    <string name="whistles_topic_consumer">Verbraucherschutz</string>
+    <string name="whistles_topic_privacy_tech">Datenschutz und Technologie</string>
+    <string name="whistles_topic_labour">Arbeit</string>
+    <string name="whistles_topic_human_rights">Menschenrechte</string>
+    <string name="whistles_topic_justice_police">Justiz und Polizei</string>
+    <string name="whistles_topic_security_defence">Sicherheit und Verteidigung</string>
+    <string name="whistles_topic_politics">Politik</string>
+    <string name="whistles_topic_education">Bildung</string>
+    <string name="whistles_topic_transport">Verkehr</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">Stattdessen schreiben</string>
+    <string name="whistles_voice_warning_title">Ihre Stimme kann Sie identifizieren</string>
+    <string name="whistles_voice_warning_body">Auch ohne Ihren Namen können Menschen, die Sie kennen, Ihre Stimme erkennen. Bei einem Hinweis ist Schreiben sicherer.</string>
+    <string name="whistles_voice_record_anyway">Trotzdem aufnehmen</string>
+
+</resources>

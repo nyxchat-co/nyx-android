@@ -1,0 +1,265 @@
+package com.nyx.nyxchat.desktop
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.data.attachments.decode.DecodeSelfCheck
+import com.nyx.nyxchat.data.attachments.media.FfmpegTool
+import com.nyx.nyxchat.data.attachments.media.Mp4VoiceReader
+import com.nyx.nyxchat.domain.attachment.model.VideoSupport
+import com.nyx.nyxchat.data.call.rust.NYX_WINDOW_TITLE
+import com.nyx.nyxchat.desktop.di.DaggerDesktopComponent
+import com.nyx.nyxchat.desktop.di.StorageModule
+import com.nyx.nyxchat.desktop.security.systemDeviceSecretStore
+import com.nyx.nyxchat.desktop.files.acceptMediaDrops
+import com.nyx.nyxchat.desktop.media.DesktopVoice
+import com.nyx.nyxchat.desktop.security.DesktopAppDirs
+import com.nyx.nyxchat.desktop.security.InstanceLock
+import com.nyx.nyxchat.desktop.shell.HANDOVER_FLAG
+import com.nyx.nyxchat.desktop.shell.LockWatcher
+import com.nyx.nyxchat.desktop.shell.handleShortcut
+import com.nyx.nyxchat.desktop.shell.ShortcutMenuBar
+import com.nyx.nyxchat.desktop.shell.SystemSession
+import com.nyx.nyxchat.desktop.window.CaptureExclusion
+import com.nyx.nyxchat.desktop.window.ScreenShareStopWindow
+import com.nyx.nyxchat.utils.logging.Logger
+import com.nyx.nyxchat.desktop.shell.WindowClose
+import com.nyx.nyxchat.resources.AndroidResources
+import java.awt.Desktop
+import java.awt.Dimension
+import java.awt.desktop.AppReopenedListener
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.system.exitProcess
+
+private const val HANDOVER_WAIT_MS = 10_000L
+private const val SELF_CHECK_FLAG = "--self-check"
+private const val VOICE_FIXTURE = "/voice/android-voice-16k.m4a"
+private const val VOICE_FIXTURE_SECONDS = 2
+private const val CAPTURE_NOTICE_MARKER = "capture-notice-shown"
+private const val TRAY_NOTICE_MARKER = "tray-notice-shown"
+private const val UNBOUND_NOTICE_MARKER = "vault-unbound-notice-shown"
+private const val TAG = "Desktop"
+
+/**
+ * Runs every start-up check of the packaged app and writes the outcome to [result]; the exit code is 0 when all held. The
+ * checks end with the decoders of a contact's bytes: a picture through the decode child, and the voice note of an Android
+ * phone through the voice decoder of this system, the child on macOS and Windows and the isolated FFmpeg on Linux.
+ */
+private fun selfCheck(result: File): Int {
+    val work = Files.createTempDirectory("nyx-self-check").toFile()
+    try {
+        verifyInstall()
+        val ffmpeg = FfmpegTool.bundled()
+        check(ffmpeg != null || !System.getProperty("os.name").startsWith("Linux")) { "This Linux app holds no FFmpeg" }
+        ffmpeg?.verify()
+        val outcome = DecodeSelfCheck.run(work)
+        check(outcome.failure == null) { "The decode child failed: ${outcome.failure} in ${outcome.tier}" }
+        val note = Mp4VoiceReader.read(checkNotNull(DesktopVoice::class.java.getResourceAsStream(VOICE_FIXTURE)) { "The voice fixture is not in the app" }.use { it.readBytes() })
+        val voice = DesktopVoice(System.getProperty("os.name"), File(work, "voice")).decoder.decode(note)
+        check(voice.sampleRate == note.sampleRate && abs(voice.samples.size - note.sampleRate * VOICE_FIXTURE_SECONDS) < note.sampleRate / 4) { "The voice note decoded to ${voice.samples.size} samples at ${voice.sampleRate} Hz" }
+        result.writeText("ok ${outcome.tier}\n")
+        return 0
+    } catch (e: Exception) {
+        result.writeText("failed ${e.message}\n")
+        return 1
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+private fun verifyInstall() {
+    if (System.getProperty("jpackage.app-path") != null) {
+        verifyBundledNatives(System::getProperty)
+        verifyBundledNavia(System::getProperty)
+    }
+}
+
+fun main(args: Array<String>) {
+    args.indexOf(SELF_CHECK_FLAG).takeIf { it >= 0 && it + 1 < args.size }?.let { exitProcess(selfCheck(File(args[it + 1]))) }
+    ImageIO.setUseCache(false)
+    Thread.setDefaultUncaughtExceptionHandler { _, e -> Logger.e(TAG, "A thread ended on ${e.javaClass.simpleName}") }
+    verifyInstall()
+    val dirs = DesktopAppDirs.system().apply { create() }
+    val instance = InstanceLock.acquire(dirs, waitMillis = if (HANDOVER_FLAG in args) HANDOVER_WAIT_MS else 0) ?: return
+    val secrets = systemDeviceSecretStore(dirs)
+    val component = DaggerDesktopComponent.factory().create(StorageModule(dirs, secrets))
+    component.viewOnceCapture.excluded = false
+    try {
+        runBlocking { component.attachmentFiles.emptyTmpAtStart() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "Attachment tmp not emptied at start: ${e.javaClass.simpleName}")
+    }
+    component.webSocketInitializer
+    component.network.start()
+    Thread({ VideoSupport.set(component.video.support()) }, "video-support").apply { isDaemon = true }.start()
+    component.chatTimers.start()
+    val session = SystemSession.of(System.getProperty("os.name"))
+    val watcher = LockWatcher(
+        idle = session.idle,
+        systemLocked = session.locked,
+        sessionOpen = { component.keyGate.isOpen },
+        holdsSession = {
+            component.calls.state.value.holdsSession ||
+                component.groupCalls.state.value.isEngaged ||
+                component.joinProgress.step.value.underway ||
+                component.voiceRecorder.state.value.holdsSession ||
+                component.voicePlayback.isPlaying ||
+                component.fetchHistory.underway
+        },
+        idleLimitMs = { component.userPreferences.getAppLockTimeoutMs(component.userPreferences.appLockTimeoutDefaultMs) },
+        wallClock = System::currentTimeMillis,
+        monotonicClock = { System.nanoTime() / 1_000_000 },
+        lock = component.sessionLock::lockNow,
+    )
+    val mac = System.getProperty("os.name").startsWith("Mac")
+    val startRoute = runBlocking { component.openingRoute() }
+    application {
+        val windowState = rememberWindowState(width = 1000.dp, height = 720.dp)
+        val scope = rememberCoroutineScope()
+        val quit: () -> Unit = {
+            scope.launch {
+                component.callHangup.endAll()
+                exitApplication()
+            }
+        }
+        var windowShown by remember { mutableStateOf(true) }
+        val show: () -> Unit = {
+            windowShown = true
+            windowState.isMinimized = false
+            component.shellCommands.requestRaise()
+        }
+        val windowClose = remember(component) {
+            WindowClose(
+                closeToTray = { component.desktopSettings.closeToTray },
+                trayInstalled = { component.tray.isInstalled },
+                hide = { windowShown = false },
+                quit = quit,
+                onFirstHide = {
+                    val noticed = File(dirs.root, TRAY_NOTICE_MARKER)
+                    if (!noticed.exists()) {
+                        component.tray.show(0, AndroidResources.string(R.string.desktop_keeps_running, component.languages.locale.value))
+                        noticed.createNewFile()
+                    }
+                },
+            )
+        }
+        LaunchedEffect(Unit) {
+            if (!Desktop.isDesktopSupported()) return@LaunchedEffect
+            val desktop = Desktop.getDesktop()
+            if (desktop.isSupported(Desktop.Action.APP_EVENT_REOPENED)) desktop.addAppEventListener(AppReopenedListener { show() })
+            if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+                desktop.setQuitHandler { _, response ->
+                    scope.launch {
+                        component.callHangup.endAll()
+                        response.performQuit()
+                    }
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            try {
+                component.tray.install(
+                    locale = component.languages.locale.value,
+                    onOpen = {
+                        component.shellCommands.requestList()
+                        show()
+                    },
+                    onLock = {
+                        scope.launch {
+                            component.callHangup.endAll()
+                            component.sessionLock.lockNow()
+                        }
+                    },
+                    onQuit = quit,
+                )
+            } catch (e: Exception) {
+                Logger.w(TAG, "The tray was not installed: ${e.javaClass.simpleName}")
+            }
+        }
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.Default) { watcher.run() }
+        }
+        val locale by component.languages.locale.collectAsState()
+        val windowHidden by component.screenShare.hidden.collectAsState()
+        Window(
+            onCloseRequest = windowClose::request,
+            title = NYX_WINDOW_TITLE,
+            state = windowState,
+            visible = windowShown && !windowHidden,
+            onPreviewKeyEvent = { handleShortcut(it, mac, component.shellCommands::run) },
+        ) {
+            window.minimumSize = Dimension(420, 560)
+            if (mac) ShortcutMenuBar(locale, component.shellCommands::run)
+            DisposableEffect(window) {
+                window.acceptMediaDrops(component.composerInbox::offer)
+                onDispose { window.dropTarget = null }
+            }
+            LaunchedEffect(window) {
+                component.viewOnceCapture.excluded = CaptureExclusion.exclude(window.windowHandle)
+                val noticeShown = File(dirs.root, CAPTURE_NOTICE_MARKER)
+                if (!component.viewOnceCapture.excluded && !noticeShown.exists()) {
+                    component.inApp.error(R.string.desktop_capture_not_blocked)
+                    noticeShown.createNewFile()
+                }
+                val unbound = File(dirs.root, UNBOUND_NOTICE_MARKER)
+                if (!secrets.available && !unbound.exists()) {
+                    component.inApp.error(R.string.desktop_vault_not_device_bound)
+                    unbound.createNewFile()
+                }
+            }
+            LaunchedEffect(window) {
+                component.shellCommands.raises.collect {
+                    windowShown = true
+                    windowState.isMinimized = false
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
+            DisposableEffect(window) {
+                val focus = object : WindowAdapter() {
+                    private var lostAt: Long? = null
+
+                    override fun windowGainedFocus(e: WindowEvent) {
+                        component.windowFocus.active = true
+                        component.notifier.clearIncoming()
+                        component.webSocketManager.checkLiveness(lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
+                    }
+
+                    override fun windowLostFocus(e: WindowEvent) {
+                        component.windowFocus.active = false
+                        lostAt = System.nanoTime()
+                    }
+                }
+                component.windowFocus.active = window.isFocused
+                window.addWindowFocusListener(focus)
+                onDispose { window.removeWindowFocusListener(focus) }
+            }
+            DesktopRoot(component, startRoute)
+        }
+        ScreenShareStopWindow(component)
+    }
+    component.tray.remove()
+    instance.close()
+}

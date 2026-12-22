@@ -1,0 +1,119 @@
+name: FFmpeg Linux
+
+# Builds the LGPL FFmpeg of the Linux desktop app and publishes it as a release of this repo, `ffmpeg-<version>-nyx<n>`.
+# A release is never changed: a rebuild gets the next revision, and desktopApp/build.gradle.kts and the pins in
+# desktopApp/appResources move to it in a commit.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: FFmpeg release
+        default: '9.1'
+      source_sha256:
+        description: SHA-256 of ffmpeg-<version>.tar.xz
+        default: 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+      revision:
+        description: Nyx revision of this build, the n of nyx<n>
+        default: '3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-linux
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  SOURCE_SHA256: ${{ inputs.source_sha256 }}
+  REVISION: ${{ inputs.revision }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.system }}
+    runs-on: ${{ vars[matrix.runner] || matrix.hosted }}
+    timeout-minutes: 45
+    # Ubuntu 20.04 holds glibc 2.31, so the binary starts on every system from there on.
+    container: ubuntu:20.04
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - system: linux-x64
+            runner: RUNNER_LINUX_X64
+            hosted: ubuntu-24.04
+          - system: linux-arm64
+            runner: RUNNER_LINUX_ARM64
+            hosted: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install build tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential nasm gnupg xz-utils curl ca-certificates
+
+      - name: Build FFmpeg
+        run: .github/ffmpeg/build-linux.sh "$VERSION" "$SOURCE_SHA256" out
+
+      - name: Check that the build is LGPL
+        working-directory: out
+        run: |
+          cat buildconf.txt
+          if grep -E -e '--enable-(gpl|nonfree|version3|libx264|libx265)' buildconf.txt; then
+            echo 'The build is not LGPL' >&2
+            exit 1
+          fi
+          grep -q -e '--disable-gpl' buildconf.txt
+          grep -q -e '--disable-nonfree' buildconf.txt
+          ./ffmpeg -hide_banner -L | head -3
+
+      - name: Stage the release files
+        run: |
+          mkdir stage
+          cp out/ffmpeg stage/ffmpeg-${{ matrix.system }}
+          cp out/buildconf.txt stage/ffmpeg-${{ matrix.system }}.buildconf.txt
+          cp out/ffmpeg-$VERSION.tar.xz stage/
+          (cd stage && sha256sum ffmpeg-${{ matrix.system }} | tee ffmpeg-${{ matrix.system }}.sha256)
+
+      - name: Upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ffmpeg-${{ matrix.system }}
+          path: stage/*
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    runs-on: ${{ vars.RUNNER_LINUX_ARM64 || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Download the builds
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: stage
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ffmpeg-${{ inputs.version }}-nyx${{ inputs.revision }}
+        run: |
+          cp .github/ffmpeg/build-linux.sh .github/workflows/ffmpeg-linux.yml stage/
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG exists; a rebuild takes the next revision" >&2
+            exit 1
+          fi
+          gh release create "$TAG" stage/* --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "LGPL-2.1-or-later FFmpeg $VERSION, minimal AAC voice-note build for the Linux desktop app: linked statically except for glibc (2.31 or newer), configured without --enable-gpl and --enable-nonfree. Rebuild: build-linux.sh $VERSION $SOURCE_SHA256 <dir>. The exact source is ffmpeg-$VERSION.tar.xz."

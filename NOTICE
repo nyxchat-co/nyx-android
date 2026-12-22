@@ -1,0 +1,19 @@
+Nyx for Android
+Copyright (C) 2025-2026 Nyx Chat D.O.O.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3 only, as published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details. The full text is in the file `LICENSE`.
+
+The name "Nyx", the Nyx logo and the app icon are not covered by this licence. See `TRADEMARKS.md`.
+
+## Parts under other licences
+
+- Navia (`com.nyx:navia` and `com.nyx:navia-pt`, built from the navia repository) is the native crypto and transport library of the app. Navia is under the GNU Affero General Public License, version 3. It contains `navia-didcomm` (Apache License 2.0, derived from didcomm-rust by DSR Corporation) and `navia-ratchet` (Apache License 2.0).
+- The libraries of the Gradle build, the Rust crates and Go modules inside Navia, the fonts and the other third-party material keep their own licences. `THIRD_PARTY_NOTICES.md` lists them and carries the notices their licences require.
+
+## Additional permission under section 7 of the GNU AGPL, version 3
+
+If you modify this program, or any covered work, by linking or combining it with the Google Play services, Firebase Cloud Messaging, Play Billing or Play In-App Updates libraries (or with modified versions of them), the licensors of this program grant you additional permission to convey the resulting work. The Corresponding Source for a work that combines them does not have to include the source code of those libraries, as long as you do not ship a modified version of them as part of that source. You must still provide the Corresponding Source of this program and of your changes to it.
+
+This permission applies to this program only; it does not change the terms under which Google distributes its libraries, and it does not apply to code from other authors in this repository.

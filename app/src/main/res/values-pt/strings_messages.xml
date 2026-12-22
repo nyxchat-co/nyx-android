@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">Selecionar mensagem</string>
+    <string name="message_action_copy">Copiar</string>
+    <string name="message_action_select_text">Selecionar texto</string>
+    <string name="select_text_sheet_title">Selecionar texto</string>
+    <string name="message_action_forward">Encaminhar</string>
+    <string name="message_delete_for_me">Apagar para mim</string>
+    <string name="message_delete_for_me_supporting">Remove apenas deste telefone.</string>
+    <string name="message_delete_whistle_supporting">Remove apenas deste telefone. A organização mantém o que recebeu.</string>
+    <string name="message_delete_for_everyone">Apagar para todos</string>
+    <string name="message_delete_for_everyone_supporting">Pede aos outros apps do Nyx nesta conversa que a removam. Não há garantia: alguém pode já tê-la salvo ou usar um app que ignora o pedido.</string>
+    <string name="message_delete_everyone_refused">Estas mensagens não podem ser apagadas para todos</string>
+    <string name="message_delete_kept">Algumas mensagens ficam por agora, até a organização as ter recolhido</string>
+    <string name="message_copied">Copiado</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">Editada</string>
+    <string name="chat_edit_title">Editar mensagem</string>
+    <string name="chat_edit_cancel">Cancelar edição</string>
+    <string name="message_action_edit">Editar</string>
+    <string name="message_edit_refused">Esta mensagem não pode ser editada</string>
+    <string name="message_react_with">Reagir com %1$s</string>
+    <string name="message_react_remove">Remover sua reação</string>
+    <string name="chat_reaction_more">Mais reações</string>
+    <string name="emoji_group_recent">Recentes</string>
+    <string name="emoji_group_smileys">Smileys e emoções</string>
+    <string name="emoji_group_people">Pessoas e corpo</string>
+    <string name="emoji_group_animals">Animais e natureza</string>
+    <string name="emoji_group_food">Comidas e bebidas</string>
+    <string name="emoji_group_travel">Viagens e lugares</string>
+    <string name="emoji_group_activities">Atividades</string>
+    <string name="emoji_group_objects">Objetos</string>
+    <string name="emoji_group_symbols">Símbolos</string>
+    <string name="emoji_group_flags">Bandeiras</string>
+    <string name="message_react_refused">Não é possível reagir a esta mensagem</string>
+    <string name="message_reactors_title">Reações</string>
+    <string name="message_reactors_action">Ver quem reagiu</string>
+    <string name="reactions_container">Reações: %1$s</string>
+    <string name="reactors_tab_all">Todas %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="one">%1$d pessoa</item>
+        <item quantity="other">%1$d pessoas</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="one">%1$d pessoa, você reagiu</item>
+        <item quantity="other">%1$d pessoas, você reagiu</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s, %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="one">mais %1$d reação</item>
+        <item quantity="other">mais %1$d reações</item>
+    </plurals>
+    <string name="forward_title">Encaminhar para</string>
+    <string name="forward_search_hint">Pesquisar conversas</string>
+    <string name="forward_recent">Recentes</string>
+    <string name="forward_all_chats">Todas as conversas</string>
+    <string name="forward_comment_hint">Adicionar um comentário</string>
+    <string name="forward_empty">Nenhuma conversa encontrada</string>
+    <string name="forward_started">Encaminhando…</string>
+    <string name="forward_refused">Estas mensagens não podem ser encaminhadas</string>
+    <string name="forward_refused_targets">Nenhuma dessas conversas aceita encaminhamentos</string>
+    <plurals name="message_delete_title">
+        <item quantity="one">Apagar %d mensagem?</item>
+        <item quantity="other">Apagar %d mensagens?</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="one">Enviar para %d conversa</item>
+        <item quantity="other">Enviar para %d conversas</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">Membros para mencionar</string>
+    <string name="mention_unknown_member">Nenhum membro com esse nome</string>
+</resources>

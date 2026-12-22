@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">Prebačeno razgovora: %1$d od %2$d</string>
+    <string name="max_anonymity_progress_waiting">Čeka se da druga osoba otvori Nyx.</string>
+    <string name="max_anonymity_progress_next">Ostali se prebacuju jedan po jedan narednih dana.</string>
+    <string name="max_anonymity_progress_back">Vraćeno razgovora: %1$d od %2$d</string>
+    <string name="max_anonymity_progress_back_next">Ostali se vraćaju jedan po jedan dok je Nyx otvoren.</string>
+    <string name="max_anonymity_list_banner">Razgovori se premeštaju u privatna poštanska sandučad: %1$d od %2$d. Jedan po jedan tokom narednih dana, namerno.</string>
+    <string name="max_anonymity_list_banner_waiting">Razgovori se premeštaju u privatna poštanska sandučad: %1$d od %2$d. Čeka se da druga osoba otvori Nyx.</string>
+    <string name="max_anonymity_list_banner_back">Razgovori se vraćaju na vaš nalog: %1$d od %2$d. Obaveštenja i pozivi se vraćaju razgovor po razgovor.</string>
+    <string name="max_anonymity_list_banner_back_waiting">Razgovori se vraćaju na vaš nalog: %1$d od %2$d. Čeka se da druga osoba otvori Nyx.</string>
+    <string name="max_anonymity_chat_label">Privatni sandučić</string>
+    <string name="call_ip_title">Prikazati vašu IP adresu?</string>
+    <string name="call_ip_message">Pozivi ne mogu ići preko Tora. Samo za ovaj poziv, vaš telefon se povezuje direktno sa Nyx serverom za pozive, koji vidi vašu IP adresu i može je povezati sa ovim kontaktom. Pozivi sa iste mreže takođe mogu biti povezani međusobno. Druga osoba je nikada ne vidi. Vaše poruke ostaju na Toru i nivo privatnosti se ne menja.</string>
+    <string name="call_ip_anyway">Ipak pozovi</string>
+    <string name="call_ip_answer">Ipak se javi</string>
+    <string name="call_ip_cancel">Otkaži</string>
+    <string name="max_anonymity_title">Maksimalna anonimnost</string>
+    <string name="max_anonymity_cost_slow">Poruke mogu stizati duže. Obaveštenja se proveravaju otprilike na svakih 30 minuta na Androidu, a ređe na iPhone-u.</string>
+    <string name="max_anonymity_cost_calls">Pozivi pokazuju vašu IP adresu Nyx serveru za pozive, uz upozorenje, i mogu povezati kontakt sa vama.</string>
+    <string name="max_anonymity_cost_battery">Troši više baterije i podataka.</string>
+    <string name="max_anonymity_cost_existing">Razgovori koje već imate prebacuju se narednih dana. Serveri su ih možda već videli zajedno; dodajte kontakt ponovo novim kodom za najjaču zaštitu.</string>
+    <string name="max_anonymity_cost_timing">Server koji bi dugo krišom merio vreme vaših veza ipak bi mogao da pogađa.</string>
+    <string name="max_anonymity_turn_on">Uključi</string>
+    <string name="max_anonymity_cancel">Otkaži</string>
+    <string name="max_anonymity_off_note">Novi kontakti koristiće običan režim. Vaši razgovori se vraćaju na glavni nalog jedan po jedan dok je Nyx otvoren i ponovo dobijaju obaveštenja i pozive u pozadini. Nyx serveri će ponovo moći da vide da ovi kontakti pripadaju jednom nalogu. Whistle ostaju kakvi jesu.</string>
+    <string name="tor_for_all_turn_off">Isključi</string>
+</resources>

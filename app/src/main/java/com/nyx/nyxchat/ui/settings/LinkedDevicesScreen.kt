@@ -1,0 +1,132 @@
+package com.nyx.nyxchat.ui.settings
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.LinkRefusal
+import com.nyx.nyxchat.ui.backup.BackupActionScaffold
+import com.nyx.nyxchat.ui.backup.BackupBottomActions
+import com.nyx.nyxchat.ui.backup.ErrorLine
+import com.nyx.nyxchat.ui.backup.ProgressPanel
+import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.qrscan.QrCodeSquare
+import com.nyx.nyxchat.ui.security.PinStepUpHost
+import com.nyx.nyxchat.ui.settings.components.SettingsCard
+import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
+import com.nyx.nyxchat.ui.settings.components.SettingsRow
+import com.nyx.nyxchat.ui.settings.components.SettingsSectionDivider
+import com.nyx.nyxchat.ui.theme.ButtonSize
+
+/** Settings -> Linked devices. Only the main device links, lists and removes; a linked device is told so. */
+@Composable
+fun LinkedDevicesScreen(
+    navigationHandler: NavigationHandler,
+    modifier: Modifier = Modifier,
+    viewModel: LinkedDevicesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    PinStepUpHost(viewModel.stepUp)
+
+    val inProgress = state.busy || state.linking
+
+    BackupActionScaffold(
+        modifier = modifier,
+        title = stringResource(R.string.linked_devices_title),
+        subtitle = stringResource(if (state.isMain) R.string.linked_devices_subtitle else R.string.linked_devices_is_linked),
+        onBack = { navigationHandler.navigateUp() },
+        showButton = state.isMain && !state.scanning,
+        button = { buttonModifier ->
+            BackupBottomActions(
+                primaryText = stringResource(R.string.linked_devices_link),
+                onPrimary = viewModel::onLinkClicked,
+                modifier = buttonModifier,
+                primaryEnabled = !inProgress,
+                secondaryText = if (inProgress) stringResource(R.string.backup_action_cancel) else null,
+                onSecondary = viewModel::onLinkCancelled,
+            )
+        },
+    ) {
+        if (!state.isMain) {
+            LinkedHistorySection()
+            return@BackupActionScaffold
+        }
+
+        if (state.scanning) {
+            Text(
+                text = stringResource(R.string.linked_devices_scan_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            )
+            // Only a linking code is taken here; a contact's code or a link is not
+            QrCodeSquare(onCode = viewModel::onCodeScanned, modifier = Modifier.align(Alignment.CenterHorizontally))
+            FlatButton(
+                text = stringResource(R.string.backup_action_cancel),
+                onClick = viewModel::onScanCancelled,
+                fillMaxWidth = true,
+                size = ButtonSize.Medium,
+            )
+            return@BackupActionScaffold
+        }
+
+        state.refusal?.let { ErrorLine(stringResource(it.messageRes())) }
+        state.notice?.takeIf { it != LinkedDevicesNotice.LINKED }?.let { ErrorLine(stringResource(it.messageRes())) }
+        if (inProgress) ProgressPanel(stringResource(LinkedDevicesNotice.LINKED.messageRes()))
+
+        if (state.devices.isNotEmpty()) {
+            SettingsCard {
+                state.devices.forEachIndexed { index, row ->
+                    if (index > 0) SettingsSectionDivider()
+                    SettingsRow(
+                        label = row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) },
+                        supportingText = if (row.pending) stringResource(R.string.linked_devices_pending) else row.platform,
+                        onClick = { viewModel.onRemoveClicked(row) },
+                        onClickLabel = stringResource(R.string.linked_devices_remove),
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.linked_devices_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            )
+        }
+    }
+
+    state.removing?.let { row ->
+        com.nyx.nyxchat.ui.components.InfoModal(
+            isVisible = true,
+            title = stringResource(R.string.linked_devices_remove_title),
+            message = stringResource(R.string.linked_devices_remove_message, row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) }),
+            primaryButtonText = stringResource(R.string.linked_devices_remove),
+            secondaryButtonText = stringResource(R.string.backup_action_cancel),
+            onPrimaryClick = viewModel::onRemoveConfirmed,
+            onSecondaryClick = viewModel::onRemoveDismissed,
+            onDismiss = viewModel::onRemoveDismissed,
+        )
+    }
+}
+
+internal fun LinkRefusal.messageRes(): Int = when (this) {
+    LinkRefusal.NOT_MAIN -> R.string.linked_devices_refusal_not_main
+    LinkRefusal.NO_SUBSCRIPTION -> R.string.linked_devices_refusal_no_subscription
+    LinkRefusal.LEVEL_BELOW -> R.string.linked_devices_refusal_level
+    LinkRefusal.LIMIT -> R.string.linked_devices_refusal_limit
+    LinkRefusal.ALREADY_LINKED -> R.string.linked_devices_refusal_already
+}
+
+internal fun LinkedDevicesNotice.messageRes(): Int = when (this) {
+    LinkedDevicesNotice.LINKED -> R.string.linked_devices_notice_linked
+    LinkedDevicesNotice.FAILED -> R.string.linked_devices_notice_failed
+    LinkedDevicesNotice.NOT_A_LINK_CODE -> R.string.linked_devices_notice_not_a_code
+    LinkedDevicesNotice.UNREACHED_ON_REMOVE -> R.string.linked_devices_notice_unreached
+}

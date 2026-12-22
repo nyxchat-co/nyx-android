@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Me rappeler de sauvegarder</string>
+    <string name="backup_reminder_description">Une notification quand votre dernière sauvegarde commence à dater.</string>
+    <string name="backup_reminder_off">Désactivé</string>
+    <string name="backup_reminder_weekly">Chaque semaine</string>
+    <string name="backup_reminder_monthly">Chaque mois</string>
+    <string name="backup_reminder_title">Il est temps de sauvegarder</string>
+    <string name="backup_reminder_never">Vous n\'avez pas encore fait de sauvegarde</string>
+    <string name="notification_channel_backup_reminder">Rappels de sauvegarde</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">La dernière sauvegarde date de %d jour</item>
+        <item quantity="many">La dernière sauvegarde date de %d jours</item>
+        <item quantity="other">La dernière sauvegarde date de %d jours</item>
+    </plurals>
+</resources>

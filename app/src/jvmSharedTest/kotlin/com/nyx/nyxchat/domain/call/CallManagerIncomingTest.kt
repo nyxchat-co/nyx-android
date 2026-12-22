@@ -1,0 +1,828 @@
+package com.nyx.nyxchat.domain.call
+
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallEnded
+import com.nyx.nyxchat.domain.call.model.CallLogEntry
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
+import com.nyx.nyxchat.domain.call.model.CallSignal
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The callee's side (`docs/protocols/calls.md`, "State machine") for offers that arrive over a live socket: the ring
+ * and its presentation, what the callee withholds before accept, the freshness and dedupe rules,
+ * call waiting and the device-side ring limit. Pure JVM on virtual time.
+ */
+class CallManagerIncomingTest {
+
+    private val callId = CallIds.MID_ID
+
+    // the ring
+
+    @Test
+    fun `should ring named with the requested media when a fresh offer arrives while unlocked`() = runTest {
+        // Given
+        val device = CallHarness(this)
+
+        // When
+        val taken = device.receive(offer(callId, CallMedia.VIDEO), ageMs = 1_840)
+
+        // Then
+        assertTrue(taken)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertFalse("ringing is not engaged", device.state.isEngaged)
+        val view = requireNotNull(device.state.call)
+        assertEquals(CallPresentation.NAMED, view.presentation)
+        assertEquals(CallDirection.INCOMING, view.direction)
+        assertEquals("conv-bob", view.conversationId)
+        assertEquals(CallMedia.VIDEO, view.requestedMedia)
+        assertEquals(CallSeenMark.SEEN, device.seen.marks[callId])
+        assertEquals(
+            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.VIDEO, CallOutcome.IN_PROGRESS, connected = false))),
+            device.take(),
+        )
+    }
+
+    @Test
+    fun `should ring with sound only for a peer that is not muted`() = runTest {
+        for (muted in listOf(false, true)) {
+            // Given
+            val device = CallHarness(this)
+
+            // When
+            device.receive(offer(callId), from = BOB.copy(muted = muted))
+
+            // Then
+            assertTrue("muted=$muted", device.state.ringsHere)
+            assertEquals("muted=$muted", !muted, device.state.ringsWithSound)
+        }
+    }
+
+    @Test
+    fun `should notify a missed call only for a peer that is not muted, and log it either way`() = runTest {
+        for (muted in listOf(false, true)) {
+            // Given
+            val device = CallHarness(this)
+            device.receive(offer(callId), from = BOB.copy(muted = muted))
+            device.take()
+
+            // When - the caller gives up while it rings
+            device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED), from = BOB.copy(muted = muted))
+
+            // Then
+            val effects = device.take()
+            assertEquals("muted=$muted", !muted, effects.contains(CallEffect.NotifyMissedCall))
+            assertTrue("muted=$muted", effects.any { it is CallEffect.LogCall })
+        }
+    }
+
+    @Test
+    fun `should ring generic, without the conversation or the media, while the keyguard or the session is locked`() = runTest {
+        for (locked in listOf("keyguard", "session")) {
+            // Given
+            val device = CallHarness(this)
+            if (locked == "keyguard") device.environment.keyguardLocked = true else device.environment.sessionUsable = false
+
+            // When
+            device.receive(offer(callId, CallMedia.VIDEO))
+
+            // Then
+            val view = requireNotNull(device.state.call)
+            assertEquals(locked, CallPresentation.GENERIC, view.presentation)
+            assertNull(locked, view.conversationId)
+            assertNull(locked, view.requestedMedia)
+            assertNull(locked, view.localMedia)
+            assertNull(locked, view.cameraEnabled)
+        }
+    }
+
+    @Test
+    fun `should name the ring once the keyguard unlocks`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.environment.keyguardLocked = true
+        device.receive(offer(callId))
+
+        // When
+        device.environment.keyguardLocked = false
+        device.handle(CallEvent.LockStateChanged)
+
+        // Then
+        assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
+    }
+
+    @Test
+    fun `should send nothing, request no grant and create no media before the user accepts`() = runTest {
+        // Given
+        val device = CallHarness(this)
+
+        // When: everything the caller may send while it rings, then the ring runs out
+        device.receive(offer(callId, CallMedia.VIDEO))
+        device.receive(CallSignal.Ice(callId, 2, "peer", listOf(candidate(1)), complete = false))
+        device.receive(CallSignal.Ringing(callId, 3))
+        device.handle(CallEvent.LocalCandidates(callId, "x123", listOf(candidate(2)), complete = false))
+        device.handle(CallEvent.SetVideo(true))
+        device.advance(CallConstants.ANSWERABLE_OFFER_AGE_MS)
+
+        // Then
+        val allowed = setOf(CallEffect.LogCall::class, CallEffect.NotifyMissedCall::class)
+        assertEquals(emptyList<CallEffect>(), device.effects.filter { it::class !in allowed })
+    }
+
+    @Test
+    fun `should ring until receipt plus 50 000 minus age_ms and then file a missed call with a notification`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 20_000)
+        device.take()
+
+        // When
+        device.advance(29_999)
+        val stillRinging = device.state.phase
+        device.advance(1)
+
+        // Then
+        assertEquals(CallPhase.RINGING, stillRinging)
+        assertEquals(CallEnded(CallOutcome.MISSED, null, null), device.state.ended)
+        assertEquals(
+            listOf(
+                CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
+                CallEffect.NotifyMissedCall,
+            ),
+            device.take(),
+        )
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should file a missed call when the caller cancels while it rings`() = runTest {
+        for (reason in listOf(CallEndReason.CANCELLED, CallEndReason.TIMEOUT, CallEndReason.GLARE)) {
+            // Given
+            val device = CallHarness(this)
+            device.receive(offer(callId))
+            device.take()
+
+            // When
+            device.receive(CallSignal.End(callId, 2, reason))
+
+            // Then
+            assertEquals(CallEnded(CallOutcome.MISSED, reason, null), device.state.ended)
+            assertTrue(device.take().contains(CallEffect.NotifyMissedCall))
+        }
+    }
+
+    @Test
+    fun `should stop ringing quietly when another device of ours took the call, with no missed call and no log row`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.take()
+
+        // When
+        device.receive(CallSignal.End(callId, 2, CallEndReason.ELSEWHERE))
+
+        // Then
+        assertEquals(CallPhase.ENDED, device.state.phase)
+        val effects = device.take()
+        assertFalse(effects.contains(CallEffect.NotifyMissedCall))
+        assertTrue(effects.none { it is CallEffect.LogCall })
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should file no missed call for an offer that comes after an end from elsewhere`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(CallSignal.End(callId, 2, CallEndReason.ELSEWHERE))
+        device.take()
+
+        // When
+        val taken = device.receive(offer(callId))
+
+        // Then
+        assertFalse(taken)
+        assertEquals(emptyList<CallEffect>(), device.take())
+    }
+
+    // accept and decline
+
+    @Test
+    fun `should answer only after accept, with audio when the user accepts a video offer with audio`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId, CallMedia.VIDEO, ufrag = "peer"))
+        device.receive(CallSignal.Ice(callId, 2, "peer", listOf(candidate(1)), complete = false))
+        device.take()
+
+        // When
+        device.handle(CallEvent.Accept(CallMedia.AUDIO))
+        val afterAccept = device.take()
+        device.handle(CallEvent.IceServersGranted(1, grant()))
+        val afterGrant = device.take()
+        val op = (afterGrant.first() as CallEffect.CreateAnswer).op
+        device.handle(CallEvent.LocalDescriptionReady(callId, op, sdp("ours")))
+        val answer = device.sent().single() as CallSignal.Answer
+
+        // Then
+        assertTrue(device.state.isEngaged)
+        assertEquals(listOf<CallEffect>(CallEffect.RequestIceServers(1, BOB.ourDid)), afterAccept)
+        assertEquals(
+            listOf(
+                CallEffect.CreateAnswer(callId, op, sdp("peer"), CallMedia.AUDIO, cameraEnabled = false, grant()),
+                CallEffect.AddRemoteCandidates(callId, "peer", listOf(candidate(1)), complete = false),
+            ),
+            afterGrant,
+        )
+        assertEquals(CallSignal.Answer(callId, 1, 1, CallMedia.AUDIO, sdp("ours")), answer)
+        assertEquals(CallPhase.ACCEPTING, device.state.phase)
+    }
+
+    @Test
+    fun `should connect once the answer's relay is acknowledged and go active on ICE`() = runTest {
+        // Given
+        val device = CallHarness(this)
+
+        // When
+        device.answerUntilActive(callId)
+
+        // Then
+        assertEquals(CallPhase.ACTIVE, device.state.phase)
+        assertTrue(device.effects.contains(CallEffect.VerifyRelayOnly(callId)))
+        assertTrue(device.effects.contains(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.IN_PROGRESS, connected = true))))
+    }
+
+    @Test
+    fun `should refuse to accept while the ring is generic`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.environment.keyguardLocked = true
+        device.receive(offer(callId))
+        device.take()
+
+        // When
+        val taken = device.handle(CallEvent.Accept(CallMedia.AUDIO))
+
+        // Then
+        assertFalse(taken)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertTrue(device.take().isEmpty())
+    }
+
+    @Test
+    fun `should answer a named ring at once with audio when Answer is tapped on the notification`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId, CallMedia.VIDEO))
+        device.take()
+
+        // When
+        val taken = device.handle(CallEvent.AnswerTapped)
+
+        // Then
+        assertTrue(taken)
+        assertFalse(device.state.pinRequested)
+        assertEquals(CallPhase.ACCEPTING, device.state.phase)
+        assertEquals(CallMedia.AUDIO, device.state.call?.localMedia)
+    }
+
+    @Test
+    fun `should answer the call with audio when the PIN that Answer asked for is correct, over the locked keyguard`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.environment.keyguardLocked = true
+        device.receive(offer(callId, CallMedia.VIDEO))
+
+        // When
+        device.handle(CallEvent.AnswerTapped)
+        val pinRequested = device.state.pinRequested
+        device.take()
+        device.handle(CallEvent.PinVerified)
+
+        // Then
+        assertTrue(pinRequested)
+        assertFalse(device.state.pinRequested)
+        assertEquals("the tap on Answer was the consent", CallPhase.ACCEPTING, device.state.phase)
+        assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
+        assertEquals(CallMedia.AUDIO, device.state.call?.localMedia)
+        assertEquals(1, device.take().filterIsInstance<CallEffect.RequestIceServers>().size)
+    }
+
+    @Test
+    fun `should leave Accept a separate tap when the PIN was entered without tapping Answer`() = runTest {
+        // Given a generic ring whose screen was opened from a notification
+        val device = CallHarness(this)
+        device.environment.keyguardLocked = true
+        device.receive(offer(callId, CallMedia.VIDEO))
+        device.take()
+
+        // When
+        device.handle(CallEvent.PinVerified)
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
+        assertEquals(CallMedia.VIDEO, device.state.call?.requestedMedia)
+        assertTrue(device.take().isEmpty())
+        assertTrue("accepting is a separate tap", device.handle(CallEvent.Accept(CallMedia.VIDEO)))
+    }
+
+    @Test
+    fun `should not answer a call that was not the one the person answered`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId, CallMedia.AUDIO, ufrag = "peer"))
+        device.take()
+
+        // When
+        val answeredOther = device.handle(CallEvent.Accept(CallMedia.AUDIO, warned = true, callId = CallIds.OTHER_ID))
+
+        // Then
+        assertFalse("a consent given for another call does not answer this one", answeredOther)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertTrue(device.take().isEmpty())
+        assertTrue(device.handle(CallEvent.Accept(CallMedia.AUDIO, callId = callId)))
+    }
+
+    @Test
+    fun `should turn the ring generic again when the app locks`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.environment.keyguardLocked = true
+        device.receive(offer(callId))
+        device.handle(CallEvent.PinVerified)
+
+        // When
+        device.environment.sessionUsable = false
+        device.handle(CallEvent.AppLocked)
+
+        // Then
+        assertEquals(CallPresentation.GENERIC, device.state.call?.presentation)
+    }
+
+    @Test
+    fun `should send end declined when the user declines with the keys open`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.take()
+
+        // When
+        device.handle(CallEvent.Decline)
+
+        // Then
+        assertEquals(CallEnded(CallOutcome.DECLINED, CallEndReason.DECLINED, null), device.state.ended)
+        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED)), device.sent())
+        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+    }
+
+    @Test
+    fun `should send a decline when the callee hangs up while its answer is still being prepared`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.handle(CallEvent.Accept(CallMedia.AUDIO))
+        device.take()
+
+        // When
+        device.handle(CallEvent.HangUp)
+
+        // Then
+        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED)), device.sent())
+        assertEquals(CallOutcome.DECLINED, device.state.ended?.outcome)
+    }
+
+    @Test
+    fun `should fail with end failed when the answer is not acknowledged by the time the caller has given up`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.handle(CallEvent.Accept(CallMedia.AUDIO))
+        device.take()
+
+        // When
+        device.advance(CallConstants.ANSWERABLE_OFFER_AGE_MS + 10_000)
+
+        // Then
+        assertEquals(CallOutcome.FAILED, device.state.ended?.outcome)
+        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.FAILED)), device.sent())
+    }
+
+    @Test
+    fun `should answer a system answer only on a named ring and raise the full-screen ring otherwise`() = runTest {
+        // Given
+        val named = CallHarness(this)
+        named.receive(offer(callId, CallMedia.VIDEO))
+        val generic = CallHarness(this)
+        generic.environment.keyguardLocked = true
+        generic.receive(offer(callId))
+        generic.take()
+
+        // When
+        val answered = named.handle(CallEvent.SystemAnswer)
+        val refused = generic.handle(CallEvent.SystemAnswer)
+
+        // Then
+        assertTrue(answered)
+        assertEquals(CallPhase.ACCEPTING, named.state.phase)
+        assertEquals(CallMedia.AUDIO, named.state.call?.localMedia)
+        assertFalse(refused)
+        assertEquals(CallPhase.RINGING, generic.state.phase)
+        assertEquals(listOf<CallEffect>(CallEffect.RaiseFullScreenRing), generic.take())
+    }
+
+    // freshness and dedupe
+
+    @Test
+    fun `should file an offer of age 50 000 as missed without a ring and ring one of 49 999 for one millisecond`() = runTest {
+        // Given
+        val stale = CallHarness(this)
+        val fresh = CallHarness(this)
+
+        // When
+        stale.receive(offer(callId), ageMs = 50_000)
+        fresh.receive(offer(callId), ageMs = 49_999)
+
+        // Then
+        assertEquals(CallPhase.IDLE, stale.state.phase)
+        assertEquals(
+            listOf(
+                CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
+                CallEffect.NotifyMissedCall,
+            ),
+            stale.take(),
+        )
+        assertEquals(CallSeenMark.ENDED, stale.seen.marks[callId])
+        assertEquals(CallPhase.RINGING, fresh.state.phase)
+        fresh.advance(1)
+        assertEquals(CallPhase.ENDED, fresh.state.phase)
+    }
+
+    @Test
+    fun `should drop a redelivered offer while it rings, after it ended, and after a process restart`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+
+        // When
+        val whileRinging = device.receive(offer(callId))
+        device.handle(CallEvent.Decline)
+        val afterTheEnd = device.receive(offer(callId, seq = 2))
+        val restarted = CallHarness(this, seen = device.seen)
+        val afterRestart = restarted.receive(offer(callId))
+
+        // Then
+        assertFalse(whileRinging)
+        assertFalse(afterTheEnd)
+        assertFalse(afterRestart)
+        assertEquals(CallPhase.IDLE, restarted.state.phase)
+        assertTrue(restarted.take().isEmpty())
+    }
+
+    @Test
+    fun `should drop an offer that rang before a process restart without having ended`() = runTest {
+        // Given
+        val seen = FakeCallSeenStore()
+        seen.marks[callId] = CallSeenMark.SEEN
+        val device = CallHarness(this, seen = seen)
+
+        // When
+        val taken = device.receive(offer(callId))
+
+        // Then
+        assertFalse(taken)
+        assertEquals(CallPhase.IDLE, device.state.phase)
+    }
+
+    @Test
+    fun `should mark an end for an unknown call ended and file its later offer as missed without a ring`() = runTest {
+        // Given
+        val device = CallHarness(this)
+
+        // When
+        val endTaken = device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED))
+        val markAfterEnd = device.seen.marks[callId]
+        device.receive(offer(callId))
+
+        // Then
+        assertTrue(endTaken)
+        assertEquals(CallSeenMark.ENDED, markAfterEnd)
+        assertEquals(CallPhase.IDLE, device.state.phase)
+        assertEquals(
+            listOf(
+                CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
+                CallEffect.NotifyMissedCall,
+            ),
+            device.take(),
+        )
+        assertFalse("filed once", device.receive(offer(callId, seq = 3)))
+    }
+
+    @Test
+    fun `should drop every other signal for a call marked ended`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.seen.marks[callId] = CallSeenMark.ENDED
+
+        // When
+        val taken = listOf(
+            device.receive(CallSignal.Answer(callId, 1, 1, CallMedia.AUDIO, sdp("x123"))),
+            device.receive(CallSignal.Ice(callId, 2, "x123", listOf(candidate(1)), complete = false)),
+            device.receive(CallSignal.End(callId, 3, CallEndReason.HANGUP)),
+        )
+
+        // Then
+        assertEquals(listOf(false, false, false), taken)
+        assertTrue(device.take().isEmpty())
+    }
+
+    @Test
+    fun `should drop an offer it cannot dedupe when call_seen fails`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.seen.failLookups = true
+
+        // When
+        val taken = device.receive(offer(callId))
+
+        // Then
+        assertFalse(taken)
+        assertEquals(CallPhase.IDLE, device.state.phase)
+    }
+
+    @Test
+    fun `should drop a signal that races the session close`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.environment.closeKeys()
+
+        // When
+        val taken = device.receive(offer(callId))
+
+        // Then
+        assertFalse(taken)
+        assertEquals(CallPhase.IDLE, device.state.phase)
+    }
+
+    // the same peer calls again
+
+    @Test
+    fun `should replace a ring silently when its caller calls again`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(CallIds.MID_ID))
+        device.take()
+
+        // When
+        device.receive(offer(CallIds.OTHER_ID))
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+        assertTrue(device.sent().isEmpty())
+        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.MID_ID])
+    }
+
+    @Test
+    fun `should fail the old call and ring the new one when the peer of an active call offers again`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.take()
+
+        // When
+        device.receive(offer(CallIds.OTHER_ID))
+
+        // Then
+        assertEquals(listOf(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.FAILED)), device.sent())
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+        assertTrue(device.effects.contains(CallEffect.CloseMedia(CallIds.MID_ID)))
+    }
+
+    // call waiting
+
+    @Test
+    fun `should make a second caller a call-waiting ring and send nothing`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.take()
+
+        // When
+        device.receive(offer(CallIds.OTHER_ID, CallMedia.VIDEO), from = CAROL)
+
+        // Then
+        assertEquals(CallPhase.ACTIVE, device.state.phase)
+        val waiting = requireNotNull(device.state.waiting)
+        assertEquals(CallIds.OTHER_ID, waiting.callId)
+        assertEquals("conv-carol", waiting.conversationId)
+        assertTrue(device.sent().isEmpty())
+        assertEquals(CallSeenMark.SEEN, device.seen.marks[CallIds.OTHER_ID])
+    }
+
+    @Test
+    fun `should send end busy when the user declines the waiting call with Busy`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        // When
+        device.handle(CallEvent.DeclineWaiting(busy = true))
+
+        // Then
+        assertNull(device.state.waiting)
+        assertEquals(listOf(CallEffect.SendSignal(CAROL, CallSignal.End(CallIds.OTHER_ID, 1, CallEndReason.BUSY))), device.take().filterIsInstance<CallEffect.SendSignal>())
+        assertEquals(CallPhase.ACTIVE, device.state.phase)
+    }
+
+    @Test
+    fun `should end the current call and ring the waiting one on End and answer`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        // When
+        device.handle(CallEvent.EndAndAnswerWaiting)
+
+        // Then
+        assertEquals(listOf(CallEffect.SendSignal(BOB, CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))), device.effects.filterIsInstance<CallEffect.SendSignal>())
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+        assertNull(device.state.waiting)
+        assertNull(device.state.ended)
+    }
+
+    @Test
+    fun `should file the waiting call as missed when it runs out or its caller gives up`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        // When
+        device.advance(CallConstants.ANSWERABLE_OFFER_AGE_MS)
+
+        // Then
+        assertNull(device.state.waiting)
+        assertEquals(CallPhase.ACTIVE, device.state.phase)
+        assertTrue(device.effects.contains(CallEffect.NotifyMissedCall))
+        assertTrue(device.effects.contains(CallEffect.LogCall(CallLogEntry(CallIds.OTHER_ID, "conv-carol", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))))
+        assertTrue(device.sent().isEmpty())
+    }
+
+    @Test
+    fun `should ring the waiting call when the current call ends`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+
+        // When
+        device.receive(CallSignal.End(CallIds.MID_ID, 9, CallEndReason.HANGUP))
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+    }
+
+    @Test
+    fun `should replace a waiting ring silently when its caller calls again`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        // When
+        device.receive(offer(CallIds.FOURTH_ID), from = CAROL)
+
+        // Then
+        assertEquals(CallIds.FOURTH_ID, device.state.waiting?.callId)
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.OTHER_ID])
+        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertTrue(device.sent().isEmpty())
+    }
+
+    @Test
+    fun `should file a third caller as missed while a call and a waiting call exist`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        // When
+        device.receive(offer(CallIds.FOURTH_ID), from = DAVE)
+
+        // Then
+        assertEquals(CallIds.OTHER_ID, device.state.waiting?.callId)
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.FOURTH_ID])
+        assertTrue(device.effects.contains(CallEffect.NotifyMissedCall))
+        assertTrue(device.sent().isEmpty())
+    }
+
+    // ring spam
+
+    @Test
+    fun `should file a fourth ring from the same peer within 2 min as a silent missed call`() = runTest {
+        // Given
+        val ids = listOf(
+            "11111111-0000-4000-8000-000000000001",
+            "22222222-0000-4000-8000-000000000002",
+            "33333333-0000-4000-8000-000000000003",
+            "44444444-0000-4000-8000-000000000004",
+            "55555555-0000-4000-8000-000000000005",
+        ).map(CallIds::id)
+        val device = CallHarness(this)
+        for (id in ids.take(3)) {
+            device.receive(offer(id))
+            device.handle(CallEvent.Decline)
+            device.advance(10_000)
+        }
+        device.take()
+
+        // When
+        device.receive(offer(ids[3]))
+        val fourth = device.state.phase
+        val fourthEffects = device.take()
+        device.advance(CallConstants.RING_SPAM_WINDOW_MS)
+        device.receive(offer(ids[4]))
+
+        // Then
+        assertEquals(CallPhase.ENDED, fourth)
+        assertEquals(
+            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(ids[3], "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
+            fourthEffects,
+        )
+        assertEquals("rings again after a quiet window", CallPhase.RINGING, device.state.phase)
+    }
+
+    // camera
+
+    @Test
+    fun `should toggle the camera track without renegotiating in a video call`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(callId, offered = CallMedia.VIDEO)
+        device.take()
+
+        // When
+        device.handle(CallEvent.SetVideo(false))
+        device.handle(CallEvent.SetVideo(true))
+
+        // Then
+        assertEquals(listOf(CallEffect.SetCameraEnabled(callId, false), CallEffect.SetCameraEnabled(callId, true)), device.take())
+    }
+
+    @Test
+    fun `should create the answer with the camera as the user last set it before the grant`() = runTest {
+        for (turnedOff in listOf(false, true)) {
+            // Given: a video offer accepted with video
+            val device = CallHarness(this)
+            device.receive(offer(callId, CallMedia.VIDEO))
+            device.handle(CallEvent.Accept(CallMedia.VIDEO))
+            val token = device.lastGrantToken()
+
+            // When
+            if (turnedOff) check(device.handle(CallEvent.SetVideo(false)))
+            device.handle(CallEvent.IceServersGranted(token, grant()))
+
+            // Then
+            val case = "camera turned off: $turnedOff"
+            val effects = device.take()
+            val create = effects.filterIsInstance<CallEffect.CreateAnswer>().single()
+            assertEquals(case, CallMedia.VIDEO, create.media)
+            assertEquals(case, !turnedOff, create.cameraEnabled)
+            assertTrue(case, effects.none { it is CallEffect.SetCameraEnabled })
+            assertEquals(case, !turnedOff, device.state.call?.cameraEnabled)
+        }
+    }
+
+    @Test
+    fun `should release the first call's TURN username on the first call's own DID while a second call rings`() = runTest {
+        val device = CallHarness(this)
+        val first = BOB.copy(mailbox = true)
+        device.callUntilActive(first)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.take()
+
+        device.handle(CallEvent.HangUp)
+
+        val released = device.effects.filterIsInstance<CallEffect.ReleaseIceServers>()
+        assertEquals(listOf(CallEffect.ReleaseIceServers("turn-user-1", first.ourDid)), released)
+    }
+}

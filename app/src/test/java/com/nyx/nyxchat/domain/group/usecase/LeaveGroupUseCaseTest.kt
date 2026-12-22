@@ -1,0 +1,63 @@
+package com.nyx.nyxchat.domain.group.usecase
+
+import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.repository.ControlFlushSummary
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+/**
+ * [LeaveGroupUseCase]: a blank id never reaches the repository, the control outbox goes out before
+ * the leave closes the group, and the leave succeeds once the repository has recorded it, whether
+ * or not every frame went out at once.
+ */
+class LeaveGroupUseCaseTest {
+
+    private val groupRepository: GroupRepository = mock()
+    private val flush: FlushControlOutboxUseCase = mock()
+    private val useCase = LeaveGroupUseCase(groupRepository, flush)
+
+    @Test
+    fun `should refuse a blank group id`() = runTest {
+        val result = useCase("  ")
+
+        assertTrue(result.isFailure)
+        verify(groupRepository, never()).leaveGroup(any(), any())
+        verify(flush, never()).invoke()
+    }
+
+    @Test
+    fun `should send the deletes still owed before the group closes`() = runTest {
+        whenever(flush.invoke()).thenReturn(ControlFlushSummary(sent = 1, dropped = 0, owed = 0))
+        whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
+
+        useCase("group-1")
+
+        inOrder(flush, groupRepository) {
+            verify(flush).invoke()
+            verify(groupRepository).leaveGroup("group-1")
+        }
+    }
+
+    @Test
+    fun `should succeed once the leave is recorded, with frames still queued`() = runTest {
+        whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.success(GroupFanOutResult(sent = 0, queued = 2)))
+
+        assertTrue(useCase("group-1").isSuccess)
+    }
+
+    @Test
+    fun `should fail when the repository refuses the leave`() = runTest {
+        whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.failure(IllegalStateException("not active")))
+
+        assertTrue(useCase("group-1").isFailure)
+    }
+}

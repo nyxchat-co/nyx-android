@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification texts and channel names. See values/strings_notifications.xml. -->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <string name="notification_connection">Новый контакт</string>
+    <string name="notification_reaction_body">Кто-то отреагировал на ваше сообщение</string>
+    <string name="notification_new_message">Новое сообщение</string>
+    <string name="notification_incoming_call">Входящий звонок</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">Сообщения</string>
+    <string name="notification_channel_calls_incoming">Входящие звонки</string>
+    <string name="notification_channel_calls_incoming_silent">Входящие звонки (без звука)</string>
+    <string name="notification_channel_calls_ongoing">Текущие звонки</string>
+    <string name="notification_channel_calls_missed">Пропущенные звонки</string>
+    <string name="notification_channel_transfers">Передача вложений</string>
+
+    <string name="notification_transfer_preparing">Подготовка вложения</string>
+    <string name="notification_transfer_sending">Отправка вложения</string>
+    <string name="notification_transfer_downloading">Загрузка вложения</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">Отправка чатов на новый телефон</string>
+    <string name="notification_transfer_device_receiving">Получение чатов со старого телефона</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">Использовать %1$s для уведомлений?</string>
+    <string name="push_app_consent_message">Nyx может будить этот телефон через %1$s вместо Google. %1$s увидит, когда приходит уведомление, но никогда не увидит его текст.</string>
+    <string name="push_app_consent_message_no_google">Nyx может будить этот телефон через %1$s. %1$s увидит, когда приходит уведомление, но никогда не увидит его текст.</string>
+    <string name="push_app_consent_accept">Использовать %1$s</string>
+    <string name="push_app_consent_decline">Не сейчас</string>
+    <string name="push_no_distributor_hint">Уведомления идут через Google. Чтобы получать уведомления без Google, установите приложение UnifiedPush, например ntfy.</string>
+    <string name="push_no_distributor_hint_own_connection">Без приложения UnifiedPush Nyx доставляет сообщения, только пока может держать собственное соединение. Чтобы получать уведомления без Google, установите приложение UnifiedPush, например ntfy.</string>
+    <string name="tray_open">Открыть Nyx</string>
+    <string name="tray_lock_now">Заблокировать сейчас</string>
+    <string name="tray_quit">Выйти</string>
+
+</resources>

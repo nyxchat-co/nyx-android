@@ -1,0 +1,246 @@
+package com.nyx.nyxchat.ui.call
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.call.CallControls
+import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.CallQuality
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallFailure
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
+import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.ui.components.rememberMotionReduced
+import com.nyx.nyxchat.ui.login.LogInViewModel
+import com.nyx.nyxchat.ui.login.PinInputSection
+import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.utils.elapsedRealtimeMs
+import kotlinx.coroutines.delay
+
+private const val ENDED_SHOWN_MS = 2_500L
+private const val AVATAR_CENTRE_FRACTION = 0.3f
+
+/** The screen of the one call: every phase of `docs/protocols/calls.md`, "State machine", generic until the PIN or an unlocked session says otherwise. */
+@Composable
+fun CallRoot(
+    viewModel: CallViewModel,
+    onClose: () -> Unit,
+    onOpenCallLog: () -> Unit,
+    compact: Boolean = false,
+) {
+    val state by viewModel.state.collectAsState()
+    val controls by viewModel.controls.collectAsState()
+    val name by viewModel.name.collectAsState()
+    val avatar by viewModel.avatar.collectAsState()
+    val call = state.shownCall
+    LaunchedEffect(call?.presentation, call?.conversationId) {
+        viewModel.nameFor(call?.takeIf { it.presentation == CallPresentation.NAMED }?.conversationId)
+    }
+    // A call that needed a subscription the account lacks: the paywall waits for the main window, which opens it
+    LaunchedEffect(state.ended?.failure) {
+        if (state.ended?.failure == CallFailure.NEEDS_SUBSCRIPTION) viewModel.askPaywall()
+    }
+    LaunchedEffect(state.phase) {
+        when (state.phase) {
+            CallPhase.IDLE -> onClose()
+            CallPhase.ENDED -> {
+                delay(ENDED_SHOWN_MS)
+                onClose()
+            }
+            else -> Unit
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(NyxTheme.colors.background, NyxTheme.colors.mediaScrim)))
+            .statusBarsPadding(),
+    ) {
+        when {
+            state.showsPinPad -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
+            state.phase == CallPhase.IDLE -> Unit
+            else -> CallContent(state, controls, name, avatar, viewModel, compact)
+        }
+    }
+}
+
+@Composable
+private fun CallContent(
+    state: CallState,
+    controls: CallControls,
+    name: String?,
+    avatar: AvatarRef?,
+    viewModel: CallViewModel,
+    compact: Boolean,
+) {
+    val video = viewModel.video
+    val remote by video.remoteVideoLive.collectAsState()
+    val local by video.localVideo.collectAsState()
+    val named = state.shownCall?.presentation == CallPresentation.NAMED
+    val title = if (named && name != null) name else stringResource(R.string.call_caller_generic)
+    val remoteScreen = state.shownCall?.remoteScreenSharing == true
+    val inCall = state.phase == CallPhase.ACTIVE || state.phase == CallPhase.RECONNECTING
+    val reducedMotion = rememberMotionReduced()
+    when {
+        compact -> if (inCall) VideoStage(video, named, remote, local, remoteScreen, Modifier.fillMaxSize())
+        inCall && remote -> Column(modifier = Modifier.fillMaxSize()) {
+            VideoStage(video, named, remote, local, remoteScreen, Modifier.weight(1f).fillMaxWidth())
+            Column(
+                modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).navigationBarsPadding().padding(vertical = Dimensions.spacingLarge),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge),
+            ) {
+                Heading(title, state, controls, name)
+                CallActions(state, controls, viewModel, glassHangUp = true, reducedMotion = reducedMotion)
+            }
+        }
+        else -> BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val avatarTop = maxHeight * AVATAR_CENTRE_FRACTION - HaloRadius
+            val ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED
+            Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(avatarTop.coerceAtLeast(0.dp)))
+                AvatarHalo(title, avatar, ripples, reducedMotion)
+                Heading(title, state, controls, name)
+            }
+            if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize())
+            Box(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Dimensions.spacingXLarge)) {
+                CallActions(state, controls, viewModel, glassHangUp = false, reducedMotion = reducedMotion)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinStep(onVerified: () -> Unit) {
+    val login: LogInViewModel = hiltViewModel()
+    val ui by login.uiState.collectAsState()
+    LaunchedEffect(Unit) { login.loadUserData() }
+    LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
+    PinInputSection(
+        isError = ui.showError,
+        errorMessage = ui.errorMessage,
+        isLockedOut = ui.isLockedOut,
+        lockoutMessage = ui.lockoutMessage,
+        shouldResetPin = ui.shouldResetPin,
+        initialPin = login.typedPin,
+        onPinChange = login::onPinChange,
+        onPinResetHandled = login::onPinResetHandled,
+    )
+}
+
+@Composable
+private fun Heading(title: String, state: CallState, controls: CallControls, name: String?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimensions.textGap)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = NyxTheme.colors.content,
+            textAlign = TextAlign.Center,
+        )
+        StatusLine(state, name)
+        if (state.phase == CallPhase.ACTIVE && controls.quality != CallQuality.GOOD) {
+            Text(
+                text = stringResource(R.string.call_poor_connection),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NyxTheme.colors.content.copy(alpha = 0.7f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(state: CallState, name: String?) {
+    val connectedAt = state.call?.connectedAtMs
+    val elapsed by produceState(0L, connectedAt) {
+        if (connectedAt == null) return@produceState
+        while (true) {
+            value = elapsedRealtimeMs() - connectedAt
+            delay(1_000 - value % 1_000)
+        }
+    }
+    Text(
+        text = if (state.phase == CallPhase.ACTIVE) "%02d:%02d".format(elapsed / 60_000, elapsed / 1_000 % 60) else statusText(state, name),
+        style = MaterialTheme.typography.bodyLarge,
+        color = NyxTheme.colors.content.copy(alpha = 0.7f),
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun CallActions(state: CallState, controls: CallControls, viewModel: CallViewModel, glassHangUp: Boolean, reducedMotion: Boolean) {
+    val call = state.call
+    when (state.phase) {
+        CallPhase.PENDING_UNLOCK -> IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)
+        CallPhase.RINGING -> if (call?.presentation == CallPresentation.NAMED && call.direction == CallDirection.INCOMING) {
+            AcceptActions(call.callId, call.requestedMedia == CallMedia.VIDEO, call.warns, viewModel, reducedMotion)
+        } else {
+            IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)
+        }
+        CallPhase.FETCHING, CallPhase.PREPARING, CallPhase.OFFERED, CallPhase.ACCEPTING, CallPhase.CONNECTING ->
+            HangUp(glass = false) { viewModel.send(CallEvent.HangUp) }
+        CallPhase.ACTIVE, CallPhase.RECONNECTING -> InCall(state, controls, viewModel, glassHangUp)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun statusText(state: CallState, name: String?): String {
+    val call = state.call
+    return when (state.phase) {
+        CallPhase.PREPARING, CallPhase.OFFERED -> stringResource(if (call?.remoteRinging == true) R.string.call_ringing else R.string.call_calling)
+        CallPhase.PENDING_UNLOCK -> stringResource(R.string.call_notification_incoming)
+        CallPhase.RINGING -> when {
+            call?.presentation != CallPresentation.NAMED -> stringResource(R.string.call_notification_incoming)
+            call.requestedMedia == CallMedia.VIDEO -> stringResource(R.string.call_incoming_video)
+            else -> stringResource(R.string.call_is_calling)
+        }
+        CallPhase.UNLOCKING, CallPhase.FETCHING, CallPhase.ACCEPTING, CallPhase.CONNECTING -> stringResource(R.string.call_connecting)
+        CallPhase.RECONNECTING -> stringResource(R.string.call_reconnecting)
+        CallPhase.ENDED -> endedText(state, name)
+        CallPhase.ACTIVE, CallPhase.IDLE -> ""
+    }
+}
+
+@Composable
+private fun endedText(state: CallState, name: String?): String {
+    val ended = state.ended
+    return when {
+        ended?.failure == CallFailure.NOT_CALLABLE -> stringResource(R.string.call_error_not_callable, name ?: stringResource(R.string.call_caller_generic))
+        ended?.failure == CallFailure.RATE_LIMITED -> stringResource(R.string.call_error_rate_limited)
+        ended?.failure == CallFailure.NEEDS_SUBSCRIPTION -> stringResource(R.string.call_error_needs_subscription)
+        ended?.failure == CallFailure.UNAVAILABLE || ended?.failure == CallFailure.NO_REPLY -> stringResource(R.string.call_error_unavailable)
+        ended?.outcome == CallOutcome.FAILED -> stringResource(R.string.call_error_media)
+        ended?.outcome == CallOutcome.DECLINED -> stringResource(R.string.call_declined)
+        ended?.outcome == CallOutcome.BUSY -> stringResource(R.string.call_busy)
+        else -> stringResource(R.string.call_ended)
+    }
+}

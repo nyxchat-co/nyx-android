@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">ظاهر</string>
+    <string name="appearance_theme_dark">تیره</string>
+    <string name="appearance_theme_light">روشن</string>
+    <string name="appearance_theme_system">مطابق سیستم</string>
+    <string name="appearance_setup_title">ظاهر Nyx را انتخاب کنید</string>
+    <string name="appearance_setup_subtitle">پیش‌فرض حالت تیره است. هر زمان بخواهید می‌توانید آن را از تنظیمات، بخش ظاهر تغییر دهید.</string>
+    <string name="appearance_setup_continue">ادامه</string>
+
+</resources>

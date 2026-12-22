@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group call strings. See values/strings_gcall.xml. -->
+<resources>
+    <string name="gcall_strip_title">تماس گروهی در جریان است</string>
+    <string name="gcall_join">پیوستن</string>
+    <string name="gcall_return">بازگشت</string>
+    <string name="gcall_row_live">در جریان</string>
+    <string name="gcall_ring_title">تماس گروهی شروع شد</string>
+    <string name="gcall_participants">شرکت‌کنندگان</string>
+    <string name="gcall_you">شما</string>
+    <string name="gcall_waiting">در انتظار پیوستن دیگران…</string>
+    <string name="gcall_error_needs_subscription">شروع تماس گروهی به اشتراک نیاز دارد</string>
+    <string name="gcall_error_unavailable">تماس گروهی اکنون در دسترس نیست</string>
+    <string name="gcall_error_gone">این تماس گروهی پایان یافته است</string>
+    <string name="gcall_muted">بی‌صدا</string>
+    <string name="gcall_view_grid">نمای شبکه‌ای</string>
+    <string name="gcall_view_speaker">نمای گوینده</string>
+    <string name="gcall_participants_count">شرکت‌کنندگان: %1$d</string>
+    <string name="gcall_screen_of">صفحه %1$s</string>
+</resources>

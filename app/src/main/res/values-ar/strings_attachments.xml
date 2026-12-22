@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">قد تكشف الصورة هوية هاتفك ومكان التقاطها، وتُظهر لقطات الشاشة حجم شاشتك.</string>
+    <string name="attachment_whistle_warning_document">ما يبقى داخل الملف: أسماء المؤلفين وسجل التعديلات والتعليقات والصور المضمّنة مع بيانات EXIF ونقاط تتبع الطابعة والمحتوى نفسه.</string>
+    <string name="attachment_whistle_warning_voice">قد يكشف صوتك هويتك</string>
+
+    <string name="attachment_whistle_warning_cancel">إلغاء</string>
+    <string name="attachment_whistle_warning_continue">متابعة</string>
+    <string name="attachment_whistle_warning_send">إرسال</string>
+    <string name="attachment_whistle_keep_name">الاحتفاظ بالاسم الأصلي</string>
+    <string name="attachment_whistle_keep_name_supporting">عند إيقاف هذا الخيار يُرسل الملف باسم «document» مع امتداد نوعه.</string>
+    <string name="attachment_whistle_keep_name_state_on">مفعّل</string>
+    <string name="attachment_whistle_keep_name_state_off">متوقف</string>
+
+    <string name="attachment_error_not_accepted">المؤسسة لا تقبل هذا الملف</string>
+    <string name="attachment_state_unopenable_by_organisation">تعذّر على المؤسسة فتحه</string>
+
+    <string name="attachment_fallback_photo">أرسل صورة تعذّر تسليمها إلى هذا الجهاز. قد يساعد تحديث Nyx.</string>
+    <string name="attachment_fallback_video">أرسل فيديو تعذّر تسليمه إلى هذا الجهاز. قد يساعد تحديث Nyx.</string>
+    <string name="attachment_fallback_voice">أرسل رسالة صوتية تعذّر تسليمها إلى هذا الجهاز. قد يساعد تحديث Nyx.</string>
+    <string name="attachment_fallback_file">أرسل ملفًا تعذّر تسليمه إلى هذا الجهاز. قد يساعد تحديث Nyx.</string>
+
+    <string name="attachment_export_warning_other_app">قد يتصل التطبيق الآخر بالإنترنت ويكشف عنوان IP الخاص بك ووقت فتحك لهذا الملف.</string>
+    <string name="attachment_export_warning_office">غالبًا ما تحمّل مستندات Office محتوى من الإنترنت عند فتحها.</string>
+
+    <string name="attachment_export_open_with">فتح باستخدام…</string>
+    <string name="attachment_export_share">مشاركة…</string>
+    <string name="attachment_export_save">حفظ على الجهاز</string>
+    <string name="attachment_export_confirm_open_title">الفتح في تطبيق آخر؟</string>
+    <string name="attachment_export_confirm_share_title">المشاركة مع تطبيق آخر؟</string>
+    <string name="attachment_export_cancel">إلغاء</string>
+    <string name="attachment_export_continue">متابعة</string>
+    <string name="attachment_export_saved">تم الحفظ</string>
+    <string name="attachment_export_save_failed">تعذّر الحفظ</string>
+    <string name="attachment_export_open_failed">تعذّر الفتح في تطبيق آخر</string>
+    <string name="attachment_export_share_failed">تعذّرت المشاركة</string>
+    <string name="attachment_export_no_app">لا يوجد تطبيق يمكنه فتح هذا الملف</string>
+    <string name="attachment_export_preparing">جارٍ التحضير…</string>
+
+    <string name="content_desc_attach">إرفاق صورة أو ملف</string>
+    <string name="attachment_sheet_title">إرفاق</string>
+    <string name="attachment_sheet_camera">الكاميرا</string>
+    <string name="attachment_sheet_photos">الصور</string>
+    <string name="attachment_sheet_files">الملفات</string>
+
+    <string name="attachment_strip_photo">صورة</string>
+    <string name="attachment_strip_camera_photo">صورة الكاميرا</string>
+    <string name="attachment_strip_file">ملف</string>
+    <string name="content_desc_attachment_remove">إزالة %1$s</string>
+    <string name="attachment_caption_placeholder">أضف تعليقًا</string>
+
+    <string name="attachment_send_as_file">إرسال كملف</string>
+    <string name="attachment_send_as_file_item">إرسال %1$s كملف</string>
+    <string name="attachment_send_as_file_supporting">يرسل النسخة الأصلية دون تغيير حجمها. وتبقى فيها كل البيانات المخزّنة مثل الموقع.</string>
+    <string name="attachment_send_as_file_state_on">مفعّل</string>
+    <string name="attachment_send_as_file_state_off">متوقف</string>
+
+    <string name="attachment_error_too_many_items">يمكن إرفاق 10 عناصر كحد أقصى في المرة الواحدة</string>
+    <string name="attachment_error_too_large">هذا الملف كبير جدًا (الحد الأقصى 100 MB)</string>
+    <string name="attachment_error_not_available">لا يمكن إرسال المرفقات في هذه المحادثة</string>
+    <string name="attachment_error_not_sent">تعذّر إرسال المرفق</string>
+    <string name="attachment_error_capture_failed">تعذّر التقاط الصورة</string>
+
+    <string name="content_desc_camera_shutter">التقاط صورة</string>
+    <string name="content_desc_camera_flip">تبديل الكاميرا</string>
+    <string name="content_desc_camera_close">إغلاق الكاميرا</string>
+    <string name="camera_permission_message">اسمح بالوصول إلى الكاميرا لالتقاط صورة. تبقى الصورة داخل Nyx وتُرسل دون موقعها أو تفاصيل الكاميرا.</string>
+
+    <string name="camera_mode_photo">صورة</string>
+    <string name="camera_mode_video">فيديو</string>
+    <string name="content_desc_camera_record">بدء التسجيل</string>
+    <string name="content_desc_camera_stop">إيقاف التسجيل</string>
+    <string name="content_desc_camera_recording_time">جارٍ التسجيل، %1$s</string>
+    <string name="camera_video_without_sound">التسجيل بدون صوت</string>
+    <string name="camera_allow_microphone">السماح بالميكروفون</string>
+    <string name="attachment_error_record_failed">تعذّر تسجيل الفيديو</string>
+
+    <string name="attachment_strip_video">فيديو</string>
+    <string name="attachment_strip_camera_video">فيديو الكاميرا</string>
+    <string name="attachment_error_too_long">هذا الفيديو طويل جدًا (الحد الأقصى 15 دقيقة)</string>
+
+    <string name="attachment_preview_photo">صورة</string>
+    <string name="attachment_preview_video">فيديو</string>
+    <string name="attachment_preview_voice">رسالة صوتية</string>
+    <string name="attachment_preview_file">ملف</string>
+
+    <string name="attachment_state_preparing_photo">جارٍ تحضير الصورة…</string>
+    <string name="attachment_state_preparing_video">جارٍ تحضير الفيديو…</string>
+    <string name="attachment_state_preparing_voice">جارٍ تحضير الرسالة الصوتية…</string>
+    <string name="attachment_state_preparing_file">جارٍ تحضير الملف…</string>
+    <string name="attachment_state_waiting_to_send">في انتظار الإرسال</string>
+    <string name="attachment_state_sending">جارٍ الإرسال…</string>
+    <string name="attachment_state_downloading">جارٍ التنزيل…</string>
+    <string name="attachment_state_expired">منتهي الصلاحية</string>
+    <string name="attachment_state_unavailable">لم يعد متاحًا</string>
+    <string name="attachment_state_expired_before_sending">انتهت صلاحيته قبل الإرسال</string>
+    <string name="attachment_state_corrupt">تعذّر فتحه (تالف)</string>
+    <string name="attachment_state_unopenable">تعذّر فتحه</string>
+    <string name="attachment_state_type_mismatch">المحتوى لا يطابق نوعه</string>
+
+    <string name="attachment_error_source_gone">المصدر لم يعد متاحًا</string>
+    <string name="attachment_error_server_unavailable">المرفقات غير متاحة على هذا الخادم بعد.</string>
+    <string name="attachment_error_daily_limit">تم بلوغ الحد اليومي للمرفقات</string>
+    <string name="attachment_error_prepare">تعذّر تحضير هذا العنصر</string>
+
+    <string name="attachment_action_download">تنزيل</string>
+    <string name="attachment_action_cancel">إلغاء</string>
+    <string name="attachment_action_cancel_description">إلغاء إرسال هذه الرسالة</string>
+    <string name="attachment_action_cancel_download">إلغاء التنزيل</string>
+    <string name="attachment_action_open_photo">فتح الصورة</string>
+    <string name="attachment_action_play_animation">تشغيل الرسوم المتحركة</string>
+    <string name="attachment_action_open_video">تشغيل الفيديو</string>
+    <string name="attachment_action_play">تشغيل</string>
+    <string name="attachment_action_pause">إيقاف مؤقت</string>
+
+    <string name="attachment_content_desc_photo">مرفق صورة</string>
+    <string name="attachment_content_desc_video">مرفق فيديو</string>
+    <string name="attachment_content_desc_voice">رسالة صوتية</string>
+    <string name="attachment_content_desc_file">مرفق ملف</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">سرعة التشغيل %1$sx</string>
+    <string name="attachment_content_desc_voice_position">موضع الرسالة الصوتية</string>
+
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">تسجيل رسالة صوتية</string>
+    <string name="attachment_voice_record_stop">إيقاف التسجيل</string>
+    <string name="attachment_voice_record_cancel">إلغاء التسجيل</string>
+    <string name="attachment_voice_recording">جارٍ التسجيل</string>
+    <string name="attachment_voice_hold_hint">اضغط مطولًا للتسجيل</string>
+    <string name="attachment_voice_slide_to_cancel">اسحب للإلغاء</string>
+    <string name="attachment_voice_locked">التسجيل مقفل</string>
+    <string name="attachment_voice_send">إرسال الرسالة الصوتية</string>
+    <string name="attachment_voice_permission_message">اسمح بالوصول إلى الميكروفون لتسجيل رسالة صوتية. تبقى الرسالة الصوتية داخل Nyx وتُرسل دون بيانات وصفية.</string>
+    <string name="attachment_voice_permission_allow">السماح بالميكروفون</string>
+    <string name="attachment_voice_permission_settings">فتح الإعدادات</string>
+    <string name="attachment_strip_voice">رسالة صوتية %1$s</string>
+    <string name="attachment_error_microphone">الميكروفون غير متاح</string>
+    <string name="attachment_error_voice_alone">تُرسل الرسالة الصوتية وحدها</string>
+
+    <string name="attachment_album_cell_photo">صورة %1$d من %2$d</string>
+    <string name="attachment_album_cell_video">فيديو %1$d من %2$d</string>
+    <string name="attachment_album_page">صفحة %1$d من %2$d</string>
+    <string name="attachment_album_page_next">الصفحة التالية</string>
+    <string name="attachment_album_page_previous">الصفحة السابقة</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">عرض لمرة واحدة. انقر للفتح.</string>
+    <string name="view_once_opened">تم الفتح</string>
+    <string name="view_once_sent">عرض لمرة واحدة</string>
+    <string name="view_once_toggle_label">عرض لمرة واحدة</string>
+    <string name="view_once_toggle_on">مفعّل</string>
+    <string name="view_once_toggle_off">متوقف</string>
+    <string name="view_once_toggle_supporting">تُفتح مرة واحدة على هاتفه ثم تُحذف. ولا يمكن حفظها أو مشاركتها أو إعادة توجيهها.</string>
+    <string name="attachment_viewer_view_once">عرض لمرة واحدة</string>
+    <string name="editor_title">تعديل الصورة</string>
+    <string name="editor_crop">قص</string>
+    <string name="editor_rotate">تدوير</string>
+    <string name="editor_draw">رسم</string>
+    <string name="editor_blur">تمويه</string>
+    <string name="editor_undo">تراجع</string>
+    <string name="editor_done">تم</string>
+    <string name="editor_discard_title">تجاهل تعديلاتك؟</string>
+    <string name="editor_discard_body">ستعود الصورة إلى حالتها قبل فتح المحرر.</string>
+    <string name="editor_discard_keep">متابعة التعديل</string>
+    <string name="editor_discard_confirm">تجاهل</string>
+    <string name="editor_reset">إعادة ضبط القص</string>
+    <string name="editor_blur_hint">التمويه دائم: تضيع البكسلات التي تحته.</string>
+    <string name="editor_edit_item">تعديل %1$s</string>
+    <string name="editor_width_thin">رفيع</string>
+    <string name="editor_width_medium">متوسط</string>
+    <string name="editor_width_thick">سميك</string>
+    <string name="editor_color_white">أبيض</string>
+    <string name="editor_color_black">أسود</string>
+    <string name="editor_color_yellow">أصفر</string>
+    <string name="editor_color_red">أحمر</string>
+    <string name="editor_color_blue">أزرق</string>
+    <string name="attachment_whistle_warning_edit_hint">لتمويه وجه أو اسم أو رقم، ألغِ ثم انقر على القلم فوق الصورة.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">مشاركة</string>
+    <string name="attachment_viewer_save">حفظ</string>
+    <string name="attachment_viewer_show_in_chat">إظهار في الدردشة</string>
+    <string name="attachment_viewer_info">معلومات</string>
+    <string name="attachment_info_sent">أُرسلت</string>
+    <string name="attachment_info_received">استُلمت</string>
+    <string name="attachment_info_type">النوع</string>
+    <string name="attachment_info_size">الحجم</string>
+    <string name="attachment_info_dimensions">الأبعاد</string>
+</resources>

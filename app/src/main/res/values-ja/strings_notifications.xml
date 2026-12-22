@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification texts and channel names. See values/strings_notifications.xml. -->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <string name="notification_connection">新しいつながり</string>
+    <string name="notification_reaction_body">誰かがあなたのメッセージにリアクションしました</string>
+    <string name="notification_new_message">新しいメッセージ</string>
+    <string name="notification_incoming_call">着信</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">メッセージ</string>
+    <string name="notification_channel_calls_incoming">着信</string>
+    <string name="notification_channel_calls_incoming_silent">着信（サイレント）</string>
+    <string name="notification_channel_calls_ongoing">通話中</string>
+    <string name="notification_channel_calls_missed">不在着信</string>
+    <string name="notification_channel_transfers">添付ファイルの転送</string>
+
+    <string name="notification_transfer_preparing">添付ファイルを準備中</string>
+    <string name="notification_transfer_sending">添付ファイルを送信中</string>
+    <string name="notification_transfer_downloading">添付ファイルをダウンロード中</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">新しい端末にチャットを送信中</string>
+    <string name="notification_transfer_device_receiving">以前の端末からチャットを受信中</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">通知に%1$sを使いますか？</string>
+    <string name="push_app_consent_message">Nyxは、Googleの代わりに%1$sを通じてこのスマートフォンを起こせます。%1$sには通知が届いたことだけが分かり、内容は一切分かりません。</string>
+    <string name="push_app_consent_message_no_google">Nyxは、%1$sを通じてこのスマートフォンを起こせます。%1$sには通知が届いたことだけが分かり、内容は一切分かりません。</string>
+    <string name="push_app_consent_accept">%1$sを使う</string>
+    <string name="push_app_consent_decline">今はしない</string>
+    <string name="push_no_distributor_hint">通知はGoogle経由で届きます。Googleを使わずに通知を受け取るには、ntfyなどのUnifiedPushアプリをインストールしてください。</string>
+    <string name="push_no_distributor_hint_own_connection">UnifiedPushアプリがない場合、Nyxは自身の接続を保てている間だけメッセージを届けます。Googleを使わずに通知を受け取るには、ntfyなどのUnifiedPushアプリをインストールしてください。</string>
+    <string name="tray_open">Nyxを開く</string>
+    <string name="tray_lock_now">今すぐロック</string>
+    <string name="tray_quit">終了</string>
+
+</resources>

@@ -1,0 +1,149 @@
+package com.nyx.nyxchat.data.whistle
+
+import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.wake.MailboxScheduler
+import com.nyx.nyxchat.data.wake.WakeKey
+import com.nyx.nyxchat.data.wake.WakeLogFollower
+import com.nyx.nyxchat.data.wake.WakeLogScheduler
+import com.nyx.nyxchat.data.wake.WakeSlot
+import com.nyx.nyxchat.data.wake.WakeTagStore
+import com.nyx.nyxchat.data.wake.WakeTags
+import com.nyx.nyxchat.di.IoDispatcher
+import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.devices.UnlinkRetry
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
+import com.nyx.nyxchat.utils.Base64Url
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.security.SecureRandom
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What ties the mailbox links to the rest of the open app for one session (`docs/protocols/mailboxes.md`,
+ * "Connection strategy"):
+ * - a link that authenticates sends what its chat queued while it was down;
+ * - a send, a frame and a wake-log hit tell the [MailboxScheduler], which decides which links are up;
+ * - the wake stream is followed while the app is open, and the slots that hit dial their mailboxes;
+ * - the stay-connected service runs exactly while the level is Maximum, whatever an earlier run left;
+ * - the closed app's wake store is kept equal to the `mailboxes` table and the chats' mutes, from the
+ *   session's start on and after every change, so a restore or a mute reaches it.
+ */
+@Singleton
+class MailboxSessionWiring @Inject internal constructor(
+    private val links: MailboxLinks,
+    private val registry: MailboxRegistry,
+    private val scheduler: MailboxScheduler,
+    private val follower: WakeLogFollower,
+    private val store: WakeTagStore,
+    private val maxAnonymity: MaxAnonymityMode,
+    private val stayConnected: StayConnectedRepository,
+    private val wakeJob: WakeLogScheduler,
+    private val accountDao: dagger.Lazy<AccountDao>,
+    private val messages: dagger.Lazy<MessageRepository>,
+    private val unlinks: dagger.Lazy<UnlinkRetry>,
+    @WebSocketScope private val scope: CoroutineScope,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) {
+    private var jobs: List<Job> = emptyList()
+
+    fun start() {
+        if (jobs.any { it.isActive }) return
+        jobs = listOf(
+            scope.launch { links.authentications.collect { did -> flushQueue(did) } },
+            scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
+            scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
+            scope.launch { registry.observeWake().collect { rows -> syncWake(rows) } },
+            scope.launch { follower.hits.collect { keys -> dialHits(keys) } },
+            scope.launch {
+                keepServiceToLevel()
+                dialHits(emptySet())
+                follow()
+            },
+        )
+    }
+
+    /** Stops every watcher and lets the follower give its hold on Tor back, before the session's own hold ends. */
+    suspend fun stop() {
+        val ended = jobs
+        jobs = emptyList()
+        ended.forEach { it.cancelAndJoin() }
+        withContext(io) { store.forgetKeys() }
+    }
+
+    private suspend fun follow() {
+        while (scope.isActive) {
+            follower.follow()
+            delay(FOLLOW_RETRY_MS)
+        }
+    }
+
+    private suspend fun keepServiceToLevel() {
+        try {
+            val on = maxAnonymity.isLevelChosen && maxAnonymity.isOn()
+            links.stayConnected = on
+            stayConnected.set(on)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The stay-connected service was not matched to the level (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun dialHits(hit: Set<String>) {
+        val ids = hit + withContext(io) { store.takePending() }
+        if (ids.isEmpty()) return
+        val keys = registry.observeWake().first().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
+        if (keys.isNotEmpty()) scheduler.onHits(keys)
+    }
+
+    private suspend fun flushQueue(did: String) {
+        try {
+            // A mailbox that is no chat's is a link pair's: a device removed while it was out of reach is told to leave when its pair connects
+            val conversation = registry.conversationOf(did) ?: return unlinks.get().run()
+            messages.get().flushMailboxQueue(conversation, did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A mailbox link could not send what it owed (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun syncWake(rows: List<MailboxWakeRow>) = withContext(io) {
+        try {
+            // A mailbox that is being closed no longer raises a notification, though its row stays until the mediator has closed it
+            store.sync(rows.filter { it.state != MailboxState.CLOSING.name }.map { WakeKey(it.wakeKey, it.muteUntilMs) }, padSeed())
+            wakeJob.sync()
+        } catch (e: IOException) {
+            Logger.w(TAG, "The wake store was not kept equal to the mailboxes (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** The seed of the wake padding: made at the first sync and kept in the account row, behind the PIN. */
+    private suspend fun padSeed(): ByteArray {
+        val dao = accountDao.get()
+        val stored = dao.wakePadSeed() ?: run {
+            dao.createWakePadSeed(Base64Url.encode(ByteArray(WakeTags.KEY_BYTES).also(SecureRandom()::nextBytes)))
+            checkNotNull(dao.wakePadSeed())
+        }
+        return checkNotNull(Base64Url.decode(stored, WakeTags.KEY_BYTES)) { "The wake padding seed is damaged" }
+    }
+
+    private companion object {
+        const val TAG = "MailboxSessionWiring"
+        const val FOLLOW_RETRY_MS = 30_000L
+    }
+}

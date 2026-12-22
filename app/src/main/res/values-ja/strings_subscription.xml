@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Subscription section of Settings says of the plan, how it bills and until when. -->
+<resources>
+
+    <string name="subscription_billing">請求</string>
+    <string name="subscription_billing_monthly">月払い</string>
+    <string name="subscription_billing_yearly">年払い</string>
+    <string name="subscription_renews_on">更新日</string>
+    <string name="subscription_ends_on">終了日</string>
+    <string name="subscription_valid_until">有効期限</string>
+    <string name="subscription_ended_on">終了した日</string>
+    <string name="subscription_paid_with">支払い方法</string>
+    <string name="subscription_paid_by">支払者</string>
+    <string name="subscription_family_organiser">ファミリーの管理者</string>
+    <string name="subscription_managed_on">管理元</string>
+    <string name="subscription_main_device">メインデバイス</string>
+    <string name="subscription_family_codes_count">%1$d / %2$d</string>
+    <string name="redeem_sold_at">コードは nyxchat.co で販売しています</string>
+
+    <plurals name="subscription_days_left">
+        <item quantity="other">残り%d日</item>
+    </plurals>
+    <string name="subscription_payment">支払い</string>
+    <string name="subscription_payment_problem">問題あり。App Store を確認してください</string>
+</resources>

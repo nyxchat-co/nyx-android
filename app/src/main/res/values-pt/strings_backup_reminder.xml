@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Lembrar-me de fazer cópia de segurança</string>
+    <string name="backup_reminder_description">Uma notificação quando a sua última cópia já for antiga.</string>
+    <string name="backup_reminder_off">Desativado</string>
+    <string name="backup_reminder_weekly">Semanal</string>
+    <string name="backup_reminder_monthly">Mensal</string>
+    <string name="backup_reminder_title">É hora de fazer uma cópia de segurança</string>
+    <string name="backup_reminder_never">Ainda não fez nenhuma cópia de segurança</string>
+    <string name="notification_channel_backup_reminder">Lembretes de cópia de segurança</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">A última cópia foi há %d dia</item>
+        <item quantity="many">A última cópia foi há %d dias</item>
+        <item quantity="other">A última cópia foi há %d dias</item>
+    </plurals>
+</resources>

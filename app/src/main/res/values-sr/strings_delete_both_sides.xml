@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Obrišite i za korisnika %1$s</string>
+    <string name="delete_also_direct_note">Nyx traži od aplikacije korisnika %1$s da i ona obriše ovaj razgovor. To ne može da garantuje: zahtev čeka do 30 dana ako je osoba van mreže, aplikacija može da ga ignoriše, a sve što je osoba sačuvala, prosledila ili uključila u rezervnu kopiju ostaje.</string>
+    <string name="delete_also_group">Obrišite i moje poruke za sve</string>
+    <string name="delete_also_group_note">Aplikacije članova dobijaju zahtev da obrišu poruke koje ste poslali. Poruke drugih ostaju, a bilo ko je mogao da zadrži kopiju.</string>
+    <string name="delete_also_whistle">Obrišite i kod organizacije %1$s</string>
+    <string name="delete_also_whistle_note">Nyx traži od servera organizacije %1$s da obriše temu: poruke, fajlove i ključeve koji ih otvaraju. To ne može da opozove ono što su operateri već pročitali, kopirali ili izvezli, a organizacija može da zadrži temu koju je stavila pod pravnu zabranu brisanja ili blokirala.</string>
+    <string name="delete_also_many">Obrišite i na drugoj strani</string>
+    <string name="delete_also_many_note">Nyx traži od drugih aplikacija i organizacija da takođe obrišu. To ne može da garantuje da hoće.</string>
+    <string name="delete_unreachable_title">Nije moguće doći do organizacije %1$s</string>
+    <string name="delete_unreachable_message">Tema nije obrisana nigde.</string>
+    <string name="delete_unreachable_retry">Pokušajte ponovo</string>
+    <string name="delete_unreachable_phone_only">Obrišite samo na ovom telefonu</string>
+    <string name="delete_both_sides_asked_to_erase">Obrisano. %1$s je zatraženo da izbriše svoju kopiju.</string>
+    <string name="chat_no_longer_available">Ovaj razgovor više nije dostupan.</string>
+
+</resources>

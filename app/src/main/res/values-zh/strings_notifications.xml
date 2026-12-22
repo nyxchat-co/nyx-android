@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification texts and channel names. See values/strings_notifications.xml. -->
+<resources>
+
+    <!-- Fixed notification texts -->
+    <string name="notification_connection">新的连接</string>
+    <string name="notification_reaction_body">有人对你的消息做出了回应</string>
+    <string name="notification_new_message">新消息</string>
+    <string name="notification_incoming_call">来电</string>
+
+    <!-- Notification channel names, shown in Android's notification settings -->
+    <string name="notification_channel_messages">消息</string>
+    <string name="notification_channel_calls_incoming">来电</string>
+    <string name="notification_channel_calls_incoming_silent">来电（静音）</string>
+    <string name="notification_channel_calls_ongoing">进行中的通话</string>
+    <string name="notification_channel_calls_missed">未接来电</string>
+    <string name="notification_channel_transfers">附件传输</string>
+
+    <string name="notification_transfer_preparing">正在准备附件</string>
+    <string name="notification_transfer_sending">正在发送附件</string>
+    <string name="notification_transfer_downloading">正在下载附件</string>
+
+    <!-- Device-to-device transfer, foreground service notification. -->
+    <string name="notification_transfer_device_sending">正在将聊天记录发送到新手机</string>
+    <string name="notification_transfer_device_receiving">正在从旧手机接收聊天记录</string>
+
+    <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
+    <string name="push_app_consent_title">使用 %1$s 接收通知吗？</string>
+    <string name="push_app_consent_message">Nyx 可以通过 %1$s 而不是 Google 唤醒这部手机。%1$s 能看到通知何时到达，但永远看不到通知内容。</string>
+    <string name="push_app_consent_message_no_google">Nyx 可以通过 %1$s 唤醒这部手机。%1$s 能看到通知何时到达，但永远看不到通知内容。</string>
+    <string name="push_app_consent_accept">使用 %1$s</string>
+    <string name="push_app_consent_decline">暂不</string>
+    <string name="push_no_distributor_hint">通知目前通过 Google 发送。若想在没有 Google 的情况下接收通知，请安装 ntfy 等 UnifiedPush 应用。</string>
+    <string name="push_no_distributor_hint_own_connection">没有 UnifiedPush 应用时，Nyx 只能在能保持自身连接的情况下送达消息。若想在没有 Google 的情况下接收通知，请安装 ntfy 等 UnifiedPush 应用。</string>
+    <string name="tray_open">打开 Nyx</string>
+    <string name="tray_lock_now">立即锁定</string>
+    <string name="tray_quit">退出</string>
+
+</resources>

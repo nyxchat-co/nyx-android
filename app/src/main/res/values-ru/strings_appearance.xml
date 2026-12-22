@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">Оформление</string>
+    <string name="appearance_theme_dark">Тёмная</string>
+    <string name="appearance_theme_light">Светлая</string>
+    <string name="appearance_theme_system">Системная</string>
+    <string name="appearance_setup_title">Выберите оформление Nyx</string>
+    <string name="appearance_setup_subtitle">По умолчанию используется тёмная тема. Вы можете изменить её в любой момент в настройках, в разделе «Оформление».</string>
+    <string name="appearance_setup_continue">Продолжить</string>
+
+</resources>

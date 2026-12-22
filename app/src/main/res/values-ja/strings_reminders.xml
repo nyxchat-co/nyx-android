@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">リマインドする</string>
+    <string name="reminder_action_edit">リマインダーを編集</string>
+    <string name="reminder_action_remove">リマインダーを削除</string>
+    <string name="reminder_sheet_title">リマインドする</string>
+    <string name="reminder_date">日付</string>
+    <string name="reminder_time">時刻</string>
+    <string name="reminder_repeat">繰り返し</string>
+    <string name="reminder_repeat_never">しない</string>
+    <string name="reminder_repeat_daily">毎日</string>
+    <string name="reminder_repeat_weekly">毎週</string>
+    <string name="reminder_repeat_monthly">毎月</string>
+    <string name="reminder_set">リマインダーを設定</string>
+    <string name="reminder_refused">リマインダーを設定できませんでした</string>
+    <string name="reminder_today">今日 %1$s</string>
+    <string name="reminder_tomorrow">明日 %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">正確なリマインダーを許可しますか？</string>
+    <string name="reminder_exact_text">許可しない場合、Android はリマインダーを遅れて通知することがあり、数時間遅れることもあります。</string>
+    <string name="reminder_exact_allow">許可</string>
+    <string name="reminder_exact_later">今はしない</string>
+    <string name="reminder_notification_title">リマインダー</string>
+    <string name="notification_channel_reminders">メモのリマインダー</string>
+
+</resources>

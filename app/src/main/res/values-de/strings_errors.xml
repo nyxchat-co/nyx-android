@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Authentication -->
+    <string name="error_pin_incorrect_retry">Falsche PIN. Nochmal versuchen.</string>
+    <string name="error_biometric_failed">Biometrische Authentifizierung fehlgeschlagen.</string>
+
+    <!-- Biometric prompt -->
+    <string name="error_biometric_hardware_unavailable">Biometrie-Hardware ist nicht verfügbar.</string>
+    <string name="error_biometric_none_enrolled">Es sind keine biometrischen Daten registriert.</string>
+    <string name="error_biometric_cancelled">Authentifizierung wurde abgebrochen.</string>
+    <string name="error_biometric_lockout">Zu viele Versuche. Bitte versuche es später erneut.</string>
+    <string name="error_biometric_lockout_permanent">Biometrische Authentifizierung ist deaktiviert.</string>
+
+    <!-- Storage -->
+    <string name="error_database_save_failed">Daten konnten nicht gespeichert werden. Bitte versuche es erneut.</string>
+
+    <!-- Crypto and messaging -->
+    <string name="error_crypto_identifier_failed">Kennung konnte nicht erstellt werden. Bitte versuche es erneut.</string>
+    <string name="error_crypto_failed">Sicherheitsvorgang fehlgeschlagen. Bitte versuche es erneut.</string>
+    <string name="error_message_encrypt_failed">Nachricht konnte nicht verschlüsselt werden.</string>
+    <string name="error_message_decrypt_failed">Nachricht konnte nicht entschlüsselt werden.</string>
+    <string name="error_message_send_failed">Nachricht konnte nicht gesendet werden.</string>
+    <string name="error_message_failed">Nachrichtenvorgang fehlgeschlagen. Bitte versuche es erneut.</string>
+
+    <!-- Camera and QR scanning -->
+    <string name="error_camera_unavailable">Auf diesem Gerät ist keine Kamera verfügbar. Du kannst Verbindungscodes weiterhin manuell einfügen.</string>
+    <string name="error_camera_permission_required">Zum Scannen von QR-Codes ist die Kamera-Berechtigung erforderlich.</string>
+    <string name="error_camera_init_failed">Kamera konnte nicht gestartet werden. Bitte versuche es erneut.</string>
+    <string name="error_camera_detection_failed">QR-Code-Erkennung fehlgeschlagen. Bitte versuche es erneut.</string>
+    <string name="error_camera_generic">Kamerafehler. Bitte versuche es erneut.</string>
+
+    <!-- General -->
+    <string name="error_general_operation_failed">Vorgang fehlgeschlagen. Bitte versuche es erneut.</string>
+
+    <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
+    <string name="tapjack_obscured_notice">Eine andere App überlagert Nyx, deshalb werden Ihre Tipper ignoriert. Schalten Sie sie aus, um fortzufahren.</string>
+
+</resources>

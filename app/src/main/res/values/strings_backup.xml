@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup file, phone-to-phone transfer and the superseded screen. -->
+<resources>
+
+    <!-- Settings: backup file and phone-to-phone transfer -->
+    <string name="backup_settings_section">Backup and transfer</string>
+    <string name="backup_settings_create">Create backup file</string>
+    <string name="backup_settings_create_description">Save your chats in an encrypted file protected by a 12-word recovery phrase.</string>
+    <string name="backup_settings_transfer">Transfer to a new phone</string>
+    <string name="backup_settings_transfer_description">Move your account to a new phone over Wi-Fi. This phone is erased afterwards.</string>
+    <string name="backup_action_done">Done</string>
+    <string name="backup_action_cancel">Cancel</string>
+    <string name="backup_action_try_again">Try again</string>
+    <string name="backup_action_use_file">Use a backup file instead</string>
+    <string name="backup_state_on">On</string>
+    <string name="backup_state_off">Off</string>
+    <!-- Create backup file screen -->
+    <string name="backup_create_title">Create backup file</string>
+    <string name="backup_create_subtitle">Your chats, contacts and settings in one encrypted file. Whistle threads are not included.</string>
+    <string name="backup_create_start">Continue</string>
+    <string name="backup_phrase_title">Your recovery phrase</string>
+    <string name="backup_phrase_word_content_desc">Word %1$d: %2$s</string>
+    <string name="backup_phrase_copy">Copy phrase</string>
+    <string name="backup_phrase_copied">Copied. The clipboard is cleared in one minute.</string>
+    <string name="backup_phrase_saved_action">I\'ve saved it</string>
+    <string name="backup_confirm_instructions">To check that you saved the phrase, type the words you are asked for.</string>
+    <string name="backup_confirm_word_label">Word %1$d</string>
+    <string name="backup_confirm_error">A word is wrong. Check it against your copy of the phrase.</string>
+    <string name="backup_confirm_back">Show the phrase again</string>
+    <string name="backup_create_no_recovery">Write these 12 words down in order, or photograph them with another device, and keep them safe. Nyx can\'t recover them, and the backup can\'t be opened without them. Stay on this screen until the backup is saved: a new phrase is made each time.</string>
+    <string name="backup_create_include_media">Include photos, voice and files</string>
+    <string name="backup_create_include_media_description">Makes the file larger.</string>
+    <string name="backup_create_action">Save backup</string>
+    <string name="backup_create_progress">Creating your backup…</string>
+    <string name="backup_create_done_title">Backup saved</string>
+    <string name="backup_create_done_message">Keep the file and the recovery phrase safe. This phrase opens only this file, and you need both to restore.</string>
+    <string name="backup_create_error_io">The backup could not be saved. Check the free space and try again.</string>
+    <!-- Restore from backup file screen (onboarding) -->
+    <string name="backup_restore_title">Restore from backup file</string>
+    <string name="backup_restore_subtitle">Choose the backup file you saved and enter its 12-word recovery phrase.</string>
+    <string name="backup_restore_choose_file">Choose file</string>
+    <string name="backup_restore_choose_other_file">Choose a different file</string>
+    <string name="backup_restore_file_chosen">Backup file selected.</string>
+    <string name="backup_restore_action">Restore</string>
+    <string name="backup_restore_progress">Restoring your chats…</string>
+    <string name="backup_restore_phrase_label">Recovery phrase</string>
+    <string name="backup_restore_error_word_count">A recovery phrase has 12 words.</string>
+    <string name="backup_restore_error_unknown_word">Word %1$d is not in the word list. Check the spelling.</string>
+    <string name="backup_restore_error_checksum">These words are not a valid phrase. Check each word against your copy.</string>
+    <!-- Why a restore did not finish -->
+    <string name="backup_error_wrong_passphrase">That recovery phrase doesn\'t open this backup.</string>
+    <string name="backup_error_corrupt">This file is damaged or is not a Nyx backup.</string>
+    <string name="backup_error_newer">This backup comes from a newer version of Nyx. Update Nyx first.</string>
+    <string name="backup_error_not_fresh">This phone already has an account. Restoring works on a fresh install only.</string>
+    <string name="backup_error_io">The backup could not be read. Try again.</string>
+    <!-- Welcome: restore or transfer -->
+    <string name="welcome_restore">Restore</string>
+    <string name="welcome_restore_choice_title">Bring your account here</string>
+    <string name="welcome_restore_choice_message">First you choose a PIN for this phone. A transfer needs both phones on the same Wi-Fi.</string>
+    <string name="welcome_restore_choice_transfer">Transfer from old phone</string>
+    <string name="welcome_restore_choice_file">Restore from backup file</string>
+    <string name="welcome_restore_notice_dismiss">Dismiss</string>
+    <!-- Why a phone-to-phone transfer did not finish -->
+    <string name="transfer_error_invalid_qr">That is not a Nyx transfer code, or it has expired.</string>
+    <string name="transfer_error_expired">The code ran out of time. Start again on the old phone.</string>
+    <string name="transfer_error_no_network">This phone has no Wi-Fi or hotspot to share. Put both phones on the same Wi-Fi, or turn on this phone\'s hotspot and join it from the other one.</string>
+    <string name="transfer_error_unreachable">The phones could not reach each other. Join the same Wi-Fi, or turn on the old phone\'s hotspot and join it from the new one.</string>
+    <string name="transfer_error_auth_failed">The phones could not verify each other. Nothing was transferred.</string>
+    <string name="transfer_error_sas_rejected">The digits did not match. Nothing was transferred.</string>
+    <string name="transfer_error_protocol">The other phone did not follow the transfer protocol. Nothing was transferred.</string>
+    <string name="transfer_error_peer_closed">The other phone stopped the transfer.</string>
+    <string name="transfer_error_timed_out">The connection stalled and the transfer stopped.</string>
+    <string name="transfer_error_cancelled">The transfer was cancelled.</string>
+    <string name="transfer_error_io">A network error stopped the transfer.</string>
+    <string name="transfer_error_archive">This phone could not prepare your data. Nothing was erased.</string>
+    <string name="transfer_error_no_ack">The new phone did not confirm the transfer. This phone was not erased.</string>
+    <string name="transfer_error_retire">The new phone has your account, but this phone could not be erased. Try again.</string>
+    <!-- Transfer to a new phone, old phone's screen -->
+    <string name="transfer_send_title">Transfer to a new phone</string>
+    <string name="transfer_send_explainer_wifi">Put both phones on the same Wi-Fi, or join this phone\'s hotspot from the new one.</string>
+    <string name="transfer_send_explainer_whistles">Open whistles are closed as soon as the transfer starts.</string>
+    <string name="transfer_send_explainer_erase">This phone is erased after the transfer.</string>
+    <string name="transfer_send_start">Start transfer</string>
+    <string name="transfer_send_starting">Getting ready…</string>
+    <string name="transfer_send_qr_title">Scan this code on the new phone</string>
+    <string name="transfer_send_qr_content_desc">Transfer code. Scan it with the new phone.</string>
+    <string name="transfer_send_digits_title">Type the 6 digits shown on the new phone</string>
+    <string name="transfer_send_digits_label">6 digits</string>
+    <string name="transfer_send_digits_wrong">Those digits don\'t match. Check the new phone and try again.</string>
+    <string name="transfer_send_digits_confirm">Confirm</string>
+    <string name="transfer_send_digits_mismatch">The digits are different, cancel</string>
+    <string name="transfer_send_sending">Sending your chats to the new phone…</string>
+    <string name="transfer_send_waiting">Waiting for the new phone to finish…</string>
+    <string name="transfer_send_closing_whistles">Closing your open whistles…</string>
+    <string name="transfer_send_erasing">Erasing this phone…</string>
+    <string name="transfer_send_keep_open">Keep this screen open until the transfer ends.</string>
+    <string name="transfer_send_done_title">Done, this phone is erased</string>
+    <string name="transfer_send_done_message">Your account now lives on the new phone.</string>
+    <!-- Transfer from old phone, new phone's screen -->
+    <string name="transfer_receive_title">Transfer from old phone</string>
+    <string name="transfer_receive_scan_hint">On the old phone open Settings, then Transfer to a new phone, and scan the code it shows.</string>
+    <string name="transfer_receive_connecting">Connecting to the old phone…</string>
+    <string name="transfer_receive_digits_instruction">Type this on your old phone</string>
+    <string name="transfer_receive_digits_content_desc">Type these digits on your old phone: %1$s</string>
+    <string name="transfer_receive_receiving">Receiving your chats from the old phone…</string>
+    <string name="transfer_receive_old_phone_not_told">Your chats are on this phone, but the old phone could not be told to erase itself. It still holds your account. Open Nyx on the old phone and erase it, or wipe the phone.</string>
+    <!-- Blocking screen of a phone whose account moved (close code 4001) -->
+    <string name="superseded_title">Your account moved to another phone</string>
+    <string name="superseded_message">This phone can no longer send or receive.</string>
+    <string name="superseded_erase">Erase Nyx from this phone</string>
+    <string name="superseded_erasing">Erasing…</string>
+    <string name="superseded_erase_failed">Nyx could not be erased. Try again.</string>
+    <string name="superseded_confirm_title">Erase Nyx from this phone?</string>
+    <string name="superseded_confirm_message">Everything on this phone is deleted and cannot be recovered.</string>
+    <string name="superseded_confirm_action">Erase</string>
+
+    <plurals name="transfer_send_countdown">
+        <item quantity="one">Expires in %d second</item>
+        <item quantity="other">Expires in %d seconds</item>
+    </plurals>
+</resources>

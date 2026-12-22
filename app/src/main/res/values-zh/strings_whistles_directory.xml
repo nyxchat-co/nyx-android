@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="whistles_directory_verification_manual">由 Nyx 团队人工核验</string>
+    <string name="whistles_directory_verification_did_web">已通过该机构自己的域名核验</string>
+    <string name="whistles_directory_verification_other">已通过 Nyx 目录核验</string>
+
+</resources>

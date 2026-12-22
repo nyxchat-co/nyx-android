@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Удалить также у %1$s</string>
+    <string name="delete_also_direct_note">Nyx просит приложение %1$s тоже удалить этот чат. Гарантировать это нельзя: запрос ждёт до 30 дней, если человек не в сети, приложение может его проигнорировать, а всё, что собеседник сохранил, переслал или включил в резервную копию, останется.</string>
+    <string name="delete_also_group">Удалить также мои сообщения у всех</string>
+    <string name="delete_also_group_note">Приложения участников получат просьбу удалить отправленные вами сообщения. Сообщения других людей останутся, и у любого может сохраниться копия.</string>
+    <string name="delete_also_whistle">Удалить также в организации %1$s</string>
+    <string name="delete_also_whistle_note">Nyx просит сервер организации %1$s стереть обращение: сообщения, файлы и ключи, которыми они открываются. Нельзя вернуть то, что операторы уже прочитали, скопировали или экспортировали, а организация может сохранить обращение, поставленное на юридическое удержание или заблокированное.</string>
+    <string name="delete_also_many">Удалить также на другой стороне</string>
+    <string name="delete_also_many_note">Nyx просит другие приложения и организации тоже удалить. Гарантировать, что они это сделают, нельзя.</string>
+    <string name="delete_unreachable_title">Не удалось связаться с %1$s</string>
+    <string name="delete_unreachable_message">Обращение нигде не удалено.</string>
+    <string name="delete_unreachable_retry">Повторить</string>
+    <string name="delete_unreachable_phone_only">Удалить только на этом телефоне</string>
+    <string name="delete_both_sides_asked_to_erase">Удалено. %1$s получил запрос стереть свою копию.</string>
+    <string name="chat_no_longer_available">Этот чат больше недоступен.</string>
+
+</resources>

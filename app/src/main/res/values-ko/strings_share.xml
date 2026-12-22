@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for "Share to Nyx": the picker that opens when another app shares into Nyx
+  (docs/protocols/attachments.md, "On the device"), and the refusal of a share with nothing usable in it.
+-->
+<resources>
+    <string name="share_target_title">공유 대상</string>
+    <string name="share_target_empty_title">공유할 수 있는 대화가 없습니다</string>
+    <string name="share_target_empty_subtitle">활성 상태인 대화에만 공유할 수 있습니다. 먼저 채팅을 시작한 뒤 다시 공유하세요.</string>
+    <string name="share_error_cannot_share">공유할 수 없습니다</string>
+</resources>

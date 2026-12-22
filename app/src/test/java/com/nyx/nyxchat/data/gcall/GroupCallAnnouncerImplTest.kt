@@ -1,0 +1,148 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+
+/** What a start from another member does to the person: ring, a plain notification, or nothing at all. */
+class GroupCallAnnouncerImplTest {
+    private val now = 1_000_000L
+    private val call = GroupCall("c", "g", "did:peer:2.s", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), now, now, null, ownStart = false, joinedAtMs = null)
+
+    private fun chat(muted: Boolean = false, hidden: Boolean = false): Conversation = mock {
+        on { isMutedAt(any()) } doReturn muted
+        on { isHidden } doReturn hidden
+        on { type } doReturn ConversationType.GROUP
+    }
+
+    /** A mediator that answers every peek with [answer], after [takes] ms, and counts them and the parties that hold the room. */
+    private class Mediator(val answer: GroupCallPeek, val takes: Long = 0) : GroupCallGatePort {
+        var peeks = 0
+        var holders = 0
+
+        override fun hold(room: String) {
+            holders++
+        }
+
+        override fun release(room: String) {
+            holders--
+        }
+
+        override suspend fun open(ourDid: String, room: String, roomAuth: String) = error("not asked")
+
+        override suspend fun join(room: String, auth: String, pid: String) = error("not asked")
+
+        override suspend fun peek(room: String, auth: String): GroupCallPeek {
+            peeks++
+            kotlinx.coroutines.delay(takes)
+            return answer
+        }
+    }
+
+    private fun TestScope.announcer(ringer: GroupCallRinger, mediator: GroupCallGatePort = Mediator(GroupCallPeek(null)), engagement: CallEngagement = CallEngagement()) = GroupCallAnnouncerImpl(mock(), mock(), ringer, mock(), engagement, mediator, backgroundScope) { now + testScheduler.currentTime }
+
+    private class Row(val case: String, val chat: Conversation, val interrupting: Boolean = true, val members: Int = 3, val ageMs: Long = 0, val rings: Boolean, val shown: NotificationKind?)
+
+    @Test
+    fun `a start rings a small unmuted group under no Do Not Disturb while it is fresh, and otherwise notifies or stays silent`() = runTest {
+        listOf(
+            Row("muted", chat(muted = true), rings = false, shown = null),
+            Row("muted and hidden", chat(muted = true, hidden = true), rings = false, shown = null),
+            Row("hidden", chat(hidden = true), rings = false, shown = NotificationKind.CHAT),
+            Row("small group, woken by the start or in front", chat(), rings = true, shown = null),
+            Row("Do Not Disturb", chat(), interrupting = false, rings = false, shown = NotificationKind.CHAT),
+            Row("large group", chat(), members = GroupCallRules.RING_MAX_MEMBERS + 1, rings = false, shown = NotificationKind.CHAT),
+            Row("stale start", chat(), ageMs = GroupCallRules.RING_MAX_AGE_MS + 1, rings = false, shown = NotificationKind.CHAT),
+        ).forEach { row ->
+            val ringer: GroupCallRinger = mock()
+            val shown = announcer(ringer).announce(call, row.chat, now + row.ageMs, row.interrupting, row.members)
+
+            verify(ringer, if (row.rings) times(1) else never()).ring(any())
+            assertEquals(row.case, row.shown, shown)
+        }
+    }
+
+    @Test
+    fun `a start ten seconds old or more is looked at first and rings unless its room is found empty`() {
+        class Late(val case: String, val ageMs: Long, val answer: GroupCallPeek, val takes: Long = 0, val rings: Boolean, val peeks: Int)
+
+        listOf(
+            Late("fresh start is not peeked", 9_999, GroupCallPeek(0), rings = true, peeks = 0),
+            Late("late start, empty room", 10_000, GroupCallPeek(0), rings = false, peeks = 1),
+            Late("late start, someone in the room", 10_000, GroupCallPeek(2), rings = true, peeks = 1),
+            Late("late start, unknown answer", 10_000, GroupCallPeek(null), rings = true, peeks = 1),
+            Late("late start, no answer in three seconds", 10_000, GroupCallPeek(0), takes = 3_001, rings = true, peeks = 1),
+        ).forEach { row ->
+            runTest {
+                val ringer: GroupCallRinger = mock()
+                val mediator = Mediator(row.answer, row.takes)
+                val shown = announcer(ringer, mediator).announce(call, chat(), now + row.ageMs, interrupting = true, members = 3)
+
+                verify(ringer, if (row.rings) times(1) else never()).ring(any())
+                assertEquals(row.case, if (row.rings) null else NotificationKind.CHAT, shown)
+                assertEquals(row.case, row.peeks, mediator.peeks)
+                // Only a ring's watch still holds the room
+                testScheduler.runCurrent()
+                assertEquals(row.case, if (row.rings) 1 else 0, mediator.holders)
+            }
+        }
+    }
+
+    @Test
+    fun `a ring stops when its room is found empty, and goes on while someone is in it`() {
+        listOf(true to true, false to false).forEach { (empty, stops) ->
+            runTest {
+                val ringer: GroupCallRinger = mock()
+                val mediator = Mediator(GroupCallPeek(if (empty) 0 else 1))
+                announcer(ringer, mediator).announce(call, chat(), now, interrupting = true, members = 3)
+
+                testScheduler.advanceTimeBy(6_001)
+
+                verify(ringer, if (stops) times(1) else never()).stop(call.callId)
+                assertEquals(1, mediator.peeks)
+            }
+        }
+    }
+
+    @Test
+    fun `no peek follows a ring once the person is in the call, declined it, the app locked or the call ended, and the room is given back`() {
+        listOf<Pair<String, suspend (GroupCallAnnouncerImpl, CallEngagement) -> Unit>>(
+            "in the call" to { _, engagement -> engagement.setGroup(true) },
+            "joined or declined here, or ended" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "locked" to { announcer, _ -> announcer.onLocked() },
+        ).forEach { (case, action) ->
+            runTest {
+                val engagement = CallEngagement()
+                val mediator = Mediator(GroupCallPeek(1))
+                val announcer = announcer(mock(), mediator, engagement)
+                announcer.announce(call, chat(), now, interrupting = true, members = 3)
+                testScheduler.advanceTimeBy(6_001)
+
+                action(announcer, engagement)
+                testScheduler.advanceTimeBy(GroupCallRules.RING_MAX_AGE_MS)
+
+                assertEquals(case, 1, mediator.peeks)
+                assertEquals(case, 0, mediator.holders)
+            }
+        }
+    }
+}

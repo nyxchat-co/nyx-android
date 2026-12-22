@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2022 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  ~
+  ~ Modifications Copyright (C) 2025-2026 Nyx Chat D.O.O., under the GNU AGPL version 3
+  -->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    
+    <!-- Network permissions -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    
+    <!-- Haptic feedback permission -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    
+    <!--
+        Camera: QR code scanning, and the in-app camera for attachment photos (docs/protocols/attachments.md, "On the device"),
+        whose frames stay in memory. Asked at the point of use, by the screen that needs it.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!--
+        Message, call and transfer notifications (API 33+ runtime permission), requested once after
+        the PIN (docs/protocols/push.md, "Registration"). Firebase Messaging merges it in as well; it is declared
+        here so the app's own notifications do not rest on a library's manifest.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        The presence check: the system tells the app the phone has booted, so the deadline's alarm,
+        which a reboot clears, is armed again (PresenceReceiver). Nothing else runs at boot.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!--
+        Scheduled send (U34) and note reminders: the exact alarm that sends a message, or reminds of a note, at its time. Android grants it to a
+        new install on API 31-32 and the user on API 33+; without it the send falls back to a
+        WorkManager job (docs/protocols/push.md). A send's alarm carries no message; a reminder's alarm names its note by id only.
+    -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!--
+        Attachment transfers (docs/protocols/attachments.md, "On the device"): the upload as a user-initiated data
+        transfer job on API 34+, preparation under PrepareService (mediaProcessing on API 35+,
+        dataSync on API 34), and the WorkManager job of API 26-33 in the foreground as dataSync.
+    -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!--
+        Never asked for at runtime. Where the user grants "Display over other apps", a ring on a locked phone opens the call
+        screen itself: ColorOS lowers the ring of apps off its own list below high importance and drops the full-screen intent.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!--
+        A ring on a sleeping phone turns the screen on, also where the system drops the full-screen intent
+        (docs/protocols/calls.md, "On the device"). ACQUIRE_CAUSES_WAKEUP needs it from API 35.
+    -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+
+    <!--
+        Tapjacking (TapjackProtection): on API 31+ the activities ask the system to hide other apps'
+        overlay windows while one of ours is shown. A normal permission, granted at install.
+    -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
+    <!--
+        Voice notes (docs/protocols/attachments.md, "On the device"): AudioRecord, while the app is in the foreground
+        only; there is no microphone foreground service.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+        No advertising ID and no ad services. Firebase Analytics, which would merge these in, is
+        not a dependency, and the removals keep any other library from adding them
+        (MergedManifestTest).
+    -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+
+    <!-- The app never asks where the phone is; the removals keep a library from adding it (MergedManifestTest). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+
+    <!-- LiveKit merges in its screen capture. Nyx on Android never captures the screen, so neither the permission nor the service ships. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
+
+    <!-- Explicitly declare camera as optional for Chrome OS and large screen compatibility -->
+    <uses-feature 
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature 
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
+    <!--
+        allowAudioPlaybackCapture: other apps cannot record the audio the app plays, voice notes
+        and video included (docs/protocols/attachments.md, "On the device"). It defaults to true from targetSdk 29.
+    -->
+    <application
+        android:allowAudioPlaybackCapture="false"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NyxKotlin"
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:targetApi="31">
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.NyxKotlin.SplashScreen"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            "Share to Nyx" (docs/protocols/attachments.md, "On the device"): the entry point for ACTION_SEND and
+            ACTION_SEND_MULTIPLE. Exported, as a share target must be, so its intent is untrusted:
+            ShareIntentParser takes content:// URIs of other packages and the text, nothing else,
+            and the activity finishes at once, handing the app a plain launch. No task affinity, so
+            it never joins the app's own task. A separate activity
+            and not filters on MainActivity, whose intent is deliberately never acted on
+            (LaunchIntents). It keeps no history and stays out of the recents.
+        -->
+        <activity
+            android:name=".ui.share.ShareReceiverActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NyxKotlin.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Invite links (https://<INVITE_HOST>/i#<payload>), an App Link verified against
+            assetlinks.json on that host. Exported, as a link target must be, so its intent is
+            untrusted: InviteLinkCodec takes one exact host and path and a bounded payload, and
+            the activity finishes at once, handing the app a plain launch with the invite parked
+            in memory. Nothing is sent until the user confirms. Same shape as ShareReceiverActivity,
+            and for the same reason it is not a filter on MainActivity (LaunchIntents). The host
+            here must match InviteLinkCodec.INVITE_HOST.
+
+            The same activity takes verification links (https://<INVITE_HOST>/v#<payload>), which
+            VerifyLinkCodec reads as strictly: one exact host and path, and a payload of exactly the
+            right size. Nothing is verified until the user confirms the sheet they open.
+        -->
+        <activity
+            android:name=".ui.invite.InviteLinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NyxKotlin.Translucent">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
+                    android:host="invite.nyxchat.co"
+                    android:path="/i" />
+                <data android:path="/v" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            The backup reminder's tap target. Not exported, so only the reminder's own
+            PendingIntent reaches it: MainActivity is exported and takes no route to Create
+            backup. It parks a one-shot request in memory, starts MainActivity as a plain launch
+            and finishes; the main screen claims the request after the PIN.
+        -->
+        <activity
+            android:name=".ui.notification.NoteReminderActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NyxKotlin.Translucent" />
+
+        <activity
+            android:name=".ui.notification.BackupReminderActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NyxKotlin.Translucent" />
+
+        <!--
+            The app lock's alarm (docs/protocols/push.md, "What a woken app does"): the system starts or unfreezes the
+            process at the lock deadline, so the keys of a process that runs no timer are closed
+            too. Not exported; only the alarm's own immutable PendingIntent reaches it.
+        -->
+        <receiver
+            android:name=".data.security.AppLockAlarmReceiver"
+            android:exported="false" />
+
+        <!--
+            The presence check's wake-up: its own alarm, the end of a boot, the replacement of the app
+            by an update and a change of the clock or the zone. Unlike the scheduled send below, it listens for the boot on purpose: alarms do not
+            survive a reboot (and may not survive an update), and the deadline must. Not exported; the
+            check acts only on the clocks, so a stray broadcast can do nothing a process start does not.
+        -->
+        <receiver
+            android:name=".data.security.PresenceReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            The scheduled send's alarm (U34): the system starts or unfreezes the process at the time of
+            the earliest scheduled message, which is sent when the app is unlocked. Not exported; only
+            the alarm's own immutable PendingIntent reaches it, and it carries no message or chat.
+            There is no BOOT_COMPLETED receiver on purpose: a restart leaves the app locked, so nothing
+            could be sent or even read, and the next unlock arms the alarm again from the stored rows.
+        -->
+        <receiver
+            android:name=".data.schedule.ScheduledSendReceiver"
+            android:exported="false" />
+
+        <!--
+            The note reminders: the alarm of each reminder, and what clears the alarms (a boot, an
+            update, a change of the clock or the zone, the grant of exact alarms). Not exported; only
+            the alarm's own immutable PendingIntent and the system's broadcasts reach it, and it reads
+            ids and times only, so it needs no PIN.
+        -->
+        <receiver
+            android:name=".data.reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            The call's own window (docs/protocols/calls.md, "On the device"): over the lock screen, in its own task and out of the
+            recents. Not exported, so only the app's own notification intents reach it. It registers no
+            CALL_BACK filter, so no system call log is written.
+        -->
+        <activity
+            android:name=".ui.call.CallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nyx.nyxchat.call"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:theme="@style/Theme.NyxKotlin" />
+
+        <!--
+            The group call's window (docs/protocols/group-calls.md, "On screen"): in its own task and out of the recents, never over the
+            lock screen, since a group call is always joined or started from the open app. Not exported.
+        -->
+        <activity
+            android:name=".ui.gcall.GroupCallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.nyx.nyxchat.gcall"
+            android:screenOrientation="portrait"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:theme="@style/Theme.NyxKotlin" />
+
+        <!-- The Decline action of the incoming-call notification: declines the ring and opens no screen. Not exported. -->
+        <receiver
+            android:name=".data.call.CallDeclineReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".data.call.GroupCallNotificationReceiver"
+            android:exported="false" />
+
+        <!-- Hosts a call: phoneCall for a ring, phoneCall|microphone once the user took part (docs/protocols/calls.md, "On the device"). -->
+        <service
+            android:name=".data.call.CallService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall|microphone" />
+
+        <service
+            android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService"
+            tools:node="remove" />
+
+        <!--
+            The same entry point for UnifiedPush (docs/protocols/push.md, "What a woken app does"): the connector's
+            own receiver binds it for a wake, for a new endpoint and for a distributor that was
+            removed. Not exported, so only the connector, in this app, binds it. It opens no Navia
+            or SQLCipher key, only the device push key, and posts a notification or nothing.
+        -->
+        <service
+            android:name=".data.push.NyxUnifiedPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!--
+            Decodes images and thumbnails from peers (docs/protocols/attachments.md, "On the device") in an isolated process
+            of its own: a fresh uid with no permissions, no access to the app's files and no
+            network. Not exported, so only the app binds it. The process name is how NyxChat knows
+            it is there below API 28 (IsolatedProcess.DECODER_PROCESS_SUFFIX).
+        -->
+        <service
+            android:name=".data.attachments.decode.IsolatedImageDecoderService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":image_decoder" />
+
+        <!--
+            Attachment transfers (docs/protocols/attachments.md, "On the device"). None is exported, and no intent, job or work
+            of theirs carries an identifier: each reads its queue from SQLCipher after the session
+            check. The upload job of API 34+ is bound by the platform alone.
+        -->
+        <service
+            android:name=".data.attachments.transfer.UserTransferJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".data.attachments.transfer.PrepareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProcessing|dataSync" />
+
+        <!--
+            Device-to-device transfer: keeps the process alive while the
+            old and the new phone move the archive over the local network. Not exported; the intent
+            carries only which side it is.
+        -->
+        <service
+            android:name=".data.transfer.TransferService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="dataSync" />
+
+        <!--
+            The "stay connected" service (docs/protocols/mailboxes.md, "The wake log"): it keeps the public wake
+            stream open over Tor while the app is closed, so a new message is noticed in seconds, and
+            shows one persistent notification. Runs at the Maximum privacy level only. Not exported; it opens no Navia or
+            SQLCipher key.
+        -->
+        <service
+            android:name=".data.wake.WakeStreamService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps an end-to-end encrypted chat app connected to its server over Tor to receive message alerts immediately. Nyx runs it while the Maximum privacy level is on; no other foreground service type fits, since nothing is synced, played, located or called." />
+        </service>
+
+        <!--
+            After a restart or an update: starts the stay-connected service at the Maximum privacy
+            level, and schedules the wake-log job again. Not exported; only the system's own broadcasts
+            reach it. It reads the level, which needs no PIN, and nothing else.
+        -->
+        <receiver
+            android:name=".data.wake.WakeBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- WorkManager's foreground service runs the API 26-33 transfer job as dataSync. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!--
+            "Open with" and "Share" of a received attachment (docs/protocols/attachments.md, "On the device"): the copies in
+            cacheDir/export/, the provider's only root (export_paths.xml). Not exported; another app
+            reads a copy only through the read grant of the one intent that names it.
+        -->
+        <provider
+            android:name=".data.attachments.export.ExportFileProvider"
+            android:authorities="${applicationId}.export"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/export_paths" />
+        </provider>
+
+        <!-- Required for per-app language preferences on Android 13+ -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
+    </application>
+
+</manifest>

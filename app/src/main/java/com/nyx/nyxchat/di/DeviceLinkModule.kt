@@ -1,0 +1,168 @@
+package com.nyx.nyxchat.di
+
+import com.nyx.nyxchat.data.devices.AccountDeleteSync
+import com.nyx.nyxchat.data.devices.LeaveAccount
+import com.nyx.nyxchat.data.devices.LeftSync
+import com.nyx.nyxchat.data.devices.LinkFrameTaker
+import com.nyx.nyxchat.data.devices.LinkSyncItems
+import com.nyx.nyxchat.data.devices.LinkedRootMove
+import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
+import com.nyx.nyxchat.data.devices.NaviaLinkTransport
+import com.nyx.nyxchat.data.devices.NaviaListSigner
+import com.nyx.nyxchat.data.devices.NewContactRingsImpl
+import com.nyx.nyxchat.data.devices.OutboxSyncQueue
+import com.nyx.nyxchat.data.devices.OwnDeviceLists
+import com.nyx.nyxchat.data.devices.OwnRootChats
+import com.nyx.nyxchat.data.devices.RatchetSpareSessions
+import com.nyx.nyxchat.data.devices.RoomDeviceBook
+import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
+import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
+import com.nyx.nyxchat.data.sync.MailboxSyncRoutes
+import com.nyx.nyxchat.data.sync.OtherSyncItems
+import com.nyx.nyxchat.data.sync.StaleListRelay
+import com.nyx.nyxchat.data.sync.SyncApplier
+import com.nyx.nyxchat.data.sync.SyncRoutes
+import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
+import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
+import com.nyx.nyxchat.domain.devices.AccountRootOps
+import com.nyx.nyxchat.domain.devices.AndroidLinkDevice
+import com.nyx.nyxchat.domain.devices.DeviceBook
+import com.nyx.nyxchat.domain.devices.DeviceLeaver
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
+import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.LeftNotice
+import com.nyx.nyxchat.domain.devices.LinkDevice
+import com.nyx.nyxchat.domain.devices.LinkEnvironment
+import com.nyx.nyxchat.domain.devices.LinkFrameHandler
+import com.nyx.nyxchat.domain.devices.LinkTransport
+import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.LinkedRootMover
+import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.devices.NewContactRings
+import com.nyx.nyxchat.domain.devices.OwedUnlinks
+import com.nyx.nyxchat.domain.devices.RootChats
+import com.nyx.nyxchat.domain.devices.RootOps
+import com.nyx.nyxchat.domain.devices.SpareSessions
+import com.nyx.nyxchat.domain.devices.SyncQueue
+import com.nyx.nyxchat.domain.devices.UnlinkRetry
+import com.nyx.nyxchat.domain.rebind.RebindLists
+import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
+import com.nyx.nyxchat.domain.sync.StaleListHandler
+import com.nyx.nyxchat.domain.sync.SyncFrameApplier
+import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+/** Bindings of the linking of devices: the pair's wire, the lists, the items that belong to linking and the DIDs a device receives on. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class DeviceLinkModule {
+
+    @Binds
+    abstract fun bindLinkDevice(impl: AndroidLinkDevice): LinkDevice
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkEnvironment(impl: AccountLinkEnvironment): LinkEnvironment
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkTransport(impl: NaviaLinkTransport): LinkTransport
+
+    @Binds
+    @Singleton
+    abstract fun bindListSigner(impl: NaviaListSigner): ListSigner
+
+    @Binds
+    @Singleton
+    abstract fun bindRebindLists(impl: OwnDeviceLists): RebindLists
+
+    @Binds
+    @Singleton
+    abstract fun bindMainReplacedGuard(impl: UserMainReplacedGuard): MainReplacedGuard
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkedRootMover(impl: LinkedRootMove): LinkedRootMover
+
+    @Binds
+    @Singleton
+    abstract fun bindOtherSyncItems(impl: LinkSyncItems): OtherSyncItems
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkFrameHandler(impl: LinkFrameTaker): LinkFrameHandler
+
+    @Binds
+    @Singleton
+    abstract fun bindRootOps(impl: AccountRootOps): RootOps
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceLeaver(impl: LeaveAccount): DeviceLeaver
+
+    @Binds
+    @Singleton
+    abstract fun bindUnlinkRetry(impl: OwedUnlinks): UnlinkRetry
+
+    @Binds
+    @Singleton
+    abstract fun bindAccountDeleteNotice(impl: AccountDeleteSync): AccountDeleteNotice
+
+    @Binds
+    @Singleton
+    abstract fun bindLeftNotice(impl: LeftSync): LeftNotice
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceReceiveDids(impl: RoomDeviceReceiveDids): DeviceReceiveDids
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncRoutes(impl: MailboxSyncRoutes): SyncRoutes
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncFrameApplier(impl: SyncApplier): SyncFrameApplier
+
+    @Binds
+    @Singleton
+    abstract fun bindStaleListHandler(impl: StaleListRelay): StaleListHandler
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkedDevices(impl: RoomLinkedDevices): LinkedDevices
+
+    @Binds
+    @Singleton
+    abstract fun bindPrivacyLevelFollower(impl: SetPrivacyLevelUseCase): PrivacyLevelFollower
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceBook(impl: RoomDeviceBook): DeviceBook
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncQueue(impl: OutboxSyncQueue): SyncQueue
+
+    @Binds
+    @Singleton
+    abstract fun bindRootChats(impl: OwnRootChats): RootChats
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceWithdrawal(impl: ListsDeviceWithdrawal): DeviceWithdrawal
+
+    @Binds
+    @Singleton
+    abstract fun bindSpareSessions(impl: RatchetSpareSessions): SpareSessions
+
+    @Binds
+    @Singleton
+    abstract fun bindNewContactRings(impl: NewContactRingsImpl): NewContactRings
+}

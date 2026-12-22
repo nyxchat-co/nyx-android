@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">Niveau de confidentialité</string>
+    <string name="tor_settings_subtitle">Comment Nyx atteint le réseau, et ce qu\'il masque</string>
+    <string name="tor_settings_when">Les signalements utilisent toujours la protection maximale, à tous les niveaux.</string>
+    <string name="tor_status_title">État</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">Désactivé</string>
+    <string name="tor_status_connecting">Connexion en cours, %1$d %%</string>
+    <string name="tor_status_connected">Connecté</string>
+    <string name="tor_status_connecting_snowflake">Connexion via Snowflake, %1$d %%</string>
+    <string name="tor_status_connecting_webtunnel">Connexion via webtunnel, %1$d %%</string>
+    <string name="tor_status_connected_snowflake_auto">Connecté via Snowflake (automatique)</string>
+    <string name="tor_status_connected_webtunnel_auto">Connecté via webtunnel (automatique)</string>
+    <string name="tor_status_failed">Non connecté</string>
+    <string name="tor_failure_offline">Ce téléphone n\'a pas de connexion internet.</string>
+    <string name="tor_failure_blocked">Tor semble bloqué sur ce réseau. Nyx continue d\'essayer d\'autres moyens de se connecter.</string>
+    <string name="tor_failure_clock">La date ou l\'heure de ce téléphone est incorrecte. Corrigez-la dans les paramètres du téléphone.</string>
+    <string name="tor_failure_bridge">Le pont n\'a pas pu démarrer. Si tu as enregistré des lignes de pont, vérifie-les ou supprime-les.</string>
+    <string name="tor_failure_unavailable">Tor n\'a pas pu démarrer sur ce téléphone.</string>
+    <string name="tor_failure_other">Une erreur s\'est produite. Réessayez dans un instant.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx n\'a pas pu joindre Tor, ni directement ni via Snowflake. Il continue d\'essayer.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx n\'a pas pu joindre Tor, ni directement ni via vos ponts webtunnel. Vérifiez les lignes du pont. Il continue d\'essayer.</string>
+    <string name="tor_bridge_lines_label">Lignes de pont webtunnel</string>
+    <string name="tor_bridge_lines_hint">Une ligne de pont par ligne</string>
+    <string name="tor_bridge_lines_description">Facultatif. Si vous ajoutez des lignes webtunnel, Nyx les utilise à la place de Snowflake.</string>
+    <string name="tor_bridge_lines_error">Ce ne sont pas des lignes de pont webtunnel. Collez une ligne par rangée, chacune commençant par \"webtunnel\".</string>
+    <string name="tor_bridge_use_snowflake">Utiliser Snowflake à la place</string>
+    <string name="tor_apply">Appliquer</string>
+    <string name="tor_notice_applied">Lignes de pont enregistrées.</string>
+    <string name="tor_notice_lines_removed">Lignes de pont supprimées. Nyx utilise Snowflake quand il a besoin d\'un pont.</string>
+    <string name="tor_notice_reset">Tor a été réinitialisé.</string>
+    <string name="tor_notice_failed">Impossible d\'appliquer les paramètres. Réessayez.</string>
+    <string name="tor_reset_section">Dépannage</string>
+    <string name="tor_reset_title">Réinitialiser Tor</string>
+    <string name="tor_reset_description">Supprime ce que Tor a enregistré sur ce téléphone. La prochaine connexion repart de zéro et prend plus de temps.</string>
+    <string name="tor_reset_confirm_title">Réinitialiser Tor ?</string>
+    <string name="tor_reset_confirm_message">Cela arrête Tor et supprime tout ce qu\'il a enregistré sur ce téléphone. Vos signalements et vos messages ne sont pas touchés. La prochaine connexion repart de zéro et prend plus de temps.</string>
+    <string name="tor_reset_confirm">Réinitialiser</string>
+    <string name="tor_reset_cancel">Annuler</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">Avancé</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">Paramètres de connexion</string>
+
+    <string name="tor_for_all_cancel">Annuler</string>
+    <string name="tor_for_all_not_changed">Le niveau reste inchangé : il n\'a pas pu être modifié. Réessayez.</string>
+    <string name="tor_for_all_not_saved">Le nouveau niveau est actif, mais n\'a pas pu être enregistré. Après un redémarrage de l\'app, l\'ancien reviendrait. Choisissez-le de nouveau pour réessayer.</string>
+    <string name="main_tor_banner_connecting">Connexion via Tor…</string>
+    <string name="main_tor_banner_bridging">Tor semble bloqué ici. Connexion via un pont…</string>
+    <string name="main_tor_banner_stalled">Tor met plus de temps que d\'habitude. Vos messages seront envoyés dès qu\'il sera connecté.</string>
+    <string name="tor_for_all_banner_action">Réglages de Tor</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">Niveau de confidentialité</string>
+    <string name="privacy_level_row_description">Standard, Moyen ou Maximum</string>
+    <string name="privacy_level_standard">Standard</string>
+    <string name="privacy_level_standard_description">Le plus rapide. Les notifications arrivent instantanément. Le serveur voit votre adresse IP.</string>
+    <string name="privacy_level_standard_description_push_app">Le plus rapide. Avec une application UnifiedPush, les notifications arrivent instantanément. Le serveur voit votre adresse IP.</string>
+    <string name="privacy_level_tor">Moyen</string>
+    <string name="privacy_level_tor_description">Vos messages et vos contacts passent par Tor. Les notifications réveillent toujours le téléphone via Google, ou via votre application UnifiedPush si vous en avez une ; elles ne contiennent aucun contenu de message.</string>
+    <string name="privacy_level_tor_description_push_app">Vos messages et vos contacts passent par Tor. Les notifications réveillent le téléphone via votre application UnifiedPush si vous en avez une ; elles ne contiennent aucun contenu de message.</string>
+    <string name="privacy_level_maximum">Maximum</string>
+    <string name="privacy_level_maximum_description">Tout ce que fait Moyen, plus une boîte aux lettres distincte pour chaque contact, afin que le serveur ne puisse pas relier qui parle à qui. Pas de notifications push, et plus lent. Nyx affiche une notification discrète « Nyx reste connecté » et demande une seule fois de fonctionner sans limites de batterie.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">Choisissez votre niveau de confidentialité</string>
+    <string name="privacy_setup_subtitle">Vous pouvez le changer à tout moment dans Paramètres, sous Niveau de confidentialité.</string>
+    <string name="privacy_setup_continue">Continuer</string>
+
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">提醒</string>
+    <string name="presence_notification_title">请解锁 Nyx</string>
+    <string name="presence_notification_text">打开 Nyx 并解锁。</string>
+    <string name="settings_security_presence">在线检查</string>
+    <string name="settings_security_presence_off">停止解锁 Nyx 时将其清除</string>
+    <string name="settings_security_presence_on">超过%1$s未解锁时清除 Nyx</string>
+    <string name="presence_explainer">如果您在所选时间内没有解锁 Nyx，Nyx 会在这部手机上自行清除：所有聊天、联系人、Whistle 和密钥。之后它看起来像刚安装的一样。不会向任何人发送任何内容，也无法撤销。</string>
+    <string name="presence_toggle">我不在时清除 Nyx</string>
+    <string name="presence_interval_24h">24 小时</string>
+    <string name="presence_interval_3d">3 天</string>
+    <string name="presence_interval_7d">7 天</string>
+    <string name="presence_interval_14d">14 天</string>
+    <string name="presence_interval_30d">30 天</string>
+    <string name="presence_unlock_hint">每次用 PIN 码或生物识别解锁，都会重新开始倒计时。时间用完之前，Nyx 会发送一条只写着“请解锁 Nyx”的通知。</string>
+    <string name="presence_deadline">请在 %1$s 前解锁 Nyx</string>
+    <string name="presence_limits_title">它做不到的事</string>
+    <string name="presence_limit_running">Nyx 必须在运行才能清除自己。如果手机已关机、重启后尚未解锁，或 Android 已停止 Nyx（强制停止，或会阻止后台应用的省电模式），Nyx 会在下次启动时、显示任何内容之前清除自己。</string>
+    <string name="presence_limit_clock">手机关机期间，Nyx 只能依据手机的时钟。</string>
+    <string name="presence_limit_pin">它无法防范知道您 PIN 码的人，也无法防范在时间用完之前复制手机存储的人。</string>
+    <string name="presence_limit_backups">您导出的备份不会被清除。您发出的消息仍留在其他人的手机上。</string>
+    <string name="presence_enable_title">开启在线检查？</string>
+    <string name="presence_enable_body">如果您在 %1$s 内无法解锁 Nyx（充电器丢了、住院、没带手机出行），这部手机上 Nyx 里的一切都会被永久清除。若希望之后能够恢复，请先做好备份。</string>
+    <string name="presence_enable_confirm">开启</string>
+    <string name="presence_warning_background">Android 正在限制 Nyx 在后台运行，因此清除可能要等到打开 Nyx 时才进行。</string>
+    <string name="presence_warning_notifications">通知已关闭，因此 Nyx 无法提醒您。</string>
+    <string name="presence_step_up_subtitle">请输入您的 PIN 码以更改在线检查。</string>
+
+    <string name="presence_save_failed">无法更改在线检查。请重试。</string>
+    <string name="presence_unlock_not_counted">这次解锁未能保存，在线检查的期限没有顺延。请尽快再次解锁 Nyx。</string>
+</resources>

@@ -1,0 +1,379 @@
+package com.nyx.nyxchat.domain.gcall
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The group call state machine (`docs/protocols/group-calls.md`) on a clock the test moves. */
+class GroupCallManagerTest {
+    private var now = 1_000L
+    private val manager = GroupCallManager { now }
+    private val ourDid = "did:peer:2.us"
+    private val bob = "did:peer:2.bob"
+    private val roster = mapOf(bob to RosterEntry("Bob", null), "did:peer:2.carol" to RosterEntry("Carol", null))
+    private val callId = "0b1f0c9e-2f4f-4a52-8f47-3a6d6d1d7a10"
+    private val lowerId = "0000aaaa-2f4f-4a52-8f47-3a6d6d1d7a10"
+    private val secret = ByteArray(32) { 1 }
+    private val start = GroupCallStart("g1", callId, secret, GroupCallMedia.AUDIO)
+    private val effects = ArrayList<GroupCallEffect>()
+
+    private fun handle(event: GroupCallEvent): Boolean = manager.handle(event).also { drain() }
+
+    private fun drain() {
+        effects += takeEffects(manager)
+    }
+
+    private fun liveCall(id: String) = GroupCall(id, "g1", bob, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, secret, 0, 0, null, ownStart = false, joinedAtMs = null)
+
+    private fun connected() {
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+        handle(GroupCallEvent.Opened(1))
+        handle(GroupCallEvent.Granted(2))
+        handle(GroupCallEvent.MediaConnected)
+        effects.clear()
+    }
+
+    @Test
+    fun `should open the room, ask for a seat, connect, and only then announce when starting`() {
+        // Given / When
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+        handle(GroupCallEvent.Opened(1))
+        handle(GroupCallEvent.Granted(2))
+        handle(GroupCallEvent.MediaConnected)
+
+        // Then
+        assertEquals(
+            listOf(
+                GroupCallEffect.OpenRoom(1, ourDid, callId),
+                GroupCallEffect.RequestJoin(2, callId),
+                GroupCallEffect.ConnectMedia(2, callId),
+                GroupCallEffect.AnnounceStart(start),
+                GroupCallEffect.SetMicrophone(true),
+                GroupCallEffect.SetCamera(false),
+                GroupCallEffect.MarkJoined(callId),
+            ),
+            effects,
+        )
+        assertEquals(GroupCallPhase.ACTIVE, manager.state.value.phase)
+    }
+
+    @Test
+    fun `should join muted unless the person answered the ring`() {
+        // Given
+        val cases = listOf(false to true, true to false)
+
+        // When / Then
+        cases.forEach { (fromRing, muted) ->
+            val m = GroupCallManager { now }
+            m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, fromRing))
+            assertEquals("fromRing=$fromRing", muted, m.state.value.self.muted)
+        }
+    }
+
+    @Test
+    fun `should refuse a second call while one is live`() {
+        // Given
+        connected()
+
+        // When / Then
+        assertFalse(handle(GroupCallEvent.Join(liveCall(lowerId), ourDid, roster)))
+    }
+
+    @Test
+    fun `should show a participant only after its key proved it`() {
+        // Given
+        connected()
+        handle(GroupCallEvent.RemoteJoined("pid-bob"))
+
+        // When / Then
+        assertTrue(manager.state.value.participants.isEmpty())
+        handle(GroupCallEvent.Proven("pid-bob", bob))
+        assertEquals(listOf(bob), manager.state.value.participants.map { it.memberDid })
+    }
+
+    @Test
+    fun `should ignore for good a participant not proven in time`() {
+        // Given
+        connected()
+        handle(GroupCallEvent.RemoteJoined("pid-bob"))
+
+        // When
+        now += GroupCallManager.PROOF_WINDOW_MS
+        handle(GroupCallEvent.Tick)
+        handle(GroupCallEvent.Proven("pid-bob", bob))
+
+        // Then
+        assertTrue(manager.state.value.participants.isEmpty())
+    }
+
+    @Test
+    fun `should show a member once when it returns under a new pseudonym`() {
+        // Given
+        connected()
+        handle(GroupCallEvent.RemoteJoined("pid-1"))
+        handle(GroupCallEvent.Proven("pid-1", bob))
+
+        // When
+        handle(GroupCallEvent.RemoteJoined("pid-2"))
+        handle(GroupCallEvent.Proven("pid-2", bob))
+
+        // Then
+        assertEquals(1, manager.state.value.participants.size)
+    }
+
+    @Test
+    fun `should tell the group the call ended only when nobody is left`() {
+        // Given
+        val cases = listOf(true to false, false to true)
+
+        // When / Then
+        cases.forEach { (someoneProven, announced) ->
+            effects.clear()
+            val m = GroupCallManager { now }
+            fun h(e: GroupCallEvent) = m.handle(e)
+            h(GroupCallEvent.Start(start, ourDid, roster))
+            h(GroupCallEvent.Opened(1))
+            h(GroupCallEvent.Granted(2))
+            h(GroupCallEvent.MediaConnected)
+            if (someoneProven) {
+                h(GroupCallEvent.RemoteJoined("pid-bob"))
+                h(GroupCallEvent.Proven("pid-bob", bob))
+            }
+
+            h(GroupCallEvent.HangUp)
+
+            val all = takeEffects(m)
+            assertEquals("someoneProven=$someoneProven", announced, all.any { it is GroupCallEffect.AnnounceEnd })
+            assertTrue(all.contains(GroupCallEffect.Disconnect))
+        }
+    }
+
+    @Test
+    fun `should announce nothing when the starter leaves or is removed before its media connected`() {
+        // Given
+        val cases = listOf("hang up" to GroupCallEvent.HangUp, "removed" to GroupCallEvent.Removed)
+
+        // When / Then
+        cases.forEach { (why, event) ->
+            effects.clear()
+            handle(GroupCallEvent.Start(start, ourDid, roster))
+            handle(GroupCallEvent.Opened(1))
+            handle(GroupCallEvent.Granted(2))
+
+            handle(event)
+
+            assertTrue(why, effects.none { it is GroupCallEffect.AnnounceStart || it is GroupCallEffect.AnnounceEnd })
+            assertEquals(why, GroupCallPhase.ENDED, manager.state.value.phase)
+            handle(GroupCallEvent.Dismissed)
+        }
+    }
+
+    @Test
+    fun `should end without telling anyone when we are removed from the group during the call`() {
+        // Given
+        connected()
+
+        // When
+        handle(GroupCallEvent.Removed)
+
+        // Then
+        assertEquals(listOf(GroupCallEffect.Disconnect), effects)
+        assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
+    }
+
+    @Test
+    fun `should end with the failure when the room cannot be opened`() {
+        // Given
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+
+        // When
+        handle(GroupCallEvent.OpenFailed(1, GroupCallFailure.NEEDS_SUBSCRIPTION))
+
+        // Then
+        assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
+        assertEquals(GroupCallFailure.NEEDS_SUBSCRIPTION, manager.state.value.failure)
+        assertFalse(effects.any { it is GroupCallEffect.AnnounceStart || it is GroupCallEffect.AnnounceEnd })
+    }
+
+    @Test
+    fun `should ask for a new seat after a drop and give up after the window`() {
+        // Given
+        connected()
+
+        // When
+        handle(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE))
+
+        // Then
+        assertEquals(GroupCallPhase.RECONNECTING, manager.state.value.phase)
+        assertTrue(effects.any { it is GroupCallEffect.RequestJoin })
+        now += GroupCallManager.RECONNECT_WINDOW_MS
+        handle(GroupCallEvent.Tick)
+        assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
+        assertEquals(GroupCallFailure.UNAVAILABLE, manager.state.value.failure)
+    }
+
+    @Test
+    fun `should end at once when the relay guard fails`() {
+        // Given
+        connected()
+
+        // When
+        handle(GroupCallEvent.MediaDropped(GroupCallFailure.MEDIA))
+
+        // Then
+        assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
+        assertEquals(GroupCallFailure.MEDIA, manager.state.value.failure)
+    }
+
+    @Test
+    fun `should give way to a lower start of the group only while its own start is young and nobody else is in it`() {
+        data class Case(val case: String, val connect: Boolean, val ageMs: Long, val someone: Boolean, val other: GroupCall, val moves: Boolean, val announcesEnd: Boolean)
+        val lower = liveCall(lowerId)
+        listOf(
+            Case("connected, alone, 14 s old", connect = true, ageMs = 14_999, someone = false, other = lower, moves = true, announcesEnd = true),
+            Case("not connected yet: our start never went out", connect = false, ageMs = 1_000, someone = false, other = lower, moves = true, announcesEnd = false),
+            Case("15 s old", connect = true, ageMs = GroupCallManager.OWN_START_MOVE_MS, someone = false, other = lower, moves = false, announcesEnd = false),
+            Case("someone is in our room, proven or not", connect = true, ageMs = 1_000, someone = true, other = lower, moves = false, announcesEnd = false),
+            Case("a higher call id", connect = true, ageMs = 1_000, someone = false, other = liveCall("ffffffff-2f4f-4a52-8f47-3a6d6d1d7a10"), moves = false, announcesEnd = false),
+            Case("another group", connect = true, ageMs = 1_000, someone = false, other = GroupCall(lowerId, "g2", bob, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, secret, 0, 0, null, ownStart = false, joinedAtMs = null), moves = false, announcesEnd = false),
+        ).forEach { case ->
+            val m = GroupCallManager { now }
+            val begun = now
+            m.handle(GroupCallEvent.Start(start, ourDid, roster))
+            if (case.connect) {
+                m.handle(GroupCallEvent.Opened(1))
+                m.handle(GroupCallEvent.Granted(2))
+                m.handle(GroupCallEvent.MediaConnected)
+            }
+            if (case.someone) m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
+            takeEffects(m)
+            now = begun + case.ageMs
+
+            m.handle(GroupCallEvent.LowerCallSeen(case.other))
+
+            val all = takeEffects(m)
+            assertEquals(case.case, case.moves, all.contains(GroupCallEffect.JoinLower(case.other)))
+            assertEquals(case.case, case.announcesEnd, all.any { it is GroupCallEffect.AnnounceEnd })
+            assertEquals(case.case, case.moves, m.state.value.phase == GroupCallPhase.ENDED)
+            now = begun
+        }
+    }
+
+    private fun withProvenRemote(pid: String = "pid-bob", did: String = bob) {
+        handle(GroupCallEvent.RemoteJoined(pid))
+        handle(GroupCallEvent.Proven(pid, did))
+    }
+
+    @Test
+    fun `should publish our screen and say so, then stop it`() {
+        // Given
+        connected()
+
+        // When
+        handle(GroupCallEvent.SetScreenShare("screen-1"))
+        val sharing = manager.state.value.self.sharingScreen
+        handle(GroupCallEvent.SetScreenShare(null))
+
+        // Then
+        assertEquals(listOf(GroupCallEffect.SetScreenShare("screen-1"), GroupCallEffect.SetScreenShare(null)), effects)
+        assertTrue(sharing)
+        assertFalse(manager.state.value.self.sharingScreen)
+    }
+
+    @Test
+    fun `should not share a screen before the media is connected`() {
+        // Given
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+        effects.clear()
+
+        // When
+        handle(GroupCallEvent.SetScreenShare("screen-1"))
+
+        // Then
+        assertTrue(effects.isEmpty())
+        assertFalse(manager.state.value.self.sharingScreen)
+    }
+
+    @Test
+    fun `should show the screen of the one participant who shares`() {
+        // Given
+        connected()
+        withProvenRemote()
+
+        // When
+        handle(GroupCallEvent.RemoteScreen("pid-bob", sharing = true))
+        val shown = manager.state.value.screenSharer
+        handle(GroupCallEvent.RemoteScreen("pid-bob", sharing = false))
+
+        // Then
+        assertEquals("pid-bob", shown)
+        assertEquals(null, manager.state.value.screenSharer)
+    }
+
+    @Test
+    fun `should replace the sharer when another starts, and show none after the last one leaves`() {
+        // Given
+        connected()
+        withProvenRemote()
+        withProvenRemote("pid-carol", "did:peer:2.carol")
+        handle(GroupCallEvent.RemoteScreen("pid-bob", sharing = true))
+
+        // When
+        handle(GroupCallEvent.RemoteScreen("pid-carol", sharing = true))
+        val replaced = manager.state.value.screenSharer
+        handle(GroupCallEvent.RemoteLeft("pid-carol"))
+
+        // Then
+        assertEquals("pid-carol", replaced)
+        assertEquals(null, manager.state.value.screenSharer)
+    }
+
+    @Test
+    fun `should show no screen of a participant that is not proven`() {
+        // Given
+        connected()
+        handle(GroupCallEvent.RemoteJoined("pid-bob"))
+
+        // When
+        handle(GroupCallEvent.RemoteScreen("pid-bob", sharing = true))
+
+        // Then
+        assertEquals(null, manager.state.value.screenSharer)
+    }
+
+    @Test
+    fun `should stop our screen when another participant starts to share`() {
+        // Given
+        connected()
+        withProvenRemote()
+        handle(GroupCallEvent.SetScreenShare("screen-1"))
+        effects.clear()
+
+        // When
+        handle(GroupCallEvent.RemoteScreen("pid-bob", sharing = true))
+
+        // Then
+        assertEquals(listOf<GroupCallEffect>(GroupCallEffect.SetScreenShare(null)), effects)
+        assertFalse(manager.state.value.self.sharingScreen)
+        assertEquals("pid-bob", manager.state.value.screenSharer)
+    }
+
+    @Test
+    fun `should show that we no longer share and take the track down when the screen ends by itself`() {
+        // Given
+        connected()
+        handle(GroupCallEvent.SetScreenShare("screen-1"))
+        effects.clear()
+
+        // When
+        handle(GroupCallEvent.ScreenShareEnded)
+
+        // Then
+        assertFalse(manager.state.value.self.sharingScreen)
+        assertEquals(listOf<GroupCallEffect>(GroupCallEffect.SetScreenShare(null)), effects)
+    }
+}
+
+/** What the manager has queued so far, without waiting for more. */
+private fun takeEffects(manager: GroupCallManager): List<GroupCallEffect> = manager.drainEffects()

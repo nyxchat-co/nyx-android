@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Eliminar también para %1$s</string>
+    <string name="delete_also_direct_note">Nyx pide a la app de %1$s que elimine también este chat. No puede garantizarlo: la solicitud espera hasta 30 días si la persona está sin conexión, una app puede ignorarla, y lo que haya guardado, reenviado o respaldado permanece.</string>
+    <string name="delete_also_group">Eliminar también mis mensajes para todos</string>
+    <string name="delete_also_group_note">Se pide a las apps de los miembros que eliminen los mensajes que usted envió. Los mensajes de los demás permanecen, y cualquiera puede haber conservado una copia.</string>
+    <string name="delete_also_whistle">Eliminar también en %1$s</string>
+    <string name="delete_also_whistle_note">Nyx pide al servidor de %1$s que borre el hilo: mensajes, archivos y las claves que los abren. No puede deshacer lo que los operadores ya leyeron, copiaron o exportaron, y una organización puede conservar un hilo que haya puesto en retención legal o bloqueado.</string>
+    <string name="delete_also_many">Eliminar también en el otro lado</string>
+    <string name="delete_also_many_note">Nyx pide a las otras apps y organizaciones que también eliminen. No puede garantizar que lo hagan.</string>
+    <string name="delete_unreachable_title">No se pudo contactar con %1$s</string>
+    <string name="delete_unreachable_message">El hilo no se eliminó en ningún sitio.</string>
+    <string name="delete_unreachable_retry">Intentar de nuevo</string>
+    <string name="delete_unreachable_phone_only">Eliminar solo en este teléfono</string>
+    <string name="delete_both_sides_asked_to_erase">Eliminado. Se ha pedido a %1$s que elimine su copia.</string>
+    <string name="chat_no_longer_available">Este chat ya no está disponible.</string>
+
+</resources>

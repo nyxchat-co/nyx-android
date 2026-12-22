@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">提醒我</string>
+    <string name="reminder_action_edit">编辑提醒</string>
+    <string name="reminder_action_remove">移除提醒</string>
+    <string name="reminder_sheet_title">提醒我</string>
+    <string name="reminder_date">日期</string>
+    <string name="reminder_time">时间</string>
+    <string name="reminder_repeat">重复</string>
+    <string name="reminder_repeat_never">从不</string>
+    <string name="reminder_repeat_daily">每天</string>
+    <string name="reminder_repeat_weekly">每周</string>
+    <string name="reminder_repeat_monthly">每月</string>
+    <string name="reminder_set">设置提醒</string>
+    <string name="reminder_refused">无法设置提醒</string>
+    <string name="reminder_today">今天 %1$s</string>
+    <string name="reminder_tomorrow">明天 %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">允许精确提醒？</string>
+    <string name="reminder_exact_text">如果不允许，Android 可能会延迟送达提醒，有时会延迟数小时。</string>
+    <string name="reminder_exact_allow">允许</string>
+    <string name="reminder_exact_later">暂不</string>
+    <string name="reminder_notification_title">提醒</string>
+    <string name="notification_channel_reminders">笔记提醒</string>
+
+</resources>

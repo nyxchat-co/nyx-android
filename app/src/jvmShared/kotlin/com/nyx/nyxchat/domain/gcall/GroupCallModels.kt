@@ -1,0 +1,123 @@
+package com.nyx.nyxchat.domain.gcall
+
+/** The media a group call is started with: audio only, or audio and video. */
+enum class GroupCallMedia(val wire: String) {
+    AUDIO("audio"),
+    VIDEO("video"),
+}
+
+/** Where a group call stands for the group chat: still open, or over. */
+enum class GroupCallStatus { LIVE, ENDED }
+
+/**
+ * One group call as this device knows it (`docs/protocols/group-calls.md`). [secret] is the 32 random bytes
+ * every key of the call comes from; it is blanked, to null, when the call ends or after [GroupCallRules.ROOM_LIFETIME_MS].
+ *
+ * @property starterDid the group DID the starter spoke as; our own DID for a call we started
+ * @property receivedAtMs when the start reached this device, by this device's clock
+ */
+class GroupCall(
+    val callId: String,
+    val groupId: String,
+    val starterDid: String,
+    val media: GroupCallMedia,
+    val status: GroupCallStatus,
+    val secret: ByteArray?,
+    val startedAtMs: Long,
+    val receivedAtMs: Long,
+    val endedAtMs: Long?,
+    val ownStart: Boolean,
+    val joinedAtMs: Long?,
+) {
+    // The secret opens the room
+    override fun toString(): String = "GroupCall(media=$media, status=$status, own=$ownStart)"
+}
+
+/** The members of a `gcall-start`. */
+class GroupCallStart(val groupId: String, val callId: String, val secret: ByteArray, val media: GroupCallMedia) {
+    override fun toString(): String = "GroupCallStart(media=$media)"
+}
+
+/** What a peek of a room found: how many are in it (0 for a room that is empty or gone), or null when that is unknown, and how long the server asked to wait before the next one. */
+class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null)
+
+/** The members of a `gcall-end`. */
+class GroupCallEnd(val groupId: String, val callId: String)
+
+/** A member's ring key for the DID it sent from: a ring to that DID carries a token from it, and a higher [n] replaces it. */
+class GroupRingKey(val groupId: String, val key: ByteArray, val n: Long)
+
+/** One TURN or STUN server of a join grant. */
+class GroupCallIceServer(val urls: List<String>, val username: String?, val credential: String?) {
+    override fun toString(): String = "GroupCallIceServer(urls=${urls.size})"
+}
+
+/**
+ * What `POST /gcall/join` returns: the SFU's signalling address, the room token and the relay servers.
+ * Every member is a secret of the call, so [toString] names none.
+ */
+class GroupCallGrant(
+    val sfuUrl: String,
+    val token: String,
+    val iceServers: List<GroupCallIceServer>,
+    val ttlSeconds: Int,
+) {
+    override fun toString(): String = "GroupCallGrant(ice=${iceServers.size})"
+}
+
+/** Why a call did not open or a join did not happen. */
+enum class GroupCallFailure {
+    /** The starter has no `room` token to spend: the paywall of a 1:1 call. */
+    NEEDS_SUBSCRIPTION,
+
+    /** The mediator, the SFU or the network did not answer. */
+    UNAVAILABLE,
+
+    /** The room is unknown or has expired: the call is over. */
+    GONE,
+
+    /** The mediator refused (rate limit, kill switch, another account's DID). */
+    REFUSED,
+
+    /** This device is in another call. */
+    BUSY,
+
+    /** The chosen path cannot be taken without the IP sheet being confirmed, or it was declined. */
+    NOT_CONFIRMED,
+
+    /** The selected local candidate was not a relay candidate, or the media stopped. */
+    MEDIA,
+}
+
+/** What `gcall-open` came to. */
+sealed interface GroupCallOpenResult {
+    data object Opened : GroupCallOpenResult
+
+    data class Failed(val failure: GroupCallFailure) : GroupCallOpenResult
+}
+
+/** What `POST /gcall/join` came to. */
+sealed interface GroupCallJoinResult {
+    class Granted(val grant: GroupCallGrant) : GroupCallJoinResult
+
+    data class Failed(val failure: GroupCallFailure) : GroupCallJoinResult
+}
+
+/** The numbers every part of group calls agrees on. */
+object GroupCallRules {
+    /** A room lives 12 hours, and so does a call's secret on this device. */
+    const val ROOM_LIFETIME_MS = 12L * 60 * 60 * 1000
+
+    /** A group of at most this many members rings in the app. */
+    const val RING_MAX_MEMBERS = 8
+
+    /** A start older than this, by the time it was received, does not ring. */
+    const val RING_MAX_AGE_MS = 45_000L
+
+    /** The SFU's room limit. */
+    const val MAX_PARTICIPANTS = 50
+
+    const val SECRET_BYTES = 32
+    const val PID_HEX_CHARS = 32
+    const val ROOM_HEX_CHARS = 32
+}

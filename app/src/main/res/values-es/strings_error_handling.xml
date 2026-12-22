@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">Este no es un código de Nyx.</string>
+    <string name="qr_scan_error_validation_failed">No se pudo comprobar el código. Inténtalo de nuevo.</string>
+    <string name="qr_scan_error_parse_failed">No se pudo leer el código. Escanéalo de nuevo.</string>
+    <string name="qr_scan_error_setup_failed">No se pudo establecer la conexión. Inténtalo de nuevo.</string>
+    <string name="qr_scan_error_chat_create_failed">No se pudo crear el chat. Inténtalo de nuevo.</string>
+    <string name="qr_scan_error_invite_send_failed">No se pudo enviar la invitación. Inténtalo de nuevo.</string>
+    <string name="qr_scan_invite_sent">Invitación enviada.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">Reintente en %1$s</string>
+    <string name="login_pin_check_failed">PIN no verificado. Reintente.</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">Reintentar</string>
+    <string name="error_session_start_failed">No se pudo iniciar la sesión segura.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">No se pudieron cargar tus chats.</string>
+    <string name="chats_search_failed_title">La búsqueda ha fallado</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">No se pudo eliminar el chat. Inténtalo de nuevo.</string>
+    <string name="error_conversation_update_failed">No se pudo guardar el cambio. Inténtalo de nuevo.</string>
+    <string name="error_whistle_close_failed">No se pudo cerrar el whistle. Inténtalo de nuevo.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">No se pudo enviar el mensaje. Tu texto ha vuelto al cuadro.</string>
+    <string name="chat_search_failed">No se pudo completar la búsqueda.</string>
+    <string name="chat_resend_whistle_failed">No se pudo enviar la alerta. Inténtalo de nuevo.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">No se pudo guardar tu nombre. Inténtalo de nuevo.</string>
+    <string name="onboarding_complete_failed">No se pudo terminar la configuración. Inténtalo de nuevo.</string>
+    <string name="biometrics_unsupported_device">Biometría no compatible aquí.</string>
+    <string name="login_unlock_phone_first">Desbloquea con PIN o patrón</string>
+    <string name="biometrics_setup_failed">No se pudo configurar la biometría. Inténtalo de nuevo.</string>
+    <string name="pin_setup_save_failed">No se guardó el PIN. Reintente.</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="one">PIN incorrecto · queda %d intento</item>
+        <item quantity="many">PIN incorrecto · quedan %d intentos</item>
+        <item quantity="other">PIN incorrecto · quedan %d intentos</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">Algo salió mal en este dispositivo. Inténtelo de nuevo.</string>
+    <string name="error_state_chats_title">No se pudieron cargar los chats</string>
+    <string name="error_state_settings_title">No se pudieron cargar los ajustes</string>
+    <string name="error_state_chat_title">No se pudo cargar este chat</string>
+    <string name="error_state_orgs_title">No se pudieron cargar las organizaciones</string>
+    <string name="error_state_org_title">No se pudo cargar esta organización</string>
+</resources>

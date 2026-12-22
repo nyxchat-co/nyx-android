@@ -1,0 +1,265 @@
+package com.nyx.nyxchat.domain.pay
+
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class SubscriptionStatusTest {
+    private data class Case(
+        val name: String,
+        val lapsed: Boolean = false,
+        val tokens: Int = 0,
+        val batch: Boolean = tokens > 0,
+        val linked: Boolean = false,
+        val holdings: List<PlayHolding>? = emptyList(),
+        val code: Boolean = false,
+        val familyCode: Boolean = false,
+        val last: Plan? = null,
+        val tier: Tier,
+        val plan: Plan?,
+        val renews: Boolean? = null,
+        val had: Boolean = false,
+        val endedWithinMonth: Boolean = false,
+        val wantsOffer: Boolean = false,
+        val month: FreeMonthState = FreeMonthState.NONE,
+        val startsTrial: Boolean = false,
+    )
+
+    @Test
+    fun `the tier and the plan follow the lapse, the tokens and the purchase`() {
+        listOf(
+            Case("nothing", tier = Tier.FREE, plan = null, wantsOffer = true),
+            Case("a solo purchase", holdings = listOf(held("nyx")), tier = Tier.ACTIVE, plan = Plan.SOLO, renews = true),
+            Case("a family purchase that stopped renewing", holdings = listOf(held("nyx_family", renewing = false)), tier = Tier.ACTIVE, plan = Plan.FAMILY, renews = false),
+            Case("tokens from a family member code", familyCode = true, code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.FAMILY_MEMBER),
+            Case("tokens from a code", code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.CODE),
+            Case("a pending purchase is no subscription", holdings = listOf(held("nyx", state = HeldState.PENDING)), tier = Tier.FREE, plan = null, wantsOffer = true),
+            Case("a kept code with no tokens yet is no offer", code = true, tier = Tier.FREE, plan = Plan.CODE),
+            Case("every token of the month spent is still active", batch = true, tokens = 0, last = Plan.SOLO, holdings = null, tier = Tier.ACTIVE, plan = Plan.SOLO),
+            Case("a purchase that ended while Play cannot be reached is not ended, nor offered another", had = true, holdings = null, tier = Tier.FREE, plan = null),
+            Case("of two purchases the one that renews counts", holdings = listOf(held("nyx_family", renewing = false), held("nyx")), tier = Tier.ACTIVE, plan = Plan.SOLO, renews = true),
+            Case("a linked device before its tokens is free and offered nothing", linked = true, had = true, holdings = listOf(held("nyx")), tier = Tier.FREE, plan = null),
+            Case("the issuer found nobody entitled", lapsed = true, tier = Tier.ENDED, plan = null),
+            Case("Play ended or refunded what the person had", had = true, tier = Tier.ENDED, plan = null),
+            Case("a purchase held again after one that ended", had = true, holdings = listOf(held("nyx")), tier = Tier.ACTIVE, plan = Plan.SOLO, renews = true),
+            Case("lapsed with tokens left for the month", code = true, lapsed = true, tokens = 5, tier = Tier.ENDED, plan = Plan.CODE),
+            Case("tokens left after the purchase ended", had = true, last = Plan.FAMILY, tokens = 5, tier = Tier.ACTIVE, plan = Plan.FAMILY, endedWithinMonth = true),
+            Case("tokens left and Play out of reach", had = true, last = Plan.SOLO, holdings = null, tokens = 5, tier = Tier.ACTIVE, plan = Plan.SOLO),
+            Case("a free month that can start, with no store", holdings = null, month = FreeMonthState.AVAILABLE, tier = Tier.FREE, plan = null, wantsOffer = true, startsTrial = true),
+            Case("a free month that was asked for", holdings = null, month = FreeMonthState.STARTING, tier = Tier.FREE, plan = null),
+            Case("a free month started, its tokens not in yet", holdings = null, month = FreeMonthState.USED, tier = Tier.FREE, plan = Plan.TRIAL),
+            Case("a free month running", holdings = null, month = FreeMonthState.USED, tokens = 20, tier = Tier.ACTIVE, plan = Plan.TRIAL),
+            Case("a free month the issuer ended", holdings = null, month = FreeMonthState.USED, batch = true, lapsed = true, tier = Tier.ENDED, plan = Plan.TRIAL),
+            Case("a real code replaces the free month", holdings = null, month = FreeMonthState.USED, code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.CODE),
+            Case("a backup of a started free month restored where a store sells", month = FreeMonthState.USED, tokens = 20, tier = Tier.ACTIVE, plan = Plan.TRIAL),
+            Case("a linked device is never offered the free month", holdings = null, linked = true, month = FreeMonthState.AVAILABLE, tier = Tier.FREE, plan = null),
+        ).forEach { case ->
+            val status = subscriptionStatus(enforced = true, lapsed = case.lapsed, hasBatch = case.batch, tokensLeft = case.tokens, holdings = case.holdings, hasCode = case.code, hasFamilyCode = case.familyCode, lastBought = case.last, hadSubscription = case.had, isLinked = case.linked, freeMonth = case.month)
+            assertEquals(case.name, case.tier, status.tier)
+            assertEquals(case.name, case.plan, status.plan)
+            assertEquals(case.name, case.renews, status.autoRenews)
+            assertEquals(case.name, case.endedWithinMonth, status.endedWithinMonth)
+            assertEquals(case.name, case.wantsOffer, status.wantsOffer)
+            assertEquals(case.name, case.startsTrial, status.canStartTrial)
+            assertEquals(case.name, case.month == FreeMonthState.STARTING, status.trialStarting)
+        }
+    }
+
+    private data class DateCase(
+        val name: String,
+        val holdings: List<PlayHolding>? = emptyList(),
+        val tokens: Int = 5,
+        val code: Boolean = false,
+        val familyCode: Boolean = false,
+        val linked: Boolean = false,
+        val lapsed: Boolean = false,
+        val month: FreeMonthState = FreeMonthState.NONE,
+        val store: LocalDate? = null,
+        val told: LocalDate? = null,
+        val choices: List<PlanChoice> = emptyList(),
+        val base: String? = null,
+        val label: DateLabel?,
+        val date: LocalDate? = null,
+        val days: Int? = null,
+        val billing: BillingPeriod? = null,
+    )
+
+    @Test
+    fun `the date row says what is paid for, until when, and how it bills`() {
+        val today = LocalDate.of(2026, 12, 10)
+        fun day(month: Int, dayOfMonth: Int, year: Int = 2026) = LocalDate.of(year, month, dayOfMonth)
+        val monthly = PlanChoice("nyx", "monthly", "offer", "2.99", "P1M", freeTrial = false)
+        val yearly = PlanChoice("nyx", "yearly", "offer", "24.99", "P1Y", freeTrial = false)
+        val boughtMonthly = basePlanOf("nyx", "monthly", "token-nyx")
+        val boughtYearly = basePlanOf("nyx", "yearly", "token-nyx")
+        listOf(
+            DateCase("renewing monthly, a month away", holdings = listOf(held("nyx")), store = day(1, 11, 2027), choices = listOf(monthly, yearly), base = boughtMonthly, label = DateLabel.RENEWS_ON, date = day(1, 10, 2027), billing = BillingPeriod.MONTHLY),
+            DateCase("renewing, thirty days left are said", holdings = listOf(held("nyx")), store = day(1, 10, 2027), choices = listOf(monthly), base = boughtMonthly, label = DateLabel.RENEWS_ON, date = day(1, 9, 2027), days = 30, billing = BillingPeriod.MONTHLY),
+            DateCase("renewing yearly", holdings = listOf(held("nyx")), store = day(12, 11, 2027), choices = listOf(monthly, yearly), base = boughtYearly, label = DateLabel.RENEWS_ON, date = day(12, 10, 2027), billing = BillingPeriod.YEARLY),
+            DateCase("a yearly plan is told by a date past a month when the base plan is not remembered", holdings = listOf(held("nyx")), store = day(6, 1, 2027), label = DateLabel.RENEWS_ON, date = day(5, 31, 2027), billing = BillingPeriod.YEARLY),
+            DateCase("a monthly renewal since passed rolls on a month", holdings = listOf(held("nyx")), store = day(11, 20), choices = listOf(monthly), base = boughtMonthly, label = DateLabel.RENEWS_ON, date = day(12, 19), days = 9, billing = BillingPeriod.MONTHLY),
+            DateCase("a roll forward keeps the end of a short month", holdings = listOf(held("nyx")), store = day(10, 1), choices = listOf(monthly), base = boughtMonthly, label = DateLabel.RENEWS_ON, date = day(12, 30), days = 20, billing = BillingPeriod.MONTHLY),
+            DateCase("a renewal since passed with no known period names no date", holdings = listOf(held("nyx")), store = day(11, 20), label = DateLabel.RENEWS_ON),
+            DateCase("a renewal the issuer never dated names no date", holdings = listOf(held("nyx")), label = DateLabel.RENEWS_ON),
+            DateCase("renewal off ends on the last paid day", holdings = listOf(held("nyx", renewing = false)), store = day(1, 11, 2027), label = DateLabel.ENDS_ON, date = day(1, 10, 2027), billing = null),
+            DateCase("renewal off, the month's tokens outlive an earlier day", holdings = listOf(held("nyx", renewing = false)), store = day(12, 20), label = DateLabel.ENDS_ON, date = day(12, 31), days = 21),
+            DateCase("a purchase that ended works to the end of the month", holdings = emptyList(), label = DateLabel.ENDS_ON, date = day(12, 31), days = 21),
+            DateCase("a refunded purchase ignores its stored date", holdings = emptyList(), store = day(1, 11, 2027), label = DateLabel.ENDS_ON, date = day(12, 31), days = 21),
+            DateCase("Play out of reach says nothing of the end", holdings = null, label = null),
+            DateCase("a code is valid until its last paid day", code = true, told = day(3, 1, 2027), label = DateLabel.VALID_UNTIL, date = day(2, 28, 2027)),
+            DateCase("a code with no date is valid to the end of the month", code = true, label = DateLabel.VALID_UNTIL, date = day(12, 31), days = 21),
+            DateCase("a free month always says its days left", holdings = null, month = FreeMonthState.USED, told = day(3, 1, 2027), label = DateLabel.ENDS_ON, date = day(2, 28, 2027), days = 80),
+            DateCase("a family member is told no date", familyCode = true, code = true, told = day(3, 1, 2027), label = null),
+            DateCase("a linked device is told no date", linked = true, store = day(3, 1, 2027), label = null),
+            DateCase("an ended plan says the day it ended", lapsed = true, tokens = 0, store = day(11, 20), label = DateLabel.ENDED_ON, date = day(11, 19)),
+            DateCase("an ended plan with a day to come says none", lapsed = true, tokens = 0, store = day(2, 1, 2027), label = DateLabel.ENDED_ON),
+            DateCase("nothing held says nothing", tokens = 0, label = null),
+        ).forEach { case ->
+            val status = subscriptionStatus(
+                enforced = true, lapsed = case.lapsed, hasBatch = case.tokens > 0, tokensLeft = case.tokens, holdings = case.holdings,
+                hasCode = case.code, hasFamilyCode = case.familyCode, lastBought = Plan.SOLO.takeIf { case.tokens > 0 && case.holdings?.isEmpty() == true && !case.code },
+                hadSubscription = case.tokens > 0 && case.holdings?.isEmpty() == true && !case.code,
+                isLinked = case.linked, freeMonth = case.month, storePaidThrough = case.store, codePaidThrough = case.told,
+                choices = case.choices, lastBasePlan = case.base, today = today,
+            )
+            assertEquals(case.name, case.label, status.dateLabel)
+            assertEquals(case.name, case.date, status.date)
+            assertEquals(case.name, case.days, status.daysLeft)
+            assertEquals(case.name, case.billing, status.billing)
+        }
+    }
+
+    @Test
+    fun `a linked device with the tokens it was given has nothing that ended and nothing to buy or manage`() {
+        val status = subscriptionStatus(enforced = true, lapsed = false, hasBatch = true, tokensLeft = 5, holdings = emptyList(), hasCode = false, lastBought = null, hadSubscription = true, isLinked = true)
+
+        assertEquals(Tier.ACTIVE, status.tier)
+        assertFalse(status.endedWithinMonth)
+        assertFalse(status.canSubscribe)
+        assertFalse(status.managedInPlay)
+    }
+
+    @Test
+    fun `a plan can be changed only while a renewing purchase of ours is held, with nothing pending, on the main device`() {
+        listOf(
+            "renewing" to (listOf(held("nyx")) to true),
+            "cancelled but not ended" to (listOf(held("nyx", renewing = false)) to false),
+            "another purchase pending" to (listOf(held("nyx"), held("nyx_family", state = HeldState.PENDING)) to false),
+            "nothing held" to (emptyList<PlayHolding>() to false),
+        ).forEach { (name, case) ->
+            val status = subscriptionStatus(enforced = true, lapsed = false, hasBatch = true, tokensLeft = 5, holdings = case.first, hasCode = false, lastBought = null, hadSubscription = true)
+            assertEquals(name, case.second, status.canChangePlan)
+        }
+    }
+
+    @Test
+    fun `the chat starts left show only when they run low`() {
+        fun status(tier: Tier, left: Int, issued: Boolean = true) = SubscriptionStatus(hasBatch = issued, enforced = true, tier = tier, plan = null, autoRenews = null, tokensLeft = left)
+
+        assertFalse(status(Tier.ACTIVE, 100).showsTokensLeft)
+        assertTrue(status(Tier.ACTIVE, 99).showsTokensLeft)
+        assertFalse(status(Tier.FREE, 0).showsTokensLeft)
+        assertFalse("bought, tokens on their way", status(Tier.ACTIVE, 0, issued = false).showsTokensLeft)
+    }
+
+    @Test
+    fun `nothing shows and nothing gates while the mediator does not enforce`() = runTest {
+        val facts = FakeFacts(lapsedNow = true)
+        val useCase = subscriptionUseCase(FakeUiState(enforcedNow = false), facts, FakePlayStore())
+
+        val status = useCase.current()
+
+        assertFalse(status.gated)
+        assertFalse(status.showsBanner)
+        assertFalse(status.showsSettings)
+    }
+
+    @Test
+    fun `the status ends quietly at the lock and is read again after the PIN`() = runTest {
+        var locked = true
+        val facts = object : SubscriptionFacts by FakeFacts(tokens = 5) {
+            override suspend fun tokensLeft() = if (locked) throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) else 5
+        }
+        val useCase = subscriptionUseCase(FakeUiState(enforcedNow = true), facts, FakePlayStore())
+
+        assertNull(useCase().firstOrNull())
+
+        locked = false
+        assertEquals(Tier.ACTIVE, useCase().first().tier)
+    }
+
+    @Test
+    fun `an enforced mediator gates the free and the ended, and lets the active through`() {
+        fun status(tier: Tier) = SubscriptionStatus(enforced = true, tier = tier, plan = null, autoRenews = null, tokensLeft = 0)
+
+        assertTrue(status(Tier.FREE).gated)
+        assertTrue(status(Tier.ENDED).gated)
+        assertFalse(status(Tier.ACTIVE).gated)
+        assertTrue(status(Tier.ENDED).showsBanner)
+        assertFalse(status(Tier.FREE).showsBanner)
+    }
+
+    @Test
+    fun `the first status is the cached flag and a session changes it`() = runTest {
+        val ui = FakeUiState(enforcedNow = false)
+        val useCase = ObserveSubscriptionUseCase(ui, { kotlinx.coroutines.flow.flowOf(true) }, FakeFacts(), FakePlayStore(), FreeMonth.None)
+
+        val first = useCase().first { it.enforced }
+
+        assertTrue(first.enforced)
+        assertTrue(ui.enforced())
+    }
+
+    @Test
+    fun `the buy button needs a verified keys document`() = runTest {
+        val useCase = subscriptionUseCase(FakeUiState(enforcedNow = true), FakeFacts(keys = false), FakePlayStore())
+
+        assertFalse(useCase.canBuy())
+        assertNull(useCase.current().plan)
+    }
+
+    @Test
+    fun `the gate reads no keys document, so it never waits on the network`() = runTest {
+        val facts = FakeFacts(keys = false)
+        val useCase = subscriptionUseCase(FakeUiState(enforcedNow = true), facts, FakePlayStore())
+
+        useCase.current()
+
+        assertEquals(0, facts.keyReads)
+    }
+
+    @Test
+    fun `a status that was active once is remembered, so the end of it can be told`() = runTest {
+        val ui = FakeUiState(enforcedNow = true)
+        val store = FakePlayStore(listOf(held("nyx")))
+        val useCase = subscriptionUseCase(ui, FakeFacts(), store)
+
+        assertEquals(Tier.ACTIVE, useCase.current().tier)
+        assertTrue(ui.hadSubscription)
+
+        store.held = emptyList()
+
+        assertEquals(Tier.ENDED, useCase.current().tier)
+    }
+
+    @Test
+    fun `a kept free month row is read in every build, and is never the plan last bought`() = runTest {
+        val ui = FakeUiState(enforcedNow = true)
+        val facts = FakeFacts(tokens = 5).apply { trial = true }
+
+        val withStore = subscriptionUseCase(ui, facts, FakePlayStore(), FreeMonth.None).current()
+        val linked = subscriptionUseCase(ui, FakeFacts(linked = true).apply { trial = true }, FakePlayStore(held = null), FakeFreeMonth(FreeMonthState.AVAILABLE)).current()
+
+        assertEquals(Plan.TRIAL, withStore.plan)
+        assertNull(ui.lastBought)
+        assertEquals(FreeMonthState.NONE, linked.freeMonth)
+    }
+}

@@ -1,0 +1,45 @@
+package com.nyx.nyxchat.desktop.storage
+
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DesktopSettingsTest {
+    private val directory = Files.createTempDirectory("nyx-settings").toFile()
+    private val file = File(directory, "desktop_prefs.enc")
+
+    @AfterTest
+    fun tearDown() {
+        directory.deleteRecursively()
+    }
+
+    private val written = mutableListOf<EncryptedFileKeyValueStore>()
+
+    private fun settings() = DesktopSettings(EncryptedFileKeyValueStore(file, FixedKeys(1)).also { written += it })
+
+    private fun settled() = written.forEach { it.awaitWrites() }
+
+    @Test
+    fun `close to tray is on and autostart is off until chosen`() {
+        assertTrue(settings().closeToTray)
+        assertFalse(settings().autostart)
+    }
+
+    @Test
+    fun `a choice is kept for the next start`() {
+        settings().closeToTray = false
+        settled()
+
+        assertFalse(settings().closeToTray)
+        assertFalse(settings().autostart)
+
+        settings().autostart = true
+        settled()
+
+        assertTrue(settings().autostart)
+        assertFalse(settings().closeToTray)
+    }
+}

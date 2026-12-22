@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">Выбрать сообщение</string>
+    <string name="message_action_copy">Копировать</string>
+    <string name="message_action_select_text">Выделить текст</string>
+    <string name="select_text_sheet_title">Выделить текст</string>
+    <string name="message_action_forward">Переслать</string>
+    <string name="message_delete_for_me">Удалить у меня</string>
+    <string name="message_delete_for_me_supporting">Убирает его только с этого телефона.</string>
+    <string name="message_delete_whistle_supporting">Убирает его только с этого телефона. Организация сохраняет то, что получила.</string>
+    <string name="message_delete_for_everyone">Удалить у всех</string>
+    <string name="message_delete_for_everyone_supporting">Просит другие приложения Nyx в этом чате убрать его. Гарантировать это нельзя: кто-то мог уже сохранить сообщение или пользуется приложением, которое игнорирует просьбу.</string>
+    <string name="message_delete_everyone_refused">Эти сообщения нельзя удалить у всех</string>
+    <string name="message_delete_kept">Некоторые сообщения пока остаются, пока организация их не получит</string>
+    <string name="message_copied">Скопировано</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">Изменено</string>
+    <string name="chat_edit_title">Изменить сообщение</string>
+    <string name="chat_edit_cancel">Отменить изменение</string>
+    <string name="message_action_edit">Изменить</string>
+    <string name="message_edit_refused">Это сообщение нельзя изменить</string>
+    <string name="message_react_with">Отреагировать: %1$s</string>
+    <string name="message_react_remove">Убрать вашу реакцию</string>
+    <string name="chat_reaction_more">Другие реакции</string>
+    <string name="emoji_group_recent">Недавние</string>
+    <string name="emoji_group_smileys">Смайлики и эмоции</string>
+    <string name="emoji_group_people">Люди и тело</string>
+    <string name="emoji_group_animals">Животные и природа</string>
+    <string name="emoji_group_food">Еда и напитки</string>
+    <string name="emoji_group_travel">Путешествия и места</string>
+    <string name="emoji_group_activities">Активности</string>
+    <string name="emoji_group_objects">Предметы</string>
+    <string name="emoji_group_symbols">Символы</string>
+    <string name="emoji_group_flags">Флаги</string>
+    <string name="message_react_refused">На это сообщение нельзя отреагировать</string>
+    <string name="message_reactors_title">Реакции</string>
+    <string name="message_reactors_action">Показать, кто отреагировал</string>
+    <string name="reactions_container">Реакции: %1$s</string>
+    <string name="reactors_tab_all">Все %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="one">%1$d человек</item>
+        <item quantity="few">%1$d человека</item>
+        <item quantity="many">%1$d человек</item>
+        <item quantity="other">%1$d человека</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="one">%1$d человек, вы отреагировали</item>
+        <item quantity="few">%1$d человека, вы отреагировали</item>
+        <item quantity="many">%1$d человек, вы отреагировали</item>
+        <item quantity="other">%1$d человека, вы отреагировали</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s, %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="one">ещё %1$d реакция</item>
+        <item quantity="few">ещё %1$d реакции</item>
+        <item quantity="many">ещё %1$d реакций</item>
+        <item quantity="other">ещё %1$d реакции</item>
+    </plurals>
+    <string name="forward_title">Переслать в</string>
+    <string name="forward_search_hint">Поиск чатов</string>
+    <string name="forward_recent">Недавние</string>
+    <string name="forward_all_chats">Все чаты</string>
+    <string name="forward_comment_hint">Добавить комментарий</string>
+    <string name="forward_empty">Чаты не найдены</string>
+    <string name="forward_started">Пересылаем…</string>
+    <string name="forward_refused">Эти сообщения нельзя переслать</string>
+    <string name="forward_refused_targets">Ни один из этих чатов не принимает пересылку</string>
+    <plurals name="message_delete_title">
+        <item quantity="one">Удалить %d сообщение?</item>
+        <item quantity="few">Удалить %d сообщения?</item>
+        <item quantity="many">Удалить %d сообщений?</item>
+        <item quantity="other">Удалить %d сообщения?</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="one">Отправить в %d чат</item>
+        <item quantity="few">Отправить в %d чата</item>
+        <item quantity="many">Отправить в %d чатов</item>
+        <item quantity="other">Отправить в %d чата</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">Участники для упоминания</string>
+    <string name="mention_unknown_member">Нет участника с таким именем</string>
+</resources>

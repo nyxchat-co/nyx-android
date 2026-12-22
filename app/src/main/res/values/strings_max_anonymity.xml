@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">%1$d of %2$d chats moved</string>
+    <string name="max_anonymity_progress_waiting">Waiting for the other person to open Nyx.</string>
+    <string name="max_anonymity_progress_next">The rest move one at a time over the coming days.</string>
+    <string name="max_anonymity_progress_back">%1$d of %2$d chats moved back</string>
+    <string name="max_anonymity_progress_back_next">The rest move back one at a time while Nyx is open.</string>
+    <string name="max_anonymity_list_banner">Moving chats to private mailboxes: %1$d of %2$d. One at a time over the coming days, on purpose.</string>
+    <string name="max_anonymity_list_banner_waiting">Moving chats to private mailboxes: %1$d of %2$d. Waiting for the other person to open Nyx.</string>
+    <string name="max_anonymity_list_banner_back">Moving chats back to your account: %1$d of %2$d. Notifications and calls return chat by chat.</string>
+    <string name="max_anonymity_list_banner_back_waiting">Moving chats back to your account: %1$d of %2$d. Waiting for the other person to open Nyx.</string>
+    <string name="max_anonymity_chat_label">Private mailbox</string>
+    <string name="call_ip_title">Show your IP address?</string>
+    <string name="call_ip_message">Calls can\'t go through Tor. For this call only, your phone connects straight to the Nyx call server, which sees your IP address and can link it to this contact. Calls from the same network can also be linked to each other. The other person never sees it. Your messages stay on Tor and your privacy level does not change.</string>
+    <string name="call_ip_anyway">Call anyway</string>
+    <string name="call_ip_answer">Answer anyway</string>
+    <string name="call_ip_cancel">Cancel</string>
+    <string name="max_anonymity_title">Maximum anonymity</string>
+    <string name="max_anonymity_cost_slow">Messages can take longer. Notifications are checked about every 30 minutes on Android and less often on iPhone.</string>
+    <string name="max_anonymity_cost_calls">Calls show your IP address to the Nyx call server, after a warning, and can link a contact to you.</string>
+    <string name="max_anonymity_cost_battery">Uses more battery and data.</string>
+    <string name="max_anonymity_cost_existing">Chats you already have are moved over the next days. Servers may already have seen them together; add a contact again with a new code for the strongest protection.</string>
+    <string name="max_anonymity_cost_timing">A server that secretly timed your connections for a long time could still guess.</string>
+    <string name="max_anonymity_turn_on">Turn on</string>
+    <string name="max_anonymity_cancel">Cancel</string>
+    <string name="max_anonymity_off_note">New contacts will use the normal mode. Your chats move back to your main account one at a time while Nyx is open, and get notifications and background calls again. Nyx servers will again be able to see that these contacts belong to one account. Whistles stay as they are.</string>
+    <string name="tor_for_all_turn_off">Turn off</string>
+</resources>

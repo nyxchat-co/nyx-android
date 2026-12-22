@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Elimina anche per %1$s</string>
+    <string name="delete_also_direct_note">Nyx chiede all\'app di %1$s di eliminare anche questa chat. Non può garantirlo: la richiesta attende fino a 30 giorni se la persona è offline, un\'app può ignorarla, e ciò che è stato salvato, inoltrato o incluso in un backup resta.</string>
+    <string name="delete_also_group">Elimina anche i miei messaggi per tutti</string>
+    <string name="delete_also_group_note">Alle app dei membri viene chiesto di eliminare i messaggi che hai inviato. I messaggi degli altri restano e chiunque può averne conservato una copia.</string>
+    <string name="delete_also_whistle">Elimina anche presso %1$s</string>
+    <string name="delete_also_whistle_note">Nyx chiede al server di %1$s di cancellare la conversazione: messaggi, file e le chiavi che li aprono. Non può annullare ciò che gli operatori hanno già letto, copiato o esportato, e un\'organizzazione può conservare una conversazione che ha messo in blocco legale o bloccato.</string>
+    <string name="delete_also_many">Elimina anche sull\'altro lato</string>
+    <string name="delete_also_many_note">Nyx chiede alle altre app e organizzazioni di eliminare a loro volta. Non può garantire che lo facciano.</string>
+    <string name="delete_unreachable_title">Impossibile contattare %1$s</string>
+    <string name="delete_unreachable_message">La conversazione non è stata eliminata da nessuna parte.</string>
+    <string name="delete_unreachable_retry">Riprova</string>
+    <string name="delete_unreachable_phone_only">Elimina solo su questo telefono</string>
+    <string name="delete_both_sides_asked_to_erase">Eliminato. A %1$s è stato chiesto di cancellare la propria copia.</string>
+    <string name="chat_no_longer_available">Questa chat non è più disponibile.</string>
+
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">Pošalji dijagnostiku</string>
+    <string name="diag_send_description">Anonimni izveštaj o nedavnim greškama, poslat preko Tora. Prvo ga vidite, a ništa se ne šalje dok ne pritisnete dugme.</string>
+    <string name="diag_clear_label">Obriši dijagnostički dnevnik</string>
+    <string name="diag_cleared">Dijagnostički dnevnik je obrisan</string>
+    <string name="diag_sheet_title">Dijagnostika</string>
+    <string name="diag_sheet_summary">Izveštaj sa %1$s iz %2$s. Ne sadrži imena, kontakte, poruke ni adrese.</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="one">%d zabeleženom greškom</item>
+        <item quantity="few">%d zabeležene greške</item>
+        <item quantity="many">%d zabeleženih grešaka</item>
+        <item quantity="other">%d zabeleženih grešaka</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="one">poslednjeg %d dana</item>
+        <item quantity="few">poslednjih %d dana</item>
+        <item quantity="many">poslednjih %d dana</item>
+        <item quantity="other">poslednjih %d dana</item>
+    </plurals>
+    <string name="diag_show_raw">Prikaži šta se šalje</string>
+    <string name="diag_hide_raw">Sakrij šta se šalje</string>
+    <string name="diag_sheet_empty">Ništa nije zabeleženo otkako je dnevnik poslednji put obrisan.</string>
+    <string name="diag_send_button">Pošalji preko Tora</string>
+    <string name="diag_code_note">Dajte ovaj kod Nyx podršci ako ga zatraži. Pomoću njega izveštaj može da se poveže sa vama i obriše.</string>
+    <string name="diag_status_sending">Slanje preko Tora. Ovo može potrajati minut.</string>
+    <string name="diag_status_waiting">Tor nije spreman ili je server zauzet. Izveštaj ostaje na ovom telefonu i biće poslat čim bude moguće.</string>
+    <string name="diag_status_sent">Poslato.</string>
+</resources>

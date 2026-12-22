@@ -1,0 +1,627 @@
+<resources>
+    <string name="app_name">Nyx</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_chat_better">Ćaskaj bolje.</string>
+    <string name="welcome_subtitle">Privatno. Bezbedno. Anonimno.</string>
+    <string name="welcome_set_up">Podesi</string>
+    <string name="clear_app_data_message">Nyx nije uspeo da obriše stare podatke na ovom telefonu. Otvorite sistemska podešavanja, idite na Aplikacije, Nyx, Skladište i obrišite podatke.</string>
+
+    <!-- Language Selection -->
+    <string name="search_languages">Pretražite jezike</string>
+
+    <!-- Invite Connection Modal -->
+    <string name="invite_contact_name_placeholder">Mark Anderson</string>
+    <string name="invite_modal_title">%s želi da se poveže sa vama. Pošaljite pozivnicu.</string>
+    <string name="invite_modal_description">Kada prihvate, možete početi da ćaskate</string>
+    <string name="invite_modal_cancel">Otkaži</string>
+    <string name="invite_modal_invite">Pozovi</string>
+
+    <!-- Accept Invitation Modal -->
+    <string name="accept_invitation_title">%s vam je poslao pozivnicu za povezivanje.</string>
+    <string name="accept_invitation_description">Prihvatite je da počnete da ćaskate.</string>
+    <string name="accept_invitation_ignore">Ignoriši</string>
+    <string name="accept_invitation_accept">Prihvati</string>
+    <string name="invite_error_no_longer_valid">Ova pozivnica više nije važeća.</string>
+    <string name="invite_error_expired">Ova pozivnica je istekla.</string>
+    <string name="connection_status_waiting">Na čekanju</string>
+    <string name="connection_status_expired">Isteklo</string>
+    <string name="connection_waiting_banner">Čekamo da osoba prihvati Vašu pozivnicu. Moći ćete da pišete čim to uradi.</string>
+    <string name="connection_expired_banner">Vaša pozivnica je istekla pre nego što je prihvaćena. Ponovo skenirajte kod osobe da biste se povezali.</string>
+    <string name="invite_error_accept_failed">Prihvatanje pozivnice nije uspelo. Molimo pokušajte ponovo.</string>
+
+    <!-- PIN Code Setup Screen -->
+
+    <!-- Biometrics Screen -->
+    <string name="biometrics_maybe_later">Možda kasnije</string>
+    <string name="biometrics_prompt_title">Omogućite biometrijsku autentifikaciju</string>
+    <string name="biometrics_prompt_subtitle">Koristite svoj otisak prsta ili lice za otključavanje aplikacije</string>
+    <string name="biometrics_prompt_retry">Dodirnite senzor ponovo</string>
+    <string name="biometrics_prompt_cancel">Otkaži</string>
+    <string name="login_biometric_invalidated_notice">Biometrija izmenjena. Unesite PIN</string>
+    <string name="login_biometric_failed_notice">Otisak nije prošao. Unesite PIN.</string>
+    <string name="biometrics_reconfirm_subtitle">Potvrdite otisak prsta ili lice da biste i dalje otključavali Nyx njima</string>
+
+    <!-- About You Screen -->
+    <string name="about_you_title">Izaberite vaše ime za prikaz</string>
+    <string name="about_you_subtitle">Ovo može biti vaše pravo ime, nadimak ili bilo šta drugo što volite.</string>
+    <string name="display_name_placeholder">Ime za prikaz</string>
+    <string name="about_you_next">Dalje</string>
+    <string name="about_you_add_picture">Dodaj sliku (nije obavezno)</string>
+
+    <!-- Terms and Conditions Screen -->
+    <string name="welcome_terms_privacy">Uslovi i politika privatnosti</string>
+    <string name="site_language">sr</string>
+
+    <!-- Login Screen -->
+    <string name="login_account_locked">Aplikacija zaključana</string>
+
+    <!-- Security Warning Dialog -->
+    <string name="security_warning_title">Sigurnosno upozorenje</string>
+    <string name="button_exit_app">Izađi iz aplikacije</string>
+    <string name="button_cancel">Otkaži</string>
+    <string name="button_close">Zatvori</string>
+    <string name="button_i_understand">Razumem</string>
+
+    <!-- Security Messages -->
+    <string name="security_title_phone_unsafe">Ovaj telefon možda nije bezbedan</string>
+    <string name="security_msg_phone_rooted">Izgleda da je root-ovan, pa druge aplikacije mogu da čitaju poruke u aplikaciji Nyx.</string>
+    <string name="security_msg_app_watched">Neki drugi program možda posmatra Nyx i mogao bi da čita poruke.</string>
+    <string name="security_title_phone_blocked">Nyx ne može da se otvori na ovom telefonu</string>
+    <string name="security_msg_phone_blocked">Telefon je root-ovan, pa druge aplikacije mogu da čitaju poruke u aplikaciji Nyx.</string>
+    <string name="security_title_app_changed">Ovo nije originalni Nyx</string>
+    <string name="security_msg_app_changed">Neko je izmenio ovu aplikaciju. Obrišite je i ponovo instalirajte Nyx sa nyxchat.co.</string>
+
+    <!-- Message Screen -->
+
+    <!-- Bottom Navigation -->
+    <string name="nav_chats">Razgovori</string>
+
+    <!-- Error Messages -->
+
+    <!-- Content Descriptions for Accessibility -->
+    <string name="content_desc_no_chats">Nema razgovora</string>
+    <string name="content_desc_no_whistles">Nema prijava</string>
+
+    <!-- Whistles Screen -->
+    <string name="whistles_title">Prijave</string>
+    <string name="whistles_empty_title">Još nema razgovora sa prijavama</string>
+    <string name="whistles_empty_subtitle">Povežite se sa medijima, nevladinim organizacijama i institucijama da biste bezbedno delili informacije.</string>
+
+    <!-- Calls Screen -->
+    <string name="calls_title">Pozivi</string>
+
+    <!-- Authentication Error Messages -->
+    <string name="error_pin_required">PIN je obavezan</string>
+    <string name="error_pin_invalid_length">PIN mora imati %d cifara</string>
+    <string name="error_authentication_failed_retry">Autentifikacija neuspešna</string>
+    <string name="error_biometric_error">Greška biometrijske autentifikacije</string>
+
+    <!-- Validation Error Messages -->
+    <string name="error_display_name_required">Ime za prikaz je obavezno</string>
+    <string name="error_display_name_too_short">Ime za prikaz mora imati najmanje %d karaktera</string>
+    <string name="error_display_name_too_long">Ime za prikaz mora imati manje od %d karaktera</string>
+    <string name="error_display_name_invalid_chars">Ime za prikaz može sadržavati samo slova, brojeve, razmake, podvlake i crtice</string>
+    <string name="error_message_empty">Poruka ne može biti prazna</string>
+    <string name="error_message_too_long">Poruka je predugačka</string>
+    <string name="error_invalid_input">Neispravni unos. Molim proverite i pokušajte ponovo.</string>
+
+    <!-- Network Error Messages -->
+    <string name="error_no_internet">Nema internet veze. Molim proverite podešavanja mreže.</string>
+    <string name="error_unknown_error">Dogodila se neočekivana greška. Molim pokušajte ponovo.</string>
+
+    <!-- Connection strip -->
+    <string name="connection_strip_waiting_for_network">Čeka se mreža…</string>
+    <string name="connection_strip_connecting">Povezivanje…</string>
+    <string name="error_needs_connection">Ovo traži vezu sa serverom. Pokušajte ponovo kada budete na mreži.</string>
+
+    <!-- Security Error Messages -->
+    <string name="error_permission_denied">Dozvola odbijena. Molim dodelite potrebne dozvole.</string>
+
+    <!-- Storage Error Messages -->
+
+    <!-- General Error Messages -->
+    <string name="error_general_something_wrong">Nešto je pošlo po zlu. Molim pokušajte ponovo.</string>
+
+    <!-- Success Messages -->
+    <string name="success_message_sent">Poruka poslata</string>
+
+    <!-- Domain Layer Error Messages -->
+    <string name="error_unable_to_open_settings">Nije moguće otvoriti podešavanja</string>
+
+    <!-- Screen Titles and Subtitles -->
+    <string name="chats_screen_title">Razgovori</string>
+
+    <!-- Placeholder Messages -->
+
+    <!-- UI Elements -->
+
+    <!-- WebSocket Status -->
+
+    <!-- Time-based Greetings -->
+    <string name="greeting_good_morning">Dobro jutro</string>
+    <string name="greeting_good_afternoon">Dobar dan</string>
+    <string name="greeting_good_evening">Dobro veče</string>
+
+    <!-- Login Screen -->
+    <string name="login_touch_fingerprint_instruction">Dodirnite senzor za otisak prsta ispod\nda biste verifikovali svoj otisak.</string>
+    <string name="login_use_pin_instead">Koristi PIN umesto toga</string>
+    <string name="login_enter_passcode_instruction">Unesite svoju lozinku za prijavu.</string>
+
+    <!-- PIN Setup Screen -->
+    <string name="pin_setup_main_title">Postavite PIN</string>
+    <string name="pin_setup_main_description">Ovaj PIN kod će biti korišćen svaki put kada želite da se prijavite u svoj Nyx nalog.</string>
+    <string name="pin_setup_confirm_instruction">Potvrdite PIN</string>
+    <string name="pin_setup_mismatch_error">PIN kodovi se ne poklapaju</string>
+    <string name="pin_entry_continue">Nastavi</string>
+    <string name="pin_step_up_title">Unesite svoj PIN</string>
+    <string name="pin_step_up_subtitle">Ovom radnjom se predaju ključevi vaših poruka, pa Nyx ponovo traži PIN.</string>
+    <string name="pin_step_up_error_failed">Provera PIN-a nije uspela</string>
+
+    <!-- Wrong PIN Modal -->
+    <string name="modal_account_locked_message">Aplikacija je zaključana zbog previše netačnih unosa šifre. Pokušajte ponovo za %s.\n\nAplikacija će se sada zatvoriti.</string>
+    <string name="modal_warning_last_attempt">Upozorenje: Preostao vam je još 1 pokušaj pre nego što se nalog zaključa.\n\nAko ponovo unesete netačnu šifru, vaš nalog će biti privremeno zaključan i moraćete da čekate pre ponovnog pokušaja.</string>
+    <string name="modal_i_understand">Razumem</string>
+
+    <!-- PIN Error Messages -->
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_nyx_logo">Nyx Logo</string>
+    <string name="content_desc_warning_modal">Upozorenje</string>
+    <string name="content_desc_fingerprint_button">Otisak prsta</string>
+
+    <!-- Security Feature Carousel Usernames -->
+    <string name="security_username_newsdesk">RedakcijaVesti_Alpha</string>
+    <string name="security_username_detective">Detektiv_Feniks</string>
+    <string name="security_username_patriot">Anonimni_Patriota</string>
+    <string name="security_username_tips">Savetovaliste_Sigurno</string>
+    <string name="security_username_deepthroat">TajniAgent_2024</string>
+    <string name="security_username_support">PodrskaPotkazivaca</string>
+    <string name="security_username_investigative">IstraznaJedinica</string>
+    <string name="security_username_seeker">Tragac_Istine_99</string>
+    <string name="security_username_filmmaker">SnimacDokumentarca</string>
+    <string name="security_username_insider">KorporativniInsajder</string>
+
+    <!-- Biometric Type Names -->
+    <string name="biometric_type_fingerprint">Otisak prsta</string>
+    <string name="biometric_type_face_recognition">Prepoznavanje lica</string>
+    <string name="biometric_type_biometric">Biometrija</string>
+
+    <!-- Biometric Screen -->
+    <string name="biometrics_title_main">Omogućite biometrijsku\nprijavu</string>
+    <string name="biometrics_subtitle_main">Dozvolite aplikaciji da koristi biometriju vašeg uređaja za prijavljivanje u vaš Nyx nalog.</string>
+    <string name="biometrics_button_allow">Dozvoli</string>
+    <string name="biometrics_button_go_to_settings">Idi na podešavanja</string>
+
+    <!-- Biometric Error Messages -->
+    <string name="biometric_error_authentication_failed">Autentifikacija neuspešna. Molim pokušajte ponovo.</string>
+    <string name="biometric_error_not_available">Biometrijska autentifikacija nije dostupna</string>
+    <string name="biometric_error_start_failed">Pokretanje biometrijske autentifikacije neuspešno</string>
+
+    <!-- Biometric Settings Modal -->
+    <string name="biometric_settings_modal_title">Omogući biometrijsku autentifikaciju</string>
+    <string name="biometric_settings_modal_message">Da biste koristili biometrijsko prijavljivanje, prvo morate da podesite biometrijsku autentifikaciju u podešavanjima uređaja.</string>
+    <string name="biometric_settings_modal_ok">Idi na podešavanja</string>
+    <string name="biometric_settings_modal_cancel">Otkaži</string>
+
+    <!-- NEW: Bottom Navigation -->
+    <string name="nav_whistles">Prijave</string>
+    <string name="nav_calls">Pozivi</string>
+    <string name="nav_settings">Podešavanja</string>
+
+    <!-- NEW: Chat Empty State -->
+    <string name="chats_empty_title">Trenutno nemate\naktivne razgovore</string>
+    <string name="chats_empty_subtitle">Povežite se sa prijateljem i\npočnite sigurno ćaskanje.</string>
+
+    <!-- Chat Filters -->
+    <string name="filter_all">Sve</string>
+    <string name="filter_messages">Poruke</string>
+    <string name="filter_groups">Grupe</string>
+    <string name="filter_people">Osobe</string>
+
+    <!-- Search -->
+    <string name="search_conversations">Pretraži razgovore</string>
+    <string name="search_whistles">Pretraži prijave</string>
+    <string name="search_recent">Nedavno</string>
+
+    <!-- Search Results -->
+    <string name="search_result_you_prefix">"Vi: "</string>
+
+    <string name="content_desc_back">Nazad</string>
+    <string name="search_no_results_title">Nema rezultata</string>
+    <string name="search_no_results_subtitle">Nema razgovora za "%1$s"</string>
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_user_avatar">Avatar za %1$s</string>
+    <string name="content_desc_group_avatar">Grupni avatar</string>
+
+    <!-- Chat Menu Modal -->
+    <string name="chat_menu_action_chat">Ćaskaj</string>
+    <string name="chat_menu_action_mute">Utišaj</string>
+    <string name="chat_menu_action_hide">Sakrij</string>
+    <string name="chat_menu_action_delete">Obriši</string>
+    <string name="chat_menu_action_unmute">Uključi zvuk</string>
+    <!-- Marks a conversation whose notifications are silenced -->
+    <string name="chat_muted_label">Zvuk isključen</string>
+
+    <!-- Delete Confirmation Modal -->
+    <string name="delete_confirmation_chat">Da li ste sigurni da želite da obrišete ovaj razgovor?</string>
+    <string name="delete_confirmation_group">Da li ste sigurni da želite da obrišete ovu grupu?</string>
+    <string name="delete_confirmation_active_group">Da li ste sigurni da želite da obrišete ovu grupu? Prvo ćete je napustiti, a njeni članovi će biti obavešteni.</string>
+    <string name="delete_confirmation_contact">Da li ste sigurni da želite da obrišete ovaj kontakt?</string>
+    <string name="delete_confirmation_cancel">Otkaži</string>
+    <string name="delete_confirmation_delete">Obriši</string>
+    <string name="content_desc_delete_warning">Upozorenje o brisanju</string>
+
+    <!-- New Contact Screen -->
+    <string name="new_contact_title">Novi razgovor</string>
+    <string name="contact_filter_contacts">Kontakti</string>
+    <string name="contact_filter_scan_code">Skeniraj kod</string>
+    <string name="contact_filter_generate_code">Kodovi</string>
+    <string name="contact_start_button">Počni</string>
+
+    <!-- Individual Chat Screen -->
+    <string name="chat_unknown_user">Nepoznat korisnik</string>
+    <string name="chat_back">Nazad</string>
+    <string name="chat_menu_action_search">Pretraga</string>
+    <string name="chat_search_placeholder">Pretraga</string>
+    <string name="chat_search_field_description">Pretraži ovu konverzaciju</string>
+    <string name="chat_search_position">%1$d od %2$d</string>
+    <string name="chat_search_no_results">Nema rezultata</string>
+    <string name="chat_search_previous">Prethodno podudaranje</string>
+    <string name="chat_search_next">Sledeće podudaranje</string>
+    <string name="chat_search_clear">Obriši pretragu</string>
+    <string name="chat_search_close">Zatvori pretragu</string>
+    <string name="chat_search_current_match">Trenutno podudaranje</string>
+    <string name="chat_more_options">Više opcija</string>
+    <string name="chat_date_today">Danas</string>
+    <string name="chat_date_yesterday">Juče</string>
+    <string name="chat_message_placeholder">Unesite poruku</string>
+    <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
+    <string name="chat_message_status_failed">Није послато</string>
+    <string name="chat_message_retry">Додирните да покушате поново</string>
+    <string name="chat_message_retry_action">Пошаљи ову поруку поново</string>
+    <string name="chat_reply_action">Odgovori</string>
+    <string name="chat_reply_cancel">Otkaži odgovor</string>
+    <string name="chat_reply_to_you">Vi</string>
+    <string name="chat_link_preview_dismiss">Ukloni pregled linka</string>
+    <string name="chat_link_copy">Kopiraj link</string>
+    <string name="chat_link_copied">Link je kopiran</string>
+    <string name="chat_link_no_app">Nijedna aplikacija ne može da otvori ovaj link</string>
+    <string name="desktop_capture_not_blocked">Zaštita od snimanja ekrana nije dostupna u ovom prozoru</string>
+    <string name="desktop_keeps_running">Nyx nastavlja da radi u traci menija ili sistemskoj traci</string>
+    <string name="desktop_vault_not_device_bound">Sistemski privezak za ključeve nije pronađen, pa ovaj sef nije vezan za ovaj računar</string>
+    <string name="permission_microphone_denied_title">Pristup mikrofonu je isključen</string>
+    <string name="permission_microphone_denied_message">Dozvoli Nyx-u da koristi mikrofon u sistemskim podešavanjima, pa pokušaj ponovo.</string>
+    <string name="permission_camera_denied_title">Pristup kameri je isključen</string>
+    <string name="permission_camera_denied_message">Dozvoli Nyx-u da koristi kameru u sistemskim podešavanjima, pa pokušaj ponovo.</string>
+    <string name="attachment_viewer_view_once_capture">Ovaj prozor ne može da sakrije stavku za jednokratni prikaz od snimaka i snimanja ekrana, pa ovde ostaje zatvorena. Otvori je na telefonu.</string>
+    <string name="desktop_drop_without_chat">Prvo otvori ćaskanje, pa tamo prevuci fajl</string>
+    <string name="desktop_menu_quick_switcher">Idi na razgovor</string>
+    <string name="desktop_menu_search_messages">Pretraži sve poruke</string>
+    <string name="desktop_menu_previous_chat">Prethodni razgovor</string>
+    <string name="desktop_menu_next_chat">Sledeći razgovor</string>
+    <string name="desktop_menu_jump_to_chat">Razgovor %1$d</string>
+    <string name="call_device_microphone">Mikrofon</string>
+    <string name="call_device_speaker">Zvučnik</string>
+    <string name="call_devices">Uređaji</string>
+    <string name="call_device_camera">Kamera</string>
+    <string name="desktop_key_store_unavailable">Sistemsko skladište ključeva nije dostupno, pa se sačuvana podešavanja ne mogu otvoriti</string>
+    <string name="chat_link_confirm_title">Otvoriti ovaj link?</string>
+    <string name="chat_link_confirm_body">Link se otvara u vašem pregledaču, van Tora, pa sajt vidi vašu IP adresu i poseta nije anonimna.</string>
+    <string name="chat_link_confirm_open">Otvori</string>
+    <string name="chat_link_preview_a11y">Pregled linka: %1$s, %2$s</string>
+    <string name="chat_link_domain_a11y">Link ka %1$s</string>
+    <string name="chat_quote_unavailable">Originalna poruka nije dostupna</string>
+    <string name="chat_quote_image">Fotografija</string>
+    <string name="chat_quote_voice">Glasovna poruka</string>
+    <string name="chat_quote_file">Datoteka</string>
+
+    <!-- QR Code Scanning Screen -->
+    <string name="qr_scan_title">Skeniraj QR kod za povezivanje</string>
+    <string name="qr_scan_subtitle">Stavi QR kod unutar oblasti i skeniranje će početi automatski, ili umesto toga unesi kod.</string>
+    <string name="qr_scan_camera_permission_denied">Potrebna je dozvola za kameru da bi se skenirali QR kodovi</string>
+    <string name="qr_scan_processing">Obrađuje se QR kod…</string>
+    <string name="qr_scan_checking_contact">Proveravaju se kontakti…</string>
+
+    <!-- Connection Success Modal -->
+
+    <!-- Content Descriptions for QR Scanning -->
+
+    <!-- QR Code Generation Screen -->
+    <string name="qr_generate_title">Kodovi</string>
+    <string name="qr_generate_subtitle">Neka druga osoba skenira QR kod, podeli link ili unese reči da se povežete.</string>
+    <string name="qr_generate_share_link">Podeli link</string>
+    <string name="qr_generate_valid_for">Radi jednom · ističe za 24 h</string>
+    <string name="invite_link_share_text">Otvori ovaj link u Nyx-u da se povežeš sa mnom: %1$s\n\nRadi samo jednom i ističe za 24 sata. Nemoj ga prosleđivati.</string>
+    <string name="invite_link_confirm_title">Dodati %1$s?</string>
+    <string name="invite_link_confirm_body">Dodaj samo osobe od kojih to očekuješ.</string>
+    <string name="invite_link_confirm_add">Dodaj</string>
+    <string name="invite_link_invalid">Ovaj link za poziv nije važeći.</string>
+    <string name="qr_generate_generating">Generisanje koda za povezivanje…</string>
+    <string name="qr_generate_error_title">Neuspešno generisanje koda</string>
+    <string name="qr_generate_error_no_profile">Profil nije pronađen. Molim prvo završite podešavanje aplikacije.</string>
+    <string name="qr_generate_retry">Pokušaj ponovo</string>
+
+    <!-- Navigation -->
+
+    <!-- Content Descriptions for QR Generation -->
+    <string name="content_desc_qr_code_image">Generisani QR kod</string>
+    <string name="content_desc_refresh_button">Dugme osveži kod</string>
+
+    <!-- Create Group Modal -->
+    <string name="create_group_title">Napravi novu grupu</string>
+    <string name="create_group_subtitle">Dajte grupi ime da počnete</string>
+    <string name="create_group_name_placeholder">Naziv grupe</string>
+    <string name="create_group_cancel">Otkaži</string>
+    <string name="create_group_create">Napravi</string>
+
+    <!-- Group Invite Modal -->
+    <string name="group_invite_title">%s vas je pozvao u grupu</string>
+    <string name="group_invite_subtitle">Prihvatite da se pridružite grupi i započnete ćaskanje sa članovima</string>
+    <string name="group_invite_ignore">Ignoriši</string>
+    <string name="group_invite_join">Pridruži se</string>
+
+    <!-- Group Actions -->
+    <string name="group_new_group">Nova grupa</string>
+    <string name="group_members_title">Članovi grupe</string>
+
+    <!-- Group chat: new-chat chooser, member picker, members list -->
+    <string name="new_chat_chooser_title">Započnite nešto novo</string>
+    <string name="new_chat_chooser_direct_title">Novo ćaskanje</string>
+    <string name="new_chat_chooser_direct_subtitle">Pišite jednoj osobi privatno</string>
+    <string name="new_chat_chooser_group_subtitle">Pozovite više ljudi u jedan razgovor</string>
+    <string name="note_to_self_title">Beleške za sebe</string>
+    <string name="new_chat_chooser_note_subtitle">Čuvajte beleške, linkove i fajlove samo na ovom uređaju</string>
+    <string name="new_chat_chooser_whistle_title">Nova prijava</string>
+    <string name="new_chat_chooser_whistle_subtitle">Bezbedno podelite informacije sa organizacijom</string>
+    <string name="content_desc_new_conversation">Započnite novi razgovor</string>
+    <string name="group_members_picker_title">Dodajte članove</string>
+    <string name="group_members_picker_subtitle">Možete pozvati samo osobe sa kojima već ćaskate.</string>
+    <string name="group_members_picker_search_placeholder">Pretražite svoja ćaskanja</string>
+    <string name="group_members_picker_invite">Pozovi</string>
+    <string name="group_members_picker_skip">Preskoči</string>
+    <string name="group_members_picker_empty_title">Još nema koga da pozovete</string>
+    <string name="group_members_picker_empty_subtitle">Prvo započnite privatno ćaskanje sa nekim, pa ga zatim dodajte u ovu grupu.</string>
+    <string name="group_members_picker_no_matches">Nema ćaskanja koja odgovaraju upitu „%1$s“</string>
+    <string name="group_members_picker_select">Izaberite %1$s</string>
+    <string name="group_members_picker_deselect">Poništite izbor za %1$s</string>
+    <string name="group_members_picker_partial_failure">Nije moguće pozvati %1$s. Ostali pozivi su poslati.</string>
+    <string name="group_members_picker_all_failed">Nije moguće poslati pozive. Pokušajte ponovo.</string>
+    <string name="content_desc_member_selected">Izabrano</string>
+    <string name="content_desc_member_not_selected">Nije izabrano</string>
+    <string name="group_members_add">Dodajte članove</string>
+    <string name="group_members_sheet_empty">Još nema članova</string>
+    <string name="content_desc_group_open_members">Prikaži članove grupe</string>
+    <string name="chat_message_sender_you">Vi</string>
+    <string name="chat_item_group_preview">%1$s: %2$s</string>
+    <string name="chat_preview_reacted">%1$s je reagovao/la %2$s</string>
+    <string name="chat_preview_you_reacted">Reagovali ste %1$s</string>
+    <string name="group_invite_member_hint">Svi koji su već u grupi videće vas čim se pridružite.</string>
+    <string name="group_unnamed">Grupa bez imena</string>
+    <string name="create_group_error_name_required">Unesite ime grupe.</string>
+    <string name="create_group_error_failed">Nije moguće napraviti grupu. Pokušajte ponovo.</string>
+    <string name="group_invite_error_invalid">Ovaj poziv više nije dostupan.</string>
+    <string name="group_invite_error_accept_failed">Nije moguće pridružiti se grupi. Pokušajte ponovo.</string>
+    <string name="group_members_picker_invite_failed">Poziv nije poslat</string>
+    <string name="invite_error_contact_name_required">Unesite ime kontakta.</string>
+    <string name="invite_error_qr_generation_failed">Nije moguće napraviti kod za poziv nakon %1$d pokušaja. Pokušajte ponovo.</string>
+    <string name="group_members_picker_already_invited">Već pozvan</string>
+    <string name="group_members_picker_already_in_group">Već je u grupi</string>
+    <string name="group_members_picker_removed_by_creator">Ovu osobu može ponovo da pozove samo onaj ko je napravio grupu</string>
+    <string name="group_leave_action">Napusti grupu</string>
+    <string name="group_leave_confirm_title">Napustiti ovu grupu?</string>
+    <string name="group_leave_confirm_body">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove.</string>
+    <string name="group_leave_confirm_confirm">Napusti</string>
+    <string name="group_leave_confirm_cancel">Otkaži</string>
+    <string name="group_left_banner">Napustili ste ovu grupu. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
+    <string name="group_left_toast">Napustili ste grupu.</string>
+    <string name="group_leave_failed">Nije moguće napustiti grupu. Pokušajte ponovo.</string>
+    <string name="group_status_left">Napuštena</string>
+    <string name="group_remove_member_action">Ukloni %1$s iz grupe</string>
+    <string name="group_remove_confirm_title">Ukloniti %1$s?</string>
+    <string name="group_remove_confirm_body">Ova osoba više neće primati poruke ove grupe, a svi u grupi će biti obavešteni. Samo nova pozivnica može da je vrati.</string>
+    <string name="group_remove_confirm_confirm">Ukloni</string>
+    <string name="group_remove_confirm_cancel">Otkaži</string>
+    <string name="group_removed_toast">Uklonjen iz grupe.</string>
+    <string name="group_remove_failed">Nije moguće ukloniti ovog člana. Pokušajte ponovo.</string>
+    <string name="group_removed_banner">Uklonjeni ste iz ove grupe. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
+    <string name="group_status_removed">Uklonjeni ste</string>
+    <string name="group_member_joined">%1$s se pridružio/la grupi.</string>
+    <string name="group_member_left">%1$s je napustio/la grupu.</string>
+    <string name="group_member_removed_you">Uklonili ste %1$s iz grupe.</string>
+    <string name="group_member_removed_other">%1$s je uklonio/la %2$s iz grupe.</string>
+    <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
+    <string name="invite_accepted_confirmation">Povezani ste. Otvaramo razgovor.</string>
+    <string name="invite_connection_active">Vaš poziv je prihvaćen. Sada možete da ćaskate.</string>
+    <string name="contact_exists_title">Već u vašim kontaktima</string>
+    <string name="contact_exists_message">Već imate ćaskanje sa %1$s, pa nije potreban novi poziv.</string>
+    <string name="contact_exists_open_chat">Otvori ćaskanje</string>
+    <string name="contact_exists_verified_in_person">Proveren uživo</string>
+
+    <!-- Accessibility: spoken labels, states and actions. Never rendered on screen. -->
+    <string name="content_desc_send_message">Pošaljite poruku</string>
+    <string name="content_desc_change_language">Promenite jezik</string>
+    <string name="content_desc_pin_progress">PIN, uneto %1$d od %2$d cifara</string>
+    <string name="content_desc_pin_backspace">Obrišite poslednju cifru</string>
+    <string name="content_desc_error">Greška</string>
+    <string name="welcome_carousel_description">Ilustracija šifrovanih poruka koje stižu u Nyx</string>
+
+    <!-- Camera permission prompt on the QR scan screen -->
+    <string name="qr_permission_camera_needed">Potreban je pristup kameri</string>
+    <string name="qr_permission_allow_camera">Dozvolite kameru</string>
+    <!-- The round button that scrolls a chat back to its newest message -->
+    <string name="chat_jump_to_latest">Idi na najnoviju poruku</string>
+    <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
+    <string name="chat_encryption_notice">Poruke su end-to-end šifrovane. Niko izvan ovog ćaskanja, čak ni Nyx, ne može da ih pročita.</string>
+    <string name="chat_needs_subscription">Možete da odgovorite kada Vam %1$s napiše</string>
+    <string name="chat_timer_set_you">Podesili ste da poruke nestaju posle %1$s.</string>
+    <string name="chat_timer_set_other">%1$s je podesio/la da poruke nestaju posle %2$s.</string>
+    <string name="chat_timer_set_unknown">Poruke sada nestaju posle %1$s.</string>
+    <string name="chat_timer_off_you">Isključili ste poruke koje nestaju.</string>
+    <string name="chat_timer_off_other">%1$s je isključio/la poruke koje nestaju.</string>
+    <string name="chat_timer_off_unknown">Poruke koje nestaju su isključene.</string>
+    <!-- The sheet that says the mediator no longer takes this version's messages -->
+    <string name="update_required_title">Ažuriraj Nyx da nastaviš da razmenjuješ poruke</string>
+    <!-- The sheet's message: sending is off, reading and receiving carry on -->
+    <string name="update_required_message">Ova verzija aplikacije Nyx više ne može da šalje ni da prima poruke. Stari razgovori i izvoz ostaju dostupni. Ažuriraj da bi ponovo koristio Nyx.</string>
+    <!-- The sheet's main button: opens the store listing -->
+    <string name="update_required_action">Ažuriraj</string>
+    <!-- The sheet's way out: the app stays, read-only -->
+    <string name="update_required_read_only">Nastavi sa čitanjem</string>
+    <!-- The line under the disabled composer while the mediator refuses this version -->
+    <string name="update_required_composer_line">Ažuriraj Nyx da bi slao i primao poruke</string>
+    <string name="update_flexible_available">Dostupna je nova verzija</string>
+    <string name="update_urgent_message">Dostupno je bezbednosno ažuriranje. Ažuriraj Nyx odmah.</string>
+    <string name="update_flexible_downloading">Preuzimanje ažuriranja…</string>
+    <string name="update_flexible_ready">Ažuriranje je spremno</string>
+    <string name="update_flexible_restart">Restartuj da bi ažurirao</string>
+    <string name="update_flexible_dismiss">Zatvori</string>
+    <!-- The banner shown while frames fail the time check on this phone -->
+    <string name="clock_fault_message">Vreme na tvom telefonu izgleda pogrešno: podesi ga na automatsko</string>
+    <!-- The banner's button: opens the system date and time settings -->
+    <string name="clock_fault_action">Podešavanja</string>
+    <string name="chat_menu_action_disappearing">Poruke koje nestaju</string>
+    <string name="chat_timer_explainer">Nove poruke u ovom razgovoru brišu se na svakom telefonu nakon izabranog vremena, računajući od čitanja.</string>
+    <string name="chat_timer_option_off">Isključeno</string>
+    <string name="chat_message_timed_desc">Poruka koja nestaje</string>
+    <string name="chat_menu_action_contact_info">Podaci o kontaktu</string>
+    <string name="chat_menu_block">Blokiraj</string>
+    <string name="chat_menu_unblock">Odblokiraj</string>
+    <string name="chat_menu_report">Prijavi</string>
+    <string name="chat_block_title">Blokirati kontakt %1$s?</string>
+    <string name="chat_block_message">Neće moći da ti šalje poruke ni da te zove, niti će saznati za blokadu.</string>
+    <string name="chat_blocked_bar">Kontakt %1$s je blokiran.</string>
+    <string name="chat_blocked_subtitle">Blokiran</string>
+    <string name="chat_report_title">Prijavi %1$s</string>
+    <string name="chat_report_reason_spam">Spam</string>
+    <string name="chat_report_reason_threats">Pretnje ili uznemiravanje</string>
+    <string name="chat_report_reason_illegal">Nezakonit sadržaj</string>
+    <string name="chat_report_reason_other">Nešto drugo</string>
+    <string name="chat_report_hint">Šta se desilo?</string>
+    <string name="chat_report_also_block">Blokiraj i kontakt %1$s</string>
+    <string name="chat_report_note">Nyx ne može da čita vaše razgovore, pa dobijamo samo ono što ovde napišete. Šalje se kao imejl sa vaše adrese.</string>
+    <string name="chat_report_send">Napiši imejl</string>
+    <string name="chat_report_no_mail">Nema aplikacije za poštu. Pišite na report@nyxchat.co.</string>
+    <string name="chat_report_copy">Kopiraj adresu</string>
+    <string name="chat_report_copied">Adresa je kopirana</string>
+    <string name="chat_report_state_on">Uključeno</string>
+    <string name="chat_report_state_off">Isključeno</string>
+    <string name="contact_info_verified">Verifikovan</string>
+    <string name="contact_info_advanced">Napredno</string>
+    <string name="contact_info_security_code">Sigurnosni kod</string>
+    <string name="contact_info_security_code_hint">Uporedi ove cifre sa ciframa kontakta %1$s, uživo ili tokom poziva. Ako su iste na oba telefona, niko se ne nalazi između.</string>
+    <string name="contact_info_they_match">Poklapaju se</string>
+    <string name="contact_info_send_link">Pošalji link za verifikaciju</string>
+    <string name="contact_info_send_link_hint">Ne možete da uporedite uživo ili preko poziva? Pošalji vezu za verifikaciju van Nyx-a. Kad je otvori na svom telefonu, proverava se isti kod.</string>
+    <string name="contact_info_clear_verification">Obriši verifikaciju</string>
+    <string name="contact_info_nickname_label">Nadimak</string>
+    <string name="contact_info_nickname_hint">Samo ti vidiš ovo ime</string>
+    <string name="contact_info_nickname_clear">Ukloni nadimak</string>
+    <string name="contact_info_their_name">Njegovo ime: %1$s</string>
+    <string name="contact_info_link_share_text">Otvori ovaj link u Nyx-u da proveriš naš čet: %1$s</string>
+    <string name="verify_link_title">Verifikovati %1$s?</string>
+    <string name="verify_link_body">Nastavi samo ako ti je ovo poslato van Nyx-a.</string>
+    <string name="verify_link_confirm">Verifikuj</string>
+    <string name="verify_link_ok">OK</string>
+    <string name="verify_link_own">Pošalji ovo svom kontaktu.</string>
+    <string name="verify_link_no_match">Ovaj link se ne poklapa sa trenutnim sigurnosnim kodom nijednog kontakta. Zatraži novi.</string>
+    <string name="chat_link_verify_outside">Otvori ga tamo gde ti je poslat van Nyx-a.</string>
+    <string name="chat_item_disappearing_desc">Poruke koje nestaju: %1$s</string>
+    <string name="format_bold">Podebljano</string>
+    <string name="format_italic">Kurziv</string>
+    <string name="format_strikethrough">Precrtano</string>
+    <string name="format_monospace">Monospace</string>
+    <string name="paywall_title">Pretplata</string>
+    <string name="video_codec_title">Video traži sistemski kodek</string>
+    <string name="video_codec_missing">Ovaj računar ne podržava H.264 video, pa Nyx ovde ne može da reprodukuje ni da šalje video snimke. Nyx ne sadrži kodeke i ne preuzima ih.</string>
+    <string name="video_codec_install">Da ga dodaš, pokreni ovo u terminalu, pa izaberi Proveri ponovo:</string>
+    <string name="video_codec_install_generic">Da ga dodaš, instaliraj podršku za H.264 video za svoj sistem preko upravljača paketima, pa izaberi Proveri ponovo.</string>
+    <string name="video_codec_no_encoder">Ovaj računar može da reprodukuje video snimke, ali ne može da ih pripremi za slanje. Video koji priložiš šalje se kao fajl, sa originalnim metapodacima.</string>
+    <string name="video_codec_windows">Ovo izdanje sistema Windows nema medijske kodeke, pa Nyx ovde ne može da reprodukuje ni da šalje video snimke. Instaliraj Media Feature Pack u Podešavanja, Sistem, Opcione funkcije, pa izaberi Proveri ponovo.</string>
+    <string name="video_codec_copy">Kopiraj</string>
+    <string name="video_codec_send_as_file">Pošalji kao fajl</string>
+    <string name="video_codec_check_again">Proveri ponovo</string>
+    <string name="paywall_reason_arrival">Izaberite paket ili nastavite besplatno.</string>
+    <string name="paywall_reason_group">Nove grupe zahtevaju pretplatu.</string>
+    <string name="paywall_reason_call">Pozivi zahtevaju pretplatu.</string>
+    <string name="paywall_reason_contact">Jednom od vas je potrebna pretplata</string>
+    <string name="paywall_reason_linked">Povezanim uređajima je potrebna pretplata naloga.</string>
+    <string name="paywall_reason_settings">Izaberite paket.</string>
+    <string name="paywall_reason_arrival_code">Kupite aktivacioni kod na nyxchat.co i unesite ga ovde ili nastavite besplatno.</string>
+    <string name="paywall_reason_settings_code">Kupite aktivacioni kod na nyxchat.co i unesite ga ovde.</string>
+    <string name="paywall_reason_arrival_trial">Isprobajte sve besplatno 30 dana. Bez kartice, bez naloga. Ili unesite aktivacioni kod, ili nastavite besplatno.</string>
+    <string name="paywall_reason_settings_trial">Isprobajte sve besplatno 30 dana. Bez kartice, bez naloga. Ili kupite aktivacioni kod na nyxchat.co i unesite ga ovde.</string>
+    <string name="paywall_code_link">Kupite aktivacioni kod na nyxchat.co</string>
+    <string name="paywall_already_this_plan">Već imate ovaj paket.</string>
+    <string name="paywall_reason_change">Izaberite novi paket. Google Play prikazuje koliko plaćate pre nego što potvrdite.</string>
+    <string name="paywall_preparing">Priprema</string>
+    <string name="paywall_play_unavailable">Google Play trenutno nije dostupan. Pokušajte kasnije.</string>
+    <string name="paywall_pending">Vaša uplata je na čekanju. Pretplata počinje kada je Google potvrdi.</string>
+    <string name="paywall_plan_family">Porodica (5 osoba)</string>
+    <string name="paywall_price_month">%1$s / mesec</string>
+    <string name="paywall_price_year">%1$s / godina</string>
+    <string name="paywall_trial_note">Prvi mesec je besplatan. Otkažite pre nego što istekne i ništa se ne naplaćuje.</string>
+    <string name="paywall_trial_free_note">30 dana besplatno. Bez kartice, bez naloga.</string>
+    <string name="paywall_trial_starting">Vaš besplatni mesec počinje. To može potrajati nekoliko minuta.</string>
+    <string name="paywall_start_trial">Započni besplatan mesec</string>
+    <string name="paywall_subscribe">Pretplati se</string>
+    <string name="paywall_renewal_note">Pretplata se obnavlja dok je ne otkažete u Google Play-u. Možete otkazati u bilo kom trenutku.</string>
+    <string name="paywall_terms_link">Terms of Use</string>
+    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_have_one">Već ste pretplaćeni?</string>
+    <string name="paywall_restore">Vrati kupovine</string>
+    <string name="paywall_continue_free">Nastavi besplatno</string>
+    <string name="paywall_compare_reply">Primanje i odgovaranje</string>
+    <string name="paywall_compare_answer">Javljanje na pozive</string>
+    <string name="paywall_compare_start">Pokretanje razgovora</string>
+    <string name="paywall_compare_group">Pravljenje grupa i pozivanje</string>
+    <string name="paywall_compare_note">Besplatni nalog odgovara samo pretplatnicima.</string>
+    <string name="redeem_title">Unesite aktivacioni kod</string>
+    <string name="redeem_field">Aktivacioni kod</string>
+    <string name="redeem_confirm">Unesi</string>
+    <string name="redeem_accepted">Aktivacioni kod je prihvaćen</string>
+    <string name="redeem_refused">Ovaj aktivacioni kod nije važeći</string>
+    <string name="redeem_unknown">Server nije dostupan. Aktivacioni kod je sačuvan, pa će Nyx pokušati ponovo.</string>
+    <string name="redeem_already_issued">Ovaj aktivacioni kod je već iskorišćen za ovaj mesec. Ostaje sačuvan za sledeći.</string>
+    <string name="redeem_not_yet">Još nije spremno. Nyx će sam ponovo pokušati ovaj aktivacioni kod.</string>
+    <string name="subscription_section">Pretplata</string>
+    <string name="subscription_failed">Kupovina nije uspela. Pokušajte ponovo.</string>
+    <string name="subscription_nothing_to_restore">Vaš %1$s nalog nema aktivnu Nyx pretplatu. Ako ste se pretplatili drugim nalogom, prijavite se na njega i pokušajte ponovo.</string>
+    <string name="subscription_nothing_to_restore_title">Nema aktivne pretplate</string>
+    <string name="subscription_plan">Paket</string>
+    <string name="subscription_plan_free">Besplatno</string>
+    <string name="subscription_plan_solo">Lični</string>
+    <string name="subscription_plan_family">Porodica</string>
+    <string name="subscription_paid_by_code">Aktivacioni kod</string>
+    <string name="subscription_plan_trial">Besplatan mesec</string>
+    <string name="subscription_see_plans">Pogledaj pakete</string>
+    <string name="subscription_renew">Obnovi</string>
+    <string name="subscription_renews">Obnavlja se automatski</string>
+    <string name="subscription_tokens_left">Preostalo pokretanja razgovora ovog meseca</string>
+    <string name="subscription_manage">Upravljaj u Google Play-u</string>
+    <string name="subscription_change_plan">Promeni paket</string>
+    <string name="subscription_ended_banner">Pretplata je istekla. I dalje primate poruke i možete odgovarati pretplatnicima.</string>
+    <string name="subscription_trial_ended_banner">Vaš besplatni mesec je istekao. I dalje primate poruke i možete odgovarati pretplatnicima.</string>
+    <string name="family_title">Porodični kodovi</string>
+    <string name="family_intro">Dajte svakoj osobi jedan aktivacioni kod. Unosi ga u Nyx, u Podešavanja, Pretplata. Do %1$d osoba pored vas.</string>
+    <string name="family_codes_section">Kodovi</string>
+    <string name="family_add">Dodaj kod</string>
+    <string name="family_copy">Kopiraj kod</string>
+    <string name="family_remove">Ukloni</string>
+    <string name="family_remove_title">Ukloniti ovaj kod?</string>
+    <string name="family_remove_body">Osoba koja ga ima gubi pristup.</string>
+    <string name="family_cancel">Otkaži</string>
+    <string name="family_full">Svi kodovi su napravljeni.</string>
+    <string name="family_no_purchase">Potrebna je porodična pretplata.</string>
+    <string name="family_failed">Kodovi nisu mogli da se ažuriraju. Pokušajte ponovo.</string>
+    <string name="family_reset">Ukloni sve kodove</string>
+    <string name="family_reset_confirm">Ovo uklanja svaki kod, a osobe koje ih koriste gube pristup. Nastaviti?</string>
+    <string name="family_rejected">Ovi kodovi pripadaju ranijoj kupovini. Uklonite ih da biste počeli iznova.</string>
+
+    <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
+    <string name="attachment_share_name_photo">Nyx fotografija</string>
+    <string name="attachment_share_name_video">Nyx video</string>
+    <string name="attachment_share_name_voice">Nyx glasovna poruka</string>
+    <string name="attachment_share_name_file">Nyx datoteka</string>
+</resources>

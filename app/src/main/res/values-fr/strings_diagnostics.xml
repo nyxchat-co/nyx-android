@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: the report the person may send and the log they may clear. -->
+<resources>
+
+    <string name="diag_send_label">Envoyer le diagnostic</string>
+    <string name="diag_send_description">Un rapport anonyme des erreurs récentes, envoyé via Tor. Vous le voyez d\'abord, et rien n\'est envoyé tant que vous n\'appuyez pas sur le bouton.</string>
+    <string name="diag_clear_label">Effacer le journal de diagnostic</string>
+    <string name="diag_cleared">Journal de diagnostic effacé</string>
+    <string name="diag_sheet_title">Diagnostic</string>
+    <string name="diag_sheet_summary">Un rapport de %1$s au cours des %2$s. Il ne contient ni noms, ni contacts, ni messages, ni adresses.</string>
+    <plurals name="diag_sheet_errors">
+        <item quantity="one">%d erreur enregistrée</item>
+        <item quantity="many">%d erreurs enregistrées</item>
+        <item quantity="other">%d erreurs enregistrées</item>
+    </plurals>
+    <plurals name="diag_sheet_days">
+        <item quantity="one">%d dernier jour</item>
+        <item quantity="many">%d derniers jours</item>
+        <item quantity="other">%d derniers jours</item>
+    </plurals>
+    <string name="diag_show_raw">Afficher ce qui est envoyé</string>
+    <string name="diag_hide_raw">Masquer ce qui est envoyé</string>
+    <string name="diag_sheet_empty">Rien n\'a été enregistré depuis le dernier effacement du journal.</string>
+    <string name="diag_send_button">Envoyer via Tor</string>
+    <string name="diag_code_note">Donnez ce code au support Nyx s’il vous le demande. Avec lui, le rapport peut être relié à vous et supprimé.</string>
+    <string name="diag_status_sending">Envoi via Tor. Cela peut prendre une minute.</string>
+    <string name="diag_status_waiting">Tor n\'est pas prêt ou le serveur est occupé. Le rapport reste sur ce téléphone et part dès que possible.</string>
+    <string name="diag_status_sent">Envoyé.</string>
+</resources>

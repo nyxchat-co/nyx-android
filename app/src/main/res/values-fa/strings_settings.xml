@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the Settings tab, the Change PIN flow and the read-only Terms viewer.
+
+  Kept in its own file rather than strings.xml so the Settings feature can be translated and
+  reviewed as one unit. Android merges every file under values/ into a single resource table,
+  so keys must still be unique across the whole app.
+-->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_loading">در حال بارگیری تنظیمات…</string>
+    <string name="settings_content_desc_back">بازگشت</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">پروفایل</string>
+    <string name="settings_profile_avatar_description">تصویر پروفایل شما</string>
+    <string name="settings_profile_display_name_label">نام نمایشی</string>
+    <string name="settings_profile_display_name_placeholder">نام نمایشی</string>
+    <string name="settings_profile_edit">ویرایش نام نمایشی</string>
+    <string name="settings_profile_save">ذخیره</string>
+    <string name="settings_profile_cancel">لغو</string>
+    <string name="settings_profile_error_empty">یک نام نمایشی وارد کنید.</string>
+    <string name="settings_profile_error_too_long">این نام نمایشی خیلی طولانی است.</string>
+    <string name="settings_profile_error_failed">نام نمایشی شما ذخیره نشد.</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">امنیت</string>
+    <string name="settings_security_change_pin">تغییر PIN</string>
+    <string name="settings_security_change_pin_description">یک PIN جدید انتخاب کنید</string>
+    <string name="settings_security_biometric">قفل‌گشایی زیستی</string>
+    <string name="settings_security_biometric_description">Nyx را با اثر انگشت یا چهره باز کنید</string>
+    <string name="settings_security_biometric_state_on">روشن</string>
+    <string name="settings_security_biometric_state_off">خاموش</string>
+    <string name="settings_security_biometric_error">تنظیم قفل‌گشایی زیستی تغییر نکرد.</string>
+    <string name="settings_security_lock_after">قفل پس از</string>
+    <string name="settings_security_lock_after_description">مدتی که Nyx می‌تواند در پس‌زمینه بماند تا PIN بخواهد</string>
+    <string name="settings_security_no_screen_lock">بدون قفل صفحه</string>
+    <string name="settings_security_no_screen_lock_description">این گوشی روی صفحهٔ قفل خود PIN، الگو یا گذرواژه ندارد، پس هر کسی که آن را بردارد می‌تواند بازش کند. در تنظیمات گوشی یکی تنظیم کنید.</string>
+    <string name="settings_security_no_screen_lock_action">باز کردن تنظیمات امنیتی</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">قفل پس از</string>
+    <string name="settings_lock_timeout_30_seconds">30 ثانیه</string>
+    <string name="settings_lock_timeout_1_minute">1 دقیقه</string>
+    <string name="settings_lock_timeout_5_minutes">5 دقیقه</string>
+    <string name="settings_lock_timeout_15_minutes">15 دقیقه</string>
+    <string name="settings_lock_timeout_selected">انتخاب‌شده</string>
+    <string name="settings_lock_timeout_not_selected">انتخاب‌نشده</string>
+    <string name="settings_lock_timeout_error">زمان قفل شما ذخیره نشد.</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">حریم خصوصی</string>
+    <!-- %1$s to %4$s are the fixed notification texts: New chat message, New message, New connection, Incoming call -->
+    <string name="settings_privacy_link_previews">پیش‌نمایش پیوندها</string>
+    <string name="settings_privacy_link_previews_description">گوشی شما صفحه‌ای را که پیوند می‌دهید بارگیری می‌کند تا پیش‌نمایش بسازد. پیش‌نمایش‌های دریافتی همچنان نمایش داده می‌شوند. در Whistle‌ها چیزی بارگیری نمی‌شود: پیوندها فقط دامنه را نشان می‌دهند، پس سایت هرگز شما را نمی‌بیند.</string>
+    <string name="settings_privacy_default_timer">تایمر پیش‌فرض برای گفتگوهای جدید</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">گفتگوها و گروه‌های جدیدی که شروع می‌کنید از این تایمر استفاده می‌کنند: پیام‌هایشان پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ گوشی‌ها حذف می‌شوند.</string>
+    <string name="settings_privacy_default_timer_description">گفتگوها و گروه‌های جدیدی که می‌سازید با این تایمر شروع می‌شوند. گفتگوهای موجود، Whistle‌ها و «یادداشت برای خودم» تایمر خودشان را نگه می‌دارند.</string>
+    <string name="settings_privacy_link_previews_state_on">روشن</string>
+    <string name="settings_privacy_link_previews_state_off">خاموش</string>
+    <string name="settings_privacy_incognito_keyboard">صفحه‌کلید ناشناس</string>
+    <string name="settings_privacy_incognito_keyboard_description">از صفحه‌کلیدتان می‌خواهد از آنچه در گفتگوها تایپ می‌کنید یاد نگیرد و تصحیح خودکار را آنجا خاموش می‌کند. صفحه‌کلید ممکن است این درخواست را نادیده بگیرد.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">روشن</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">خاموش</string>
+    <string name="settings_privacy_screen_security">امنیت صفحه</string>
+    <string name="settings_privacy_screen_security_description">از گرفتن اسکرین‌شات و ضبط صفحه جلوگیری می‌کند و Nyx را در برنامه‌های اخیر پنهان می‌کند.</string>
+    <string name="settings_privacy_screen_security_state_on">روشن</string>
+    <string name="settings_privacy_screen_security_state_off">خاموش</string>
+    <string name="settings_privacy_allow_notifications">اجازهٔ اعلان‌ها</string>
+    <string name="settings_privacy_allow_notifications_description">اعلان‌ها برای Nyx خاموش است و نمی‌تواند رسیدن پیام را به شما اطلاع دهد. آن‌ها را در تنظیمات Android مجاز کنید.</string>
+    <string name="settings_privacy_allow_full_screen">اجازهٔ تماس تمام‌صفحه</string>
+    <string name="settings_privacy_allow_full_screen_description">Android اجازه نمی‌دهد Nyx وقتی گوشی قفل است تماس ورودی را تمام‌صفحه نشان دهد. آن را در تنظیمات Android مجاز کنید.</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">زبان</string>
+    <string name="settings_language_label">زبان برنامه</string>
+    <string name="settings_language_description">زبان بلافاصله تغییر می‌کند</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">درباره</string>
+    <string name="settings_about_version">نسخه</string>
+    <!-- %1$s is the version name (e.g. 1.4.2), %2$d is the build number -->
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">شرایط و سیاست حریم خصوصی</string>
+    <string name="settings_about_terms_description">Nyx با داده‌های شما چگونه رفتار می‌کند و قوانین استفاده از آن</string>
+    <string name="settings_about_licences">مجوزها</string>
+    <string name="settings_about_licences_description">مجوزهای متن‌باز و اطلاعیه‌های نرم‌افزارهایی که Nyx استفاده می‌کند</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">PIN فعلی را وارد کنید</string>
+    <string name="change_pin_verify_subtitle">پیش از انتخاب PIN جدید، تأیید کنید که خودتان هستید.</string>
+    <string name="change_pin_new_title">یک PIN جدید انتخاب کنید</string>
+    <string name="change_pin_new_subtitle">این PIN هر بار که Nyx را باز می‌کنید استفاده می‌شود.</string>
+    <string name="change_pin_confirm_instruction">PIN جدید را تکرار کنید</string>
+    <string name="change_pin_error_incorrect">PIN اشتباه است</string>
+    <string name="change_pin_error_mismatch">PIN‌ها یکسان نیستند</string>
+    <string name="change_pin_error_same_as_current">PIN دیگری انتخاب کنید</string>
+    <string name="change_pin_error_invalid">PIN باید 6 رقم باشد</string>
+    <string name="change_pin_error_locked_out">تلاش‌های زیاد. بعداً امتحان کنید.</string>
+    <string name="change_pin_error_failed">PIN تغییر نکرد</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">PIN اجبار</string>
+    <string name="settings_security_duress_pin_description">یک PIN دوم که Nyx را روی این گوشی پاک می‌کند</string>
+    <string name="duress_pin_title">تنظیم PIN اجبار</string>
+    <string name="duress_pin_explainer">وارد کردن این PIN به‌جای PIN خودتان، Nyx را برای همیشه از این گوشی پاک می‌کند و برنامه را مثل نصب تازه برمی‌گرداند.</string>
+    <string name="duress_pin_biometric_note">قفل‌گشایی با اثر انگشت یا چهره بدون PIN، Nyx را باز می‌کند و PIN اجبار را دور می‌زند. اگر می‌خواهید PIN اجبار تنها راه ورود باشد، آن را در تنظیمات خاموش کنید.</string>
+    <string name="duress_pin_step_up_subtitle">برای تنظیم یا خاموش کردن PIN اجبار، PIN خود را وارد کنید.</string>
+    <string name="duress_pin_status_on">PIN اجبار تنظیم شده است</string>
+    <string name="duress_pin_turn_off">خاموش کردن</string>
+    <string name="duress_pin_error_same_as_pin">باید با PIN شما فرق داشته باشد</string>
+    <string name="change_pin_duress_cleared">PIN اجبار شما خاموش شد. اگر هنوز می‌خواهیدش، در تنظیمات یکی جدید بسازید.</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">گفتگوها</string>
+    <string name="settings_media_quality">کیفیت رسانه</string>
+    <string name="settings_media_quality_description">عکس‌ها و ویدیوها همیشه دوباره کدگذاری می‌شوند و فراداده‌شان حذف می‌شود. HD آن‌ها را بزرگ‌تر و واضح‌تر می‌فرستد و داده بیشتری مصرف می‌کند. Whistle‌ها همیشه با کیفیت استاندارد می‌فرستند.</string>
+    <string name="settings_media_quality_standard">استاندارد</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">دوبار ضربه روی پیام</string>
+    <string name="settings_double_tap_description">کاری که دوبار ضربه روی حباب پیام انجام می‌دهد.</string>
+    <string name="settings_double_tap_react">واکنش</string>
+    <string name="settings_double_tap_react_value">واکنش %1$s</string>
+    <string name="settings_double_tap_reply">پاسخ</string>
+    <string name="settings_double_tap_edit">ویرایش</string>
+    <string name="settings_double_tap_off">خاموش</string>
+    <string name="settings_double_tap_emoji">ایموجی واکنش</string>
+    <string name="settings_message_text_size">اندازهٔ متن پیام</string>
+    <string name="settings_message_text_size_description">اندازهٔ متن در گفتگوها و در کادر پیام.</string>
+    <string name="settings_message_text_size_small">کوچک</string>
+    <string name="settings_message_text_size_normal">معمولی</string>
+    <string name="settings_message_text_size_large">بزرگ</string>
+    <string name="settings_message_text_size_extra_large">بسیار بزرگ</string>
+    <string name="settings_message_text_size_sample">پیام‌های شما این‌طور دیده می‌شوند.</string>
+
+    <string name="settings_name_saved">نام ذخیره شد</string>
+    <string name="settings_closed_app_delivery_missing">پیام‌ها فقط تا زمانی می‌رسند که Nyx باز باشد. برای دریافت پیام‌ها وقتی Nyx بسته است، این گوشی به Google Play services یا یک برنامه UnifiedPush مانند ntfy نیاز دارد. Maximum به هیچ‌کدام نیاز ندارد.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">پیام‌ها فقط تا زمانی می‌رسند که Nyx باز باشد. برای دریافت پیام‌ها وقتی Nyx بسته است، این گوشی به یک برنامه UnifiedPush مانند ntfy نیاز دارد. Maximum به آن نیاز ندارد.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">داده‌های شما</string>
+    <string name="settings_delete_account">پاک کردن همه چیز</string>
+    <string name="settings_delete_account_description">هر چیزی را که سرور برای رساندن پیام‌های شما نگه می‌دارد پاک می‌کند و Nyx را از این گوشی پاک می‌کند.</string>
+    <string name="delete_account_body">این کار هر چیزی را که سرور برای رساندن پیام‌های شما نگه می‌دارد و همه چیز را در Nyx روی این گوشی پاک می‌کند: پیام‌ها، مخاطبان، رسانه‌ها و کلیدها. بازگشت‌پذیر نیست.</string>
+    <string name="delete_account_limit_contacts">به مخاطبان شما خبر داده نمی‌شود. پیام‌هایی که فرستاده‌اید روی گوشی آن‌ها می‌ماند.</string>
+    <string name="delete_account_limit_subscription">اشتراک لغو نمی‌شود. ابتدا آن را در فروشگاه لغو کنید.</string>
+    <string name="delete_account_limit_backups">فایل‌های پشتیبانی که صادر کرده‌اید پاک نمی‌شوند.</string>
+    <string name="delete_account_limit_mailboxes">صندوق‌های خصوصی و سوت‌ها با هم بسته نمی‌شوند تا چیزی نشان ندهد که مال شما هستند. ظرف ۹۰ روز منقضی می‌شوند.</string>
+    <string name="delete_account_action">پاک کردن همه چیز</string>
+    <string name="delete_account_confirm_title">همه چیز پاک شود؟</string>
+    <string name="delete_account_confirm_message">آنچه سرور برای شما نگه می‌دارد و همه چیز در Nyx روی این گوشی برای همیشه از بین می‌رود.</string>
+    <string name="delete_account_step_up_subtitle">برای پاک کردن همه چیز، رمز PIN را وارد کنید.</string>
+    <string name="delete_account_progress">در حال پاک کردن…</string>
+    <string name="delete_account_failed">Nyx نتوانست به سرور برسد، پس آنچه سرور برای شما نگه داشته هنوز وجود دارد. دوباره تلاش کنید یا همین حالا فقط این گوشی را پاک کنید: آنچه سرور نگه داشته ظرف ۹۰ روز خودبه‌خود منقضی می‌شود.</string>
+    <string name="delete_account_retry">تلاش دوباره</string>
+    <string name="delete_account_erase_only">فقط این گوشی را پاک کن</string>
+    <string name="delete_account_wipe_failed">سرور دیگر چیزی برای شما نگه نمی‌دارد، اما Nyx نتوانست این گوشی را پاک کند. همین حالا آن را پاک کنید.</string>
+    <string name="delete_account_how_it_works">پاک کردن چگونه کار می‌کند</string>
+</resources>

@@ -1,0 +1,113 @@
+package com.nyx.nyxchat.desktop.shell
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import java.awt.Cursor
+
+/** The right pane's route while nothing is open: the pane draws nothing and, in the single-pane layout, the list takes the window. */
+const val PANE_EMPTY = "pane_empty"
+
+/** The window width from which the list and the open screen sit side by side. */
+val TWO_PANE_MIN_WIDTH = 720.dp
+
+val LIST_MIN_WIDTH = 320.dp
+val LIST_MAX_WIDTH = 380.dp
+
+private val DIVIDER_GRAB_WIDTH = Dimensions.spacingSmall
+
+/** Shows [route] in the right pane in place of what is open there. */
+fun NavHostController.openInPane(route: String) {
+    navigate(route) {
+        popUpTo(PANE_EMPTY)
+        launchSingleTop = true
+    }
+}
+
+/**
+ * The desktop window: [list] on the left with a draggable divider, the open screen on the right in its own `NavHost`. Below
+ * [TWO_PANE_MIN_WIDTH] one of them fills the window: the list while the pane is empty, the open screen otherwise; back
+ * returns to the list. A value from [showList] empties the pane.
+ */
+@Composable
+fun TwoPaneShell(
+    list: @Composable (open: (String) -> Unit) -> Unit,
+    pane: NavGraphBuilder.() -> Unit,
+    modifier: Modifier = Modifier,
+    paneNavigation: NavHostController = rememberNavController(),
+    showList: Flow<Unit> = emptyFlow(),
+) {
+    val route = paneNavigation.currentBackStackEntryAsState().value?.destination?.route
+    val listOnly = route == null || route == PANE_EMPTY
+    LaunchedEffect(showList) {
+        showList.collect { paneNavigation.popBackStack(PANE_EMPTY, inclusive = false) }
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val twoPanes = maxWidth >= TWO_PANE_MIN_WIDTH
+        var listWidth by remember { mutableStateOf(LIST_MIN_WIDTH) }
+        val density = LocalDensity.current
+        Row(Modifier.fillMaxSize()) {
+            if (twoPanes || listOnly) {
+                Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.fillMaxSize()) {
+                    list { paneNavigation.openInPane(it) }
+                }
+            }
+            if (twoPanes) {
+                PaneDivider(onDrag = { delta ->
+                    listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
+                })
+            }
+            Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
+                NavHost(paneNavigation, startDestination = PANE_EMPTY) {
+                    composable(PANE_EMPTY) {}
+                    pane()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaneDivider(onDrag: (Float) -> Unit) {
+    Box(
+        Modifier
+            .width(DIVIDER_GRAB_WIDTH)
+            .fillMaxHeight()
+            .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+            .draggable(rememberDraggableState(onDrag), Orientation.Horizontal),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.width(Dimensions.borderWidthThin).fillMaxHeight().background(NyxTheme.colors.glassRimStops.first()))
+    }
+}

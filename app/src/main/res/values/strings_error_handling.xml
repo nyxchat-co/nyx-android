@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">This is not a Nyx code.</string>
+    <string name="qr_scan_error_validation_failed">The code could not be checked. Try again.</string>
+    <string name="qr_scan_error_parse_failed">The code could not be read. Scan it again.</string>
+    <string name="qr_scan_error_setup_failed">The connection could not be set up. Try again.</string>
+    <string name="qr_scan_error_chat_create_failed">The chat could not be created. Try again.</string>
+    <string name="qr_scan_error_invite_send_failed">The invitation could not be sent. Try again.</string>
+    <string name="qr_scan_invite_sent">Invitation sent.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">Try again in %1$s</string>
+    <string name="login_pin_check_failed">Couldn\'t check PIN. Try again.</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">Retry</string>
+    <string name="error_session_start_failed">The secure session could not start.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">Your chats could not be loaded.</string>
+    <string name="chats_search_failed_title">The search failed</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">The chat could not be deleted. Try again.</string>
+    <string name="error_conversation_update_failed">The change could not be saved. Try again.</string>
+    <string name="error_whistle_close_failed">The whistle could not be closed. Try again.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">The message could not be sent. Your text is back in the box.</string>
+    <string name="chat_search_failed">The search could not be completed.</string>
+    <string name="chat_resend_whistle_failed">The whistle could not be sent. Try again.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">Your name could not be saved. Try again.</string>
+    <string name="onboarding_complete_failed">Setup could not be finished. Try again.</string>
+    <string name="biometrics_unsupported_device">Biometrics not supported here.</string>
+    <string name="login_unlock_phone_first">Unlock phone with PIN/pattern</string>
+    <string name="biometrics_setup_failed">Biometrics could not be set up. Try again.</string>
+    <string name="pin_setup_save_failed">Couldn\'t save PIN. Try again.</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="one">Wrong PIN · %d try left</item>
+        <item quantity="other">Wrong PIN · %d tries left</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">Something went wrong on this device. Try again.</string>
+    <string name="error_state_chats_title">Couldn\'t load chats</string>
+    <string name="error_state_settings_title">Couldn\'t load settings</string>
+    <string name="error_state_chat_title">Couldn\'t load this chat</string>
+    <string name="error_state_orgs_title">Couldn\'t load organisations</string>
+    <string name="error_state_org_title">Couldn\'t load this organisation</string>
+</resources>

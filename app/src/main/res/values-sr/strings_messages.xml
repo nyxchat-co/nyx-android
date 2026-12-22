@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">Izaberi poruku</string>
+    <string name="message_action_copy">Kopiraj</string>
+    <string name="message_action_select_text">Izaberi tekst</string>
+    <string name="select_text_sheet_title">Izaberi tekst</string>
+    <string name="message_action_forward">Prosledi</string>
+    <string name="message_delete_for_me">Obriši za mene</string>
+    <string name="message_delete_for_me_supporting">Uklanja je samo sa ovog telefona.</string>
+    <string name="message_delete_whistle_supporting">Uklanja je samo sa ovog telefona. Organizacija zadržava ono što je primila.</string>
+    <string name="message_delete_for_everyone">Obriši za sve</string>
+    <string name="message_delete_for_everyone_supporting">Traži od drugih Nyx aplikacija u ovom razgovoru da je uklone. To se ne može garantovati: neko je možda već sačuvao poruku ili koristi aplikaciju koja ignoriše zahtev.</string>
+    <string name="message_delete_everyone_refused">Ove poruke se ne mogu obrisati za sve</string>
+    <string name="message_delete_kept">Neke poruke za sada ostaju, dok ih organizacija ne preuzme</string>
+    <string name="message_copied">Kopirano</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">Izmenjeno</string>
+    <string name="chat_edit_title">Izmeni poruku</string>
+    <string name="chat_edit_cancel">Otkaži izmenu</string>
+    <string name="message_action_edit">Izmeni</string>
+    <string name="message_edit_refused">Ova poruka se ne može izmeniti</string>
+    <string name="message_react_with">Reaguj sa %1$s</string>
+    <string name="message_react_remove">Ukloni svoju reakciju</string>
+    <string name="chat_reaction_more">Još reakcija</string>
+    <string name="emoji_group_recent">Nedavno korišćeno</string>
+    <string name="emoji_group_smileys">Smajliji i emocije</string>
+    <string name="emoji_group_people">Ljudi i telo</string>
+    <string name="emoji_group_animals">Životinje i priroda</string>
+    <string name="emoji_group_food">Hrana i piće</string>
+    <string name="emoji_group_travel">Putovanja i mesta</string>
+    <string name="emoji_group_activities">Aktivnosti</string>
+    <string name="emoji_group_objects">Predmeti</string>
+    <string name="emoji_group_symbols">Simboli</string>
+    <string name="emoji_group_flags">Zastave</string>
+    <string name="message_react_refused">Na ovu poruku se ne može reagovati</string>
+    <string name="message_reactors_title">Reakcije</string>
+    <string name="message_reactors_action">Prikaži ko je reagovao</string>
+    <string name="reactions_container">Reakcije: %1$s</string>
+    <string name="reactors_tab_all">Sve %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="one">%1$d osoba</item>
+        <item quantity="few">%1$d osobe</item>
+        <item quantity="many">%1$d osoba</item>
+        <item quantity="other">%1$d osoba</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="one">%1$d osoba, vi ste reagovali</item>
+        <item quantity="few">%1$d osobe, vi ste reagovali</item>
+        <item quantity="many">%1$d osoba, vi ste reagovali</item>
+        <item quantity="other">%1$d osoba, vi ste reagovali</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s, %2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="one">još %1$d reakcija</item>
+        <item quantity="few">još %1$d reakcije</item>
+        <item quantity="many">još %1$d reakcija</item>
+        <item quantity="other">još %1$d reakcija</item>
+    </plurals>
+    <string name="forward_title">Prosledi u</string>
+    <string name="forward_search_hint">Pretraži razgovore</string>
+    <string name="forward_recent">Nedavno</string>
+    <string name="forward_all_chats">Svi razgovori</string>
+    <string name="forward_comment_hint">Dodaj komentar</string>
+    <string name="forward_empty">Nijedan razgovor nije pronađen</string>
+    <string name="forward_started">Prosleđivanje…</string>
+    <string name="forward_refused">Ove poruke se ne mogu proslediti</string>
+    <string name="forward_refused_targets">Nijedan od ovih razgovora ne prima prosleđene poruke</string>
+    <plurals name="message_delete_title">
+        <item quantity="one">Obrisati %d poruku?</item>
+        <item quantity="few">Obrisati %d poruke?</item>
+        <item quantity="many">Obrisati %d poruka?</item>
+        <item quantity="other">Obrisati %d poruka?</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="one">Pošalji u %d razgovor</item>
+        <item quantity="few">Pošalji u %d razgovora</item>
+        <item quantity="many">Pošalji u %d razgovora</item>
+        <item quantity="other">Pošalji u %d razgovora</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">Članovi za pominjanje</string>
+    <string name="mention_unknown_member">Nema člana s tim imenom</string>
+</resources>

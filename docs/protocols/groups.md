@@ -1,0 +1,105 @@
+# Groups
+
+> The wire format is specified in section 8. Groups of the [protocol specification](https://github.com/nyxchat-co/navia/blob/main/docs/protocol.md). This page covers what the Android app does with it.
+
+A group has no shared key and no server-side state. Each member makes a DID of their own for the group (a
+group DID), and every message to the group is sent as one separate pairwise message from that DID to every other
+member's group DID, under one message id. Each pair of group DIDs has its own ratchet session. Adding or
+removing a member therefore needs no re-keying: sessions with a removed member's DID are deleted and the app
+stops sending to it. The mediator and the gateways never read group types; content is encrypted and routed by
+the recipient DID.
+
+A group holds at most 100 members (`AppConstants.Group.MAX_MEMBERS`): an invite past that is not sent, an accept
+past it is not linked, and a roster entry past it is not added.
+
+Types are under `https://didcomm.org/navia/1.0/`. Every frame below requires an authenticated sender; a frame
+without one is ACKed and dropped before any lookup. Handlers are idempotent under the inbound journal's replay.
+
+## Creating and joining
+
+Alice has a direct chat with Bob and with Carol. To make a group she creates a group DID `AG1`, registers it with
+the mediator (AUTH and its ACK must complete before any invite is sent, or replies would arrive at a DID the
+mediator cannot route) and sends each invitee a `group-invite` over the existing direct chat.
+
+**`group-invite`** body: `group_id`, `did` (the inviter's group DID), `nonce`, `group_name`, `inviter_name`,
+`invitee` (the pairwise DID the invite is addressed to, so a forwarded invite cannot be redirected), `rk` (the
+inviter group DID's ratchet bundle: `ik`, `otk`, `kem`, `caps`), optionally `admin_did` (the creator's group
+DID) and the group's disappearing-message timer. The receiver accepts an invite only from a proven DID it already
+has a direct chat with, compares `invitee` with its own DID when the device is already a member of the group (`invitee` and `admin_did` are optional), and prefers the name it already knows for
+the inviter over `inviter_name`. An invite whose `did` is the sender's pairwise DID, or is already in use on this
+device, is dropped.
+
+**`group-invite-accept`**, from the invitee's new group DID `BG1`: `group_id`, the invite's `nonce`, `name`
+(the name the invitee shares with the group, possibly empty) and `invitee` (their DID from the chat the invite
+arrived on). `BG1` starts its outbound ratchet session to `AG1` from `rk`, and the accept is that session's first
+(pre-key) message. The inviter counts the accept only when `nonce` and `group_id` match a pending invite and
+the sender is authenticated; the nonce shows only that the author saw the invite, so `invitee` binds the invite to
+a member only when it equals the DID the invite was sent to.
+
+**`group-members`**, the roster, body `group_id` and `members: [{name, did, admin?}]`. After an accept the inviter
+sends the roster to everyone it knows, which is how members learn of each other. A roster is applied only when
+the receiver has its own member record for `group_id`, `from` is a known member other than itself, and `from` is
+authenticated. The list is add-only: it adds unknown members and lets the sender rename itself, never removes or
+overwrites anyone, and a blank name never replaces a known one. At most 256 entries are applied. When a roster
+adds a member, the one of the pair with the smaller group DID sends `navia-ratchet/1.0/init`; an `init` from a DID
+the roster does not yet name is held in memory for up to 10 minutes.
+
+Routing is by `from` alone, so a group DID belongs to exactly one group on a device. A DID is refused when it is
+a member record of another group (including our own), a participant of any other conversation, or the mediator's
+DID. A copy for a member without a session waits as `AWAITING_SESSION` and goes out when the session exists.
+
+An invite to a group we already belong to (two members invite the same person) is recorded as accepted at once, no
+new DID is made, and the device answers the second inviter with an accept from its existing group DID.
+
+## Messages
+
+A group text or attachment descriptor is routed on receipt by the proven `from`: first as a direct conversation,
+otherwise as the member record with that group DID. A DID that matches our own record or several groups finds no
+group and is dropped. Edits, reactions, pins and deletes (`message-delete`, only by the author) fan out the same
+way. An attachment descriptor goes to every member; the blob is uploaded once and every
+member fetches it themselves ([attachments](attachments.md)). Delivery in a group is `DELIVERED` once the first member confirms; each member's own
+receipt moves their copy.
+
+A message goes only to the members it was written for: never to one who joined after it was written, unless an
+invite of ours that was out by then brought them in, however late the send, a replay or a Retry comes. A message
+written while the group has nobody to take it and such an invite is unanswered stays `SENDING` until that invitee
+joins.
+
+## Leaving and removal
+
+**`group-leave`**, from a group DID to every member it knows: `group_id`, and optionally `"erase": true` (the
+receiver first erases that member's messages in the group). Accepted when the sender is authenticated, we have our
+own record for the group, and the sender is a known member that is not us. The receiver marks the member as left;
+the row stays as a tombstone, so the DID never becomes valid again, and a stale roster cannot bring the member
+back.
+
+The leaver's conversation becomes `CLOSED` (sending off, history kept, still in the list), its member records are
+deleted, its unanswered invites are cancelled, and the group DID's keys are removed from the Navia store once
+nothing is owed from it (after a 60 s grace for the closing advertise). Deleting an active group leaves it first.
+Inviting someone back after a leave makes a new group DID in the same conversation and brings it back to `ACTIVE`.
+
+**`group-remove`**: `group_id` and `did`. Only the creator can remove a member. The creator is the group DID named
+in `admin_did` (carried by invites and marked `admin` in a roster, written once and never changed). The receiver
+accepts a removal when the sender is authenticated, is that creator and has not left or been removed, and `did` is
+another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`. A removal
+naming us closes the group like a leave and shows "You were removed from this group". Until a member knows the
+creator, removals that pass the other checks are held (up to 64 per member-sender and 16 from everyone else, per
+group) and applied when a roster names the creator.
+
+## Reliability
+
+`group_roster_outbox`, `group_invite_answer_outbox`, `group_leave_outbox` and `group_remove_outbox` hold a frame
+before it is sent and drop it only when the socket has taken it. The same write that changes membership writes the
+outbox row, so a frame cannot be lost between the two. On reconnect the rosters go first, then messages, each
+group oldest first, with up to 5 automatic attempts per group per process. A roster is rebuilt from the current
+members with a new id at each resend. Frames from a group DID that arrive before the group is known are buffered
+(200 per group, 50 per sender, 4 MiB, 7 days).
+
+A restored device has its groups and none of their sessions: it sends `init` with reason `restored` to every member
+and each member resends what it had not received.
+
+## Known gaps
+
+- First write wins: a malicious member of group A can register a DID in A before another group learns it and so
+  redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
+- A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

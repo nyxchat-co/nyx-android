@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">تعذّر إنشاء رمز لمرة واحدة. حدّث للمحاولة مجددًا.</string>
+    <string name="word_code_limit">تم إنشاء عدد كبير جدًا من الرموز لمرة واحدة اليوم. حاول مجددًا لاحقًا.</string>
+    <string name="word_code_words_a11y">رمز لمرة واحدة: %1$s</string>
+    <string name="word_code_enter">إدخال رمز</string>
+    <string name="word_code_field_code">الكلمات الثماني</string>
+    <string name="word_code_field_note">ملاحظة (اختياري)</string>
+    <string name="word_code_note_hint">شيء لا يعرفه سواهم.</string>
+    <string name="word_code_send">إرسال</string>
+    <string name="word_code_error_word">الكلمة %1$d غير معروفة.</string>
+    <string name="word_code_error_checksum">هذه الكلمات لا تتطابق معًا. تحقّق من كل واحدة.</string>
+    <string name="word_code_error_length">الرمز مكوّن من ثماني كلمات.</string>
+    <string name="word_code_error_invalid">هذا الرمز غير صالح أو سبق استخدامه.</string>
+    <string name="word_code_error_rate">محاولات كثيرة جدًا. حاول لاحقًا.</string>
+    <string name="word_code_sent">أُرسل الطلب. تُفتح المحادثة إذا قبلوا.</string>
+    <string name="invite_code_pending_name">طلب برمز لمرة واحدة</string>
+    <string name="accept_invitation_code_title">طلب اتصال</string>
+    <string name="accept_invitation_code_description">اقبل فقط إذا كنت تعرفهم. سيرون اسم ملفك الشخصي وصورتك.</string>
+    <string name="accept_invitation_code_from">من رمزك لمرة واحدة</string>
+</resources>

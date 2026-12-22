@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Programar envío</string>
+    <string name="schedule_sheet_title">Programar envío</string>
+    <string name="schedule_sheet_explainer">Nyx lo envía a la hora que elijas. Si Nyx está bloqueado a esa hora, se envía cuando lo desbloquees.</string>
+    <string name="schedule_option_later_today">Más tarde hoy</string>
+    <string name="schedule_option_tomorrow_morning">Mañana por la mañana</string>
+    <string name="schedule_option_custom">Elegir fecha y hora</string>
+    <string name="schedule_sends_today">Se envía hoy a las %1$s</string>
+    <string name="schedule_sends_tomorrow">Se envía mañana a las %1$s</string>
+    <string name="schedule_sends_day">Se envía %1$s a las %2$s</string>
+    <string name="schedule_sends_when_unlocked">Se enviará al desbloquear</string>
+    <string name="schedule_past_time">Elige una hora futura</string>
+    <string name="schedule_done">Programado</string>
+    <string name="schedule_error_not_scheduled">No se pudo programar este mensaje</string>
+    <string name="schedule_error_gone">Este mensaje ya se envió o se eliminó</string>
+    <string name="schedule_menu_title">Mensaje programado</string>
+    <string name="schedule_menu_edit">Editar texto</string>
+    <string name="schedule_menu_change_time">Cambiar hora</string>
+    <string name="schedule_menu_send_now">Enviar ahora</string>
+    <string name="schedule_edit_title">Editar mensaje programado</string>
+    <string name="schedule_edit_save">Guardar</string>
+    <string name="schedule_picker_date_title">Elegir fecha</string>
+    <string name="schedule_picker_time_title">Elegir hora</string>
+    <string name="schedule_picker_next">Siguiente</string>
+    <string name="schedule_picker_confirm">Programar</string>
+    <string name="schedule_bubble_action">Abrir opciones del mensaje programado</string>
+
+</resources>

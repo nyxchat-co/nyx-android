@@ -1,0 +1,142 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** What a linked device may ask the main device to do with a root (protocol 7.7, `ask`). Each answers null when it did not work. */
+interface RootOps {
+
+    /** A new code to show: the invite a contact scans, as the main device made it. */
+    suspend fun showCode(): String?
+
+    /** Takes what a contact showed: a word code, or the text of a contact's QR code or invite link. What came of it. */
+    suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome
+
+    /** A new group called [name] with the contacts [members] (their roots) invited; its id. */
+    suspend fun createGroup(name: String, members: List<String>): String?
+
+    /** Accepts the invite of the group [groupId]. */
+    suspend fun acceptGroup(groupId: String): Boolean
+
+    /** The QR text of a LAN transfer of the history, in link mode, or null when this device cannot listen. */
+    suspend fun history(): String?
+}
+
+/**
+ * How a linked device gets a new contact or group: it holds no root key and so cannot make a root, so it asks
+ * the main device ([ask]) and the main device answers ([take]) with its existing use case. The screen says
+ * "Waiting for your main device" while it waits, and an answer that does not come in time is a [Reply.TimedOut].
+ */
+@Singleton
+class RootRequests @Inject constructor(
+    private val devices: DeviceBook,
+    private val outbox: SyncQueue,
+    private val ops: RootOps,
+) {
+
+    sealed interface Reply {
+        class Done(val result: JSONObject) : Reply {
+            override fun toString() = "Done"
+        }
+
+        /** The main device answered that it could not. */
+        class Failed(val error: String) : Reply {
+            override fun toString() = "Failed($error)"
+        }
+
+        /** This device is not a linked one: it has no main device to ask. */
+        data object NoMainDevice : Reply
+
+        /** No answer came: the main device is off or out of reach. */
+        data object TimedOut : Reply
+    }
+
+    private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
+
+    /** Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. */
+    suspend fun ask(op: String, args: JSONObject = JSONObject(), timeoutMs: Long = TIMEOUT_MS): Reply {
+        val main = devices.ownDevices().firstOrNull { it.main } ?: return Reply.NoMainDevice
+        val id = UUID.randomUUID().toString()
+        val pending = CompletableDeferred<Answer>()
+        waiting[id] = pending
+        try {
+            outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(id, op, args))))
+            val answer = withTimeoutOrNull(timeoutMs) { pending.await() } ?: return Reply.TimedOut
+            return if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+        } finally {
+            waiting.remove(id)
+        }
+    }
+
+    /** The main device answered. */
+    fun onAnswer(answer: Answer) {
+        waiting[answer.id]?.complete(answer)
+    }
+
+    /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
+    suspend fun take(from: OwnDevice, ask: Ask) {
+        if (!devices.isMain() || from.main) return
+        val answer = try {
+            run(ask)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
+            failed(ask.id, ERROR_FAILED)
+        }
+        outbox.queueFor(from.id, listOf(LinkItems.answer(answer)))
+    }
+
+    private suspend fun run(ask: Ask): Answer = when (ask.op) {
+        LinkItems.OP_SHOW_CODE -> ops.showCode()?.let { done(ask.id, JSONObject().put("code", it)) } ?: failed(ask.id, ERROR_FAILED)
+        LinkItems.OP_TAKE_CODE -> {
+            val code = ask.args.optString("code").takeIf { it.isNotBlank() }
+            if (code == null) {
+                failed(ask.id, ERROR_FAILED)
+            } else {
+                when (val taken = ops.takeCode(code)) {
+                    is RequestWithQrUseCase.Outcome.Sent -> done(ask.id, JSONObject().put("conv", taken.conversation))
+                    RequestWithQrUseCase.Outcome.Invalid -> failed(ask.id, ERROR_INVALID)
+                    RequestWithQrUseCase.Outcome.Known -> failed(ask.id, ERROR_KNOWN)
+                    RequestWithQrUseCase.Outcome.Failed -> failed(ask.id, ERROR_FAILED)
+                }
+            }
+        }
+        LinkItems.OP_CREATE_GROUP -> {
+            val name = ask.args.optString("name").takeIf { it.isNotBlank() }
+            val members = ask.args.optJSONArray("members")?.let(::strings) ?: emptyList()
+            name?.let { ops.createGroup(it, members) }?.let { done(ask.id, JSONObject().put("group_id", it)) } ?: failed(ask.id, ERROR_FAILED)
+        }
+        LinkItems.OP_ACCEPT_GROUP -> {
+            val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
+            if (id != null && ops.acceptGroup(id)) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
+        }
+        LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put("qr", it)) } ?: failed(ask.id, ERROR_FAILED)
+        else -> failed(ask.id, ERROR_UNSUPPORTED)
+    }
+
+    private fun done(id: String, result: JSONObject) = Answer(id, true, result)
+
+    private fun failed(id: String, error: String) = Answer(id, false, JSONObject().put("error", error))
+
+    private fun strings(array: JSONArray): List<String> = (0 until minOf(array.length(), MAX_MEMBERS)).mapNotNull { (array.opt(it) as? String)?.takeIf(String::isNotBlank) }
+
+    companion object {
+        const val TIMEOUT_MS = 60_000L
+        const val ERROR_FAILED = "failed"
+        const val ERROR_UNSUPPORTED = "unsupported"
+        const val ERROR_INVALID = "invalid"
+        const val ERROR_KNOWN = "known"
+        private const val MAX_MEMBERS = 100
+        private const val TAG = "DEVICE_LINK"
+    }
+}

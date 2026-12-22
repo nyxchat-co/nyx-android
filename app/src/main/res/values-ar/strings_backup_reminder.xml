@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">ذكّرني بالنسخ الاحتياطي</string>
+    <string name="backup_reminder_description">إشعار عندما تصبح آخر نسخة احتياطية قديمة.</string>
+    <string name="backup_reminder_off">متوقف</string>
+    <string name="backup_reminder_weekly">أسبوعيًا</string>
+    <string name="backup_reminder_monthly">شهريًا</string>
+    <string name="backup_reminder_title">حان وقت النسخ الاحتياطي</string>
+    <string name="backup_reminder_never">لم تُنشئ نسخة احتياطية بعد</string>
+    <string name="notification_channel_backup_reminder">تذكيرات النسخ الاحتياطي</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="zero">آخر نسخة احتياطية قبل %d يوم</item>
+        <item quantity="one">آخر نسخة احتياطية قبل يوم واحد</item>
+        <item quantity="two">آخر نسخة احتياطية قبل يومين</item>
+        <item quantity="few">آخر نسخة احتياطية قبل %d أيام</item>
+        <item quantity="many">آخر نسخة احتياطية قبل %d يومًا</item>
+        <item quantity="other">آخر نسخة احتياطية قبل %d يوم</item>
+    </plurals>
+</resources>

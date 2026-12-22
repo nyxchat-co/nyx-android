@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Privacy level screen (Settings > Privacy > Privacy level) -->
+    <string name="tor_settings_title">Privacy level</string>
+    <string name="tor_settings_subtitle">How Nyx reaches the network, and what it hides</string>
+    <string name="tor_settings_when">Whistles always use maximum protection, at every level.</string>
+    <string name="tor_status_title">Status</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">Off</string>
+    <string name="tor_status_connecting">Connecting, %1$d%%</string>
+    <string name="tor_status_connected">Connected</string>
+    <string name="tor_status_connecting_snowflake">Connecting through Snowflake, %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">Connecting through webtunnel, %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">Connected through Snowflake (automatic)</string>
+    <string name="tor_status_connected_webtunnel_auto">Connected through webtunnel (automatic)</string>
+    <string name="tor_status_failed">Not connected</string>
+    <string name="tor_failure_offline">This phone has no internet connection.</string>
+    <string name="tor_failure_blocked">Tor seems to be blocked on this network. Nyx keeps trying other ways to connect.</string>
+    <string name="tor_failure_clock">The date or time on this phone is wrong. Correct it in the phone\'s settings.</string>
+    <string name="tor_failure_bridge">The bridge could not start. If you saved bridge lines, check them or remove them.</string>
+    <string name="tor_failure_unavailable">Tor could not start on this phone.</string>
+    <string name="tor_failure_other">Something went wrong. Try again in a moment.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx could not reach Tor, directly or through Snowflake. It keeps trying.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx could not reach Tor, directly or through your webtunnel bridges. Check the bridge lines. It keeps trying.</string>
+    <string name="tor_bridge_lines_label">Webtunnel bridge lines</string>
+    <string name="tor_bridge_lines_hint">One bridge line per row</string>
+    <string name="tor_bridge_lines_description">Optional. If you add webtunnel lines, Nyx uses them instead of Snowflake.</string>
+    <string name="tor_bridge_lines_error">These are not webtunnel bridge lines. Paste one line per row, each starting with \"webtunnel\".</string>
+    <string name="tor_bridge_use_snowflake">Use Snowflake instead</string>
+    <string name="tor_apply">Apply</string>
+    <string name="tor_notice_applied">Bridge lines saved.</string>
+    <string name="tor_notice_lines_removed">Bridge lines removed. Nyx uses Snowflake when it needs a bridge.</string>
+    <string name="tor_notice_reset">Tor was reset.</string>
+    <string name="tor_notice_failed">Could not apply the settings. Try again.</string>
+    <string name="tor_reset_section">Troubleshooting</string>
+    <string name="tor_reset_title">Reset Tor</string>
+    <string name="tor_reset_description">Deletes what Tor has saved on this phone. The next connection starts fresh and takes longer.</string>
+    <string name="tor_reset_confirm_title">Reset Tor?</string>
+    <string name="tor_reset_confirm_message">This stops Tor and deletes everything it has saved on this phone. Your whistles and messages are not touched. The next connection starts from scratch and takes longer.</string>
+    <string name="tor_reset_confirm">Reset</string>
+    <string name="tor_reset_cancel">Cancel</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">Advanced</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">Connection settings</string>
+
+    <string name="tor_for_all_cancel">Cancel</string>
+    <string name="tor_for_all_not_changed">The level stays as it was: it could not be changed. Try again.</string>
+    <string name="tor_for_all_not_saved">The new level is on, but could not be saved. After the app restarts it would go back. Choose it again to retry.</string>
+    <string name="main_tor_banner_connecting">Connecting through Tor…</string>
+    <string name="main_tor_banner_bridging">Tor seems to be blocked here. Connecting through a bridge…</string>
+    <string name="main_tor_banner_stalled">Tor is taking longer than usual. Your messages will be sent when it connects.</string>
+    <string name="tor_for_all_banner_action">Tor settings</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">Privacy level</string>
+    <string name="privacy_level_row_description">Standard, Medium or Maximum</string>
+    <string name="privacy_level_standard">Standard</string>
+    <string name="privacy_level_standard_description">Fastest. Notifications arrive instantly. The server sees your IP address.</string>
+    <string name="privacy_level_standard_description_push_app">Fastest. With a UnifiedPush app, notifications arrive instantly. The server sees your IP address.</string>
+    <string name="privacy_level_tor">Medium</string>
+    <string name="privacy_level_tor_description">Your messages and contacts go over Tor. Notifications still wake the phone through Google, or through your UnifiedPush app if you have one; they carry no message content.</string>
+    <string name="privacy_level_tor_description_push_app">Your messages and contacts go over Tor. Notifications wake the phone through your UnifiedPush app if you have one; they carry no message content.</string>
+    <string name="privacy_level_maximum">Maximum</string>
+    <string name="privacy_level_maximum_description">Everything in Medium, plus a separate mailbox for each contact, so the server cannot link who talks to whom. No push notifications, and slower. Nyx shows a quiet \"Nyx is staying connected\" notification and asks once to run without battery limits.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">Choose your privacy level</string>
+    <string name="privacy_setup_subtitle">You can change it any time in Settings, under Privacy level.</string>
+    <string name="privacy_setup_continue">Continue</string>
+
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Es konnte kein Einmalcode erstellt werden. Aktualisiere, um es erneut zu versuchen.</string>
+    <string name="word_code_limit">Heute wurden zu viele Einmalcodes erstellt. Versuche es später erneut.</string>
+    <string name="word_code_words_a11y">Einmalcode: %1$s</string>
+    <string name="word_code_enter">Code eingeben</string>
+    <string name="word_code_field_code">Die acht Wörter</string>
+    <string name="word_code_field_note">Notiz (optional)</string>
+    <string name="word_code_note_hint">Etwas, das nur er oder sie erkennen würde.</string>
+    <string name="word_code_send">Senden</string>
+    <string name="word_code_error_word">Wort %1$d wird nicht erkannt.</string>
+    <string name="word_code_error_checksum">Diese Wörter passen nicht zusammen. Prüfe jedes einzelne.</string>
+    <string name="word_code_error_length">Ein Code besteht aus acht Wörtern.</string>
+    <string name="word_code_error_invalid">Dieser Code ist ungültig oder wurde schon benutzt.</string>
+    <string name="word_code_error_rate">Zu viele Versuche. Versuche es später erneut.</string>
+    <string name="word_code_sent">Anfrage gesendet. Der Chat öffnet sich, wenn sie angenommen wird.</string>
+    <string name="invite_code_pending_name">Anfrage per Einmalcode</string>
+    <string name="accept_invitation_code_title">Verbindungsanfrage</string>
+    <string name="accept_invitation_code_description">Nimm nur an, wenn du die Person kennst. Sie sieht deinen Profilnamen und dein Foto.</string>
+    <string name="accept_invitation_code_from">Von deinem Einmalcode</string>
+</resources>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">机构</string>
+    <string name="whistles_directory_subtitle">选择接收你举报的机构。</string>
+    <string name="whistles_directory_search_hint">搜索机构</string>
+    <string name="whistles_directory_empty">目前没有机构接收举报</string>
+    <string name="whistles_directory_empty_subtitle">请稍后再来查看。</string>
+    <string name="whistles_directory_empty_about">举报是发给新闻机构、非政府组织或其他机构的匿名消息。它通过 Tor 从一次性账户发出，该账户与您的 Nyx 账户没有关联，只有该机构能够阅读。</string>
+    <string name="whistles_directory_no_matches">没有与“%1$s”匹配的机构。</string>
+    <string name="whistles_directory_no_matches_filters">没有符合所选筛选条件的机构。</string>
+    <string name="whistles_directory_offline_hint">正在显示上次保存的列表。无法连接到目录。</string>
+    <string name="whistles_directory_browse">浏览机构</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">已选中</string>
+    <string name="whistles_filter_state_not_selected">未选中</string>
+    <string name="whistles_filter_all_kinds">全部</string>
+    <string name="whistles_filters_title">筛选</string>
+    <string name="whistles_filters_button">筛选</string>
+    <string name="whistles_filters_button_count">筛选 (%1$d)</string>
+    <string name="whistles_filters_topics">主题</string>
+    <string name="whistles_filters_language">语言</string>
+    <string name="whistles_filters_country">国家</string>
+    <string name="whistles_filters_clear">清除筛选</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">简介</string>
+    <string name="whistles_org_verified">已核验</string>
+    <string name="whistles_org_unverified">未核验</string>
+    <string name="whistles_org_verification_date">核验日期：%1$s</string>
+    <string name="whistles_org_languages">可阅读语言</string>
+    <string name="whistles_org_kind">类型</string>
+    <string name="whistles_org_topics">主题</string>
+    <string name="whistles_org_countries">国家/地区</string>
+    <string name="whistles_org_international">国际</string>
+    <string name="whistles_org_response_time">通常回复时间</string>
+    <string name="whistles_org_policy_link">阅读他们的政策</string>
+    <string name="whistles_org_website">访问他们的网站</string>
+    <string name="whistles_org_retention">数据保留</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="other">保留 %1$d 天</item>
+    </plurals>
+    <string name="whistles_org_inactive">暂不接受举报</string>
+    <string name="whistles_org_inactive_explanation">该机构目前不接受新的举报。</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">开始举报</string>
+    <string name="whistles_start_title">开始举报</string>
+    <string name="whistles_start_subtitle">你的第一条消息将发送给 %1$s。</string>
+    <string name="whistles_start_first_message_label">你的消息</string>
+    <string name="whistles_start_first_message_hint">写下你想让他们知道的内容。</string>
+    <string name="whistles_start_send">发送</string>
+    <string name="whistles_start_sending">正在发送…</string>
+    <string name="whistles_start_error_empty">发送前请先写下消息。</string>
+    <string name="whistles_start_error_too_long">你的消息超过了 %1$d 个字符。</string>
+    <string name="whistles_thread_error_too_long">你的消息超过了 %1$d 个字符。</string>
+
+    <string name="whistles_anonymity_notice_title">写之前请先了解</string>
+    <string name="whistles_anonymity_notice">系统会为这次举报创建一个全新的匿名身份，你的姓名绝不会被发送。机构只能看到你写下的内容。\n\n消息从你的设备到该机构的 Nyx 收件箱全程加密。\n\n传递消息的 Nyx 基础设施能看到你的设备向这家机构发起了举报，但看不到举报的内容。\n\n指向机构官网的链接会离开 Nyx。打开后，该网站会看到你的 IP 地址，Nyx 无法隐藏它。</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">离开 Nyx 打开此链接？</string>
+    <string name="whistles_external_link_body">该链接将在浏览器中打开，不经过 Tor，网站会看到你的 IP 地址，访问并非匿名。\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">打开链接</string>
+    <string name="whistles_external_link_cancel">留在这里</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">等待机构受理</string>
+    <string name="whistles_status_closed">已结束</string>
+    <string name="whistles_pending_banner">正在等待机构受理。受理后你就可以继续写了。</string>
+    <string name="whistles_closed_banner">这次举报已结束。你仍可以阅读，但无法再发送内容。</string>
+    <string name="whistles_waiting_for_tor_banner">正在通过 Tor 连接。消息已保存，连接就绪后会立即发送。</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">机构目前繁忙。举报已保存，将在 %1$s 再次尝试。</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">结束举报</string>
+    <string name="whistles_close_confirm_title">要结束这次举报吗？</string>
+    <string name="whistles_close_confirm_body">机构会收到你已离开的通知。对话仍保留在你的设备上，但双方都无法再发送内容。</string>
+    <string name="whistles_close_confirm_confirm">结束</string>
+    <string name="whistles_close_confirm_cancel">取消</string>
+    <string name="whistles_closed_toast">举报已结束</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">无法连接到机构目录。</string>
+    <string name="whistles_error_signature_invalid">无法核验目录，因此未使用。</string>
+    <string name="whistles_error_directory_expired">机构列表已过期。在列表更新之前，新的举报将暂停。请检查设备的日期和时间，然后重试。</string>
+    <string name="whistles_error_entry_changed">该组织的信息已更改。请核对后再次发送。</string>
+    <string name="whistles_error_org_inactive">该机构不接受新的举报。</string>
+    <string name="whistles_error_org_not_listed">该机构已不在目录中。</string>
+    <string name="whistles_error_generic">出了点问题，请重试。</string>
+    <string name="whistles_error_open_failed">无法开始这次举报。</string>
+    <string name="whistles_error_network">没有网络连接。请检查网络后重试。</string>
+    <string name="whistles_error_close_failed">无法结束这次举报。</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">%1$s 的标志</string>
+    <string name="content_desc_verified_badge">已核验的机构</string>
+    <string name="content_desc_whistle_open_org">打开机构详情</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">媒体</string>
+    <string name="whistles_kind_ngo">非政府组织</string>
+    <string name="whistles_kind_public_body">公共机构</string>
+    <string name="whistles_kind_company">企业</string>
+    <string name="whistles_kind_union">工会</string>
+    <string name="whistles_kind_legal">法律援助</string>
+    <string name="whistles_topic_corruption">腐败</string>
+    <string name="whistles_topic_public_procurement">公共采购</string>
+    <string name="whistles_topic_finance">金融</string>
+    <string name="whistles_topic_environment">环境</string>
+    <string name="whistles_topic_health">健康</string>
+    <string name="whistles_topic_food_product_safety">食品与产品安全</string>
+    <string name="whistles_topic_consumer">消费者权益</string>
+    <string name="whistles_topic_privacy_tech">隐私与科技</string>
+    <string name="whistles_topic_labour">劳工</string>
+    <string name="whistles_topic_human_rights">人权</string>
+    <string name="whistles_topic_justice_police">司法与警务</string>
+    <string name="whistles_topic_security_defence">安全与国防</string>
+    <string name="whistles_topic_politics">政治</string>
+    <string name="whistles_topic_education">教育</string>
+    <string name="whistles_topic_transport">交通运输</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">改为输入文字</string>
+    <string name="whistles_voice_warning_title">你的声音可能暴露你的身份</string>
+    <string name="whistles_voice_warning_body">即使没有姓名，认识你的人也能听出你的声音。在举报中，打字更安全。</string>
+    <string name="whistles_voice_record_anyway">仍然录音</string>
+
+</resources>

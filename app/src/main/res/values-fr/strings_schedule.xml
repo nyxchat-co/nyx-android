@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Programmer l\'envoi</string>
+    <string name="schedule_sheet_title">Programmer l\'envoi</string>
+    <string name="schedule_sheet_explainer">Nyx l\'envoie à l\'heure choisie. Si Nyx est verrouillé à ce moment-là, il part dès que vous le déverrouillez.</string>
+    <string name="schedule_option_later_today">Plus tard aujourd\'hui</string>
+    <string name="schedule_option_tomorrow_morning">Demain matin</string>
+    <string name="schedule_option_custom">Choisir la date et l\'heure</string>
+    <string name="schedule_sends_today">Envoi aujourd\'hui à %1$s</string>
+    <string name="schedule_sends_tomorrow">Envoi demain à %1$s</string>
+    <string name="schedule_sends_day">Envoi %1$s à %2$s</string>
+    <string name="schedule_sends_when_unlocked">Sera envoyé au déverrouillage</string>
+    <string name="schedule_past_time">Choisissez une heure à venir</string>
+    <string name="schedule_done">Programmé</string>
+    <string name="schedule_error_not_scheduled">Impossible de programmer ce message</string>
+    <string name="schedule_error_gone">Ce message a déjà été envoyé ou supprimé</string>
+    <string name="schedule_menu_title">Message programmé</string>
+    <string name="schedule_menu_edit">Modifier le texte</string>
+    <string name="schedule_menu_change_time">Changer l\'heure</string>
+    <string name="schedule_menu_send_now">Envoyer maintenant</string>
+    <string name="schedule_edit_title">Modifier le message programmé</string>
+    <string name="schedule_edit_save">Enregistrer</string>
+    <string name="schedule_picker_date_title">Choisir une date</string>
+    <string name="schedule_picker_time_title">Choisir une heure</string>
+    <string name="schedule_picker_next">Suivant</string>
+    <string name="schedule_picker_confirm">Programmer</string>
+    <string name="schedule_bubble_action">Ouvrir les options du message programmé</string>
+
+</resources>

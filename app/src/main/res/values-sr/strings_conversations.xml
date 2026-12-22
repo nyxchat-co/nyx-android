@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">Zakačeno</string>
+    <string name="chat_item_marked_unread">Označeno kao nepročitano</string>
+    <string name="chat_item_mention_mark">Pomenuti ste</string>
+    <string name="chat_item_draft_prefix">Nacrt</string>
+    <string name="chat_item_draft_a11y">Nacrt: %1$s</string>
+    <string name="selection_exit">Otkaži izbor</string>
+    <string name="selection_count">Izabrano: %1$d</string>
+    <string name="selection_select_all">Izaberi sve</string>
+    <string name="conversation_action_pin">Zakači</string>
+    <string name="conversation_action_unpin">Otkači</string>
+    <string name="conversation_action_mark_read">Označi kao pročitano</string>
+    <string name="conversation_action_mark_unread">Označi kao nepročitano</string>
+    <string name="conversation_action_unhide">Prikaži</string>
+    <string name="delete_confirmation_selection">Da li ste sigurni da želite da obrišete izabrane razgovore (%1$d)?</string>
+    <string name="settings_security_secret_code">Tajni kod</string>
+    <string name="settings_security_secret_code_description">Kod koji se ukuca u pretragu i otvara vaše skrivene razgovore</string>
+    <string name="secret_code_title">Tajni kod</string>
+    <string name="secret_code_explainer">Od četiri do osam cifara. Kad ga ukucate u pretragu razgovora, otvaraju se vaši skriveni razgovori. Čuvajte ga za sebe.</string>
+    <string name="secret_code_hint_new">Novi kod</string>
+    <string name="secret_code_hint_repeat">Ponovite kod</string>
+    <string name="secret_code_hint_enter">Unesite kod</string>
+    <string name="secret_code_save">Sačuvaj</string>
+    <string name="secret_code_error_invalid">Koristite od četiri do osam cifara.</string>
+    <string name="secret_code_error_mismatch">Dva koda nisu ista.</string>
+    <string name="secret_code_error_failed">Kod nije sačuvan. Pokušajte ponovo.</string>
+    <string name="secret_code_step_up_subtitle">Unesite PIN da postavite tajni kod</string>
+    <string name="secret_code_status_set">Tajni kod je postavljen. Novi kod zamenjuje postojeći.</string>
+    <string name="secret_code_remove">Ukloni tajni kod</string>
+    <string name="secret_code_remove_confirm">Svi skriveni razgovori se vraćaju na listu razgovora. Ukloniti tajni kod?</string>
+    <string name="secret_code_error_remove_failed">Kod nije mogao da se ukloni. Pokušaj ponovo.</string>
+    <string name="hidden_chats_row">Skriveni razgovori</string>
+    <string name="hidden_chats_title">Skriveni razgovori</string>
+    <string name="hidden_chats_empty">Nema skrivenih razgovora.</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">Isključi obaveštenja</string>
+    <string name="mute_for_1_hour">1 sat</string>
+    <string name="mute_for_8_hours">8 sati</string>
+    <string name="mute_for_1_day">1 dan</string>
+    <string name="mute_for_1_week">1 nedelju</string>
+    <string name="mute_always">Uvek</string>
+    <string name="conversation_action_archive">Arhiviraj</string>
+    <string name="conversation_action_unarchive">Vrati iz arhive</string>
+    <string name="archived_row_title">Arhivirano (%1$d)</string>
+    <string name="archived_screen_title">Arhivirano</string>
+    <string name="archived_empty_title">Nema arhiviranih ćaskanja.</string>
+    <string name="filter_unread">Nepročitano</string>
+    <string name="filter_unread_empty">Nema nepročitanih ćaskanja</string>
+
+</resources>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">개인정보 보호 수준</string>
+    <string name="tor_settings_subtitle">Nyx가 네트워크에 연결하는 방식과 숨기는 정보</string>
+    <string name="tor_settings_when">신고는 어떤 수준에서도 항상 최대 보호를 사용합니다.</string>
+    <string name="tor_status_title">상태</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">꺼짐</string>
+    <string name="tor_status_connecting">연결 중, %1$d%%</string>
+    <string name="tor_status_connected">연결됨</string>
+    <string name="tor_status_connecting_snowflake">Snowflake를 통해 연결하는 중, %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">Webtunnel을 통해 연결하는 중, %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">Snowflake로 연결됨(자동)</string>
+    <string name="tor_status_connected_webtunnel_auto">Webtunnel로 연결됨(자동)</string>
+    <string name="tor_status_failed">연결 안 됨</string>
+    <string name="tor_failure_offline">이 휴대폰에 인터넷 연결이 없습니다.</string>
+    <string name="tor_failure_blocked">이 네트워크에서 Tor가 차단된 것 같습니다. Nyx는 다른 연결 방법을 계속 시도합니다.</string>
+    <string name="tor_failure_clock">이 휴대폰의 날짜 또는 시간이 맞지 않습니다. 휴대폰 설정에서 바로잡아 주세요.</string>
+    <string name="tor_failure_bridge">브리지를 시작하지 못했습니다. 저장한 브리지 줄이 있다면 확인하거나 삭제하세요.</string>
+    <string name="tor_failure_unavailable">이 휴대폰에서 Tor를 시작할 수 없었습니다.</string>
+    <string name="tor_failure_other">문제가 발생했습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="tor_failure_unreachable_snowflake">Nyx가 직접 연결로도 Snowflake로도 Tor에 닿지 못했습니다. 계속 시도합니다.</string>
+    <string name="tor_failure_unreachable_webtunnel">Nyx가 직접 연결로도 Webtunnel 브리지로도 Tor에 닿지 못했습니다. 브리지 줄을 확인하세요. 계속 시도합니다.</string>
+    <string name="tor_bridge_lines_label">Webtunnel 브리지 줄</string>
+    <string name="tor_bridge_lines_hint">한 줄에 브리지 하나</string>
+    <string name="tor_bridge_lines_description">선택 사항입니다. Webtunnel 줄을 추가하면 Nyx가 Snowflake 대신 사용합니다.</string>
+    <string name="tor_bridge_lines_error">Webtunnel 브리지 줄이 아닙니다. 한 줄에 하나씩, 각각 \"webtunnel\"로 시작하도록 붙여넣으세요.</string>
+    <string name="tor_bridge_use_snowflake">대신 Snowflake 사용</string>
+    <string name="tor_apply">적용</string>
+    <string name="tor_notice_applied">브리지 줄을 저장했습니다.</string>
+    <string name="tor_notice_lines_removed">브리지 줄을 삭제했습니다. 브리지가 필요하면 Nyx가 Snowflake를 사용합니다.</string>
+    <string name="tor_notice_reset">Tor를 초기화했습니다.</string>
+    <string name="tor_notice_failed">설정을 적용하지 못했습니다. 다시 시도하세요.</string>
+    <string name="tor_reset_section">문제 해결</string>
+    <string name="tor_reset_title">Tor 초기화</string>
+    <string name="tor_reset_description">이 휴대폰에 Tor가 저장한 내용을 삭제합니다. 다음 연결은 처음부터 시작되어 시간이 더 걸립니다.</string>
+    <string name="tor_reset_confirm_title">Tor를 초기화할까요?</string>
+    <string name="tor_reset_confirm_message">Tor를 중지하고 이 휴대폰에 저장된 모든 내용을 삭제합니다. 신고와 메시지는 그대로 유지됩니다. 다음 연결은 처음부터 시작되어 시간이 더 걸립니다.</string>
+    <string name="tor_reset_confirm">초기화</string>
+    <string name="tor_reset_cancel">취소</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">고급</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">연결 설정</string>
+
+    <string name="tor_for_all_cancel">취소</string>
+    <string name="tor_for_all_not_changed">수준이 그대로입니다. 변경하지 못했습니다. 다시 시도하세요.</string>
+    <string name="tor_for_all_not_saved">새 수준은 켜져 있지만 저장하지 못했습니다. 앱을 다시 시작하면 이전 수준으로 돌아갑니다. 다시 선택해서 재시도하세요.</string>
+    <string name="main_tor_banner_connecting">Tor로 연결하는 중…</string>
+    <string name="main_tor_banner_bridging">여기서는 Tor가 차단된 것 같습니다. 브리지로 연결하는 중…</string>
+    <string name="main_tor_banner_stalled">Tor 연결이 평소보다 오래 걸리고 있습니다. 연결되는 대로 메시지가 전송됩니다.</string>
+    <string name="tor_for_all_banner_action">Tor 설정</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">개인정보 보호 수준</string>
+    <string name="privacy_level_row_description">표준, 중간 또는 최대</string>
+    <string name="privacy_level_standard">표준</string>
+    <string name="privacy_level_standard_description">가장 빠릅니다. 알림이 즉시 도착합니다. 서버가 내 IP 주소를 볼 수 있습니다.</string>
+    <string name="privacy_level_standard_description_push_app">가장 빠릅니다. UnifiedPush 앱이 있으면 알림이 즉시 도착합니다. 서버가 내 IP 주소를 볼 수 있습니다.</string>
+    <string name="privacy_level_tor">중간</string>
+    <string name="privacy_level_tor_description">메시지와 연락처가 Tor를 거칩니다. 알림은 여전히 Google을 통해, 또는 UnifiedPush 앱이 있으면 그 앱을 통해 휴대폰을 깨우며, 메시지 내용은 담기지 않습니다.</string>
+    <string name="privacy_level_tor_description_push_app">메시지와 연락처가 Tor를 거칩니다. 알림은 UnifiedPush 앱이 있으면 그 앱을 통해 휴대폰을 깨우며, 메시지 내용은 담기지 않습니다.</string>
+    <string name="privacy_level_maximum">최대</string>
+    <string name="privacy_level_maximum_description">‘중간’의 모든 기능에 더해 연락처마다 별도의 메일함을 사용하므로, 서버가 누가 누구와 대화하는지 연결할 수 없습니다. 푸시 알림이 없고 더 느립니다. Nyx는 \"Nyx가 연결을 유지하고 있습니다\"라는 조용한 알림을 표시하고, 배터리 제한 없이 실행하도록 한 번 요청합니다.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">개인정보 보호 수준을 선택하세요</string>
+    <string name="privacy_setup_subtitle">언제든지 설정의 개인정보 보호 수준에서 바꿀 수 있습니다.</string>
+    <string name="privacy_setup_continue">계속</string>
+
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">%1$sの側でも削除する</string>
+    <string name="delete_also_direct_note">Nyxは、%1$sさんのアプリにもこのチャットの削除を依頼します。確実に削除されるとは限りません。相手がオフラインの場合は依頼が最大30日間待機し、アプリが依頼を無視することもあり、相手が保存・転送・バックアップしたものは残ります。</string>
+    <string name="delete_also_group">自分のメッセージを全員の側でも削除する</string>
+    <string name="delete_also_group_note">メンバーのアプリに、あなたが送信したメッセージの削除を依頼します。他の人のメッセージは残り、誰かがコピーを保管している可能性があります。</string>
+    <string name="delete_also_whistle">%1$sの側でも削除する</string>
+    <string name="delete_also_whistle_note">Nyxは、%1$sのサーバーにスレッド（メッセージ、ファイル、それらを開く鍵）の消去を依頼します。オペレーターがすでに読んだ、コピーした、またはエクスポートした内容は取り消せません。また、組織は法的保全の対象にしたスレッドやブロックしたスレッドを保持できます。</string>
+    <string name="delete_also_many">相手側でも削除する</string>
+    <string name="delete_also_many_note">Nyxは、相手のアプリや組織にも削除を依頼します。削除されることは保証できません。</string>
+    <string name="delete_unreachable_title">%1$sに接続できませんでした</string>
+    <string name="delete_unreachable_message">スレッドはどこでも削除されていません。</string>
+    <string name="delete_unreachable_retry">再試行</string>
+    <string name="delete_unreachable_phone_only">この端末だけで削除</string>
+    <string name="delete_both_sides_asked_to_erase">削除しました。%1$sに、そちらのコピーの消去を依頼しました。</string>
+    <string name="chat_no_longer_available">このチャットは利用できなくなりました。</string>
+
+</resources>

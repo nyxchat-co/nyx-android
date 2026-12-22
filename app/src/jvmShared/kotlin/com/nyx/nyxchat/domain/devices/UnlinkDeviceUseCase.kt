@@ -1,0 +1,63 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.utils.logging.Logger
+import javax.inject.Inject
+
+/**
+ * Removes a linked device from the account, from the main device (protocol 7.6, "Removing a device").
+ *
+ * The device is told to leave (`sync unlink`: it closes its own accounts and wipes through the retire path) and the
+ * lists are signed anew without it. The peers get the new lists quietly, behind the next frame to each of them, so two
+ * contacts never see the change at the same moment. Removal stops new messages to the device; it cannot erase what the
+ * device already holds. A device that cannot be reached still goes: it is gone from the account either way, and the `unlink`
+ * stays owed over its pair until the mediator takes it ([OwedUnlinks]).
+ */
+class UnlinkDeviceUseCase @Inject constructor(
+    private val devices: DeviceBook,
+    private val lists: DeviceWithdrawal,
+    private val outbox: SyncQueue,
+    private val transport: LinkTransport,
+) {
+
+    enum class Outcome {
+        /** The device was told and is gone. */
+        Removed,
+
+        /** The device was removed, but it was not reached: it wipes itself when it connects and takes the unlink, which stays owed. */
+        RemovedUnreached,
+
+        /** This device is not the main one, or the device is not one of the account's. */
+        Refused,
+    }
+
+    suspend operator fun invoke(ownDeviceId: String): Outcome {
+        val device = devices.ownDeviceById(ownDeviceId)
+        if (device == null || device.main || !devices.isMain()) return Outcome.Refused
+        outbox.queueFor(device.id, listOf(LinkItems.bare(LinkItems.UNLINK)))
+        val reached = outbox.nothingOwedTo(device.id)
+        // The lists first: they need the device's rows, which the removal retires
+        lists.withdraw(device.id)
+        if (reached) {
+            devices.deleteOwnDevice(device.id)
+            transport.retire(device.linkOurDid, device.linkPeerDid)
+        } else {
+            devices.oweUnlink(device)
+            devices.deleteOwnDevice(device.id)
+            Logger.d(TAG, "A removed device was not told")
+        }
+        return if (reached) Outcome.Removed else Outcome.RemovedUnreached
+    }
+
+    /** The linked device [ownDeviceId] left of its own choice and said so: it is taken off the lists and the device list, and its pair is retired. Nothing is sent to it. */
+    suspend fun left(ownDeviceId: String) {
+        val device = devices.ownDeviceById(ownDeviceId)
+        if (device == null || device.main || !devices.isMain()) return
+        lists.withdraw(device.id)
+        devices.deleteOwnDevice(device.id)
+        transport.retire(device.linkOurDid, device.linkPeerDid)
+    }
+
+    private companion object {
+        const val TAG = "DEVICE_LINK"
+    }
+}

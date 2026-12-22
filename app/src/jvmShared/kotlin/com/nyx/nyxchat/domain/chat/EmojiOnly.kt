@@ -1,0 +1,159 @@
+package com.nyx.nyxchat.domain.chat
+
+/**
+ * How many emoji a text is made of, when it is nothing but one to three of them.
+ *
+ * The answer is 1 to 3 for a body of that many emoji graphemes with only whitespace between
+ * them, and 0 for anything else, the empty body included. The rules are hand-written over code
+ * point tables so the JVM and the device agree; the vectors in `emoji_only_vectors.json` are
+ * shared with nyx-ios.
+ */
+object EmojiOnly {
+
+    const val MAX = 3
+
+    /** Three of the longest sequences with whitespace between fit well inside this; a longer text is prose. */
+    private const val MAX_CHARS = 64
+
+    fun count(text: String): Int {
+        val trimmed = text.trim()
+        if (trimmed.length > MAX_CHARS) return 0
+        var i = 0
+        var count = 0
+        while (i < trimmed.length) {
+            val cp = trimmed.codePointAt(i)
+            if (Character.isWhitespace(cp)) {
+                i += Character.charCount(cp)
+                continue
+            }
+            val end = graphemeEnd(trimmed, i)
+            if (end == i || ++count > MAX) return 0
+            i = end
+        }
+        return count
+    }
+
+    /** The index after the grapheme that starts at [start], or [start] when none does. */
+    private fun graphemeEnd(s: String, start: Int): Int {
+        val first = s.codePointAt(start)
+        if (isRegionalIndicator(first)) {
+            val next = start + 2
+            return if (next < s.length && isRegionalIndicator(s.codePointAt(next))) next + 2 else start
+        }
+        if (first == '#'.code || first == '*'.code || first in '0'.code..'9'.code) return keycapEnd(s, start)
+        if (first == BLACK_FLAG) {
+            val flag = tagFlagEnd(s, start)
+            if (flag != start) return flag
+        }
+
+        var i = elementEnd(s, start, joined = false)
+        if (i == start) return start
+        while (i < s.length && s[i].code == ZWJ) {
+            val next = elementEnd(s, i + 1, joined = true)
+            if (next == i + 1) break
+            i = next
+        }
+        return i
+    }
+
+    private fun keycapEnd(s: String, start: Int): Int {
+        var i = start + 1
+        if (i < s.length && s[i].code == VS16) i++
+        return if (i < s.length && s[i].code == KEYCAP) i + 1 else start
+    }
+
+    private fun tagFlagEnd(s: String, start: Int): Int {
+        var i = start + 2
+        while (i < s.length && s.codePointAt(i) in TAG_FIRST..TAG_LAST) i += 2
+        return if (i > start + 2 && i < s.length && s.codePointAt(i) == TAG_END) i + 2 else start
+    }
+
+    /** One emoji with its modifier or VS16, as the index after it or [at] when there is none; a text-presentation base needs the VS16 unless it follows a ZWJ. */
+    private fun elementEnd(s: String, at: Int, joined: Boolean): Int {
+        if (at >= s.length) return at
+        val base = s.codePointAt(at)
+        val afterBase = at + Character.charCount(base)
+        val next = if (afterBase < s.length) s.codePointAt(afterBase) else -1
+        val marked = next == VS16 || next in SKIN_FIRST..SKIN_LAST
+        val end = afterBase + if (marked) Character.charCount(next) else 0
+        return when {
+            inTable(EMOJI_PRESENTATION, base) -> end
+            inTable(TEXT_PRESENTATION, base) -> if (marked || joined) end else at
+            else -> at
+        }
+    }
+
+    private fun isRegionalIndicator(cp: Int) = cp in 0x1F1E6..0x1F1FF
+
+    private fun inTable(table: IntArray, cp: Int): Boolean {
+        var i = 0
+        while (i < table.size) {
+            if (cp >= table[i] && cp <= table[i + 1]) return true
+            i += 2
+        }
+        return false
+    }
+
+    private const val ZWJ = 0x200D
+    private const val VS16 = 0xFE0F
+    private const val KEYCAP = 0x20E3
+    private const val BLACK_FLAG = 0x1F3F4
+    private const val TAG_FIRST = 0xE0020
+    private const val TAG_LAST = 0xE007E
+    private const val TAG_END = 0xE007F
+    private const val SKIN_FIRST = 0x1F3FB
+    private const val SKIN_LAST = 0x1F3FF
+
+    /** Emoji_Presentation: drawn as emoji with no selector, as inclusive from/to pairs. */
+    private val EMOJI_PRESENTATION = intArrayOf(
+        0x231A, 0x231B, 0x23E9, 0x23EC, 0x23F0, 0x23F0, 0x23F3, 0x23F3, 0x25FD, 0x25FE,
+        0x2614, 0x2615, 0x2648, 0x2653, 0x267F, 0x267F, 0x2693, 0x2693, 0x26A1, 0x26A1,
+        0x26AA, 0x26AB, 0x26BD, 0x26BE, 0x26C4, 0x26C5, 0x26CE, 0x26CE, 0x26D4, 0x26D4,
+        0x26EA, 0x26EA, 0x26F2, 0x26F3, 0x26F5, 0x26F5, 0x26FA, 0x26FA, 0x26FD, 0x26FD,
+        0x2705, 0x2705, 0x270A, 0x270B, 0x2728, 0x2728, 0x274C, 0x274C, 0x274E, 0x274E,
+        0x2753, 0x2755, 0x2757, 0x2757, 0x2795, 0x2797, 0x27B0, 0x27B0, 0x27BF, 0x27BF,
+        0x2B1B, 0x2B1C, 0x2B50, 0x2B50, 0x2B55, 0x2B55,
+        0x1F004, 0x1F004, 0x1F0CF, 0x1F0CF, 0x1F18E, 0x1F18E, 0x1F191, 0x1F19A,
+        0x1F201, 0x1F201, 0x1F21A, 0x1F21A, 0x1F22F, 0x1F22F, 0x1F232, 0x1F236,
+        0x1F238, 0x1F23A, 0x1F250, 0x1F251, 0x1F300, 0x1F320, 0x1F32D, 0x1F335,
+        0x1F337, 0x1F37C, 0x1F37E, 0x1F393, 0x1F3A0, 0x1F3CA, 0x1F3CF, 0x1F3D3,
+        0x1F3E0, 0x1F3F0, 0x1F3F4, 0x1F3F4, 0x1F3F8, 0x1F43E, 0x1F440, 0x1F440,
+        0x1F442, 0x1F4FC, 0x1F4FF, 0x1F53D, 0x1F54B, 0x1F54E, 0x1F550, 0x1F567,
+        0x1F57A, 0x1F57A, 0x1F595, 0x1F596, 0x1F5A4, 0x1F5A4, 0x1F5FB, 0x1F64F,
+        0x1F680, 0x1F6C5, 0x1F6CC, 0x1F6CC, 0x1F6D0, 0x1F6D2, 0x1F6D5, 0x1F6D7,
+        0x1F6DC, 0x1F6DF, 0x1F6EB, 0x1F6EC, 0x1F6F4, 0x1F6FC, 0x1F7E0, 0x1F7EB,
+        0x1F7F0, 0x1F7F0, 0x1F90C, 0x1F93A, 0x1F93C, 0x1F945, 0x1F947, 0x1F9FF,
+        0x1FA70, 0x1FA7C, 0x1FA80, 0x1FA89, 0x1FA8F, 0x1FAC6, 0x1FACE, 0x1FADC,
+        0x1FADF, 0x1FAE9, 0x1FAF0, 0x1FAF8,
+    )
+
+    /** Emoji that default to text presentation and are emoji only with a VS16, as inclusive from/to pairs. */
+    private val TEXT_PRESENTATION = intArrayOf(
+        0x00A9, 0x00A9, 0x00AE, 0x00AE, 0x203C, 0x203C, 0x2049, 0x2049, 0x2122, 0x2122,
+        0x2328, 0x2328, 0x23CF, 0x23CF, 0x23ED, 0x23EF, 0x23F1, 0x23F2, 0x23F8, 0x23FA,
+        0x2139, 0x2139, 0x2194, 0x2199, 0x21A9, 0x21AA, 0x24C2, 0x24C2, 0x25AA, 0x25AB,
+        0x25B6, 0x25B6, 0x25C0, 0x25C0, 0x25FB, 0x25FC, 0x2600, 0x2604, 0x260E, 0x260E,
+        0x2611, 0x2611, 0x2618, 0x2618, 0x261D, 0x261D, 0x2620, 0x2620, 0x2622, 0x2623,
+        0x2626, 0x2626, 0x262A, 0x262A, 0x262E, 0x262F, 0x2638, 0x263A, 0x2640, 0x2640,
+        0x2642, 0x2642, 0x265F, 0x2660, 0x2663, 0x2663, 0x2665, 0x2666, 0x2668, 0x2668,
+        0x267B, 0x267B, 0x267E, 0x267E, 0x2692, 0x2692, 0x2694, 0x2697, 0x2699, 0x2699,
+        0x269B, 0x269C, 0x26A0, 0x26A0, 0x26A7, 0x26A7, 0x26B0, 0x26B1, 0x26C8, 0x26C8,
+        0x26CF, 0x26CF, 0x26D1, 0x26D1, 0x26D3, 0x26D3, 0x26E9, 0x26E9, 0x26F0, 0x26F1,
+        0x26F4, 0x26F4, 0x26F7, 0x26F9, 0x2702, 0x2702, 0x2708, 0x2709, 0x270C, 0x270D,
+        0x270F, 0x270F, 0x2712, 0x2712, 0x2714, 0x2714, 0x2716, 0x2716, 0x271D, 0x271D,
+        0x2721, 0x2721, 0x2733, 0x2734, 0x2744, 0x2744, 0x2747, 0x2747, 0x2763, 0x2764,
+        0x27A1, 0x27A1, 0x2934, 0x2935, 0x2B05, 0x2B07, 0x3030, 0x3030, 0x303D, 0x303D,
+        0x3297, 0x3297, 0x3299, 0x3299,
+        0x1F170, 0x1F171, 0x1F17E, 0x1F17F, 0x1F202, 0x1F202, 0x1F237, 0x1F237,
+        0x1F321, 0x1F321, 0x1F324, 0x1F32C, 0x1F336, 0x1F336, 0x1F37D, 0x1F37D,
+        0x1F396, 0x1F397, 0x1F399, 0x1F39B, 0x1F39E, 0x1F39F, 0x1F3CB, 0x1F3CE,
+        0x1F3D4, 0x1F3DF, 0x1F3F3, 0x1F3F3, 0x1F3F5, 0x1F3F5, 0x1F3F7, 0x1F3F7,
+        0x1F43F, 0x1F43F, 0x1F441, 0x1F441, 0x1F4FD, 0x1F4FD, 0x1F549, 0x1F54A,
+        0x1F56F, 0x1F570, 0x1F573, 0x1F579, 0x1F587, 0x1F587, 0x1F58A, 0x1F58D,
+        0x1F590, 0x1F590, 0x1F5A5, 0x1F5A5, 0x1F5A8, 0x1F5A8, 0x1F5B1, 0x1F5B2,
+        0x1F5BC, 0x1F5BC, 0x1F5C2, 0x1F5C4, 0x1F5D1, 0x1F5D3, 0x1F5DC, 0x1F5DE,
+        0x1F5E1, 0x1F5E1, 0x1F5E3, 0x1F5E3, 0x1F5E8, 0x1F5E8, 0x1F5EF, 0x1F5EF,
+        0x1F5F3, 0x1F5F3, 0x1F5FA, 0x1F5FA, 0x1F6CB, 0x1F6CB, 0x1F6CD, 0x1F6CF,
+        0x1F6E0, 0x1F6E5, 0x1F6E9, 0x1F6E9, 0x1F6F0, 0x1F6F0, 0x1F6F3, 0x1F6F3,
+    )
+}

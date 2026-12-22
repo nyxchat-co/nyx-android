@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">Organizacije</string>
+    <string name="whistles_directory_subtitle">Izaberite ko će primiti vašu prijavu.</string>
+    <string name="whistles_directory_search_hint">Pretraži organizacije</string>
+    <string name="whistles_directory_empty">Trenutno nijedna organizacija ne prima prijave</string>
+    <string name="whistles_directory_empty_subtitle">Proverite ponovo kasnije.</string>
+    <string name="whistles_directory_empty_about">Prijava je anonimna poruka redakciji, nevladinoj ili drugoj organizaciji. Putuje preko Tora sa jednokratnog naloga koji nije povezan sa vašim Nyx nalogom, i samo ta organizacija može da je pročita.</string>
+    <string name="whistles_directory_no_matches">Nijedna organizacija ne odgovara upitu „%1$s“.</string>
+    <string name="whistles_directory_no_matches_filters">Nijedna organizacija ne odgovara izabranim filterima.</string>
+    <string name="whistles_directory_offline_hint">Prikazan je poslednji sačuvani spisak. Nismo mogli da dođemo do imenika.</string>
+    <string name="whistles_directory_browse">Pogledajte organizacije</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">Izabrano</string>
+    <string name="whistles_filter_state_not_selected">Nije izabrano</string>
+    <string name="whistles_filter_all_kinds">Sve</string>
+    <string name="whistles_filters_title">Filteri</string>
+    <string name="whistles_filters_button">Filteri</string>
+    <string name="whistles_filters_button_count">Filteri (%1$d)</string>
+    <string name="whistles_filters_topics">Teme</string>
+    <string name="whistles_filters_language">Jezik</string>
+    <string name="whistles_filters_country">Država</string>
+    <string name="whistles_filters_clear">Poništi filtere</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">O organizaciji</string>
+    <string name="whistles_org_verified">Proverena</string>
+    <string name="whistles_org_unverified">Nije proverena</string>
+    <string name="whistles_org_verification_date">Proverena %1$s</string>
+    <string name="whistles_org_languages">Čita</string>
+    <string name="whistles_org_kind">Vrsta</string>
+    <string name="whistles_org_topics">Teme</string>
+    <string name="whistles_org_countries">Države</string>
+    <string name="whistles_org_international">Međunarodna</string>
+    <string name="whistles_org_response_time">Uobičajeno vreme odgovora</string>
+    <string name="whistles_org_policy_link">Pročitajte njihova pravila</string>
+    <string name="whistles_org_website">Otvorite njihov sajt</string>
+    <string name="whistles_org_retention">Čuvanje podataka</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">Čuva se %1$d dan</item>
+        <item quantity="few">Čuva se %1$d dana</item>
+        <item quantity="other">Čuva se %1$d dana</item>
+    </plurals>
+    <string name="whistles_org_inactive">Ne prima prijave</string>
+    <string name="whistles_org_inactive_explanation">Ova organizacija trenutno ne prima nove prijave.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">Započnite prijavu</string>
+    <string name="whistles_start_title">Započnite prijavu</string>
+    <string name="whistles_start_subtitle">Vaša prva poruka ide organizaciji %1$s.</string>
+    <string name="whistles_start_first_message_label">Vaša poruka</string>
+    <string name="whistles_start_first_message_hint">Napišite ono što želite da saznaju.</string>
+    <string name="whistles_start_send">Pošalji</string>
+    <string name="whistles_start_sending">Slanje…</string>
+    <string name="whistles_start_error_empty">Napišite poruku pre slanja.</string>
+    <string name="whistles_start_error_too_long">Vaša poruka je duža od %1$d znakova.</string>
+    <string name="whistles_thread_error_too_long">Vaša poruka je duža od %1$d znakova.</string>
+
+    <string name="whistles_anonymity_notice_title">Pre nego što napišete</string>
+    <string name="whistles_anonymity_notice">Za ovu prijavu se pravi novi anoniman identitet, a vaše ime se nikada ne šalje. Organizacija vidi samo ono što napišete.\n\nPoruke su šifrovane od vašeg uređaja do Nyx sandučeta organizacije.\n\nNyx infrastruktura kroz koju poruka prolazi može da vidi da je vaš uređaj otvorio prijavu kod ove organizacije, ali ne i šta u njoj piše.\n\nLinkovi ka sajtu organizacije vode van Nyx-a. Kada otvorite takav link, taj sajt vidi vašu IP adresu, a Nyx to ne može da sakrije.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Napustiti Nyx da biste otvorili link?</string>
+    <string name="whistles_external_link_body">Link se otvara u vašem pregledaču, van Tora, pa sajt vidi vašu IP adresu i poseta nije anonimna.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">Otvori link</string>
+    <string name="whistles_external_link_cancel">Ostani ovde</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">Čeka se organizacija</string>
+    <string name="whistles_status_closed">Zatvorena</string>
+    <string name="whistles_pending_banner">Čeka se da organizacija prihvati prijavu. Kada prihvati, moći ćete ponovo da pišete.</string>
+    <string name="whistles_closed_banner">Ova prijava je zatvorena. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
+    <string name="whistles_waiting_for_tor_banner">Povezivanje preko Tora. Poruka je sačuvana i biće poslata čim veza bude spremna.</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">Organizacija je trenutno zauzeta. Prijava je sačuvana i biće ponovo pokušana u %1$s.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">Zatvori prijavu</string>
+    <string name="whistles_close_confirm_title">Zatvoriti ovu prijavu?</string>
+    <string name="whistles_close_confirm_body">Organizacija će biti obaveštena da ste izašli. Razgovor ostaje na vašem uređaju, ali nijedna strana više ne može ništa da pošalje.</string>
+    <string name="whistles_close_confirm_confirm">Zatvori</string>
+    <string name="whistles_close_confirm_cancel">Otkaži</string>
+    <string name="whistles_closed_toast">Prijava je zatvorena</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">Nismo mogli da dođemo do imenika organizacija.</string>
+    <string name="whistles_error_signature_invalid">Imenik nije mogao da se proveri, pa nije ni korišćen.</string>
+    <string name="whistles_error_directory_expired">Spisak organizacija je zastareo. Nove prijave su pauzirane dok se spisak ne ažurira. Proverite datum i vreme na uređaju i pokušajte ponovo.</string>
+    <string name="whistles_error_entry_changed">Podaci ove organizacije su se promenili. Proverite ih i pošaljite ponovo.</string>
+    <string name="whistles_error_org_inactive">Ova organizacija ne prima nove prijave.</string>
+    <string name="whistles_error_org_not_listed">Ova organizacija više nije u imeniku.</string>
+    <string name="whistles_error_generic">Nešto je pošlo naopako. Pokušajte ponovo.</string>
+    <string name="whistles_error_open_failed">Nismo mogli da započnemo ovu prijavu.</string>
+    <string name="whistles_error_network">Nema veze sa mrežom. Proverite mrežu i pokušajte ponovo.</string>
+    <string name="whistles_error_close_failed">Nismo mogli da zatvorimo ovu prijavu.</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">Logo organizacije %1$s</string>
+    <string name="content_desc_verified_badge">Proverena organizacija</string>
+    <string name="content_desc_whistle_open_org">Otvorite detalje o organizaciji</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">Mediji</string>
+    <string name="whistles_kind_ngo">NVO</string>
+    <string name="whistles_kind_public_body">Državni organ</string>
+    <string name="whistles_kind_company">Kompanija</string>
+    <string name="whistles_kind_union">Sindikat</string>
+    <string name="whistles_kind_legal">Pravna pomoć</string>
+    <string name="whistles_topic_corruption">Korupcija</string>
+    <string name="whistles_topic_public_procurement">Javne nabavke</string>
+    <string name="whistles_topic_finance">Finansije</string>
+    <string name="whistles_topic_environment">Životna sredina</string>
+    <string name="whistles_topic_health">Zdravlje</string>
+    <string name="whistles_topic_food_product_safety">Bezbednost hrane i proizvoda</string>
+    <string name="whistles_topic_consumer">Zaštita potrošača</string>
+    <string name="whistles_topic_privacy_tech">Privatnost i tehnologija</string>
+    <string name="whistles_topic_labour">Rad</string>
+    <string name="whistles_topic_human_rights">Ljudska prava</string>
+    <string name="whistles_topic_justice_police">Pravosuđe i policija</string>
+    <string name="whistles_topic_security_defence">Bezbednost i odbrana</string>
+    <string name="whistles_topic_politics">Politika</string>
+    <string name="whistles_topic_education">Obrazovanje</string>
+    <string name="whistles_topic_transport">Saobraćaj</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">Napišite umesto toga</string>
+    <string name="whistles_voice_warning_title">Vaš glas može da vas otkrije</string>
+    <string name="whistles_voice_warning_body">Čak i bez vašeg imena, ljudi koji vas poznaju mogu da prepoznaju vaš glas. U prijavi je bezbednije pisati.</string>
+    <string name="whistles_voice_record_anyway">Ipak snimite</string>
+
+</resources>

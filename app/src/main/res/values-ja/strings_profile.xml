@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$sが名前を%2$sに変更しました</string>
+    <string name="group_renamed_you">グループ名を%1$sに変更しました</string>
+    <string name="group_renamed_other">%1$sがグループ名を%2$sに変更しました</string>
+    <string name="group_edit_name">グループ名</string>
+    <string name="settings_profile_change_picture">写真を変更</string>
+    <string name="settings_profile_remove_picture">写真を削除</string>
+    <string name="settings_profile_picture_notice_title">あなたの写真</string>
+    <string name="settings_profile_picture_notice_body">写真はすべての連絡先に送信されます。情報を照らし合わせた2人の連絡先は、同じ人物を知っていることが分かります。連絡先の情報画面で、その連絡先に対してだけ非表示にできます。Whistlesや、連絡先ではないグループのメンバーには決して送信されません。</string>
+    <string name="settings_profile_picture_failed">この写真は使用できませんでした</string>
+    <string name="contact_info_show_my_picture">この連絡先に自分の写真を表示</string>
+    <string name="group_edit_picture">グループの写真</string>
+    <string name="group_remove_picture">グループの写真を削除</string>
+    <string name="group_picture_changed_you">グループの写真を変更しました</string>
+    <string name="group_picture_changed_other">%1$sがグループの写真を変更しました</string>
+    <string name="contact_device_restored_line">連絡先が端末を復元しました。もう一度確認してください。</string>
+</resources>

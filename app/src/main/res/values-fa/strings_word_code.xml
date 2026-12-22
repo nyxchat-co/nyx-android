@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">ساخت کد یک‌بارمصرف ممکن نشد. برای تلاش دوباره تازه‌سازی کنید.</string>
+    <string name="word_code_limit">امروز کدهای یک‌بارمصرف زیادی ساخته شده است. بعداً دوباره تلاش کنید.</string>
+    <string name="word_code_words_a11y">کد یک‌بارمصرف: %1$s</string>
+    <string name="word_code_enter">وارد کردن کد</string>
+    <string name="word_code_field_code">هشت کلمه</string>
+    <string name="word_code_field_note">یادداشت (اختیاری)</string>
+    <string name="word_code_note_hint">چیزی که فقط او می‌شناسد.</string>
+    <string name="word_code_send">ارسال</string>
+    <string name="word_code_error_word">کلمه %1$d شناخته نشد.</string>
+    <string name="word_code_error_checksum">این کلمات با هم جور نیستند. هر کدام را بررسی کنید.</string>
+    <string name="word_code_error_length">یک کد هشت کلمه است.</string>
+    <string name="word_code_error_invalid">این کد معتبر نیست یا قبلاً استفاده شده است.</string>
+    <string name="word_code_error_rate">تلاش‌های زیاد. بعداً دوباره امتحان کنید.</string>
+    <string name="word_code_sent">درخواست ارسال شد. اگر بپذیرد، گفتگو باز می‌شود.</string>
+    <string name="invite_code_pending_name">درخواست با کد یک‌بارمصرف</string>
+    <string name="accept_invitation_code_title">درخواست اتصال</string>
+    <string name="accept_invitation_code_description">فقط اگر او را می‌شناسید بپذیرید. او نام و عکس نمایه شما را خواهد دید.</string>
+    <string name="accept_invitation_code_from">از کد یک‌بارمصرف شما</string>
+</resources>

@@ -1,0 +1,98 @@
+package com.nyx.nyxchat.ui.gcall
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.model.ThemeMode
+import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
+import com.nyx.nyxchat.ui.MainActivity
+import com.nyx.nyxchat.ui.security.AppLockObserver
+import com.nyx.nyxchat.ui.security.LocalScreenSecurity
+import com.nyx.nyxchat.ui.security.applyScreenSecurity
+import com.nyx.nyxchat.ui.security.excludeFromAutofill
+import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
+import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.theme.applyWindowTheme
+import com.nyx.nyxchat.ui.theme.nyxColorsFor
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * The group call's own window (`docs/protocols/group-calls.md`, "On screen"): its own task, out of the recents and, while "Screen security" is on,
+ * `FLAG_SECURE`. A deliberate exception to the single-activity rule, as the 1:1 call's. Started with no extras it shows the
+ * call that is on; with [EXTRA_JOIN] it joins that call first. While the app is locked it names neither the group nor anyone in it
+ * ([GroupCallViewModel.isLocked]). It is not exported.
+ */
+@AndroidEntryPoint
+class GroupCallActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var observeScreenSecurity: ObserveScreenSecurityUseCase
+
+    @Inject
+    lateinit var announcer: GroupCallAnnouncer
+
+    @Inject
+    lateinit var lockObserver: AppLockObserver
+
+    private val viewModel: GroupCallViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
+        window.applyScreenSecurity(observeScreenSecurity().value)
+        window.excludeFromAutofill()
+        hideRecentsThumbnail()
+        lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
+        // Only a first start joins: a recreation shows the call the first start made
+        val join = intent.getStringExtra(EXTRA_JOIN).takeIf { savedInstanceState == null }
+        val fromRing = intent.getBooleanExtra(EXTRA_FROM_RING, false)
+        join?.let(announcer::stopRing)
+        // A join needs the open session: a locked app asks for the PIN first, and the chat's strip joins after it
+        if (join != null && !lockObserver.checkLockDeadline()) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return
+        }
+        setContent {
+            val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
+            MyApplicationTheme(themeMode = ThemeMode.DARK) {
+                CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        GroupCallRoot(viewModel = viewModel, joinCallId = join, fromRing = fromRing, onClose = ::finishAndRemoveTask)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // A visible activity is an exemption from the background start rules: a host start the platform refused is tried again
+        viewModel.onScreenVisible()
+    }
+
+    companion object {
+        private const val EXTRA_JOIN = "com.nyx.nyxchat.gcall.JOIN"
+        private const val EXTRA_FROM_RING = "com.nyx.nyxchat.gcall.FROM_RING"
+
+        /** Shows the call that is on. */
+        fun intent(context: Context): Intent = Intent(context, GroupCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Joins [callId] and shows it; [fromRing] when the person answered the in-app ring. */
+        fun join(context: Context, callId: String, fromRing: Boolean): Intent = intent(context).putExtra(EXTRA_JOIN, callId).putExtra(EXTRA_FROM_RING, fromRing)
+    }
+}

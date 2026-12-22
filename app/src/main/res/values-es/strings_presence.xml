@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">Recordatorios</string>
+    <string name="presence_notification_title">Desbloquee Nyx</string>
+    <string name="presence_notification_text">Abra Nyx y desbloquéelo.</string>
+    <string name="settings_security_presence">Control de presencia</string>
+    <string name="settings_security_presence_off">Borrar Nyx si deja de desbloquearlo</string>
+    <string name="settings_security_presence_on">Borra Nyx tras %1$s sin desbloquearlo</string>
+    <string name="presence_explainer">Si no desbloquea Nyx durante el tiempo que elija, Nyx se borra solo en este teléfono: todos los chats, contactos, Whistles y claves. Después parece recién instalado. No se envía nada a nadie y no hay forma de deshacerlo.</string>
+    <string name="presence_toggle">Borrar Nyx cuando esté ausente</string>
+    <string name="presence_interval_24h">24 horas</string>
+    <string name="presence_interval_3d">3 días</string>
+    <string name="presence_interval_7d">7 días</string>
+    <string name="presence_interval_14d">14 días</string>
+    <string name="presence_interval_30d">30 días</string>
+    <string name="presence_unlock_hint">Cada desbloqueo con su PIN o biometría reinicia la cuenta atrás. Antes de que se agote el tiempo, Nyx envía una notificación que solo dice «Desbloquee Nyx».</string>
+    <string name="presence_deadline">Desbloquee Nyx antes de %1$s</string>
+    <string name="presence_limits_title">Lo que no puede hacer</string>
+    <string name="presence_limit_running">Nyx tiene que ejecutarse para borrarse. Si el teléfono está apagado, se reinició y aún no se desbloqueó, o Android ha detenido Nyx (Forzar detención, o un ahorro de batería que bloquea las apps en segundo plano), Nyx se borra la próxima vez que se inicie, antes de mostrar nada.</string>
+    <string name="presence_limit_clock">Mientras el teléfono está apagado, Nyx solo puede guiarse por el reloj del teléfono.</string>
+    <string name="presence_limit_pin">No protege frente a alguien que conozca su PIN o que copie el almacenamiento del teléfono antes de que se acabe el tiempo.</string>
+    <string name="presence_limit_backups">Las copias de seguridad que exportó no se borran. Los mensajes que envió permanecen en los teléfonos de otras personas.</string>
+    <string name="presence_enable_title">¿Activar el control de presencia?</string>
+    <string name="presence_enable_body">Si no puede desbloquear Nyx durante %1$s (un cargador perdido, una hospitalización, un viaje sin su teléfono), todo lo que hay en Nyx en este teléfono se borra para siempre. Haga antes una copia de seguridad si quiere poder restaurar.</string>
+    <string name="presence_enable_confirm">Activar</string>
+    <string name="presence_warning_background">Android está restringiendo Nyx en segundo plano, así que el borrado puede esperar hasta que se abra Nyx.</string>
+    <string name="presence_warning_notifications">Las notificaciones están desactivadas, así que Nyx no puede avisarle.</string>
+    <string name="presence_step_up_subtitle">Introduzca su PIN para cambiar el control de presencia.</string>
+
+    <string name="presence_save_failed">No se pudo cambiar la control de presencia. Inténtelo de nuevo.</string>
+    <string name="presence_unlock_not_counted">No se pudo guardar este desbloqueo, así que el plazo de la control de presencia no se movió. Vuelva a desbloquear Nyx pronto.</string>
+</resources>

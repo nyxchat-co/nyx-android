@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
+    <string name="chat_message_select_action">选择消息</string>
+    <string name="message_action_copy">复制</string>
+    <string name="message_action_select_text">选择文本</string>
+    <string name="select_text_sheet_title">选择文本</string>
+    <string name="message_action_forward">转发</string>
+    <string name="message_delete_for_me">为我删除</string>
+    <string name="message_delete_for_me_supporting">仅从此手机中移除。</string>
+    <string name="message_delete_whistle_supporting">仅从此手机中移除。组织会保留其已收到的内容。</string>
+    <string name="message_delete_for_everyone">为所有人删除</string>
+    <string name="message_delete_for_everyone_supporting">请求此聊天中的其他 Nyx 应用移除它。无法保证一定成功：对方可能已保存，或使用了忽略该请求的应用。</string>
+    <string name="message_delete_everyone_refused">这些消息无法为所有人删除</string>
+    <string name="message_delete_kept">部分消息暂时保留，直到组织取走它们</string>
+    <string name="message_copied">已复制</string>
+    <!-- Reacting to a message and editing one -->
+    <string name="chat_message_edited">已编辑</string>
+    <string name="chat_edit_title">编辑消息</string>
+    <string name="chat_edit_cancel">取消编辑</string>
+    <string name="message_action_edit">编辑</string>
+    <string name="message_edit_refused">无法编辑此消息</string>
+    <string name="message_react_with">用%1$s回应</string>
+    <string name="message_react_remove">移除你的回应</string>
+    <string name="chat_reaction_more">更多回应</string>
+    <string name="emoji_group_recent">最近使用</string>
+    <string name="emoji_group_smileys">表情与情感</string>
+    <string name="emoji_group_people">人物与身体</string>
+    <string name="emoji_group_animals">动物与自然</string>
+    <string name="emoji_group_food">食物与饮料</string>
+    <string name="emoji_group_travel">旅行与地点</string>
+    <string name="emoji_group_activities">活动</string>
+    <string name="emoji_group_objects">物品</string>
+    <string name="emoji_group_symbols">符号</string>
+    <string name="emoji_group_flags">旗帜</string>
+    <string name="message_react_refused">无法回应此消息</string>
+    <string name="message_reactors_title">回应</string>
+    <string name="message_reactors_action">查看谁回应了</string>
+    <string name="reactions_container">回应：%1$s</string>
+    <string name="reactors_tab_all">全部 %1$d</string>
+    <plurals name="reaction_chip_people">
+        <item quantity="other">%1$d 人</item>
+    </plurals>
+    <plurals name="reaction_chip_people_own">
+        <item quantity="other">%1$d 人，你已回应</item>
+    </plurals>
+    <string name="reaction_chip_label">%1$s，%2$s</string>
+    <plurals name="reaction_overflow_more">
+        <item quantity="other">另有 %1$d 个回应</item>
+    </plurals>
+    <string name="forward_title">转发到</string>
+    <string name="forward_search_hint">搜索聊天</string>
+    <string name="forward_recent">最近</string>
+    <string name="forward_all_chats">所有聊天</string>
+    <string name="forward_comment_hint">添加留言</string>
+    <string name="forward_empty">未找到聊天</string>
+    <string name="forward_started">正在转发…</string>
+    <string name="forward_refused">这些消息无法转发</string>
+    <string name="forward_refused_targets">这些聊天都不能接收转发</string>
+    <plurals name="message_delete_title">
+        <item quantity="other">删除 %d 条消息？</item>
+    </plurals>
+    <plurals name="forward_send_to">
+        <item quantity="other">发送到 %d 个聊天</item>
+    </plurals>
+    <string name="mention_suggestions_a11y">可提及的成员</string>
+    <string name="mention_unknown_member">没有该名称的成员</string>
+</resources>

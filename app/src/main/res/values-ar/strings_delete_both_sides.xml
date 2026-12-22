@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="delete_also_direct">الحذف أيضًا لدى %1$s</string>
+    <string name="delete_also_direct_note">يطلب Nyx من تطبيق %1$s حذف هذه المحادثة أيضًا. لا يمكنه ضمان ذلك: يبقى الطلب معلقًا حتى 30 يومًا إذا كان الطرف الآخر غير متصل، وقد يتجاهله التطبيق، ويبقى كل ما حفظه أو أعاد توجيهه أو نسخه احتياطيًا.</string>
+    <string name="delete_also_group">حذف رسائلي لدى الجميع أيضًا</string>
+    <string name="delete_also_group_note">يُطلب من تطبيقات الأعضاء حذف الرسائل التي أرسلتها. تبقى رسائل الآخرين، وقد يحتفظ أي شخص بنسخة.</string>
+    <string name="delete_also_whistle">الحذف أيضًا لدى %1$s</string>
+    <string name="delete_also_whistle_note">يطلب Nyx من خادم %1$s محو المحادثة: الرسائل والملفات والمفاتيح التي تفتحها. لا يمكنه استرجاع ما قرأه المشغّلون أو نسخوه أو صدّروه، ويمكن للمؤسسة الاحتفاظ بمحادثة وضعتها قيد الحجز القانوني أو حظرتها.</string>
+    <string name="delete_also_many">الحذف أيضًا لدى الطرف الآخر</string>
+    <string name="delete_also_many_note">يطلب Nyx من التطبيقات والمؤسسات الأخرى الحذف أيضًا. لا يمكنه ضمان أنها ستفعل.</string>
+    <string name="delete_unreachable_title">تعذّر الوصول إلى %1$s</string>
+    <string name="delete_unreachable_message">لم تُحذف المحادثة في أي مكان.</string>
+    <string name="delete_unreachable_retry">حاول مرة أخرى</string>
+    <string name="delete_unreachable_phone_only">الحذف على هذا الهاتف فقط</string>
+    <string name="delete_both_sides_asked_to_erase">تم الحذف. طُلب من %1$s محو نسخته.</string>
+    <string name="chat_no_longer_available">لم تعد هذه المحادثة متاحة.</string>
+
+</resources>

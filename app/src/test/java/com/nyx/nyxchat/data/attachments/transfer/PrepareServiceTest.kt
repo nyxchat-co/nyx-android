@@ -1,0 +1,92 @@
+package com.nyx.nyxchat.data.attachments.transfer
+
+import android.content.pm.ServiceInfo
+import android.os.Build
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * [PrepareService]'s foreground type (`docs/protocols/attachments.md`, "On the device"): a video's transcode runs
+ * under it on API 34+, as `mediaProcessing` from API 35, where that type exists, and as `dataSync`
+ * on API 34. The manifest declares both ([com.nyx.nyxchat.MergedManifestTest]); below API 34 the
+ * preparation runs in the WorkManager foreground worker instead.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PrepareServiceTest {
+
+    @Test
+    fun `should start as mediaProcessing from API 35 and as dataSync on API 34`() {
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, PrepareService.foregroundType(Build.VERSION_CODES.UPSIDE_DOWN_CAKE))
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, PrepareService.foregroundType(Build.VERSION_CODES.VANILLA_ICE_CREAM))
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, PrepareService.foregroundType(Build.VERSION_CODES.BAKLAVA))
+    }
+
+    @Test
+    fun `should run a pass that ended wanting another try again itself, until the runner gives the item up`() = runTest {
+        // A pick the provider cannot read: two passes end wanting another try, and the third finds the item failed for good
+        val answers = ArrayDeque(listOf(TransferJobOutcome.RETRY, TransferJobOutcome.RETRY, TransferJobOutcome.DONE))
+        var passes = 0
+
+        val outcome = runPreparePasses {
+            passes++
+            answers.removeFirst()
+        }
+
+        assertEquals(TransferJobOutcome.DONE, outcome)
+        assertEquals(3, passes)
+        assertEquals(2 * PREPARE_RERUN_DELAY_MILLIS, currentTime)
+    }
+
+    @Test
+    fun `should stop rerunning after the passes the runner counts as a stall, and leave the last one wanting a try`() = runTest {
+        var passes = 0
+
+        val outcome = runPreparePasses {
+            passes++
+            TransferJobOutcome.RETRY
+        }
+
+        assertEquals(TransferJobOutcome.RETRY, outcome)
+        assertEquals(TransferRunner.MAX_STALLED_PASSES, passes)
+    }
+
+    @Test
+    fun `should run a pass that did not end wanting a try once`() = runTest {
+        listOf(TransferJobOutcome.DONE, TransferJobOutcome.NO_SESSION, TransferJobOutcome.STOPPED, TransferJobOutcome.WAITING).forEach { ended ->
+            var passes = 0
+
+            val outcome = runPreparePasses {
+                passes++
+                ended
+            }
+
+            assertEquals(ended, outcome)
+            assertEquals(ended.name, 1, passes)
+        }
+    }
+
+    @Test
+    fun `should run no more passes once the service is stopped while it waits to rerun`() = runTest {
+        var passes = 0
+        val running = launch {
+            runPreparePasses {
+                passes++
+                TransferJobOutcome.RETRY
+            }
+        }
+        runCurrent()
+        assertEquals(1, passes)
+
+        running.cancel()
+        advanceTimeBy(10 * PREPARE_RERUN_DELAY_MILLIS)
+        runCurrent()
+
+        assertEquals(1, passes)
+    }
+}

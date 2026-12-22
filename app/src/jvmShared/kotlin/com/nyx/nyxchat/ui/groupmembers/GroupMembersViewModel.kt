@@ -1,0 +1,299 @@
+package com.nyx.nyxchat.ui.groupmembers
+
+import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
+import com.nyx.nyxchat.domain.group.GroupFailure
+import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
+import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupInviteStanding
+import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
+import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.utils.logging.Logger
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * ViewModel for the group member picker.
+ *
+ * Lists the people the user already has a one-to-one chat with, lets them pick several, and fans
+ * an invite out to each. One failing invite does not abort the others: the failures are reported
+ * per person and stay selected so a retry only re-sends those.
+ */
+@HiltViewModel
+class GroupMembersViewModel @Inject constructor(
+    private val getConversationsUseCase: GetConversationsUseCase,
+    private val getGroupInviteStandingUseCase: GetGroupInviteStandingUseCase,
+    private val sendGroupInviteUseCase: SendGroupInviteUseCase,
+    private val navigationHandler: NavigationHandler,
+    private val savedStateHandle: SavedStateHandle,
+) : BaseViewModel() {
+
+    companion object {
+        private const val TAG = "GroupMembersViewModel"
+        const val ARG_GROUP_ID = "groupId"
+        private const val KEY_SEARCH_QUERY = "group_members_search_query"
+
+        @VisibleForTesting
+        internal const val KEY_SELECTED_DIDS = "group_members_selected_dids"
+    }
+
+    private val groupId: String = savedStateHandle.get<String>(ARG_GROUP_ID).orEmpty()
+
+    /** Live collection of the conversation list; cancelled and replaced on every retry. */
+    private var candidatesJob: Job? = null
+
+    private val _uiState = MutableStateFlow(
+        GroupMembersUiState(
+            groupId = groupId,
+            searchQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY).orEmpty(),
+            selectedDids = savedStateHandle.get<ArrayList<String>>(KEY_SELECTED_DIDS)?.toSet().orEmpty(),
+        ),
+    )
+    val uiState: StateFlow<GroupMembersUiState> = _uiState.asStateFlow()
+
+    init {
+        loadCandidates()
+    }
+
+    /**
+     * Observes the conversation list and keeps the invitable DIRECT chats in state.
+     *
+     * The conversation flow is backed by Room and never completes, so the collector is held in
+     * [candidatesJob] and cancelled before relaunching — otherwise every retry would stack one
+     * more live collection on top of the last.
+     */
+    private fun loadCandidates() {
+        candidatesJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, loadFailed = false) }
+
+        candidatesJob = viewModelScope.launch {
+            try {
+                refreshInviteStanding()
+                collectCandidates()
+            } catch (e: CancellationException) {
+                // Expected when a retry supersedes this collection.
+                throw e
+            } catch (throwable: Throwable) {
+                handleError(throwable, showGlobalBanner = false)
+                _uiState.update { it.copy(isLoading = false, loadFailed = true) }
+            }
+        }
+    }
+
+    /**
+     * Loads who is already in the group, who already has an invite waiting, and who the group's
+     * creator removed.
+     *
+     * A failure here only costs those hints, so the lookup degrades to nobody marked rather than
+     * failing the whole screen. The repository still refuses to invite back a member the creator
+     * removed when anybody else asks.
+     */
+    private suspend fun refreshInviteStanding() {
+        val standing = try {
+            getGroupInviteStandingUseCase(groupId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only: the failure may carry identifiers
+            Logger.w(TAG, "Could not load where the contacts stand in the group: ${e.javaClass.simpleName}")
+            GroupInviteStanding()
+        }
+        _uiState.update {
+            it.copy(
+                invitedDids = standing.invitedPairwiseDids,
+                memberDids = standing.memberPairwiseDids,
+                removedDids = standing.removedPairwiseDids,
+            )
+        }
+    }
+
+    private suspend fun collectCandidates() {
+        getConversationsUseCase()
+            .catch { throwable ->
+                Logger.w(TAG, "Failed to load conversations for the member picker: ${throwable.javaClass.simpleName}")
+                _uiState.update { it.copy(isLoading = false, loadFailed = true) }
+            }
+            .collect { conversations ->
+                val candidates = conversations.mapNotNull { it.toCandidateOrNull() }
+                _uiState.update { state ->
+                    state.copy(
+                        isLoading = false,
+                        loadFailed = false,
+                        candidates = candidates,
+                        // Drop selections whose conversation disappeared while we were away,
+                        // anyone who has since been invited from another device, anyone we know
+                        // is already in the group, and anyone only the creator may invite back.
+                        selectedDids = state.selectedDids
+                            .intersect(candidates.mapTo(mutableSetOf()) { it.pairwiseDid })
+                            .filter { state.isPickable(it) }
+                            .toSet(),
+                    )
+                }
+            }
+    }
+
+    /**
+     * A conversation is invitable when it is an active one-to-one chat with a reachable peer.
+     */
+    private fun Conversation.toCandidateOrNull(): MemberCandidate? {
+        if (type != ConversationType.DIRECT || status != ConversationStatus.ACTIVE) return null
+        val other = getOtherParticipant() ?: return null
+        if (other.userId.isBlank()) return null
+        return MemberCandidate(
+            conversationId = id,
+            pairwiseDid = other.userId,
+            displayName = other.displayName,
+            avatarUrl = other.avatarUrl,
+        )
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        savedStateHandle[KEY_SEARCH_QUERY] = query
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    /**
+     * Adds or removes a person from the selection.
+     */
+    fun onCandidateToggled(pairwiseDid: String) {
+        if (!_uiState.value.isPickable(pairwiseDid)) return
+        val updated = with(_uiState.value.selectedDids) {
+            if (contains(pairwiseDid)) minus(pairwiseDid) else plus(pairwiseDid)
+        }
+        savedStateHandle[KEY_SELECTED_DIDS] = ArrayList(updated)
+        _uiState.update { state ->
+            state.copy(
+                selectedDids = updated,
+                // A fresh toggle clears the previous attempt's failure banner.
+                failedDids = state.failedDids - pairwiseDid,
+                allInvitesFailed = false,
+            )
+        }
+    }
+
+    /**
+     * Sends one invite per selected person.
+     *
+     * Every invite is attempted even if earlier ones fail. When all of them land the picker is
+     * replaced by the group chat; otherwise we stay put so the failures are readable and
+     * retryable.
+     */
+    fun onInviteClicked() {
+        val state = _uiState.value
+        val selected = state.candidates.filter { it.pairwiseDid in state.selectedDids }
+        if (selected.isEmpty() || state.isInviting) return
+
+        _uiState.update {
+            it.copy(isInviting = true, failedDids = emptySet(), allInvitesFailed = false)
+        }
+
+        launchWithErrorHandling {
+            val failed = mutableSetOf<String>()
+            // Invites sent again less than a minute ago, or to a member already: nothing went out, and nothing failed
+            val tooSoon = mutableSetOf<String>()
+            for (candidate in selected) {
+                // A cancellation ends the fan-out; it is not a failed invite
+                val result = try {
+                    sendGroupInviteUseCase(
+                        groupId = groupId,
+                        contactPairwiseDid = candidate.pairwiseDid,
+                        contactName = candidate.displayName,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+
+                if (result.exceptionOrNull().let { it is GroupFailure.ResendTooSoon || it is GroupFailure.AlreadyMember }) {
+                    tooSoon += candidate.pairwiseDid
+                } else if (result.isFailure) {
+                    // The name is relationship metadata; the failure itself is what we log.
+                    Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+                    failed += candidate.pairwiseDid
+                    if (result.exceptionOrNull() is GroupFailure.SocketNotConnected) {
+                        // No connection: none of the others can go either, and the person is told so
+                        // rather than left to read it from the failed marks
+                        failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
+                        showBanner(RequireConnectionUseCase.needsConnection())
+                        break
+                    }
+                }
+            }
+
+            val invited = selected.map { it.pairwiseDid }.filterNot { it in failed || it in tooSoon }
+
+            if (failed.isEmpty() && invited.isEmpty()) {
+                _uiState.update { it.copy(isInviting = false, selectedDids = emptySet()) }
+                savedStateHandle[KEY_SELECTED_DIDS] = ArrayList<String>()
+            } else if (failed.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isInviting = false,
+                        selectedDids = emptySet(),
+                        invitedDids = it.invitedDids + invited,
+                    )
+                }
+                savedStateHandle[KEY_SELECTED_DIDS] = ArrayList<String>()
+                openGroupChat()
+            } else {
+                savedStateHandle[KEY_SELECTED_DIDS] = ArrayList(failed)
+                _uiState.update {
+                    it.copy(
+                        isInviting = false,
+                        // Keep only the failures selected so "Invite" retries exactly those.
+                        selectedDids = failed,
+                        failedDids = failed,
+                        allInvitesFailed = failed.size == selected.size - tooSoon.size,
+                        invitedDids = it.invitedDids + invited,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Leaves the picker for the group chat without inviting anyone else.
+     */
+    fun onSkipClicked() {
+        openGroupChat()
+    }
+
+    fun onBackClicked() {
+        navigationHandler.navigateUp()
+    }
+
+    fun onRetryLoad() {
+        loadCandidates()
+    }
+
+    /**
+     * Opens the group chat and drops the picker from the back stack — backing out of the chat
+     * should not land the user in the picker again.
+     */
+    private fun openGroupChat() {
+        if (groupId.isBlank()) {
+            navigationHandler.navigateUp()
+            return
+        }
+        navigationHandler.navigate(Destinations.chatRoute(groupId)) {
+            popUpTo(Destinations.GROUP_MEMBERS_ROUTE) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Programma invio</string>
+    <string name="schedule_sheet_title">Programma invio</string>
+    <string name="schedule_sheet_explainer">Nyx lo invia all\'ora che scegli. Se a quell\'ora Nyx è bloccato, parte quando lo sblocchi.</string>
+    <string name="schedule_option_later_today">Più tardi oggi</string>
+    <string name="schedule_option_tomorrow_morning">Domani mattina</string>
+    <string name="schedule_option_custom">Scegli data e ora</string>
+    <string name="schedule_sends_today">Invio oggi alle %1$s</string>
+    <string name="schedule_sends_tomorrow">Invio domani alle %1$s</string>
+    <string name="schedule_sends_day">Invio %1$s alle %2$s</string>
+    <string name="schedule_sends_when_unlocked">Verrà inviato allo sblocco</string>
+    <string name="schedule_past_time">Scegli un orario futuro</string>
+    <string name="schedule_done">Programmato</string>
+    <string name="schedule_error_not_scheduled">Impossibile programmare questo messaggio</string>
+    <string name="schedule_error_gone">Questo messaggio è già stato inviato o eliminato</string>
+    <string name="schedule_menu_title">Messaggio programmato</string>
+    <string name="schedule_menu_edit">Modifica testo</string>
+    <string name="schedule_menu_change_time">Cambia orario</string>
+    <string name="schedule_menu_send_now">Invia ora</string>
+    <string name="schedule_edit_title">Modifica messaggio programmato</string>
+    <string name="schedule_edit_save">Salva</string>
+    <string name="schedule_picker_date_title">Scegli la data</string>
+    <string name="schedule_picker_time_title">Scegli l\'ora</string>
+    <string name="schedule_picker_next">Avanti</string>
+    <string name="schedule_picker_confirm">Programma</string>
+    <string name="schedule_bubble_action">Apri le opzioni del messaggio programmato</string>
+
+</resources>

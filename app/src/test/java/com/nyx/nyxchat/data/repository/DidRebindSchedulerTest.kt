@@ -1,0 +1,83 @@
+package com.nyx.nyxchat.data.repository
+
+import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DidRebindSchedulerTest {
+
+    @Test
+    fun `the mean gap spreads the week over the chats left, between half an hour and six hours`() {
+        val hour = 60L * 60 * 1000
+        assertEquals(6 * hour, DidRebindScheduler.meanGapMs(1))
+        assertEquals(6 * hour, DidRebindScheduler.meanGapMs(0))
+        assertEquals(7L * 24 * hour / 50, DidRebindScheduler.meanGapMs(50))
+        assertEquals(hour / 2, DidRebindScheduler.meanGapMs(100_000))
+    }
+
+    @Test
+    fun `a gap is zero at the lowest draw and grows with it`() {
+        assertEquals(0L, DidRebindScheduler.gapMs(10, 0.0))
+        assertTrue(DidRebindScheduler.gapMs(10, 0.9) > DidRebindScheduler.gapMs(10, 0.5))
+    }
+
+    @Test
+    fun `the back gap spreads an hour over the chats left, between 30 seconds and 5 minutes, and is never under 30 seconds`() {
+        val minute = 60L * 1000
+        assertEquals(5 * minute, DidRebindScheduler.backMeanGapMs(1))
+        assertEquals(5 * minute, DidRebindScheduler.backMeanGapMs(0))
+        assertEquals(5 * minute, DidRebindScheduler.backMeanGapMs(12))
+        assertEquals(2 * minute, DidRebindScheduler.backMeanGapMs(30))
+        assertEquals(30_000L, DidRebindScheduler.backMeanGapMs(100_000))
+        assertEquals(30_000L, DidRebindScheduler.backGapMs(10, 0.0))
+        assertTrue(DidRebindScheduler.backGapMs(10, 0.99) > DidRebindScheduler.backGapMs(10, 0.5))
+    }
+
+    @Test
+    fun `a change of level ends the wait drawn for the other direction, and drawing one due time clears the other`() = runTest {
+        val store = mutableMapOf<String, String>()
+        val preferences = object : AutoDownloadPreferences {
+            override fun getString(key: String) = store[key]
+
+            override fun putString(key: String, value: String) {
+                store[key] = value
+            }
+        }
+        var maximum = false
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+
+            override val isLevelChosen = true
+        }
+        val sender: DidRebindSender = mock()
+        whenever(sender.waiting()).thenReturn(3)
+        whenever(sender.arrivals()).thenReturn(emptyFlow())
+        val scheduler = DidRebindScheduler(sender, preferences, mock(), mode, backgroundScope)
+
+        scheduler.start()
+        runCurrent()
+        assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MOVE_BACK).toLong() > 0L)
+        assertTrue(store[DidRebindScheduler.KEY_NEXT_MOVE].isNullOrEmpty())
+
+        maximum = true
+        testScheduler.advanceTimeBy(DidRebindScheduler.SETTLE_EVERY_MS + 1)
+        testScheduler.runCurrent()
+
+        assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MOVE).toLong() > 0L)
+        assertEquals("", store[DidRebindScheduler.KEY_NEXT_MOVE_BACK])
+        verify(sender, never()).moveNext()
+        scheduler.stop()
+    }
+}

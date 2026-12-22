@@ -1,0 +1,122 @@
+package com.nyx.nyxchat.ui.transfer
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.di.DefaultDispatcher
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.backup.RestoreFlowStore
+import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.JoinProgress
+import com.nyx.nyxchat.domain.devices.JoinStep
+import com.nyx.nyxchat.domain.devices.LinkCodec
+import com.nyx.nyxchat.domain.devices.LinkRefusal
+import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
+import com.nyx.nyxchat.ui.common.QrBitmap
+import com.nyx.nyxchat.ui.common.toBitmap
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.random.Random
+
+data class LinkJoinUiState(
+    val step: JoinStep = JoinStep.IDLE,
+    val qr: QrBitmap? = null,
+    val codeFailed: Boolean = false,
+    val refusal: LinkRefusal? = null,
+)
+
+enum class LinkJoinEvent { GoHome, GoWelcome }
+
+/** Onboarding, after the PIN: this device shows the code the main device scans, then waits for the account to arrive. */
+@HiltViewModel
+class LinkJoinViewModel @Inject constructor(
+    private val join: JoinAccountUseCase,
+    private val progress: JoinProgress,
+    private val renderQr: RenderQrCodeUseCase,
+    private val flow: RestoreFlowStore,
+    private val authState: AuthenticationStateManager,
+    @DefaultDispatcher private val bitmapDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(LinkJoinUiState())
+    val uiState: StateFlow<LinkJoinUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<LinkJoinEvent>(Channel.BUFFERED)
+    val events: Flow<LinkJoinEvent> = _events.receiveAsFlow()
+
+    private var sessionOpened = false
+    private var renewal: Job? = null
+
+    init {
+        progress.step.onEach { step ->
+            _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value)
+            if (step == JoinStep.DONE) {
+                flow.clear()
+                _events.trySend(LinkJoinEvent.GoHome)
+            }
+        }.launchIn(viewModelScope)
+        showCode()
+    }
+
+    /** A new code, after a failed join or a code that could not be made. */
+    fun showCode() {
+        renewal?.cancel()
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(qr = null, codeFailed = false)
+            val text = try {
+                if (!sessionOpened) {
+                    authState.onSetupCompleted()
+                    sessionOpened = true
+                }
+                join.showCode()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (text == null) {
+                _uiState.value = _uiState.value.copy(codeFailed = true)
+                return@launch
+            }
+            renewal = viewModelScope.launch {
+                delay(LinkCodec.RENEW_SECONDS * 1000 - Random.nextLong(RENEW_JITTER_MS))
+                if (progress.step.value == JoinStep.SHOWING_CODE) showCode()
+            }
+            _uiState.value = try {
+                _uiState.value.copy(qr = renderQr(text, QR_PIXELS).toBitmap(bitmapDispatcher))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value.copy(codeFailed = true)
+            }
+        }
+    }
+
+    fun onCancelClicked() {
+        renewal?.cancel()
+        viewModelScope.launch {
+            join.cancel()
+            authState.setSetupCompletedState(false)
+            sessionOpened = false
+            flow.clear()
+            _events.trySend(LinkJoinEvent.GoWelcome)
+        }
+    }
+
+    private companion object {
+        const val QR_PIXELS = 768
+        const val RENEW_JITTER_MS = 60_000L
+    }
+}

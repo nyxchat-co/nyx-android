@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Supprimer aussi pour %1$s</string>
+    <string name="delete_also_direct_note">Nyx demande à l\'application de %1$s de supprimer aussi cette discussion. Il ne peut pas le garantir : la demande attend jusqu\'à 30 jours si la personne est hors ligne, une application peut l\'ignorer, et tout ce qui a été enregistré, transféré ou sauvegardé reste.</string>
+    <string name="delete_also_group">Supprimer aussi mes messages pour tout le monde</string>
+    <string name="delete_also_group_note">Les applications des membres sont invitées à supprimer les messages que vous avez envoyés. Les messages des autres restent, et chacun peut en avoir gardé une copie.</string>
+    <string name="delete_also_whistle">Supprimer aussi chez %1$s</string>
+    <string name="delete_also_whistle_note">Nyx demande au serveur de %1$s d\'effacer le fil : messages, fichiers et clés qui les ouvrent. Il ne peut pas annuler ce que les opérateurs ont déjà lu, copié ou exporté, et une organisation peut conserver un fil qu\'elle a placé sous séquestre légal ou bloqué.</string>
+    <string name="delete_also_many">Supprimer aussi de l\'autre côté</string>
+    <string name="delete_also_many_note">Nyx demande aux autres applications et organisations de supprimer aussi. Il ne peut pas garantir qu\'elles le feront.</string>
+    <string name="delete_unreachable_title">Impossible de joindre %1$s</string>
+    <string name="delete_unreachable_message">Le fil n\'a été supprimé nulle part.</string>
+    <string name="delete_unreachable_retry">Réessayer</string>
+    <string name="delete_unreachable_phone_only">Supprimer uniquement sur ce téléphone</string>
+    <string name="delete_both_sides_asked_to_erase">Supprimé. %1$s a été invité à effacer sa copie.</string>
+    <string name="chat_no_longer_available">Cette discussion n\'est plus disponible.</string>
+
+</resources>

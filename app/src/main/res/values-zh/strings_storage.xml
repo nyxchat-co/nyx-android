@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">存储空间</string>
+    <string name="storage_settings_row">存储空间</string>
+    <string name="storage_settings_description">查看 Nyx 在这部手机上占用的空间并释放存储。</string>
+    <string name="storage_title">存储空间</string>
+    <string name="storage_subtitle">Nyx 在这部手机上保存的内容。</string>
+    <string name="storage_loading">正在加载存储用量</string>
+    <string name="storage_usage_title">用量</string>
+    <string name="storage_total">Nyx 占用 %1$s</string>
+    <string name="storage_messages">消息</string>
+    <string name="storage_media">媒体</string>
+    <string name="storage_cache">缓存</string>
+    <string name="storage_actions_title">释放空间</string>
+    <string name="storage_delete_media">删除早于以下时间的媒体…</string>
+    <string name="storage_delete_media_description">从这部手机上删除照片、视频、语音消息和文件，消息会保留。</string>
+    <string name="storage_delete_media_chat_description">从这部手机上删除此聊天的照片、视频、语音消息和文件，消息会保留。</string>
+    <string name="storage_age_30_days">30 天</string>
+    <string name="storage_age_90_days">90 天</string>
+    <string name="storage_age_1_year">1 年</string>
+    <string name="storage_age_all">所有媒体</string>
+    <string name="storage_auto_delete_title">自动删除</string>
+    <string name="storage_auto_delete_description">每天先删除这部手机上的旧媒体，再删除旧消息。</string>
+    <string name="storage_auto_delete_sheet_title">自动删除早于以下时间的内容</string>
+    <string name="storage_auto_delete_off">关闭</string>
+    <string name="storage_auto_delete_footnote">自动删除不会移除正在发送或发送失败的消息、系统消息，以及仍在等待接受的聊天。</string>
+    <string name="storage_auto_delete_confirm_title">删除早于%1$s的消息？</string>
+    <string name="storage_auto_delete_confirm_body">早于 %1$s 的消息和媒体会立即从此手机中删除，之后大约每天删除一次。</string>
+    <string name="storage_auto_delete_confirm_action">删除</string>
+    <string name="storage_chats_title">聊天</string>
+    <string name="storage_chats_empty">还没有聊天占用存储空间。</string>
+    <string name="storage_chat_open">打开 %1$s 的存储空间</string>
+    <string name="storage_chat_subtitle">此聊天在这部手机上占用的空间。</string>
+    <string name="storage_clear_chat">在这部手机上清空此聊天</string>
+    <string name="storage_clear_chat_description">在此删除其消息和媒体，会话和联系人会保留。</string>
+    <string name="storage_confirm_media_title">要从这部手机删除媒体吗？</string>
+    <string name="storage_confirm_media_body_age">早于 %1$s 的媒体将从这部手机删除。消息会保留。收到的项目仅在仍可用时（发送后不足 30 天）才能重新下载。</string>
+    <string name="storage_confirm_media_body_all">所有媒体将从这部手机删除。消息会保留。收到的项目仅在仍可用时（发送后不足 30 天）才能重新下载。</string>
+    <string name="storage_confirm_clear_title">要清空此聊天吗？</string>
+    <string name="storage_confirm_clear_body">%1$s 的所有消息和媒体将从这部手机删除，会话和联系人会保留。</string>
+    <string name="storage_confirm_clear_action">清空聊天</string>
+    <string name="storage_confirm_delete">删除</string>
+    <string name="storage_confirm_cancel">取消</string>
+    <string name="storage_confirm_only_here">仅从这部手机删除，聊天中的其他人会保留各自的副本。</string>
+    <string name="storage_result_media_removed">已从这部手机删除 %1$s 媒体</string>
+    <string name="storage_result_nothing_to_remove">没有可删除的内容</string>
+    <string name="storage_result_chat_cleared">已在这部手机上清空聊天</string>
+    <string name="storage_error_generic">出了点问题，请重试。</string>
+    <string name="storage_low_space_banner">手机存储空间即将用完 · Nyx 占用 %1$s</string>
+    <string name="storage_low_space_open">打开存储空间</string>
+    <string name="storage_low_space_dismiss">7 天内不再提示</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="other">%d 条消息</item>
+    </plurals>
+</resources>

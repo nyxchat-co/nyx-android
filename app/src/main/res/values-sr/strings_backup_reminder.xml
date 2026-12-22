@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Podseti me na rezervnu kopiju</string>
+    <string name="backup_reminder_description">Obaveštenje kada poslednja rezervna kopija postane stara.</string>
+    <string name="backup_reminder_off">Isključeno</string>
+    <string name="backup_reminder_weekly">Nedeljno</string>
+    <string name="backup_reminder_monthly">Mesečno</string>
+    <string name="backup_reminder_title">Vreme je za rezervnu kopiju</string>
+    <string name="backup_reminder_never">Još niste napravili rezervnu kopiju</string>
+    <string name="notification_channel_backup_reminder">Podsetnici za rezervnu kopiju</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">Poslednja kopija napravljena je pre %d dan</item>
+        <item quantity="few">Poslednja kopija napravljena je pre %d dana</item>
+        <item quantity="many">Poslednja kopija napravljena je pre %d dana</item>
+        <item quantity="other">Poslednja kopija napravljena je pre %d dana</item>
+    </plurals>
+</resources>

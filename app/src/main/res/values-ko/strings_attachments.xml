@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="attachment_whistle_warning_photo">사진으로 당신의 휴대전화와 촬영 장소가 드러날 수 있습니다. 스크린샷에는 화면 크기가 나타납니다.</string>
+    <string name="attachment_whistle_warning_document">파일 안에 남는 것: 작성자 이름, 편집 기록과 댓글, EXIF가 포함된 삽입 이미지, 프린터 추적 점, 그리고 내용 자체.</string>
+    <string name="attachment_whistle_warning_voice">목소리로 당신이 식별될 수 있습니다</string>
+    <string name="attachment_whistle_warning_cancel">취소</string>
+    <string name="attachment_whistle_warning_continue">계속</string>
+    <string name="attachment_whistle_warning_send">보내기</string>
+    <string name="attachment_whistle_keep_name">원래 이름 유지</string>
+    <string name="attachment_whistle_keep_name_supporting">끄면 파일이 형식에 맞는 확장자의 “document”로 전송됩니다.</string>
+    <string name="attachment_whistle_keep_name_state_on">켜짐</string>
+    <string name="attachment_whistle_keep_name_state_off">꺼짐</string>
+    <string name="attachment_error_not_accepted">조직에서 이 파일을 받지 않습니다</string>
+    <string name="attachment_state_unopenable_by_organisation">조직에서 열 수 없었습니다</string>
+
+    <string name="attachment_fallback_photo">이 기기로 전달할 수 없는 사진을 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>
+    <string name="attachment_fallback_video">이 기기로 전달할 수 없는 동영상을 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>
+    <string name="attachment_fallback_voice">이 기기로 전달할 수 없는 음성 메시지를 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>
+    <string name="attachment_fallback_file">이 기기로 전달할 수 없는 파일을 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>
+
+    <string name="content_desc_attach">사진 또는 파일 첨부</string>
+    <string name="attachment_sheet_title">첨부</string>
+    <string name="attachment_sheet_camera">카메라</string>
+    <string name="attachment_sheet_photos">사진</string>
+    <string name="attachment_sheet_files">파일</string>
+
+    <string name="attachment_strip_photo">사진</string>
+    <string name="attachment_strip_camera_photo">카메라 사진</string>
+    <string name="attachment_strip_file">파일</string>
+    <string name="content_desc_attachment_remove">%1$s 제거</string>
+    <string name="attachment_caption_placeholder">설명 추가</string>
+
+    <string name="attachment_send_as_file">파일로 보내기</string>
+    <string name="attachment_send_as_file_item">%1$s을(를) 파일로 보내기</string>
+    <string name="attachment_send_as_file_supporting">크기를 줄이지 않고 원본을 보냅니다. 위치 등 안에 저장된 정보가 그대로 남습니다.</string>
+    <string name="attachment_send_as_file_state_on">켜짐</string>
+    <string name="attachment_send_as_file_state_off">꺼짐</string>
+
+    <string name="attachment_error_too_many_items">한 번에 최대 10개까지 첨부할 수 있습니다</string>
+    <string name="attachment_error_too_large">이 파일은 너무 큽니다(최대 100MB)</string>
+    <string name="attachment_error_not_available">이 대화에서는 첨부 파일을 보낼 수 없습니다</string>
+    <string name="attachment_error_not_sent">첨부 파일을 보내지 못했습니다</string>
+    <string name="attachment_error_capture_failed">사진을 찍지 못했습니다</string>
+
+    <string name="content_desc_camera_shutter">사진 찍기</string>
+    <string name="content_desc_camera_flip">카메라 전환</string>
+    <string name="content_desc_camera_close">카메라 닫기</string>
+    <string name="camera_permission_message">사진을 찍으려면 카메라 접근을 허용하세요. 사진은 Nyx 안에 남고 위치나 카메라 정보 없이 전송됩니다.</string>
+
+    <string name="camera_mode_photo">사진</string>
+    <string name="camera_mode_video">동영상</string>
+    <string name="content_desc_camera_record">녹화 시작</string>
+    <string name="content_desc_camera_stop">녹화 중지</string>
+    <string name="content_desc_camera_recording_time">녹화 중, %1$s</string>
+    <string name="camera_video_without_sound">소리 없이 녹화 중</string>
+    <string name="camera_allow_microphone">마이크 허용</string>
+    <string name="attachment_error_record_failed">동영상을 녹화하지 못했습니다</string>
+    <string name="attachment_strip_video">동영상</string>
+    <string name="attachment_strip_camera_video">카메라 동영상</string>
+    <string name="attachment_error_too_long">이 동영상은 너무 깁니다(최대 15분)</string>
+
+    <string name="attachment_export_warning_other_app">다른 앱이 인터넷에 연결해 당신의 IP 주소와 이 파일을 연 시점을 드러낼 수 있습니다.</string>
+    <string name="attachment_export_warning_office">Office 문서는 열릴 때 인터넷에서 콘텐츠를 불러오는 경우가 많습니다.</string>
+
+    <string name="attachment_export_open_with">다른 앱으로 열기…</string>
+    <string name="attachment_export_share">공유…</string>
+    <string name="attachment_export_save">기기에 저장</string>
+    <string name="attachment_export_confirm_open_title">다른 앱에서 열까요?</string>
+    <string name="attachment_export_confirm_share_title">다른 앱과 공유할까요?</string>
+    <string name="attachment_export_cancel">취소</string>
+    <string name="attachment_export_continue">계속</string>
+    <string name="attachment_export_saved">저장됨</string>
+    <string name="attachment_export_save_failed">저장할 수 없습니다</string>
+    <string name="attachment_export_open_failed">다른 앱에서 열 수 없습니다</string>
+    <string name="attachment_export_share_failed">공유할 수 없습니다</string>
+    <string name="attachment_export_no_app">이 파일을 열 수 있는 앱이 없습니다</string>
+    <string name="attachment_export_preparing">준비 중…</string>
+
+    <string name="attachment_preview_photo">사진</string>
+    <string name="attachment_preview_video">동영상</string>
+    <string name="attachment_preview_voice">음성 메시지</string>
+    <string name="attachment_preview_file">파일</string>
+
+    <string name="attachment_state_preparing_photo">사진 준비 중…</string>
+    <string name="attachment_state_preparing_video">동영상 준비 중…</string>
+    <string name="attachment_state_preparing_voice">음성 메시지 준비 중…</string>
+    <string name="attachment_state_preparing_file">파일 준비 중…</string>
+    <string name="attachment_state_waiting_to_send">전송 대기 중</string>
+    <string name="attachment_state_sending">전송 중…</string>
+    <string name="attachment_state_downloading">다운로드 중…</string>
+    <string name="attachment_state_expired">만료됨</string>
+    <string name="attachment_state_unavailable">더 이상 사용할 수 없음</string>
+    <string name="attachment_state_expired_before_sending">전송 전에 만료됨</string>
+    <string name="attachment_state_corrupt">열 수 없습니다 (손상됨)</string>
+    <string name="attachment_state_unopenable">열 수 없습니다</string>
+    <string name="attachment_state_type_mismatch">내용이 형식과 일치하지 않습니다</string>
+
+    <string name="attachment_error_source_gone">원본을 더 이상 사용할 수 없습니다</string>
+    <string name="attachment_error_server_unavailable">이 서버에서는 아직 첨부 파일을 사용할 수 없습니다.</string>
+    <string name="attachment_error_daily_limit">일일 첨부 파일 한도에 도달했습니다</string>
+    <string name="attachment_error_prepare">이 항목을 준비할 수 없습니다</string>
+
+    <string name="attachment_action_download">다운로드</string>
+    <string name="attachment_action_cancel">취소</string>
+    <string name="attachment_action_cancel_description">이 메시지 전송 취소</string>
+    <string name="attachment_action_cancel_download">다운로드 취소</string>
+    <string name="attachment_action_open_photo">사진 열기</string>
+    <string name="attachment_action_play_animation">애니메이션 재생</string>
+    <string name="attachment_action_open_video">동영상 재생</string>
+    <string name="attachment_action_play">재생</string>
+    <string name="attachment_action_pause">일시정지</string>
+
+    <string name="attachment_content_desc_photo">사진 첨부 파일</string>
+    <string name="attachment_content_desc_video">동영상 첨부 파일</string>
+    <string name="attachment_content_desc_voice">음성 메시지</string>
+    <string name="attachment_content_desc_file">첨부 파일</string>
+
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <string name="attachment_content_desc_playback_speed">재생 속도 %1$sx</string>
+    <string name="attachment_content_desc_voice_position">음성 메시지 재생 위치</string>
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <string name="content_desc_voice_record">음성 메시지 녹음</string>
+    <string name="attachment_voice_record_stop">녹음 중지</string>
+    <string name="attachment_voice_record_cancel">녹음 취소</string>
+    <string name="attachment_voice_recording">녹음 중</string>
+    <string name="attachment_voice_hold_hint">길게 눌러 녹음</string>
+    <string name="attachment_voice_slide_to_cancel">밀어서 취소</string>
+    <string name="attachment_voice_locked">녹음이 잠겼습니다</string>
+    <string name="attachment_voice_send">음성 메시지 보내기</string>
+    <string name="attachment_voice_permission_message">음성 메시지를 녹음하려면 마이크 접근을 허용하세요. 음성 메시지는 Nyx 안에 남고 메타데이터 없이 전송됩니다.</string>
+    <string name="attachment_voice_permission_allow">마이크 허용</string>
+    <string name="attachment_voice_permission_settings">설정 열기</string>
+    <string name="attachment_strip_voice">음성 메시지 %1$s</string>
+    <string name="attachment_error_microphone">마이크를 사용할 수 없습니다</string>
+    <string name="attachment_error_voice_alone">음성 메시지는 단독으로 전송됩니다</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">%2$d개 중 %1$d번째 사진</string>
+    <string name="attachment_album_cell_video">%2$d개 중 %1$d번째 동영상</string>
+    <string name="attachment_album_page">%2$d페이지 중 %1$d페이지</string>
+    <string name="attachment_album_page_next">다음 페이지</string>
+    <string name="attachment_album_page_previous">이전 페이지</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">한 번만 보기. 탭하여 열기.</string>
+    <string name="view_once_opened">열람함</string>
+    <string name="view_once_sent">한 번만 보기</string>
+    <string name="view_once_toggle_label">한 번만 보기</string>
+    <string name="view_once_toggle_on">켬</string>
+    <string name="view_once_toggle_off">끔</string>
+    <string name="view_once_toggle_supporting">상대방 휴대폰에서 한 번만 열 수 있으며 이후 삭제됩니다. 저장, 공유, 전달할 수 없습니다.</string>
+    <string name="attachment_viewer_view_once">한 번만 보기</string>
+    <string name="editor_title">사진 편집</string>
+    <string name="editor_crop">자르기</string>
+    <string name="editor_rotate">회전</string>
+    <string name="editor_draw">그리기</string>
+    <string name="editor_blur">흐림</string>
+    <string name="editor_undo">실행 취소</string>
+    <string name="editor_done">완료</string>
+    <string name="editor_discard_title">편집 내용을 버릴까요?</string>
+    <string name="editor_discard_body">사진이 편집기를 열기 전 상태로 돌아갑니다.</string>
+    <string name="editor_discard_keep">계속 편집</string>
+    <string name="editor_discard_confirm">버리기</string>
+    <string name="editor_reset">자르기 초기화</string>
+    <string name="editor_blur_hint">흐림 효과는 되돌릴 수 없습니다. 아래의 픽셀이 사라집니다.</string>
+    <string name="editor_edit_item">%1$s 편집</string>
+    <string name="editor_width_thin">가늘게</string>
+    <string name="editor_width_medium">보통</string>
+    <string name="editor_width_thick">굵게</string>
+    <string name="editor_color_white">흰색</string>
+    <string name="editor_color_black">검은색</string>
+    <string name="editor_color_yellow">노란색</string>
+    <string name="editor_color_red">빨간색</string>
+    <string name="editor_color_blue">파란색</string>
+    <string name="attachment_whistle_warning_edit_hint">얼굴, 이름, 번호를 흐리게 하려면 취소한 뒤 사진의 연필을 누르세요.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">공유</string>
+    <string name="attachment_viewer_save">저장</string>
+    <string name="attachment_viewer_show_in_chat">채팅에서 보기</string>
+    <string name="attachment_viewer_info">정보</string>
+    <string name="attachment_info_sent">보냄</string>
+    <string name="attachment_info_received">받음</string>
+    <string name="attachment_info_type">유형</string>
+    <string name="attachment_info_size">크기</string>
+    <string name="attachment_info_dimensions">치수</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        What an activity is built from before Compose draws, in the light palette (NyxLightColors);
+        NightMode hands the user's choice to AppCompat at process start, so values-night is picked
+        when the user chose Dark, or System on a dark phone.
+
+        The splash screen is the exception: it is the dark one for every phone and every Android
+        version. Before Android 12 the system draws the starting window from the phone's own night
+        setting, which cannot know the user's choice in Nyx, and from Android 12 it does the same
+        before any of the app runs. Dark, the default, is what the app always showed, so a light
+        phone must not flash a pale window first.
+    -->
+    <color name="nyx_window_background">#F7F8FC</color>
+    <color name="nyx_splash_background">#000000</color>
+    <color name="nyx_splash_logo">#FFFFFF</color>
+    <color name="nyx_accent">#2F5BD9</color>
+    <color name="nyx_on_accent">#FFFFFF</color>
+</resources>

@@ -1,0 +1,58 @@
+package com.nyx.nyxchat.domain.tor
+
+import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
+import com.nyx.nyxchat.domain.tor.usecase.ChooseInitialPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
+import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import org.mockito.kotlin.mock
+
+/**
+ * [MediatorRouteRepository] in memory: the level is whatever was set, and every [setPrivacyLevel] is
+ * recorded. With [lowerFails] a lowering is refused, as an unwritten one is by the real store; with
+ * [raiseUnstored] a raise takes effect and says it was not stored, as a raise whose write failed does.
+ * Built with [chosen] false it is an account that picked no level, which reads as Maximum; with
+ * [firstChoiceFails] the first choice is refused.
+ */
+internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRouteRepository {
+    private val level = MutableStateFlow(if (chosen) PrivacyLevel.STANDARD else PrivacyLevel.MAXIMUM)
+    override var isLevelChosen = chosen
+    var firstChoiceFails = false
+    override val privacyLevel: StateFlow<PrivacyLevel> get() = level
+    override val torForAll: Flow<Boolean> get() = level.map { it.torForAll }
+    override var isAvailable = true
+    var lowerFails = false
+    var raiseUnstored = false
+    val calls = mutableListOf<PrivacyLevel>()
+
+    fun startAt(start: PrivacyLevel) {
+        level.value = start
+    }
+
+    override fun chooseInitialLevel(level: PrivacyLevel): Boolean {
+        if (firstChoiceFails) return false
+        isLevelChosen = true
+        this.level.value = level
+        return true
+    }
+
+    override suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean {
+        calls += level
+        val raising = level > this.level.value
+        if (!raising && lowerFails) return false
+        this.level.value = level
+        return !(raising && raiseUnstored)
+    }
+}
+
+/** The first-choice use case of an account that has chosen already, for a test that only needs setup to complete. */
+internal fun chosenLevel() = ChooseInitialPrivacyLevelUseCase(
+    FakeMediatorRouteRepository(),
+    mock<PushRegistrationRepository>(),
+    SetStayConnectedUseCase(FakeStayConnectedRepository()),
+)

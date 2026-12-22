@@ -1,0 +1,135 @@
+package com.nyx.nyxchat.data.sync
+
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncRules
+import com.nyx.nyxchat.domain.sync.SyncWire
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class SyncWireTest {
+
+    private val fixture = JSONObject(checkNotNull(javaClass.getResourceAsStream("/sync_v1.json")).use { String(it.readBytes(), Charsets.UTF_8) })
+    private val body = fixture.getJSONObject("sync").getJSONObject("body")
+
+    private fun plain(value: Any?): Any? = when (value) {
+        is JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+        is JSONArray -> (0 until value.length()).map { plain(value.get(it)) }
+        is Number -> value.toLong()
+        else -> value
+    }
+
+    private fun conv() = body.getJSONArray("items").getJSONObject(3)
+
+    @Test
+    fun `the type is the one the fixture names`() {
+        assertTrue(SyncWire.TYPE.endsWith("/" + fixture.getJSONObject("sync").getString("type")))
+    }
+
+    @Test
+    fun `every item of the fixture is read, with its kind`() {
+        val kinds = (0 until body.getJSONArray("items").length()).map { body.getJSONArray("items").getJSONObject(it).getString("t") }
+
+        assertEquals(kinds, SyncWire.parse(body).map { it.t })
+        assertTrue(kinds.toSet().containsAll(SyncRules.KINDS))
+    }
+
+    @Test
+    fun `each typed item of the fixture is written back as it was read`() {
+        val typed = SyncWire.parse(body).filter { it !is SyncItem.Other }
+        val originals = body.getJSONArray("items").let { items -> (0 until items.length()).map { items.getJSONObject(it) } }.filter { it.getString("t") in typed.map { item -> item.t } }
+
+        assertEquals(6, typed.size)
+        assertEquals(originals.map(::plain), typed.map { plain(SyncWire.encode(it)) })
+    }
+
+    @Test
+    fun `the conv item of the fixture carries its state`() {
+        val item = SyncWire.parse(body).filterIsInstance<SyncItem.Conv>().single()
+
+        assertEquals(3L, item.rev)
+        assertEquals(0L, item.muteUntil)
+        assertTrue(item.pinned)
+        assertEquals("Ana", item.nickname)
+    }
+
+    @Test
+    fun `the contact item of the fixture reads as a chat with its rows record, and writes back`() {
+        val item = SyncWire.parse(body).single { it.t == LinkItems.CONTACT } as SyncItem.Other
+        val original = JSONObject(item.json)
+
+        val rows = checkNotNull(LinkItems.parseContact(item))
+
+        assertEquals(1, rows.size)
+        assertEquals(LinkItems.KIND_DIRECT, rows[0].kind)
+        assertEquals("Ana", rows[0].name)
+        assertEquals(original.getJSONArray("rows").getJSONObject(0).getString("conv"), rows[0].conv)
+        assertEquals("conversations", JSONObject(rows[0].data.single()).getString("t"))
+        assertEquals(plain(original), plain(JSONObject(LinkItems.contact(rows).json)))
+    }
+
+    @Test
+    fun `an item that is unreadable or of an unknown kind is left out and the others stay`() {
+        val good = JSONObject().put("t", "read").put("conv", "c").put("until", 5)
+        val broken = mapOf(
+            "no conv" to JSONObject().put("t", "read").put("until", 5),
+            "negative until" to JSONObject().put("t", "read").put("conv", "c").put("until", -1),
+            "pinned not a boolean" to conv().let { JSONObject(it.toString()).put("pinned", "yes") },
+            "inner not an object" to JSONObject().put("t", "sent").put("conv", "c").put("inner", "text"),
+            "ids not a list" to JSONObject().put("t", "local-delete").put("conv", "c").put("ids", "w1"),
+            "unknown kind" to JSONObject().put("t", "teleport"),
+            "no kind" to JSONObject().put("conv", "c"),
+        )
+
+        for ((why, item) in broken) {
+            val items = SyncWire.parse(JSONObject().put("items", JSONArray().put(item).put(good)))
+
+            assertEquals(why, listOf("read"), items.map { it.t })
+        }
+    }
+
+    @Test
+    fun `a local-delete holds at most 500 ids, the rest is cut and what is no id is left out`() {
+        val ids = JSONArray((0..SyncWire.MAX_IDS + 20).map { "id$it" }).put(7).put("")
+        val item = JSONObject().put("t", "local-delete").put("conv", "c").put("ids", ids)
+
+        val parsed = SyncWire.parse(JSONObject().put("items", JSONArray().put(item))).single() as SyncItem.LocalDelete
+
+        assertEquals((0 until SyncWire.MAX_IDS).map { "id$it" }, parsed.ids)
+    }
+
+    @Test
+    fun `a name and a nickname are cut at 256 characters and an empty one reads as none`() {
+        val long = "n".repeat(300)
+        val items = SyncWire.parse(
+            JSONObject().put(
+                "items",
+                JSONArray()
+                    .put(JSONObject().put("t", "settings").put("rev", 1).put("name", long).put("level", ""))
+                    .put(conv().put("nickname", "")),
+            ),
+        )
+
+        assertEquals("n".repeat(256), (items[0] as SyncItem.Settings).name)
+        assertEquals(null, (items[0] as SyncItem.Settings).level)
+        assertEquals(null, (items[1] as SyncItem.Conv).nickname)
+    }
+
+    @Test
+    fun `a body that is not an item list reads as no items, and a frame holds at most 256`() {
+        assertEquals(emptyList<SyncItem>(), SyncWire.parse("text"))
+        assertEquals(emptyList<SyncItem>(), SyncWire.parse(JSONObject().put("items", "x")))
+
+        val many = JSONArray((0 until SyncWire.MAX_ITEMS + 10).map { JSONObject().put("t", "unlink") })
+
+        assertEquals(SyncWire.MAX_ITEMS, SyncWire.parse(JSONObject().put("items", many)).size)
+    }
+}

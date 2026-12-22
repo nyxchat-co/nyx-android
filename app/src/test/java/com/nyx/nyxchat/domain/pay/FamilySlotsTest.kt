@@ -1,0 +1,138 @@
+package com.nyx.nyxchat.domain.pay
+
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FamilySlotsTest {
+    private class Store(val codes: MutableList<String> = mutableListOf()) : SlotCodeStore {
+        override suspend fun all() = codes.toList()
+        override suspend fun add(code: String) {
+            codes += code
+        }
+        override suspend fun remove(code: String) {
+            codes -= code
+        }
+        override suspend fun clear() {
+            codes.clear()
+        }
+    }
+
+    private class Transport(var reply: SlotsReply = SlotsReply.OK) : SlotsTransport {
+        val sent = mutableListOf<Pair<Credential, List<String>>>()
+        override suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply {
+            sent += purchase to hashes
+            return reply
+        }
+    }
+
+    private val store = Store()
+    private val transport = Transport()
+    private val play = FakePlayStore(listOf(held("nyx_family")))
+    private var next = 0
+    private val slots = FamilySlots(store, transport, play) { "code-${next++}" }
+
+    @Test
+    fun `a new code is kept once the issuer took the set with its hash`() = runTest {
+        val result = slots.add()
+
+        assertEquals(listOf("code-0"), (result as SlotsResult.Done).codes)
+        val (credential, hashes) = transport.sent.single()
+        assertEquals("play", credential.kind)
+        assertEquals(listOf(FamilySlots.hashHex("code-0")), hashes)
+        assertEquals(64, hashes.single().length)
+    }
+
+    @Test
+    fun `the hash is the lowercase hex of the SHA-256 of the code`() {
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", FamilySlots.hashHex("abc"))
+    }
+
+    @Test
+    fun `a refused set keeps no code`() = runTest {
+        transport.reply = SlotsReply.UNREACHABLE
+
+        assertEquals(SlotsResult.Failed, slots.add())
+        assertEquals(emptyList<String>(), store.codes)
+    }
+
+    @Test
+    fun `the fifth code is refused before anything is sent`() = runTest {
+        repeat(FamilySlots.MAX_SLOTS) { slots.add() }
+        transport.sent.clear()
+
+        assertEquals(SlotsResult.Full, slots.add())
+        assertTrue(transport.sent.isEmpty())
+    }
+
+    @Test
+    fun `removing a code sends the set without it`() = runTest {
+        slots.add()
+        slots.add()
+        transport.sent.clear()
+
+        slots.remove("code-0")
+
+        assertEquals(listOf(FamilySlots.hashHex("code-1")), transport.sent.single().second)
+        assertEquals(listOf("code-1"), store.codes)
+    }
+
+    @Test
+    fun `without a family purchase nothing is sent`() = runTest {
+        play.held = listOf(held("nyx"))
+
+        assertEquals(SlotsResult.NoFamilyPurchase, slots.add())
+        assertTrue(transport.sent.isEmpty())
+    }
+
+    @Test
+    fun `a rejected set keeps the rows`() = runTest {
+        slots.add()
+        transport.reply = SlotsReply.REJECTED
+
+        assertEquals(SlotsResult.Rejected, slots.add())
+        assertEquals(SlotsResult.Rejected, slots.remove("code-0"))
+        assertEquals(listOf("code-0"), store.codes)
+    }
+
+    @Test
+    fun `reset sends the empty set and then drops the rows`() = runTest {
+        slots.add()
+        slots.add()
+        transport.sent.clear()
+
+        assertEquals(SlotsResult.Done(emptyList()), slots.reset())
+
+        assertEquals(emptyList<String>(), transport.sent.single().second)
+        assertEquals(emptyList<String>(), store.codes)
+    }
+
+    @Test
+    fun `a cancelled caller still ends with the rows in step with the issuer`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val gated = SlotsTransport { _, _ ->
+            gate.await()
+            SlotsReply.OK
+        }
+        val job = launch { FamilySlots(store, gated, play) { "code-x" }.add() }
+        runCurrent()
+
+        job.cancel()
+        gate.complete(Unit)
+        job.join()
+
+        assertEquals(listOf("code-x"), store.codes)
+    }
+
+    @Test
+    fun `a failed reset keeps the rows`() = runTest {
+        slots.add()
+        transport.reply = SlotsReply.UNREACHABLE
+
+        assertEquals(SlotsResult.Failed, slots.reset())
+        assertEquals(listOf("code-0"), store.codes)
+    }
+}

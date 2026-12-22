@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">バックアップを通知</string>
+    <string name="backup_reminder_description">最後のバックアップから時間が経つと通知します。</string>
+    <string name="backup_reminder_off">オフ</string>
+    <string name="backup_reminder_weekly">毎週</string>
+    <string name="backup_reminder_monthly">毎月</string>
+    <string name="backup_reminder_title">バックアップの時間です</string>
+    <string name="backup_reminder_never">まだバックアップしていません</string>
+    <string name="notification_channel_backup_reminder">バックアップの通知</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="other">最後のバックアップは%d日前です</item>
+    </plurals>
+</resources>

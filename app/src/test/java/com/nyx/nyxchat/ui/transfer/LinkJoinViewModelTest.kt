@@ -1,0 +1,107 @@
+package com.nyx.nyxchat.ui.transfer
+
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.backup.RestoreFlowStore
+import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.JoinProgress
+import com.nyx.nyxchat.domain.devices.JoinStep
+import com.nyx.nyxchat.domain.devices.LinkCodec
+import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LinkJoinViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val join: JoinAccountUseCase = mock()
+    private val authState: AuthenticationStateManager = mock()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+
+    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), RestoreFlowStore(), authState, dispatcher)
+
+    @Test
+    fun `the session opens before the first code and only once across a retry`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.showCode()
+        advanceUntilIdle()
+
+        inOrder(authState, join) {
+            verify(authState).onSetupCompleted()
+            verify(join, times(2)).showCode()
+        }
+        verify(authState, times(1)).onSetupCompleted()
+    }
+
+    @Test
+    fun `Cancel closes the session`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onCancelClicked()
+        advanceUntilIdle()
+
+        verify(join).cancel()
+        verify(authState).setSetupCompletedState(false)
+    }
+
+    @Test
+    fun `a code after Cancel opens the session again`() = runTest(dispatcher) {
+        whenever(join.showCode()).thenReturn(null)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.onCancelClicked()
+        advanceUntilIdle()
+
+        viewModel.showCode()
+        advanceUntilIdle()
+
+        verify(authState, times(2)).onSetupCompleted()
+    }
+
+    @Test
+    fun `a code still on show is made anew before it lapses, and one that was scanned is not`() = runTest(dispatcher) {
+        whenever(join.showCode()).thenReturn("code")
+        val viewModel = viewModel()
+        progress.set(JoinStep.SHOWING_CODE)
+        runCurrent()
+        verify(join, times(1)).showCode()
+
+        advanceTimeBy(LinkCodec.RENEW_SECONDS * 1000 + 1)
+        runCurrent()
+        verify(join, times(2)).showCode()
+
+        progress.set(JoinStep.PAIRED)
+        advanceTimeBy(LinkCodec.RENEW_SECONDS * 1000 + 1)
+        runCurrent()
+        verify(join, times(2)).showCode()
+    }
+}

@@ -1,0 +1,420 @@
+package com.nyx.nyxchat.domain.gcall
+
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+
+/**
+ * The state machine of one group call (`docs/protocols/group-calls.md`): events in, [GroupCallEffect]s out, no
+ * clock but the one it is given, so every rule runs the same in a test as on the phone. One call at a time.
+ *
+ * - **Start.** The room is opened with the mediator and a seat is asked for; the group is told ([GroupCallEffect.AnnounceStart]) only
+ *   once the starter's media has connected, so a peek of the room that follows the start finds someone in it, and a hang-up before
+ *   that tells nobody anything. **Join** asks for a seat at once.
+ * - **A seat** ([GroupCallEffect.RequestJoin]) is a new pseudonym every time. A seat that is refused as unknown
+ *   ends the call; any other failure ends it too while joining, and is tried again for [RECONNECT_WINDOW_MS]
+ *   after a drop.
+ * - **Participants** are shown only after [GroupCallEvent.Proven]; one that is not proven in [PROOF_WINDOW_MS]
+ *   is ignored for good.
+ * - **Microphone and camera.** The starter and a person who joined from the in-app ring are heard at once;
+ *   anyone else joins muted. The camera is on only for a starter of a video call, and never by an event from outside.
+ * - **Hang up** leaves; when no proven participant is left it tells the group the call ended.
+ * - **Two starts at once.** A start of the same group with a lower call id that reaches a starter whose own call is younger than
+ *   [OWN_START_MOVE_MS] and has no one else in it makes the starter leave its call and join that one. The end is announced only when
+ *   our start already went out.
+ */
+class GroupCallManager(private val clock: () -> Long) {
+
+    private val mutableState = MutableStateFlow(GroupCallState())
+    val state: StateFlow<GroupCallState> = mutableState.asStateFlow()
+
+    private val outgoing = Channel<GroupCallEffect>(Channel.UNLIMITED)
+    val effects: Flow<GroupCallEffect> = outgoing.receiveAsFlow()
+
+    private class Remote(val pid: String, val seenAt: Long) {
+        var memberDid: String? = null
+        var proven = false
+        var ignored = false
+        var muted = false
+        var camera = false
+        var speaking = false
+        var sharing = false
+    }
+
+    private class Session(val callId: String, val groupId: String, val ourDid: String, val video: Boolean, val starter: Boolean, val micOn: Boolean, var roster: Map<String, RosterEntry>) {
+        var token = 0
+        var opened = false
+        var connectedAt: Long? = null
+        var joinedMarked = false
+        var deadline: Long? = null
+        var retryAt: Long? = null
+        var begunAt: Long = 0
+        var cameraOn = false
+        var micMuted = !micOn
+        var front = true
+        var sharingScreen = false
+        val remotes = LinkedHashMap<String, Remote>()
+    }
+
+    private var session: Session? = null
+
+    // Never reused, so an answer to a call we left cannot pass for one to the call that replaced it
+    private var lastToken = 0
+    private var phase = GroupCallPhase.IDLE
+    private var failure: GroupCallFailure? = null
+    private var route: com.nyx.nyxchat.domain.call.CallRoute? = null
+    private var routes: Set<com.nyx.nyxchat.domain.call.CallRoute> = emptySet()
+
+    /** The effects queued so far, taken without waiting; for tests that step the machine by hand. */
+    internal fun drainEffects(): List<GroupCallEffect> = generateSequence { outgoing.tryReceive().getOrNull() }.toList()
+
+    /** Handles [event]; true when it changed the call. */
+    @Synchronized
+    fun handle(event: GroupCallEvent): Boolean {
+        val before = mutableState.value
+        val changed = apply(event)
+        publish()
+        return changed || mutableState.value != before
+    }
+
+    private fun apply(event: GroupCallEvent): Boolean = when (event) {
+        is GroupCallEvent.Start -> start(event)
+        is GroupCallEvent.Join -> join(event)
+        is GroupCallEvent.Opened -> opened(event.token)
+        is GroupCallEvent.OpenFailed -> if (current(event.token)) end(event.failure, tell = false) else false
+        is GroupCallEvent.Granted -> granted(event.token)
+        is GroupCallEvent.JoinFailed -> joinFailed(event)
+        GroupCallEvent.MediaConnected -> connected()
+        GroupCallEvent.MediaReconnecting -> if (phase == GroupCallPhase.ACTIVE) enter(GroupCallPhase.RECONNECTING) else false
+        GroupCallEvent.MediaReconnected -> reconnected()
+        is GroupCallEvent.MediaDropped -> dropped(event.failure)
+        is GroupCallEvent.RemoteJoined -> session?.takeIf { phase.isLive() }?.let {
+            it.remotes.getOrPut(event.pid) { Remote(event.pid, clock()) }
+            true
+        } ?: false
+        is GroupCallEvent.RemoteLeft -> session?.remotes?.remove(event.pid) != null
+        is GroupCallEvent.RemoteScreen -> remoteScreen(event)
+        is GroupCallEvent.SetScreenShare -> setScreenShare(event.sourceId)
+        GroupCallEvent.ScreenShareEnded -> session?.takeIf { it.sharingScreen }?.let {
+            it.sharingScreen = false
+            emit(GroupCallEffect.SetScreenShare(null))
+            true
+        } ?: false
+        is GroupCallEvent.RemoteState -> remote(event.pid)?.let { r ->
+            event.muted?.let { r.muted = it }
+            event.camera?.let { r.camera = it }
+            true
+        } ?: false
+        is GroupCallEvent.Speakers -> {
+            session?.remotes?.values?.forEach { it.speaking = it.pid in event.pids }
+            session != null
+        }
+        is GroupCallEvent.Proven -> proven(event)
+        is GroupCallEvent.Roster -> session?.let {
+            it.roster = event.roster
+            true
+        } ?: false
+        is GroupCallEvent.LowerCallSeen -> lowerSeen(event.call)
+        is GroupCallEvent.SetMuted -> setMuted(event.muted)
+        is GroupCallEvent.SetCamera -> setCamera(event.on)
+        GroupCallEvent.FlipCamera -> flip()
+        is GroupCallEvent.RouteChanged -> {
+            route = event.route
+            routes = event.routes
+            true
+        }
+        GroupCallEvent.HangUp -> end(null, tell = true)
+        GroupCallEvent.Removed -> end(null, tell = false)
+        GroupCallEvent.Dismissed -> dismiss()
+        GroupCallEvent.Tick -> tick()
+    }
+
+    private fun start(event: GroupCallEvent.Start): Boolean {
+        if (phase.isLive()) return false
+        val s = Session(event.start.callId, event.start.groupId, event.ourDid, event.start.media == GroupCallMedia.VIDEO, starter = true, micOn = true, roster = event.roster)
+        s.cameraOn = s.video
+        begin(s)
+        emit(GroupCallEffect.OpenRoom(s.token, s.ourDid, s.callId))
+        pendingStart = event.start
+        return true
+    }
+
+    /** The start to announce once the starter's media has connected. */
+    private var pendingStart: GroupCallStart? = null
+
+    private fun join(event: GroupCallEvent.Join): Boolean {
+        if (phase.isLive()) return false
+        val call = event.call
+        val s = Session(call.callId, call.groupId, event.ourDid, video = false, starter = false, micOn = event.fromRing, roster = event.roster)
+        begin(s)
+        emit(GroupCallEffect.RequestJoin(s.token, s.callId))
+        return true
+    }
+
+    private fun begin(s: Session) {
+        session = s
+        failure = null
+        s.token = ++lastToken
+        s.begunAt = clock()
+        s.deadline = clock() + JOIN_WINDOW_MS
+        phase = GroupCallPhase.JOINING
+    }
+
+    private fun opened(token: Int): Boolean {
+        val s = session ?: return false
+        if (!current(token) || s.opened) return false
+        s.opened = true
+        s.token = ++lastToken
+        emit(GroupCallEffect.RequestJoin(s.token, s.callId))
+        return true
+    }
+
+    private fun granted(token: Int): Boolean {
+        val s = session ?: return false
+        if (!current(token) || !phase.isLive()) return false
+        s.retryAt = null
+        emit(GroupCallEffect.ConnectMedia(token, s.callId))
+        return true
+    }
+
+    private fun joinFailed(event: GroupCallEvent.JoinFailed): Boolean {
+        val s = session ?: return false
+        if (!current(event.token)) return false
+        if (phase == GroupCallPhase.RECONNECTING && event.failure != GroupCallFailure.GONE) {
+            s.retryAt = clock() + RETRY_MS
+            return true
+        }
+        return end(event.failure, tell = false)
+    }
+
+    private fun connected(): Boolean {
+        val s = session ?: return false
+        if (phase != GroupCallPhase.JOINING && phase != GroupCallPhase.RECONNECTING) return false
+        val first = s.connectedAt == null
+        if (first) {
+            s.connectedAt = clock()
+            pendingStart?.let { emit(GroupCallEffect.AnnounceStart(it)) }
+            pendingStart = null
+        }
+        s.deadline = null
+        enter(GroupCallPhase.ACTIVE)
+        emit(GroupCallEffect.SetMicrophone(!s.micMuted))
+        emit(GroupCallEffect.SetCamera(s.cameraOn))
+        if (!s.joinedMarked) {
+            s.joinedMarked = true
+            emit(GroupCallEffect.MarkJoined(s.callId))
+        }
+        if (!first) emit(GroupCallEffect.Rekey)
+        return true
+    }
+
+    private fun reconnected(): Boolean {
+        if (phase != GroupCallPhase.RECONNECTING) return false
+        enter(GroupCallPhase.ACTIVE)
+        emit(GroupCallEffect.Rekey)
+        return true
+    }
+
+    /** The room is gone from under an active call: the seat is asked for again, under a new pseudonym, for [RECONNECT_WINDOW_MS]. */
+    private fun dropped(why: GroupCallFailure): Boolean {
+        val s = session ?: return false
+        if (why == GroupCallFailure.MEDIA) return end(why, tell = false)
+        if (phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING) {
+            enter(GroupCallPhase.RECONNECTING)
+            s.remotes.clear()
+            s.deadline = clock() + RECONNECT_WINDOW_MS
+            s.token = ++lastToken
+            emit(GroupCallEffect.RequestJoin(s.token, s.callId))
+            return true
+        }
+        return if (phase == GroupCallPhase.JOINING) end(why, tell = false) else false
+    }
+
+    private fun proven(event: GroupCallEvent.Proven): Boolean {
+        val s = session ?: return false
+        val r = s.remotes[event.pid] ?: return false
+        if (r.ignored) return false
+        r.memberDid = event.memberDid
+        r.proven = true
+        // A member who came back under a new pseudonym is shown once: the older pseudonym is gone with its seat
+        s.remotes.values.filter { it !== r && it.proven && it.memberDid == event.memberDid }.forEach { s.remotes.remove(it.pid) }
+        return true
+    }
+
+    private fun lowerSeen(other: GroupCall): Boolean {
+        val s = session ?: return false
+        if (!s.starter || !phase.isLive() || other.groupId != s.groupId || other.callId >= s.callId) return false
+        if (clock() - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
+        end(null, tell = true)
+        emit(GroupCallEffect.JoinLower(other))
+        return true
+    }
+
+    private fun setMuted(muted: Boolean): Boolean {
+        val s = session ?: return false
+        if (!phase.isLive() || s.micMuted == muted) return false
+        s.micMuted = muted
+        if (phase == GroupCallPhase.ACTIVE) emit(GroupCallEffect.SetMicrophone(!muted))
+        return true
+    }
+
+    private fun setCamera(on: Boolean): Boolean {
+        val s = session ?: return false
+        if (!phase.isLive() || s.cameraOn == on) return false
+        s.cameraOn = on
+        if (phase == GroupCallPhase.ACTIVE) emit(GroupCallEffect.SetCamera(on))
+        return true
+    }
+
+    private fun setScreenShare(sourceId: String?): Boolean {
+        val s = session ?: return false
+        if (phase != GroupCallPhase.ACTIVE || s.sharingScreen == (sourceId != null)) return false
+        s.sharingScreen = sourceId != null
+        if (sourceId != null) s.remotes.values.forEach { it.sharing = false }
+        emit(GroupCallEffect.SetScreenShare(sourceId))
+        return true
+    }
+
+    /** The newest sharer holds the one screen: ours stops when another starts, and theirs when ours does. */
+    private fun remoteScreen(event: GroupCallEvent.RemoteScreen): Boolean {
+        val s = session ?: return false
+        val remote = s.remotes[event.pid] ?: return false
+        if (event.sharing) {
+            s.remotes.values.forEach { it.sharing = false }
+            if (s.sharingScreen) {
+                s.sharingScreen = false
+                emit(GroupCallEffect.SetScreenShare(null))
+            }
+        }
+        remote.sharing = event.sharing
+        return true
+    }
+
+    private fun flip(): Boolean {
+        val s = session ?: return false
+        if (phase != GroupCallPhase.ACTIVE || !s.cameraOn) return false
+        s.front = !s.front
+        emit(GroupCallEffect.FlipCamera)
+        return true
+    }
+
+    private fun dismiss(): Boolean {
+        if (phase != GroupCallPhase.ENDED) return false
+        session = null
+        failure = null
+        phase = GroupCallPhase.IDLE
+        return true
+    }
+
+    /**
+     * Leaves the call. [tell] says the person hung up: the group is told it ended when nobody is left in it.
+     * A call that failed tells nobody.
+     */
+    private fun end(why: GroupCallFailure?, tell: Boolean): Boolean {
+        val s = session ?: return false
+        if (!phase.isLive()) return false
+        emit(GroupCallEffect.Disconnect)
+        // Only someone who was in the call can say it is over
+        if (tell && s.connectedAt != null) {
+            if (s.remotes.values.none { it.proven }) {
+                emit(GroupCallEffect.AnnounceEnd(s.groupId, s.callId))
+                Logger.i(TAG, "group call: ended, last one out")
+            } else {
+                Logger.i(TAG, "group call: left, others remain")
+            }
+        }
+        failure = why
+        phase = GroupCallPhase.ENDED
+        pendingStart = null
+        return true
+    }
+
+    private fun tick(): Boolean {
+        val s = session ?: return false
+        val now = clock()
+        var changed = false
+        for (r in s.remotes.values) {
+            if (!r.proven && !r.ignored && now - r.seenAt >= PROOF_WINDOW_MS) {
+                r.ignored = true
+                changed = true
+            }
+        }
+        when {
+            phase == GroupCallPhase.JOINING && s.deadline?.let { now >= it } == true -> return end(GroupCallFailure.UNAVAILABLE, tell = false)
+            phase == GroupCallPhase.RECONNECTING -> {
+                if (s.deadline?.let { now >= it } == true) return end(GroupCallFailure.UNAVAILABLE, tell = false)
+                if (s.retryAt?.let { now >= it } == true) {
+                    s.retryAt = null
+                    s.token = ++lastToken
+                    emit(GroupCallEffect.RequestJoin(s.token, s.callId))
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
+    private fun enter(next: GroupCallPhase): Boolean {
+        if (phase == next) return false
+        phase = next
+        return true
+    }
+
+    private fun remote(pid: String): Remote? = session?.remotes?.get(pid)
+
+    private fun current(token: Int): Boolean = session?.token == token
+
+    private fun GroupCallPhase.isLive() = this == GroupCallPhase.JOINING || this == GroupCallPhase.ACTIVE || this == GroupCallPhase.RECONNECTING
+
+    private fun emit(effect: GroupCallEffect) {
+        outgoing.trySend(effect)
+    }
+
+    private fun publish() {
+        val s = session
+        mutableState.value = if (s == null) {
+            GroupCallState(phase = phase, failure = failure)
+        } else {
+            GroupCallState(
+                phase = phase,
+                callId = s.callId,
+                groupId = s.groupId,
+                participants = s.remotes.values
+                    .filter { it.proven && !it.ignored }
+                    .mapNotNull { r ->
+                        val did = r.memberDid ?: return@mapNotNull null
+                        val entry = s.roster[did]
+                        GroupCallParticipant(r.pid, did, entry?.name.orEmpty(), entry?.avatar, r.muted, r.camera, r.speaking, proven = true)
+                    }
+                    .sortedByDescending { it.speaking },
+                self = GroupCallControls(muted = s.micMuted, cameraOn = s.cameraOn, frontCamera = s.front, route = route, routes = routes, sharingScreen = s.sharingScreen),
+                failure = failure,
+                video = s.video,
+                connectedAtElapsedMs = s.connectedAt,
+                screenSharer = s.remotes.values.firstOrNull { it.sharing && it.proven && !it.ignored }?.pid,
+            )
+        }
+    }
+
+    companion object {
+        private const val TAG = "GroupCallManager"
+
+        /** How long a start or a join may take before it is given up. */
+        const val JOIN_WINDOW_MS = 30_000L
+
+        /** How long a seat is asked for again after the media dropped. */
+        const val RECONNECT_WINDOW_MS = 30_000L
+
+        const val RETRY_MS = 5_000L
+
+        /** A participant whose key has not opened by then is ignored for good. */
+        const val PROOF_WINDOW_MS = 20_000L
+
+        /** A start of ours this young, with no one else in it, gives way to a start of the same group with a lower call id. */
+        const val OWN_START_MOVE_MS = 15_000L
+    }
+}

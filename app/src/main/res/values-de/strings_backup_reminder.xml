@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backup reminder: its setting and its notification. -->
+<resources>
+
+    <string name="backup_reminder_label">Erinnere mich an die Sicherung</string>
+    <string name="backup_reminder_description">Eine Benachrichtigung, wenn deine letzte Sicherung schon länger zurückliegt.</string>
+    <string name="backup_reminder_off">Aus</string>
+    <string name="backup_reminder_weekly">Wöchentlich</string>
+    <string name="backup_reminder_monthly">Monatlich</string>
+    <string name="backup_reminder_title">Zeit für eine Sicherung</string>
+    <string name="backup_reminder_never">Du hast noch keine Sicherung erstellt</string>
+    <string name="notification_channel_backup_reminder">Sicherungserinnerungen</string>
+
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">Die letzte Sicherung war vor %d Tag</item>
+        <item quantity="other">Die letzte Sicherung war vor %d Tagen</item>
+    </plurals>
+</resources>

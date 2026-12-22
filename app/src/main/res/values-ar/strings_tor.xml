@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tor settings (Settings > Advanced > Tor) -->
+    <string name="tor_settings_title">مستوى الخصوصية</string>
+    <string name="tor_settings_subtitle">كيف يصل Nyx إلى الشبكة وما الذي يخفيه</string>
+    <string name="tor_settings_when">تستخدم Whistles دائمًا أقصى حماية، في كل مستوى.</string>
+    <string name="tor_status_title">الحالة</string>
+    <string name="tor_status_label">Tor</string>
+    <string name="tor_status_off">متوقف</string>
+    <string name="tor_status_connecting">جارٍ الاتصال، %1$d%%</string>
+    <string name="tor_status_connected">متصل</string>
+    <string name="tor_status_connecting_snowflake">جارٍ الاتصال عبر Snowflake، %1$d%%</string>
+    <string name="tor_status_connecting_webtunnel">جارٍ الاتصال عبر Webtunnel، %1$d%%</string>
+    <string name="tor_status_connected_snowflake_auto">متصل عبر Snowflake (تلقائيًا)</string>
+    <string name="tor_status_connected_webtunnel_auto">متصل عبر Webtunnel (تلقائيًا)</string>
+    <string name="tor_status_failed">غير متصل</string>
+    <string name="tor_failure_offline">لا يوجد اتصال بالإنترنت على هذا الهاتف.</string>
+    <string name="tor_failure_blocked">يبدو أن Tor محظور على هذه الشبكة. يواصل Nyx تجربة طرق أخرى للاتصال.</string>
+    <string name="tor_failure_clock">التاريخ أو الوقت على هذا الهاتف غير صحيح. صحّحه من إعدادات الهاتف.</string>
+    <string name="tor_failure_bridge">تعذّر تشغيل الجسر. إذا حفظت أسطر جسر، فتحقق منها أو أزلها.</string>
+    <string name="tor_failure_unavailable">تعذّر تشغيل Tor على هذا الهاتف.</string>
+    <string name="tor_failure_other">حدث خطأ ما. حاول مرة أخرى بعد قليل.</string>
+    <string name="tor_failure_unreachable_snowflake">تعذّر على Nyx الوصول إلى Tor، مباشرةً أو عبر Snowflake. يواصل المحاولة.</string>
+    <string name="tor_failure_unreachable_webtunnel">تعذّر على Nyx الوصول إلى Tor، مباشرةً أو عبر جسور Webtunnel الخاصة بك. تحقق من أسطر الجسر. يواصل المحاولة.</string>
+    <string name="tor_bridge_lines_label">أسطر جسر Webtunnel</string>
+    <string name="tor_bridge_lines_hint">سطر جسر واحد في كل صف</string>
+    <string name="tor_bridge_lines_description">اختياري. إذا أضفت أسطر Webtunnel، يستخدمها Nyx بدلًا من Snowflake.</string>
+    <string name="tor_bridge_lines_error">هذه ليست أسطر جسر webtunnel. الصق سطرًا واحدًا في كل صف، يبدأ كل منها بـ \"webtunnel\".</string>
+    <string name="tor_bridge_use_snowflake">استخدم Snowflake بدلًا من ذلك</string>
+    <string name="tor_apply">تطبيق</string>
+    <string name="tor_notice_applied">تم حفظ أسطر الجسر.</string>
+    <string name="tor_notice_lines_removed">تمت إزالة أسطر الجسر. يستخدم Nyx Snowflake عندما يحتاج إلى جسر.</string>
+    <string name="tor_notice_reset">تمت إعادة ضبط Tor.</string>
+    <string name="tor_notice_failed">تعذّر تطبيق الإعدادات. حاول مرة أخرى.</string>
+    <string name="tor_reset_section">استكشاف الأخطاء</string>
+    <string name="tor_reset_title">إعادة ضبط Tor</string>
+    <string name="tor_reset_description">يحذف ما حفظه Tor على هذا الهاتف. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
+    <string name="tor_reset_confirm_title">إعادة ضبط Tor؟</string>
+    <string name="tor_reset_confirm_message">سيؤدي هذا إلى إيقاف Tor وحذف كل ما حفظه على هذا الهاتف. لا تتأثر Whistles ولا رسائلك. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
+    <string name="tor_reset_confirm">إعادة ضبط</string>
+    <string name="tor_reset_cancel">إلغاء</string>
+
+    <!-- Settings > Advanced section -->
+    <string name="settings_advanced_section">متقدم</string>
+
+    <!-- Whistle chat banner, after a long wait for Tor -->
+    <string name="tor_banner_action">إعدادات الاتصال</string>
+
+    <string name="tor_for_all_cancel">إلغاء</string>
+    <string name="tor_for_all_not_changed">يبقى المستوى كما كان: تعذّر تغييره. حاول مرة أخرى.</string>
+    <string name="tor_for_all_not_saved">المستوى الجديد مفعّل، لكن تعذّر حفظه. بعد إعادة تشغيل التطبيق سيعود المستوى السابق. اخترْه مرة أخرى للمحاولة.</string>
+    <string name="main_tor_banner_connecting">جارٍ الاتصال عبر Tor…</string>
+    <string name="main_tor_banner_bridging">يبدو أن Tor محظور هنا. جارٍ الاتصال عبر جسر…</string>
+    <string name="main_tor_banner_stalled">يستغرق Tor وقتًا أطول من المعتاد. سترسل رسائلك عند اتصاله.</string>
+    <string name="tor_for_all_banner_action">إعدادات Tor</string>
+
+    <!-- Privacy level (Settings > Privacy > Privacy level) -->
+    <string name="privacy_level_title">مستوى الخصوصية</string>
+    <string name="privacy_level_row_description">قياسي أو متوسط أو أقصى</string>
+    <string name="privacy_level_standard">قياسي</string>
+    <string name="privacy_level_standard_description">الأسرع. تصل الإشعارات فورًا. يرى الخادم عنوان IP الخاص بك.</string>
+    <string name="privacy_level_standard_description_push_app">الأسرع. مع تطبيق UnifiedPush تصل الإشعارات فورًا. يرى الخادم عنوان IP الخاص بك.</string>
+    <string name="privacy_level_tor">متوسط</string>
+    <string name="privacy_level_tor_description">تمر رسائلك وجهات اتصالك عبر Tor. ما زالت الإشعارات توقظ الهاتف عبر Google، أو عبر تطبيق UnifiedPush إن كان لديك واحد؛ وهي لا تحمل أي محتوى من الرسائل.</string>
+    <string name="privacy_level_tor_description_push_app">تمر رسائلك وجهات اتصالك عبر Tor. توقظ الإشعارات الهاتف عبر تطبيق UnifiedPush إن كان لديك واحد؛ وهي لا تحمل أي محتوى من الرسائل.</string>
+    <string name="privacy_level_maximum">أقصى</string>
+    <string name="privacy_level_maximum_description">كل ما في المستوى المتوسط، إضافةً إلى صندوق بريد منفصل لكل جهة اتصال، فلا يستطيع الخادم ربط من يتحدث مع من. بلا إشعارات دفع، وبسرعة أقل. يعرض Nyx إشعارًا هادئًا بعنوان \"Nyx يبقى متصلاً\" ويطلب مرة واحدة التشغيل دون قيود البطارية.</string>
+
+    <!-- Privacy level step (onboarding, after the PIN) -->
+    <string name="privacy_setup_title">اختر مستوى الخصوصية</string>
+    <string name="privacy_setup_subtitle">يمكنك تغييره في أي وقت من الإعدادات، ضمن مستوى الخصوصية.</string>
+    <string name="privacy_setup_continue">متابعة</string>
+
+</resources>

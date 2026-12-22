@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Attachment copy (docs/protocols/attachments.md, "On the device"). Kept in its own file so attachments can be translated and
+  reviewed as one unit. Android merges every file under values/ into a single resource table, so
+  keys must still be unique across the whole app.
+-->
+<resources>
+
+    <!--
+        The warnings a whistle source sees in the source app (docs/protocols/attachments.md): before the
+        first photo in a whistle thread, on the sheet before a document is sent, and with a
+        voice note.
+    -->
+    <string name="attachment_whistle_warning_photo">یک عکس می‌تواند گوشی شما و محل گرفتن عکس را فاش کند؛ اسکرین‌شات‌ها اندازهٔ صفحهٔ شما را نشان می‌دهند.</string>
+    <string name="attachment_whistle_warning_document">آنچه داخل فایل باقی می‌ماند: نام نویسندگان، تاریخچهٔ ویرایش و نظرها، تصاویر جاسازی‌شده همراه EXIF، نقطه‌های ردیابی چاپگر و خود محتوا.</string>
+    <string name="attachment_whistle_warning_voice">صدای شما می‌تواند هویتتان را فاش کند</string>
+
+    <!--
+        The modal those warnings are shown in before Send goes ahead in a whistle thread
+        (docs/protocols/attachments.md): Cancel sends nothing, Continue passes the photo warning, Send passes
+        a document's sheet. The sheet's toggle keeps the document's picked name; off, it is sent as
+        "document" with its type's extension. The state strings are what a screen reader
+        says for the switch.
+    -->
+    <string name="attachment_whistle_warning_cancel">لغو</string>
+    <string name="attachment_whistle_warning_continue">ادامه</string>
+    <string name="attachment_whistle_warning_send">ارسال</string>
+    <string name="attachment_whistle_keep_name">حفظ نام اصلی</string>
+    <string name="attachment_whistle_keep_name_supporting">وقتی این گزینه خاموش باشد، فایل با نام «document» و پسوند مخصوص نوعش ارسال می‌شود.</string>
+    <string name="attachment_whistle_keep_name_state_on">روشن</string>
+    <string name="attachment_whistle_keep_name_state_off">خاموش</string>
+
+    <!--
+        A whistle thread's organisation does not take an item (docs/protocols/attachments.md),
+        and what the source sees of an item once the organisation's gateway reported on it:
+        fetched, or its download failed there.
+    -->
+    <string name="attachment_error_not_accepted">سازمان این فایل را نمی‌پذیرد</string>
+    <string name="attachment_state_unopenable_by_organisation">سازمان نتوانست آن را باز کند</string>
+
+    <!--
+        The basic message a group member gets whose app cannot receive an attachment
+        (docs/protocols/attachments.md), after the caption, in the sender's language. One per kind of the
+        message's first item.
+    -->
+    <string name="attachment_fallback_photo">عکسی فرستاد که به این دستگاه نرسید. به‌روزرسانی Nyx ممکن است کمک کند.</string>
+    <string name="attachment_fallback_video">ویدیویی فرستاد که به این دستگاه نرسید. به‌روزرسانی Nyx ممکن است کمک کند.</string>
+    <string name="attachment_fallback_voice">پیام صوتی‌ای فرستاد که به این دستگاه نرسید. به‌روزرسانی Nyx ممکن است کمک کند.</string>
+    <string name="attachment_fallback_file">فایلی فرستاد که به این دستگاه نرسید. به‌روزرسانی Nyx ممکن است کمک کند.</string>
+
+    <!--
+        The confirmation before "Open with" or "Share" hands a received file to another app
+        (docs/protocols/attachments.md, "On the device"). OOXML and ODF documents show the second line after the first.
+    -->
+    <string name="attachment_export_warning_other_app">برنامهٔ دیگر ممکن است به اینترنت وصل شود و نشانی IP شما و زمان باز کردن این فایل را فاش کند.</string>
+    <string name="attachment_export_warning_office">اسناد اداری اغلب هنگام باز شدن، محتوا را از اینترنت بارگیری می‌کنند.</string>
+
+    <!--
+        The export menu of a received item, its confirmation and what it says afterwards
+        (docs/protocols/attachments.md, "On the device"). The confirmation's lines are the two warnings above.
+    -->
+    <string name="attachment_export_open_with">باز کردن با…</string>
+    <string name="attachment_export_share">اشتراک‌گذاری…</string>
+    <string name="attachment_export_save">ذخیره در دستگاه</string>
+    <string name="attachment_export_confirm_open_title">در برنامهٔ دیگر باز شود؟</string>
+    <string name="attachment_export_confirm_share_title">با برنامهٔ دیگر به اشتراک گذاشته شود؟</string>
+    <string name="attachment_export_cancel">لغو</string>
+    <string name="attachment_export_continue">ادامه</string>
+    <string name="attachment_export_saved">ذخیره شد</string>
+    <string name="attachment_export_save_failed">ذخیره نشد</string>
+    <string name="attachment_export_open_failed">در برنامهٔ دیگر باز نشد</string>
+    <string name="attachment_export_share_failed">اشتراک‌گذاری نشد</string>
+    <string name="attachment_export_no_app">هیچ برنامه‌ای نمی‌تواند این فایل را باز کند</string>
+    <string name="attachment_export_preparing">در حال آماده‌سازی…</string>
+
+    <!-- The composer's "+" attach control (docs/protocols/attachments.md, "On the device") and the sheet it opens. -->
+    <string name="content_desc_attach">پیوست عکس یا فایل</string>
+    <string name="attachment_sheet_title">پیوست</string>
+    <string name="attachment_sheet_camera">دوربین</string>
+    <string name="attachment_sheet_photos">عکس‌ها</string>
+    <string name="attachment_sheet_files">فایل‌ها</string>
+
+    <!--
+        The selection above the composer: one chip per picked item, labelled with the file name the
+        provider gives it, or with what it is when it has none; and the caption field's placeholder.
+    -->
+    <string name="attachment_strip_photo">عکس</string>
+    <string name="attachment_strip_camera_photo">عکس دوربین</string>
+    <string name="attachment_strip_file">فایل</string>
+    <!-- Accessible label of a chip's remove button. %1$s is the chip's label (the file name, or Photo, Camera photo, Video, Camera video, File). -->
+    <string name="content_desc_attachment_remove">حذف %1$s</string>
+    <string name="attachment_caption_placeholder">افزودن توضیح</string>
+
+    <!--
+        "Send as file" (docs/protocols/attachments.md, "On the device"), a choice per picked photo: it goes as picked, so nothing
+        inside it is removed. The item string labels the photo's own toggle row, %1$s being the chip's
+        label; the state strings are what a screen reader says for the switch.
+    -->
+    <string name="attachment_send_as_file">ارسال به‌صورت فایل</string>
+    <string name="attachment_send_as_file_item">ارسال %1$s به‌صورت فایل</string>
+    <string name="attachment_send_as_file_supporting">نسخهٔ اصلی را بدون تغییر اندازه می‌فرستد. هر چیزی که داخل آن ذخیره شده، مانند موقعیت مکانی، باقی می‌ماند.</string>
+    <string name="attachment_send_as_file_state_on">روشن</string>
+    <string name="attachment_send_as_file_state_off">خاموش</string>
+
+    <!--
+        What the composer says when it cannot take or send a pick (docs/protocols/attachments.md). The item
+        limit is the protocol's: a descriptor carries 1 to 10 items.
+    -->
+    <string name="attachment_error_too_many_items">حداکثر 10 مورد را می‌توان یک‌جا پیوست کرد</string>
+    <string name="attachment_error_too_large">حجم این فایل زیاد است (حداکثر 100 MB)</string>
+    <string name="attachment_error_not_available">در این گفتگو نمی‌توان پیوست فرستاد</string>
+    <string name="attachment_error_not_sent">پیوست ارسال نشد</string>
+    <string name="attachment_error_capture_failed">عکس گرفته نشد</string>
+
+    <!-- The in-app camera (docs/protocols/attachments.md, "On the device"). -->
+    <string name="content_desc_camera_shutter">گرفتن عکس</string>
+    <string name="content_desc_camera_flip">تعویض دوربین</string>
+    <string name="content_desc_camera_close">بستن دوربین</string>
+    <string name="camera_permission_message">برای گرفتن عکس، اجازهٔ دسترسی به دوربین را بدهید. عکس در Nyx می‌ماند و بدون موقعیت مکانی و جزئیات دوربین ارسال می‌شود.</string>
+
+    <!--
+        The in-app camera's video mode (docs/protocols/attachments.md, "On the device"): the mode switch, the
+        record control, the elapsed time while it records (%1$s is m:ss), and the line shown when
+        the microphone was refused, so the video is recorded without sound.
+    -->
+    <string name="camera_mode_photo">عکس</string>
+    <string name="camera_mode_video">ویدیو</string>
+    <string name="content_desc_camera_record">شروع ضبط</string>
+    <string name="content_desc_camera_stop">توقف ضبط</string>
+    <string name="content_desc_camera_recording_time">در حال ضبط، %1$s</string>
+    <string name="camera_video_without_sound">ضبط بدون صدا</string>
+    <string name="camera_allow_microphone">اجازهٔ میکروفون</string>
+    <string name="attachment_error_record_failed">ویدیو ضبط نشد</string>
+
+    <!-- A picked or recorded video in the selection above the composer, and the attachments protocol refusal of one over 15 minutes. -->
+    <string name="attachment_strip_video">ویدیو</string>
+    <string name="attachment_strip_camera_video">ویدیوی دوربین</string>
+    <string name="attachment_error_too_long">این ویدیو خیلی طولانی است (حداکثر 15 دقیقه)</string>
+
+    <!-- Chat-list preview of an attachment message with no caption; also the viewer's title -->
+    <string name="attachment_preview_photo">عکس</string>
+    <string name="attachment_preview_video">ویدیو</string>
+    <string name="attachment_preview_voice">پیام صوتی</string>
+    <string name="attachment_preview_file">فایل</string>
+
+    <!-- What a bubble says about an item's transfer state -->
+    <string name="attachment_state_preparing_photo">در حال آماده‌سازی عکس…</string>
+    <string name="attachment_state_preparing_video">در حال آماده‌سازی ویدیو…</string>
+    <string name="attachment_state_preparing_voice">در حال آماده‌سازی پیام صوتی…</string>
+    <string name="attachment_state_preparing_file">در حال آماده‌سازی فایل…</string>
+    <string name="attachment_state_waiting_to_send">در انتظار ارسال</string>
+    <string name="attachment_state_sending">در حال ارسال…</string>
+    <string name="attachment_state_downloading">در حال بارگیری…</string>
+    <string name="attachment_state_expired">منقضی شده</string>
+    <string name="attachment_state_unavailable">دیگر در دسترس نیست</string>
+    <string name="attachment_state_expired_before_sending">پیش از ارسال منقضی شد</string>
+    <string name="attachment_state_corrupt">باز نشد (آسیب‌دیده)</string>
+    <string name="attachment_state_unopenable">باز نشد</string>
+    <string name="attachment_state_type_mismatch">محتوا با نوع فایل مطابقت ندارد</string>
+
+    <!-- Why a send failed for good. The reason is known while the process lives. -->
+    <string name="attachment_error_source_gone">منبع دیگر در دسترس نیست</string>
+    <string name="attachment_error_server_unavailable">پیوست‌ها هنوز در این سرور در دسترس نیستند.</string>
+    <string name="attachment_error_daily_limit">به سقف روزانهٔ پیوست رسیدید</string>
+    <string name="attachment_error_prepare">این مورد آماده نشد</string>
+
+    <!-- Controls on a bubble and in the viewer -->
+    <string name="attachment_action_download">بارگیری</string>
+    <string name="attachment_action_cancel">لغو</string>
+    <string name="attachment_action_cancel_description">لغو ارسال این پیام</string>
+    <string name="attachment_action_cancel_download">لغو بارگیری</string>
+    <string name="attachment_action_open_photo">باز کردن عکس</string>
+    <string name="attachment_action_play_animation">پخش انیمیشن</string>
+    <string name="attachment_action_open_video">پخش ویدیو</string>
+    <string name="attachment_action_play">پخش</string>
+    <string name="attachment_action_pause">مکث</string>
+
+    <!-- Accessibility: what a tile is. Never rendered on screen. -->
+    <string name="attachment_content_desc_photo">پیوست عکس</string>
+    <string name="attachment_content_desc_video">پیوست ویدیو</string>
+    <string name="attachment_content_desc_voice">پیام صوتی</string>
+    <string name="attachment_content_desc_file">پیوست فایل</string>
+
+    <!-- %1$s = speed as a locale number, e.g. 1.5 -->
+    <string name="attachment_playback_speed_chip">%1$s×</string>
+    <!-- %1$s = speed as a locale number, e.g. 1.5 -->
+    <string name="attachment_content_desc_playback_speed">سرعت پخش %1$s برابر</string>
+    <string name="attachment_content_desc_voice_position">موقعیت پیام صوتی</string>
+
+    <!-- Position and length of a voice note or a video, both already formatted as m:ss -->
+    <string name="attachment_playback_time">%1$s / %2$s</string>
+
+    <!--
+        The composer's hold-to-record mic (docs/protocols/attachments.md, "On the device"): its label and the
+        actions a screen reader offers in place of the hold, what the pill shows while recording, the
+        hint after a tap, and the microphone's rationale, as the camera's. The strip's chip for the
+        recorded note, %1$s being its length as m:ss, and what the composer says when the mic cannot
+        record or a pick meets a held note.
+    -->
+    <string name="content_desc_voice_record">ضبط پیام صوتی</string>
+    <string name="attachment_voice_record_stop">توقف ضبط</string>
+    <string name="attachment_voice_record_cancel">لغو ضبط</string>
+    <string name="attachment_voice_recording">در حال ضبط</string>
+    <string name="attachment_voice_hold_hint">برای ضبط نگه دارید</string>
+    <string name="attachment_voice_slide_to_cancel">برای لغو بکشید</string>
+    <string name="attachment_voice_locked">ضبط قفل شد</string>
+    <string name="attachment_voice_send">ارسال پیام صوتی</string>
+    <string name="attachment_voice_permission_message">برای ضبط پیام صوتی، اجازهٔ دسترسی به میکروفون را بدهید. پیام صوتی در Nyx می‌ماند و بدون فراداده ارسال می‌شود.</string>
+    <string name="attachment_voice_permission_allow">اجازهٔ میکروفون</string>
+    <string name="attachment_voice_permission_settings">باز کردن تنظیمات</string>
+    <string name="attachment_strip_voice">پیام صوتی %1$s</string>
+    <string name="attachment_error_microphone">میکروفون در دسترس نیست</string>
+    <string name="attachment_error_voice_alone">پیام صوتی به‌تنهایی ارسال می‌شود</string>
+
+    <!-- Albums: the cells of a multi-picture message, the pages of an album and the viewer's page counter -->
+    <string name="attachment_album_cell_photo">عکس %1$d از %2$d</string>
+    <string name="attachment_album_cell_video">ویدیو %1$d از %2$d</string>
+    <string name="attachment_album_page">صفحهٔ %1$d از %2$d</string>
+    <string name="attachment_album_page_next">صفحهٔ بعد</string>
+    <string name="attachment_album_page_previous">صفحهٔ قبل</string>
+    <string name="attachment_viewer_counter">%1$d / %2$d</string>
+    <string name="view_once_to_open">فقط یک‌بار دیدن. برای باز کردن ضربه بزنید.</string>
+    <string name="view_once_opened">باز شد</string>
+    <string name="view_once_sent">فقط یک‌بار دیدن</string>
+    <string name="view_once_toggle_label">فقط یک‌بار دیدن</string>
+    <string name="view_once_toggle_on">روشن</string>
+    <string name="view_once_toggle_off">خاموش</string>
+    <string name="view_once_toggle_supporting">فقط یک‌بار روی گوشی طرف مقابل باز می‌شود و بعد حذف می‌شود. نمی‌توان آن را ذخیره، به اشتراک گذاشت یا هدایت کرد.</string>
+    <string name="attachment_viewer_view_once">فقط یک‌بار دیدن</string>
+    <string name="editor_title">ویرایش عکس</string>
+    <string name="editor_crop">برش</string>
+    <string name="editor_rotate">چرخاندن</string>
+    <string name="editor_draw">نقاشی</string>
+    <string name="editor_blur">محو کردن</string>
+    <string name="editor_undo">واگرد</string>
+    <string name="editor_done">تأیید</string>
+    <string name="editor_discard_title">ویرایش‌ها کنار گذاشته شود؟</string>
+    <string name="editor_discard_body">عکس به حالت پیش از باز کردن ویرایشگر برمی‌گردد.</string>
+    <string name="editor_discard_keep">ادامهٔ ویرایش</string>
+    <string name="editor_discard_confirm">کنار گذاشتن</string>
+    <string name="editor_reset">بازنشانی برش</string>
+    <string name="editor_blur_hint">محو کردن دائمی است: پیکسل‌های زیر آن از بین می‌روند.</string>
+    <string name="editor_edit_item">ویرایش %1$s</string>
+    <string name="editor_width_thin">نازک</string>
+    <string name="editor_width_medium">متوسط</string>
+    <string name="editor_width_thick">ضخیم</string>
+    <string name="editor_color_white">سفید</string>
+    <string name="editor_color_black">سیاه</string>
+    <string name="editor_color_yellow">زرد</string>
+    <string name="editor_color_red">قرمز</string>
+    <string name="editor_color_blue">آبی</string>
+    <string name="attachment_whistle_warning_edit_hint">برای محو کردن چهره، نام یا شماره، لغو کنید و روی مداد روی عکس ضربه بزنید.</string>
+    <!-- The viewer's overflow menu and Info sheet -->
+    <string name="attachment_viewer_share">اشتراک‌گذاری</string>
+    <string name="attachment_viewer_save">ذخیره</string>
+    <string name="attachment_viewer_show_in_chat">نمایش در گفتگو</string>
+    <string name="attachment_viewer_info">اطلاعات</string>
+    <string name="attachment_info_sent">ارسال‌شده</string>
+    <string name="attachment_info_received">دریافت‌شده</string>
+    <string name="attachment_info_type">نوع</string>
+    <string name="attachment_info_size">اندازه</string>
+    <string name="attachment_info_dimensions">ابعاد</string>
+</resources>

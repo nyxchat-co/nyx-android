@@ -1,0 +1,143 @@
+package com.nyx.nyxchat.data.repository
+
+import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
+import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.devices.DeviceMinter
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.ln
+import kotlin.random.Random
+
+/**
+ * Moves the existing chats to mailboxes one at a time while a session is open (`docs/protocols/mailboxes.md`):
+ * the gaps between two moves are exponential with the mean [meanGapMs], so a long run of chats does not
+ * move in lockstep, and the answers, the resends and the closings of the old DIDs are looked at every
+ * [SETTLE_EVERY_MS]. Below the maximum level the chats move back to the main account on the shorter gaps of
+ * [backGapMs], about an hour of open-app time for all of them. Each direction keeps its own due time, and a
+ * change of level ends a wait that was drawn for the other direction.
+ */
+@Singleton
+class DidRebindScheduler @Inject constructor(
+    private val sender: DidRebindSender,
+    private val preferences: AutoDownloadPreferences,
+    private val minter: DeviceMinter,
+    private val mode: MaxAnonymityMode,
+    @WebSocketScope private val scope: CoroutineScope,
+) {
+    private var jobs: List<Job> = emptyList()
+    private val random = Random.Default
+
+    fun start() {
+        if (jobs.any { it.isActive }) return
+        jobs = listOf(
+            scope.launch {
+                while (isActive) {
+                    delay(SETTLE_EVERY_MS)
+                    guarded { sender.settle() }
+                }
+            },
+            scope.launch { sender.arrivals().collect { guarded { sender.onArrival(it.ourDid, it.peerDid) } } },
+            scope.launch { moveChats() },
+            scope.launch { mintDeviceDids() },
+        )
+    }
+
+    private suspend fun moveChats() {
+        while (currentCoroutineContext().isActive) {
+            val back = !mode.isOn()
+            val waiting = guardedCount { sender.waiting() }
+            if (waiting == 0) {
+                delay(SETTLE_EVERY_MS)
+                continue
+            }
+            val key = if (back) KEY_NEXT_MOVE_BACK else KEY_NEXT_MOVE
+            val now = System.currentTimeMillis()
+            // Kept across restarts, so closing the app does not start the gap over
+            val due = preferences.getString(key)?.toLongOrNull() ?: (now + if (back) backGapMs(waiting, random.nextDouble()) else gapMs(waiting, random.nextDouble())).also {
+                preferences.putString(key, it.toString())
+                preferences.putString(if (back) KEY_NEXT_MOVE else KEY_NEXT_MOVE_BACK, "")
+            }
+            while (currentCoroutineContext().isActive && System.currentTimeMillis() < due && !mode.isOn() == back) {
+                delay((due - System.currentTimeMillis()).coerceIn(1L, SETTLE_EVERY_MS))
+            }
+            if (!mode.isOn() != back) continue
+            guarded { sender.moveNext() }
+            preferences.putString(key, "")
+        }
+    }
+
+    /** A linked device at Maximum makes the mailbox of each chat one at a time, on the same exponential gaps as the chat moves. */
+    private suspend fun mintDeviceDids() {
+        while (currentCoroutineContext().isActive) {
+            val waiting = if (mode.isLevelChosen && mode.isOn()) guardedCount { minter.pending() } else 0
+            if (waiting == 0) {
+                delay(SETTLE_EVERY_MS)
+                continue
+            }
+            val now = System.currentTimeMillis()
+            val due = preferences.getString(KEY_NEXT_MINT)?.toLongOrNull()
+                ?: (now + gapMs(waiting, random.nextDouble())).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
+            if (due > now) delay(due - now)
+            guarded { minter.mintAll(1) }
+            preferences.putString(KEY_NEXT_MINT, "")
+        }
+    }
+
+    private suspend fun guardedCount(count: suspend () -> Int): Int = try {
+        count()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        0
+    }
+
+    fun stop() {
+        jobs.forEach { it.cancel() }
+        jobs = emptyList()
+    }
+
+    private suspend fun guarded(step: suspend () -> Unit) {
+        try {
+            step()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A chat move step failed (${e.javaClass.simpleName})")
+        }
+    }
+
+    internal companion object {
+        const val TAG = "DidRebindScheduler"
+        const val KEY_NEXT_MOVE = "rebind_next_move_at"
+        const val KEY_NEXT_MOVE_BACK = "rebind_next_move_back_at"
+        const val KEY_NEXT_MINT = "device_next_mint_at"
+        const val SETTLE_EVERY_MS = 15_000L
+        const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000
+        const val MIN_MEAN_MS = 30L * 60 * 1000
+        const val MAX_MEAN_MS = 6L * 60 * 60 * 1000
+        const val BACK_SPREAD_MS = 60L * 60 * 1000
+        const val BACK_MIN_MEAN_MS = 30L * 1000
+        const val BACK_MAX_MEAN_MS = 5L * 60 * 1000
+
+        /** The mean gap while [waiting] chats are left: the week divided between them, between 30 minutes and 6 hours. */
+        fun meanGapMs(waiting: Int): Long = (SPREAD_MS / waiting.coerceAtLeast(1)).coerceIn(MIN_MEAN_MS, MAX_MEAN_MS)
+
+        /** A gap drawn from the exponential distribution of that mean, from the uniform [uniform] in [0, 1). */
+        fun gapMs(waiting: Int, uniform: Double): Long = (-meanGapMs(waiting) * ln(1.0 - uniform)).toLong()
+
+        /** The mean gap of a move back while [waiting] chats are left: an hour divided between them, between 30 seconds and 5 minutes. */
+        fun backMeanGapMs(waiting: Int): Long = (BACK_SPREAD_MS / waiting.coerceAtLeast(1)).coerceIn(BACK_MIN_MEAN_MS, BACK_MAX_MEAN_MS)
+
+        /** A gap of a move back drawn like [gapMs] from the mean [backMeanGapMs], never under 30 seconds. */
+        fun backGapMs(waiting: Int, uniform: Double): Long = (-backMeanGapMs(waiting) * ln(1.0 - uniform)).toLong().coerceAtLeast(BACK_MIN_MEAN_MS)
+    }
+}

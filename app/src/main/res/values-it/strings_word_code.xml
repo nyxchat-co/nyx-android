@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="word_code_unavailable">Impossibile creare un codice monouso. Aggiorna per riprovare.</string>
+    <string name="word_code_limit">Troppi codici monouso oggi. Riprova più tardi.</string>
+    <string name="word_code_words_a11y">Codice monouso: %1$s</string>
+    <string name="word_code_enter">Inserisci un codice</string>
+    <string name="word_code_field_code">Le otto parole</string>
+    <string name="word_code_field_note">Nota (facoltativa)</string>
+    <string name="word_code_note_hint">Qualcosa che solo lei o lui riconoscerebbe.</string>
+    <string name="word_code_send">Invia</string>
+    <string name="word_code_error_word">La parola %1$d non è riconosciuta.</string>
+    <string name="word_code_error_checksum">Queste parole non stanno bene insieme. Controlla ognuna.</string>
+    <string name="word_code_error_length">Un codice è di otto parole.</string>
+    <string name="word_code_error_invalid">Questo codice non è valido o è già stato usato.</string>
+    <string name="word_code_error_rate">Troppi tentativi. Riprova più tardi.</string>
+    <string name="word_code_sent">Richiesta inviata. La chat si apre se accetta.</string>
+    <string name="invite_code_pending_name">Richiesta con codice monouso</string>
+    <string name="accept_invitation_code_title">Richiesta di connessione</string>
+    <string name="accept_invitation_code_description">Accetta solo se la riconosci. Vedrà il nome e la foto del tuo profilo.</string>
+    <string name="accept_invitation_code_from">Dal tuo codice monouso</string>
+</resources>

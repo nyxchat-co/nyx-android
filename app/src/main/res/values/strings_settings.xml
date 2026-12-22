@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for the Settings tab, the Change PIN flow and the read-only Terms viewer.
+
+  Kept in its own file rather than strings.xml so the Settings feature can be translated and
+  reviewed as one unit. Android merges every file under values/ into a single resource table,
+  so keys must still be unique across the whole app.
+-->
+<resources>
+
+    <!-- Settings screen chrome -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_loading">Loading your settings…</string>
+    <string name="settings_content_desc_back">Go back</string>
+
+    <!-- Profile section -->
+    <string name="settings_profile_section">Profile</string>
+    <string name="settings_profile_avatar_description">Your profile picture</string>
+    <string name="settings_profile_display_name_label">Display name</string>
+    <string name="settings_profile_display_name_placeholder">Display name</string>
+    <string name="settings_profile_edit">Edit display name</string>
+    <string name="settings_profile_save">Save</string>
+    <string name="settings_profile_cancel">Cancel</string>
+    <string name="settings_profile_error_empty">Enter a display name.</string>
+    <string name="settings_profile_error_too_long">That display name is too long.</string>
+    <string name="settings_profile_error_failed">We could not save your display name.</string>
+
+    <!-- Security section -->
+    <string name="settings_security_section">Security</string>
+    <string name="settings_security_change_pin">Change PIN</string>
+    <string name="settings_security_change_pin_description">Choose a new PIN</string>
+    <string name="settings_security_biometric">Biometric unlock</string>
+    <string name="settings_security_biometric_description">Unlock Nyx with your fingerprint or face</string>
+    <string name="settings_security_biometric_state_on">On</string>
+    <string name="settings_security_biometric_state_off">Off</string>
+    <string name="settings_security_biometric_error">We could not change your biometric unlock setting.</string>
+    <string name="settings_security_lock_after">Lock after</string>
+    <string name="settings_security_lock_after_description">How long Nyx may stay in the background before it asks for your PIN</string>
+    <string name="settings_security_no_screen_lock">No screen lock</string>
+    <string name="settings_security_no_screen_lock_description">This phone has no PIN, pattern or password on its lock screen, so anyone who picks it up can open it. Set one in your phone\'s settings.</string>
+    <string name="settings_security_no_screen_lock_action">Open security settings</string>
+
+    <!-- Lock timeout picker -->
+    <string name="settings_lock_timeout_title">Lock after</string>
+    <string name="settings_lock_timeout_30_seconds">30 seconds</string>
+    <string name="settings_lock_timeout_1_minute">1 minute</string>
+    <string name="settings_lock_timeout_5_minutes">5 minutes</string>
+    <string name="settings_lock_timeout_15_minutes">15 minutes</string>
+    <string name="settings_lock_timeout_selected">Selected</string>
+    <string name="settings_lock_timeout_not_selected">Not selected</string>
+    <string name="settings_lock_timeout_error">We could not save your lock timeout.</string>
+
+    <!-- Privacy section -->
+    <string name="settings_privacy_section">Privacy</string>
+    <!-- %1$s to %4$s are the fixed notification texts: New chat message, New message, New connection, Incoming call -->
+    <string name="settings_privacy_link_previews">Link previews</string>
+    <string name="settings_privacy_link_previews_description">Your phone loads a page you link, to build a preview. Received previews still show. In whistles nothing is loaded: links show only their domain, so the site never sees you.</string>
+    <string name="settings_privacy_default_timer">Default timer for new chats</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">New chats and groups you start use this timer: their messages are deleted on every phone after the time you choose, counted from when they are read.</string>
+    <string name="settings_privacy_default_timer_description">New chats and groups you create start with this timer. Existing chats, whistles and Note to self keep theirs.</string>
+    <string name="settings_privacy_link_previews_state_on">On</string>
+    <string name="settings_privacy_link_previews_state_off">Off</string>
+    <string name="settings_privacy_incognito_keyboard">Incognito keyboard</string>
+    <string name="settings_privacy_incognito_keyboard_description">Asks your keyboard not to learn from what you type in chats, and turns off autocorrect there. Your keyboard may ignore the request.</string>
+    <string name="settings_privacy_incognito_keyboard_state_on">On</string>
+    <string name="settings_privacy_incognito_keyboard_state_off">Off</string>
+    <string name="settings_privacy_screen_security">Screen security</string>
+    <string name="settings_privacy_screen_security_description">Blocks screenshots and screen recording, and hides Nyx in recent apps.</string>
+    <string name="settings_privacy_screen_security_state_on">On</string>
+    <string name="settings_privacy_screen_security_state_off">Off</string>
+    <string name="settings_privacy_allow_notifications">Allow notifications</string>
+    <string name="settings_privacy_allow_notifications_description">Notifications are off for Nyx, so it cannot tell you when a message arrives. Allow them in Android settings.</string>
+    <string name="settings_privacy_allow_full_screen">Allow full-screen calls</string>
+    <string name="settings_privacy_allow_full_screen_description">Android does not let Nyx show an incoming call on the full screen while your phone is locked. Allow it in Android settings.</string>
+
+    <!-- Language section -->
+    <string name="settings_language_section">Language</string>
+    <string name="settings_language_label">App language</string>
+    <string name="settings_language_description">The language changes right away</string>
+
+    <!-- About section -->
+    <string name="settings_about_section">About</string>
+    <string name="settings_about_version">Version</string>
+    <!-- %1$s is the version name (e.g. 1.4.2), %2$d is the build number -->
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_terms">Terms &amp; Privacy Policy</string>
+    <string name="settings_about_terms_description">How Nyx handles your data and the rules for using it</string>
+    <string name="settings_about_licences">Licences</string>
+    <string name="settings_about_licences_description">Open-source licences and notices for the software Nyx uses</string>
+
+    <!-- Change PIN flow -->
+    <string name="change_pin_verify_title">Enter current PIN</string>
+    <string name="change_pin_verify_subtitle">Confirm it is you before choosing a new PIN.</string>
+    <string name="change_pin_new_title">Choose a new PIN</string>
+    <string name="change_pin_new_subtitle">This PIN will be used every time you open Nyx.</string>
+    <string name="change_pin_confirm_instruction">Repeat your new PIN</string>
+    <string name="change_pin_error_incorrect">Wrong PIN</string>
+    <string name="change_pin_error_mismatch">PINs don\'t match</string>
+    <string name="change_pin_error_same_as_current">Use a different PIN</string>
+    <string name="change_pin_error_invalid">PIN must be 6 digits</string>
+    <string name="change_pin_error_locked_out">Too many tries. Try later.</string>
+    <string name="change_pin_error_failed">Couldn\'t change PIN</string>
+
+    <!-- Duress PIN -->
+    <string name="settings_security_duress_pin">Duress PIN</string>
+    <string name="settings_security_duress_pin_description">A second PIN that erases Nyx on this phone</string>
+    <string name="duress_pin_title">Set a duress PIN</string>
+    <string name="duress_pin_explainer">Typing this PIN instead of your own erases Nyx on this phone for good and leaves the app as if newly installed.</string>
+    <string name="duress_pin_biometric_note">Fingerprint or face unlock opens Nyx without a PIN, so it skips the duress PIN. Turn it off in Settings if the duress PIN should be the only way in.</string>
+    <string name="duress_pin_step_up_subtitle">Enter your PIN to set or turn off the duress PIN.</string>
+    <string name="duress_pin_status_on">Duress PIN is set</string>
+    <string name="duress_pin_turn_off">Turn off</string>
+    <string name="duress_pin_error_same_as_pin">Must differ from your PIN</string>
+    <string name="change_pin_duress_cleared">Your duress PIN was turned off. Set a new one in Settings if you still want it.</string>
+
+    <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
+    <string name="settings_chats_section">Chats</string>
+    <string name="settings_media_quality">Media quality</string>
+    <string name="settings_media_quality_description">Photos and videos are always re-encoded and stripped of their metadata. HD sends them larger and sharper and uses more data. Whistles always send Standard.</string>
+    <string name="settings_media_quality_standard">Standard</string>
+    <string name="settings_media_quality_hd">HD</string>
+    <string name="settings_double_tap">Double tap on a message</string>
+    <string name="settings_double_tap_description">What a double tap on a message bubble does.</string>
+    <string name="settings_double_tap_react">React</string>
+    <string name="settings_double_tap_react_value">React %1$s</string>
+    <string name="settings_double_tap_reply">Reply</string>
+    <string name="settings_double_tap_edit">Edit</string>
+    <string name="settings_double_tap_off">Off</string>
+    <string name="settings_double_tap_emoji">Reaction emoji</string>
+    <string name="settings_message_text_size">Message text size</string>
+    <string name="settings_message_text_size_description">The size of the text in chats and in the message box.</string>
+    <string name="settings_message_text_size_small">Small</string>
+    <string name="settings_message_text_size_normal">Normal</string>
+    <string name="settings_message_text_size_large">Large</string>
+    <string name="settings_message_text_size_extra_large">Extra large</string>
+    <string name="settings_message_text_size_sample">This is how your messages will look.</string>
+
+    <string name="settings_name_saved">Name saved</string>
+    <string name="settings_closed_app_delivery_missing">Messages arrive only while Nyx is open. To get them when Nyx is closed, this phone needs Google Play services or a UnifiedPush app such as ntfy. Maximum needs neither.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Messages arrive only while Nyx is open. To get them when Nyx is closed, this phone needs a UnifiedPush app such as ntfy. Maximum needs none.</string>
+
+    <!-- Erase everything -->
+    <string name="settings_account_section">Your data</string>
+    <string name="settings_delete_account">Erase everything</string>
+    <string name="settings_delete_account_description">Erases everything the server keeps to deliver your messages, and erases Nyx on this phone.</string>
+    <string name="delete_account_body">This erases everything the server keeps to deliver your messages, and everything in Nyx on this phone: messages, contacts, media and keys. It cannot be undone.</string>
+    <string name="delete_account_limit_contacts">Your contacts are not told. Messages you sent stay on their phones.</string>
+    <string name="delete_account_limit_subscription">A subscription is not cancelled. Cancel it in the store first.</string>
+    <string name="delete_account_limit_backups">Backup files you exported are not erased.</string>
+    <string name="delete_account_limit_mailboxes">Private mailboxes and whistles are not closed together, so nothing shows they are yours. They expire within 90 days.</string>
+    <string name="delete_account_action">Erase everything</string>
+    <string name="delete_account_confirm_title">Erase everything?</string>
+    <string name="delete_account_confirm_message">What the server keeps for you and everything in Nyx on this phone will be gone for good.</string>
+    <string name="delete_account_step_up_subtitle">Enter your PIN to erase everything.</string>
+    <string name="delete_account_progress">Erasing…</string>
+    <string name="delete_account_failed">Nyx could not reach the server, so what it keeps for you is still there. Try again, or erase this phone now: what the server holds then expires by itself within 90 days.</string>
+    <string name="delete_account_retry">Try again</string>
+    <string name="delete_account_erase_only">Erase this phone only</string>
+    <string name="delete_account_wipe_failed">The server no longer keeps anything for you, but Nyx could not erase this phone. Erase it now.</string>
+    <string name="delete_account_how_it_works">How erasing works</string>
+</resources>

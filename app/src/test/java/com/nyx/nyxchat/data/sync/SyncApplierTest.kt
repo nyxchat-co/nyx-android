@@ -1,0 +1,211 @@
+package com.nyx.nyxchat.data.sync
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class SyncApplierTest {
+
+    private companion object {
+        const val PEER_LINK = "did:peer:link-theirs"
+        const val OUR_LINK = "did:peer:link-ours"
+        const val INNER = """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}"""
+    }
+
+    private lateinit var database: TestAppDatabase
+    private lateinit var applier: SyncApplier
+    private val store = RecordingStore()
+    private val others = mutableListOf<String>()
+    private val guard = object : MainReplacedGuard {
+        override val isReplaced = MutableStateFlow(false)
+
+        override fun markReplaced() {
+            isReplaced.value = true
+        }
+
+        override fun confirm() {
+            isReplaced.value = false
+        }
+    }
+
+    @Before
+    fun setUp() {
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard) { _, item -> others += item.t }
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private suspend fun pairWith(otherIsMain: Boolean) {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = otherIsMain, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
+    }
+
+    private fun body(vararg items: JSONObject) = JSONObject().put("items", JSONArray(items.toList()))
+
+    private fun conv(rev: Long, pinned: Boolean = true) = JSONObject().put("t", "conv").put("conv", "c1").put("rev", rev)
+        .put("mute_until", 0).put("pinned", pinned).put("archived", false).put("blocked", false)
+
+    private fun item(t: String) = JSONObject().put("t", t)
+
+    @Test
+    fun `a frame from a DID that is no link pair applies nothing`() = runTest {
+        pairWith(otherIsMain = true)
+
+        applier.apply("did:peer:somebody-else", OUR_LINK, body(conv(1)))
+
+        assertTrue(store.appliedConvs.isEmpty())
+    }
+
+    @Test
+    fun `a frame that came to a DID of ours that is not our end of the link pair applies nothing`() = runTest {
+        pairWith(otherIsMain = true)
+
+        applier.apply(PEER_LINK, "did:peer:another-of-ours", body(conv(1)))
+        applier.apply(PEER_LINK, "", body(conv(1)))
+
+        assertTrue(store.appliedConvs.isEmpty())
+    }
+
+    @Test
+    fun `a group removal the main device sent is applied, and one a linked device sent is dropped`() = runTest {
+        val removal = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_REMOVE))
+
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, body(removal, conv(1)))
+        assertEquals(emptyList<Pair<String, String>>(), store.sentStored)
+        assertEquals(1, store.appliedConvs.size)
+
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, body(removal))
+        assertEquals(listOf("g1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.sentStored)
+    }
+
+    @Test
+    fun `while the main device is replaced and unconfirmed every item of the link pair is dropped, unlink and account-delete included`() = runTest {
+        pairWith(otherIsMain = true)
+        val recv = JSONObject().put("t", "recv").put("conv", "c1").put("from", "did:peer:p").put("received_at", 5).put("inner", JSONObject(INNER))
+        guard.markReplaced()
+
+        applier.apply(PEER_LINK, OUR_LINK, body(recv, item("lists"), item("unlink"), item("account-delete"), conv(1)))
+
+        assertTrue(store.received.isEmpty())
+        assertTrue(store.appliedConvs.isEmpty())
+        assertTrue(others.isEmpty())
+
+        guard.confirm()
+        applier.apply(PEER_LINK, OUR_LINK, body(item("unlink"), conv(1)))
+
+        assertEquals(listOf("unlink"), others)
+        assertEquals(1, store.appliedConvs.size)
+    }
+
+    @Test
+    fun `an item its sender may not send is dropped and the rest of the frame applies`() = runTest {
+        pairWith(otherIsMain = false)
+        val recv = JSONObject().put("t", "recv").put("conv", "c1").put("from", "did:peer:p").put("received_at", 5).put("inner", JSONObject(INNER))
+
+        applier.apply(PEER_LINK, OUR_LINK, body(recv, item("lists"), item("unlink"), conv(1)))
+
+        assertTrue(store.received.isEmpty())
+        assertTrue(others.isEmpty())
+        assertEquals(1, store.appliedConvs.size)
+    }
+
+    @Test
+    fun `the main device's items of every main-only kind are taken by a linked device`() = runTest {
+        pairWith(otherIsMain = true)
+        val recv = JSONObject().put("t", "recv").put("conv", "c1").put("from", "did:peer:p").put("received_at", 5).put("inner", JSONObject(INNER))
+
+        applier.apply(PEER_LINK, OUR_LINK, body(recv, item("lists"), item("unlink")))
+
+        assertEquals(listOf("c1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.received.map { it.first to it.third })
+        assertEquals(listOf("lists", "unlink"), others)
+    }
+
+    @Test
+    fun `a linked device's ask and device keys reach the main device only`() = runTest {
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, body(item("ask"), item("device-keys")))
+        assertEquals(listOf("ask", "device-keys"), others)
+
+        others.clear()
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = true, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
+        applier.apply(PEER_LINK, OUR_LINK, body(item("ask"), item("device-keys")))
+
+        assertTrue(others.isEmpty())
+    }
+
+    @Test
+    fun `the highest rev of a chat wins and an older or equal one changes nothing`() = runTest {
+        pairWith(otherIsMain = false)
+
+        applier.apply(PEER_LINK, OUR_LINK, body(conv(5, pinned = true)))
+        applier.apply(PEER_LINK, OUR_LINK, body(conv(5, pinned = false)))
+        applier.apply(PEER_LINK, OUR_LINK, body(conv(4, pinned = false)))
+        applier.apply(PEER_LINK, OUR_LINK, body(conv(6, pinned = false)))
+
+        assertEquals(listOf(true, false), store.appliedConvs.map { it.pinned })
+    }
+
+    @Test
+    fun `a settings item takes effect only above the rev held`() = runTest {
+        pairWith(otherIsMain = false)
+        val settings = { rev: Long -> JSONObject().put("t", "settings").put("rev", rev).put("name", "Ana").put("level", "tor") }
+
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(2)))
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(2)))
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(1)))
+
+        assertEquals(1, store.settings.size)
+    }
+
+    @Test
+    fun `read, delete for me and sent items reach the store`() = runTest {
+        pairWith(otherIsMain = false)
+        val read = JSONObject().put("t", "read").put("conv", "c1").put("until", 99)
+        val delete = JSONObject().put("t", "local-delete").put("conv", "c1").put("ids", JSONArray().put("w1"))
+        val sent = JSONObject().put("t", "sent").put("conv", "c1").put("inner", JSONObject(INNER))
+
+        applier.apply(PEER_LINK, OUR_LINK, body(read, delete, sent))
+
+        assertEquals(listOf("c1" to 99L), store.reads)
+        assertEquals(listOf("c1" to listOf("w1")), store.deletes)
+        assertEquals(listOf("c1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.sentStored)
+    }
+
+    @Test
+    fun `a body that is not a sync body applies nothing`() = runTest {
+        pairWith(otherIsMain = true)
+
+        applier.apply(PEER_LINK, OUR_LINK, "text")
+
+        assertTrue(store.appliedConvs.isEmpty() && others.isEmpty())
+    }
+}

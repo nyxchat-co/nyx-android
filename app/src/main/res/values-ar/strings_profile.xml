@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The line a chat draws when the other person changes their name; %1$s is the old name, %2$s the new one -->
+    <string name="profile_name_changed_line">غيّر %1$s اسمه إلى %2$s</string>
+    <!-- The line a group draws when we rename it; %1$s is the new name -->
+    <string name="group_renamed_you">لقد غيّرتَ اسم المجموعة إلى %1$s</string>
+    <!-- The same, by the group's creator; %1$s is their name, %2$s the new group name -->
+    <string name="group_renamed_other">غيّر %1$s اسم المجموعة إلى %2$s</string>
+    <!-- The label of the group name row and its text field, which only the creator sees -->
+    <string name="group_edit_name">اسم المجموعة</string>
+    <!-- The settings rows that set and remove our profile picture -->
+    <string name="settings_profile_change_picture">تغيير الصورة</string>
+    <string name="settings_profile_remove_picture">إزالة الصورة</string>
+    <!-- The notice shown before the first picture is chosen -->
+    <string name="settings_profile_picture_notice_title">صورتك</string>
+    <string name="settings_profile_picture_notice_body">تُرسل صورتك إلى جميع جهات اتصالك. وقد يعرف شخصان من جهات اتصالك، إذا قارنا ما لديهما، أنهما يعرفان الشخص نفسه. يمكنك إخفاءها عن جهة اتصال واحدة من معلومات جهة الاتصال تلك. لا تُرسل أبدًا إلى Whistles ولا إلى أعضاء المجموعات الذين ليسوا من جهات اتصالك.</string>
+    <!-- Shown when the chosen photo cannot be made into a picture -->
+    <string name="settings_profile_picture_failed">تعذّر استخدام هذه الصورة</string>
+    <!-- The switch in contact info that shows or hides our picture for that contact -->
+    <string name="contact_info_show_my_picture">إظهار صورتي لجهة الاتصال هذه</string>
+    <!-- The group picture rows only the creator sees, and the lines the group draws when it changes; %1$s is the creator's name -->
+    <string name="group_edit_picture">صورة المجموعة</string>
+    <string name="group_remove_picture">إزالة صورة المجموعة</string>
+    <string name="group_picture_changed_you">لقد غيّرتَ صورة المجموعة</string>
+    <string name="group_picture_changed_other">غيّر %1$s صورة المجموعة</string>
+    <string name="contact_device_restored_line">استعادت جهة اتصالك جهازها. تحقق منها مرة أخرى.</string>
+</resources>

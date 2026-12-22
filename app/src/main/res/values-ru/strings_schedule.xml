@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">Запланировать отправку</string>
+    <string name="schedule_sheet_title">Запланировать отправку</string>
+    <string name="schedule_sheet_explainer">Nyx отправит сообщение в выбранное время. Если в это время Nyx заблокирован, оно уйдёт после разблокировки.</string>
+    <string name="schedule_option_later_today">Сегодня позже</string>
+    <string name="schedule_option_tomorrow_morning">Завтра утром</string>
+    <string name="schedule_option_custom">Выбрать дату и время</string>
+    <string name="schedule_sends_today">Отправится сегодня в %1$s</string>
+    <string name="schedule_sends_tomorrow">Отправится завтра в %1$s</string>
+    <string name="schedule_sends_day">Отправится %1$s в %2$s</string>
+    <string name="schedule_sends_when_unlocked">Отправится после разблокировки</string>
+    <string name="schedule_past_time">Выберите время в будущем</string>
+    <string name="schedule_done">Запланировано</string>
+    <string name="schedule_error_not_scheduled">Не удалось запланировать сообщение</string>
+    <string name="schedule_error_gone">Это сообщение уже отправлено или удалено</string>
+    <string name="schedule_menu_title">Запланированное сообщение</string>
+    <string name="schedule_menu_edit">Изменить текст</string>
+    <string name="schedule_menu_change_time">Изменить время</string>
+    <string name="schedule_menu_send_now">Отправить сейчас</string>
+    <string name="schedule_edit_title">Изменить запланированное сообщение</string>
+    <string name="schedule_edit_save">Сохранить</string>
+    <string name="schedule_picker_date_title">Выберите дату</string>
+    <string name="schedule_picker_time_title">Выберите время</string>
+    <string name="schedule_picker_next">Далее</string>
+    <string name="schedule_picker_confirm">Запланировать</string>
+    <string name="schedule_bubble_action">Открыть параметры запланированного сообщения</string>
+
+</resources>

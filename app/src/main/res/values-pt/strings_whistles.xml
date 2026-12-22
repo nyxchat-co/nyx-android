@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Organisation directory -->
+    <string name="whistles_directory_title">Organizações</string>
+    <string name="whistles_directory_subtitle">Escolha quem vai receber a sua denúncia.</string>
+    <string name="whistles_directory_search_hint">Buscar organizações</string>
+    <string name="whistles_directory_empty">Nenhuma organização está aceitando denúncias no momento</string>
+    <string name="whistles_directory_empty_subtitle">Volte mais tarde.</string>
+    <string name="whistles_directory_empty_about">Uma denúncia é um aviso anônimo a uma redação, uma ONG ou outra organização. Ela passa pelo Tor a partir de uma conta de uso único que não está vinculada à sua conta Nyx, e só essa organização pode lê-la.</string>
+    <string name="whistles_directory_no_matches">Nenhuma organização corresponde a “%1$s”.</string>
+    <string name="whistles_directory_no_matches_filters">Nenhuma organização corresponde aos filtros escolhidos.</string>
+    <string name="whistles_directory_offline_hint">Mostrando a última lista salva. Não conseguimos alcançar o diretório.</string>
+    <string name="whistles_directory_browse">Ver organizações</string>
+
+    <!-- Filters -->
+    <string name="whistles_filter_state_selected">Selecionado</string>
+    <string name="whistles_filter_state_not_selected">Não selecionado</string>
+    <string name="whistles_filter_all_kinds">Todas</string>
+    <string name="whistles_filters_title">Filtros</string>
+    <string name="whistles_filters_button">Filtros</string>
+    <string name="whistles_filters_button_count">Filtros (%1$d)</string>
+    <string name="whistles_filters_topics">Temas</string>
+    <string name="whistles_filters_language">Idioma</string>
+    <string name="whistles_filters_country">País</string>
+    <string name="whistles_filters_clear">Limpar filtros</string>
+    <string name="whistles_filter_option_count">%1$s (%2$d)</string>
+
+    <!-- Organisation entry and detail -->
+    <string name="whistles_org_about">Sobre</string>
+    <string name="whistles_org_verified">Verificada</string>
+    <string name="whistles_org_unverified">Não verificada</string>
+    <string name="whistles_org_verification_date">Verificada em %1$s</string>
+    <string name="whistles_org_languages">Lê</string>
+    <string name="whistles_org_kind">Tipo</string>
+    <string name="whistles_org_topics">Temas</string>
+    <string name="whistles_org_countries">Países</string>
+    <string name="whistles_org_international">Internacional</string>
+    <string name="whistles_org_response_time">Tempo de resposta habitual</string>
+    <string name="whistles_org_policy_link">Ler a política deles</string>
+    <string name="whistles_org_website">Visitar o site deles</string>
+    <string name="whistles_org_retention">Retenção de dados</string>
+    <plurals name="whistles_org_retention_days">
+        <item quantity="one">Guardado por %1$d dia</item>
+        <item quantity="other">Guardado por %1$d dias</item>
+    </plurals>
+    <string name="whistles_org_inactive">Não aceita denúncias</string>
+    <string name="whistles_org_inactive_explanation">Esta organização não está aceitando novas denúncias no momento.</string>
+
+    <!-- Start a whistle -->
+    <string name="whistles_start_cta">Começar uma denúncia</string>
+    <string name="whistles_start_title">Começar uma denúncia</string>
+    <string name="whistles_start_subtitle">A sua primeira mensagem vai para %1$s.</string>
+    <string name="whistles_start_first_message_label">Sua mensagem</string>
+    <string name="whistles_start_first_message_hint">Escreva o que você quer que eles saibam.</string>
+    <string name="whistles_start_send">Enviar</string>
+    <string name="whistles_start_sending">Enviando…</string>
+    <string name="whistles_start_error_empty">Escreva uma mensagem antes de enviar.</string>
+    <string name="whistles_start_error_too_long">Sua mensagem passa de %1$d caracteres.</string>
+    <string name="whistles_thread_error_too_long">Sua mensagem passa de %1$d caracteres.</string>
+
+    <string name="whistles_anonymity_notice_title">Antes de escrever</string>
+    <string name="whistles_anonymity_notice">Uma identidade anônima nova é criada para esta denúncia, e o seu nome nunca é enviado. A organização vê apenas o que você escrever.\n\nAs mensagens vão criptografadas do seu aparelho até a caixa Nyx da organização.\n\nA infraestrutura da Nyx que transporta a mensagem consegue ver que o seu aparelho abriu uma denúncia com esta organização, mas não o que ela contém.\n\nLinks para o site da organização saem do Nyx. Abrir um deles mostra o seu endereço IP para esse site, e o Nyx não consegue esconder isso.</string>
+
+    <!-- Confirmation before a link leaves the app for the organisation's own site -->
+    <string name="whistles_external_link_title">Sair do Nyx para abrir este link?</string>
+    <string name="whistles_external_link_body">O link abre no seu navegador, fora do Tor, então o site vê o seu endereço IP e a visita não é anônima.\n\n%1$s</string>
+    <string name="whistles_external_link_confirm">Abrir link</string>
+    <string name="whistles_external_link_cancel">Ficar aqui</string>
+
+    <!-- Whistle status -->
+    <string name="whistles_status_pending">Aguardando a organização</string>
+    <string name="whistles_status_closed">Encerrada</string>
+    <string name="whistles_pending_banner">Aguardando a organização aceitar. Você poderá escrever de novo quando ela aceitar.</string>
+    <string name="whistles_closed_banner">Esta denúncia está encerrada. Você ainda pode ler, mas não pode enviar mais nada.</string>
+    <string name="whistles_waiting_for_tor_banner">Conectando pela Tor. Sua mensagem está salva e será enviada assim que a conexão estiver pronta.</string>
+    <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
+    <string name="whistles_busy_banner">A organização está ocupada neste momento. Sua denúncia está salva e será tentada de novo às %1$s.</string>
+
+    <!-- Closing a whistle -->
+    <string name="whistles_close_action">Encerrar denúncia</string>
+    <string name="whistles_close_confirm_title">Encerrar esta denúncia?</string>
+    <string name="whistles_close_confirm_body">A organização é avisada de que você saiu. A conversa continua no seu aparelho, mas nenhum dos dois lados poderá enviar mais nada.</string>
+    <string name="whistles_close_confirm_confirm">Encerrar</string>
+    <string name="whistles_close_confirm_cancel">Cancelar</string>
+    <string name="whistles_closed_toast">Denúncia encerrada</string>
+
+    <!-- Errors -->
+    <string name="whistles_error_directory_unavailable">Não conseguimos alcançar o diretório de organizações.</string>
+    <string name="whistles_error_signature_invalid">Não foi possível verificar o diretório, então ele não foi usado.</string>
+    <string name="whistles_error_directory_expired">A lista de organizações está desatualizada. Novas denúncias ficam em pausa até ela ser atualizada. Confira a data e a hora do seu dispositivo e tente de novo.</string>
+    <string name="whistles_error_entry_changed">Os dados desta organização mudaram. Confira-os e envie novamente.</string>
+    <string name="whistles_error_org_inactive">Esta organização não aceita novas denúncias.</string>
+    <string name="whistles_error_org_not_listed">Esta organização não está mais no diretório.</string>
+    <string name="whistles_error_generic">Algo deu errado. Tente de novo.</string>
+    <string name="whistles_error_open_failed">Não conseguimos começar esta denúncia.</string>
+    <string name="whistles_error_network">Sem conexão. Verifique sua rede e tente de novo.</string>
+    <string name="whistles_error_close_failed">Não conseguimos encerrar esta denúncia.</string>
+
+    <!-- Content descriptions -->
+    <string name="content_desc_org_logo">Logotipo de %1$s</string>
+    <string name="content_desc_verified_badge">Organização verificada</string>
+    <string name="content_desc_whistle_open_org">Abrir os detalhes da organização</string>
+    <!-- Directory vocabulary, keyed by the key the signed directory carries. -->
+    <string name="whistles_kind_media">Mídia</string>
+    <string name="whistles_kind_ngo">ONG</string>
+    <string name="whistles_kind_public_body">Órgão público</string>
+    <string name="whistles_kind_company">Empresa</string>
+    <string name="whistles_kind_union">Sindicato</string>
+    <string name="whistles_kind_legal">Assistência jurídica</string>
+    <string name="whistles_topic_corruption">Corrupção</string>
+    <string name="whistles_topic_public_procurement">Compras públicas</string>
+    <string name="whistles_topic_finance">Finanças</string>
+    <string name="whistles_topic_environment">Meio ambiente</string>
+    <string name="whistles_topic_health">Saúde</string>
+    <string name="whistles_topic_food_product_safety">Segurança de alimentos e produtos</string>
+    <string name="whistles_topic_consumer">Defesa do consumidor</string>
+    <string name="whistles_topic_privacy_tech">Privacidade e tecnologia</string>
+    <string name="whistles_topic_labour">Trabalho</string>
+    <string name="whistles_topic_human_rights">Direitos humanos</string>
+    <string name="whistles_topic_justice_police">Justiça e polícia</string>
+    <string name="whistles_topic_security_defence">Segurança e defesa</string>
+    <string name="whistles_topic_politics">Política</string>
+    <string name="whistles_topic_education">Educação</string>
+    <string name="whistles_topic_transport">Transporte</string>
+
+    <!-- Voice notes in a whistle thread -->
+    <string name="whistles_voice_write_instead">Escrever em vez disso</string>
+    <string name="whistles_voice_warning_title">A sua voz pode identificar você</string>
+    <string name="whistles_voice_warning_body">Mesmo sem o seu nome, quem conhece você pode reconhecer a sua voz. Numa denúncia, escrever é mais seguro.</string>
+    <string name="whistles_voice_record_anyway">Gravar mesmo assim</string>
+
+</resources>

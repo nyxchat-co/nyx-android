@@ -1,0 +1,627 @@
+<resources>
+    <string name="app_name">Nyx</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_chat_better">より良いチャットを。</string>
+    <string name="welcome_subtitle">プライベートに。安全に。匿名で。</string>
+    <string name="welcome_set_up">設定</string>
+    <string name="clear_app_data_message">このスマートフォンの古いデータを Nyx が消去できませんでした。システム設定で、アプリ、Nyx、ストレージの順に開き、データを消去してください。</string>
+
+    <!-- Language Selection -->
+    <string name="search_languages">言語を検索</string>
+
+    <!-- Invite Connection Modal -->
+    <string name="invite_contact_name_placeholder">Mark Anderson</string>
+    <string name="invite_modal_title">%sがあなたとつながりたがっています。招待状を送ってください。</string>
+    <string name="invite_modal_description">相手が承諾すると、チャットを開始できます</string>
+    <string name="invite_modal_cancel">キャンセル</string>
+    <string name="invite_modal_invite">招待</string>
+
+    <!-- Accept Invitation Modal -->
+    <string name="accept_invitation_title">%sから接続の招待が届いています。</string>
+    <string name="accept_invitation_description">承諾してチャットを開始しましょう。</string>
+    <string name="accept_invitation_ignore">無視</string>
+    <string name="accept_invitation_accept">承諾</string>
+    <string name="invite_error_no_longer_valid">この招待は無効になりました。</string>
+    <string name="invite_error_expired">この招待は有効期限が切れています。</string>
+    <string name="connection_status_waiting">承認待ち</string>
+    <string name="connection_status_expired">期限切れ</string>
+    <string name="connection_waiting_banner">相手が招待を承認するのを待っています。承認されると、メッセージを送れるようになります。</string>
+    <string name="connection_expired_banner">招待が承認される前に有効期限が切れました。もう一度相手のコードをスキャンして接続してください。</string>
+    <string name="invite_error_accept_failed">招待を承認できませんでした。もう一度お試しください。</string>
+
+    <!-- PIN Code Setup Screen -->
+
+    <!-- Biometrics Screen -->
+    <string name="biometrics_maybe_later">後で</string>
+    <string name="biometrics_prompt_title">生体認証を有効にする</string>
+    <string name="biometrics_prompt_subtitle">指紋または顔でアプリのロックを解除</string>
+    <string name="biometrics_prompt_retry">もう一度センサーに触れてください</string>
+    <string name="biometrics_prompt_cancel">キャンセル</string>
+    <string name="login_biometric_invalidated_notice">生体情報が変更されました。PIN入力を</string>
+    <string name="login_biometric_failed_notice">指紋認証失敗。PINを入力</string>
+    <string name="biometrics_reconfirm_subtitle">指紋または顔を確認して、引き続きNyxのロック解除に使用します</string>
+
+    <!-- About You Screen -->
+    <string name="about_you_title">表示名を選択</string>
+    <string name="about_you_subtitle">本名、ニックネーム、またはお好みの名前を使用できます。</string>
+    <string name="display_name_placeholder">表示名</string>
+    <string name="about_you_next">次へ</string>
+    <string name="about_you_add_picture">写真を追加（任意）</string>
+
+    <!-- Terms and Conditions Screen -->
+    <string name="welcome_terms_privacy">利用規約とプライバシーポリシー</string>
+    <string name="site_language">ja</string>
+
+    <!-- Login Screen -->
+    <string name="login_account_locked">アプリがロックされました</string>
+
+    <!-- Security Warning Dialog -->
+    <string name="security_warning_title">セキュリティ警告</string>
+    <string name="button_exit_app">アプリを終了</string>
+    <string name="button_cancel">キャンセル</string>
+    <string name="button_close">閉じる</string>
+    <string name="button_i_understand">理解しました</string>
+
+    <!-- Security Messages -->
+    <string name="security_title_phone_unsafe">このスマートフォンは安全でない可能性があります</string>
+    <string name="security_msg_phone_rooted">root化されているようです。他のアプリがNyx内のメッセージを読める可能性があります。</string>
+    <string name="security_msg_app_watched">別のプログラムがNyxを監視していて、メッセージを読める可能性があります。</string>
+    <string name="security_title_phone_blocked">このスマートフォンではNyxを開けません</string>
+    <string name="security_msg_phone_blocked">このスマートフォンはroot化されています。他のアプリがNyx内のメッセージを読める可能性があります。</string>
+    <string name="security_title_app_changed">これは本物のNyxではありません</string>
+    <string name="security_msg_app_changed">誰かがこのアプリを改変しました。削除して、nyxchat.coからNyxをもう一度インストールしてください。</string>
+
+    <!-- Message Screen -->
+
+    <!-- Bottom Navigation -->
+    <string name="nav_chats">チャット</string>
+
+    <!-- Error Messages -->
+
+    <!-- Content Descriptions for Accessibility -->
+    <string name="content_desc_no_chats">チャットなし</string>
+    <string name="content_desc_no_whistles">通報なし</string>
+
+    <!-- Whistles Screen -->
+    <string name="whistles_title">通報</string>
+    <string name="whistles_empty_title">通報の会話はまだありません</string>
+    <string name="whistles_empty_subtitle">報道機関、NGO、団体と接続して、安全に情報を共有しましょう。</string>
+
+    <!-- Calls Screen -->
+    <string name="calls_title">通話</string>
+
+    <!-- Authentication Error Messages -->
+    <string name="error_pin_required">PINが必要です</string>
+    <string name="error_pin_invalid_length">PINは%d桁である必要があります</string>
+    <string name="error_authentication_failed_retry">認証に失敗しました</string>
+    <string name="error_biometric_error">生体認証エラー</string>
+
+    <!-- Validation Error Messages -->
+    <string name="error_display_name_required">表示名が必要です</string>
+    <string name="error_display_name_too_short">表示名は%d文字以上である必要があります</string>
+    <string name="error_display_name_too_long">表示名は%d文字未満である必要があります</string>
+    <string name="error_display_name_invalid_chars">表示名には文字、数字、スペース、アンダースコア、ハイフンのみ使用できます</string>
+    <string name="error_message_empty">メッセージは空にできません</string>
+    <string name="error_message_too_long">メッセージが長すぎます</string>
+    <string name="error_invalid_input">無効な入力です。確認してもう一度お試しください。</string>
+
+    <!-- Network Error Messages -->
+    <string name="error_no_internet">インターネット接続がありません。ネットワーク設定を確認してください。</string>
+    <string name="error_unknown_error">予期しないエラーが発生しました。もう一度お試しください。</string>
+
+    <!-- Connection strip -->
+    <string name="connection_strip_waiting_for_network">ネットワークを待っています…</string>
+    <string name="connection_strip_connecting">接続しています…</string>
+    <string name="error_needs_connection">この操作にはサーバーへの接続が必要です。オンラインになってからもう一度お試しください。</string>
+
+    <!-- Security Error Messages -->
+    <string name="error_permission_denied">アクセス許可が拒否されました。必要な権限を付与してください。</string>
+
+    <!-- Storage Error Messages -->
+
+    <!-- General Error Messages -->
+    <string name="error_general_something_wrong">何か問題が発生しました。もう一度お試しください。</string>
+
+    <!-- Success Messages -->
+    <string name="success_message_sent">メッセージを送信しました</string>
+
+    <!-- Domain Layer Error Messages -->
+    <string name="error_unable_to_open_settings">設定を開けません</string>
+
+    <!-- Screen Titles and Subtitles -->
+    <string name="chats_screen_title">チャット</string>
+
+    <!-- Placeholder Messages -->
+
+    <!-- UI Elements -->
+
+    <!-- WebSocket Status -->
+
+    <!-- Time-based Greetings -->
+    <string name="greeting_good_morning">おはようございます</string>
+    <string name="greeting_good_afternoon">こんにちは</string>
+    <string name="greeting_good_evening">こんばんは</string>
+
+    <!-- Login Screen -->
+    <string name="login_touch_fingerprint_instruction">下の指紋センサーにタッチして\n指紋を認証してください。</string>
+    <string name="login_use_pin_instead">代わりにPINを使用</string>
+    <string name="login_enter_passcode_instruction">ログインするためにパスコードを入力してください。</string>
+
+    <!-- PIN Setup Screen -->
+    <string name="pin_setup_main_title">PINを設定</string>
+    <string name="pin_setup_main_description">このPINコードは、Nyxアカウントにログインする際に毎回使用されます。</string>
+    <string name="pin_setup_confirm_instruction">PINを確認</string>
+    <string name="pin_setup_mismatch_error">PINが一致しません</string>
+    <string name="pin_entry_continue">続ける</string>
+    <string name="pin_step_up_title">PINを入力</string>
+    <string name="pin_step_up_subtitle">この操作ではメッセージの鍵を渡すため、Nyxはもう一度PINの入力を求めます。</string>
+    <string name="pin_step_up_error_failed">PINを確認できません</string>
+
+    <!-- Wrong PIN Modal -->
+    <string name="modal_account_locked_message">パスコードの入力ミスが多すぎるため、アプリがロックされました。%s後に再試行してください。\n\nアプリは今すぐ終了します。</string>
+    <string name="modal_warning_last_attempt">警告：アカウントがロックされるまであと1回の試行が残っています。\n\n再び間違ったパスコードを入力すると、アカウントが一時的にロックされ、再試行まで待つ必要があります。</string>
+    <string name="modal_i_understand">理解しました</string>
+
+    <!-- PIN Error Messages -->
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_nyx_logo">Nyxロゴ</string>
+    <string name="content_desc_warning_modal">警告</string>
+    <string name="content_desc_fingerprint_button">指紋</string>
+
+    <!-- Security Feature Carousel Usernames -->
+    <string name="security_username_newsdesk">ニュース編集部_Alpha</string>
+    <string name="security_username_detective">探偵_Phoenix</string>
+    <string name="security_username_patriot">匿名愛国者</string>
+    <string name="security_username_tips">通報ライン_セキュア</string>
+    <string name="security_username_deepthroat">深層情報筋_2024</string>
+    <string name="security_username_support">内部告発者支援</string>
+    <string name="security_username_investigative">調査ユニット</string>
+    <string name="security_username_seeker">真実探求者_99</string>
+    <string name="security_username_filmmaker">ドキュメンタリー監督</string>
+    <string name="security_username_insider">企業内部者</string>
+
+    <!-- Biometric Type Names -->
+    <string name="biometric_type_fingerprint">指紋</string>
+    <string name="biometric_type_face_recognition">顔認識</string>
+    <string name="biometric_type_biometric">生体認証</string>
+
+    <!-- Biometric Screen -->
+    <string name="biometrics_title_main">生体認証ログイン\nを有効にする</string>
+    <string name="biometrics_subtitle_main">アプリがデバイスの生体認証を使用してNyxアカウントにログインすることを許可してください。</string>
+    <string name="biometrics_button_allow">許可</string>
+    <string name="biometrics_button_go_to_settings">設定に移動</string>
+
+    <!-- Biometric Error Messages -->
+    <string name="biometric_error_authentication_failed">認証に失敗しました。もう一度お試しください。</string>
+    <string name="biometric_error_not_available">生体認証は利用できません</string>
+    <string name="biometric_error_start_failed">生体認証の開始に失敗しました</string>
+
+    <!-- Biometric Settings Modal -->
+    <string name="biometric_settings_modal_title">生体認証を有効にする</string>
+    <string name="biometric_settings_modal_message">生体認証ログインを使用するには、まずデバイスの設定で生体認証を設定する必要があります。</string>
+    <string name="biometric_settings_modal_ok">設定に移動</string>
+    <string name="biometric_settings_modal_cancel">キャンセル</string>
+
+    <!-- NEW: Bottom Navigation -->
+    <string name="nav_whistles">通報</string>
+    <string name="nav_calls">通話</string>
+    <string name="nav_settings">設定</string>
+
+    <!-- NEW: Chat Empty State -->
+    <string name="chats_empty_title">現在、アクティブな\n会話がありません</string>
+    <string name="chats_empty_subtitle">友達と接続して\n安全にチャットを始めましょう。</string>
+
+    <!-- Chat Filters -->
+    <string name="filter_all">すべて</string>
+    <string name="filter_messages">メッセージ</string>
+    <string name="filter_groups">グループ</string>
+    <string name="filter_people">人</string>
+
+    <!-- Search -->
+    <string name="search_conversations">会話を検索</string>
+    <string name="search_whistles">通報を検索</string>
+    <string name="search_recent">最近</string>
+
+    <!-- Search Results -->
+    <string name="search_result_you_prefix">"自分: "</string>
+
+    <string name="content_desc_back">戻る</string>
+    <string name="search_no_results_title">結果が見つかりません</string>
+    <string name="search_no_results_subtitle">"%1$s"に一致する会話が見つかりません</string>
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_user_avatar">%1$sのアバター</string>
+    <string name="content_desc_group_avatar">グループのアバター</string>
+
+    <!-- Chat Menu Modal -->
+    <string name="chat_menu_action_chat">チャット</string>
+    <string name="chat_menu_action_mute">ミュート</string>
+    <string name="chat_menu_action_hide">非表示</string>
+    <string name="chat_menu_action_delete">削除</string>
+    <string name="chat_menu_action_unmute">ミュート解除</string>
+    <!-- Marks a conversation whose notifications are silenced -->
+    <string name="chat_muted_label">ミュート中</string>
+
+    <!-- Delete Confirmation Modal -->
+    <string name="delete_confirmation_chat">このチャットを削除してもよろしいですか？</string>
+    <string name="delete_confirmation_group">このグループを削除してもよろしいですか？</string>
+    <string name="delete_confirmation_active_group">このグループを削除してもよろしいですか？先にグループを退出し、メンバーにそのことが通知されます。</string>
+    <string name="delete_confirmation_contact">この連絡先を削除してもよろしいですか？</string>
+    <string name="delete_confirmation_cancel">キャンセル</string>
+    <string name="delete_confirmation_delete">削除</string>
+    <string name="content_desc_delete_warning">削除警告</string>
+
+    <!-- New Contact Screen -->
+    <string name="new_contact_title">新しいチャット</string>
+    <string name="contact_filter_contacts">連絡先</string>
+    <string name="contact_filter_scan_code">コードをスキャン</string>
+    <string name="contact_filter_generate_code">コード</string>
+    <string name="contact_start_button">開始</string>
+
+    <!-- Individual Chat Screen -->
+    <string name="chat_unknown_user">不明なユーザー</string>
+    <string name="chat_back">戻る</string>
+    <string name="chat_menu_action_search">検索</string>
+    <string name="chat_search_placeholder">検索</string>
+    <string name="chat_search_field_description">この会話内を検索</string>
+    <string name="chat_search_position">%1$d / %2$d</string>
+    <string name="chat_search_no_results">結果なし</string>
+    <string name="chat_search_previous">前の一致</string>
+    <string name="chat_search_next">次の一致</string>
+    <string name="chat_search_clear">検索をクリア</string>
+    <string name="chat_search_close">検索を閉じる</string>
+    <string name="chat_search_current_match">現在の一致</string>
+    <string name="chat_more_options">その他のオプション</string>
+    <string name="chat_date_today">今日</string>
+    <string name="chat_date_yesterday">昨日</string>
+    <string name="chat_message_placeholder">メッセージを入力</string>
+    <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
+    <string name="chat_message_status_failed">未送信</string>
+    <string name="chat_message_retry">タップして再試行</string>
+    <string name="chat_message_retry_action">このメッセージを再送信</string>
+    <string name="chat_reply_action">返信</string>
+    <string name="chat_reply_cancel">返信をキャンセル</string>
+    <string name="chat_reply_to_you">あなた</string>
+    <string name="chat_link_preview_dismiss">リンクプレビューを削除</string>
+    <string name="chat_link_copy">リンクをコピー</string>
+    <string name="chat_link_copied">リンクをコピーしました</string>
+    <string name="chat_link_no_app">このリンクを開けるアプリがありません</string>
+    <string name="desktop_capture_not_blocked">このウィンドウでは画面キャプチャの保護を利用できません</string>
+    <string name="desktop_keeps_running">Nyxはメニューバーまたはシステムトレイで動作を続けます</string>
+    <string name="desktop_vault_not_device_bound">システムのキーチェーンが見つからないため、この保管庫はこのコンピュータに紐づいていません</string>
+    <string name="permission_microphone_denied_title">マイクへのアクセスがオフです</string>
+    <string name="permission_microphone_denied_message">システム設定でNyxにマイクの使用を許可してから、もう一度お試しください。</string>
+    <string name="permission_camera_denied_title">カメラへのアクセスがオフです</string>
+    <string name="permission_camera_denied_message">システム設定でNyxにカメラの使用を許可してから、もう一度お試しください。</string>
+    <string name="attachment_viewer_view_once_capture">このウィンドウでは1回だけ見られる項目をスクリーンショットや画面録画から守れないため、ここでは開けません。スマートフォンで開いてください。</string>
+    <string name="desktop_drop_without_chat">先にチャットを開いてから、そこにファイルをドロップしてください</string>
+    <string name="desktop_menu_quick_switcher">チャットへ移動</string>
+    <string name="desktop_menu_search_messages">すべてのメッセージを検索</string>
+    <string name="desktop_menu_previous_chat">前のチャット</string>
+    <string name="desktop_menu_next_chat">次のチャット</string>
+    <string name="desktop_menu_jump_to_chat">チャット %1$d</string>
+    <string name="call_device_microphone">マイク</string>
+    <string name="call_device_speaker">スピーカー</string>
+    <string name="call_devices">デバイス</string>
+    <string name="call_device_camera">カメラ</string>
+    <string name="desktop_key_store_unavailable">システムのキーストアを利用できないため、保存された設定を開けません</string>
+    <string name="chat_link_confirm_title">このリンクを開きますか？</string>
+    <string name="chat_link_confirm_body">リンクはブラウザで Tor を経由せずに開くため、サイトにあなたの IP アドレスが見え、閲覧は匿名ではありません。</string>
+    <string name="chat_link_confirm_open">開く</string>
+    <string name="chat_link_preview_a11y">リンクプレビュー：%1$s、%2$s</string>
+    <string name="chat_link_domain_a11y">%1$s へのリンク</string>
+    <string name="chat_quote_unavailable">元のメッセージは利用できません</string>
+    <string name="chat_quote_image">写真</string>
+    <string name="chat_quote_voice">ボイスメッセージ</string>
+    <string name="chat_quote_file">ファイル</string>
+
+    <!-- QR Code Scanning Screen -->
+    <string name="qr_scan_title">QRコードをスキャンして接続</string>
+    <string name="qr_scan_subtitle">QRコードをエリア内に配置すると、スキャンが自動的に開始されます。コードを入力することもできます。</string>
+    <string name="qr_scan_camera_permission_denied">QRコードをスキャンするにはカメラの許可が必要です</string>
+    <string name="qr_scan_processing">QRコード処理中…</string>
+    <string name="qr_scan_checking_contact">連絡先を確認中…</string>
+
+    <!-- Connection Success Modal -->
+
+    <!-- Content Descriptions for QR Scanning -->
+
+    <!-- QR Code Generation Screen -->
+    <string name="qr_generate_title">コード</string>
+    <string name="qr_generate_subtitle">相手にQRコードをスキャンしてもらうか、リンクを共有するか、単語を入力してもらって接続します。</string>
+    <string name="qr_generate_share_link">リンクを共有</string>
+    <string name="qr_generate_valid_for">1回のみ有効 · 24時間で期限切れ</string>
+    <string name="invite_link_share_text">このリンクをNyxで開いて、私とつながってください: %1$s\n\n1回のみ有効で、24時間後に期限が切れます。転送しないでください。</string>
+    <string name="invite_link_confirm_title">%1$sを追加しますか？</string>
+    <string name="invite_link_confirm_body">心当たりのある相手だけを追加してください。</string>
+    <string name="invite_link_confirm_add">追加</string>
+    <string name="invite_link_invalid">この招待リンクは無効です。</string>
+    <string name="qr_generate_generating">接続コードを生成中…</string>
+    <string name="qr_generate_error_title">コードの生成に失敗しました</string>
+    <string name="qr_generate_error_no_profile">プロフィールが見つかりません。先にアプリの設定を完了してください。</string>
+    <string name="qr_generate_retry">再試行</string>
+
+    <!-- Navigation -->
+
+    <!-- Content Descriptions for QR Generation -->
+    <string name="content_desc_qr_code_image">生成されたQRコード</string>
+    <string name="content_desc_refresh_button">コード更新ボタン</string>
+
+    <!-- Create Group Modal -->
+    <string name="create_group_title">新しいグループを作成</string>
+    <string name="create_group_subtitle">グループに名前を付けて始めましょう</string>
+    <string name="create_group_name_placeholder">グループ名</string>
+    <string name="create_group_cancel">キャンセル</string>
+    <string name="create_group_create">作成</string>
+
+    <!-- Group Invite Modal -->
+    <string name="group_invite_title">%sがあなたをグループに招待しました</string>
+    <string name="group_invite_subtitle">承諾するとグループに参加してメンバーとチャットできます</string>
+    <string name="group_invite_ignore">無視</string>
+    <string name="group_invite_join">参加</string>
+
+    <!-- Group Actions -->
+    <string name="group_new_group">新しいグループ</string>
+    <string name="group_members_title">グループメンバー</string>
+
+    <!-- Group chat: new-chat chooser, member picker, members list -->
+    <string name="new_chat_chooser_title">新しく始める</string>
+    <string name="new_chat_chooser_direct_title">新規チャット</string>
+    <string name="new_chat_chooser_direct_subtitle">1 人と非公開でやりとりします</string>
+    <string name="new_chat_chooser_group_subtitle">複数の人を 1 つの会話に招待します</string>
+    <string name="note_to_self_title">自分用メモ</string>
+    <string name="new_chat_chooser_note_subtitle">メモ、リンク、ファイルをこの端末だけに保存します</string>
+    <string name="new_chat_chooser_whistle_title">新しい通報</string>
+    <string name="new_chat_chooser_whistle_subtitle">組織と安全に情報を共有します</string>
+    <string name="content_desc_new_conversation">新しい会話を始める</string>
+    <string name="group_members_picker_title">メンバーを追加</string>
+    <string name="group_members_picker_subtitle">すでにチャットしている相手のみ招待できます。</string>
+    <string name="group_members_picker_search_placeholder">チャットを検索</string>
+    <string name="group_members_picker_invite">招待</string>
+    <string name="group_members_picker_skip">スキップ</string>
+    <string name="group_members_picker_empty_title">招待できる相手がまだいません</string>
+    <string name="group_members_picker_empty_subtitle">まず誰かと個別チャットを始めると、このグループに追加できます。</string>
+    <string name="group_members_picker_no_matches">「%1$s」に一致するチャットはありません</string>
+    <string name="group_members_picker_select">%1$s を選択</string>
+    <string name="group_members_picker_deselect">%1$s の選択を解除</string>
+    <string name="group_members_picker_partial_failure">%1$s を招待できませんでした。他の招待は送信されました。</string>
+    <string name="group_members_picker_all_failed">招待を送信できませんでした。もう一度お試しください。</string>
+    <string name="content_desc_member_selected">選択中</string>
+    <string name="content_desc_member_not_selected">未選択</string>
+    <string name="group_members_add">メンバーを追加</string>
+    <string name="group_members_sheet_empty">メンバーはまだいません</string>
+    <string name="content_desc_group_open_members">グループメンバーを表示</string>
+    <string name="chat_message_sender_you">自分</string>
+    <string name="chat_item_group_preview">%1$s: %2$s</string>
+    <string name="chat_preview_reacted">%1$sが%2$sでリアクションしました</string>
+    <string name="chat_preview_you_reacted">%1$sでリアクションしました</string>
+    <string name="group_invite_member_hint">参加すると、すでにグループにいる全員にあなたが表示されます。</string>
+    <string name="group_unnamed">名前のないグループ</string>
+    <string name="create_group_error_name_required">グループ名を入力してください。</string>
+    <string name="create_group_error_failed">グループを作成できませんでした。もう一度お試しください。</string>
+    <string name="group_invite_error_invalid">この招待は利用できなくなりました。</string>
+    <string name="group_invite_error_accept_failed">グループに参加できませんでした。もう一度お試しください。</string>
+    <string name="group_members_picker_invite_failed">招待に失敗しました</string>
+    <string name="invite_error_contact_name_required">連絡先の名前を入力してください。</string>
+    <string name="invite_error_qr_generation_failed">%1$d 回試しましたが、招待コードを作成できませんでした。もう一度お試しください。</string>
+    <string name="group_members_picker_already_invited">招待済み</string>
+    <string name="group_members_picker_already_in_group">グループに参加済み</string>
+    <string name="group_members_picker_removed_by_creator">再招待できるのはグループの作成者だけです</string>
+    <string name="group_leave_action">グループを退出</string>
+    <string name="group_leave_confirm_title">このグループを退出しますか？</string>
+    <string name="group_leave_confirm_body">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。</string>
+    <string name="group_leave_confirm_confirm">退出</string>
+    <string name="group_leave_confirm_cancel">キャンセル</string>
+    <string name="group_left_banner">このグループを退出しました。読むことはできますが、これ以上送信はできません。</string>
+    <string name="group_left_toast">グループを退出しました。</string>
+    <string name="group_leave_failed">グループを退出できませんでした。もう一度お試しください。</string>
+    <string name="group_status_left">退出済み</string>
+    <string name="group_remove_member_action">%1$s をグループから削除</string>
+    <string name="group_remove_confirm_title">%1$s を削除しますか？</string>
+    <string name="group_remove_confirm_body">このメンバーはこのグループのメッセージを受け取れなくなり、グループの全員に通知されます。戻れるのは新しい招待を受けたときだけです。</string>
+    <string name="group_remove_confirm_confirm">削除</string>
+    <string name="group_remove_confirm_cancel">キャンセル</string>
+    <string name="group_removed_toast">グループから削除しました。</string>
+    <string name="group_remove_failed">このメンバーを削除できませんでした。もう一度お試しください。</string>
+    <string name="group_removed_banner">このグループから削除されました。読むことはできますが、これ以上送信はできません。</string>
+    <string name="group_status_removed">削除済み</string>
+    <string name="group_member_joined">%1$sさんがグループに参加しました。</string>
+    <string name="group_member_left">%1$sさんがグループを退出しました。</string>
+    <string name="group_member_removed_you">%1$sさんをグループから削除しました。</string>
+    <string name="group_member_removed_other">%1$sさんが%2$sさんをグループから削除しました。</string>
+    <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
+    <string name="invite_accepted_confirmation">接続しました。チャットを開きます。</string>
+    <string name="invite_connection_active">招待が承認されました。チャットを始められます。</string>
+    <string name="contact_exists_title">すでに連絡先にあります</string>
+    <string name="contact_exists_message">%1$sとはすでにチャットがあるため、新しい招待は不要です。</string>
+    <string name="contact_exists_open_chat">チャットを開く</string>
+    <string name="contact_exists_verified_in_person">対面で確認済み</string>
+
+    <!-- Accessibility: spoken labels, states and actions. Never rendered on screen. -->
+    <string name="content_desc_send_message">メッセージを送信</string>
+    <string name="content_desc_change_language">言語を変更</string>
+    <string name="content_desc_pin_progress">PIN、%2$d桁中%1$d桁入力済み</string>
+    <string name="content_desc_pin_backspace">最後の数字を削除</string>
+    <string name="content_desc_error">エラー</string>
+    <string name="welcome_carousel_description">Nyx に届く暗号化されたメッセージのイラスト</string>
+
+    <!-- Camera permission prompt on the QR scan screen -->
+    <string name="qr_permission_camera_needed">カメラへのアクセスが必要です</string>
+    <string name="qr_permission_allow_camera">カメラを許可</string>
+    <!-- The round button that scrolls a chat back to its newest message -->
+    <string name="chat_jump_to_latest">最新のメッセージへ移動</string>
+    <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
+    <string name="chat_encryption_notice">メッセージはエンドツーエンドで暗号化されています。このチャットの外部の誰も、Nyx でさえも、内容を読むことはできません。</string>
+    <string name="chat_needs_subscription">%1$s からメッセージが届いたら返信できます</string>
+    <string name="chat_timer_set_you">メッセージが %1$s後に消えるように設定しました。</string>
+    <string name="chat_timer_set_other">%1$sさんがメッセージが %2$s後に消えるように設定しました。</string>
+    <string name="chat_timer_set_unknown">メッセージは %1$s後に消えます。</string>
+    <string name="chat_timer_off_you">消えるメッセージをオフにしました。</string>
+    <string name="chat_timer_off_other">%1$sさんが消えるメッセージをオフにしました。</string>
+    <string name="chat_timer_off_unknown">消えるメッセージはオフです。</string>
+    <!-- The sheet that says the mediator no longer takes this version's messages -->
+    <string name="update_required_title">メッセージを続けるには Nyx を更新してください</string>
+    <!-- The sheet's message: sending is off, reading and receiving carry on -->
+    <string name="update_required_message">このバージョンの Nyx ではメッセージの送受信ができなくなりました。これまでのチャットとエクスポートは引き続き利用できます。更新すると再び使えます。</string>
+    <!-- The sheet's main button: opens the store listing -->
+    <string name="update_required_action">更新</string>
+    <!-- The sheet's way out: the app stays, read-only -->
+    <string name="update_required_read_only">閲覧のみ続ける</string>
+    <!-- The line under the disabled composer while the mediator refuses this version -->
+    <string name="update_required_composer_line">メッセージを送受信するには Nyx を更新してください</string>
+    <string name="update_flexible_available">新しいバージョンがあります</string>
+    <string name="update_urgent_message">セキュリティアップデートがあります。今すぐ Nyx を更新してください。</string>
+    <string name="update_flexible_downloading">アップデートをダウンロード中…</string>
+    <string name="update_flexible_ready">アップデートの準備ができました</string>
+    <string name="update_flexible_restart">再起動して更新</string>
+    <string name="update_flexible_dismiss">閉じる</string>
+    <!-- The banner shown while frames fail the time check on this phone -->
+    <string name="clock_fault_message">お使いの端末の時刻が正しくないようです。自動に設定してください</string>
+    <!-- The banner's button: opens the system date and time settings -->
+    <string name="clock_fault_action">設定</string>
+    <string name="chat_menu_action_disappearing">消えるメッセージ</string>
+    <string name="chat_timer_explainer">このチャットの新しいメッセージは、既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="chat_timer_option_off">オフ</string>
+    <string name="chat_message_timed_desc">消えるメッセージ</string>
+    <string name="chat_menu_action_contact_info">連絡先の情報</string>
+    <string name="chat_menu_block">ブロック</string>
+    <string name="chat_menu_unblock">ブロックを解除</string>
+    <string name="chat_menu_report">報告</string>
+    <string name="chat_block_title">%1$sをブロックしますか？</string>
+    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。</string>
+    <string name="chat_blocked_bar">%1$sをブロックしました。</string>
+    <string name="chat_blocked_subtitle">ブロック中</string>
+    <string name="chat_report_title">%1$sを報告</string>
+    <string name="chat_report_reason_spam">スパム</string>
+    <string name="chat_report_reason_threats">脅迫または嫌がらせ</string>
+    <string name="chat_report_reason_illegal">違法なコンテンツ</string>
+    <string name="chat_report_reason_other">その他</string>
+    <string name="chat_report_hint">何がありましたか？</string>
+    <string name="chat_report_also_block">%1$sもブロックする</string>
+    <string name="chat_report_note">Nyxはチャットの内容を読めないため、ここに書かれた内容だけが届きます。あなた自身のアドレスからメールとして送信されます。</string>
+    <string name="chat_report_send">メールを書く</string>
+    <string name="chat_report_no_mail">メールアプリがありません。report@nyxchat.co までご連絡ください。</string>
+    <string name="chat_report_copy">アドレスをコピー</string>
+    <string name="chat_report_copied">アドレスをコピーしました</string>
+    <string name="chat_report_state_on">オン</string>
+    <string name="chat_report_state_off">オフ</string>
+    <string name="contact_info_verified">確認済み</string>
+    <string name="contact_info_advanced">詳細設定</string>
+    <string name="contact_info_security_code">セキュリティコード</string>
+    <string name="contact_info_security_code_hint">この数字を%1$sの数字と、直接会って、または通話で比べてください。両方の端末で同じなら、間に入っている人はいません。</string>
+    <string name="contact_info_they_match">一致しています</string>
+    <string name="contact_info_send_link">確認リンクを送る</string>
+    <string name="contact_info_send_link_hint">直接会ったり通話したりして比べられませんか？Nyxの外で確認リンクを送ってください。相手が自分の端末で開くと、同じコードが確認されます。</string>
+    <string name="contact_info_clear_verification">確認を消去</string>
+    <string name="contact_info_nickname_label">ニックネーム</string>
+    <string name="contact_info_nickname_hint">この名前はあなただけに表示されます</string>
+    <string name="contact_info_nickname_clear">ニックネームを削除</string>
+    <string name="contact_info_their_name">相手の名前: %1$s</string>
+    <string name="contact_info_link_share_text">このリンクをNyxで開いて、私たちのチャットを確認してください: %1$s</string>
+    <string name="verify_link_title">%1$sを確認しますか？</string>
+    <string name="verify_link_body">Nyxの外で相手から送られてきた場合のみ続けてください。</string>
+    <string name="verify_link_confirm">確認する</string>
+    <string name="verify_link_ok">OK</string>
+    <string name="verify_link_own">これを連絡先に送ってください。</string>
+    <string name="verify_link_no_match">このリンクは、どの連絡先の現在のセキュリティコードとも一致しません。新しいものを頼んでください。</string>
+    <string name="chat_link_verify_outside">Nyxの外で送られてきた場所から開いてください。</string>
+    <string name="chat_item_disappearing_desc">消えるメッセージ: %1$s</string>
+    <string name="format_bold">太字</string>
+    <string name="format_italic">斜体</string>
+    <string name="format_strikethrough">取り消し線</string>
+    <string name="format_monospace">等幅</string>
+    <string name="paywall_title">サブスクリプション</string>
+    <string name="video_codec_title">動画にはシステムのコーデックが必要です</string>
+    <string name="video_codec_missing">このコンピューターはH.264動画に対応していないため、Nyxではここで動画を再生も送信もできません。Nyxはコーデックを含まず、ダウンロードもしません。</string>
+    <string name="video_codec_install">追加するには、ターミナルで次を実行し、「もう一度確認」を選んでください:</string>
+    <string name="video_codec_install_generic">追加するには、パッケージマネージャーでお使いのシステム用のH.264動画サポートをインストールし、「もう一度確認」を選んでください。</string>
+    <string name="video_codec_no_encoder">このコンピューターは動画を再生できますが、送信用に変換することはできません。添付した動画は、元のメタデータのままファイルとして送信されます。</string>
+    <string name="video_codec_windows">このエディションのWindowsにはメディアコーデックがないため、Nyxではここで動画を再生も送信もできません。設定、システム、オプション機能からMedia Feature Packをインストールし、「もう一度確認」を選んでください。</string>
+    <string name="video_codec_copy">コピー</string>
+    <string name="video_codec_send_as_file">ファイルとして送信</string>
+    <string name="video_codec_check_again">もう一度確認</string>
+    <string name="paywall_reason_arrival">プランを選ぶか、無料で続けてください。</string>
+    <string name="paywall_reason_group">新しいグループにはサブスクリプションが必要です。</string>
+    <string name="paywall_reason_call">通話にはサブスクリプションが必要です。</string>
+    <string name="paywall_reason_contact">どちらか一方がサブスクリプションに加入する必要があります</string>
+    <string name="paywall_reason_linked">リンクされたデバイスにはアカウントのサブスクリプションが必要です</string>
+    <string name="paywall_reason_settings">プランを選んでください。</string>
+    <string name="paywall_reason_arrival_code">nyxchat.co でアクティベーションコードを購入し、ここで入力するか、無料で続けてください。</string>
+    <string name="paywall_reason_settings_code">nyxchat.co でアクティベーションコードを購入し、ここで入力してください。</string>
+    <string name="paywall_reason_arrival_trial">30日間、すべての機能を無料でお試しください。カードもアカウントも不要です。アクティベーションコードを入力するか、無料で続けることもできます。</string>
+    <string name="paywall_reason_settings_trial">30日間、すべての機能を無料でお試しください。カードもアカウントも不要です。または nyxchat.co でアクティベーションコードを購入し、ここで入力してください。</string>
+    <string name="paywall_code_link">nyxchat.co でアクティベーションコードを購入</string>
+    <string name="paywall_already_this_plan">すでにこのプランです。</string>
+    <string name="paywall_reason_change">新しいプランを選んでください。確定する前に、Google Play で支払い額が表示されます。</string>
+    <string name="paywall_preparing">準備中</string>
+    <string name="paywall_play_unavailable">Google Play に接続できません。後でもう一度お試しください。</string>
+    <string name="paywall_pending">お支払いは保留中です。Google が確認するとサブスクリプションが始まります。</string>
+    <string name="paywall_plan_family">ファミリー（5人）</string>
+    <string name="paywall_price_month">%1$s / 月</string>
+    <string name="paywall_price_year">%1$s / 年</string>
+    <string name="paywall_trial_note">最初の1か月は無料です。終了前に解約すれば請求されません。</string>
+    <string name="paywall_trial_free_note">30日間無料。カードもアカウントも不要です。</string>
+    <string name="paywall_trial_starting">無料の1か月を開始しています。数分かかることがあります。</string>
+    <string name="paywall_start_trial">無料の1か月を始める</string>
+    <string name="paywall_subscribe">登録する</string>
+    <string name="paywall_renewal_note">サブスクリプションは Google Play で解約するまで更新されます。いつでも解約できます。</string>
+    <string name="paywall_terms_link">Terms of Use</string>
+    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_have_one">すでに加入していますか？</string>
+    <string name="paywall_restore">購入を復元</string>
+    <string name="paywall_continue_free">無料で続ける</string>
+    <string name="paywall_compare_reply">受信と返信</string>
+    <string name="paywall_compare_answer">通話に応答</string>
+    <string name="paywall_compare_start">チャットの開始</string>
+    <string name="paywall_compare_group">グループ作成と通話</string>
+    <string name="paywall_compare_note">無料では加入者にのみ返信できます。</string>
+    <string name="redeem_title">アクティベーションコードを入力</string>
+    <string name="redeem_field">アクティベーションコード</string>
+    <string name="redeem_confirm">適用</string>
+    <string name="redeem_accepted">アクティベーションコードを受け付けました</string>
+    <string name="redeem_refused">このアクティベーションコードは無効です</string>
+    <string name="redeem_unknown">サーバーに接続できません。アクティベーションコードは保存され、再度試行されます。</string>
+    <string name="redeem_already_issued">このアクティベーションコードは今月分としてすでに使用されました。次の月のために保存されています。</string>
+    <string name="redeem_not_yet">まだ準備ができていません。Nyx が自動でこのアクティベーションコードを再試行します。</string>
+    <string name="subscription_section">サブスクリプション</string>
+    <string name="subscription_failed">購入できませんでした。もう一度お試しください。</string>
+    <string name="subscription_nothing_to_restore">お使いの %1$s アカウントには、有効な Nyx のサブスクリプションがありません。別のアカウントで登録した場合は、そのアカウントでサインインしてもう一度お試しください。</string>
+    <string name="subscription_nothing_to_restore_title">有効なサブスクリプションがありません</string>
+    <string name="subscription_plan">プラン</string>
+    <string name="subscription_plan_free">無料</string>
+    <string name="subscription_plan_solo">個人</string>
+    <string name="subscription_plan_family">ファミリー</string>
+    <string name="subscription_paid_by_code">アクティベーションコード</string>
+    <string name="subscription_plan_trial">無料の1か月</string>
+    <string name="subscription_see_plans">プランを見る</string>
+    <string name="subscription_renew">更新する</string>
+    <string name="subscription_renews">自動で更新</string>
+    <string name="subscription_tokens_left">今月残りのチャット開始数</string>
+    <string name="subscription_manage">Google Play で管理</string>
+    <string name="subscription_change_plan">プランを変更</string>
+    <string name="subscription_ended_banner">サブスクリプションが終了しました。受信と、加入者への返信は引き続きできます。</string>
+    <string name="subscription_trial_ended_banner">無料の1か月が終了しました。受信と、加入者への返信は引き続きできます。</string>
+    <string name="family_title">ファミリーコード</string>
+    <string name="family_intro">1人に1つずつアクティベーションコードを渡してください。Nyx の設定、サブスクリプションで入力します。あなた以外に最大 %1$d 人。</string>
+    <string name="family_codes_section">コード</string>
+    <string name="family_add">コードを追加</string>
+    <string name="family_copy">コードをコピー</string>
+    <string name="family_remove">削除</string>
+    <string name="family_remove_title">このコードを削除しますか？</string>
+    <string name="family_remove_body">コードを持つ人はアクセスできなくなります。</string>
+    <string name="family_cancel">キャンセル</string>
+    <string name="family_full">すべてのコードを作成しました。</string>
+    <string name="family_no_purchase">ファミリーのサブスクリプションが必要です。</string>
+    <string name="family_failed">コードを更新できませんでした。もう一度お試しください。</string>
+    <string name="family_reset">すべてのコードを削除</string>
+    <string name="family_reset_confirm">すべてのコードが削除され、それを使っている人はアクセスできなくなります。続行しますか？</string>
+    <string name="family_rejected">これらのコードは以前の購入のものです。削除して最初からやり直してください。</string>
+
+    <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
+    <string name="attachment_share_name_photo">Nyx 写真</string>
+    <string name="attachment_share_name_video">Nyx 動画</string>
+    <string name="attachment_share_name_voice">Nyx ボイスメッセージ</string>
+    <string name="attachment_share_name_file">Nyx ファイル</string>
+</resources>

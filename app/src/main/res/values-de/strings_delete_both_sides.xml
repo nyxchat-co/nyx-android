@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Auch für %1$s löschen</string>
+    <string name="delete_also_direct_note">Nyx bittet die App von %1$s, diesen Chat ebenfalls zu löschen. Das lässt sich nicht garantieren: Die Anfrage wartet bis zu 30 Tage, wenn die Person offline ist, eine App kann sie ignorieren, und alles, was gespeichert, weitergeleitet oder gesichert wurde, bleibt erhalten.</string>
+    <string name="delete_also_group">Meine Nachrichten auch für alle löschen</string>
+    <string name="delete_also_group_note">Die Apps der Mitglieder werden gebeten, die von Ihnen gesendeten Nachrichten zu löschen. Nachrichten anderer bleiben bestehen, und jede Person kann eine Kopie behalten haben.</string>
+    <string name="delete_also_whistle">Auch bei %1$s löschen</string>
+    <string name="delete_also_whistle_note">Nyx bittet den Server von %1$s, den Thread zu löschen: Nachrichten, Dateien und die Schlüssel, die sie öffnen. Bereits gelesene, kopierte oder exportierte Inhalte der Bearbeiter lassen sich nicht zurückholen, und eine Organisation kann einen Thread behalten, den sie unter Rechtsvorbehalt gestellt oder blockiert hat.</string>
+    <string name="delete_also_many">Auch auf der anderen Seite löschen</string>
+    <string name="delete_also_many_note">Nyx bittet die anderen Apps und Organisationen, ebenfalls zu löschen. Das lässt sich nicht garantieren.</string>
+    <string name="delete_unreachable_title">%1$s nicht erreichbar</string>
+    <string name="delete_unreachable_message">Der Thread wurde nirgendwo gelöscht.</string>
+    <string name="delete_unreachable_retry">Erneut versuchen</string>
+    <string name="delete_unreachable_phone_only">Nur auf diesem Telefon löschen</string>
+    <string name="delete_both_sides_asked_to_erase">Gelöscht. %1$s wurde gebeten, die eigene Kopie zu löschen.</string>
+    <string name="chat_no_longer_available">Dieser Chat ist nicht mehr verfügbar.</string>
+
+</resources>

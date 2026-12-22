@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled send: the composer's long-press sheet, the scheduled bubble and its menu. -->
+<resources>
+
+    <string name="schedule_send_action">예약 전송</string>
+    <string name="schedule_sheet_title">예약 전송</string>
+    <string name="schedule_sheet_explainer">선택한 시간에 Nyx가 보냅니다. 그때 Nyx가 잠겨 있으면 잠금을 해제할 때 전송됩니다.</string>
+    <string name="schedule_option_later_today">오늘 나중에</string>
+    <string name="schedule_option_tomorrow_morning">내일 아침</string>
+    <string name="schedule_option_custom">날짜 및 시간 선택</string>
+    <string name="schedule_sends_today">오늘 %1$s에 전송</string>
+    <string name="schedule_sends_tomorrow">내일 %1$s에 전송</string>
+    <string name="schedule_sends_day">%1$s %2$s에 전송</string>
+    <string name="schedule_sends_when_unlocked">잠금을 해제하면 전송됩니다</string>
+    <string name="schedule_past_time">미래의 시간을 선택하세요</string>
+    <string name="schedule_done">예약됨</string>
+    <string name="schedule_error_not_scheduled">이 메시지를 예약하지 못했습니다</string>
+    <string name="schedule_error_gone">이 메시지는 이미 전송되었거나 삭제되었습니다</string>
+    <string name="schedule_menu_title">예약된 메시지</string>
+    <string name="schedule_menu_edit">텍스트 수정</string>
+    <string name="schedule_menu_change_time">시간 변경</string>
+    <string name="schedule_menu_send_now">지금 보내기</string>
+    <string name="schedule_edit_title">예약된 메시지 수정</string>
+    <string name="schedule_edit_save">저장</string>
+    <string name="schedule_picker_date_title">날짜 선택</string>
+    <string name="schedule_picker_time_title">시간 선택</string>
+    <string name="schedule_picker_next">다음</string>
+    <string name="schedule_picker_confirm">예약</string>
+    <string name="schedule_bubble_action">예약된 메시지 옵션 열기</string>
+
+</resources>

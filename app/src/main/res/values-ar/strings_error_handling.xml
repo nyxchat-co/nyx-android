@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">هذا ليس رمز Nyx.</string>
+    <string name="qr_scan_error_validation_failed">تعذّر التحقق من الرمز. حاول مرة أخرى.</string>
+    <string name="qr_scan_error_parse_failed">تعذّرت قراءة الرمز. امسحه مرة أخرى.</string>
+    <string name="qr_scan_error_setup_failed">تعذّر إعداد الاتصال. حاول مرة أخرى.</string>
+    <string name="qr_scan_error_chat_create_failed">تعذّر إنشاء المحادثة. حاول مرة أخرى.</string>
+    <string name="qr_scan_error_invite_send_failed">تعذّر إرسال الدعوة. حاول مرة أخرى.</string>
+    <string name="qr_scan_invite_sent">تم إرسال الدعوة.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">حاول مرة أخرى بعد %1$s</string>
+    <string name="login_pin_check_failed">تعذّر التحقق من PIN. حاول مرة أخرى.</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">إعادة المحاولة</string>
+    <string name="error_session_start_failed">تعذّر بدء الجلسة الآمنة.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">تعذّر تحميل محادثاتك.</string>
+    <string name="chats_search_failed_title">فشل البحث</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">تعذّر حذف المحادثة. حاول مرة أخرى.</string>
+    <string name="error_conversation_update_failed">تعذّر حفظ التغيير. حاول مرة أخرى.</string>
+    <string name="error_whistle_close_failed">تعذّر إغلاق Whistle. حاول مرة أخرى.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">تعذّر إرسال الرسالة. أُعيد نصك إلى خانة الكتابة.</string>
+    <string name="chat_search_failed">تعذّر إكمال البحث.</string>
+    <string name="chat_resend_whistle_failed">تعذّر إرسال Whistle. حاول مرة أخرى.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">تعذّر حفظ اسمك. حاول مرة أخرى.</string>
+    <string name="onboarding_complete_failed">تعذّر إكمال الإعداد. حاول مرة أخرى.</string>
+    <string name="biometrics_unsupported_device">البصمة الحيوية غير مدعومة هنا.</string>
+    <string name="login_unlock_phone_first">افتح قفل الهاتف باستخدام PIN أو النمط</string>
+    <string name="biometrics_setup_failed">تعذّر إعداد البصمة الحيوية. حاول مرة أخرى.</string>
+    <string name="pin_setup_save_failed">تعذّر حفظ PIN. حاول مرة أخرى.</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="zero">PIN خاطئ · لا محاولات متبقية</item>
+        <item quantity="one">PIN خاطئ · بقيت محاولة واحدة</item>
+        <item quantity="two">PIN خاطئ · بقيت محاولتان</item>
+        <item quantity="few">PIN خاطئ · بقيت %d محاولات</item>
+        <item quantity="many">PIN خاطئ · بقيت %d محاولة</item>
+        <item quantity="other">PIN خاطئ · بقيت %d محاولة</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">حدث خطأ ما على هذا الجهاز. حاول مرة أخرى.</string>
+    <string name="error_state_chats_title">تعذّر تحميل المحادثات</string>
+    <string name="error_state_settings_title">تعذّر تحميل الإعدادات</string>
+    <string name="error_state_chat_title">تعذّر تحميل هذه المحادثة</string>
+    <string name="error_state_orgs_title">تعذّر تحميل المؤسسات</string>
+    <string name="error_state_org_title">تعذّر تحميل هذه المؤسسة</string>
+</resources>

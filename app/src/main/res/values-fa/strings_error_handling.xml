@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- QR scanner -->
+    <string name="qr_scan_error_invalid_code">این یک کد Nyx نیست.</string>
+    <string name="qr_scan_error_validation_failed">بررسی کد انجام نشد. دوباره تلاش کنید.</string>
+    <string name="qr_scan_error_parse_failed">کد خوانده نشد. دوباره اسکن کنید.</string>
+    <string name="qr_scan_error_setup_failed">برقراری اتصال انجام نشد. دوباره تلاش کنید.</string>
+    <string name="qr_scan_error_chat_create_failed">چت ساخته نشد. دوباره تلاش کنید.</string>
+    <string name="qr_scan_error_invite_send_failed">دعوت‌نامه ارسال نشد. دوباره تلاش کنید.</string>
+    <string name="qr_scan_invite_sent">دعوت‌نامه ارسال شد.</string>
+
+    <!-- Login -->
+    <string name="login_lockout_message">%1$s دیگر دوباره تلاش کنید</string>
+    <string name="login_pin_check_failed">PIN بررسی نشد. دوباره تلاش کنید.</string>
+
+    <!-- Banners -->
+    <string name="error_action_retry">تلاش دوباره</string>
+    <string name="error_session_start_failed">نشست امن شروع نشد.</string>
+
+    <!-- Chat list -->
+    <string name="error_chats_load_failed">چت‌های شما بارگذاری نشد.</string>
+    <string name="chats_search_failed_title">جستجو ناموفق بود</string>
+
+    <!-- Chat actions -->
+    <string name="error_conversation_delete_failed">چت حذف نشد. دوباره تلاش کنید.</string>
+    <string name="error_conversation_update_failed">تغییر ذخیره نشد. دوباره تلاش کنید.</string>
+    <string name="error_whistle_close_failed">Whistle بسته نشد. دوباره تلاش کنید.</string>
+
+    <!-- Chat -->
+    <string name="chat_send_failed_draft_restored">پیام ارسال نشد. متن شما به کادر برگشت.</string>
+    <string name="chat_search_failed">جستجو کامل نشد.</string>
+    <string name="chat_resend_whistle_failed">Whistle ارسال نشد. دوباره تلاش کنید.</string>
+
+    <!-- Onboarding -->
+    <string name="about_you_save_failed">نام شما ذخیره نشد. دوباره تلاش کنید.</string>
+    <string name="onboarding_complete_failed">راه‌اندازی تمام نشد. دوباره تلاش کنید.</string>
+    <string name="biometrics_unsupported_device">زیست‌سنجی در اینجا پشتیبانی نمی‌شود.</string>
+    <string name="login_unlock_phone_first">قفل گوشی را با PIN یا الگو باز کنید</string>
+    <string name="biometrics_setup_failed">زیست‌سنجی راه‌اندازی نشد. دوباره تلاش کنید.</string>
+    <string name="pin_setup_save_failed">PIN ذخیره نشد. دوباره تلاش کنید.</string>
+
+    <plurals name="login_pin_attempts_remaining">
+        <item quantity="one">PIN اشتباه · %d تلاش باقی مانده</item>
+        <item quantity="other">PIN اشتباه · %d تلاش باقی مانده</item>
+    </plurals>
+
+    <!-- The shared error state: a screen whose data could not load -->
+    <string name="error_state_body_device">مشکلی در این دستگاه پیش آمد. دوباره تلاش کنید.</string>
+    <string name="error_state_chats_title">چت‌ها بارگذاری نشدند</string>
+    <string name="error_state_settings_title">تنظیمات بارگذاری نشد</string>
+    <string name="error_state_chat_title">این چت بارگذاری نشد</string>
+    <string name="error_state_orgs_title">سازمان‌ها بارگذاری نشدند</string>
+    <string name="error_state_org_title">این سازمان بارگذاری نشد</string>
+</resources>

@@ -1,0 +1,45 @@
+package com.nyx.nyxchat.domain.gcall
+
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import kotlinx.coroutines.flow.Flow
+
+/** The group calls this device knows of, behind the chat's call row and strip and the call runtime. */
+interface GroupCallRepository {
+
+    /**
+     * Records the call of [start], spoken by [starterDid]. A call id seen before changes nothing.
+     *
+     * @return the call when it is new, null when it was known
+     */
+    suspend fun record(start: GroupCallStart, starterDid: String, receivedAtMs: Long, startedAtMs: Long, ownStart: Boolean): GroupCall?
+
+    suspend fun get(callId: String): GroupCall?
+
+    /** The call the chat's banner follows: of those still open, the one with the lowest call id. Null when none is open. */
+    suspend fun liveOf(groupId: String): GroupCall?
+
+    /** Every call of the group, oldest first. */
+    fun observeFor(groupId: String): Flow<List<GroupCall>>
+
+    /** Ends the call and blanks its secret. Ending twice changes nothing. */
+    suspend fun end(callId: String, atMs: Long)
+
+    suspend fun markJoined(callId: String, atMs: Long)
+
+    /** Ends every call whose start reached this device before [beforeMs]: a room lives 12 hours. */
+    suspend fun expire(beforeMs: Long, nowMs: Long)
+
+    /** Keeps the ring key [did] handed us in [groupId] unless one with an `n` as high is there, and forgets those of DIDs that left. */
+    suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey)
+
+    /** The ring key of [did] in [groupId] while it is on the roster; null when it handed us none. */
+    suspend fun ringKeyOf(groupId: String, did: String): ByteArray?
+}
+
+/** What the arrival of a call in a group chat does for the person: the ring, or the kind of notification the caller has to post instead (null when it rang or stays silent). */
+fun interface GroupCallAnnouncer {
+    suspend fun started(call: GroupCall): NotificationKind?
+
+    /** The ring of [callId] stops on this device, and so does the watch of its room: the call ended, or the person joined or declined it. */
+    fun stopRing(callId: String) = Unit
+}

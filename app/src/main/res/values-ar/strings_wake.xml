@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wake_connection_notification_title">Nyx يبقى متصلاً</string>
+    <string name="notification_channel_wake_connection">البقاء متصلاً</string>
+</resources>

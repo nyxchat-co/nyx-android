@@ -1,0 +1,194 @@
+package com.nyx.nyxchat.data.sync
+
+import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.MessageDao
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.websocket.InboundMessageJson
+import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
+import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
+import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ChatTimerCodec
+import com.nyx.nyxchat.domain.control.InboundSync
+import com.nyx.nyxchat.domain.control.MessageDeleteCodec
+import com.nyx.nyxchat.domain.control.MessageEditCodec
+import com.nyx.nyxchat.domain.control.PinCodec
+import com.nyx.nyxchat.domain.control.ReactionCodec
+import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.InboundChannel
+import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.ContactRepository
+import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
+import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import dagger.Lazy
+import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** [SyncStore] over the chat tables and the repositories that carry the local effects of each change. */
+@Singleton
+class RoomSyncStore @Inject constructor(
+    private val conversationDao: ConversationDao,
+    private val messageDao: MessageDao,
+    private val groupMemberDao: GroupMemberDao,
+    private val accountDao: AccountDao,
+    private val messages: MessageRepository,
+    private val deletions: MessageDeletionRepository,
+    private val contacts: ContactRepository,
+    private val notifications: IncomingNotificationsClearer,
+    private val privacyLevel: Lazy<PrivacyLevelFollower>,
+    private val chatHandler: Lazy<IncomingChatMessageHandler>,
+    private val attachmentHandler: Lazy<IncomingAttachmentMessageHandler>,
+    private val groupHandler: Lazy<IncomingGroupMessageHandler>,
+    private val controlHandler: Lazy<IncomingControlFrameHandler>,
+    private val clock: StorageClock,
+) : SyncStore {
+
+    override suspend fun conversationState(conversationId: String): SyncItem.Conv? {
+        val row = conversationDao.getConversationById(conversationId) ?: return null
+        return SyncItem.Conv(conversationId, 0, row.mutedUntil ?: 0L, row.isPinned, row.isArchived, row.blocked, conversationDao.nicknameOf(conversationId))
+    }
+
+    override suspend fun applyConv(item: SyncItem.Conv) {
+        val chat = localChat(item.conv)
+        val row = conversationDao.getConversationById(chat) ?: return
+        val ids = listOf(chat)
+        val muted = item.muteUntil.takeIf { it > 0 }
+        if (muted != row.mutedUntil) messages.setConversationMuted(chat, muted)
+        if (item.blocked != row.blocked) messages.setConversationBlocked(chat, item.blocked)
+        // Archiving unpins, so the pin is set after it
+        if (item.archived != row.isArchived) messages.setConversationsArchived(ids, item.archived)
+        if (item.pinned != conversationDao.getConversationById(chat)?.isPinned) messages.setConversationsPinned(ids, item.pinned)
+        if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
+    }
+
+    override suspend fun markRead(conversationId: String, until: Long) {
+        val chat = localChat(conversationId)
+        val entity = conversationDao.getConversationById(chat) ?: return
+        val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
+        conversationDao.setMarkedUnread(listOf(chat), false)
+        messageDao.markIncomingAsReadUntil(chat, own, until)
+        messageDao.clampUnreadCount(chat)
+        if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
+            notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
+        }
+    }
+
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+        val chat = localChat(conversationId)
+        val ids = wireIds.chunked(CHUNK).flatMap { messageDao.resolveWireIds(chat, it) }.map { it.id }
+        if (ids.isNotEmpty()) deletions.deleteForMe(chat, ids)
+    }
+
+    override suspend fun isNote(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
+
+    /** The chat of this device that [conversationId], as an item names it, is: the one note-to-self conversation for the note's sync id. */
+    private suspend fun localChat(conversationId: String): String = if (conversationId == Conversation.NOTE_TO_SELF_SYNC_ID) messages.getOrCreateNoteToSelf().id else conversationId
+
+    override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = messageIds.chunked(CHUNK)
+        .flatMap { messageDao.getMessagesByIds(conversationId, it) }
+        .map { it.wireId }
+
+    override suspend fun applySettings(item: SyncItem.Settings) {
+        item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
+        val wanted = PrivacyLevel.entries.firstOrNull { it.name.equals(item.level, ignoreCase = true) } ?: return
+        val use = privacyLevel.get()
+        if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
+    }
+
+    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+        val type = inner.optString("type")
+        if (type !in HANDLED_TYPES) return false
+        val chat = localChat(conversationId)
+        val entity = conversationDao.getConversationById(chat) ?: return false
+        val ourDid = ourDidIn(ConversationMapper.toDomainModel(entity)) ?: return false
+        val sentAt = inner.optLong("created_time", clock.nowMillis())
+        dispatch(type, InboundSync.mark(documentOf(inner, from = ourDid, receivedAt = sentAt), chat))
+        return true
+    }
+
+    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject) {
+        val type = inner.optString("type")
+        if (type !in RELAYED_TYPES) return
+        dispatch(type, documentOf(inner, from, receivedAt))
+    }
+
+    private fun documentOf(inner: JSONObject, from: String, receivedAt: Long): JSONObject {
+        val body = inner.opt("body")
+        return InboundMessageJson.build(
+            id = inner.optString("id"),
+            type = inner.optString("type"),
+            from = from,
+            to = emptyList(),
+            body = if (body is String) body else body?.toString().orEmpty(),
+            receivedAt = receivedAt,
+            channel = InboundChannel.RATCHET,
+            sentAt = null,
+        )
+    }
+
+    /** Hands [document] to the handler of [type], the one the inbound pipeline would give a frame of that type. */
+    private suspend fun dispatch(type: String, document: JSONObject) {
+        val text = InboundMessageJson.render(document)
+        when {
+            type == DidCommTypes.CHAT_MESSAGE -> chatHandler.get().handleMessage(text)
+            type == DidCommTypes.ATTACHMENT -> attachmentHandler.get().handleMessage(text)
+            type in GROUP_TYPES -> groupHandler.get().handleMessage(text)
+            else -> controlHandler.get().handleMessage(text)
+        }
+    }
+
+    private suspend fun ourDidIn(conversation: Conversation): String? = when (conversation.type) {
+        ConversationType.GROUP -> groupMemberDao.getOurGroupDid(conversation.id)
+        ConversationType.DIRECT, ConversationType.NOTE_TO_SELF -> conversation.participants.firstOrNull { it.isCurrentUser }?.userId
+        else -> null
+    }
+
+    companion object {
+        private const val CHUNK = 500
+
+        private val GROUP_TYPES = setOf(
+            DidCommTypes.GROUP_INVITE,
+            DidCommTypes.GROUP_INVITE_ACCEPT,
+            DidCommTypes.GROUP_MEMBERS,
+            DidCommTypes.GROUP_LEAVE,
+            DidCommTypes.GROUP_REMOVE,
+        )
+
+        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message and the roster of a group. */
+        internal val RELAYED_TYPES = setOf(
+            DidCommTypes.CHAT_MESSAGE,
+            DidCommTypes.ATTACHMENT,
+            ReactionCodec.TYPE_REACTION,
+            PinCodec.TYPE_PIN,
+            MessageEditCodec.TYPE_MESSAGE_EDIT,
+            MessageDeleteCodec.TYPE_MESSAGE_DELETE,
+            ChatTimerCodec.TYPE_CHAT_TIMER,
+            DidCommTypes.GROUP_MEMBERS,
+        )
+
+        /** The types a `sent` item may carry: each has an inbound handler that takes it from our own device. */
+        private val HANDLED_TYPES = GROUP_TYPES + setOf(
+            DidCommTypes.CHAT_MESSAGE,
+            DidCommTypes.ATTACHMENT,
+            DidCommTypes.GCALL_START,
+            DidCommTypes.GCALL_END,
+            ReactionCodec.TYPE_REACTION,
+            PinCodec.TYPE_PIN,
+            MessageEditCodec.TYPE_MESSAGE_EDIT,
+            MessageDeleteCodec.TYPE_MESSAGE_DELETE,
+            ChatDeleteCodec.TYPE_CHAT_DELETE,
+            ChatTimerCodec.TYPE_CHAT_TIMER,
+        )
+    }
+}

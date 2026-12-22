@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon background definition.
+
+  The background layer of an Android adaptive launcher icon must be opaque.  In
+  this case the background is a simple black rectangle that fills the entire
+  drawable area.  See the Android documentation for adaptive icons for more
+  details on how background and foreground layers work【382213044825658†L241-L243】.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#000000" />
+</shape>

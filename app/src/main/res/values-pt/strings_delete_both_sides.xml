@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deleting a chat, a group or a whistle on the other side too, and what a deleted chat leaves on screen. -->
+<resources>
+
+    <string name="delete_also_direct">Excluir também para %1$s</string>
+    <string name="delete_also_direct_note">O Nyx pede ao app de %1$s que exclua este chat também. Não pode garantir: o pedido espera até 30 dias se a pessoa estiver offline, um app pode ignorá-lo, e o que foi salvo, encaminhado ou copiado em backup permanece.</string>
+    <string name="delete_also_group">Excluir também minhas mensagens para todos</string>
+    <string name="delete_also_group_note">Os apps dos membros são solicitados a excluir as mensagens que você enviou. As mensagens dos outros permanecem, e qualquer pessoa pode ter guardado uma cópia.</string>
+    <string name="delete_also_whistle">Excluir também em %1$s</string>
+    <string name="delete_also_whistle_note">O Nyx pede ao servidor de %1$s que apague a conversa: mensagens, arquivos e as chaves que os abrem. Não pode desfazer o que os operadores já leram, copiaram ou exportaram, e uma organização pode manter uma conversa que colocou em retenção legal ou bloqueou.</string>
+    <string name="delete_also_many">Excluir também do outro lado</string>
+    <string name="delete_also_many_note">O Nyx pede aos outros apps e organizações que também excluam. Não pode garantir que o façam.</string>
+    <string name="delete_unreachable_title">Não foi possível contatar %1$s</string>
+    <string name="delete_unreachable_message">A conversa não foi excluída em lugar nenhum.</string>
+    <string name="delete_unreachable_retry">Tentar novamente</string>
+    <string name="delete_unreachable_phone_only">Excluir apenas neste telefone</string>
+    <string name="delete_both_sides_asked_to_erase">Excluído. Foi solicitado a %1$s que apague a sua cópia.</string>
+    <string name="chat_no_longer_available">Este chat não está mais disponível.</string>
+
+</resources>

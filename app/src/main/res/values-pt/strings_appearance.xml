@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">Aparência</string>
+    <string name="appearance_theme_dark">Escuro</string>
+    <string name="appearance_theme_light">Claro</string>
+    <string name="appearance_theme_system">Sistema</string>
+    <string name="appearance_setup_title">Escolha a aparência do Nyx</string>
+    <string name="appearance_setup_subtitle">O escuro é o padrão. Você pode mudar a qualquer momento em Configurações, em Aparência.</string>
+    <string name="appearance_setup_continue">Continuar</string>
+
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="max_anonymity_progress">%1$d از %2$d گفتگو منتقل شد</string>
+    <string name="max_anonymity_progress_waiting">در انتظار باز کردن Nyx توسط طرف مقابل.</string>
+    <string name="max_anonymity_progress_next">بقیه گفتگوها در روزهای آینده یکی‌یکی منتقل می‌شوند.</string>
+    <string name="max_anonymity_progress_back">%1$d از %2$d گفتگو برگردانده شد</string>
+    <string name="max_anonymity_progress_back_next">بقیه گفتگوها تا وقتی Nyx باز است یکی‌یکی برمی‌گردند.</string>
+    <string name="max_anonymity_list_banner">انتقال گفتگوها به صندوق‌های خصوصی: %1$d از %2$d. عمداً یکی‌یکی در روزهای آینده.</string>
+    <string name="max_anonymity_list_banner_waiting">انتقال گفتگوها به صندوق‌های خصوصی: %1$d از %2$d. در انتظار باز کردن Nyx توسط طرف مقابل.</string>
+    <string name="max_anonymity_list_banner_back">بازگرداندن گفتگوها به حساب شما: %1$d از %2$d. اعلان‌ها و تماس‌ها گفتگو به گفتگو برمی‌گردند.</string>
+    <string name="max_anonymity_list_banner_back_waiting">بازگرداندن گفتگوها به حساب شما: %1$d از %2$d. در انتظار باز کردن Nyx توسط طرف مقابل.</string>
+    <string name="max_anonymity_chat_label">صندوق پستی خصوصی</string>
+    <string name="call_ip_title">نشانی IP شما نمایش داده شود؟</string>
+    <string name="call_ip_message">تماس‌ها نمی‌توانند از طریق Tor انجام شوند. فقط برای این تماس، گوشی شما مستقیم به سرور تماس Nyx وصل می‌شود که نشانی IP شما را می‌بیند و می‌تواند آن را به این مخاطب مرتبط کند. تماس‌هایی که از یک شبکه انجام می‌شوند نیز می‌توانند به هم مرتبط شوند. طرف مقابل هرگز آن را نمی‌بیند. پیام‌های شما در Tor می‌مانند و سطح حریم خصوصی شما تغییر نمی‌کند.</string>
+    <string name="call_ip_anyway">به هر حال تماس بگیر</string>
+    <string name="call_ip_answer">به هر حال پاسخ بده</string>
+    <string name="call_ip_cancel">انصراف</string>
+    <string name="max_anonymity_title">حداکثر ناشناسی</string>
+    <string name="max_anonymity_cost_slow">ارسال پیام‌ها ممکن است بیشتر طول بکشد. اعلان‌ها در اندروید تقریباً هر ۳۰ دقیقه و در آیفون کم‌تر بررسی می‌شوند.</string>
+    <string name="max_anonymity_cost_calls">تماس‌ها پس از یک هشدار نشانی IP شما را به سرور تماس Nyx نشان می‌دهند و می‌توانند یک مخاطب را به شما مرتبط کنند.</string>
+    <string name="max_anonymity_cost_battery">باتری و داده بیشتری مصرف می‌کند.</string>
+    <string name="max_anonymity_cost_existing">گفتگوهایی که از قبل دارید طی روزهای آینده منتقل می‌شوند. ممکن است سرورها آن‌ها را از قبل کنار هم دیده باشند؛ برای قوی‌ترین محافظت، مخاطب را دوباره با یک کد جدید اضافه کنید.</string>
+    <string name="max_anonymity_cost_timing">سروری که مدتی طولانی پنهانی زمان‌بندی اتصال‌های شما را اندازه بگیرد، باز هم می‌تواند حدس بزند.</string>
+    <string name="max_anonymity_turn_on">روشن کردن</string>
+    <string name="max_anonymity_cancel">انصراف</string>
+    <string name="max_anonymity_off_note">مخاطبان جدید از حالت عادی استفاده می‌کنند. گفتگوهای شما تا وقتی Nyx باز است یکی‌یکی به حساب اصلی‌تان برمی‌گردند و دوباره اعلان و تماس در پس‌زمینه دریافت می‌کنند. سرورهای Nyx دوباره می‌توانند ببینند که این مخاطبان به یک حساب تعلق دارند. Whistle‌ها همان‌طور که هستند می‌مانند.</string>
+    <string name="tor_for_all_turn_off">خاموش کردن</string>
+</resources>

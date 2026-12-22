@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light mode: the choice of palette, in onboarding and in Settings. -->
+<resources>
+
+    <string name="appearance_settings_section">المظهر</string>
+    <string name="appearance_theme_dark">داكن</string>
+    <string name="appearance_theme_light">فاتح</string>
+    <string name="appearance_theme_system">النظام</string>
+    <string name="appearance_setup_title">اختر مظهر Nyx</string>
+    <string name="appearance_setup_subtitle">الوضع الداكن هو الافتراضي. يمكنك تغييره في أي وقت من الإعدادات، ضمن المظهر.</string>
+    <string name="appearance_setup_continue">متابعة</string>
+
+</resources>

@@ -1,0 +1,644 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Nyx</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_chat_better">بهتر چت کنید.</string>
+    <string name="welcome_subtitle">خصوصی. امن. ناشناس.</string>
+    <string name="welcome_set_up">راه‌اندازی</string>
+    <string name="clear_app_data_message">Nyx نتوانست داده‌های قدیمی این گوشی را پاک کند. تنظیمات سیستم را باز کنید، به برنامه‌ها، Nyx و سپس حافظه بروید و داده‌ها را پاک کنید.</string>
+
+    <!-- Language Selection -->
+    <string name="search_languages">جستجوی زبان‌ها</string>
+
+    <!-- PIN Code Setup Screen -->
+
+    <!-- Biometrics Screen -->
+    <string name="biometrics_maybe_later">شاید بعداً</string>
+    <string name="biometrics_prompt_title">فعال‌سازی احراز هویت زیستی</string>
+    <string name="biometrics_prompt_subtitle">برای باز کردن قفل برنامه از اثر انگشت یا چهره‌تان استفاده کنید</string>
+    <string name="biometrics_prompt_retry">دوباره حسگر را لمس کنید</string>
+    <string name="biometrics_prompt_cancel">لغو</string>
+    <string name="login_biometric_invalidated_notice">اطلاعات زیستی تغییر کرده است. PIN را وارد کنید.</string>
+    <string name="login_biometric_failed_notice">اثر انگشت تأیید نشد. PIN را وارد کنید.</string>
+    <string name="biometrics_reconfirm_subtitle">برای ادامهٔ باز کردن قفل Nyx با اثر انگشت یا چهره، آن را دوباره تأیید کنید</string>
+
+    <!-- Invite Connection Modal -->
+    <string name="invite_contact_name_placeholder">Mark Anderson</string>
+    <string name="invite_modal_title">%s می‌خواهد با شما ارتباط بگیرد. برایش دعوت‌نامه بفرستید.</string>
+    <string name="invite_modal_description">وقتی بپذیرد، می‌توانید چت را شروع کنید</string>
+    <string name="invite_modal_cancel">لغو</string>
+    <string name="invite_modal_invite">دعوت</string>
+
+    <!-- Accept Invitation Modal -->
+    <string name="accept_invitation_title">%s برای شما دعوت‌نامهٔ ارتباط فرستاده است.</string>
+    <string name="accept_invitation_description">برای شروع چت، آن را بپذیرید.</string>
+    <string name="accept_invitation_ignore">نادیده گرفتن</string>
+    <string name="accept_invitation_accept">پذیرفتن</string>
+    <string name="invite_error_no_longer_valid">این دعوت‌نامه دیگر معتبر نیست.</string>
+    <string name="invite_error_expired">این دعوت‌نامه منقضی شده است.</string>
+    <string name="connection_status_waiting">در انتظار</string>
+    <string name="connection_status_expired">منقضی‌شده</string>
+    <string name="connection_waiting_banner">منتظر پذیرفتن دعوت‌نامه‌تان هستیم. بعد از پذیرفتن می‌توانید پیام بنویسید.</string>
+    <string name="connection_expired_banner">دعوت‌نامه‌تان پیش از پذیرفته شدن منقضی شد. برای ارتباط، دوباره کد او را اسکن کنید.</string>
+    <string name="invite_error_accept_failed">پذیرفتن دعوت‌نامه ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- About You Screen -->
+    <string name="about_you_title">نام نمایشی خود را انتخاب کنید</string>
+    <string name="about_you_subtitle">می‌تواند نام واقعی، یک نام مستعار یا هر چیز دیگری باشد.</string>
+    <string name="display_name_placeholder">نام نمایشی</string>
+    <string name="about_you_next">بعدی</string>
+    <string name="about_you_add_picture">افزودن تصویر (اختیاری)</string>
+
+    <!-- Terms and Conditions Screen -->
+    <string name="welcome_terms_privacy">شرایط و سیاست حریم خصوصی</string>
+    <string name="site_language">en</string>
+
+    <!-- Login Screen -->
+    <string name="login_account_locked">برنامه قفل شده است</string>
+
+    <!-- Security Warning Dialog -->
+    <string name="security_warning_title">هشدار امنیتی</string>
+    <string name="button_exit_app">خروج از برنامه</string>
+    <string name="button_cancel">لغو</string>
+    <string name="button_close">بستن</string>
+    <string name="button_i_understand">متوجه شدم</string>
+
+    <!-- Security Messages -->
+    <string name="security_title_phone_unsafe">ممکن است این گوشی امن نباشد</string>
+    <string name="security_msg_phone_rooted">به نظر می‌رسد روت شده است، پس برنامه‌های دیگر می‌توانند پیام‌های شما را در Nyx بخوانند.</string>
+    <string name="security_msg_app_watched">ممکن است برنامه‌ای دیگر Nyx را زیر نظر داشته باشد و بتواند پیام‌های شما را بخواند.</string>
+    <string name="security_title_phone_blocked">Nyx روی این گوشی باز نمی‌شود</string>
+    <string name="security_msg_phone_blocked">گوشی روت شده است، پس برنامه‌های دیگر می‌توانند پیام‌های شما را در Nyx بخوانند.</string>
+    <string name="security_title_app_changed">این Nyx اصلی نیست</string>
+    <string name="security_msg_app_changed">کسی این برنامه را تغییر داده است. آن را پاک کنید و Nyx را دوباره از nyxchat.co نصب کنید.</string>
+
+    <!-- Message Screen -->
+
+    <!-- Bottom Navigation -->
+    <string name="nav_chats">چت‌ها</string>
+    <string name="nav_whistles">گزارش‌ها</string>
+    <string name="nav_calls">تماس‌ها</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Error Messages -->
+
+    <!-- Content Descriptions for Accessibility -->
+    <string name="content_desc_no_chats">بدون چت</string>
+    <string name="content_desc_no_whistles">بدون گزارش</string>
+
+    <!-- Whistles Screen -->
+    <string name="whistles_title">گزارش‌ها</string>
+    <string name="whistles_empty_title">هنوز گزارشی ندارید</string>
+    <string name="whistles_empty_subtitle">با رسانه‌ها، سازمان‌های مردم‌نهاد و سازمان‌ها ارتباط بگیرید و اطلاعات را امن به اشتراک بگذارید.</string>
+
+    <!-- Calls Screen -->
+    <string name="calls_title">تماس‌ها</string>
+
+    <!-- Authentication Error Messages -->
+    <string name="error_pin_required">وارد کردن PIN الزامی است</string>
+    <string name="error_pin_invalid_length">PIN باید %d رقم باشد</string>
+    <string name="error_authentication_failed_retry">احراز هویت ناموفق بود. دوباره تلاش کنید.</string>
+    <string name="error_biometric_error">خطا در احراز هویت زیستی</string>
+
+    <!-- Validation Error Messages -->
+    <string name="error_display_name_required">نام نمایشی الزامی است</string>
+    <string name="error_display_name_too_short">نام نمایشی باید دست‌کم %d نویسه باشد</string>
+    <string name="error_display_name_too_long">نام نمایشی باید کمتر از %d نویسه باشد</string>
+    <string name="error_display_name_invalid_chars">نام نمایشی فقط می‌تواند شامل حرف، عدد، فاصله، زیرخط و خط تیره باشد</string>
+    <string name="error_message_empty">پیام نمی‌تواند خالی باشد</string>
+    <string name="error_message_too_long">پیام بیش از حد طولانی است</string>
+    <string name="error_invalid_input">ورودی نامعتبر است. لطفاً بررسی کنید و دوباره تلاش کنید.</string>
+
+    <!-- Network Error Messages -->
+    <string name="error_no_internet">اتصال به اینترنت برقرار نیست. لطفاً تنظیمات شبکه را بررسی کنید.</string>
+    <string name="error_unknown_error">خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- Connection strip -->
+    <string name="connection_strip_waiting_for_network">در انتظار شبکه…</string>
+    <string name="connection_strip_connecting">در حال اتصال…</string>
+    <string name="error_needs_connection">این کار به اتصال با سرور نیاز دارد. وقتی آنلاین شدید دوباره تلاش کنید.</string>
+
+    <!-- Security Error Messages -->
+    <string name="error_permission_denied">دسترسی رد شد. لطفاً مجوزهای لازم را بدهید.</string>
+
+    <!-- Storage Error Messages -->
+
+    <!-- General Error Messages -->
+    <string name="error_general_something_wrong">مشکلی پیش آمد. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- Success Messages -->
+    <string name="success_message_sent">پیام ارسال شد</string>
+
+    <!-- Domain Layer Error Messages -->
+    <string name="error_unable_to_open_settings">باز کردن تنظیمات ممکن نیست</string>
+
+    <!-- Screen Titles and Subtitles -->
+    <string name="chats_screen_title">چت‌ها</string>
+
+    <!-- Chat Empty State -->
+    <string name="chats_empty_title">فعلاً گفتگوی\nفعالی ندارید</string>
+    <string name="chats_empty_subtitle">با دوستتان ارتباط بگیرید و\nامن چت کنید.</string>
+
+    <!-- Chat Filters -->
+    <string name="filter_all">همه</string>
+    <string name="filter_messages">پیام‌ها</string>
+    <string name="filter_groups">گروه‌ها</string>
+    <string name="filter_people">افراد</string>
+
+    <!-- Search -->
+    <string name="search_conversations">جستجوی گفتگوها</string>
+    <string name="search_whistles">جستجوی گزارش‌ها</string>
+    <string name="search_recent">اخیر</string>
+
+    <!-- Search Results -->
+    <string name="search_result_you_prefix">"شما: "</string>
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_user_avatar">تصویر نمایهٔ %1$s</string>
+    <string name="content_desc_group_avatar">تصویر گروه</string>
+
+    <!-- Chat Menu Modal -->
+    <string name="chat_menu_action_chat">چت</string>
+    <string name="chat_menu_action_mute">بی‌صدا</string>
+    <string name="chat_menu_action_hide">پنهان کردن</string>
+    <string name="chat_menu_action_delete">حذف</string>
+    <string name="chat_menu_action_unmute">باصدا</string>
+    <!-- Marks a conversation whose notifications are silenced -->
+    <string name="chat_muted_label">بی‌صدا</string>
+
+    <!-- Placeholder Messages -->
+
+    <!-- UI Elements -->
+
+    <!-- WebSocket Status -->
+
+    <!-- Time-based Greetings -->
+    <string name="greeting_good_morning">صبح بخیر</string>
+    <string name="greeting_good_afternoon">ظهر بخیر</string>
+    <string name="greeting_good_evening">عصر بخیر</string>
+
+    <!-- Login Screen -->
+    <string name="login_touch_fingerprint_instruction">برای تأیید اثر انگشت،\nحسگر زیر را لمس کنید.</string>
+    <string name="login_use_pin_instead">استفاده از PIN</string>
+    <string name="login_enter_passcode_instruction">برای ورود، رمز عبور را وارد کنید.</string>
+
+    <!-- PIN Setup Screen -->
+    <string name="pin_setup_main_title">تعیین PIN</string>
+    <string name="pin_setup_main_description">هر بار که بخواهید قفل برنامهٔ Nyx را باز کنید، از این PIN استفاده می‌شود.</string>
+    <string name="pin_setup_confirm_instruction">تأیید PIN</string>
+    <string name="pin_setup_mismatch_error">PINها یکسان نیستند</string>
+    <string name="pin_entry_continue">ادامه</string>
+    <string name="pin_step_up_title">PIN خود را وارد کنید</string>
+    <string name="pin_step_up_subtitle">این کار کلیدهای پیام‌هایتان را در اختیار برنامه می‌گذارد، برای همین Nyx دوباره PIN را می‌خواهد.</string>
+    <string name="pin_step_up_error_failed">بررسی PIN ممکن نشد</string>
+
+    <!-- Wrong PIN Modal -->
+    <string name="modal_account_locked_message">به‌دلیل وارد کردن چندبارهٔ رمز اشتباه، برنامه قفل شد. %s دیگر دوباره تلاش کنید.\n\nبرنامه اکنون بسته می‌شود.</string>
+    <string name="modal_warning_last_attempt">هشدار: فقط یک بار دیگر فرصت دارید، وگرنه برنامه قفل می‌شود.\n\nاگر دوباره رمز اشتباه وارد کنید، برنامه موقتاً قفل می‌شود و باید کمی صبر کنید تا بتوانید دوباره تلاش کنید.</string>
+    <string name="modal_i_understand">متوجه شدم</string>
+
+    <!-- PIN Error Messages -->
+
+    <!-- Content Descriptions -->
+    <string name="content_desc_nyx_logo">لوگوی Nyx</string>
+    <string name="content_desc_warning_modal">هشدار</string>
+    <string name="content_desc_fingerprint_button">اثر انگشت</string>
+
+    <!-- Security Feature Carousel Usernames -->
+    <string name="security_username_newsdesk">اتاق_خبر_Alpha</string>
+    <string name="security_username_detective">کارآگاه_Phoenix</string>
+    <string name="security_username_patriot">میهن‌پرست_ناشناس</string>
+    <string name="security_username_tips">خط_امن_اطلاع‌رسانی</string>
+    <string name="security_username_deepthroat">DeepThroat_2024</string>
+    <string name="security_username_support">حمایت_از_افشاگران</string>
+    <string name="security_username_investigative">واحد_تحقیق</string>
+    <string name="security_username_seeker">حقیقت‌جو_99</string>
+    <string name="security_username_filmmaker">مستندساز</string>
+    <string name="security_username_insider">فرد_درون_شرکت</string>
+
+    <!-- Biometric Type Names -->
+    <string name="biometric_type_fingerprint">اثر انگشت</string>
+    <string name="biometric_type_face_recognition">تشخیص چهره</string>
+    <string name="biometric_type_biometric">زیستی</string>
+
+    <!-- Biometric Screen -->
+    <string name="biometrics_title_main">فعال‌سازی ورود\nبا اطلاعات زیستی</string>
+    <string name="biometrics_subtitle_main">به برنامه اجازه دهید برای باز کردن قفل Nyx از اطلاعات زیستی دستگاهتان استفاده کند.</string>
+    <string name="biometrics_button_allow">اجازه دادن</string>
+    <string name="biometrics_button_go_to_settings">رفتن به تنظیمات</string>
+
+    <!-- Biometric Error Messages -->
+    <string name="biometric_error_authentication_failed">احراز هویت ناموفق بود. لطفاً دوباره تلاش کنید.</string>
+    <string name="biometric_error_not_available">احراز هویت زیستی در دسترس نیست</string>
+    <string name="biometric_error_start_failed">شروع احراز هویت زیستی ممکن نشد</string>
+
+    <!-- Biometric Settings Modal -->
+    <string name="biometric_settings_modal_title">فعال‌سازی احراز هویت زیستی</string>
+    <string name="biometric_settings_modal_message">برای ورود با اطلاعات زیستی، ابتدا باید احراز هویت زیستی را در تنظیمات دستگاه راه‌اندازی کنید.</string>
+    <string name="biometric_settings_modal_ok">رفتن به تنظیمات</string>
+    <string name="biometric_settings_modal_cancel">لغو</string>
+
+    <!-- Search Strings -->
+    <string name="content_desc_back">بازگشت</string>
+    <string name="search_no_results_title">نتیجه‌ای پیدا نشد</string>
+    <string name="search_no_results_subtitle">گفتگویی برای «%1$s» پیدا نشد</string>
+
+    <!-- Delete Confirmation Modal -->
+    <string name="delete_confirmation_chat">مطمئنید می‌خواهید این چت را حذف کنید؟</string>
+    <string name="delete_confirmation_group">مطمئنید می‌خواهید این گروه را حذف کنید؟</string>
+    <string name="delete_confirmation_active_group">مطمئنید می‌خواهید این گروه را حذف کنید؟ ابتدا از آن خارج می‌شوید و به اعضا اطلاع داده می‌شود.</string>
+    <string name="delete_confirmation_contact">مطمئنید می‌خواهید این مخاطب را حذف کنید؟</string>
+    <string name="delete_confirmation_cancel">لغو</string>
+    <string name="delete_confirmation_delete">حذف</string>
+    <string name="content_desc_delete_warning">هشدار حذف</string>
+
+    <!-- Individual Chat Screen -->
+    <string name="chat_unknown_user">کاربر ناشناس</string>
+    <string name="chat_back">بازگشت</string>
+    <string name="chat_menu_action_search">جستجو</string>
+    <string name="chat_search_placeholder">جستجو</string>
+    <string name="chat_search_field_description">جستجو در این گفتگو</string>
+    <string name="chat_search_position">%1$d از %2$d</string>
+    <string name="chat_search_no_results">نتیجه‌ای نیست</string>
+    <string name="chat_search_previous">مورد قبلی</string>
+    <string name="chat_search_next">مورد بعدی</string>
+    <string name="chat_search_clear">پاک کردن جستجو</string>
+    <string name="chat_search_close">بستن جستجو</string>
+    <string name="chat_search_current_match">مورد فعلی جستجو</string>
+    <string name="chat_more_options">گزینه‌های بیشتر</string>
+    <string name="chat_date_today">امروز</string>
+    <string name="chat_date_yesterday">دیروز</string>
+    <string name="chat_message_placeholder">پیام خود را بنویسید</string>
+    <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
+    <string name="chat_message_status_failed">ارسال نشد</string>
+    <string name="chat_message_retry">برای تلاش دوباره لمس کنید</string>
+    <string name="chat_message_retry_action">ارسال دوبارهٔ این پیام</string>
+    <string name="chat_reply_action">پاسخ</string>
+    <string name="chat_reply_cancel">لغو پاسخ</string>
+    <string name="chat_reply_to_you">شما</string>
+    <string name="chat_link_preview_dismiss">حذف پیش‌نمایش پیوند</string>
+    <string name="chat_link_copy">کپی پیوند</string>
+    <string name="chat_link_copied">پیوند کپی شد</string>
+    <string name="chat_link_no_app">هیچ برنامه‌ای نمی‌تواند این پیوند را باز کند</string>
+    <string name="desktop_capture_not_blocked">محافظت در برابر ضبط صفحه در این پنجره در دسترس نیست</string>
+    <string name="desktop_keeps_running">Nyx در نوار منو یا سینی سیستم در حال اجرا می‌ماند</string>
+    <string name="desktop_vault_not_device_bound">هیچ زنجیره کلید سیستم پیدا نشد، بنابراین این گاوصندوق به این رایانه وابسته نیست</string>
+    <string name="permission_microphone_denied_title">دسترسی به میکروفون خاموش است</string>
+    <string name="permission_microphone_denied_message">در تنظیمات سیستم به Nyx اجازه استفاده از میکروفون را بدهید و دوباره تلاش کنید.</string>
+    <string name="permission_camera_denied_title">دسترسی به دوربین خاموش است</string>
+    <string name="permission_camera_denied_message">در تنظیمات سیستم به Nyx اجازه استفاده از دوربین را بدهید و دوباره تلاش کنید.</string>
+    <string name="attachment_viewer_view_once_capture">این پنجره نمی‌تواند مورد «فقط یک‌بار دیدن» را از اسکرین‌شات و ضبط صفحه دور نگه دارد، پس اینجا بسته می‌ماند. آن را روی تلفنتان باز کنید.</string>
+    <string name="desktop_drop_without_chat">ابتدا یک گفتگو را باز کنید و سپس فایل را در آن رها کنید</string>
+    <string name="desktop_menu_quick_switcher">رفتن به چت</string>
+    <string name="desktop_menu_search_messages">جستجو در همه پیام‌ها</string>
+    <string name="desktop_menu_previous_chat">چت قبلی</string>
+    <string name="desktop_menu_next_chat">چت بعدی</string>
+    <string name="desktop_menu_jump_to_chat">چت %1$d</string>
+    <string name="call_device_microphone">میکروفون</string>
+    <string name="call_device_speaker">بلندگو</string>
+    <string name="call_devices">دستگاه‌ها</string>
+    <string name="call_device_camera">دوربین</string>
+    <string name="desktop_key_store_unavailable">مخزن کلید سیستم در دسترس نیست و تنظیمات ذخیره‌شده باز نمی‌شوند</string>
+    <string name="chat_link_confirm_title">این پیوند باز شود؟</string>
+    <string name="chat_link_confirm_body">این پیوند در مرورگر شما و بیرون از Tor باز می‌شود، پس سایت نشانی IP شما را می‌بیند و بازدید ناشناس نیست.</string>
+    <string name="chat_link_confirm_open">باز کردن</string>
+    <string name="chat_link_preview_a11y">پیش‌نمایش پیوند: %1$s، %2$s</string>
+    <string name="chat_link_domain_a11y">پیوند به %1$s</string>
+    <string name="chat_quote_unavailable">پیام اصلی در دسترس نیست</string>
+    <string name="chat_quote_image">عکس</string>
+    <string name="chat_quote_voice">پیام صوتی</string>
+    <string name="chat_quote_file">فایل</string>
+
+    <!-- New Contact Screen -->
+    <string name="new_contact_title">چت جدید</string>
+    <string name="contact_filter_contacts">مخاطبان</string>
+    <string name="contact_filter_scan_code">اسکن کد</string>
+    <string name="contact_filter_generate_code">کدها</string>
+    <string name="contact_start_button">شروع</string>
+
+    <!-- QR Code Scanning Screen -->
+    <string name="qr_scan_title">برای ارتباط، کد QR را اسکن کنید</string>
+    <string name="qr_scan_subtitle">کد QR را داخل کادر قرار دهید تا اسکن خودکار شروع شود، یا به‌جای آن یک کد وارد کنید.</string>
+    <string name="qr_scan_camera_permission_denied">برای اسکن کد QR به مجوز دوربین نیاز است</string>
+    <string name="qr_scan_processing">در حال پردازش کد QR…</string>
+    <string name="qr_scan_checking_contact">در حال بررسی مخاطبان شما…</string>
+
+    <!-- Connection Success Modal -->
+
+    <!-- Content Descriptions for QR Scanning -->
+
+    <!-- QR Code Generation Screen -->
+    <string name="qr_generate_title">کدها</string>
+    <string name="qr_generate_subtitle">بگذارید طرف مقابل کد QR را اسکن کند، پیوندی را به اشتراک بگذارید یا کلمات را وارد کند تا متصل شوید.</string>
+    <string name="qr_generate_share_link">اشتراک‌گذاری پیوند</string>
+    <string name="qr_generate_valid_for">یک‌بار مصرف · انقضا تا 24 ساعت دیگر</string>
+    <string name="invite_link_share_text">این پیوند را در Nyx باز کنید تا با من ارتباط بگیرید: %1$s\n\nفقط یک بار کار می‌کند و 24 ساعت بعد منقضی می‌شود. آن را برای کسی فوروارد نکنید.</string>
+    <string name="invite_link_confirm_title">%1$s اضافه شود؟</string>
+    <string name="invite_link_confirm_body">فقط کسانی را اضافه کنید که انتظار دعوتشان را داشتید.</string>
+    <string name="invite_link_confirm_add">افزودن</string>
+    <string name="invite_link_invalid">این پیوند دعوت معتبر نیست.</string>
+    <string name="qr_generate_generating">در حال ساخت کد ارتباط…</string>
+    <string name="qr_generate_error_title">ساخت کد ناموفق بود</string>
+    <string name="qr_generate_error_no_profile">نمایه پیدا نشد. لطفاً ابتدا راه‌اندازی برنامه را تمام کنید.</string>
+    <string name="qr_generate_retry">تلاش دوباره</string>
+
+    <!-- Navigation -->
+
+    <!-- Content Descriptions for QR Generation -->
+    <string name="content_desc_qr_code_image">کد QR ساخته‌شده</string>
+    <string name="content_desc_refresh_button">دکمهٔ تازه‌سازی کد</string>
+
+    <!-- Create Group Modal -->
+    <string name="create_group_title">ساخت گروه جدید</string>
+    <string name="create_group_subtitle">برای شروع، یک نام برای گروه انتخاب کنید</string>
+    <string name="create_group_name_placeholder">نام گروه</string>
+    <string name="create_group_cancel">لغو</string>
+    <string name="create_group_create">ساخت</string>
+
+    <!-- Group Invite Modal -->
+    <string name="group_invite_title">%s شما را به یک گروه دعوت کرده است</string>
+    <string name="group_invite_subtitle">برای پیوستن به گروه و چت با اعضا، دعوت را بپذیرید</string>
+    <string name="group_invite_ignore">نادیده گرفتن</string>
+    <string name="group_invite_join">پیوستن</string>
+
+    <!-- Group Actions -->
+    <string name="group_new_group">گروه جدید</string>
+    <string name="group_members_title">اعضای گروه</string>
+
+    <!-- Group chat: new-chat chooser, member picker, members list -->
+    <string name="new_chat_chooser_title">شروعی تازه</string>
+    <string name="new_chat_chooser_direct_title">چت جدید</string>
+    <string name="new_chat_chooser_direct_subtitle">پیام خصوصی به یک نفر</string>
+    <string name="new_chat_chooser_group_subtitle">دعوت چند نفر به یک گفتگو</string>
+    <string name="note_to_self_title">یادداشت شخصی</string>
+    <string name="new_chat_chooser_note_subtitle">یادداشت‌ها، پیوندها و فایل‌ها را فقط روی همین دستگاه نگه دارید</string>
+    <string name="new_chat_chooser_whistle_title">گزارش جدید</string>
+    <string name="new_chat_chooser_whistle_subtitle">اطلاعات را امن با یک سازمان به اشتراک بگذارید</string>
+    <string name="content_desc_new_conversation">شروع گفتگوی جدید</string>
+    <string name="group_members_picker_title">افزودن عضو</string>
+    <string name="group_members_picker_subtitle">فقط کسانی را می‌توانید دعوت کنید که از قبل با آن‌ها چت دارید.</string>
+    <string name="group_members_picker_search_placeholder">جستجو در چت‌هایتان</string>
+    <string name="group_members_picker_invite">دعوت</string>
+    <string name="group_members_picker_skip">رد کردن</string>
+    <string name="group_members_picker_empty_title">هنوز کسی برای دعوت نیست</string>
+    <string name="group_members_picker_empty_subtitle">ابتدا یک چت خصوصی با کسی شروع کنید، بعد او را به این گروه اضافه کنید.</string>
+    <string name="group_members_picker_no_matches">چتی با «%1$s» مطابقت ندارد</string>
+    <string name="group_members_picker_select">انتخاب %1$s</string>
+    <string name="group_members_picker_deselect">لغو انتخاب %1$s</string>
+    <string name="group_members_picker_partial_failure">دعوت %1$s ممکن نشد. بقیهٔ دعوت‌نامه‌ها فرستاده شد.</string>
+    <string name="group_members_picker_all_failed">ارسال دعوت‌نامه‌ها ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="content_desc_member_selected">انتخاب‌شده</string>
+    <string name="content_desc_member_not_selected">انتخاب‌نشده</string>
+    <string name="group_members_add">افزودن عضو</string>
+    <string name="group_members_sheet_empty">هنوز عضوی نیست</string>
+    <string name="content_desc_group_open_members">نمایش اعضای گروه</string>
+    <string name="chat_message_sender_you">شما</string>
+    <string name="chat_item_group_preview">%1$s: %2$s</string>
+    <string name="chat_preview_reacted">%1$s واکنش نشان داد %2$s</string>
+    <string name="chat_preview_you_reacted">شما واکنش نشان دادید %1$s</string>
+    <string name="group_invite_member_hint">وقتی بپیوندید، همهٔ اعضای فعلی گروه شما را می‌بینند.</string>
+    <string name="group_unnamed">گروه بدون نام</string>
+    <string name="create_group_error_name_required">نام گروه را وارد کنید.</string>
+    <string name="create_group_error_failed">ساخت گروه ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="group_invite_error_invalid">این دعوت‌نامه دیگر در دسترس نیست.</string>
+    <string name="group_invite_error_accept_failed">پیوستن به گروه ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="group_members_picker_invite_failed">دعوت ناموفق بود</string>
+    <string name="invite_error_contact_name_required">نام مخاطب را وارد کنید.</string>
+    <string name="invite_error_qr_generation_failed">پس از %1$d بار تلاش، ساخت کد دعوت ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="group_members_picker_already_invited">قبلاً دعوت شده</string>
+    <string name="group_members_picker_already_in_group">از قبل در گروه است</string>
+    <string name="group_members_picker_removed_by_creator">فقط سازندهٔ گروه می‌تواند او را دوباره دعوت کند</string>
+    <string name="group_leave_action">خروج از گروه</string>
+    <string name="group_leave_confirm_title">از این گروه خارج می‌شوید؟</string>
+    <string name="group_leave_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید.</string>
+    <string name="group_leave_confirm_confirm">خروج</string>
+    <string name="group_leave_confirm_cancel">لغو</string>
+    <string name="group_left_banner">از این گروه خارج شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>
+    <string name="group_left_toast">از گروه خارج شدید.</string>
+    <string name="group_leave_failed">خروج از گروه ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="group_status_left">خارج‌شده</string>
+    <string name="group_remove_member_action">حذف %1$s از گروه</string>
+    <string name="group_remove_confirm_title">%1$s حذف شود؟</string>
+    <string name="group_remove_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کند و به همهٔ اعضای گروه اطلاع داده می‌شود. فقط با دعوت‌نامهٔ جدید می‌تواند برگردد.</string>
+    <string name="group_remove_confirm_confirm">حذف</string>
+    <string name="group_remove_confirm_cancel">لغو</string>
+    <string name="group_removed_toast">از گروه حذف شد.</string>
+    <string name="group_remove_failed">حذف این عضو ممکن نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="group_removed_banner">از این گروه حذف شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>
+    <string name="group_status_removed">حذف‌شده</string>
+    <!-- A line in a group chat: a member joined, left, or was removed (by you, or by another member). %1$s is a name; %2$s is the removed member -->
+    <string name="group_member_joined">%1$s به گروه پیوست.</string>
+    <string name="group_member_left">%1$s از گروه خارج شد.</string>
+    <string name="group_member_removed_you">شما %1$s را از گروه حذف کردید.</string>
+    <string name="group_member_removed_other">%1$s، %2$s را از گروه حذف کرد.</string>
+    <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
+    <string name="invite_accepted_confirmation">متصل شد. چت شما باز می‌شود.</string>
+    <string name="invite_connection_active">دعوت‌نامه‌تان پذیرفته شد. حالا می‌توانید چت کنید.</string>
+    <string name="contact_exists_title">از قبل در مخاطبان شماست</string>
+    <string name="contact_exists_message">شما از قبل با %1$s چت دارید، پس دعوت‌نامهٔ تازه لازم نیست.</string>
+    <string name="contact_exists_open_chat">باز کردن چت</string>
+    <string name="contact_exists_verified_in_person">حضوری تأیید شد</string>
+
+    <!-- Accessibility: spoken labels, states and actions. Never rendered on screen. -->
+    <string name="content_desc_send_message">ارسال پیام</string>
+    <string name="content_desc_change_language">تغییر زبان</string>
+    <!--
+      Deliberately not a plural. "digits" agrees with the total (%2$d), which is always 6, so
+      a plural keyed on the entered count would pick the wrong form in languages that inflect
+      the noun after "of N" (Russian, Serbian) rather than after the leading number.
+    -->
+    <string name="content_desc_pin_progress" tools:ignore="PluralsCandidate">PIN، %1$d از %2$d رقم وارد شده</string>
+    <string name="content_desc_pin_backspace">حذف آخرین رقم</string>
+    <string name="content_desc_error">خطا</string>
+    <string name="welcome_carousel_description">تصویری از رسیدن پیام‌های رمزگذاری‌شده به Nyx</string>
+
+    <!-- Camera permission prompt on the QR scan screen -->
+    <string name="qr_permission_camera_needed">دسترسی به دوربین لازم است</string>
+    <string name="qr_permission_allow_camera">اجازهٔ دسترسی به دوربین</string>
+    <!-- The round button that scrolls a chat back to its newest message -->
+    <string name="chat_jump_to_latest">رفتن به جدیدترین پیام</string>
+    <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
+    <string name="chat_encryption_notice">پیام‌ها رمزگذاری سرتاسری دارند. هیچ‌کس بیرون از این چت، حتی Nyx، نمی‌تواند آن‌ها را بخواند.</string>
+    <string name="chat_needs_subscription">وقتی %1$s به شما پیام بدهد، می‌توانید پاسخ دهید</string>
+    <!-- The line a chat draws when we set its disappearing-messages timer; %1$s is the duration, such as 1 day -->
+    <string name="chat_timer_set_you">شما پیام‌ها را طوری تنظیم کردید که پس از %1$s ناپدید شوند.</string>
+    <!-- The same, set by another member; %1$s is their name, %2$s the duration -->
+    <string name="chat_timer_set_other">%1$s پیام‌ها را طوری تنظیم کرد که پس از %2$s ناپدید شوند.</string>
+    <!-- The same, learned from a message with no one to name; %1$s is the duration -->
+    <string name="chat_timer_set_unknown">اکنون پیام‌ها پس از %1$s ناپدید می‌شوند.</string>
+    <!-- The line a chat draws when we turn disappearing messages off -->
+    <string name="chat_timer_off_you">شما پیام‌های ناپدیدشونده را خاموش کردید.</string>
+    <!-- The same, turned off by another member; %1$s is their name -->
+    <string name="chat_timer_off_other">%1$s پیام‌های ناپدیدشونده را خاموش کرد.</string>
+    <!-- The same, learned from a message with no one to name -->
+    <string name="chat_timer_off_unknown">پیام‌های ناپدیدشونده خاموش است.</string>
+    <!-- The sheet that says the mediator no longer takes this version's messages -->
+    <string name="update_required_title">برای ادامهٔ پیام‌رسانی، Nyx را به‌روزرسانی کنید</string>
+    <!-- The sheet's message: sending is off, reading and receiving carry on -->
+    <string name="update_required_message">این نسخهٔ Nyx دیگر نمی‌تواند پیام بفرستد یا دریافت کند. چت‌های قبلی و خروجی‌تان در دسترس می‌مانند. برای استفادهٔ دوباره از Nyx، به‌روزرسانی کنید.</string>
+    <!-- The sheet's main button: opens the store listing -->
+    <string name="update_required_action">به‌روزرسانی</string>
+    <!-- The sheet's way out: the app stays, read-only -->
+    <string name="update_required_read_only">فقط خواندن</string>
+    <!-- The line under the disabled composer while the mediator refuses this version -->
+    <string name="update_required_composer_line">برای ارسال و دریافت پیام، Nyx را به‌روزرسانی کنید</string>
+    <!-- The quiet banner in the chat list when the mediator announces a newer build -->
+    <string name="update_flexible_available">نسخهٔ جدیدی در دسترس است</string>
+    <!-- The same banner for a security update: it has no close button -->
+    <string name="update_urgent_message">به‌روزرسانی امنیتی در دسترس است. همین حالا Nyx را به‌روزرسانی کنید.</string>
+    <!-- The banner while Play downloads the update in the background -->
+    <string name="update_flexible_downloading">در حال دانلود به‌روزرسانی…</string>
+    <!-- The banner once the update is downloaded -->
+    <string name="update_flexible_ready">به‌روزرسانی آماده است</string>
+    <!-- The banner's button: installs the downloaded update and restarts the app -->
+    <string name="update_flexible_restart">راه‌اندازی مجدد برای به‌روزرسانی</string>
+    <!-- The banner's close button -->
+    <string name="update_flexible_dismiss">بستن</string>
+    <!-- The banner shown while frames fail the time check on this phone -->
+    <string name="clock_fault_message">ساعت گوشی‌تان درست نیست — آن را روی خودکار بگذارید</string>
+    <!-- The banner's button: opens the system date and time settings -->
+    <string name="clock_fault_action">تنظیمات</string>
+    <string name="chat_menu_action_disappearing">پیام‌های ناپدیدشونده</string>
+    <string name="chat_timer_explainer">پیام‌های جدید این چت پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ گوشی‌ها حذف می‌شوند.</string>
+    <string name="chat_timer_option_off">خاموش</string>
+    <string name="chat_message_timed_desc">پیام ناپدیدشونده</string>
+    <string name="chat_menu_action_contact_info">اطلاعات مخاطب</string>
+    <string name="chat_menu_block">مسدود کردن</string>
+    <string name="chat_menu_unblock">رفع مسدودی</string>
+    <string name="chat_menu_report">گزارش</string>
+    <string name="chat_block_title">%1$s مسدود شود؟</string>
+    <string name="chat_block_message">او نمی‌تواند به شما پیام بدهد یا تماس بگیرد و از این موضوع باخبر نمی‌شود.</string>
+    <string name="chat_blocked_bar">شما %1$s را مسدود کرده‌اید.</string>
+    <string name="chat_blocked_subtitle">مسدود</string>
+    <string name="chat_report_title">گزارش %1$s</string>
+    <string name="chat_report_reason_spam">هرزنامه</string>
+    <string name="chat_report_reason_threats">تهدید یا آزار</string>
+    <string name="chat_report_reason_illegal">محتوای غیرقانونی</string>
+    <string name="chat_report_reason_other">چیز دیگر</string>
+    <string name="chat_report_hint">چه اتفاقی افتاد؟</string>
+    <string name="chat_report_also_block">مسدود کردن %1$s نیز</string>
+    <string name="chat_report_note">Nyx نمی‌تواند گفتگوهای شما را بخواند، بنابراین فقط همان چیزی به ما می‌رسد که اینجا می‌نویسید. به‌صورت ایمیل از نشانی خودتان فرستاده می‌شود.</string>
+    <string name="chat_report_send">نوشتن ایمیل</string>
+    <string name="chat_report_no_mail">برنامهٔ ایمیلی نیست. به report@nyxchat.co بنویسید.</string>
+    <string name="chat_report_copy">کپی نشانی</string>
+    <string name="chat_report_copied">نشانی کپی شد</string>
+    <string name="chat_report_state_on">روشن</string>
+    <string name="chat_report_state_off">خاموش</string>
+    <string name="contact_info_verified">تأیید شده</string>
+    <string name="contact_info_advanced">پیشرفته</string>
+    <string name="contact_info_security_code">کد امنیتی</string>
+    <string name="contact_info_security_code_hint">این رقم‌ها را حضوری یا در یک تماس با %1$s مقایسه کنید. اگر روی هر دو گوشی یکی باشند، کسی در میانه نیست.</string>
+    <string name="contact_info_they_match">یکی هستند</string>
+    <string name="contact_info_send_link">ارسال پیوند تأیید</string>
+    <string name="contact_info_send_link_hint">نمی‌توانید حضوری یا در تماس مقایسه کنید؟ یک پیوند تأیید را بیرون از Nyx برایش بفرستید. وقتی آن را روی گوشی‌اش باز کند، همین کد بررسی می‌شود.</string>
+    <string name="contact_info_clear_verification">پاک کردن تأیید</string>
+    <string name="contact_info_nickname_label">نام مستعار</string>
+    <string name="contact_info_nickname_hint">فقط شما این نام را می‌بینید</string>
+    <string name="contact_info_nickname_clear">حذف نام مستعار</string>
+    <string name="contact_info_their_name">نام او: %1$s</string>
+    <string name="contact_info_link_share_text">این پیوند را در Nyx باز کنید تا چت ما تأیید شود: %1$s</string>
+    <string name="verify_link_title">%1$s تأیید شود؟</string>
+    <string name="verify_link_body">فقط اگر این را بیرون از Nyx برایتان فرستاده‌اند ادامه دهید.</string>
+    <string name="verify_link_confirm">تأیید</string>
+    <string name="verify_link_ok">تأیید</string>
+    <string name="verify_link_own">این را برای مخاطبتان بفرستید.</string>
+    <string name="verify_link_no_match">این پیوند با کد امنیتی فعلی هیچ مخاطبی مطابقت ندارد. پیوند جدیدی بخواهید.</string>
+    <string name="chat_link_verify_outside">آن را از همان‌جایی که بیرون از Nyx برایتان فرستاده شده باز کنید.</string>
+    <string name="chat_item_disappearing_desc">پیام‌های ناپدیدشونده: %1$s</string>
+    <string name="format_bold">پررنگ</string>
+    <string name="format_italic">کج</string>
+    <string name="format_strikethrough">خط‌خورده</string>
+    <string name="format_monospace">تک‌فاصله</string>
+    <string name="paywall_title">اشتراک</string>
+    <string name="video_codec_title">ویدیو به یک کدک سیستمی نیاز دارد</string>
+    <string name="video_codec_missing">این رایانه از ویدیوی H.264 پشتیبانی نمی‌کند، بنابراین Nyx نمی‌تواند اینجا ویدیو پخش یا ارسال کند. Nyx کدک همراه ندارد و کدکی هم دانلود نمی‌کند.</string>
+    <string name="video_codec_install">برای افزودن آن، این دستور را در ترمینال اجرا کنید و سپس بررسی دوباره را بزنید:</string>
+    <string name="video_codec_install_generic">برای افزودن آن، پشتیبانی ویدیوی H.264 را با مدیر بسته‌های سیستم خود نصب کنید و سپس بررسی دوباره را بزنید.</string>
+    <string name="video_codec_no_encoder">این رایانه می‌تواند ویدیو پخش کند اما نمی‌تواند آن را برای ارسال آماده کند. ویدیویی که پیوست کنید به‌صورت فایل و با فراداده‌های اصلی‌اش ارسال می‌شود.</string>
+    <string name="video_codec_windows">این نسخه از Windows کدک رسانه‌ای ندارد، بنابراین Nyx نمی‌تواند اینجا ویدیو پخش یا ارسال کند. Media Feature Pack را از تنظیمات، سیستم، ویژگی‌های اختیاری نصب کنید و سپس بررسی دوباره را بزنید.</string>
+    <string name="video_codec_copy">کپی</string>
+    <string name="video_codec_send_as_file">ارسال به‌صورت فایل</string>
+    <string name="video_codec_check_again">بررسی دوباره</string>
+    <string name="paywall_reason_arrival">یک طرح انتخاب کنید یا رایگان ادامه دهید.</string>
+    <string name="paywall_reason_group">گروه‌های جدید به اشتراک نیاز دارند.</string>
+    <string name="paywall_reason_call">تماس‌ها به اشتراک نیاز دارند.</string>
+    <string name="paywall_reason_contact">یکی از شما به اشتراک نیاز دارد</string>
+    <string name="paywall_reason_linked">دستگاه‌های پیوندشده به اشتراک حساب نیاز دارند</string>
+    <string name="paywall_reason_settings">یک طرح انتخاب کنید.</string>
+    <string name="paywall_reason_arrival_code">یک کد فعال‌سازی از nyxchat.co بخرید و اینجا از آن استفاده کنید، یا رایگان ادامه دهید.</string>
+    <string name="paywall_reason_settings_code">یک کد فعال‌سازی از nyxchat.co بخرید و اینجا از آن استفاده کنید.</string>
+    <string name="paywall_reason_arrival_trial">همه‌چیز را ۳۰ روز رایگان امتحان کنید. بدون کارت، بدون حساب. یا از یک کد فعال‌سازی استفاده کنید، یا رایگان ادامه دهید.</string>
+    <string name="paywall_reason_settings_trial">همه‌چیز را ۳۰ روز رایگان امتحان کنید. بدون کارت، بدون حساب. یا یک کد فعال‌سازی از nyxchat.co بخرید و اینجا از آن استفاده کنید.</string>
+    <string name="paywall_code_link">خرید کد فعال‌سازی از nyxchat.co</string>
+    <string name="paywall_already_this_plan">شما همین حالا این طرح را دارید.</string>
+    <string name="paywall_reason_change">یک طرح جدید انتخاب کنید. Google Play پیش از تأیید شما، مبلغ پرداختی را نشان می‌دهد.</string>
+    <string name="paywall_preparing">در حال آماده‌سازی</string>
+    <string name="paywall_play_unavailable">اکنون دسترسی به Google Play ممکن نیست. بعداً دوباره تلاش کنید.</string>
+    <string name="paywall_pending">پرداخت شما در انتظار است. اشتراک با تأیید Google آغاز می‌شود.</string>
+    <string name="paywall_plan_family">خانواده (۵ نفر)</string>
+    <string name="paywall_price_month">%1$s / ماه</string>
+    <string name="paywall_price_year">%1$s / سال</string>
+    <string name="paywall_trial_note">ماه اول رایگان است. پیش از پایان آن لغو کنید تا هزینه‌ای کسر نشود.</string>
+    <string name="paywall_trial_free_note">۳۰ روز رایگان. بدون کارت، بدون حساب.</string>
+    <string name="paywall_trial_starting">ماه رایگان شما در حال شروع است. این ممکن است چند دقیقه طول بکشد.</string>
+    <string name="paywall_start_trial">شروع ماه رایگان</string>
+    <string name="paywall_subscribe">اشتراک</string>
+    <string name="paywall_renewal_note">اشتراک تا زمانی که در Google Play لغو نکنید تمدید می‌شود. هر زمان می‌توانید لغو کنید.</string>
+    <string name="paywall_terms_link">Terms of Use</string>
+    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_have_one">قبلاً مشترک شده‌اید؟</string>
+    <string name="paywall_restore">بازیابی خریدها</string>
+    <string name="paywall_continue_free">ادامه به‌صورت رایگان</string>
+    <string name="paywall_compare_reply">دریافت و پاسخ</string>
+    <string name="paywall_compare_answer">پاسخ به تماس‌ها</string>
+    <string name="paywall_compare_start">شروع گفتگو</string>
+    <string name="paywall_compare_group">ساخت گروه و تماس</string>
+    <string name="paywall_compare_note">نسخه رایگان فقط به مشترکان پاسخ می‌دهد.</string>
+    <string name="redeem_title">استفاده از کد فعال‌سازی</string>
+    <string name="redeem_field">کد فعال‌سازی</string>
+    <string name="redeem_confirm">اعمال</string>
+    <string name="redeem_accepted">کد فعال‌سازی پذیرفته شد</string>
+    <string name="redeem_refused">این کد فعال‌سازی معتبر نیست</string>
+    <string name="redeem_unknown">اتصال به سرور ممکن نشد. کد فعال‌سازی ذخیره می‌ماند و دوباره امتحان می‌شود.</string>
+    <string name="redeem_already_issued">این کد فعال‌سازی پیش‌تر برای این ماه استفاده شده است. برای ماه بعد ذخیره می‌ماند.</string>
+    <string name="redeem_not_yet">هنوز آماده نیست. Nyx خودش دوباره این کد فعال‌سازی را امتحان می‌کند.</string>
+    <string name="subscription_section">اشتراک</string>
+    <string name="subscription_failed">خرید انجام نشد. دوباره تلاش کنید.</string>
+    <string name="subscription_nothing_to_restore">حساب %1$s شما اشتراک فعالی برای Nyx ندارد. اگر با حساب دیگری مشترک شده‌اید، وارد آن شوید و دوباره تلاش کنید.</string>
+    <string name="subscription_nothing_to_restore_title">اشتراک فعالی نیست</string>
+    <string name="subscription_plan">طرح</string>
+    <string name="subscription_plan_free">رایگان</string>
+    <string name="subscription_plan_solo">شخصی</string>
+    <string name="subscription_plan_family">خانواده</string>
+    <string name="subscription_paid_by_code">کد فعال‌سازی</string>
+    <string name="subscription_plan_trial">ماه رایگان</string>
+    <string name="subscription_see_plans">دیدن طرح‌ها</string>
+    <string name="subscription_renew">تمدید</string>
+    <string name="subscription_renews">تمدید خودکار</string>
+    <string name="subscription_tokens_left">شروع گفتگوهای باقی‌مانده در این ماه</string>
+    <string name="subscription_manage">مدیریت در Google Play</string>
+    <string name="subscription_change_plan">تغییر طرح</string>
+    <string name="subscription_ended_banner">اشتراک پایان یافت. همچنان پیام دریافت می‌کنید و می‌توانید به مشترکان پاسخ دهید.</string>
+    <string name="subscription_trial_ended_banner">ماه رایگان شما پایان یافت. همچنان پیام دریافت می‌کنید و می‌توانید به مشترکان پاسخ دهید.</string>
+    <string name="family_title">کدهای خانواده</string>
+    <string name="family_intro">به هر نفر یک کد فعال‌سازی بدهید. او آن را در Nyx، در تنظیمات، اشتراک وارد می‌کند. تا %1$d نفر علاوه بر شما.</string>
+    <string name="family_codes_section">کدها</string>
+    <string name="family_add">افزودن کد</string>
+    <string name="family_copy">کپی کد</string>
+    <string name="family_remove">حذف</string>
+    <string name="family_remove_title">این کد حذف شود؟</string>
+    <string name="family_remove_body">کسی که این کد را دارد دسترسی‌اش را از دست می‌دهد.</string>
+    <string name="family_cancel">لغو</string>
+    <string name="family_full">همه کدها ساخته شده‌اند.</string>
+    <string name="family_no_purchase">اشتراک خانواده لازم است.</string>
+    <string name="family_failed">به‌روزرسانی کدها ممکن نشد. دوباره تلاش کنید.</string>
+    <string name="family_reset">حذف همه کدها</string>
+    <string name="family_reset_confirm">با این کار همه کدها حذف می‌شوند و افرادی که از آن‌ها استفاده می‌کنند دسترسی خود را از دست می‌دهند. ادامه می‌دهید؟</string>
+    <string name="family_rejected">این کدها به خریدی قبلی تعلق دارند. برای شروع دوباره، آن‌ها را حذف کنید.</string>
+
+    <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
+    <string name="attachment_share_name_photo">عکس Nyx</string>
+    <string name="attachment_share_name_video">ویدیو Nyx</string>
+    <string name="attachment_share_name_voice">پیام صوتی Nyx</string>
+    <string name="attachment_share_name_file">فایل Nyx</string>
+</resources>

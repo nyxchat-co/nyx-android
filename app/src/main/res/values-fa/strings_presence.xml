@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The presence check: its Settings row and screen, its reminder notification and the honest limits. -->
+<resources>
+
+    <string name="notification_channel_presence">یادآوری‌ها</string>
+    <string name="presence_notification_title">قفل Nyx را باز کنید</string>
+    <string name="presence_notification_text">Nyx را باز کنید و قفل آن را بگشایید.</string>
+    <string name="settings_security_presence">بررسی حضور</string>
+    <string name="settings_security_presence_off">اگر قفل Nyx را باز نکردید، Nyx پاک شود</string>
+    <string name="settings_security_presence_on">Nyx پس از %1$s بدون باز کردن قفل پاک می‌شود</string>
+    <string name="presence_explainer">اگر در مدتی که انتخاب می‌کنید قفل Nyx را باز نکنید، Nyx خودش را از روی این گوشی پاک می‌کند: همهٔ چت‌ها، مخاطبان، Whistleها و کلیدها. پس از آن مثل برنامه‌ای تازه نصب‌شده می‌شود. چیزی برای کسی ارسال نمی‌شود و بازگشتی در کار نیست.</string>
+    <string name="presence_toggle">پاک کردن Nyx وقتی دور هستم</string>
+    <string name="presence_interval_24h">24 ساعت</string>
+    <string name="presence_interval_3d">3 روز</string>
+    <string name="presence_interval_7d">7 روز</string>
+    <string name="presence_interval_14d">14 روز</string>
+    <string name="presence_interval_30d">30 روز</string>
+    <string name="presence_unlock_hint">هر بار که با PIN یا زیست‌سنجی قفل را باز کنید، شمارش معکوس از نو شروع می‌شود. پیش از پایان زمان، Nyx اعلانی می‌فرستد که فقط می‌گوید «قفل Nyx را باز کنید».</string>
+    <string name="presence_deadline">تا %1$s قفل Nyx را باز کنید</string>
+    <string name="presence_limits_title">چه کارهایی از آن برنمی‌آید</string>
+    <string name="presence_limit_running">Nyx برای پاک کردن خودش باید در حال اجرا باشد. اگر گوشی خاموش باشد، راه‌اندازی مجدد شده و هنوز قفلش باز نشده باشد، یا اندروید Nyx را متوقف کرده باشد (توقف اجباری یا حالت صرفه‌جویی باتری که برنامه‌های پس‌زمینه را مسدود می‌کند)، Nyx دفعهٔ بعد که اجرا شود، پیش از نمایش هر چیزی خودش را پاک می‌کند.</string>
+    <string name="presence_limit_clock">تا وقتی گوشی خاموش است، Nyx فقط می‌تواند به ساعت گوشی تکیه کند.</string>
+    <string name="presence_limit_pin">در برابر کسی که PIN شما را می‌داند یا پیش از پایان زمان از حافظهٔ گوشی نسخه برمی‌دارد، محافظت نمی‌کند.</string>
+    <string name="presence_limit_backups">پشتیبان‌هایی که خروجی گرفته‌اید پاک نمی‌شوند. پیام‌هایی که فرستاده‌اید روی گوشی دیگران می‌مانند.</string>
+    <string name="presence_enable_title">بررسی حضور روشن شود؟</string>
+    <string name="presence_enable_body">اگر نتوانید به مدت %1$s قفل Nyx را باز کنید (شارژر گم‌شده، بستری در بیمارستان، سفر بدون گوشی)، هر چیزی که در Nyx روی این گوشی هست برای همیشه پاک می‌شود. اگر می‌خواهید بتوانید بازیابی کنید، اول پشتیبان بگیرید.</string>
+    <string name="presence_enable_confirm">روشن کردن</string>
+    <string name="presence_warning_background">اندروید Nyx را در پس‌زمینه محدود کرده است، بنابراین ممکن است پاک شدن تا باز شدن Nyx به تعویق بیفتد.</string>
+    <string name="presence_warning_notifications">اعلان‌ها خاموش هستند، پس Nyx نمی‌تواند به شما یادآوری کند.</string>
+    <string name="presence_step_up_subtitle">برای تغییر بررسی حضور، PIN خود را وارد کنید.</string>
+
+    <string name="presence_save_failed">بررسی حضور تغییر نکرد. دوباره تلاش کنید.</string>
+    <string name="presence_unlock_not_counted">این باز کردن قفل ثبت نشد، پس مهلت بررسی حضور جابه‌جا نشد. به‌زودی دوباره قفل Nyx را باز کنید.</string>
+</resources>

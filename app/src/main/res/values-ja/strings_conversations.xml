@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Selecting conversations on the lists, and the secret code behind the hidden chats -->
+    <string name="chat_item_pinned">固定済み</string>
+    <string name="chat_item_marked_unread">未読にしました</string>
+    <string name="chat_item_mention_mark">あなたがメンションされました</string>
+    <string name="chat_item_draft_prefix">下書き</string>
+    <string name="chat_item_draft_a11y">下書き: %1$s</string>
+    <string name="selection_exit">選択を解除</string>
+    <string name="selection_count">選択中：%1$d</string>
+    <string name="selection_select_all">すべて選択</string>
+    <string name="conversation_action_pin">固定</string>
+    <string name="conversation_action_unpin">固定を解除</string>
+    <string name="conversation_action_mark_read">既読にする</string>
+    <string name="conversation_action_mark_unread">未読にする</string>
+    <string name="conversation_action_unhide">再表示</string>
+    <string name="delete_confirmation_selection">選択したチャット（%1$d件）を削除しますか？</string>
+    <string name="settings_security_secret_code">秘密コード</string>
+    <string name="settings_security_secret_code_description">検索に入力すると非表示のチャットが開くコード</string>
+    <string name="secret_code_title">秘密コード</string>
+    <string name="secret_code_explainer">4〜8桁の数字です。チャット検索に入力すると、非表示のチャットが開きます。他の人には教えないでください。</string>
+    <string name="secret_code_hint_new">新しいコード</string>
+    <string name="secret_code_hint_repeat">コードをもう一度入力</string>
+    <string name="secret_code_hint_enter">コードを入力</string>
+    <string name="secret_code_save">保存</string>
+    <string name="secret_code_error_invalid">4〜8桁の数字を使用してください。</string>
+    <string name="secret_code_error_mismatch">2つのコードが一致しません。</string>
+    <string name="secret_code_error_failed">コードを保存できませんでした。もう一度お試しください。</string>
+    <string name="secret_code_step_up_subtitle">秘密コードを設定するにはPINを入力してください</string>
+    <string name="secret_code_status_set">秘密コードが設定されています。新しく保存すると置き換えられます。</string>
+    <string name="secret_code_remove">秘密コードを削除</string>
+    <string name="secret_code_remove_confirm">非表示のチャットはすべてチャット一覧に戻ります。秘密コードを削除しますか?</string>
+    <string name="secret_code_error_remove_failed">コードを削除できませんでした。もう一度お試しください。</string>
+    <string name="hidden_chats_row">非表示のチャット</string>
+    <string name="hidden_chats_title">非表示のチャット</string>
+    <string name="hidden_chats_empty">非表示のチャットはありません。</string>
+
+    <!-- Mute for a while, the archive and the unread filter -->
+    <string name="mute_sheet_title">通知をミュート</string>
+    <string name="mute_for_1_hour">1時間</string>
+    <string name="mute_for_8_hours">8時間</string>
+    <string name="mute_for_1_day">1日</string>
+    <string name="mute_for_1_week">1週間</string>
+    <string name="mute_always">ずっと</string>
+    <string name="conversation_action_archive">アーカイブ</string>
+    <string name="conversation_action_unarchive">アーカイブ解除</string>
+    <string name="archived_row_title">アーカイブ済み（%1$d）</string>
+    <string name="archived_screen_title">アーカイブ済み</string>
+    <string name="archived_empty_title">アーカイブしたチャットはありません。</string>
+    <string name="filter_unread">未読</string>
+    <string name="filter_unread_empty">未読のチャットはありません</string>
+
+</resources>

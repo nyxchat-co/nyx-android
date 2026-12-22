@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The message menu action that pins the selected message -->
+    <string name="pin_action_pin">تثبيت</string>
+    <!-- The action that takes a pin off, in the message menu and the banner -->
+    <string name="pin_action_unpin">إلغاء التثبيت</string>
+    <!-- The title of the sheet that asks how long a pin lasts -->
+    <string name="pin_sheet_title">تثبيت الرسالة</string>
+    <!-- A pin lasting one day -->
+    <string name="pin_duration_day">24 ساعة</string>
+    <!-- A pin lasting a week, the one preselected -->
+    <string name="pin_duration_week">7 أيام</string>
+    <!-- A pin lasting thirty days -->
+    <string name="pin_duration_month">30 يومًا</string>
+    <!-- A pin that never ends -->
+    <string name="pin_duration_forever">دائمًا</string>
+    <!-- The pinned-message banner under the chat header, and its sheet title -->
+    <string name="pin_banner_description">رسالة مثبّتة</string>
+    <!-- The mark beside the time of a pinned bubble -->
+    <string name="pin_bubble_description">مثبّتة</string>
+    <!-- The line a chat draws when we pin a message -->
+    <string name="pin_line_you">لقد ثبّتّ رسالة</string>
+    <!-- The same, by another member; %1$s is their name -->
+    <string name="pin_line_other">ثبّت %1$s رسالة</string>
+    <!-- The same, with no one to name -->
+    <string name="pin_line_unknown">تم تثبيت رسالة</string>
+    <string name="unpin_line_you">لقد ألغيتَ تثبيت رسالة</string>
+    <string name="unpin_line_other">ألغى %1$s تثبيت رسالة</string>
+    <string name="unpin_line_unknown">تم إلغاء تثبيت رسالة</string>
+    <!-- Said when the message can no longer be pinned -->
+    <string name="pin_refused">لا يمكن تثبيت هذه الرسالة</string>
+    <!-- What a screen reader says of the banner: it goes to the pinned message -->
+    <string name="pin_banner_go">الانتقال إلى الرسالة</string>
+    <!-- What a screen reader says of the banner's counter; %1$d is this pin, %2$d how many -->
+    <string name="pin_banner_position">الرسالة المثبّتة %1$d من %2$d</string>
+</resources>

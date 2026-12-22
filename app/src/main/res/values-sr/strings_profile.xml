@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_name_changed_line">%1$s je promenio/la ime u %2$s</string>
+    <string name="group_renamed_you">Preimenovali ste grupu u %1$s</string>
+    <string name="group_renamed_other">%1$s je preimenovao/la grupu u %2$s</string>
+    <string name="group_edit_name">Naziv grupe</string>
+    <string name="settings_profile_change_picture">Promeni sliku</string>
+    <string name="settings_profile_remove_picture">Ukloni sliku</string>
+    <string name="settings_profile_picture_notice_title">Tvoja slika</string>
+    <string name="settings_profile_picture_notice_body">Tvoja slika se šalje svim tvojim kontaktima. Dva kontakta koja uporede podatke mogu da zaključe da poznaju istu osobu. Možeš da je sakriješ od jednog kontakta u informacijama o tom kontaktu. Nikad se ne šalje u Whistles ni članovima grupa koji ti nisu kontakti.</string>
+    <string name="settings_profile_picture_failed">Ta slika nije mogla da se upotrebi</string>
+    <string name="contact_info_show_my_picture">Prikaži moju sliku ovom kontaktu</string>
+    <string name="group_edit_picture">Slika grupe</string>
+    <string name="group_remove_picture">Ukloni sliku grupe</string>
+    <string name="group_picture_changed_you">Promenili ste sliku grupe</string>
+    <string name="group_picture_changed_other">%1$s je promenio/la sliku grupe</string>
+    <string name="contact_device_restored_line">Vaš kontakt je vratio svoj uređaj iz rezervne kopije. Proverite ga ponovo.</string>
+</resources>

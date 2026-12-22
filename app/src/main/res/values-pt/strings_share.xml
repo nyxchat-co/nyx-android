@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy for "Share to Nyx": the picker that opens when another app shares into Nyx
+  (docs/protocols/attachments.md, "On the device"), and the refusal of a share with nothing usable in it.
+-->
+<resources>
+    <string name="share_target_title">Compartilhar com</string>
+    <string name="share_target_empty_title">Nenhuma conversa para compartilhar</string>
+    <string name="share_target_empty_subtitle">Somente conversas ativas podem receber conteúdo. Inicie uma conversa primeiro e compartilhe de novo.</string>
+    <string name="share_error_cannot_share">Não é possível compartilhar isto</string>
+</resources>

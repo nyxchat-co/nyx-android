@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminders on notes of the Note to self chat: the long-press actions, the sheet, the indicator, the exact-alarm explainer and the notification. -->
+<resources>
+
+    <string name="reminder_action_remind">Lembrar-me</string>
+    <string name="reminder_action_edit">Editar lembrete</string>
+    <string name="reminder_action_remove">Remover lembrete</string>
+    <string name="reminder_sheet_title">Lembrar-me</string>
+    <string name="reminder_date">Data</string>
+    <string name="reminder_time">Hora</string>
+    <string name="reminder_repeat">Repetir</string>
+    <string name="reminder_repeat_never">Nunca</string>
+    <string name="reminder_repeat_daily">Todos os dias</string>
+    <string name="reminder_repeat_weekly">Todas as semanas</string>
+    <string name="reminder_repeat_monthly">Todos os meses</string>
+    <string name="reminder_set">Definir lembrete</string>
+    <string name="reminder_refused">Não foi possível definir o lembrete</string>
+    <string name="reminder_today">Hoje %1$s</string>
+    <string name="reminder_tomorrow">Amanhã %1$s</string>
+    <string name="reminder_day">%1$s %2$s</string>
+    <string name="reminder_exact_title">Permitir lembretes exatos?</string>
+    <string name="reminder_exact_text">Sem isto, o Android pode entregar um lembrete com atraso, às vezes de horas.</string>
+    <string name="reminder_exact_allow">Permitir</string>
+    <string name="reminder_exact_later">Agora não</string>
+    <string name="reminder_notification_title">Lembrete</string>
+    <string name="notification_channel_reminders">Lembretes de notas</string>
+
+</resources>

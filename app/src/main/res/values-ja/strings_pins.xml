@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_action_pin">ピン留め</string>
+    <string name="pin_action_unpin">ピン留めを外す</string>
+    <string name="pin_sheet_title">メッセージをピン留め</string>
+    <string name="pin_duration_day">24時間</string>
+    <string name="pin_duration_week">7日間</string>
+    <string name="pin_duration_month">30日間</string>
+    <string name="pin_duration_forever">無期限</string>
+    <string name="pin_banner_description">ピン留めされたメッセージ</string>
+    <string name="pin_bubble_description">ピン留め済み</string>
+    <string name="pin_line_you">メッセージをピン留めしました</string>
+    <string name="pin_line_other">%1$sがメッセージをピン留めしました</string>
+    <string name="pin_line_unknown">メッセージがピン留めされました</string>
+    <string name="unpin_line_you">メッセージのピン留めを解除しました</string>
+    <string name="unpin_line_other">%1$sがメッセージのピン留めを解除しました</string>
+    <string name="unpin_line_unknown">メッセージのピン留めが解除されました</string>
+    <string name="pin_refused">このメッセージはピン留めできません</string>
+    <string name="pin_banner_go">メッセージへ移動</string>
+    <string name="pin_banner_position">ピン留め %1$d / %2$d</string>
+</resources>

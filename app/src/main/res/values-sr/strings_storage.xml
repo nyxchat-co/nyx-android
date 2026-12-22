@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Storage and the low-space banner. -->
+<resources>
+
+    <string name="storage_settings_section">Memorija</string>
+    <string name="storage_settings_row">Memorija</string>
+    <string name="storage_settings_description">Pogledajte koliko Nyx zauzima na ovom telefonu i oslobodite prostor.</string>
+    <string name="storage_title">Memorija</string>
+    <string name="storage_subtitle">Šta Nyx čuva na ovom telefonu.</string>
+    <string name="storage_loading">Učitavanje zauzeća memorije</string>
+    <string name="storage_usage_title">Zauzeće</string>
+    <string name="storage_total">Nyx zauzima %1$s</string>
+    <string name="storage_messages">Poruke</string>
+    <string name="storage_media">Mediji</string>
+    <string name="storage_cache">Keš</string>
+    <string name="storage_actions_title">Oslobodite prostor</string>
+    <string name="storage_delete_media">Obriši medije starije od…</string>
+    <string name="storage_delete_media_description">Uklanja fotografije, video snimke, glasovne poruke i fajlove sa ovog telefona. Poruke ostaju.</string>
+    <string name="storage_delete_media_chat_description">Uklanja fotografije, video snimke, glasovne poruke i fajlove ovog razgovora sa ovog telefona. Poruke ostaju.</string>
+    <string name="storage_age_30_days">30 dana</string>
+    <string name="storage_age_90_days">90 dana</string>
+    <string name="storage_age_1_year">1 godina</string>
+    <string name="storage_age_all">Svi mediji</string>
+    <string name="storage_auto_delete_title">Automatsko brisanje</string>
+    <string name="storage_auto_delete_description">Svakog dana uklanja sa ovog telefona stare medije, a zatim stare poruke.</string>
+    <string name="storage_auto_delete_sheet_title">Automatski obriši starije od</string>
+    <string name="storage_auto_delete_off">Isključeno</string>
+    <string name="storage_auto_delete_footnote">Automatsko brisanje nikada ne uklanja poruke koje se šalju ili nisu poslate, sistemske poruke ni razgovore koji još čekaju prihvatanje.</string>
+    <string name="storage_auto_delete_confirm_title">Obrisati poruke starije od %1$s?</string>
+    <string name="storage_auto_delete_confirm_body">Poruke i mediji stariji od %1$s biće uklonjeni sa ovog telefona odmah, a zatim otprilike jednom dnevno.</string>
+    <string name="storage_auto_delete_confirm_action">Obriši</string>
+    <string name="storage_chats_title">Razgovori</string>
+    <string name="storage_chats_empty">Nijedan razgovor još ne zauzima memoriju.</string>
+    <string name="storage_chat_open">Otvori memoriju razgovora %1$s</string>
+    <string name="storage_chat_subtitle">Šta ovaj razgovor zauzima na ovom telefonu.</string>
+    <string name="storage_clear_chat">Isprazni ovaj razgovor na ovom telefonu</string>
+    <string name="storage_clear_chat_description">Briše ovde poruke i medije. Razgovor i kontakt ostaju.</string>
+    <string name="storage_confirm_media_title">Obrisati medije sa ovog telefona?</string>
+    <string name="storage_confirm_media_body_age">Mediji stariji od %1$s biće obrisani sa ovog telefona. Poruke ostaju. Primljena stavka može se ponovo preuzeti samo dok je još dostupna, manje od 30 dana nakon slanja.</string>
+    <string name="storage_confirm_media_body_all">Svi mediji biće obrisani sa ovog telefona. Poruke ostaju. Primljena stavka može se ponovo preuzeti samo dok je još dostupna, manje od 30 dana nakon slanja.</string>
+    <string name="storage_confirm_clear_title">Isprazniti ovaj razgovor?</string>
+    <string name="storage_confirm_clear_body">Sve poruke i mediji razgovora %1$s biće obrisani sa ovog telefona. Razgovor i kontakt ostaju.</string>
+    <string name="storage_confirm_clear_action">Isprazni razgovor</string>
+    <string name="storage_confirm_delete">Obriši</string>
+    <string name="storage_confirm_cancel">Otkaži</string>
+    <string name="storage_confirm_only_here">Samo sa ovog telefona. Ostali u razgovoru zadržavaju svoje kopije.</string>
+    <string name="storage_result_media_removed">Uklonjeno %1$s medija sa ovog telefona</string>
+    <string name="storage_result_nothing_to_remove">Nema šta da se ukloni</string>
+    <string name="storage_result_chat_cleared">Razgovor je ispražnjen na ovom telefonu</string>
+    <string name="storage_error_generic">Nešto nije u redu. Pokušajte ponovo.</string>
+    <string name="storage_low_space_banner">Telefon je skoro pun · Nyx zauzima %1$s</string>
+    <string name="storage_low_space_open">Otvori Memoriju</string>
+    <string name="storage_low_space_dismiss">Sakrij na 7 dana</string>
+
+    <plurals name="storage_message_count">
+        <item quantity="one">%d poruka</item>
+        <item quantity="few">%d poruke</item>
+        <item quantity="many">%d poruka</item>
+        <item quantity="other">%d poruka</item>
+    </plurals>
+</resources>
