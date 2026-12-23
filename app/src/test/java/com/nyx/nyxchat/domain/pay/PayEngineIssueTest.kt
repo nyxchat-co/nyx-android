@@ -221,6 +221,23 @@ class PayEngineIssueTest {
     }
 
     @Test
+    fun `a month refused early is asked again once it starts, and a refusal then lapses`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        var now = LATE_DECEMBER
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("code")), clock = { now })
+
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        now = PayEpoch.startMillis("2027-01") + 60_000
+        engine.ensureIssued()
+
+        assertEquals(2, issuer.requests.size)
+        assertTrue(state.lapsed)
+    }
+
+    @Test
     fun `a later credential that is entitled issues the batch and no lapse is set`() = runTest {
         val wallet = MemoryWallet()
         val state = MemoryState()

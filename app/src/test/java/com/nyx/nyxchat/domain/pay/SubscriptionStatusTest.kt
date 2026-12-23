@@ -46,6 +46,7 @@ class SubscriptionStatusTest {
             Case("a kept code with no tokens yet is no offer", code = true, tier = Tier.FREE, plan = Plan.CODE),
             Case("every token of the month spent is still active", batch = true, tokens = 0, last = Plan.SOLO, holdings = null, tier = Tier.ACTIVE, plan = Plan.SOLO),
             Case("a purchase that ended while Play cannot be reached is not ended, nor offered another", had = true, holdings = null, tier = Tier.FREE, plan = null),
+            Case("a subscriber with no tokens yet while Play does not answer keeps the plan last held, never Free", had = true, last = Plan.FAMILY, holdings = null, tier = Tier.FREE, plan = Plan.FAMILY),
             Case("of two purchases the one that renews counts", holdings = listOf(held("nyx_family", renewing = false), held("nyx")), tier = Tier.ACTIVE, plan = Plan.SOLO, renews = true),
             Case("a linked device before its tokens is free and offered nothing", linked = true, had = true, holdings = listOf(held("nyx")), tier = Tier.FREE, plan = null),
             Case("the issuer found nobody entitled", lapsed = true, tier = Tier.ENDED, plan = null),

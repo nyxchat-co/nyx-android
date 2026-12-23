@@ -162,6 +162,8 @@ fun subscriptionStatus(
         hasFamilyCode -> Plan.FAMILY_MEMBER
         hasCode -> Plan.CODE
         freeMonth == FreeMonthState.USED -> Plan.TRIAL
+        // Play not answering yet at a cold start says nothing of the plan last held
+        !isLinked && holdings == null && hadSubscription && lastBought != null -> lastBought
         !hasBatch -> null
         else -> lastBought ?: Plan.SOLO
     }
