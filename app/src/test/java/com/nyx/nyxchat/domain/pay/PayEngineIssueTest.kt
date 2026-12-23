@@ -85,6 +85,16 @@ class PayEngineIssueTest {
     }
 
     @Test
+    fun `a 9999 reply for a store purchase is no lifetime`() = runTest {
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Signed(ByteArray(8), LIFETIME_DAY))
+
+        engineOf(state = state, issuer = issuer).issueWith(Credential("play", "purchase"))
+
+        assertNull(state.lifetimeOwner)
+    }
+
+    @Test
     fun `not_entitled clears the lifetime owner only for the code that set it`() = runTest {
         val state = MemoryState().apply { lifetimeOwner = tagOf("forever") }
         val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
