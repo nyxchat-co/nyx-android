@@ -41,6 +41,7 @@ import com.nyx.nyxchat.ui.welcome.WelcomeViewModel
 import com.nyx.nyxchat.ui.AppBannersViewModel
 import com.nyx.nyxchat.ui.backup.SupersededViewModel
 import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
+import com.nyx.nyxchat.ui.paywall.PlansBackBannerViewModel
 import com.nyx.nyxchat.ui.paywall.SubscriptionBannerViewModel
 import com.nyx.nyxchat.ui.update.ClockFaultViewModel
 import dagger.Binds
@@ -249,6 +250,11 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(SubscriptionBannerViewModel::class)
     fun subscriptionBanner(viewModel: SubscriptionBannerViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(PlansBackBannerViewModel::class)
+    fun plansBackBanner(viewModel: PlansBackBannerViewModel): ViewModel
 
     @Binds
     @IntoMap
