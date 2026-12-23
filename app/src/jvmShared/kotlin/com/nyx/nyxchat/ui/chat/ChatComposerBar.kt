@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -29,18 +31,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,6 +63,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
@@ -71,12 +85,14 @@ import com.nyx.nyxchat.ui.chat.components.VoiceRecordingIndicator
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
 import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.chatTextSize
+import kotlinx.coroutines.delay
 
 /**
  * Message input section at the bottom.
@@ -147,7 +163,7 @@ import com.nyx.nyxchat.ui.theme.chatTextSize
  * @param onVoiceLock the held mic was slid up: the recording goes on without the finger.
  * @param onVoiceRelease the mic was let go: the note is kept.
  * @param onVoiceSend the locked bar's send: the note is stopped and sent.
- * @param showVoiceHoldHint the mic was only tapped: "Hold to record" shows under the field.
+ * @param showVoiceHoldHint the mic was only tapped: "Hold to record" sweeps in over the "+" and the placeholder.
  * @param microphoneRefusal the microphone was refused: why it is needed shows under the field,
  *   with [onAllowMicrophone] to ask again, or to open Nyx's settings when Android no longer asks.
  * @param focusRequest raised by one each time the field is to take focus and open the keyboard from outside, as the voice warning's "Write instead" does.
@@ -223,16 +239,33 @@ internal fun MessageInputSection(
     }
     val showsAttach = attachAvailability !is AttachmentSendAvailability.Hidden
     val hasAttachments = pendingAttachments.isNotEmpty() || pendingVoiceNote != null
-    val isRecording = voiceRecordingMs != null
     val voiceLocked = voiceCapture == VoiceCapture.LOCKED
+    // The recorder starts on press, but the pill shows a recording only once the press has lasted
+    // as long as a long press: a tap shows the hint alone
+    val recorderStarted = voiceRecordingMs != null
+    val holdTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    var holdConfirmed by remember { mutableStateOf(false) }
+    LaunchedEffect(recorderStarted) {
+        holdConfirmed = false
+        if (recorderStarted) {
+            delay(holdTimeoutMs)
+            holdConfirmed = true
+        }
+    }
+    val isRecording = recorderStarted && (holdConfirmed || voiceLocked)
     // How far the held mic has been slid towards cancelling, for the pill's cue
     var voiceSlide by remember { mutableFloatStateOf(0f) }
-    // One line under the field: why the mic is needed, or that it is held
-    val voiceHint = when {
-        microphoneRefusal != null -> stringResource(R.string.attachment_voice_permission_message)
-        showVoiceHoldHint -> stringResource(R.string.attachment_voice_hold_hint)
-        else -> null
-    }
+    val reducedMotion = rememberMotionReduced()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Typing hides the hint: the field it covers takes the text
+    val holdHint = animateFloatAsState(
+        targetValue = if (showVoiceHoldHint && isEmpty) 1f else 0f,
+        animationSpec = tween(if (reducedMotion) HOLD_HINT_FADE_MS else HOLD_HINT_SWEEP_MS),
+        label = "voiceHoldHint",
+    )
+    val holdHintShown by remember { derivedStateOf { holdHint.value > 0f } }
+    // One line under the field: why the mic is needed
+    val voiceHint = microphoneRefusal?.let { stringResource(R.string.attachment_voice_permission_message) }
     val hintShown = voiceHint != null
 
     // Measured outside their padding, so the gaps around them count too
@@ -389,6 +422,7 @@ internal fun MessageInputSection(
                 NoPersonalizedLearning(enabled = asksIncognito) {
                     Row(
                         modifier = Modifier
+                            .graphicsLayer { alpha = 1f - holdHint.value }
                             // The pill stays as tall as the send button beside it, so the composer
                             // holds its height when that button fades in and out. The minimum
                             // counts the field's padding, so a one-line draft sits centred in 48dp.
@@ -410,7 +444,7 @@ internal fun MessageInputSection(
                     ) {
                         // While a voice note records, the pill shows its time and the cancel cue
                         // instead of the field (docs/protocols/attachments.md, "On the device")
-                        if (voiceRecordingMs != null) {
+                        if (isRecording && voiceRecordingMs != null) {
                             VoiceRecordingIndicator(
                                 elapsedMs = voiceRecordingMs,
                                 slideProgress = voiceSlide,
@@ -498,6 +532,49 @@ internal fun MessageInputSection(
                         }
                     }
                 }
+
+                if (holdHintShown) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(
+                                start = if (showsAttach) Dimensions.composerAttachInset else Dimensions.paddingMedium,
+                                end = 14.dp,
+                            ),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.attachment_voice_hold_hint),
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.Light,
+                            fontSize = chatTextSize(),
+                            color = NyxTheme.colors.contentHint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                    if (reducedMotion) alpha = holdHint.value
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    if (!reducedMotion) {
+                                        val soft = size.width / 2
+                                        val edge = holdHint.value * (size.width + soft)
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color.Black, Color.Transparent),
+                                                startX = if (rtl) size.width - edge + soft else edge - soft,
+                                                endX = if (rtl) size.width - edge else edge,
+                                            ),
+                                            blendMode = BlendMode.DstIn,
+                                        )
+                                    }
+                                }
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
             }
 
             // Send and the mic share one slot, so the row keeps one gap whichever shows: Send once
@@ -564,7 +641,7 @@ internal fun MessageInputSection(
             LaunchedEffect(Unit) { onFooterHeightChange(0) }
         }
 
-        // The mic's: why the microphone is needed, with a way to ask again, or that it is held
+        // The mic's: why the microphone is needed, with a way to ask again
         if (voiceHint != null) {
             ComposerHintFooter(
                 text = voiceHint,
@@ -582,9 +659,8 @@ internal fun MessageInputSection(
 
 /**
  * A line of explanation under the composer, on the field's glass: the reason a disabled attach
- * control gives when tapped, "Hold to record" after a tap on the mic, or why the microphone is
- * needed, with [actionLabel] to ask for it again. Measured like [ComposerLimitFooter], so the
- * message list keeps its newest bubble clear of it.
+ * control gives when tapped, or why the microphone is needed, with [actionLabel] to ask for it again.
+ * Measured like [ComposerLimitFooter], so the message list keeps its newest bubble clear of it.
  */
 @Composable
 private fun ComposerHintFooter(
@@ -668,6 +744,9 @@ private fun ComposerLimitFooter(
         }
     }
 }
+
+private const val HOLD_HINT_SWEEP_MS = 450
+private const val HOLD_HINT_FADE_MS = 120
 
 /** The pill the composer's glass is cut to. */
 internal val ComposerGlassShape = RoundedCornerShape(24.dp)

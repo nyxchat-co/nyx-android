@@ -177,7 +177,7 @@ fun VoiceRecordButton(
         if (recording) {
             val enter = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
-                enter.animateTo(1f, tween(LOCK_PILL_ENTER_MS, delayMillis = LOCK_PILL_ENTER_DELAY_MS, easing = DecelerateEasing))
+                enter.animateTo(1f, tween(LOCK_PILL_ENTER_MS, easing = DecelerateEasing))
             }
             val fade by animateFloatAsState(
                 targetValue = if (lockedByDrag) 0f else 1f,
@@ -213,7 +213,6 @@ fun VoiceRecordButton(
 }
 
 private const val LOCK_PILL_ENTER_MS = 200
-private const val LOCK_PILL_ENTER_DELAY_MS = 400
 private const val LOCK_PILL_FADE_MS = 200
 
 // The closed padlock crossfades in and stays a moment before the pill fades
