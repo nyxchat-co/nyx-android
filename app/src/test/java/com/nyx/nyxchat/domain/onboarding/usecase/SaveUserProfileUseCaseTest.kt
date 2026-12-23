@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.onboarding.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.repository.OnboardingRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -131,8 +132,8 @@ class SaveUserProfileUseCaseTest {
 
     @Test
     fun `display name exceeding length limit is rejected`() = runTest {
-        // Given - User provides display name that's too long (51 characters)
-        val longName = "A".repeat(51)
+        // Given - User provides display name that's too long (one over the limit)
+        val longName = "A".repeat(AppConstants.Validation.MAX_DISPLAY_NAME_LENGTH + 1)
         val params = SaveUserProfileUseCase.Params(
             displayName = longName,
             avatar = null,
@@ -150,8 +151,8 @@ class SaveUserProfileUseCaseTest {
 
     @Test
     fun `display name at maximum length limit is accepted`() = runTest {
-        // Given - User provides display name exactly at limit (50 characters)
-        val maxLengthName = "A".repeat(50)
+        // Given - User provides display name exactly at limit
+        val maxLengthName = "A".repeat(AppConstants.Validation.MAX_DISPLAY_NAME_LENGTH)
         val params = SaveUserProfileUseCase.Params(
             displayName = maxLengthName,
             avatar = null,

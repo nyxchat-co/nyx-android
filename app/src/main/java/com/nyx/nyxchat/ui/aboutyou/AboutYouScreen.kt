@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.FloatingBottomAction
@@ -200,7 +201,7 @@ internal fun AboutYouContent(
                     modifier = Modifier.liftedOverButton(),
                     value = displayName,
                     onValueChange = {
-                        if (it.length <= 50) onDisplayNameChange(it)
+                        if (it.length <= AppConstants.Validation.MAX_DISPLAY_NAME_LENGTH) onDisplayNameChange(it)
                     },
                     label = stringResource(R.string.display_name_placeholder),
                     singleLine = true,

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.onboarding.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.repository.OnboardingRepository
 import javax.inject.Inject
@@ -30,7 +31,7 @@ constructor(
                 return Result.Error("Display name cannot be empty")
             }
 
-            if (params.displayName.length > 50) {
+            if (params.displayName.length > AppConstants.Validation.MAX_DISPLAY_NAME_LENGTH) {
                 return Result.Error("Display name is too long")
             }
 

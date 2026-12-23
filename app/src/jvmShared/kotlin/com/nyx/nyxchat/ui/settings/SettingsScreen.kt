@@ -51,6 +51,7 @@ import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.rememberImagePicker
 import com.nyx.nyxchat.ui.security.PinStepUpHost
+import com.nyx.nyxchat.ui.settings.components.DisplayNameModal
 import com.nyx.nyxchat.ui.settings.components.DoubleTapModal
 import com.nyx.nyxchat.ui.settings.components.LockTimeoutModal
 import com.nyx.nyxchat.ui.settings.components.MediaQualityModal
@@ -187,9 +188,6 @@ fun SettingsScreen(
                 bottomContentPadding = bottomContentPadding,
                 onBack = onBack,
                 onEditDisplayName = viewModel::onEditDisplayNameClicked,
-                onDisplayNameDraftChange = viewModel::onDisplayNameDraftChanged,
-                onDisplayNameSave = viewModel::onDisplayNameSaveClicked,
-                onDisplayNameCancel = viewModel::onDisplayNameEditCancelled,
                 onChangePicture = viewModel::onChangePictureClicked,
                 onRemovePicture = viewModel::onRemovePictureClicked,
                 onChangePin = viewModel::onChangePinClicked,
@@ -225,6 +223,19 @@ fun SettingsScreen(
                 onDeleteAccountClick = { navigationHandler?.navigate(Destinations.DELETE_ACCOUNT) { launchSingleTop = true } },
             )
         }
+    }
+
+    if (uiState.isEditingDisplayName) {
+        DisplayNameModal(
+            currentName = uiState.displayName,
+            draft = uiState.displayNameDraft,
+            isSaving = uiState.isSavingDisplayName,
+            errorMessage = uiState.displayNameError?.let { stringResource(it.messageRes()) },
+            onDraftChange = viewModel::onDisplayNameDraftChanged,
+            onSave = viewModel::onDisplayNameSaveClicked,
+            onCancel = viewModel::onDisplayNameEditCancelled,
+            hazeState = modalHazeState,
+        )
     }
 
     if (uiState.showLockTimeoutModal) {
@@ -349,9 +360,6 @@ internal fun SettingsContent(
     state: SettingsUiState,
     bottomContentPadding: Dp,
     onEditDisplayName: () -> Unit,
-    onDisplayNameDraftChange: (String) -> Unit,
-    onDisplayNameSave: () -> Unit,
-    onDisplayNameCancel: () -> Unit,
     onChangePicture: () -> Unit,
     onRemovePicture: () -> Unit,
     onChangePin: () -> Unit,
@@ -440,9 +448,6 @@ internal fun SettingsContent(
                 ProfileSection(
                     state = state,
                     onEditDisplayName = onEditDisplayName,
-                    onDraftChange = onDisplayNameDraftChange,
-                    onSave = onDisplayNameSave,
-                    onCancel = onDisplayNameCancel,
                     onChangePicture = onChangePicture,
                     onRemovePicture = onRemovePicture,
                 )
