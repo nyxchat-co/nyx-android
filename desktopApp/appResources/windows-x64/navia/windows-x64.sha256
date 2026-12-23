@@ -1,5 +1,5 @@
-# navia 6.7.0, from navia-natives-windows-x64-6.7.0.zip and navia-call-windows-x64-6.7.0.zip
-31c5bc727fbfc0b481f4463289331440058d118aafc879b90b6bd1debc59890c  navia_core.dll
-093121e01b6165e4a751fa29e608196561455393736632186121ba1ecaadd60c  navia_tor.dll
-76541f98c026bd0bb9e2d5c66445e9b402b8bc75614e15767ca34d338feeac37  nyx-pt.exe
-fc12da0e701947be8bce054484927009408200eb73075b0ab37a29d57b146a92  navia_call.dll
+# navia 6.8.0, from navia-natives-windows-x64-6.8.0.zip and navia-call-windows-x64-6.8.0.zip
+d3f8b7436c5869f15609860d1d65005441dcff79218723ccf2fc3b67fd1ff55f  navia_core.dll
+18fd0b525721fbdb72b23055cba0a362c1485456da4c8e7dbe4daa251a2de25b  navia_tor.dll
+a5b792b61d1de434ff8205fc18fbf0f119022928f7c75fd3fba7fd9fb50215dd  nyx-pt.exe
+4b2edaf6e7f6a484566e47e236fbf27a24ed548e7445adbfe8986ed91f654084  navia_call.dll
