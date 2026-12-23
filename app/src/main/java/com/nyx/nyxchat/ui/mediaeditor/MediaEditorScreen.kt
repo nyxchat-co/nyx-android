@@ -131,7 +131,7 @@ fun MediaEditorScreen(
 }
 
 @Composable
-internal fun EditorLayout(editor: MediaEditorViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun EditorLayout(editor: MediaEditorViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -169,6 +169,7 @@ private fun EditorTopBar(editor: MediaEditorViewModel, onClose: () -> Unit) {
             glyph = NyxIcons.X,
             label = stringResource(R.string.editor_discard_confirm),
             onClick = onClose,
+            enabled = !editor.isSaving,
         )
         if (editor.canUndo) {
             GlassTool(
@@ -344,7 +345,7 @@ private fun ToolRow(editor: MediaEditorViewModel, vertical: Boolean) {
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) { tools() }
     }
@@ -356,13 +357,13 @@ private fun ToolButton(editor: MediaEditorViewModel, tool: EditorTool, glyph: Ny
     PlainTool(glyph, label, selected = editor.tool == tool, onClick = { editor.selectTool(tool) })
 }
 
-/** A glyph in a [TOOL_TARGET] target; a [selected] one has a faint circle behind it. */
+/** A glyph in a minimum touch target; a [selected] one has a faint circle behind it. */
 @Composable
 private fun PlainTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean? = null) {
     val content = NyxTheme.colors.content
     Box(
         modifier = modifier
-            .size(TOOL_TARGET)
+            .size(Dimensions.minTouchTarget)
             .clip(CircleShape)
             .then(if (selected == true) Modifier.background(content.copy(alpha = ON_ALPHA)) else Modifier)
             .clickable(role = if (selected == null) Role.Button else Role.RadioButton, onClick = onClick)
@@ -378,10 +379,11 @@ private fun PlainTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modif
 
 /** A round glass control of the top bar, the size of the camera's. */
 @Composable
-private fun GlassTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GlassTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     GlassButton(
         text = "",
         onClick = onClick,
+        enabled = enabled,
         size = ButtonSize.Small,
         icon = glyph,
         isRound = true,
@@ -399,7 +401,7 @@ private fun ToolOptions(editor: MediaEditorViewModel, vertical: Boolean) {
             PlainTool(NyxIcons.RotateClockwise, stringResource(R.string.editor_rotate), onClick = editor::rotate)
             PlainTool(NyxIcons.Refresh, stringResource(R.string.editor_reset), onClick = editor::resetCrop)
         }
-        EditorTool.DRAW -> Stack(vertical, Dimensions.spacingMedium) {
+        EditorTool.DRAW -> Stack(!vertical, Dimensions.spacingSmall) {
             Stack(vertical, 0.dp) {
                 StrokeWidth.entries.forEach { width -> WidthDot(width, editor.penWidth == width) { editor.selectPenWidth(width) } }
             }
@@ -452,7 +454,7 @@ private fun WidthDot(width: StrokeWidth, selected: Boolean, onClick: () -> Unit)
     }
     Box(
         modifier = Modifier
-            .size(OPTION_TARGET)
+            .size(Dimensions.minTouchTarget)
             .clip(CircleShape)
             .then(if (selected) Modifier.background(content.copy(alpha = ON_ALPHA)) else Modifier)
             .clickable(role = Role.RadioButton, onClick = onClick)
@@ -473,7 +475,7 @@ private fun Swatch(color: PenColor, selected: Boolean, onClick: () -> Unit) {
     val label = stringResource(color.labelRes)
     Box(
         modifier = Modifier
-            .size(SWATCH_TARGET)
+            .size(Dimensions.minTouchTarget)
             .clip(CircleShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
@@ -491,9 +493,6 @@ private fun Swatch(color: PenColor, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private val TOOL_TARGET = 48.dp
-private val OPTION_TARGET = 40.dp
-private val SWATCH_TARGET = 36.dp
 private val SWATCH = 24.dp
 private val DONE_MAX_WIDTH = 160.dp
 private val HINT_COLUMN_WIDTH = 140.dp
