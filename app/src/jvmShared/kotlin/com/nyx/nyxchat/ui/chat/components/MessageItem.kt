@@ -461,7 +461,7 @@ internal fun OtherMessageRow(
                 }
 
                 if (quote != null) {
-                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick)
+                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick, bubbleFill = bubbleFill)
                     Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
                 }
 
@@ -497,7 +497,7 @@ internal fun OtherMessageRow(
                         } else if (media == null || content.isNotBlank()) {
                             MessageBodyText(
                                 text = content,
-                                color = onSurface.copy(alpha = MessageItemDefaults.BODY_ALPHA),
+                                color = MessageItemDefaults.dimmedText(onSurface, bubbleFill),
                                 searchQuery = searchQuery,
                                 isCurrentSearchMatch = isCurrentSearchMatch,
                                 mentions = mentions,
@@ -509,7 +509,7 @@ internal fun OtherMessageRow(
 
                         if (preview != null) {
                             Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
-                            LinkPreviewCard(preview = preview, messageId = messageId, onBubble = onSurface, onClick = { onLinkClick(preview.url) })
+                            LinkPreviewCard(preview = preview, messageId = messageId, onBubble = onSurface, onClick = { onLinkClick(preview.url) }, bubbleFill = bubbleFill)
                         }
 
                         if (viewOnce == null && !metaInVoiceNote) {
