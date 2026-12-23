@@ -42,13 +42,6 @@ internal fun EditBar(
             .padding(start = Dimensions.spacingMedium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NyxIcon(
-            glyph = NyxIcons.Pencil,
-            // The title beside it says it
-            contentDescription = null,
-            tint = onSurface,
-            modifier = Modifier.size(Dimensions.iconSizeSmall),
-        )
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -71,13 +64,25 @@ internal fun EditBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onCancel, modifier = Modifier.size(Dimensions.minTouchTarget)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             NyxIcon(
-                glyph = NyxIcons.X,
-                contentDescription = stringResource(R.string.chat_edit_cancel),
+                glyph = NyxIcons.Pencil,
+                // The title beside it says it
+                contentDescription = null,
                 tint = onSurface,
-                modifier = Modifier.size(Dimensions.iconSizeMedium),
+                modifier = Modifier.size(Dimensions.iconSizeSmall),
             )
+            IconButton(onClick = onCancel, modifier = Modifier.size(Dimensions.minTouchTarget)) {
+                NyxIcon(
+                    glyph = NyxIcons.X,
+                    contentDescription = stringResource(R.string.chat_edit_cancel),
+                    tint = onSurface,
+                    modifier = Modifier.size(Dimensions.iconSizeMedium),
+                )
+            }
         }
     }
 }
