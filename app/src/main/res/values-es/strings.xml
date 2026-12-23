@@ -557,6 +557,10 @@
     <string name="paywall_reason_change">Elige un plan nuevo. Google Play te muestra lo que pagas antes de confirmar.</string>
     <string name="paywall_preparing">Preparando</string>
     <string name="paywall_play_unavailable">Google Play no está disponible ahora. Inténtalo más tarde.</string>
+    <string name="paywall_store_unavailable_title">Las suscripciones aún no están disponibles</string>
+    <string name="paywall_store_unavailable_message">%1$s no responde en este momento. Continúa gratis y suscríbete más tarde en Ajustes.</string>
+    <string name="paywall_store_unavailable_card">Las suscripciones no están disponibles ahora. Los planes aparecerán aquí en cuanto %1$s responda.</string>
+    <string name="plans_back_banner">Las suscripciones ya están disponibles</string>
     <string name="paywall_pending">Tu pago está pendiente. La suscripción empieza cuando Google lo confirme.</string>
     <string name="paywall_plan_family">Familia (5 personas)</string>
     <string name="paywall_price_month">%1$s / mes</string>
@@ -592,6 +596,7 @@
     <string name="subscription_plan">Plan</string>
     <string name="subscription_plan_free">Gratis</string>
     <string name="subscription_plan_solo">Personal</string>
+    <string name="subscription_plan_lifetime">De por vida</string>
     <string name="subscription_plan_family">Familia</string>
     <string name="subscription_paid_by_code">Código de activación</string>
     <string name="subscription_plan_trial">Mes gratis</string>

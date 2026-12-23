@@ -1,5 +1,5 @@
-# navia 6.7.0, from navia-natives-linux-arm64-6.7.0.zip and navia-call-linux-arm64-6.7.0.zip
-7e1625573f62c7ab524cc53572cc70427821128e1d0579ffbab7a0a6d86a28bb  libnavia_core.so
-7e43ad003fa22f855e39cdca41a4e251982f49bc6ac654c4e077f2170c8f02af  libnavia_tor.so
-ea889fcb1aecfa30ce7da726130350eae67d2375d8891f5a69d380fded8a0e06  nyx-pt
-2171c699655009316d5548ad8a5110fa476304774340dfde267afe30a81b65e8  libnavia_call.so
+# navia 6.8.0, from navia-natives-linux-arm64-6.8.0.zip and navia-call-linux-arm64-6.8.0.zip
+c1492f1fd6ae2b8d1e82fe88fadc83fc76b672163c898a5e590d14c411e46c1a  libnavia_core.so
+5b5d1c6b4bbe7198e3718aab7945452d2b9f0ca040a4df4453a08a2fb1c946cf  libnavia_tor.so
+5ca12c0dfe7397cd3448d154cd1c6d30463af2954939671615ce4c4b0ab50e73  nyx-pt
+2922d60edd9fe57b45fda3218f014507883b2c89db873b47f1062441357905d4  libnavia_call.so

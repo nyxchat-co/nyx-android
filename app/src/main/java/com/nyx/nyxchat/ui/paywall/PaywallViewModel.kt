@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.pay.ObserveSubscriptionUseCase
 import com.nyx.nyxchat.domain.pay.PayUiState
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.pay.PlanChoice
+import com.nyx.nyxchat.domain.pay.PlansBack
 import com.nyx.nyxchat.domain.pay.PlayStore
 import com.nyx.nyxchat.domain.pay.PurchaseOutcome
 import com.nyx.nyxchat.domain.pay.RestoreResult
@@ -65,6 +66,12 @@ data class PaywallUiState(
 ) {
     /** The plan the buy button buys: the first one, the yearly plan, until another row is picked. */
     val selected: PlanChoice? get() = choices.getOrNull(selectedIndex)
+
+    /** The setup step with Play out of reach: a modal over the screen says so. Only the plans arriving or Continue close it. */
+    val storeUnavailableModal: Boolean get() = reason == PaywallReason.SETUP && notice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
+
+    /** Play out of reach on the screen opened after setup: a card at the top says so while Play is asked again. */
+    val storeUnavailableCard: Boolean get() = reason != PaywallReason.SETUP && notice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
 }
 
 /** The paywall: the store's own plans and prices, and the buying. Nothing is granted here; the purchase lets the engine issue and the issuer asks Play. */
@@ -75,6 +82,7 @@ class PaywallViewModel @Inject constructor(
     private val status: ObserveSubscriptionUseCase,
     private val ui: PayUiState,
     private val freeMonth: FreeMonth,
+    private val plansBack: PlansBack = PlansBack(ui),
 ) : ViewModel() {
     private val reason = reasonOf(savedState.get<String>(ARG_REASON))
     private val _state = MutableStateFlow(PaywallUiState(reason = reason, sells = store.sells))
@@ -87,6 +95,7 @@ class PaywallViewModel @Inject constructor(
     val done: Flow<Unit> = _done.receiveAsFlow()
 
     private val firstStatus = CompletableDeferred<SubscriptionStatus>()
+    private var latest: SubscriptionStatus? = null
     private var left = false
 
     /** The purchases held before the change this screen started, until the new one arrives; null while none is under way. */
@@ -117,8 +126,10 @@ class PaywallViewModel @Inject constructor(
 
     /** The person pressed Continue free: stops everything that could still leave or draw. */
     fun continueFree() {
-        // Marked at once, plans drawn or not: otherwise the arrival offer opens over Home a moment later
-        ui.offerSeen = true
+        // Marked at once, plans drawn or not: otherwise the arrival offer opens over Home a moment later.
+        // Play out of reach offered nothing, so Home offers the plans once it answers
+        // Play out of reach offered nothing: the banner says so once Play has the plans
+        if (_state.value.notice != PaywallNotice.PLAY_UNAVAILABLE) ui.offerSeen = true else plansBack.missed()
         left = true
         running.forEach { it.cancel() }
     }
@@ -136,10 +147,14 @@ class PaywallViewModel @Inject constructor(
         var endedPurchase: Boolean? = null
         status().collect { now ->
             firstStatus.complete(now)
+            latest = now
+            if (now.tier == Tier.ACTIVE || now.isLinked) plansBack.close()
             val active = now.enforced && now.tier == Tier.ACTIVE
             val stays = (endedPurchase ?: (active && now.canSubscribe).also { endedPurchase = it }) && now.canSubscribe
             // The mediator said it does not enforce while the step was up: there is nothing to offer
             if ((reason != PaywallReason.CHANGE && active && !stays) || (offersOnly() && !now.enforced)) leave()
+            // A status that comes late, such as a linked device's, closes the step it has nothing for
+            if (reason == PaywallReason.SETUP && !now.wantsOfferAtSetup(store.sells)) leave()
             _state.update { it.copy(linked = now.isLinked, canStartTrial = now.canStartTrial, trialStarting = now.trialStarting) }
             if (!now.isLinked) refreshCanBuy()
         }
@@ -154,15 +169,50 @@ class PaywallViewModel @Inject constructor(
         val offered = loaded?.second ?: plans.takeIf { it.isCompleted }?.getCompleted().orEmpty()
         plans.cancel()
         val choices = if (reason == PaywallReason.CHANGE) changeable(first, offered) ?: return@coroutineScope leave() else offered
-        val noOffer = offersOnly() && first != null && !first.wantsOffer
-        val noPlans = reason == PaywallReason.SETUP && choices.isEmpty() && first?.canStartTrial != true
-        if (noOffer || noPlans || (reason == PaywallReason.SETUP && first == null)) {
+        val noOffer = first != null &&
+            when (reason) {
+                PaywallReason.SETUP -> !first.wantsOfferAtSetup(store.sells)
+                PaywallReason.ARRIVAL -> !first.wantsOffer
+                else -> false
+            }
+        // A build with no store has only the free month to offer; Play out of reach is said so and asked again
+        val nothingSold = reason == PaywallReason.SETUP && !store.sells && first?.canStartTrial != true
+        if (noOffer || nothingSold) {
             leave()
             return@coroutineScope
         }
         val linked = first?.isLinked == true
         if ((choices.isNotEmpty() || first?.canStartTrial == true) && !linked && reason != PaywallReason.CHANGE) ui.offerSeen = true
         _state.update { it.copy(loading = false, choices = choices, boughtBefore = status.boughtBefore() || subscribedBefore(choices), notice = if (choices.isEmpty() && store.sells) PaywallNotice.PLAY_UNAVAILABLE else it.notice) }
+        if (_state.value.storeUnavailableCard) plansBack.missed()
+        if (choices.isNotEmpty() && first != null) plansBack.found(first)
+        if (choices.isEmpty() && store.sells && !linked && reason != PaywallReason.CHANGE) retryChoices()
+    }
+
+    /**
+     * Play told no plans, or not in time: it is asked again while the screen shows, and the plans are drawn once they come.
+     * Each try has the bound of the first load, so a call that hangs does not stop the later ones. A linked device buys nothing, so the asking ends there.
+     */
+    private suspend fun retryChoices() {
+        while (true) {
+            delay(CHOICES_RETRY_MS)
+            // The view model outlives a screen sent to the back stack; Play is not asked while nothing shows
+            _state.subscriptionCount.first { it > 0 }
+            if (stopRetryWhenLinked()) return
+            val choices = withTimeoutOrNull(LOAD_MS) { store.choices() }.orEmpty()
+            if (stopRetryWhenLinked()) return
+            if (choices.isEmpty()) continue
+            ui.offerSeen = true
+            latest?.let(plansBack::found)
+            _state.update { it.copy(choices = choices, boughtBefore = status.boughtBefore() || subscribedBefore(choices), notice = it.notice.takeIf { n -> n != PaywallNotice.PLAY_UNAVAILABLE }) }
+            return
+        }
+    }
+
+    private fun stopRetryWhenLinked(): Boolean {
+        if (!_state.value.linked) return false
+        _state.update { it.copy(notice = it.notice.takeIf { n -> n != PaywallNotice.PLAY_UNAVAILABLE }) }
+        return true
     }
 
     /** The plans that replace the one Play holds, or null when there is nothing to change: the purchase ended, is pending, or this is a linked device. */
@@ -249,6 +299,7 @@ class PaywallViewModel @Inject constructor(
         const val ARG_REASON = Destinations.PAYWALL_REASON_ARG
         const val LOAD_MS = 8_000L
         const val KEYS_RETRY_MS = 5_000L
+        const val CHOICES_RETRY_MS = 10_000L
         const val KEYS_WAIT_MS = 170_000L
 
         fun reasonOf(name: String?): PaywallReason = PaywallReason.entries.firstOrNull { it.name == name } ?: PaywallReason.SETTINGS

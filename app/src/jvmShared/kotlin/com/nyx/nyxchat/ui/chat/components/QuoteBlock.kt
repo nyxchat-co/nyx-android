@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -55,8 +57,10 @@ internal fun QuoteBlock(
     onBubble: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    bubbleFill: Color = Color.Unspecified,
 ) {
     val shape = RoundedCornerShape(Dimensions.cornerRadiusMedium)
+    val textColor = MessageItemDefaults.dimmedText(onBubble, quoteFill(onBubble, bubbleFill))
     Row(
         modifier = modifier
             .background(onBubble.copy(alpha = QuoteBlockDefaults.FILL_ALPHA), shape)
@@ -81,10 +85,13 @@ internal fun QuoteBlock(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            QuotedContent(kind = quote.kind, text = quote.text, color = onBubble.copy(alpha = MessageItemDefaults.BODY_ALPHA), maxLines = 2)
+            QuotedContent(kind = quote.kind, text = quote.text, color = textColor, maxLines = 2)
         }
     }
 }
+
+/** The quote's own fill as the opaque colour it looks like over [bubbleFill]; unspecified without one. */
+internal fun quoteFill(onBubble: Color, bubbleFill: Color): Color = if (bubbleFill.isSpecified) onBubble.copy(alpha = QuoteBlockDefaults.FILL_ALPHA).compositeOver(bubbleFill) else Color.Unspecified
 
 /**
  * The quoted message's kind and text, shared by the block in a bubble and the bar above the

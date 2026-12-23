@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +50,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -56,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.icons.NyxGlyph
+import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NoticeTone
@@ -66,9 +69,9 @@ import kotlin.math.roundToInt
 
 /**
  * The editor of a pending photo, full screen over the chat (`docs/protocols/attachments.md`): crop and rotate, a pen, and a blur brush that pixelates
- * the picture itself. The top bar has the close control and, once there is something to take
- * back, undo; the tool row below has the three tools and Done, with the options of the tool in use
- * above it. In landscape both rows turn into columns on the trailing edge.
+ * the picture itself. The top bar has the close control, undo once there is something to take
+ * back, and Done; the tool row below has the three tools, with the options of the tool in use above
+ * it. In landscape the tools turn into a column on the trailing edge.
  *
  * Done hands the edited picture on through [onEdited] ([sourceUri] is the photo it replaces); close
  * asks first when there are edits, and the app lock closes the editor with them discarded.
@@ -113,27 +116,7 @@ fun MediaEditorScreen(
     }
     BackHandler(onBack = requestClose)
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        if (maxWidth > maxHeight) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    EditorTopBar(editor, onClose = requestClose)
-                    EditorCanvas(editor, modifier = Modifier.weight(1f))
-                }
-                EditorControls(editor, vertical = true, modifier = Modifier.padding(Dimensions.spacingSmall))
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                EditorTopBar(editor, onClose = requestClose)
-                EditorCanvas(editor, modifier = Modifier.weight(1f))
-                EditorControls(editor, vertical = false, modifier = Modifier.padding(Dimensions.spacingMedium))
-            }
-        }
-    }
+    EditorLayout(editor, onClose = requestClose, modifier = modifier)
 
     if (confirmingDiscard) {
         EditorDiscardModal(
@@ -147,6 +130,30 @@ fun MediaEditorScreen(
     }
 }
 
+@Composable
+private fun EditorLayout(editor: MediaEditorViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) {
+        val landscape = maxWidth > maxHeight
+        Column(modifier = Modifier.fillMaxSize()) {
+            EditorTopBar(editor, onClose = onClose)
+            if (landscape) {
+                Row(modifier = Modifier.weight(1f)) {
+                    EditorCanvas(editor, modifier = Modifier.weight(1f))
+                    EditorControls(editor, vertical = true, modifier = Modifier.padding(horizontal = Dimensions.spacingSmall))
+                }
+            } else {
+                EditorCanvas(editor, modifier = Modifier.weight(1f))
+                EditorControls(editor, vertical = false, modifier = Modifier.padding(vertical = Dimensions.spacingMedium))
+            }
+        }
+    }
+}
+
 // top bar
 
 @Composable
@@ -154,37 +161,33 @@ private fun EditorTopBar(editor: MediaEditorViewModel, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(Dimensions.spacingSmall),
+            .padding(horizontal = Dimensions.spacingMedium, vertical = Dimensions.spacingSmall),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
     ) {
         GlassTool(
             glyph = NyxIcons.X,
             label = stringResource(R.string.editor_discard_confirm),
-            size = ButtonSize.Small,
-            diameter = TOP_BUTTON,
             onClick = onClose,
+            enabled = !editor.isSaving,
         )
-        Text(
-            text = stringResource(R.string.editor_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Box(modifier = Modifier.size(TOP_BUTTON)) {
-            if (editor.canUndo) {
-                GlassTool(
-                    glyph = NyxIcons.ArrowBackUp,
-                    label = stringResource(R.string.editor_undo),
-                    size = ButtonSize.Small,
-                    diameter = TOP_BUTTON,
-                    onClick = editor::undo,
-                )
-            }
+        if (editor.canUndo) {
+            GlassTool(
+                glyph = NyxIcons.ArrowBackUp,
+                label = stringResource(R.string.editor_undo),
+                onClick = editor::undo,
+            )
         }
+        Spacer(modifier = Modifier.weight(1f))
+        GlassButton(
+            text = stringResource(R.string.editor_done),
+            onClick = editor::done,
+            size = ButtonSize.Small,
+            icon = NyxIcons.Check,
+            enabled = editor.phase == EditorPhase.READY && !editor.isSaving,
+            fitOneLine = true,
+            modifier = Modifier.widthIn(max = DONE_MAX_WIDTH),
+        )
     }
 }
 
@@ -302,11 +305,12 @@ private fun EditorPicture(editor: MediaEditorViewModel, bitmap: android.graphics
 
 // controls
 
+/** The options of the tool in use, then the row of tools: a row under the picture, a column on the trailing edge in landscape. */
 @Composable
 private fun EditorControls(editor: MediaEditorViewModel, vertical: Boolean, modifier: Modifier = Modifier) {
     if (vertical) {
         Row(
-            modifier = modifier,
+            modifier = modifier.fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -325,7 +329,7 @@ private fun EditorControls(editor: MediaEditorViewModel, vertical: Boolean, modi
     }
 }
 
-/** The three tools, and Done at the far end of the row, or the foot of the column. */
+/** The three tools, spread evenly. */
 @Composable
 private fun ToolRow(editor: MediaEditorViewModel, vertical: Boolean) {
     val tools: @Composable () -> Unit = {
@@ -333,98 +337,71 @@ private fun ToolRow(editor: MediaEditorViewModel, vertical: Boolean) {
         ToolButton(editor, EditorTool.DRAW, NyxIcons.Brush, stringResource(R.string.editor_draw))
         ToolButton(editor, EditorTool.BLUR, NyxIcons.Droplet, stringResource(R.string.editor_blur))
     }
-    val done: @Composable () -> Unit = {
-        GlassButton(
-            text = stringResource(R.string.editor_done),
-            onClick = editor::done,
-            size = ButtonSize.Medium,
-            icon = NyxIcons.Check,
-            enabled = editor.phase == EditorPhase.READY && !editor.isSaving,
-            fitOneLine = true,
-            modifier = Modifier.widthIn(max = DONE_MAX_WIDTH),
-        )
-    }
     if (vertical) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge),
+            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            tools()
-            done()
-        }
+        ) { tools() }
     } else {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterHorizontally),
-            ) {
-                tools()
-            }
-            done()
-        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { tools() }
     }
 }
 
-/** A tool's button: the selected one has the on-state of the call controls, a faint circle behind it. */
+/** A tool: its glyph alone, the selected one on the faint circle the call controls use for what is on. */
 @Composable
 private fun ToolButton(editor: MediaEditorViewModel, tool: EditorTool, glyph: NyxGlyph, label: String) {
-    val selected = editor.tool == tool
-    GlassTool(
-        glyph = glyph,
-        label = label,
-        size = ButtonSize.Medium,
-        diameter = null,
-        selected = selected,
-        onClick = { editor.selectTool(tool) },
-    )
+    PlainTool(glyph, label, selected = editor.tool == tool, onClick = { editor.selectTool(tool) })
 }
 
-/** A round neutral glass control: the ring and the glyph, with a [selected] one lit by a faint circle. */
+/** A glyph in a minimum touch target; a [selected] one has a faint circle behind it. */
 @Composable
-private fun GlassTool(
-    glyph: NyxGlyph,
-    label: String,
-    size: ButtonSize,
-    diameter: Dp?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean? = null,
-) {
+private fun PlainTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean? = null) {
     val content = NyxTheme.colors.content
+    Box(
+        modifier = modifier
+            .size(Dimensions.minTouchTarget)
+            .clip(CircleShape)
+            .then(if (selected == true) Modifier.background(content.copy(alpha = ON_ALPHA)) else Modifier)
+            .clickable(role = if (selected == null) Role.Button else Role.RadioButton, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                selected?.let { this.selected = it }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        NyxIcon(glyph = glyph, contentDescription = null, tint = content, modifier = Modifier.size(Dimensions.iconSizeMedium))
+    }
+}
+
+/** A round glass control of the top bar, the size of the camera's. */
+@Composable
+private fun GlassTool(glyph: NyxGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     GlassButton(
         text = "",
-        isSelected = selected,
         onClick = onClick,
-        size = size,
+        enabled = enabled,
+        size = ButtonSize.Small,
         icon = glyph,
         isRound = true,
         contentDescription = label,
-        pillColor = if (selected == true) content.copy(alpha = ON_ALPHA) else Color.Transparent,
-        pillContentColor = content,
-        modifier = if (diameter != null) modifier.size(diameter) else modifier,
+        pillColor = Color.Transparent,
+        pillContentColor = NyxTheme.colors.content,
+        modifier = modifier,
     )
 }
 
 @Composable
 private fun ToolOptions(editor: MediaEditorViewModel, vertical: Boolean) {
     when (editor.tool) {
-        EditorTool.CROP -> Stack(vertical, Dimensions.spacingMedium) {
-            GlassTool(
-                glyph = NyxIcons.RotateClockwise,
-                label = stringResource(R.string.editor_rotate),
-                size = ButtonSize.Small,
-                diameter = null,
-                onClick = editor::rotate,
-            )
-            GlassTool(
-                glyph = NyxIcons.Refresh,
-                label = stringResource(R.string.editor_reset),
-                size = ButtonSize.Small,
-                diameter = null,
-                onClick = editor::resetCrop,
-            )
+        EditorTool.CROP -> Stack(vertical, Dimensions.spacingSmall) {
+            PlainTool(NyxIcons.RotateClockwise, stringResource(R.string.editor_rotate), onClick = editor::rotate)
+            PlainTool(NyxIcons.Refresh, stringResource(R.string.editor_reset), onClick = editor::resetCrop)
         }
-        EditorTool.DRAW -> Stack(vertical = false, spacing = Dimensions.spacingMedium) {
+        EditorTool.DRAW -> Stack(!vertical, Dimensions.spacingSmall) {
             Stack(vertical, 0.dp) {
                 StrokeWidth.entries.forEach { width -> WidthDot(width, editor.penWidth == width) { editor.selectPenWidth(width) } }
             }
@@ -441,7 +418,9 @@ private fun ToolOptions(editor: MediaEditorViewModel, vertical: Boolean) {
                 style = MaterialTheme.typography.labelSmall,
                 color = NyxTheme.colors.content.copy(alpha = HINT_ALPHA),
                 textAlign = TextAlign.Center,
-                modifier = if (vertical) Modifier.widthIn(max = HINT_COLUMN_WIDTH) else Modifier,
+                modifier = Modifier
+                    .widthIn(max = if (vertical) HINT_COLUMN_WIDTH else HINT_ROW_WIDTH)
+                    .padding(horizontal = Dimensions.spacingMedium),
             )
         }
     }
@@ -475,7 +454,7 @@ private fun WidthDot(width: StrokeWidth, selected: Boolean, onClick: () -> Unit)
     }
     Box(
         modifier = Modifier
-            .size(OPTION_TARGET)
+            .size(Dimensions.minTouchTarget)
             .clip(CircleShape)
             .then(if (selected) Modifier.background(content.copy(alpha = ON_ALPHA)) else Modifier)
             .clickable(role = Role.RadioButton, onClick = onClick)
@@ -496,7 +475,7 @@ private fun Swatch(color: PenColor, selected: Boolean, onClick: () -> Unit) {
     val label = stringResource(color.labelRes)
     Box(
         modifier = Modifier
-            .size(SWATCH_TARGET)
+            .size(Dimensions.minTouchTarget)
             .clip(CircleShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
@@ -514,12 +493,10 @@ private fun Swatch(color: PenColor, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private val TOP_BUTTON = 44.dp
-private val OPTION_TARGET = 40.dp
-private val SWATCH_TARGET = 36.dp
 private val SWATCH = 24.dp
-private val DONE_MAX_WIDTH = 140.dp
+private val DONE_MAX_WIDTH = 160.dp
 private val HINT_COLUMN_WIDTH = 140.dp
+private val HINT_ROW_WIDTH = 320.dp
 private val HANDLE_REACH = 40.dp
 private val HANDLE_LENGTH = 20.dp
 private val HANDLE_WIDTH = 3.dp

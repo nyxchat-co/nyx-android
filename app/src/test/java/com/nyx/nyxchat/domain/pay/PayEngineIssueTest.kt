@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -68,6 +69,51 @@ class PayEngineIssueTest {
 
             assertEquals(case.name, case.kept, state.paidThroughs[case.kind])
         }
+    }
+
+    private fun tagOf(value: String) = java.security.MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun `a signed 9999 reply for a code sets the lifetime owner and leaves the code date alone`() = runTest {
+        val state = MemoryState().apply { paidThroughs["code"] = LocalDate.of(2027, 1, 10) }
+        val issuer = ScriptedIssuer(IssueReply.Signed(ByteArray(8), LIFETIME_DAY))
+
+        engineOf(state = state, issuer = issuer).issueWith(Credential("code", "forever"))
+
+        assertEquals(tagOf("forever"), state.lifetimeOwner)
+        assertEquals(LocalDate.of(2027, 1, 10), state.paidThroughs["code"])
+    }
+
+    @Test
+    fun `a 9999 reply for a store purchase is no lifetime`() = runTest {
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Signed(ByteArray(8), LIFETIME_DAY))
+
+        engineOf(state = state, issuer = issuer).issueWith(Credential("play", "purchase"))
+
+        assertNull(state.lifetimeOwner)
+    }
+
+    @Test
+    fun `not_entitled clears the lifetime owner only for the code that set it`() = runTest {
+        val state = MemoryState().apply { lifetimeOwner = tagOf("forever") }
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        val engine = engineOf(state = state, issuer = issuer)
+
+        engine.issueWith(Credential("code", "another"))
+        assertEquals(tagOf("forever"), state.lifetimeOwner)
+
+        engine.issueWith(Credential("code", "forever"))
+        assertNull(state.lifetimeOwner)
+    }
+
+    @Test
+    fun `not_entitled met while issuing clears the lifetime owner of that code`() = runTest {
+        val state = MemoryState().apply { lifetimeOwner = tagOf("value-code") }
+
+        engineOf(state = state, issuer = ScriptedIssuer(IssueReply.Refused("not_entitled")), entitlements = setOf(StaticEntitlement("code"))).ensureIssued()
+
+        assertNull(state.lifetimeOwner)
     }
 
     @Test
@@ -192,11 +238,10 @@ class PayEngineIssueTest {
     }
 
     @Test
-    fun `not_entitled from every credential lapses, stops issuing and deletes nothing`() = runTest {
-        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+    fun `not_entitled for the month under way from every credential lapses and stops issuing`() = runTest {
         val state = MemoryState()
         val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
-        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), now = LATE_DECEMBER)
+        val engine = engineOf(state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")))
 
         engine.ensureIssued()
         assertTrue(state.lapsed)
@@ -204,7 +249,38 @@ class PayEngineIssueTest {
         engine.ensureIssued()
 
         assertEquals(2, issuer.requests.size)
+    }
+
+    @Test
+    fun `not_entitled for next month asked early is the end of what was paid, not a lapse, and keeps the month's tokens`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), now = LATE_DECEMBER)
+
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        engine.ensureIssued()
+
+        assertEquals("next month is not asked again before it starts", 2, issuer.requests.size)
         assertEquals(2, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a month refused early is asked again once it starts, and a refusal then lapses`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        var now = LATE_DECEMBER
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("code")), clock = { now })
+
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        now = PayEpoch.startMillis("2027-01") + 60_000
+        engine.ensureIssued()
+
+        assertEquals(2, issuer.requests.size)
+        assertTrue(state.lapsed)
     }
 
     @Test

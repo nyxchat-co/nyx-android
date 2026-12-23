@@ -13,7 +13,7 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
  * Previews for the Settings tab's render paths.
  *
  * All four states are covered: loading, error, and the two success shapes that differ enough to
- * be worth eyeballing (biometrics available vs. mid-rename). There is no genuine empty state —
+ * be worth eyeballing (biometrics available vs. none). There is no genuine empty state —
  * see the note on [SettingsUiState.hasContent].
  *
  * The RTL and large-text previews target the loaded screen, which is where layout can actually
@@ -41,9 +41,6 @@ private fun PreviewContent(state: SettingsUiState) {
             state = state,
             bottomContentPadding = Dimensions.bottomNavHeight,
             onEditDisplayName = {},
-            onDisplayNameDraftChange = {},
-            onDisplayNameSave = {},
-            onDisplayNameCancel = {},
             onChangePicture = {},
             onRemovePicture = {},
             onChangePin = {},
@@ -88,16 +85,6 @@ private fun SettingsContentRtlPreview() = PreviewContent(loadedState())
 @Preview(name = "Loaded — large text", fontScale = 1.5f, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SettingsContentLargeTextPreview() = PreviewContent(loadedState())
-
-@Preview(name = "Editing name with error", uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun SettingsContentEditingPreview() = PreviewContent(
-    loadedState().copy(
-        isEditingDisplayName = true,
-        displayNameDraft = "",
-        displayNameError = DisplayNameError.EMPTY,
-    ),
-)
 
 @Preview(name = "No biometric hardware", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable

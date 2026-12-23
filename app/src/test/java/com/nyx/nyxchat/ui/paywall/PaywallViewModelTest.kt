@@ -68,7 +68,11 @@ class PaywallViewModelTest {
         var left = 0
     }
 
-    private fun kotlinx.coroutines.test.TestScope.watching(setup: Setup) = setup.also { backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.vm.done.collect { _ -> it.left++ } } }
+    /** Collects the state as the screen does: Play is asked again only while it is collected. */
+    private fun kotlinx.coroutines.test.TestScope.watching(setup: Setup) = setup.also {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.vm.done.collect { _ -> it.left++ } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.vm.state.collect {} }
+    }
 
     @Test
     fun `the first plan is selected and the buy button buys the picked plan`() = runTest {
@@ -154,20 +158,73 @@ class PaywallViewModelTest {
     }
 
     @Test
-    fun `the setup step leaves with the flag unset when no plans come within eight seconds`() = runTest {
+    fun `the setup step stays while Play is out of reach and draws the plans once Play answers`() = runTest {
         val store = object : RecordingStore(listOf(yearly)) {
+            var asked = 0
             override suspend fun choices(): List<PlanChoice> {
-                delay(Long.MAX_VALUE)
-                return emptyList()
+                if (asked++ == 0) delay(Long.MAX_VALUE)
+                return super.choices()
             }
         }
         val setup = watching(Setup(store))
-        assertEquals(0, setup.left)
 
         advanceTimeBy(PaywallViewModel.LOAD_MS + 1)
-
-        assertEquals(1, setup.left)
+        assertEquals(PaywallNotice.PLAY_UNAVAILABLE, setup.vm.state.value.notice)
+        assertTrue(setup.vm.state.value.storeUnavailableModal)
         assertFalse(setup.ui.offerSeen)
+
+        advanceTimeBy(PaywallViewModel.CHOICES_RETRY_MS + 1)
+        assertEquals(listOf(yearly), setup.vm.state.value.choices)
+        assertNull(setup.vm.state.value.notice)
+        assertFalse(setup.vm.state.value.storeUnavailableModal)
+        assertTrue(setup.ui.offerSeen)
+        assertEquals(0, setup.left)
+    }
+
+    @Test
+    fun `the setup step stays with the modal when Play's purchase list did not come`() = runTest {
+        val setup = watching(Setup(RecordingStore(emptyList()).apply { held = null }))
+
+        assertEquals(0, setup.left)
+        assertTrue(setup.vm.state.value.storeUnavailableModal)
+    }
+
+    @Test
+    fun `Continue with Play out of reach leaves the offer for Home and stops asking Play`() = runTest {
+        val store = object : RecordingStore(emptyList()) {
+            var asked = 0
+            override suspend fun choices(): List<PlanChoice> {
+                asked++
+                return super.choices()
+            }
+        }
+        val setup = watching(Setup(store))
+
+        setup.vm.continueFree()
+        val asked = store.asked
+        advanceTimeBy(2 * PaywallViewModel.CHOICES_RETRY_MS)
+
+        assertEquals(asked, store.asked)
+        assertFalse(setup.ui.offerSeen)
+        assertTrue(setup.ui.storeMissed)
+        assertEquals(0, setup.left)
+    }
+
+    @Test
+    fun `Settings says Play is out of reach in a card, with no modal, until Play sends the plans`() = runTest {
+        val store = object : RecordingStore(listOf(yearly)) {
+            var asked = 0
+            override suspend fun choices(): List<PlanChoice> = if (asked++ == 0) emptyList() else super.choices()
+        }
+        val settings = watching(Setup(store, reason = PaywallReason.SETTINGS))
+
+        assertTrue(settings.vm.state.value.storeUnavailableCard)
+        assertFalse(settings.vm.state.value.storeUnavailableModal)
+        assertTrue(settings.ui.storeMissed)
+
+        advanceTimeBy(PaywallViewModel.CHOICES_RETRY_MS + 1)
+        assertEquals(listOf(yearly), settings.vm.state.value.choices)
+        assertFalse(settings.vm.state.value.storeUnavailableCard)
     }
 
     @Test

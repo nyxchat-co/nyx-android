@@ -557,6 +557,10 @@
     <string name="paywall_reason_change">新しいプランを選んでください。確定する前に、Google Play で支払い額が表示されます。</string>
     <string name="paywall_preparing">準備中</string>
     <string name="paywall_play_unavailable">Google Play に接続できません。後でもう一度お試しください。</string>
+    <string name="paywall_store_unavailable_title">サブスクリプションはまだ利用できません</string>
+    <string name="paywall_store_unavailable_message">%1$s が現在応答していません。無料で続けて、後で「設定」から登録してください。</string>
+    <string name="paywall_store_unavailable_card">現在サブスクリプションは利用できません。%1$s が応答するとすぐにここにプランが表示されます。</string>
+    <string name="plans_back_banner">サブスクリプションが利用できるようになりました</string>
     <string name="paywall_pending">お支払いは保留中です。Google が確認するとサブスクリプションが始まります。</string>
     <string name="paywall_plan_family">ファミリー（5人）</string>
     <string name="paywall_price_month">%1$s / 月</string>
@@ -592,6 +596,7 @@
     <string name="subscription_plan">プラン</string>
     <string name="subscription_plan_free">無料</string>
     <string name="subscription_plan_solo">個人</string>
+    <string name="subscription_plan_lifetime">永久</string>
     <string name="subscription_plan_family">ファミリー</string>
     <string name="subscription_paid_by_code">アクティベーションコード</string>
     <string name="subscription_plan_trial">無料の1か月</string>

@@ -22,4 +22,3 @@ An unmodified build of a released version of the app, made from this repository,
 ## Questions
 
 For permission beyond this page, open an issue in this repository titled "Trademark request". We answer in the issue.
-

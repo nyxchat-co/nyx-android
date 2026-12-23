@@ -26,7 +26,7 @@ import javax.inject.Singleton
 enum class Tier { FREE, ACTIVE, ENDED }
 
 /** [FAMILY_MEMBER] is a seat in someone else's family plan, entered as a family code: it has no store purchase and no slots to manage. */
-enum class Plan { SOLO, FAMILY, FAMILY_MEMBER, CODE, TRIAL }
+enum class Plan { SOLO, FAMILY, FAMILY_MEMBER, CODE, TRIAL, LIFETIME }
 
 /** The free month of a build that has no store to start one in. [NONE] is every other build, and an account whose offer is gone. */
 enum class FreeMonthState { NONE, AVAILABLE, STARTING, USED }
@@ -93,6 +93,9 @@ data class SubscriptionStatus(
     /** The offer is worth drawing: Play answered that the account holds no plan, or the free month is there to start; nothing else holds it up, and the main device is the one that buys. */
     val wantsOffer: Boolean get() = enforced && tier == Tier.FREE && plan == null && (canSubscribe || canStartTrial)
 
+    /** The setup step is worth drawing. A build that sells shows it to every free main device, even when Play's purchase list did not come: the step then says Play is out of reach and asks again. */
+    fun wantsOfferAtSetup(sells: Boolean): Boolean = if (sells) enforced && tier == Tier.FREE && plan == null && !isLinked else wantsOffer
+
     /** A feature that needs a subscription opens the paywall here. */
     val gated: Boolean get() = enforced && tier != Tier.ACTIVE
 
@@ -105,6 +108,9 @@ data class SubscriptionStatus(
 
     /** This device holds the Play subscription, or held the one whose tokens it still spends. */
     val managedInPlay: Boolean get() = !isLinked && (plan == Plan.SOLO || plan == Plan.FAMILY)
+
+    /** A kept code the issuer said never ends covers the plan: nothing is left to buy or redeem. */
+    val isLifetime: Boolean get() = plan == Plan.LIFETIME && tier == Tier.ACTIVE
 
     /** The plan is named Free: nothing is paid, or what was has ended. */
     val planIsFree: Boolean get() = tier == Tier.ENDED || plan == null || (plan == Plan.TRIAL && tier != Tier.ACTIVE)
@@ -124,8 +130,9 @@ data class SubscriptionStatus(
  * who [hadSubscription] and has nothing now is ENDED too: Play expiring or refunding a purchase empties the
  * credentials without the issuer ever saying no. The tokens of the month outlive the purchase, spent or not
  * ([hasBatch]): until the month ends, the plan is the one last bought. A free month that was started is the plan
- * until a code replaces it, and what it was once it is over. [holdings] is null while Play cannot be
- * reached, which says nothing about the purchase, so it ends nothing. A linked device reads no store: its
+ * until a code replaces it, and what it was once it is over: it ends on the day the issuer said, whatever tokens of
+ * the month are left, and until its first tokens are in it is starting, never free. [holdings] is null while Play
+ * cannot be reached, which says nothing about the purchase, so it ends nothing. A linked device reads no store: its
  * tokens come from the main device, and until they do it is free, never ended.
  */
 fun subscriptionStatus(
@@ -136,6 +143,7 @@ fun subscriptionStatus(
     holdings: List<PlayHolding>?,
     hasCode: Boolean,
     hasFamilyCode: Boolean = false,
+    hasLifetime: Boolean = false,
     lastBought: Plan?,
     hadSubscription: Boolean,
     isLinked: Boolean = false,
@@ -147,8 +155,10 @@ fun subscriptionStatus(
     today: LocalDate = LocalDate.now(ZoneOffset.UTC),
 ): SubscriptionStatus {
     val held = if (isLinked) null else heldSubscription(holdings.orEmpty())
+    val onTrial = !isLinked && held == null && !hasFamilyCode && !hasCode && freeMonth == FreeMonthState.USED
+    val trialOver = onTrial && codePaidThrough != null && codePaidThrough <= today
     val tier = when {
-        lapsed -> Tier.ENDED
+        lapsed || trialOver -> Tier.ENDED
         hasBatch || held != null -> Tier.ACTIVE
         isLinked -> Tier.FREE
         hadSubscription && holdings != null -> Tier.ENDED
@@ -156,9 +166,12 @@ fun subscriptionStatus(
     }
     val plan = when {
         held != null -> if (PlayProducts.FAMILY in held.products) Plan.FAMILY else Plan.SOLO
+        hasCode && hasLifetime -> Plan.LIFETIME
         hasFamilyCode -> Plan.FAMILY_MEMBER
         hasCode -> Plan.CODE
         freeMonth == FreeMonthState.USED -> Plan.TRIAL
+        // Play not answering yet at a cold start says nothing of the plan last held
+        !isLinked && holdings == null && hadSubscription && lastBought != null -> lastBought
         !hasBatch -> null
         else -> lastBought ?: Plan.SOLO
     }
@@ -168,15 +181,18 @@ fun subscriptionStatus(
         else -> listOfNotNull(storePaidThrough, codePaidThrough).maxOrNull()
     }
     val lastDay = paidThrough?.minusDays(1)
+    // A started month whose first tokens are not in yet, after a restart cut the issue short or before the issuer answered
+    val trialPending = onTrial && tier == Tier.FREE
     val billing = billingPeriodOf(held, choices, lastBasePlan, lastDay, today)
     val renewing = held?.autoRenewing == true
     val (label, date) = when {
-        isLinked || plan == Plan.FAMILY_MEMBER -> null to null
+        isLinked || plan == Plan.FAMILY_MEMBER || plan == Plan.LIFETIME -> null to null
         // Play out of reach says nothing of whether the purchase still renews
         held == null && holdings == null && (plan == Plan.SOLO || plan == Plan.FAMILY) -> null to null
         tier == Tier.ENDED -> DateLabel.ENDED_ON to lastDay?.takeIf { it < today }
         tier == Tier.FREE -> null to null
         plan == Plan.CODE -> DateLabel.VALID_UNTIL to endingDay(lastDay, hasBatch, today)
+        plan == Plan.TRIAL && lastDay != null -> DateLabel.ENDS_ON to lastDay
         renewing -> DateLabel.RENEWS_ON to renewalDay(lastDay, billing, today)
         // A purchase Play no longer holds says nothing through its stored date: a refund ends it today
         else -> DateLabel.ENDS_ON to endingDay(lastDay.takeIf { held != null || plan == Plan.TRIAL }, hasBatch, today)
@@ -191,11 +207,12 @@ fun subscriptionStatus(
         isLinked = isLinked,
         canChangePlan = held?.autoRenewing == true && holdings.orEmpty().none { it.state == HeldState.PENDING && it.products.any { id -> id in PlayProducts.ALL } },
         hasBatch = hasBatch,
-        freeMonth = freeMonth,
+        freeMonth = if (trialPending) FreeMonthState.STARTING else freeMonth,
         billing = billing,
         dateLabel = label,
         date = date,
-        daysLeft = if (date != null && label != DateLabel.ENDED_ON) daysLeftTo(date, today, always = plan == Plan.TRIAL) else null,
+        // The free month counts its last day as a day left, so its first day says all of it
+        daysLeft = if (date != null && label != DateLabel.ENDED_ON) daysLeftTo(if (plan == Plan.TRIAL) date.plusDays(1) else date, today, always = plan == Plan.TRIAL) else null,
         boughtBefore = lastBought != null,
     )
 }
@@ -218,6 +235,35 @@ interface PayUiState {
 
     /** The base plan of the last purchase this install's own flow made ([basePlanOf]), which Play does not say of a held purchase; null until one. */
     var lastBasePlan: String?
+
+    /** The store had no plans when the person met it, at the setup step or in Settings: once it has them, a banner says so. */
+    var storeMissed: Boolean
+        get() = false
+        set(_) {}
+}
+
+/**
+ * The banner that the plans are there now, for a person who met the store without them. A check that finds the plans shows it; a tap, its close, or a
+ * plan held ends it for good. Only [PayUiState.storeMissed] is kept, so the next check after a restart shows it again until then.
+ */
+@Singleton
+class PlansBack @Inject constructor(private val ui: PayUiState) {
+    private val _shown = MutableStateFlow(false)
+    val shown: StateFlow<Boolean> = _shown
+
+    fun missed() {
+        ui.storeMissed = true
+    }
+
+    /** A check found plans for a person whose [status] it is. */
+    fun found(status: SubscriptionStatus) {
+        if (ui.storeMissed && status.wantsOfferAtSetup(sells = true)) _shown.value = true
+    }
+
+    fun close() {
+        ui.storeMissed = false
+        _shown.value = false
+    }
 }
 
 /** The `pay.enforce` of the sessions the mediator opens. */
@@ -246,6 +292,9 @@ interface SubscriptionFacts {
 
     /** Whether the row of a started free month is kept, which a backup carries to any build. */
     suspend fun hasTrial(): Boolean
+
+    /** Whether a kept code is the one the issuer said never ends. */
+    suspend fun hasLifetime(): Boolean
 
     /** The first day not paid, as the issuer last said it for credentials of [kind]; null while it never did. */
     suspend fun paidThrough(kind: String): LocalDate?
@@ -313,6 +362,7 @@ class ObserveSubscriptionUseCase @Inject constructor(
             holdings = holdings,
             hasCode = facts.hasCode(),
             hasFamilyCode = facts.hasFamilyCode(),
+            hasLifetime = facts.hasLifetime(),
             lastBought = ui.lastBought,
             hadSubscription = ui.hadSubscription,
             isLinked = linked,
@@ -323,7 +373,7 @@ class ObserveSubscriptionUseCase @Inject constructor(
             lastBasePlan = bought,
         ).also {
             if (it.tier == Tier.ACTIVE && !ui.hadSubscription) ui.hadSubscription = true
-            if (it.plan != Plan.CODE && it.plan != Plan.FAMILY_MEMBER && it.plan != Plan.TRIAL && it.plan != null && it.plan != ui.lastBought) ui.lastBought = it.plan
+            if (it.plan != Plan.CODE && it.plan != Plan.FAMILY_MEMBER && it.plan != Plan.TRIAL && it.plan != Plan.LIFETIME && it.plan != null && it.plan != ui.lastBought) ui.lastBought = it.plan
         }
     }
 }
@@ -381,6 +431,7 @@ class SubscriptionGate @Inject constructor(
     private val requests: PaywallRequests,
     private val store: PlayStore,
     private val freeMonth: FreeMonth,
+    private val plansBack: PlansBack = PlansBack(ui),
 ) : PaywallGate {
     override suspend fun blocks(reason: PaywallReason): Boolean {
         if (!status.current().gated) return false
@@ -392,7 +443,7 @@ class SubscriptionGate @Inject constructor(
         // A slow status read must not flash an empty paywall where there is nothing to offer
         if (!store.sells && freeMonth === FreeMonth.None) return false
         return try {
-            withTimeoutOrNull(SETUP_STATUS_MS) { status.current() }?.wantsOffer ?: true
+            withTimeoutOrNull(SETUP_STATUS_MS) { status.current() }?.wantsOfferAtSetup(store.sells) ?: true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -407,6 +458,16 @@ class SubscriptionGate @Inject constructor(
     }
 
     override suspend fun offerOnArrival(): Boolean {
+        if (ui.storeMissed) {
+            val now = status.current()
+            if (now.isLinked || now.tier == Tier.ACTIVE) {
+                plansBack.close()
+            } else if (now.wantsOfferAtSetup(store.sells) && store.choices().isNotEmpty()) {
+                plansBack.found(now)
+            }
+            // The banner leads to the plans; no paywall opens over Home
+            return false
+        }
         if (ui.offerSeen) return false
         val now = status.current()
         if (!now.wantsOffer) return false

@@ -38,7 +38,7 @@ import org.mockito.kotlin.whenever
  * Unit tests for AboutYouViewModel - PROFILE DATA COLLECTION
  *
  * These tests focus on UI BUSINESS LOGIC for user profile setup:
- * 1. Display name entry and validation (required, max 50 chars)
+ * 1. Display name entry and validation (required, max 25 chars)
  * 2. Avatar selection (optional)
  * 3. Real-time validation feedback
  * 4. Profile data storage in encrypted SQLite

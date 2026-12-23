@@ -115,7 +115,7 @@ data class SettingsUiState(
 
     /** Any modal is on screen, which the host uses to drive the blur behind it. */
     val isAnyModalVisible: Boolean
-        get() = showLanguageModal || showLockTimeoutModal || showMediaQualityModal || showDefaultChatTimerSheet || showDoubleTapModal || showMessageTextSizeModal || showBiometricEnrollmentPrompt || showPictureNotice
+        get() = isEditingDisplayName || showLanguageModal || showLockTimeoutModal || showMediaQualityModal || showDefaultChatTimerSheet || showDoubleTapModal || showMessageTextSizeModal || showBiometricEnrollmentPrompt || showPictureNotice
 }
 
 /**

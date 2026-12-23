@@ -461,7 +461,7 @@ internal fun OtherMessageRow(
                 }
 
                 if (quote != null) {
-                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick)
+                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick, bubbleFill = bubbleFill)
                     Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
                 }
 
@@ -497,7 +497,8 @@ internal fun OtherMessageRow(
                         } else if (media == null || content.isNotBlank()) {
                             MessageBodyText(
                                 text = content,
-                                color = onSurface.copy(alpha = MessageItemDefaults.BODY_ALPHA),
+                                color = MessageItemDefaults.dimmedText(onSurface, bubbleFill),
+                                highlightColor = onSurface,
                                 searchQuery = searchQuery,
                                 isCurrentSearchMatch = isCurrentSearchMatch,
                                 mentions = mentions,
@@ -509,7 +510,7 @@ internal fun OtherMessageRow(
 
                         if (preview != null) {
                             Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
-                            LinkPreviewCard(preview = preview, messageId = messageId, onBubble = onSurface, onClick = { onLinkClick(preview.url) })
+                            LinkPreviewCard(preview = preview, messageId = messageId, onBubble = onSurface, onClick = { onLinkClick(preview.url) }, bubbleFill = bubbleFill)
                         }
 
                         if (viewOnce == null && !metaInVoiceNote) {
@@ -593,6 +594,7 @@ internal fun MessageBodyText(
     onLinkClick: (String) -> Unit = {},
     onLinkCopy: (String) -> Unit = {},
     emojiSize: TextUnit = TextUnit.Unspecified,
+    highlightColor: Color = color,
 ) {
     val bodyStyle = chatMessageBody().let { if (emojiSize.isSpecified) it.copy(fontSize = emojiSize, lineHeight = emojiSize * 1.2f) else it }
     val ranges = remember(text, searchQuery) { ChatSearch.matchRanges(text, searchQuery) }
@@ -608,11 +610,11 @@ internal fun MessageBodyText(
         Text(text = text, style = bodyStyle, color = color)
         return
     }
-    val markStyle = SearchHighlight.style(color, isCurrentSearchMatch)
+    val markStyle = SearchHighlight.style(highlightColor, isCurrentSearchMatch)
     // Read through State, so a new lambda on recomposition does not rebuild the string or restart the gesture
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val currentOnLinkCopy by rememberUpdatedState(onLinkCopy)
-    val marked = remember(formatted, ranges, links, named, isCurrentSearchMatch, color) {
+    val marked = remember(formatted, ranges, links, named, isCurrentSearchMatch, color, highlightColor) {
         val underline = SpanStyle(textDecoration = TextDecoration.Underline)
         val linkStyles = TextLinkStyles(underline)
         val listener = LinkInteractionListener { link -> (link as? LinkAnnotation.Url)?.let { currentOnLinkClick(it.url) } }

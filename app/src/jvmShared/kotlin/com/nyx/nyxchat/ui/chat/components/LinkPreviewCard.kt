@@ -56,6 +56,7 @@ internal fun LinkPreviewCard(
     onBubble: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    bubbleFill: Color = Color.Unspecified,
 ) {
     if (preview.domainOnly) {
         DomainCard(preview, onBubble, onClick, modifier)
@@ -105,7 +106,7 @@ internal fun LinkPreviewCard(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = onBubble.copy(alpha = MessageItemDefaults.BODY_ALPHA),
+                    color = MessageItemDefaults.dimmedText(onBubble, quoteFill(onBubble, bubbleFill)),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -557,6 +557,10 @@
     <string name="paywall_reason_change">Izaberite novi paket. Google Play prikazuje koliko plaćate pre nego što potvrdite.</string>
     <string name="paywall_preparing">Priprema</string>
     <string name="paywall_play_unavailable">Google Play trenutno nije dostupan. Pokušajte kasnije.</string>
+    <string name="paywall_store_unavailable_title">Pretplate još nisu dostupne</string>
+    <string name="paywall_store_unavailable_message">%1$s trenutno ne odgovara. Nastavite besplatno i pretplatite se kasnije u Podešavanjima.</string>
+    <string name="paywall_store_unavailable_card">Pretplate trenutno nisu dostupne. Paketi će se pojaviti ovde čim %1$s odgovori.</string>
+    <string name="plans_back_banner">Pretplate su sada dostupne</string>
     <string name="paywall_pending">Vaša uplata je na čekanju. Pretplata počinje kada je Google potvrdi.</string>
     <string name="paywall_plan_family">Porodica (5 osoba)</string>
     <string name="paywall_price_month">%1$s / mesec</string>
@@ -592,6 +596,7 @@
     <string name="subscription_plan">Paket</string>
     <string name="subscription_plan_free">Besplatno</string>
     <string name="subscription_plan_solo">Lični</string>
+    <string name="subscription_plan_lifetime">Doživotni</string>
     <string name="subscription_plan_family">Porodica</string>
     <string name="subscription_paid_by_code">Aktivacioni kod</string>
     <string name="subscription_plan_trial">Besplatan mesec</string>
