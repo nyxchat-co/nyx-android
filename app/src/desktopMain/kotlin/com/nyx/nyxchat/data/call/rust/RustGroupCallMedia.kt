@@ -39,7 +39,7 @@ import uniffi.navia_call.Room as NativeRoom
  * puts every frame under the sender keys of [frameKeys]: HKDF, 256 bits, the `NYX-GCALL` magic bytes, a window and key ring of 16,
  * failure tolerance -1 and frames dropped while a key is missing, exactly as the phones' key provider is built. The data channel
  * is not encrypted by the library: the keys travel inside the pair ratchet. No name or attribute is sent, the pseudonym is the identity.
- * A dropped key is overwritten at every index of the ring, and video is asked for only from pseudonyms that hold a key.
+ * A dropped key is overwritten at every index of the ring, and the library takes the audio, screen and video of a pseudonym only while it holds a key ([RoomInterface.setProven]).
  */
 @Singleton
 class RustGroupCallMedia internal constructor(
@@ -262,10 +262,7 @@ class RustGroupCallMedia internal constructor(
         val before = synchronized(lock) { sessions.put(event.pid, event.sid) }
         if (before == event.sid) return
         if (before != null) {
-            synchronized(lock) {
-                forget(event.pid)
-                room?.setProven(keyed.toList())
-            }
+            synchronized(lock) { forget(event.pid) }
             mutableEvents.tryEmit(GroupCallMediaEvent.RemoteLeft(event.pid))
         }
         present.add(event.pid)
@@ -275,7 +272,16 @@ class RustGroupCallMedia internal constructor(
 
     /** The leave of a session that another one already replaced is no leave. */
     private fun left(event: RoomEvent.RemoteLeft) {
-        val current = synchronized(lock) { sessions[event.pid] == event.sid && sessions.remove(event.pid) != null }
+        val current = synchronized(lock) {
+            val last = sessions[event.pid] == event.sid
+            if (last) {
+                sessions.remove(event.pid)
+                forget(event.pid)
+            }
+            // The library drops the proof of the pseudonym on any leave, so the live session gets it back
+            room?.setProven(keyed.toList())
+            last
+        }
         if (!current) return
         present.remove(event.pid)
         mutableEvents.tryEmit(GroupCallMediaEvent.RemoteLeft(event.pid))

@@ -281,6 +281,7 @@ class RustGroupCallMediaTest {
 
         assertEquals(listOf(GroupCallMediaEvent.RemoteLeft("a"), GroupCallMediaEvent.RemotePresent("a", false)), seen)
         assertEquals(emptySet<String>(), room.proven.last())
+        assertEquals((0 until 16).toList(), checkNotNull(keys).set.drop(1).map { it.third })
     }
 
     @Test
@@ -298,6 +299,52 @@ class RustGroupCallMediaTest {
 
         assertTrue(seen.isEmpty())
         assertEquals(setOf("a"), media.participants())
+    }
+
+    @Test
+    fun `the leave of a replaced session gives the live session its proof back`() = runBlocking {
+        media.connect(grant, "me", "c".toByteArray())
+        val l = checkNotNull(listener)
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        l.onEvent(RoomEvent.RemotePresent("a", "s2", false))
+        media.frameKeys.setKey("a", byteArrayOf(1), 0)
+
+        l.onEvent(RoomEvent.RemoteLeft("a", "s1"))
+
+        assertEquals(setOf("a"), room.proven.last())
+    }
+
+    @Test
+    fun `a participant that returns after a reconnect with the same session is a leave and a join`() = runTest(UnconfinedTestDispatcher()) {
+        val seen = mutableListOf<GroupCallMediaEvent>()
+        val job = launch { media.events.toList(seen) }
+        media.connect(grant, "me", "c".toByteArray())
+        val l = checkNotNull(listener)
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        seen.clear()
+
+        l.onEvent(RoomEvent.RemoteLeft("a", "s1"))
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        job.cancel()
+
+        assertEquals(listOf(GroupCallMediaEvent.RemoteLeft("a"), GroupCallMediaEvent.RemotePresent("a", false)), seen)
+    }
+
+    @Test
+    fun `the same session announced twice is announced once`() = runTest(UnconfinedTestDispatcher()) {
+        val seen = mutableListOf<GroupCallMediaEvent>()
+        val job = launch { media.events.toList(seen) }
+        media.connect(grant, "me", "c".toByteArray())
+        val l = checkNotNull(listener)
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        seen.clear()
+        room.proven.clear()
+
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        job.cancel()
+
+        assertTrue(seen.isEmpty())
+        assertTrue(room.proven.isEmpty())
     }
 
     @Test
