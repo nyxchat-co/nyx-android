@@ -300,7 +300,7 @@ class MessageRepositoryImpl internal constructor(
      * the chat hides (its row stays until the sweep takes it) is read anew when its time comes.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun expiryTicks(): Flow<Unit> = messageDao.observeNextClock().distinctUntilChanged().flatMapLatest {
+    private fun expiryTicks(): Flow<Unit> = messageDao.observeNextClock().endOnLock().distinctUntilChanged().flatMapLatest {
         flow {
             emit(Unit)
             while (true) {

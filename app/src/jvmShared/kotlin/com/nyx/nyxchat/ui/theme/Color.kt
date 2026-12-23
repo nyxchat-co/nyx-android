@@ -22,3 +22,6 @@ import androidx.compose.ui.graphics.Color
 
 /** What a glyph is painted in before its tint filter recolours it: only the shape and the alpha reach the screen. */
 val GlyphInk = Color.Black
+
+/** The opaque end of an alpha mask: under BlendMode.DstIn only its alpha counts. */
+val MaskInk = Color.Black

@@ -90,6 +90,7 @@ import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
+import com.nyx.nyxchat.ui.theme.MaskInk
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.chatTextSize
 import kotlinx.coroutines.delay
@@ -563,7 +564,7 @@ internal fun MessageInputSection(
                                         val edge = holdHint.value * (size.width + soft)
                                         drawRect(
                                             brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Black, Color.Transparent),
+                                                colors = listOf(MaskInk, Color.Transparent),
                                                 startX = if (rtl) size.width - edge + soft else edge - soft,
                                                 endX = if (rtl) size.width - edge else edge,
                                             ),
