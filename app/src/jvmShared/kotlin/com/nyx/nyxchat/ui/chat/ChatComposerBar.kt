@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,6 +88,7 @@ import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.chatTextSize
+import kotlinx.coroutines.delay
 
 /**
  * Message input section at the bottom.
@@ -232,8 +235,20 @@ internal fun MessageInputSection(
     }
     val showsAttach = attachAvailability !is AttachmentSendAvailability.Hidden
     val hasAttachments = pendingAttachments.isNotEmpty() || pendingVoiceNote != null
-    val isRecording = voiceRecordingMs != null
     val voiceLocked = voiceCapture == VoiceCapture.LOCKED
+    // The recorder starts on press, but the pill shows a recording only once the press has lasted
+    // as long as a long press: a tap shows the hint alone
+    val recorderStarted = voiceRecordingMs != null
+    val holdTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    var holdConfirmed by remember { mutableStateOf(false) }
+    LaunchedEffect(recorderStarted) {
+        holdConfirmed = false
+        if (recorderStarted) {
+            delay(holdTimeoutMs)
+            holdConfirmed = true
+        }
+    }
+    val isRecording = recorderStarted && (holdConfirmed || voiceLocked)
     // How far the held mic has been slid towards cancelling, for the pill's cue
     var voiceSlide by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberMotionReduced()
@@ -422,7 +437,7 @@ internal fun MessageInputSection(
                     ) {
                         // While a voice note records, the pill shows its time and the cancel cue
                         // instead of the field (docs/protocols/attachments.md, "On the device")
-                        if (voiceRecordingMs != null) {
+                        if (isRecording && voiceRecordingMs != null) {
                             VoiceRecordingIndicator(
                                 elapsedMs = voiceRecordingMs,
                                 slideProgress = voiceSlide,
