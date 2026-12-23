@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -61,6 +63,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
@@ -252,11 +256,14 @@ internal fun MessageInputSection(
     // How far the held mic has been slid towards cancelling, for the pill's cue
     var voiceSlide by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberMotionReduced()
-    val holdHint by animateFloatAsState(
-        targetValue = if (showVoiceHoldHint) 1f else 0f,
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Typing hides the hint: the field it covers takes the text
+    val holdHint = animateFloatAsState(
+        targetValue = if (showVoiceHoldHint && isEmpty) 1f else 0f,
         animationSpec = tween(if (reducedMotion) HOLD_HINT_FADE_MS else HOLD_HINT_SWEEP_MS),
         label = "voiceHoldHint",
     )
+    val holdHintShown by remember { derivedStateOf { holdHint.value > 0f } }
     // One line under the field: why the mic is needed
     val voiceHint = microphoneRefusal?.let { stringResource(R.string.attachment_voice_permission_message) }
     val hintShown = voiceHint != null
@@ -415,7 +422,7 @@ internal fun MessageInputSection(
                 NoPersonalizedLearning(enabled = asksIncognito) {
                     Row(
                         modifier = Modifier
-                            .graphicsLayer { alpha = 1f - holdHint }
+                            .graphicsLayer { alpha = 1f - holdHint.value }
                             // The pill stays as tall as the send button beside it, so the composer
                             // holds its height when that button fades in and out. The minimum
                             // counts the field's padding, so a one-line draft sits centred in 48dp.
@@ -526,37 +533,47 @@ internal fun MessageInputSection(
                     }
                 }
 
-                if (holdHint > 0f) {
-                    Text(
-                        text = stringResource(R.string.attachment_voice_hold_hint),
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Light,
-                        fontSize = chatTextSize(),
-                        color = NyxTheme.colors.contentHint,
+                if (holdHintShown) {
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = if (showsAttach) Dimensions.composerAttachInset else Dimensions.paddingMedium)
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                                if (reducedMotion) alpha = holdHint
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                if (!reducedMotion) {
-                                    val soft = size.width / 2
-                                    val edge = holdHint * (size.width + soft)
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(Color.Black, Color.Transparent),
-                                            startX = edge - soft,
-                                            endX = edge,
-                                        ),
-                                        blendMode = BlendMode.DstIn,
-                                    )
+                            .matchParentSize()
+                            .padding(
+                                start = if (showsAttach) Dimensions.composerAttachInset else Dimensions.paddingMedium,
+                                end = 14.dp,
+                            ),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.attachment_voice_hold_hint),
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.Light,
+                            fontSize = chatTextSize(),
+                            color = NyxTheme.colors.contentHint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                    if (reducedMotion) alpha = holdHint.value
                                 }
-                            }
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                                .drawWithContent {
+                                    drawContent()
+                                    if (!reducedMotion) {
+                                        val soft = size.width / 2
+                                        val edge = holdHint.value * (size.width + soft)
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color.Black, Color.Transparent),
+                                                startX = if (rtl) size.width - edge + soft else edge - soft,
+                                                endX = if (rtl) size.width - edge else edge,
+                                            ),
+                                            blendMode = BlendMode.DstIn,
+                                        )
+                                    }
+                                }
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
             }
 
@@ -624,7 +641,7 @@ internal fun MessageInputSection(
             LaunchedEffect(Unit) { onFooterHeightChange(0) }
         }
 
-        // The mic's: why the microphone is needed, with a way to ask again, or that it is held
+        // The mic's: why the microphone is needed, with a way to ask again
         if (voiceHint != null) {
             ComposerHintFooter(
                 text = voiceHint,
@@ -642,8 +659,8 @@ internal fun MessageInputSection(
 
 /**
  * A line of explanation under the composer, on the field's glass: the reason a disabled attach
- * control gives when tapped, or why the microphone is needed, with [actionLabel] to ask for it again. Measured like [ComposerLimitFooter], so the
- * message list keeps its newest bubble clear of it.
+ * control gives when tapped, or why the microphone is needed, with [actionLabel] to ask for it again.
+ * Measured like [ComposerLimitFooter], so the message list keeps its newest bubble clear of it.
  */
 @Composable
 private fun ComposerHintFooter(
