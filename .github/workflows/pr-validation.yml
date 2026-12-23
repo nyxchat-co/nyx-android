@@ -51,6 +51,13 @@ jobs:
           cache-key-prefix: 'gradle-build'
           google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
+      # The Kotlin daemon takes Gradle's 4 GB unless told otherwise, too little for both flavours at once;
+      # a hosted runner has 16 GB.
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
       - name: Check compilation
         run: ./gradlew compilePlayDebugKotlin compileFossDebugKotlin --no-daemon
 
