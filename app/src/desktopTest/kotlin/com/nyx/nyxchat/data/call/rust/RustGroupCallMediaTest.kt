@@ -38,6 +38,7 @@ private class FakeKeys(val callId: String) : FrameKeysInterface {
 private class FakeRoom : RoomInterface {
     val calls = mutableListOf<String>()
     val sinks = mutableMapOf<String?, VideoSink?>()
+    val proven = mutableListOf<Set<String>>()
     var screenSink: VideoSink? = null
     var sent = true
     var screenFailure: CallException? = null
@@ -70,6 +71,10 @@ private class FakeRoom : RoomInterface {
 
     override fun setVideoSink(pid: String?, sink: VideoSink?, maxEdge: UInt) {
         sinks[pid] = sink
+    }
+
+    override fun setProven(pids: List<String>) {
+        proven += pids.toSet()
     }
 
     override fun showVideoOf(visible: List<String>, focused: String?) {
@@ -168,8 +173,8 @@ class RustGroupCallMediaTest {
             RoomEvent.Reconnected,
             RoomEvent.Dropped(DropReason.NOT_RELAYED),
             RoomEvent.Dropped(DropReason.UNAVAILABLE),
-            RoomEvent.RemotePresent("p", true),
-            RoomEvent.RemoteLeft("p"),
+            RoomEvent.RemotePresent("p", "s1", true),
+            RoomEvent.RemoteLeft("p", "s1"),
             RoomEvent.Speakers(listOf("p", "q")),
             RoomEvent.RemoteState("p", true, null),
             RoomEvent.FrameFailure("p", true),
@@ -228,6 +233,71 @@ class RustGroupCallMediaTest {
         assertEquals((0 until 16).toList(), provider.set.drop(1).map { it.third })
         assertTrue(provider.set.drop(1).all { it.first == "p" && it.second.size == 32 })
         assertEquals(listOf("show [] null"), room.calls)
+    }
+
+    @Test
+    fun `the keyed pseudonyms are proven to a room when it opens`() = runBlocking {
+        media.frameKeys.setKey("a", byteArrayOf(1), 0)
+
+        media.connect(grant, "me", "c".toByteArray())
+
+        assertEquals(listOf(setOf("a")), room.proven)
+    }
+
+    @Test
+    fun `a key set proves its pseudonym, and a dropped key takes the proof back`() = runBlocking {
+        media.connect(grant, "me", "c".toByteArray())
+        media.frameKeys.setKey("a", byteArrayOf(1), 0)
+        media.frameKeys.setKey("b", byteArrayOf(2), 0)
+
+        media.frameKeys.dropKey("a")
+
+        assertEquals(listOf(emptySet(), setOf("a"), setOf("a", "b"), setOf("b")), room.proven)
+    }
+
+    @Test
+    fun `the proven set is handed over again when a participant arrives`() = runBlocking {
+        media.connect(grant, "me", "c".toByteArray())
+        media.frameKeys.setKey("a", byteArrayOf(1), 0)
+        room.proven.clear()
+
+        checkNotNull(listener).onEvent(RoomEvent.RemotePresent("a", "s1", false))
+
+        assertEquals(listOf(setOf("a")), room.proven)
+    }
+
+    @Test
+    fun `a new session under a known pseudonym is a leave and a join and holds no proof`() = runTest(UnconfinedTestDispatcher()) {
+        val seen = mutableListOf<GroupCallMediaEvent>()
+        val job = launch { media.events.toList(seen) }
+        media.connect(grant, "me", "c".toByteArray())
+        val l = checkNotNull(listener)
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", true))
+        media.frameKeys.setKey("a", byteArrayOf(1), 0)
+        seen.clear()
+
+        l.onEvent(RoomEvent.RemotePresent("a", "s2", true))
+        job.cancel()
+
+        assertEquals(listOf(GroupCallMediaEvent.RemoteLeft("a"), GroupCallMediaEvent.RemotePresent("a", false)), seen)
+        assertEquals(emptySet<String>(), room.proven.last())
+    }
+
+    @Test
+    fun `the leave of a session that another one replaced is no leave`() = runTest(UnconfinedTestDispatcher()) {
+        val seen = mutableListOf<GroupCallMediaEvent>()
+        val job = launch { media.events.toList(seen) }
+        media.connect(grant, "me", "c".toByteArray())
+        val l = checkNotNull(listener)
+        l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
+        l.onEvent(RoomEvent.RemotePresent("a", "s2", false))
+        seen.clear()
+
+        l.onEvent(RoomEvent.RemoteLeft("a", "s1"))
+        job.cancel()
+
+        assertTrue(seen.isEmpty())
+        assertEquals(setOf("a"), media.participants())
     }
 
     @Test

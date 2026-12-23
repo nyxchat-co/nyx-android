@@ -70,6 +70,7 @@ class RustGroupCallMedia internal constructor(
                 latestKeys.put(pid, material, index)
                 keyed.add(pid)
                 keys?.setKey(pid, material, index)
+                room?.setProven(keyed.toList())
             }
         }
 
@@ -77,13 +78,22 @@ class RustGroupCallMedia internal constructor(
 
         override fun dropKey(pid: String) {
             synchronized(lock) {
-                latestKeys.remove(pid)
-                keyed.remove(pid)
-                val random = SecureRandom()
-                keys?.let { provider -> repeat(KEY_RING) { provider.setKey(pid, ByteArray(KEY_BYTES).also(random::nextBytes), it) } }
+                forget(pid)
+                room?.setProven(keyed.toList())
             }
         }
     }
+
+    /** Forgets the key of [pid] and overwrites it at every index of the ring. Call under [lock]. */
+    private fun forget(pid: String) {
+        latestKeys.remove(pid)
+        keyed.remove(pid)
+        val random = SecureRandom()
+        keys?.let { provider -> repeat(KEY_RING) { provider.setKey(pid, ByteArray(KEY_BYTES).also(random::nextBytes), it) } }
+    }
+
+    /** The session the room last showed for each pseudonym. Guarded by [lock]. */
+    private val sessions = HashMap<String, String>()
 
     private val present: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -92,6 +102,7 @@ class RustGroupCallMedia internal constructor(
     override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray) {
         close()
         present.clear()
+        synchronized(lock) { sessions.clear() }
         val provider = newKeys(String(ratchetSalt, Charsets.UTF_8))
         synchronized(lock) {
             keys = provider
@@ -108,6 +119,7 @@ class RustGroupCallMedia internal constructor(
         }
         synchronized(lock) {
             room = next
+            next.setProven(keyed.toList())
             views.forEach { (target, view) -> sink(next, target, view) }
             screenView?.let { screenSink(next, it) }
         }
@@ -119,6 +131,7 @@ class RustGroupCallMedia internal constructor(
         synchronized(lock) {
             latestKeys.clear()
             keyed.clear()
+            sessions.clear()
         }
     }
 
@@ -223,12 +236,12 @@ class RustGroupCallMedia internal constructor(
                 is RoomEvent.Reconnected -> GroupCallMediaEvent.Reconnected
                 is RoomEvent.Dropped -> GroupCallMediaEvent.Dropped(if (event.reason == DropReason.NOT_RELAYED) GroupCallFailure.MEDIA else GroupCallFailure.UNAVAILABLE)
                 is RoomEvent.RemotePresent -> {
-                    present.add(event.pid)
-                    GroupCallMediaEvent.RemotePresent(event.pid, event.existing)
+                    present(event)
+                    return@nativeCallback
                 }
                 is RoomEvent.RemoteLeft -> {
-                    present.remove(event.pid)
-                    GroupCallMediaEvent.RemoteLeft(event.pid)
+                    left(event)
+                    return@nativeCallback
                 }
                 is RoomEvent.Data -> GroupCallMediaEvent.Data(event.pid, event.payload)
                 is RoomEvent.Speakers -> GroupCallMediaEvent.Speakers(event.pids.toSet())
@@ -239,6 +252,33 @@ class RustGroupCallMedia internal constructor(
             }
             mutableEvents.tryEmit(mapped)
         }
+    }
+
+    /**
+     * A session other than the one seen for the pseudonym is the old one leaving and a new one joining, and the new one holds no key
+     * of the old. The library takes tracks only of the proven, so the set is handed to it again after every arrival.
+     */
+    private fun present(event: RoomEvent.RemotePresent) {
+        val before = synchronized(lock) { sessions.put(event.pid, event.sid) }
+        if (before == event.sid) return
+        if (before != null) {
+            synchronized(lock) {
+                forget(event.pid)
+                room?.setProven(keyed.toList())
+            }
+            mutableEvents.tryEmit(GroupCallMediaEvent.RemoteLeft(event.pid))
+        }
+        present.add(event.pid)
+        mutableEvents.tryEmit(GroupCallMediaEvent.RemotePresent(event.pid, event.existing && before == null))
+        synchronized(lock) { room?.setProven(keyed.toList()) }
+    }
+
+    /** The leave of a session that another one already replaced is no leave. */
+    private fun left(event: RoomEvent.RemoteLeft) {
+        val current = synchronized(lock) { sessions[event.pid] == event.sid && sessions.remove(event.pid) != null }
+        if (!current) return
+        present.remove(event.pid)
+        mutableEvents.tryEmit(GroupCallMediaEvent.RemoteLeft(event.pid))
     }
 
     private companion object {
