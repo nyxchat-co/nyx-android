@@ -574,6 +574,10 @@
     <string name="paywall_reason_change">یک طرح جدید انتخاب کنید. Google Play پیش از تأیید شما، مبلغ پرداختی را نشان می‌دهد.</string>
     <string name="paywall_preparing">در حال آماده‌سازی</string>
     <string name="paywall_play_unavailable">اکنون دسترسی به Google Play ممکن نیست. بعداً دوباره تلاش کنید.</string>
+    <string name="paywall_store_unavailable_title">اشتراک‌ها هنوز در دسترس نیستند</string>
+    <string name="paywall_store_unavailable_message">%1$s اکنون پاسخ نمی‌دهد. به‌صورت رایگان ادامه دهید و بعداً از تنظیمات مشترک شوید.</string>
+    <string name="paywall_store_unavailable_card">اشتراک‌ها اکنون در دسترس نیستند. به‌محض پاسخ %1$s، طرح‌ها اینجا نمایش داده می‌شوند.</string>
+    <string name="plans_back_banner">اشتراک‌ها اکنون در دسترس هستند</string>
     <string name="paywall_pending">پرداخت شما در انتظار است. اشتراک با تأیید Google آغاز می‌شود.</string>
     <string name="paywall_plan_family">خانواده (۵ نفر)</string>
     <string name="paywall_price_month">%1$s / ماه</string>

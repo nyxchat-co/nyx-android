@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,8 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.BuildConfig
@@ -30,6 +34,7 @@ import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.InfoModal
 import com.nyx.nyxchat.ui.components.PaywallCodeLink
 import com.nyx.nyxchat.ui.components.PaywallLegalLinks
+import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.settings.RedeemCodeSheet
@@ -120,6 +125,7 @@ fun PaywallScreen(
                 Text(text = stringResource(R.string.paywall_preparing), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
                 return@BackupActionScaffold
             }
+            if (state.storeUnavailableCard) StoreUnavailableCard()
             Text(text = stringResource(reasonText(if (state.linked) PaywallReason.LINKED else state.reason, codesOnly = !state.sells, trial = showsTrial)), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
             if (showsTrial && !canContinueFree && state.reason != PaywallReason.SETTINGS) {
                 Text(text = stringResource(R.string.paywall_trial_free_note), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
@@ -128,7 +134,7 @@ fun PaywallScreen(
                 Text(text = stringResource(R.string.paywall_trial_starting), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             }
             if (!state.linked) {
-                state.notice?.let { Text(text = stringResource(noticeText(it)), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium) }
+                state.notice?.takeUnless { state.storeUnavailableCard }?.let { Text(text = stringResource(noticeText(it)), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium) }
                 // A tap on buy waits for the keys document, over Tor for a while
                 if (state.loading || (state.busy && !state.canBuy)) {
                     Text(text = stringResource(R.string.paywall_preparing), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
@@ -169,7 +175,39 @@ fun PaywallScreen(
             icon = NyxIcons.InfoCircle,
         )
     }
+    // No Back, outside tap or close: the step goes on only by Continue, or by the plans Play sends meanwhile
+    InfoModal(
+        isVisible = state.storeUnavailableModal,
+        title = stringResource(R.string.paywall_store_unavailable_title),
+        message = stringResource(R.string.paywall_store_unavailable_message, STORE_NAME),
+        primaryButtonText = stringResource(R.string.pin_entry_continue),
+        onPrimaryClick = {
+            viewModel.continueFree()
+            leave()
+        },
+        onDismiss = {},
+        isDismissible = false,
+        icon = NyxIcons.InfoCircle,
+    )
     if (redeeming) RedeemCodeSheet(viewModel = redeemer, onDismiss = { redeeming = false })
+}
+
+/** Play out of reach on the screen opened after setup: said at the top, until the plans Play sends replace it. */
+@Composable
+private fun StoreUnavailableCard() {
+    SettingsCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Dimensions.paddingMedium)
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
+            verticalAlignment = Alignment.Top,
+        ) {
+            NyxIcon(glyph = NyxIcons.InfoCircle, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+            Text(text = stringResource(R.string.paywall_store_unavailable_card, STORE_NAME), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 /** Restore purchases where a store sells, and Redeem an activation code. */

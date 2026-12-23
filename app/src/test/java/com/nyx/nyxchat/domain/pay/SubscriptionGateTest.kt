@@ -20,6 +20,33 @@ class SubscriptionGateTest {
     private val gate = SubscriptionGate(subscriptionUseCase(ui, facts, store), ui, requests, store, FreeMonth.None)
 
     @Test
+    fun `a person who met the store without plans gets the banner once it has them, not the arrival paywall, until it is closed`() = runTest {
+        val plansBack = PlansBack(ui)
+        val missed = SubscriptionGate(subscriptionUseCase(ui, facts, store), ui, requests, store, FreeMonth.None, plansBack)
+        ui.storeMissed = true
+
+        assertFalse(missed.offerOnArrival())
+        assertTrue(plansBack.shown.value)
+        assertNull(requests.pending.value)
+
+        plansBack.close()
+        assertFalse(ui.storeMissed)
+        assertFalse(plansBack.shown.value)
+    }
+
+    @Test
+    fun `the plans banner never shows on a linked device`() = runTest {
+        val plansBack = PlansBack(ui)
+        val linked = SubscriptionGate(subscriptionUseCase(ui, FakeFacts(linked = true), store), ui, requests, store, FreeMonth.None, plansBack)
+        ui.storeMissed = true
+
+        linked.offerOnArrival()
+
+        assertFalse(plansBack.shown.value)
+        assertFalse(ui.storeMissed)
+    }
+
+    @Test
     fun `a free account is sent to the paywall and an active one goes on`() = runTest {
         assertTrue(gate.blocks(PaywallReason.GROUP))
         assertEquals(PaywallReason.GROUP, requests.pending.value)

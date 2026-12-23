@@ -17,6 +17,7 @@ open class FakePlayStore(var held: List<PlayHolding>? = emptyList(), override va
 class FakeUiState(var enforcedNow: Boolean = false, override var offerSeen: Boolean = false, override var hadSubscription: Boolean = false) : PayUiState {
     override var lastBought: Plan? = null
     override var lastBasePlan: String? = null
+    override var storeMissed = false
     override fun enforced() = enforcedNow
     override fun setEnforced(value: Boolean) {
         enforcedNow = value

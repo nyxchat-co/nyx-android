@@ -558,6 +558,10 @@
     <string name="paywall_reason_change">Выберите новый тариф. Google Play покажет, сколько вы заплатите, прежде чем вы подтвердите.</string>
     <string name="paywall_preparing">Подготовка</string>
     <string name="paywall_play_unavailable">Google Play сейчас недоступен. Попробуйте позже.</string>
+    <string name="paywall_store_unavailable_title">Подписки пока недоступны</string>
+    <string name="paywall_store_unavailable_message">%1$s сейчас не отвечает. Продолжите бесплатно и оформите подписку позже в настройках.</string>
+    <string name="paywall_store_unavailable_card">Подписки сейчас недоступны. Тарифы появятся здесь, как только %1$s ответит.</string>
+    <string name="plans_back_banner">Подписки теперь доступны</string>
     <string name="paywall_pending">Платёж ожидает подтверждения. Подписка начнётся, когда Google его подтвердит.</string>
     <string name="paywall_plan_family">Семья (5 человек)</string>
     <string name="paywall_price_month">%1$s / мес.</string>

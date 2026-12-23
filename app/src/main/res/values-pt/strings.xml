@@ -557,6 +557,10 @@
     <string name="paywall_reason_change">Escolha um novo plano. O Google Play mostra o que você paga antes de confirmar.</string>
     <string name="paywall_preparing">Preparando</string>
     <string name="paywall_play_unavailable">O Google Play não está acessível agora. Tente de novo mais tarde.</string>
+    <string name="paywall_store_unavailable_title">As assinaturas ainda não estão disponíveis</string>
+    <string name="paywall_store_unavailable_message">%1$s não responde neste momento. Continue grátis e assine mais tarde nas Definições.</string>
+    <string name="paywall_store_unavailable_card">As assinaturas não estão disponíveis neste momento. Os planos aparecem aqui assim que %1$s responder.</string>
+    <string name="plans_back_banner">As assinaturas já estão disponíveis</string>
     <string name="paywall_pending">Seu pagamento está pendente. A assinatura começa quando o Google confirmar.</string>
     <string name="paywall_plan_family">Família (5 pessoas)</string>
     <string name="paywall_price_month">%1$s / mês</string>

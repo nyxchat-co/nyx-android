@@ -557,6 +557,10 @@
     <string name="paywall_reason_change">选择新套餐。确认前，Google Play 会显示你要支付的金额。</string>
     <string name="paywall_preparing">准备中</string>
     <string name="paywall_play_unavailable">目前无法连接 Google Play。请稍后再试。</string>
+    <string name="paywall_store_unavailable_title">订阅暂不可用</string>
+    <string name="paywall_store_unavailable_message">%1$s 目前没有响应。请先免费继续使用，稍后在“设置”中订阅。</string>
+    <string name="paywall_store_unavailable_card">订阅目前不可用。%1$s 一有响应，套餐就会显示在这里。</string>
+    <string name="plans_back_banner">现在可以订阅了</string>
     <string name="paywall_pending">你的付款待处理。Google 确认后订阅开始。</string>
     <string name="paywall_plan_family">家庭（5 人）</string>
     <string name="paywall_price_month">%1$s / 月</string>

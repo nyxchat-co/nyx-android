@@ -558,6 +558,10 @@
     <string name="paywall_reason_change">Choisissez une nouvelle formule. Google Play affiche ce que vous payez avant que vous confirmiez.</string>
     <string name="paywall_preparing">Préparation en cours</string>
     <string name="paywall_play_unavailable">Google Play est injoignable pour le moment. Réessayez plus tard.</string>
+    <string name="paywall_store_unavailable_title">Les abonnements ne sont pas encore disponibles</string>
+    <string name="paywall_store_unavailable_message">%1$s ne répond pas pour le moment. Continuez gratuitement et abonnez-vous plus tard dans les Paramètres.</string>
+    <string name="paywall_store_unavailable_card">Les abonnements ne sont pas disponibles pour le moment. Les formules s\'afficheront ici dès que %1$s répondra.</string>
+    <string name="plans_back_banner">Les abonnements sont maintenant disponibles</string>
     <string name="paywall_pending">Votre paiement est en attente. L’abonnement commence quand Google le confirme.</string>
     <string name="paywall_plan_family">Famille (5 personnes)</string>
     <string name="paywall_price_month">%1$s / mois</string>

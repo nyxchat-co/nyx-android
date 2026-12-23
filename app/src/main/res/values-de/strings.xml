@@ -558,6 +558,10 @@
     <string name="paywall_reason_change">Wähle einen neuen Tarif. Google Play zeigt dir, was du zahlst, bevor du bestätigst.</string>
     <string name="paywall_preparing">Wird vorbereitet</string>
     <string name="paywall_play_unavailable">Google Play ist gerade nicht erreichbar. Versuche es später erneut.</string>
+    <string name="paywall_store_unavailable_title">Abos sind noch nicht verfügbar</string>
+    <string name="paywall_store_unavailable_message">%1$s antwortet gerade nicht. Mach kostenlos weiter und schließ das Abo später in den Einstellungen ab.</string>
+    <string name="paywall_store_unavailable_card">Abos sind gerade nicht verfügbar. Die Tarife erscheinen hier, sobald %1$s antwortet.</string>
+    <string name="plans_back_banner">Abos sind jetzt verfügbar</string>
     <string name="paywall_pending">Deine Zahlung steht noch aus. Das Abo beginnt, sobald Google sie bestätigt.</string>
     <string name="paywall_plan_family">Familie (5 Personen)</string>
     <string name="paywall_price_month">%1$s / Monat</string>

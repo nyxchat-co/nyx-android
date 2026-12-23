@@ -52,6 +52,7 @@ import com.nyx.nyxchat.ui.navigation.pastPin
 import com.nyx.nyxchat.ui.newcontact.NewContactScreen
 import com.nyx.nyxchat.ui.paywall.PaywallScreen
 import com.nyx.nyxchat.ui.paywall.PaywallViewModel
+import com.nyx.nyxchat.ui.paywall.PlansBackBannerHost
 import com.nyx.nyxchat.ui.paywall.SubscriptionEndedBannerHost
 import com.nyx.nyxchat.ui.pinsetup.PinSetupScreen
 import com.nyx.nyxchat.ui.presence.PresenceCheckScreen
@@ -192,6 +193,8 @@ fun MainNavigation(
             if (isPastOnboarding) FlexibleUpdateBannerHost()
             // A subscription that ended: the person can still receive, and sees how to start again. The plans need no banner that leads to them
             if (isPastOnboarding && currentRoute != Destinations.PAYWALL_ROUTE) SubscriptionEndedBannerHost()
+            // The store had no plans when the person met it, and has them now
+            if (isPastOnboarding && currentRoute != Destinations.PAYWALL_ROUTE) PlansBackBannerHost()
             // Shows only while the phone is almost full and the user has not dismissed it
             if (isPastOnboarding) {
                 LowSpaceBanner(onOpenStorage = { navController.navigate(Destinations.STORAGE) { launchSingleTop = true } })

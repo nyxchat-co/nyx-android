@@ -93,6 +93,9 @@ data class SubscriptionStatus(
     /** The offer is worth drawing: Play answered that the account holds no plan, or the free month is there to start; nothing else holds it up, and the main device is the one that buys. */
     val wantsOffer: Boolean get() = enforced && tier == Tier.FREE && plan == null && (canSubscribe || canStartTrial)
 
+    /** The setup step is worth drawing. A build that sells shows it to every free main device, even when Play's purchase list did not come: the step then says Play is out of reach and asks again. */
+    fun wantsOfferAtSetup(sells: Boolean): Boolean = if (sells) enforced && tier == Tier.FREE && plan == null && !isLinked else wantsOffer
+
     /** A feature that needs a subscription opens the paywall here. */
     val gated: Boolean get() = enforced && tier != Tier.ACTIVE
 
@@ -218,6 +221,35 @@ interface PayUiState {
 
     /** The base plan of the last purchase this install's own flow made ([basePlanOf]), which Play does not say of a held purchase; null until one. */
     var lastBasePlan: String?
+
+    /** The store had no plans when the person met it, at the setup step or in Settings: once it has them, a banner says so. */
+    var storeMissed: Boolean
+        get() = false
+        set(_) {}
+}
+
+/**
+ * The banner that the plans are there now, for a person who met the store without them. A check that finds the plans shows it; a tap, its close, or a
+ * plan held ends it for good. Only [PayUiState.storeMissed] is kept, so the next check after a restart shows it again until then.
+ */
+@Singleton
+class PlansBack @Inject constructor(private val ui: PayUiState) {
+    private val _shown = MutableStateFlow(false)
+    val shown: StateFlow<Boolean> = _shown
+
+    fun missed() {
+        ui.storeMissed = true
+    }
+
+    /** A check found plans for a person whose [status] it is. */
+    fun found(status: SubscriptionStatus) {
+        if (ui.storeMissed && status.wantsOfferAtSetup(sells = true)) _shown.value = true
+    }
+
+    fun close() {
+        ui.storeMissed = false
+        _shown.value = false
+    }
 }
 
 /** The `pay.enforce` of the sessions the mediator opens. */
@@ -381,6 +413,7 @@ class SubscriptionGate @Inject constructor(
     private val requests: PaywallRequests,
     private val store: PlayStore,
     private val freeMonth: FreeMonth,
+    private val plansBack: PlansBack = PlansBack(ui),
 ) : PaywallGate {
     override suspend fun blocks(reason: PaywallReason): Boolean {
         if (!status.current().gated) return false
@@ -392,7 +425,7 @@ class SubscriptionGate @Inject constructor(
         // A slow status read must not flash an empty paywall where there is nothing to offer
         if (!store.sells && freeMonth === FreeMonth.None) return false
         return try {
-            withTimeoutOrNull(SETUP_STATUS_MS) { status.current() }?.wantsOffer ?: true
+            withTimeoutOrNull(SETUP_STATUS_MS) { status.current() }?.wantsOfferAtSetup(store.sells) ?: true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -407,6 +440,16 @@ class SubscriptionGate @Inject constructor(
     }
 
     override suspend fun offerOnArrival(): Boolean {
+        if (ui.storeMissed) {
+            val now = status.current()
+            if (now.isLinked || now.tier == Tier.ACTIVE) {
+                plansBack.close()
+            } else if (now.wantsOfferAtSetup(store.sells) && store.choices().isNotEmpty()) {
+                plansBack.found(now)
+            }
+            // The banner leads to the plans; no paywall opens over Home
+            return false
+        }
         if (ui.offerSeen) return false
         val now = status.current()
         if (!now.wantsOffer) return false

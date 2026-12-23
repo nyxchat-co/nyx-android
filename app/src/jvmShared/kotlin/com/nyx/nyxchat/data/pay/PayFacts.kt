@@ -49,7 +49,12 @@ class PayUiPrefs @Inject constructor(private val preferences: AutoDownloadPrefer
         get() = preferences.getString(KEY_LAST_BASE)?.takeIf { it.isNotEmpty() }
         set(value) = preferences.putString(KEY_LAST_BASE, value.orEmpty())
 
+    override var storeMissed: Boolean
+        get() = preferences.getString(KEY_STORE_MISSED) == "1"
+        set(value) = preferences.putString(KEY_STORE_MISSED, if (value) "1" else "0")
+
     private companion object {
+        const val KEY_STORE_MISSED = "pay_store_missed"
         const val KEY_LAST_BASE = "pay_last_base_plan"
         const val KEY_HAD = "pay_had_subscription"
         const val KEY_LAST_BOUGHT = "pay_last_bought"

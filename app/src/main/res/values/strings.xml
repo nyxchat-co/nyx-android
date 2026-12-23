@@ -592,6 +592,10 @@
     <string name="paywall_reason_change">Pick a new plan. Google Play shows what you pay before you confirm.</string>
     <string name="paywall_preparing">Getting ready</string>
     <string name="paywall_play_unavailable">Google Play is not reachable right now. Try again later.</string>
+    <string name="paywall_store_unavailable_title">Subscriptions aren\'t available yet</string>
+    <string name="paywall_store_unavailable_message">%1$s isn\'t answering right now. Continue for free and subscribe later in Settings.</string>
+    <string name="paywall_store_unavailable_card">Subscriptions aren\'t available right now. Plans appear here as soon as %1$s answers.</string>
+    <string name="plans_back_banner">Subscriptions are available now</string>
     <string name="paywall_pending">Your payment is pending. The subscription starts when Google confirms it.</string>
     <string name="paywall_plan_family">Family (5 people)</string>
     <string name="paywall_price_month">%1$s / month</string>
