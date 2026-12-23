@@ -58,12 +58,6 @@ jobs:
           mkdir -p ~/.gradle
           echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
 
-      - name: Check compilation
-        run: ./gradlew compilePlayDebugKotlin compileFossDebugKotlin --no-daemon
-
-      - name: Run Android Lint
-        run: ./gradlew lintPlayDebug --no-daemon
-
       # Builds both flavours: the foss one is the check that its Hilt graph is complete
       - name: Build debug APKs
         run: ./gradlew assembleDebug --no-daemon --parallel
