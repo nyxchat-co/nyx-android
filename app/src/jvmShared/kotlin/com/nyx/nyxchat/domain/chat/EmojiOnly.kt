@@ -1,22 +1,22 @@
 package com.nyx.nyxchat.domain.chat
 
 /**
- * How many emoji a text is made of, when it is nothing but one to three of them.
+ * How many emoji a text is made of, when it is nothing but one to five of them.
  *
- * The answer is 1 to 3 for a body of that many emoji graphemes with only whitespace between
+ * The answer is 1 to 5 for a body of that many emoji graphemes with only whitespace between
  * them, and 0 for anything else, the empty body included. The rules are hand-written over code
  * point tables so the JVM and the device agree; the vectors in `emoji_only_vectors.json` are
  * shared with nyx-ios.
  */
 object EmojiOnly {
 
-    const val MAX = 3
+    const val MAX = 5
 
-    /** Three of the longest sequences with whitespace between fit well inside this; a longer text is prose. */
-    private const val MAX_CHARS = 64
+    /** Five of the longest sequences with whitespace between fit well inside this; a longer text is prose. */
+    private const val MAX_CHARS = 96
 
     fun count(text: String): Int {
-        val trimmed = text.trim()
+        val trimmed = text.trim { Character.isWhitespace(it) }
         if (trimmed.length > MAX_CHARS) return 0
         var i = 0
         var count = 0

@@ -90,7 +90,7 @@ internal fun pendingStrength(status: MessageStatus): Float = when (status) {
     else -> 1f
 }
 
-/** The size a text of one to three emoji and nothing else is drawn at, without a bubble; null for any other message. */
+/** The size a text of one to five emoji and nothing else is drawn at, without a bubble; null for any other message. */
 private fun bigEmojiSize(
     content: String,
     media: MediaSummary?,
@@ -104,6 +104,8 @@ private fun bigEmojiSize(
         1 -> 48.sp
         2 -> 40.sp
         3 -> 32.sp
+        4 -> 28.sp
+        5 -> 24.sp
         else -> null
     }
 }
