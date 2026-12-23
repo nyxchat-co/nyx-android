@@ -169,11 +169,12 @@ class PaywallViewModel @Inject constructor(
         val offered = loaded?.second ?: plans.takeIf { it.isCompleted }?.getCompleted().orEmpty()
         plans.cancel()
         val choices = if (reason == PaywallReason.CHANGE) changeable(first, offered) ?: return@coroutineScope leave() else offered
-        val noOffer = first != null && when (reason) {
-            PaywallReason.SETUP -> !first.wantsOfferAtSetup(store.sells)
-            PaywallReason.ARRIVAL -> !first.wantsOffer
-            else -> false
-        }
+        val noOffer = first != null &&
+            when (reason) {
+                PaywallReason.SETUP -> !first.wantsOfferAtSetup(store.sells)
+                PaywallReason.ARRIVAL -> !first.wantsOffer
+                else -> false
+            }
         // A build with no store has only the free month to offer; Play out of reach is said so and asked again
         val nothingSold = reason == PaywallReason.SETUP && !store.sells && first?.canStartTrial != true
         if (noOffer || nothingSold) {
