@@ -141,6 +141,8 @@ class MemoryState(override var lapsed: Boolean = false) : PayStateStore {
         mailboxNotBefores[mailbox to epoch] = at
     }
 
+    override var lifetimeOwner: String? = null
+
     val paidThroughs = mutableMapOf<String, LocalDate>()
 
     override fun paidThrough(kind: String): LocalDate? = paidThroughs[kind]

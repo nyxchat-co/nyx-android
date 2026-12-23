@@ -596,6 +596,7 @@
     <string name="subscription_plan">Plano</string>
     <string name="subscription_plan_free">Grátis</string>
     <string name="subscription_plan_solo">Pessoal</string>
+    <string name="subscription_plan_lifetime">Vitalício</string>
     <string name="subscription_plan_family">Família</string>
     <string name="subscription_paid_by_code">Código de ativação</string>
     <string name="subscription_plan_trial">Mês grátis</string>

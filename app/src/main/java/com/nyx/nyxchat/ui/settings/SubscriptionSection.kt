@@ -110,7 +110,7 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
     var redeeming by remember { mutableStateOf(false) }
     val redeemer = hiltViewModel<RedeemViewModel>()
     val canRedeem by produceState(false, redeemer) { value = redeemer.canRedeem() }
-    val offersSubscribe = (viewModel.sells || status.canStartTrial) && !status.isLinked && (status.canSubscribe || status.tier != Tier.ACTIVE)
+    val offersSubscribe = (viewModel.sells || status.canStartTrial) && !status.isLinked && (status.canSubscribe || status.tier != Tier.ACTIVE) && !status.isLifetime
     val familyCodes by produceState(0, viewModel, status.plan) { value = viewModel.familyCodes() }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
         if (status.showsBanner) {
@@ -184,7 +184,7 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
                 )
             }
             // With Subscribe on show the paywall offers the code; without it this row is the only way in
-            if (BuildConfig.PAY_CODE_ENTRY && canRedeem && !offersSubscribe) {
+            if (BuildConfig.PAY_CODE_ENTRY && canRedeem && !offersSubscribe && !status.isLifetime) {
                 SettingsSectionDivider()
                 SettingsRow(
                     label = stringResource(R.string.redeem_title),
@@ -276,6 +276,7 @@ private fun FactRow(label: String, value: String, supportingText: String? = null
 internal fun planName(status: SubscriptionStatus): Int = when {
     status.trialStarting -> R.string.subscription_plan_trial
     status.planIsFree -> R.string.subscription_plan_free
+    status.plan == Plan.LIFETIME -> R.string.subscription_plan_lifetime
     status.plan == Plan.TRIAL -> R.string.subscription_plan_trial
     status.plan == Plan.FAMILY || status.plan == Plan.FAMILY_MEMBER -> R.string.subscription_plan_family
     else -> R.string.subscription_plan_solo

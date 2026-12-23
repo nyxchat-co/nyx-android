@@ -596,6 +596,7 @@
     <string name="subscription_plan">套餐</string>
     <string name="subscription_plan_free">免费</string>
     <string name="subscription_plan_solo">个人</string>
+    <string name="subscription_plan_lifetime">终身</string>
     <string name="subscription_plan_family">家庭</string>
     <string name="subscription_paid_by_code">激活码</string>
     <string name="subscription_plan_trial">免费一个月</string>

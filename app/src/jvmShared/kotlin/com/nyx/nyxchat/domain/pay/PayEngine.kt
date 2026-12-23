@@ -145,10 +145,11 @@ class PayEngine internal constructor(
         val epoch = PayEpoch.wanted(now).firstOrNull { wallet.tokenCount(it) == 0 } ?: PayEpoch.of(now)
         val pending = pendingFor(epoch, credential) ?: return@withLock IssueResult.UNKNOWN
         when (val reply = issuer.post(credential, epoch, pending.request)) {
-            is IssueReply.Signed -> if (settle(epoch, pending, reply, credential.kind)) IssueResult.ISSUED else IssueResult.UNKNOWN
+            is IssueReply.Signed -> if (settle(epoch, pending, reply, credential)) IssueResult.ISSUED else IssueResult.UNKNOWN
             is IssueReply.Unreachable -> IssueResult.UNKNOWN
             is IssueReply.Refused -> when (reply.code) {
                 NOT_ENTITLED -> {
+                    forgetLifetime(credential)
                     state.lapsed = wasLapsed
                     IssueResult.REFUSED
                 }
@@ -247,10 +248,10 @@ class PayEngine internal constructor(
         for (credential in inTurn(epoch, credentials)) {
             val pending = pendingFor(epoch, credential) ?: return Step.Halt
             when (val reply = issuer.post(credential, epoch, pending.request)) {
-                is IssueReply.Signed -> return if (settle(epoch, pending, reply, credential.kind)) Step.Next else Step.Halt
+                is IssueReply.Signed -> return if (settle(epoch, pending, reply, credential)) Step.Next else Step.Halt
                 is IssueReply.Unreachable -> return Step.Halt
                 is IssueReply.Refused -> when (reply.code) {
-                    NOT_ENTITLED -> Unit
+                    NOT_ENTITLED -> forgetLifetime(credential)
                     RATE_LIMITED -> return Step.Retry(RATE_LIMIT_WAIT_MS)
                     TOO_EARLY -> notYet = true
                     // The issuer signed other bytes for this credential: another credential may still be signed for these
@@ -318,7 +319,7 @@ class PayEngine internal constructor(
         }
     }
 
-    private suspend fun settle(epoch: String, pending: PendingBatch, reply: IssueReply.Signed, kind: String): Boolean {
+    private suspend fun settle(epoch: String, pending: PendingBatch, reply: IssueReply.Signed, credential: Credential): Boolean {
         val tokens = try {
             crypto.finalize(pending.state, reply.response)
         } catch (e: PayCryptoException) {
@@ -328,10 +329,21 @@ class PayEngine internal constructor(
         }
         wallet.settleIssue(epoch, tokens)
         state.clearPendingOwner(epoch)
-        keepPaidThrough(kind, reply.paidThrough)
+        if (credential.kind == CODE && reply.paidThrough == LIFETIME_DAY) {
+            state.lifetimeOwner = lifetimeTag(credential)
+        } else {
+            keepPaidThrough(credential.kind, reply.paidThrough)
+        }
         state.lapsed = false
         tokensChanged()
         return true
+    }
+
+    private fun lifetimeTag(credential: Credential): String = sha256(credential.value.toByteArray()).toHex()
+
+    /** The refusal of the code that made this install lifetime ends it; a refusal of any other credential leaves it. */
+    private fun forgetLifetime(credential: Credential) {
+        if (state.lifetimeOwner == lifetimeTag(credential)) state.lifetimeOwner = null
     }
 
     /** A code keeps the later date it was told. A store purchase keeps the latest, unless its last paid day is already past: that is a grace period, not the end of what was paid. */

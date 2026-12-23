@@ -1363,6 +1363,7 @@ s subscription_payment_problem=문제 있음, App Store 확인
 s subscription_plan=요금제
 s subscription_plan_family=가족
 s subscription_plan_free=무료
+s subscription_plan_lifetime=평생
 s subscription_plan_solo=개인
 s subscription_plan_trial=무료 한 달
 s subscription_renew=갱신

@@ -198,6 +198,7 @@ windows opened, signals refused) with 1 to 4 shown as `<5`, and never a DID or a
   gets the same date while the issuer's reply cache still holds the reply. A family slot reply carries `"0000-00-00"`,
   which a client reads as absent, so a member never learns the organiser's date.
   The app keeps it in encrypted preferences only; it is never logged or sent on.
+  For a `code` credential the exact string `9999-12-31` means no end: the app remembers which kept code said it, not the date, and shows the plan as Lifetime while that code stays entitled.
 - The issuer is idempotent: it stores the SHA-256 of the request for each (credential, epoch). The same bytes are signed
   again (blind signing is deterministic for a blinded message), other bytes are `already_issued`. A client stores its
   blinding state before it sends. A request belongs to the one credential it was sent under: it is reused only for that credential, and any other credential is shown freshly blinded bytes.

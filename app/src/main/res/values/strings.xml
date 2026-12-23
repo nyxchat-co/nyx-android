@@ -631,6 +631,7 @@
     <string name="subscription_plan">Plan</string>
     <string name="subscription_plan_free">Free</string>
     <string name="subscription_plan_solo">Personal</string>
+    <string name="subscription_plan_lifetime">Lifetime</string>
     <string name="subscription_plan_family">Family</string>
     <string name="subscription_paid_by_code">Activation code</string>
     <string name="subscription_plan_trial">Free month</string>

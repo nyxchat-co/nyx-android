@@ -597,6 +597,7 @@
     <string name="subscription_plan">Formule</string>
     <string name="subscription_plan_free">Gratuit</string>
     <string name="subscription_plan_solo">Personnel</string>
+    <string name="subscription_plan_lifetime">À vie</string>
     <string name="subscription_plan_family">Famille</string>
     <string name="subscription_paid_by_code">Code d’activation</string>
     <string name="subscription_plan_trial">Mois gratuit</string>

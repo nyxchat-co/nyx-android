@@ -4,6 +4,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
+/** The date the issuer gives a code that never ends. It is kept as who holds such a code, never as a date. */
+val LIFETIME_DAY: LocalDate = LocalDate.of(9999, 12, 31)
+
 enum class BillingPeriod { MONTHLY, YEARLY }
 
 /** What the date row of the subscription says of its date. */

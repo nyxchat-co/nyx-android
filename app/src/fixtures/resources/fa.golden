@@ -1363,6 +1363,7 @@ s subscription_payment_problem=مشکل، App Store را بررسی کنید
 s subscription_plan=طرح
 s subscription_plan_family=خانواده
 s subscription_plan_free=رایگان
+s subscription_plan_lifetime=مادام‌العمر
 s subscription_plan_solo=شخصی
 s subscription_plan_trial=ماه رایگان
 s subscription_renew=تمدید

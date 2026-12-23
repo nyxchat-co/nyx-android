@@ -1363,6 +1363,7 @@ s subscription_payment_problem=Problema, revisa App Store
 s subscription_plan=Plan
 s subscription_plan_family=Familia
 s subscription_plan_free=Gratis
+s subscription_plan_lifetime=De por vida
 s subscription_plan_solo=Personal
 s subscription_plan_trial=Mes gratis
 s subscription_renew=Renovar

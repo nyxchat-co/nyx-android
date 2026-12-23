@@ -1363,6 +1363,7 @@ s subscription_payment_problem=Problem, proverite App Store
 s subscription_plan=Paket
 s subscription_plan_family=Porodica
 s subscription_plan_free=Besplatno
+s subscription_plan_lifetime=Doživotni
 s subscription_plan_solo=Lični
 s subscription_plan_trial=Besplatan mesec
 s subscription_renew=Obnovi

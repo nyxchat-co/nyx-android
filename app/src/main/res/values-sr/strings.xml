@@ -596,6 +596,7 @@
     <string name="subscription_plan">Paket</string>
     <string name="subscription_plan_free">Besplatno</string>
     <string name="subscription_plan_solo">Lični</string>
+    <string name="subscription_plan_lifetime">Doživotni</string>
     <string name="subscription_plan_family">Porodica</string>
     <string name="subscription_paid_by_code">Aktivacioni kod</string>
     <string name="subscription_plan_trial">Besplatan mesec</string>

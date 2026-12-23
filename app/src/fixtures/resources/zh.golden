@@ -1363,6 +1363,7 @@ s subscription_payment_problem=出现问题，请在 App Store 中检查
 s subscription_plan=套餐
 s subscription_plan_family=家庭
 s subscription_plan_free=免费
+s subscription_plan_lifetime=终身
 s subscription_plan_solo=个人
 s subscription_plan_trial=免费一个月
 s subscription_renew=续订

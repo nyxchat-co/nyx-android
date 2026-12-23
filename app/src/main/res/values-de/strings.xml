@@ -597,6 +597,7 @@
     <string name="subscription_plan">Tarif</string>
     <string name="subscription_plan_free">Kostenlos</string>
     <string name="subscription_plan_solo">Persönlich</string>
+    <string name="subscription_plan_lifetime">Lebenslang</string>
     <string name="subscription_plan_family">Familie</string>
     <string name="subscription_paid_by_code">Aktivierungscode</string>
     <string name="subscription_plan_trial">Gratismonat</string>

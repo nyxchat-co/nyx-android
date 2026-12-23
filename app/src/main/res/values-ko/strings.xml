@@ -596,6 +596,7 @@
     <string name="subscription_plan">요금제</string>
     <string name="subscription_plan_free">무료</string>
     <string name="subscription_plan_solo">개인</string>
+    <string name="subscription_plan_lifetime">평생</string>
     <string name="subscription_plan_family">가족</string>
     <string name="subscription_paid_by_code">활성화 코드</string>
     <string name="subscription_plan_trial">무료 한 달</string>

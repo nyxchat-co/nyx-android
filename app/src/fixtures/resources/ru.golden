@@ -1363,6 +1363,7 @@ s subscription_payment_problem=Проблема, проверьте App Store
 s subscription_plan=Тариф
 s subscription_plan_family=Семья
 s subscription_plan_free=Бесплатно
+s subscription_plan_lifetime=Пожизненный
 s subscription_plan_solo=Личный
 s subscription_plan_trial=Бесплатный месяц
 s subscription_renew=Продлить

@@ -1363,6 +1363,7 @@ s subscription_payment_problem=問題あり。App Store を確認してくださ
 s subscription_plan=プラン
 s subscription_plan_family=ファミリー
 s subscription_plan_free=無料
+s subscription_plan_lifetime=永久
 s subscription_plan_solo=個人
 s subscription_plan_trial=無料の1か月
 s subscription_renew=更新する

@@ -35,6 +35,8 @@ class FakeFacts(var lapsedNow: Boolean = false, var tokens: Int = 0, var keys: B
     var familyCode = false
 
     override suspend fun hasFamilyCode() = familyCode
+    var lifetime = false
+    override suspend fun hasLifetime() = lifetime
     var trial = false
     override suspend fun hasTrial() = trial
     val paidThroughs = mutableMapOf<String, LocalDate>()
