@@ -108,6 +108,7 @@ import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -215,6 +216,13 @@ fun ChatScreen(
     // Read inside the strip's player through a lambda, so the 250 ms position ticks recompose it and not the composer
     val voiceDraftPlayback = remember { derivedStateOf { uiState.voicePlayback?.takeIf { it.attachmentId == uiState.pendingVoiceNote?.id } } }
     val sortedMessages = uiState.sortedMessages
+    // A message past its time stays stored until the sweep takes it (one that waited to go out does for long): the rows are built again when the next time comes
+    var expiryTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(sortedMessages, expiryTick) {
+        val next = sortedMessages.mapNotNull { it.expiresAt }.filter { it > System.currentTimeMillis() }.minOrNull() ?: return@LaunchedEffect
+        while (System.currentTimeMillis() < next) delay(minOf(next - System.currentTimeMillis(), 30_000L))
+        expiryTick++
+    }
     val currentUserDid = uiState.currentUserDid
     val attachmentSendFailures = uiState.attachmentSendFailures
     val canExportAttachments = uiState.canExportAttachments
@@ -236,7 +244,7 @@ fun ChatScreen(
     val unfunded by payViewModel.needsSubscription.collectAsStateWithLifecycle()
     val peerDid = uiState.conversation?.participants?.firstOrNull { !it.isCurrentUser }?.userId
     val needsSubscriptionFrom = uiState.otherParticipant.takeIf { uiState.conversation?.type == ConversationType.DIRECT && peerDid in unfunded }
-    val rows = remember(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
+    val rows = remember(sortedMessages, expiryTick, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
         buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom)
     }
 

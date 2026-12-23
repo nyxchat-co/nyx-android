@@ -62,6 +62,7 @@ class MessageLifetimeRepositoryImplTest {
     private lateinit var database: TestAppDatabase
     private var now = NOW
     private val clock = StorageClock { now }
+    private val inFlight = SendsInFlight()
     private val removedFiles = mutableListOf<String>()
     private var decryptedCleared = 0
     private val removedPacked = mutableListOf<String>()
@@ -104,6 +105,7 @@ class MessageLifetimeRepositoryImplTest {
         deleteFiles = { removedFiles += it },
         clearDecrypted = { decryptedCleared++ },
         removePacked = { removedPacked += it },
+        inFlight = inFlight,
     )
 
     private val repo by lazy { repository() }
@@ -432,6 +434,116 @@ class MessageLifetimeRepositoryImplTest {
         store("gone", expiresAt = 1, timestamp = NOW)
 
         assertEquals("old", database.messageDao().getLatestMessageForConversation(DIRECT)!!.id)
+    }
+
+    // a message left waiting for the other side
+
+    // A waiting row of 60 s lifetime that was sent at 0 ran out at 60 s and is given up 30 days after its send
+    private suspend fun waiting(id: String, status: MessageStatus = MessageStatus.SENDING, group: Boolean = false) {
+        store(id, received = false, status = status, ttlSecs = 60, expiresAt = 60_000)
+        if (group) database.messageDao().insertRecipients(listOf(MessageRecipientEntity(id, "did:key:zMember", "AWAITING_SESSION", NOW)))
+    }
+
+    private val giveUp = 30 * DAY
+
+    @Test
+    fun `should start the clock at the send when a message is left waiting`() = runTest {
+        store("m1", received = false, status = MessageStatus.SENDING, ttlSecs = 3_600)
+        store("m2", received = false, status = MessageStatus.SENDING)
+        store("m3", received = false, status = MessageStatus.SENDING, ttlSecs = 3_600, expiresAt = NOW + 5)
+        val before = System.currentTimeMillis()
+
+        database.messageDao().startClockWhileWaiting("m1")
+        database.messageDao().startClockWhileWaiting("m2")
+        database.messageDao().startClockWhileWaiting("m3")
+
+        assertTrue(row("m1")!!.expiresAt!! in (before - 1_000 + HOUR)..(System.currentTimeMillis() + 1_000 + HOUR))
+        assertEquals(MessageStatus.SENDING.name, row("m1")!!.status)
+        assertNull("no lifetime, no clock", row("m2")!!.expiresAt)
+        assertEquals("a clock that runs keeps its time", NOW + 5, row("m3")!!.expiresAt)
+    }
+
+    @Test
+    fun `should hide a waiting message past its time and leave it unswept`() = runTest {
+        store("old", received = false, timestamp = NOW - 10)
+        waiting("wait")
+        now = 5 * DAY
+
+        val result = repo.expireDue()
+
+        assertEquals("old", database.messageDao().getLatestMessageForConversation(DIRECT)!!.id)
+        assertEquals(0, result.expired)
+        assertEquals(setOf("old", "wait"), ids())
+        assertEquals("the sweep does not wake for it before its give-up time", giveUp, repo.observeNextExpiry().first())
+    }
+
+    @Test
+    fun `should delete a hidden message on the next pass once it has gone out`() = runTest {
+        waiting("wait")
+        now = 5 * DAY
+        repo.expireDue()
+
+        database.messageDao().transitionStatus("wait", listOf(MessageStatus.SENDING.name), MessageStatus.SENT.name)
+
+        assertNull("it does not reappear in between", database.messageDao().getLatestMessageForConversation(DIRECT))
+        assertEquals(1, repo.expireDue().expired)
+        assertTrue(ids().isEmpty())
+    }
+
+    @Test
+    fun `should delete a hidden message that never goes out 30 days after its send`() = runTest {
+        waiting("wait")
+        now = giveUp - 1
+        assertEquals(0, repo.expireDue().expired)
+
+        now = giveUp
+
+        assertEquals(1, repo.expireDue().expired)
+        assertTrue(ids().isEmpty())
+    }
+
+    @Test
+    fun `should sweep a row that is not waiting at its own time`() = runTest {
+        store("sent", received = false, status = MessageStatus.SENT, ttlSecs = 60, expiresAt = 60_000)
+        now = 5 * DAY
+
+        assertEquals(1, repo.expireDue().expired)
+    }
+
+    @Test
+    fun `should keep a failed message and a group message with a copy awaiting a session past their time`() = runTest {
+        waiting("failed", MessageStatus.FAILED)
+        waiting("group", MessageStatus.SENT, group = true)
+        now = 5 * DAY
+
+        assertEquals(0, repo.expireDue().expired)
+
+        now = giveUp
+        assertEquals(2, repo.expireDue().expired)
+    }
+
+    @Test
+    fun `should leave a row a send attempt holds when it is given up`() = runTest {
+        waiting("wait")
+        now = giveUp
+        inFlight.enter("wait")
+
+        val held = repo.expireDue()
+
+        assertEquals(0, held.expired)
+        assertEquals(1, held.heldBack)
+        assertEquals(setOf("wait"), ids())
+        inFlight.leave("wait")
+        assertEquals(1, repo.expireDue().expired)
+    }
+
+    @Test
+    fun `should leave a pinned message past its time out of the pins`() = runTest {
+        store("pinned", received = false, status = MessageStatus.SENDING, ttlSecs = 60, expiresAt = 1)
+        database.messageDao().applyPin("pinned", 1, 0L, OUR)
+
+        assertTrue(database.messageDao().getActivePins(DIRECT, 10).isEmpty())
+        assertTrue(database.messageDao().observePinned(DIRECT).first().isEmpty())
     }
 
     // view once

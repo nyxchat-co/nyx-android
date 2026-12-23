@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.ExpiryResult
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.MessageLifetimeRepository
@@ -61,6 +62,7 @@ class MessageLifetimeRepositoryImpl internal constructor(
     private val deleteFiles: suspend (List<String>) -> Unit,
     private val clearDecrypted: suspend () -> Unit,
     private val removePacked: suspend (String) -> Unit,
+    private val inFlight: SendsInFlight = SendsInFlight(),
 ) : MessageLifetimeRepository {
 
     @Inject
@@ -73,6 +75,7 @@ class MessageLifetimeRepositoryImpl internal constructor(
         files: AttachmentFileStore,
         decryptedMedia: DecryptedMedia,
         naviaManager: Lazy<NaviaManager>,
+        inFlight: SendsInFlight,
     ) : this(
         messageDao,
         attachmentDao,
@@ -82,6 +85,7 @@ class MessageLifetimeRepositoryImpl internal constructor(
         deleteFiles = { files.deleteFiles(it) },
         clearDecrypted = decryptedMedia::clear,
         removePacked = { id -> naviaManager.get().removeIfOpen(PACKED_CATEGORY, id) },
+        inFlight = inFlight,
     )
 
     /** The view-once messages this process has opened and not yet consumed: the viewer is on one, so the backlog sweep leaves it. */
@@ -94,8 +98,13 @@ class MessageLifetimeRepositoryImpl internal constructor(
     override suspend fun expireDue(): ExpiryResult {
         val now = clock.nowMillis()
         var expired = 0
+        var skipped = 0
         while (true) {
-            val due = messageDao.getDueMessages(now, BATCH)
+            val found = messageDao.getDueMessages(now, BATCH)
+            if (found.isEmpty()) break
+            // A row a send attempt holds is left to it: it may be the send of a message that waited, which a delete would cut off
+            val due = found.filterNot { it.status == MessageStatus.SENDING.name && inFlight.holds(it.id) }
+            skipped += found.size - due.size
             if (due.isEmpty()) break
             val names = ArrayList<String>()
             var hadItems = false
@@ -110,10 +119,10 @@ class MessageLifetimeRepositoryImpl internal constructor(
             }
             expired += due.size
             afterCommit(names, hadItems, due)
-            if (due.size < BATCH) break
+            if (found.size < BATCH || due.size < found.size) break
         }
         runCatching { control.pruneExpired() }.onFailure { if (it is CancellationException) throw it }
-        val heldBack = messageDao.countHeldBack(now)
+        val heldBack = messageDao.countHeldBack(now) + skipped
         if (expired > 0 || heldBack > 0) Logger.d(TAG, "Expiry pass removed $expired message(s), $heldBack held back")
         return ExpiryResult(expired = expired, heldBack = heldBack)
     }

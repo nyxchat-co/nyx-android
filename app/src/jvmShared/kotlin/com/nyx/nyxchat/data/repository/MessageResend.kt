@@ -245,10 +245,30 @@ internal suspend fun MessageRepositoryImpl.asShown(message: Message): Message {
     return if (awaitsSession(entity) || awaitsFirstMember(entity)) message.copy(status = MessageStatus.SENT) else message
 }
 
-/** [message], left `SENDING` for the other side, with its row written again so that an open chat reads it anew ([asShown]). */
+/**
+ * [message], left `SENDING` for the other side, with its row written again so that an open chat reads it anew ([asShown]).
+ * A lifetime starts at this send, not when the message finally goes out: past its time the row is hidden and kept
+ * until it has gone out, then the sweep deletes it.
+ */
 internal suspend fun MessageRepositoryImpl.leaveWaiting(message: Message): Message {
     messageDao.transitionStatus(message.id, SETTLE_FROM, MessageStatus.SENDING.name)
+    messageDao.startClockWhileWaiting(message.id)
     return getMessage(message.id) ?: message
+}
+
+/**
+ * Whether the row of [message] is gone: the sweep deletes a message that waited 30 days to go out. Only a message with a
+ * clock can be one the sweep took, so no other is looked up.
+ */
+internal suspend fun MessageRepositoryImpl.isGone(message: Message): Boolean = message.expiresAt != null && messageDao.getMessageById(message.id) == null
+
+/**
+ * Tells the linked devices of a send, unless the message's time has run out: they would show a message that this phone hides.
+ */
+internal suspend fun MessageRepositoryImpl.syncSent(conversationId: String, envelope: String, message: Message) {
+    val expiresAt = messageDao.getMessageById(message.id)?.expiresAt
+    if (expiresAt != null && expiresAt <= clock()) return
+    sync.get().sent(conversationId, envelope, message.timestamp)
 }
 
 /** Whether [conversationId] is a whistle that is not closed: its messages wait for its link, not for the sweep. */

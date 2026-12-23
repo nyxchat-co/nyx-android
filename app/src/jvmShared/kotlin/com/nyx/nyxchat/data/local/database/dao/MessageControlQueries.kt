@@ -130,12 +130,15 @@ interface MessageControlQueries {
     /** The messages of [conversationId] pinned and not past their end at [now], oldest counter first. */
     @Query(
         "SELECT * FROM messages WHERE conversation_id = :conversationId AND pinned_until IS NOT NULL " +
-            "AND (pinned_until = 0 OR pinned_until > :now) ORDER BY pinned_at ASC, wire_sender_id ASC, wire_id ASC",
+            "AND (pinned_until = 0 OR pinned_until > :now) AND (expires_at IS NULL OR expires_at > :now) ORDER BY pinned_at ASC, wire_sender_id ASC, wire_id ASC",
     )
     suspend fun getActivePins(conversationId: String, now: Long): List<MessageEntity>
 
-    /** The messages of [conversationId] that are pinned, an ended pin included. Emits again as one changes. */
-    @Query("SELECT * FROM messages WHERE conversation_id = :conversationId AND pinned_until IS NOT NULL ORDER BY pinned_at DESC, wire_sender_id DESC, wire_id DESC")
+    /** The messages of [conversationId] that are pinned and not past their time, an ended pin included. Emits again as one changes. */
+    @Query(
+        "SELECT * FROM messages WHERE conversation_id = :conversationId AND pinned_until IS NOT NULL " +
+            "AND (expires_at IS NULL OR expires_at > $SQL_NOW_MS) ORDER BY pinned_at DESC, wire_sender_id DESC, wire_id DESC",
+    )
     fun observePinned(conversationId: String): Flow<List<MessageEntity>>
 
     /** The rows of [conversationId] that quote the message with the wire id [wireId]; the caller checks the quoted sender. */

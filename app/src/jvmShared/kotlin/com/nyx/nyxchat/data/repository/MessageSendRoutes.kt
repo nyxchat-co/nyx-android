@@ -89,7 +89,7 @@ internal suspend fun MessageRepositoryImpl.sendToWhistle(message: Message, conve
                 followers.get().releaseBehind(peer.userId)
                 // A direct chat on a mailbox is a chat of the account like any other: the peer's linked devices get a copy on the mailbox link, and our own are told
                 copyOnMailbox(own.userId, peer.userId, envelope)
-                sync.get().sent(conversation.id, envelope, message.timestamp)
+                syncSent(conversation.id, envelope, message)
             }
             settle(message, MessageStatus.SENT)
         }
@@ -103,7 +103,7 @@ internal suspend fun MessageRepositoryImpl.sendToWhistle(message: Message, conve
             answer.code == NackCode.UPDATE_REQUIRED -> message
             // Never told: see `sendToPeer`
             answer.code == NackCode.GONE && conversation.type == ConversationType.DIRECT -> {
-                sync.get().sent(conversation.id, envelope, message.timestamp)
+                syncSent(conversation.id, envelope, message)
                 settle(message, MessageStatus.SENT)
             }
             else -> markFailed(message)
@@ -206,6 +206,8 @@ internal suspend fun MessageRepositoryImpl.sendToPeer(
     // Backup is best-effort: a storage failure must not present as a send failure. A
     // descriptor is never backed up: its copy is encrypted to the recipient, so this device has
     // no use for a key-bearing copy in the Navia store (`docs/protocols/attachments.md`, "On the device" step 4).
+    // A message the sweep deleted while it waited is not sent, nor backed up
+    if (isGone(message)) return message
     if (payload == Payload.TEXT) backUpPackedMessage(message.id, routed.frame)
 
     return try {
@@ -217,7 +219,7 @@ internal suspend fun MessageRepositoryImpl.sendToPeer(
             // The contact closed the account. The message reads as sent, as one to a contact who
             // never opens the app does: that they are gone is theirs to tell
             wire.acked.isEmpty() && wire.gone -> {
-                sync.get().sent(conversation.id, envelope, message.timestamp)
+                syncSent(conversation.id, envelope, message)
                 settle(message, MessageStatus.SENT)
             }
             wire.acked.isEmpty() -> markFailed(message)
@@ -225,7 +227,7 @@ internal suspend fun MessageRepositoryImpl.sendToPeer(
                 // The receipts owed to this peer ride right behind the message
                 receipts.releaseBehind(conversation.id, recipientParticipant.userId)
                 followers.get().releaseBehind(recipientParticipant.userId)
-                sync.get().sent(conversation.id, envelope, message.timestamp)
+                syncSent(conversation.id, envelope, message)
                 settle(message, MessageStatus.SENT)
             }
         }
@@ -357,7 +359,7 @@ private suspend fun MessageRepositoryImpl.fanOut(
             Logger.w(TAG, "Group message replay reached $delivered of ${recipientDids.size} recipient(s)")
         }
         // A replay that reached somebody is the first the other devices hear of a message whose first attempt reached nobody; they file it once
-        if (delivered > 0) sync.get().sent(message.conversationId, envelopeFor(memberDids.first()), message.timestamp)
+        if (delivered > 0) syncSent(message.conversationId, envelopeFor(memberDids.first()), message)
         // The message reached somebody before this replay, so its status stays as it is
         return getMessage(message.id) ?: message
     }
@@ -370,7 +372,7 @@ private suspend fun MessageRepositoryImpl.fanOut(
         if (rows.any { it.status == MessageRecipientStatus.AWAITING_SESSION.name }) return leaveWaiting(message)
         // Everyone it was for has closed their account: never told, as in `sendToPeer`
         if (rows.isNotEmpty() && rows.all { it.status == MessageRecipientStatus.GONE.name }) {
-            memberDids.firstOrNull()?.let { sync.get().sent(message.conversationId, envelopeFor(it), message.timestamp) }
+            memberDids.firstOrNull()?.let { syncSent(message.conversationId, envelopeFor(it), message) }
             return settle(message, MessageStatus.SENT)
         }
         Logger.e(TAG, "Group message reached none of ${recipientDids.size} recipient(s)")
@@ -384,7 +386,7 @@ private suspend fun MessageRepositoryImpl.fanOut(
     // A member whose receipt reached a FAILED message already confirmed it, and the first
     // member to confirm is what turns a group message DELIVERED
     val confirmed = rows.any { it.status == MessageRecipientStatus.DELIVERED.name }
-    sync.get().sent(message.conversationId, envelopeFor(memberDids.first()), message.timestamp)
+    syncSent(message.conversationId, envelopeFor(memberDids.first()), message)
     return settle(message, if (confirmed) MessageStatus.DELIVERED else MessageStatus.SENT)
 }
 
@@ -493,6 +495,7 @@ internal suspend fun MessageRepositoryImpl.sendCopies(
         }
         val copies = packChunk()
         if (copies.isEmpty()) continue
+        if (isGone(message)) break
 
         // One backup copy is enough: the plaintext is identical across recipients, and the
         // Navia store is keyed by message id.
