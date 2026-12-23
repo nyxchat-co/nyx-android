@@ -20,6 +20,7 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.chat.LinkDetector
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.theme.SearchHighlight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,6 +102,26 @@ class LinkTextUiTest {
             assertEquals(1, annotated.getLinkAnnotations(0, text.length).size)
             assertTrue(annotated.spanStyles.any { it.start == text.indexOf("now") && it.end == text.length })
             assertEquals(1, node.config.getOrNull(SemanticsActions.CustomActions)?.size)
+        }
+    }
+
+    @Test
+    fun `a search mark is drawn in the highlight colour, not the blended text colour`() {
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                MessageBodyText(
+                    text = text,
+                    color = Color.Gray,
+                    highlightColor = Color.Black,
+                    searchQuery = "now",
+                    isCurrentSearchMatch = false,
+                )
+            }
+        }.use { host ->
+            val node = host.nodes().first { it.config.getOrNull(SemanticsProperties.Text) != null }
+            val mark = node.config[SemanticsProperties.Text].single().spanStyles.single { it.start == text.indexOf("now") }.item
+
+            assertEquals(SearchHighlight.style(Color.Black), mark.copy(textDecoration = null))
         }
     }
 }

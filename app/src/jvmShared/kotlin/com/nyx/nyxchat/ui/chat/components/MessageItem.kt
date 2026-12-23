@@ -498,6 +498,7 @@ internal fun OtherMessageRow(
                             MessageBodyText(
                                 text = content,
                                 color = MessageItemDefaults.dimmedText(onSurface, bubbleFill),
+                                highlightColor = onSurface,
                                 searchQuery = searchQuery,
                                 isCurrentSearchMatch = isCurrentSearchMatch,
                                 mentions = mentions,
@@ -593,6 +594,7 @@ internal fun MessageBodyText(
     onLinkClick: (String) -> Unit = {},
     onLinkCopy: (String) -> Unit = {},
     emojiSize: TextUnit = TextUnit.Unspecified,
+    highlightColor: Color = color,
 ) {
     val bodyStyle = chatMessageBody().let { if (emojiSize.isSpecified) it.copy(fontSize = emojiSize, lineHeight = emojiSize * 1.2f) else it }
     val ranges = remember(text, searchQuery) { ChatSearch.matchRanges(text, searchQuery) }
@@ -608,11 +610,11 @@ internal fun MessageBodyText(
         Text(text = text, style = bodyStyle, color = color)
         return
     }
-    val markStyle = SearchHighlight.style(color, isCurrentSearchMatch)
+    val markStyle = SearchHighlight.style(highlightColor, isCurrentSearchMatch)
     // Read through State, so a new lambda on recomposition does not rebuild the string or restart the gesture
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val currentOnLinkCopy by rememberUpdatedState(onLinkCopy)
-    val marked = remember(formatted, ranges, links, named, isCurrentSearchMatch, color) {
+    val marked = remember(formatted, ranges, links, named, isCurrentSearchMatch, color, highlightColor) {
         val underline = SpanStyle(textDecoration = TextDecoration.Underline)
         val linkStyles = TextLinkStyles(underline)
         val listener = LinkInteractionListener { link -> (link as? LinkAnnotation.Url)?.let { currentOnLinkClick(it.url) } }
