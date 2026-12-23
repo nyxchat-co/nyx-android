@@ -1359,6 +1359,7 @@ s subscription_payment_problem=مشكلة، تحقق من App Store
 s subscription_plan=الخطة
 s subscription_plan_family=العائلة
 s subscription_plan_free=مجاني
+s subscription_plan_lifetime=مدى الحياة
 s subscription_plan_solo=شخصي
 s subscription_plan_trial=شهر مجاني
 s subscription_renew=تجديد

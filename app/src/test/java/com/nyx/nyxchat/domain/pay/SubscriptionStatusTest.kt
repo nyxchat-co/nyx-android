@@ -22,6 +22,7 @@ class SubscriptionStatusTest {
         val holdings: List<PlayHolding>? = emptyList(),
         val code: Boolean = false,
         val familyCode: Boolean = false,
+        val lifetime: Boolean = false,
         val last: Plan? = null,
         val tier: Tier,
         val plan: Plan?,
@@ -29,6 +30,7 @@ class SubscriptionStatusTest {
         val had: Boolean = false,
         val endedWithinMonth: Boolean = false,
         val wantsOffer: Boolean = false,
+        val isLifetime: Boolean = false,
         val month: FreeMonthState = FreeMonthState.NONE,
         val startsTrial: Boolean = false,
         val trialStarting: Boolean = month == FreeMonthState.STARTING,
@@ -42,6 +44,9 @@ class SubscriptionStatusTest {
             Case("a family purchase that stopped renewing", holdings = listOf(held("nyx_family", renewing = false)), tier = Tier.ACTIVE, plan = Plan.FAMILY, renews = false),
             Case("tokens from a family member code", familyCode = true, code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.FAMILY_MEMBER),
             Case("tokens from a code", code = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.CODE),
+            Case("tokens from a lifetime code", code = true, lifetime = true, tokens = 20, tier = Tier.ACTIVE, plan = Plan.LIFETIME, isLifetime = true),
+            Case("a lifetime code the issuer then refused is Free", code = true, lifetime = true, lapsed = true, tokens = 5, tier = Tier.ENDED, plan = Plan.LIFETIME),
+            Case("a Play holding is shown over a lifetime code", code = true, lifetime = true, tokens = 20, holdings = listOf(held("nyx")), tier = Tier.ACTIVE, plan = Plan.SOLO, renews = true),
             Case("a pending purchase is no subscription", holdings = listOf(held("nyx", state = HeldState.PENDING)), tier = Tier.FREE, plan = null, wantsOffer = true),
             Case("a kept code with no tokens yet is no offer", code = true, tier = Tier.FREE, plan = Plan.CODE),
             Case("every token of the month spent is still active", batch = true, tokens = 0, last = Plan.SOLO, holdings = null, tier = Tier.ACTIVE, plan = Plan.SOLO),
@@ -64,12 +69,13 @@ class SubscriptionStatusTest {
             Case("a backup of a started free month restored where a store sells", month = FreeMonthState.USED, tokens = 20, tier = Tier.ACTIVE, plan = Plan.TRIAL),
             Case("a linked device is never offered the free month", holdings = null, linked = true, month = FreeMonthState.AVAILABLE, tier = Tier.FREE, plan = null),
         ).forEach { case ->
-            val status = subscriptionStatus(enforced = true, lapsed = case.lapsed, hasBatch = case.batch, tokensLeft = case.tokens, holdings = case.holdings, hasCode = case.code, hasFamilyCode = case.familyCode, lastBought = case.last, hadSubscription = case.had, isLinked = case.linked, freeMonth = case.month)
+            val status = subscriptionStatus(enforced = true, lapsed = case.lapsed, hasBatch = case.batch, tokensLeft = case.tokens, holdings = case.holdings, hasCode = case.code, hasFamilyCode = case.familyCode, hasLifetime = case.lifetime, lastBought = case.last, hadSubscription = case.had, isLinked = case.linked, freeMonth = case.month)
             assertEquals(case.name, case.tier, status.tier)
             assertEquals(case.name, case.plan, status.plan)
             assertEquals(case.name, case.renews, status.autoRenews)
             assertEquals(case.name, case.endedWithinMonth, status.endedWithinMonth)
             assertEquals(case.name, case.wantsOffer, status.wantsOffer)
+            assertEquals(case.name, case.isLifetime, status.isLifetime)
             assertEquals(case.name, case.startsTrial, status.canStartTrial)
             assertEquals(case.name, case.trialStarting, status.trialStarting)
         }
@@ -81,6 +87,7 @@ class SubscriptionStatusTest {
         val tokens: Int = 5,
         val code: Boolean = false,
         val familyCode: Boolean = false,
+        val lifetime: Boolean = false,
         val linked: Boolean = false,
         val lapsed: Boolean = false,
         val month: FreeMonthState = FreeMonthState.NONE,
@@ -122,6 +129,7 @@ class SubscriptionStatusTest {
             DateCase("a free month of thirty days says thirty on its first day", holdings = null, month = FreeMonthState.USED, told = day(1, 9, 2027), label = DateLabel.ENDS_ON, date = day(1, 8, 2027), days = 30),
             DateCase("a free month ends on its own last day, not at the month's end", holdings = null, month = FreeMonthState.USED, told = day(12, 20), label = DateLabel.ENDS_ON, date = day(12, 19), days = 10),
             DateCase("a free month past its last day has ended, tokens left or not", holdings = null, month = FreeMonthState.USED, told = day(12, 5), label = DateLabel.ENDED_ON, date = day(12, 4)),
+            DateCase("a lifetime code is told no date", code = true, lifetime = true, told = day(1, 1, 2027), label = null),
             DateCase("a family member is told no date", familyCode = true, code = true, told = day(3, 1, 2027), label = null),
             DateCase("a linked device is told no date", linked = true, store = day(3, 1, 2027), label = null),
             DateCase("an ended plan says the day it ended", lapsed = true, tokens = 0, store = day(11, 20), label = DateLabel.ENDED_ON, date = day(11, 19)),
@@ -130,7 +138,7 @@ class SubscriptionStatusTest {
         ).forEach { case ->
             val status = subscriptionStatus(
                 enforced = true, lapsed = case.lapsed, hasBatch = case.tokens > 0, tokensLeft = case.tokens, holdings = case.holdings,
-                hasCode = case.code, hasFamilyCode = case.familyCode, lastBought = Plan.SOLO.takeIf { case.tokens > 0 && case.holdings?.isEmpty() == true && !case.code },
+                hasCode = case.code, hasFamilyCode = case.familyCode, hasLifetime = case.lifetime, lastBought = Plan.SOLO.takeIf { case.tokens > 0 && case.holdings?.isEmpty() == true && !case.code },
                 hadSubscription = case.tokens > 0 && case.holdings?.isEmpty() == true && !case.code,
                 isLinked = case.linked, freeMonth = case.month, storePaidThrough = case.store, codePaidThrough = case.told,
                 choices = case.choices, lastBasePlan = case.base, today = today,
@@ -266,5 +274,20 @@ class SubscriptionStatusTest {
         assertEquals(Plan.TRIAL, withStore.plan)
         assertNull(ui.lastBought)
         assertEquals(FreeMonthState.NONE, linked.freeMonth)
+    }
+
+    @Test
+    fun `a lifetime code is read from the facts and is never the plan last bought`() = runTest {
+        val ui = FakeUiState(enforcedNow = true)
+        val facts = FakeFacts(tokens = 5).apply {
+            code = true
+            lifetime = true
+        }
+
+        val status = subscriptionUseCase(ui, facts, FakePlayStore()).current()
+
+        assertEquals(Plan.LIFETIME, status.plan)
+        assertTrue(status.isLifetime)
+        assertNull(ui.lastBought)
     }
 }

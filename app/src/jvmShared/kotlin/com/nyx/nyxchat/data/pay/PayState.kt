@@ -56,7 +56,12 @@ class PayStatePrefs @Inject constructor(
 
     override fun setPaidThrough(kind: String, date: LocalDate) = preferences.putString("$KEY_PAID_THROUGH$kind", date.toString())
 
+    override var lifetimeOwner: String?
+        get() = preferences.getString(KEY_LIFETIME_OWNER)?.takeIf { it.isNotEmpty() }
+        set(value) = preferences.putString(KEY_LIFETIME_OWNER, value.orEmpty())
+
     private companion object {
+        const val KEY_LIFETIME_OWNER = "pay_lifetime_owner"
         const val KEY_PAID_THROUGH = "pay_paid_through_"
         const val KEY_GIVEN = "pay_given_"
         const val KEY_PENDING_OWNER = "pay_pending_owner_"

@@ -1359,6 +1359,7 @@ s subscription_payment_problem=Problema, controlla App Store
 s subscription_plan=Piano
 s subscription_plan_family=Famiglia
 s subscription_plan_free=Gratis
+s subscription_plan_lifetime=A vita
 s subscription_plan_solo=Personale
 s subscription_plan_trial=Mese gratis
 s subscription_renew=Rinnova

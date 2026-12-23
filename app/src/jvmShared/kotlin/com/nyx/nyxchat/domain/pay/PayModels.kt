@@ -110,6 +110,9 @@ interface PayStateStore {
     fun paidThrough(kind: String): LocalDate?
 
     fun setPaidThrough(kind: String, date: LocalDate)
+
+    /** The tag (SHA-256 hex of the value) of the kept code the issuer said never ends, null when none does. */
+    var lifetimeOwner: String?
 }
 
 /** What the issuer answered to one batch request. */

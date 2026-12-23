@@ -592,6 +592,7 @@
     <string name="subscription_plan">Plan</string>
     <string name="subscription_plan_free">Gratis</string>
     <string name="subscription_plan_solo">Personal</string>
+    <string name="subscription_plan_lifetime">De por vida</string>
     <string name="subscription_plan_family">Familia</string>
     <string name="subscription_paid_by_code">Código de activación</string>
     <string name="subscription_plan_trial">Mes gratis</string>

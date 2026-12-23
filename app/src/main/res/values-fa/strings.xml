@@ -609,6 +609,7 @@
     <string name="subscription_plan">طرح</string>
     <string name="subscription_plan_free">رایگان</string>
     <string name="subscription_plan_solo">شخصی</string>
+    <string name="subscription_plan_lifetime">مادام‌العمر</string>
     <string name="subscription_plan_family">خانواده</string>
     <string name="subscription_paid_by_code">کد فعال‌سازی</string>
     <string name="subscription_plan_trial">ماه رایگان</string>

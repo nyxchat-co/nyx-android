@@ -26,7 +26,7 @@ import javax.inject.Singleton
 enum class Tier { FREE, ACTIVE, ENDED }
 
 /** [FAMILY_MEMBER] is a seat in someone else's family plan, entered as a family code: it has no store purchase and no slots to manage. */
-enum class Plan { SOLO, FAMILY, FAMILY_MEMBER, CODE, TRIAL }
+enum class Plan { SOLO, FAMILY, FAMILY_MEMBER, CODE, TRIAL, LIFETIME }
 
 /** The free month of a build that has no store to start one in. [NONE] is every other build, and an account whose offer is gone. */
 enum class FreeMonthState { NONE, AVAILABLE, STARTING, USED }
@@ -106,6 +106,9 @@ data class SubscriptionStatus(
     /** This device holds the Play subscription, or held the one whose tokens it still spends. */
     val managedInPlay: Boolean get() = !isLinked && (plan == Plan.SOLO || plan == Plan.FAMILY)
 
+    /** A kept code the issuer said never ends covers the plan: nothing is left to buy or redeem. */
+    val isLifetime: Boolean get() = plan == Plan.LIFETIME && tier == Tier.ACTIVE
+
     /** The plan is named Free: nothing is paid, or what was has ended. */
     val planIsFree: Boolean get() = tier == Tier.ENDED || plan == null || (plan == Plan.TRIAL && tier != Tier.ACTIVE)
 
@@ -137,6 +140,7 @@ fun subscriptionStatus(
     holdings: List<PlayHolding>?,
     hasCode: Boolean,
     hasFamilyCode: Boolean = false,
+    hasLifetime: Boolean = false,
     lastBought: Plan?,
     hadSubscription: Boolean,
     isLinked: Boolean = false,
@@ -159,6 +163,7 @@ fun subscriptionStatus(
     }
     val plan = when {
         held != null -> if (PlayProducts.FAMILY in held.products) Plan.FAMILY else Plan.SOLO
+        hasCode && hasLifetime -> Plan.LIFETIME
         hasFamilyCode -> Plan.FAMILY_MEMBER
         hasCode -> Plan.CODE
         freeMonth == FreeMonthState.USED -> Plan.TRIAL
@@ -178,7 +183,7 @@ fun subscriptionStatus(
     val billing = billingPeriodOf(held, choices, lastBasePlan, lastDay, today)
     val renewing = held?.autoRenewing == true
     val (label, date) = when {
-        isLinked || plan == Plan.FAMILY_MEMBER -> null to null
+        isLinked || plan == Plan.FAMILY_MEMBER || plan == Plan.LIFETIME -> null to null
         // Play out of reach says nothing of whether the purchase still renews
         held == null && holdings == null && (plan == Plan.SOLO || plan == Plan.FAMILY) -> null to null
         tier == Tier.ENDED -> DateLabel.ENDED_ON to lastDay?.takeIf { it < today }
@@ -256,6 +261,9 @@ interface SubscriptionFacts {
     /** Whether the row of a started free month is kept, which a backup carries to any build. */
     suspend fun hasTrial(): Boolean
 
+    /** Whether a kept code is the one the issuer said never ends. */
+    suspend fun hasLifetime(): Boolean
+
     /** The first day not paid, as the issuer last said it for credentials of [kind]; null while it never did. */
     suspend fun paidThrough(kind: String): LocalDate?
 
@@ -322,6 +330,7 @@ class ObserveSubscriptionUseCase @Inject constructor(
             holdings = holdings,
             hasCode = facts.hasCode(),
             hasFamilyCode = facts.hasFamilyCode(),
+            hasLifetime = facts.hasLifetime(),
             lastBought = ui.lastBought,
             hadSubscription = ui.hadSubscription,
             isLinked = linked,
@@ -332,7 +341,7 @@ class ObserveSubscriptionUseCase @Inject constructor(
             lastBasePlan = bought,
         ).also {
             if (it.tier == Tier.ACTIVE && !ui.hadSubscription) ui.hadSubscription = true
-            if (it.plan != Plan.CODE && it.plan != Plan.FAMILY_MEMBER && it.plan != Plan.TRIAL && it.plan != null && it.plan != ui.lastBought) ui.lastBought = it.plan
+            if (it.plan != Plan.CODE && it.plan != Plan.FAMILY_MEMBER && it.plan != Plan.TRIAL && it.plan != Plan.LIFETIME && it.plan != null && it.plan != ui.lastBought) ui.lastBought = it.plan
         }
     }
 }

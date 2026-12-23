@@ -89,6 +89,8 @@ class PayFacts @Inject constructor(
 
     override suspend fun paidThrough(kind: String): LocalDate? = state.get().paidThrough(kind)
 
+    override suspend fun hasLifetime(): Boolean = state.get().lifetimeOwner != null
+
     override suspend fun keysHeld(): Boolean = keys.get().hasFor(PayEpoch.of(System.currentTimeMillis()))
 }
 

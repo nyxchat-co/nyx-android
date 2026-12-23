@@ -609,6 +609,7 @@
     <string name="subscription_plan">الخطة</string>
     <string name="subscription_plan_free">مجاني</string>
     <string name="subscription_plan_solo">شخصي</string>
+    <string name="subscription_plan_lifetime">مدى الحياة</string>
     <string name="subscription_plan_family">العائلة</string>
     <string name="subscription_paid_by_code">رمز التفعيل</string>
     <string name="subscription_plan_trial">شهر مجاني</string>

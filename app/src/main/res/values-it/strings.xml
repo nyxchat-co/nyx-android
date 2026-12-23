@@ -593,6 +593,7 @@
     <string name="subscription_plan">Piano</string>
     <string name="subscription_plan_free">Gratis</string>
     <string name="subscription_plan_solo">Personale</string>
+    <string name="subscription_plan_lifetime">A vita</string>
     <string name="subscription_plan_family">Famiglia</string>
     <string name="subscription_paid_by_code">Codice di attivazione</string>
     <string name="subscription_plan_trial">Mese gratis</string>

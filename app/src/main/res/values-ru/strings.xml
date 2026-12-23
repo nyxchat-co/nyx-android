@@ -593,6 +593,7 @@
     <string name="subscription_plan">Тариф</string>
     <string name="subscription_plan_free">Бесплатно</string>
     <string name="subscription_plan_solo">Личный</string>
+    <string name="subscription_plan_lifetime">Пожизненный</string>
     <string name="subscription_plan_family">Семья</string>
     <string name="subscription_paid_by_code">Код активации</string>
     <string name="subscription_plan_trial">Бесплатный месяц</string>
