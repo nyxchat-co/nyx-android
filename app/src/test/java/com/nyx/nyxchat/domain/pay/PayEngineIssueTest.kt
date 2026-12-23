@@ -192,11 +192,10 @@ class PayEngineIssueTest {
     }
 
     @Test
-    fun `not_entitled from every credential lapses, stops issuing and deletes nothing`() = runTest {
-        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+    fun `not_entitled for the month under way from every credential lapses and stops issuing`() = runTest {
         val state = MemoryState()
         val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
-        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), now = LATE_DECEMBER)
+        val engine = engineOf(state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")))
 
         engine.ensureIssued()
         assertTrue(state.lapsed)
@@ -204,7 +203,38 @@ class PayEngineIssueTest {
         engine.ensureIssued()
 
         assertEquals(2, issuer.requests.size)
+    }
+
+    @Test
+    fun `not_entitled for next month asked early is the end of what was paid, not a lapse, and keeps the month's tokens`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), now = LATE_DECEMBER)
+
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        engine.ensureIssued()
+
+        assertEquals("next month is not asked again before it starts", 2, issuer.requests.size)
         assertEquals(2, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a month refused early is asked again once it starts, and a refusal then lapses`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"))
+        var now = LATE_DECEMBER
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("code")), clock = { now })
+
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        now = PayEpoch.startMillis("2027-01") + 60_000
+        engine.ensureIssued()
+
+        assertEquals(2, issuer.requests.size)
+        assertTrue(state.lapsed)
     }
 
     @Test

@@ -29,7 +29,8 @@ fun interface PaySession {
  * crash or a lost answer repeats the same bytes, which the issuer signs again. An issuer that has
  * signed other bytes for the credential (`already_issued`) cannot be helped: the epoch is left alone
  * until the process restarts. `not_entitled` from every credential sets [PayStateStore.lapsed] and
- * stops issuing until [resume]; nothing in the wallet is deleted.
+ * stops issuing until [resume]; nothing in the wallet is deleted. Said of next month, asked early, it only
+ * means nothing is paid into that month: the month is not asked again until it starts, and nothing lapses.
  */
 @Singleton
 class PayEngine internal constructor(
@@ -67,6 +68,9 @@ class PayEngine internal constructor(
     private val fundLock = Mutex()
     private val giveLock = Mutex()
     private val abandoned = HashSet<String>()
+
+    /** Months not started yet that no credential is paid into. */
+    private val unpaidAhead = HashSet<String>()
     private val acknowledged = HashSet<String>()
 
     /** Whether the issuer said no credential of this person is entitled. A banner of the paywall lane reads it. */
@@ -88,6 +92,7 @@ class PayEngine internal constructor(
     /** Lifts a lapse after a new purchase or a redeemed code, and issues at once: the renewal wait is for a month's turn, not for a new purchase. */
     suspend fun resume() {
         state.lapsed = false
+        issueLock.withLock { unpaidAhead.clear() }
         PayEpoch.wanted(clock()).forEach { state.setNotBefore("$WAIT$it", 0) }
         ensureIssued(immediate = true)
     }
@@ -175,7 +180,8 @@ class PayEngine internal constructor(
         val credentials = entitlements.flatMap { it.credentials() }.sortedBy { it.kind == CODE }
         presentUnacknowledged(credentials, now)?.let { return it }
         if (state.lapsed) return null
-        val missing = PayEpoch.wanted(now).filter { it !in abandoned && wallet.tokenCount(it) == 0 }
+        val current = PayEpoch.of(now)
+        val missing = PayEpoch.wanted(now).filter { it !in abandoned && (it == current || it !in unpaidAhead) && wallet.tokenCount(it) == 0 }
         if (missing.isEmpty()) return null
         if (credentials.isEmpty()) return null
         val renewing = !renewalDue && wallet.hasAnyTokens()
@@ -267,6 +273,10 @@ class PayEngine internal constructor(
             return Step.Next
         }
         if (!lapseOnRefusal) return Step.Next
+        if (epoch != PayEpoch.of(clock())) {
+            unpaidAhead += epoch
+            return Step.Next
+        }
         state.lapsed = true
         return Step.Halt
     }
