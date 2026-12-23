@@ -3,6 +3,8 @@ package com.nyx.nyxchat.ui.chat.components
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxColors
 
@@ -56,6 +58,17 @@ object MessageItemDefaults {
      * accent. Our own bubble draws its text at full `onPrimary`, so it has no alpha of its own.
      */
     const val BODY_ALPHA = 0.75f
+
+    /**
+     * [BODY_ALPHA] of [onBubble] as the opaque colour it looks like over [backdrop]. Text drawn
+     * in it looks the same as dimmed text, but a colour emoji in it keeps its own colours: glyphs
+     * are drawn with the text colour's alpha, so a translucent colour would dim them too.
+     * Without a [backdrop] (our own bubbles, the composer bars) the colour stays translucent.
+     */
+    fun dimmedText(onBubble: Color, backdrop: Color = Color.Unspecified): Color {
+        val dimmed = onBubble.copy(alpha = BODY_ALPHA)
+        return if (backdrop.isSpecified) dimmed.compositeOver(backdrop) else dimmed
+    }
 
     /**
      * Timestamp and status glyph. READ is the one status drawn at full strength instead, so it is
