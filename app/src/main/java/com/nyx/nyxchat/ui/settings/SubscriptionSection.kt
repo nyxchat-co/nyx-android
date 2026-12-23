@@ -110,6 +110,7 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
     var redeeming by remember { mutableStateOf(false) }
     val redeemer = hiltViewModel<RedeemViewModel>()
     val canRedeem by produceState(false, redeemer) { value = redeemer.canRedeem() }
+    val offersSubscribe = (viewModel.sells || status.canStartTrial) && !status.isLinked && (status.canSubscribe || status.tier != Tier.ACTIVE)
     val familyCodes by produceState(0, viewModel, status.plan) { value = viewModel.familyCodes() }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
         if (status.showsBanner) {
@@ -158,7 +159,7 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
                     onClickLabel = stringResource(R.string.family_title),
                 )
             }
-            if ((viewModel.sells || status.canStartTrial) && !status.isLinked && (status.canSubscribe || status.tier != Tier.ACTIVE)) {
+            if (offersSubscribe) {
                 SettingsSectionDivider()
                 SettingsRow(
                     label = stringResource(offerName(status)),
@@ -182,7 +183,8 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
                     onClickLabel = stringResource(R.string.subscription_manage),
                 )
             }
-            if (BuildConfig.PAY_CODE_ENTRY && canRedeem) {
+            // With Subscribe on show the paywall offers the code; without it this row is the only way in
+            if (BuildConfig.PAY_CODE_ENTRY && canRedeem && !offersSubscribe) {
                 SettingsSectionDivider()
                 SettingsRow(
                     label = stringResource(R.string.redeem_title),
