@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
+import com.nyx.nyxchat.domain.model.GroupMember
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +41,19 @@ class GroupDidMoveTest {
     private suspend fun givenMembers(vararg rows: GroupMemberEntity) = rows.forEach { members.insertMember(it) }
 
     private fun member(did: String, addedBy: String? = null, admin: String? = null, isSelf: Boolean = false) = GroupMemberEntity(groupId = GROUP, groupDid = did, displayName = did, isSelf = isSelf, addedAt = 1L, addedByDid = addedBy, adminDid = admin)
+
+    @Test
+    fun `a member moved twice keeps the first did as the avatar seed, and a direct chat still wins`() = runTest {
+        givenMembers(member(US, isSelf = true, admin = X), member(X), member(Y))
+        members.moveDid(GROUP, X, X2, at = 5L)
+        members.moveDid(GROUP, X2, X3, at = 6L)
+
+        val first = firstDids(members.getAllRowsForGroup(GROUP))
+        val seeds = listOf(X3, Y).associateWith { GroupMember(name = it, groupDid = it, firstDid = first.getValue(it)).avatarSeed }
+
+        assertEquals(mapOf(X3 to X, Y to Y), seeds)
+        assertEquals("chat-1", GroupMember(name = "x", groupDid = X3, chatId = "chat-1", firstDid = X).avatarSeed)
+    }
 
     @Test
     fun `a member's move renames the row, keeps the old did as a tombstone with its successor, and repoints what named it`() = runTest {

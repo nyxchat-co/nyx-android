@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.model.Participant
@@ -31,6 +32,19 @@ internal suspend fun GroupMemberDao.moveDid(groupId: String, from: String, to: S
     repointAdmin(groupId, from, to)
     repointAccepter(groupId, from, to)
     repointInviter(groupId, from, to)
+}
+
+/**
+ * The first DID of each member of [rows] (every row of a group, tombstones included): a moved member's rows chain
+ * through `movedTo`, so the walk back from the current DID ends at the DID the member joined with.
+ */
+internal fun firstDids(rows: List<GroupMemberEntity>): Map<String, String> {
+    val before = rows.filter { it.leftReason == GroupMemberLeftReason.MOVED.name && it.movedTo != null }.associate { it.movedTo!! to it.groupDid }
+    return rows.associate { row ->
+        var first = row.groupDid
+        repeat(MAX_MOVES) { first = before[first] ?: return@repeat }
+        row.groupDid to first
+    }
 }
 
 /** The DID [did] stands for now: the one a member who moved went to, followed through every move; [did] itself for anybody else. */

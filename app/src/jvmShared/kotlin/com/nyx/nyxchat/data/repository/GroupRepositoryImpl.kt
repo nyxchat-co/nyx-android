@@ -155,7 +155,8 @@ class GroupRepositoryImpl @Inject constructor(
 
     override fun getGroupMembers(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersForGroup(groupId).endOnLock().map { entities ->
         val chats = contactChats(groupId)
-        GroupMapper.toMemberDomainModels(entities).map { member ->
+        val first = firstDids(groupMemberDao.getAllRowsForGroup(groupId))
+        GroupMapper.toMemberDomainModels(entities).map { it.copy(firstDid = first[it.groupDid] ?: it.groupDid) }.map { member ->
             chats[member.groupDid]?.let { chat -> member.copy(picture = if (chat.hasAvatar) AvatarRef(chat.id, chat.avatarRev) else null, chatId = chat.id) } ?: member
         }
     }.endOnLock()
