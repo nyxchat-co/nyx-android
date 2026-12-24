@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -574,6 +575,24 @@ class MessageRepositoryImplConversationTest {
         verifyNoInteractions(conversationDao)
         verifyNoInteractions(messageDao)
         verifyNoInteractions(contactDao)
+    }
+
+    @Test
+    fun `should drop a PENDING row only while it holds no message`() = runTest {
+        // Given
+        givenRows(
+            directRow(SIBLING_ID, ConversationStatus.PENDING, self = SELF_DID, peer = PEER_DID),
+            directRow("written", ConversationStatus.PENDING, self = SELF_DID, peer = PEER_DID),
+            directRow(LIVE_ID, ConversationStatus.ACTIVE, self = OTHER_SELF_DID, peer = PEER_DID),
+        )
+        val message: MessageEntity = mock()
+        whenever(messageDao.getLatestMessageForConversation("written")).thenReturn(message)
+
+        // When / Then
+        assertEquals(listOf(true, false, false), listOf(SIBLING_ID, "written", LIVE_ID).map { repository.removeEmptyPendingDirect(it) })
+        verify(conversationDao).deleteConversationById(SIBLING_ID)
+        verify(conversationDao, never()).deleteConversationById("written")
+        verify(conversationDao, never()).deleteConversationById(LIVE_ID)
     }
 
     private suspend fun givenRows(vararg rows: ConversationEntity) {

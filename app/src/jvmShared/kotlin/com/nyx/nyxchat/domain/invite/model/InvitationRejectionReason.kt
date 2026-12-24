@@ -29,4 +29,7 @@ enum class InvitationRejectionReason {
 
     /** The word code was already requested by another sender; the first request is the only one shown. */
     CODE_ANOTHER_REQUEST,
+
+    /** Nothing receives on the requester's DID any more: they deleted the chat, or their app gave up waiting. */
+    REQUESTER_GONE,
 }

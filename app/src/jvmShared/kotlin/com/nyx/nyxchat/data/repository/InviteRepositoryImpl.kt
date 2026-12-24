@@ -48,6 +48,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
+import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
@@ -672,7 +673,8 @@ class InviteRepositoryImpl @Inject constructor(
      * closed stops there. It writes nothing more and sends no retry cue ([unconfirmedAccepts]);
      * every accept it had not finished stays recorded as it was, for the next authenticated
      * connection. An accept the mediator does not ACK ([WebSocketRepository.sendRoutedAndConfirm]),
-     * a NACK included, reads as an unconfirmed send and cues one more pass.
+     * a NACK included, reads as an unconfirmed send and cues one more pass; only `gone` ends it
+     * ([endAcceptToNobody]).
      * One that Navia closed on after its conversation went ACTIVE is finished then without a
      * second send.
      */
@@ -804,7 +806,14 @@ class InviteRepositoryImpl @Inject constructor(
             // changes nothing.
             Logger.i(INVITE_FLOW_TAG, "📡 SENDING INVITE-ACCEPT, AWAITING THE MEDIATOR...")
             mayBeOut = true
-            val unconfirmed = sendAcceptForConfirmation(packed.frame)
+            val answer = webSocketRepository.sendRoutedAndConfirm(packed.frame, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
+            val requesterGone = answer is AckResult.Nacked && answer.code == NackCode.GONE
+            if (requesterGone && endAcceptToNobody(request, conversationId, navia)) {
+                Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - nothing receives on the requester's DID any more")
+                return AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE)
+            }
+            // A requester that is gone but was reached before has the chat, so it is ours too
+            val unconfirmed = if (requesterGone) null else unconfirmedReason(answer)
             if (unconfirmed != null) {
                 Logger.w(INVITE_FLOW_TAG, "INVITE-ACCEPT not confirmed by the mediator ($unconfirmed) - kept for a retry")
                 unconfirmedAcceptSignals.tryEmit(Unit)
@@ -847,6 +856,29 @@ class InviteRepositoryImpl @Inject constructor(
             if (mayBeOut) unconfirmedAcceptSignals.tryEmit(Unit)
             AcceptInvitationResult.Failed("Failed to accept the invitation: ${e.javaClass.simpleName}")
         }
+    }
+
+    /**
+     * Ends the accept of [request], whose sender's DID the mediator does not know: no retry can
+     * reach it. The code is spent with it, unless another scan of the code still waits for an answer.
+     *
+     * @return false when an earlier send of this accept did reach the sender, which wrote back or
+     *   asked to merge the chat before it left; nothing is ended then
+     */
+    private suspend fun endAcceptToNobody(request: AcceptInvitationRequest, conversationId: String, navia: AcceptNavia): Boolean {
+        val pending = readPendingConnection(request.inviteId, navia).getOrNull() ?: return false
+        if (pending.mergeInto != null || !messageRepository.removeEmptyPendingDirect(conversationId)) return false
+
+        pendingInvitationDao.delete(request.inviteId, request.senderDid)
+        if (pendingInvitationDao.observeAll().first().any { it.inviteId == request.inviteId }) {
+            val unanswered = pending.copy(acceptedSenderDid = null, acceptedSenderName = null, acceptedAt = null)
+            navia.update(key = request.inviteId, value = serializePendingConnection(unanswered))
+            return true
+        }
+        removePendingConnection(request.inviteId, navia)
+        if (!pending.isCode) dropKnownTags(pending.myPairwiseDid, request.inviteId)
+        withdraw(pending.myPairwiseDid)
+        return true
     }
 
     override suspend fun markExported(nonce: String): Boolean = acceptMutex.withLock {

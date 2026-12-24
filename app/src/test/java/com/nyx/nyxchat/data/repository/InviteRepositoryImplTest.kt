@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -1199,6 +1200,9 @@ class InviteRepositoryImplTest {
         val store = mutableMapOf(nonce to record)
         val conversations = mutableMapOf<String, Conversation>()
 
+        /** The rows the peer has written in. */
+        val withMessages = mutableSetOf<String>()
+
         /** Runs once, inside the next index update, before it is written. */
         var beforeNextIndexUpdate: (suspend () -> Unit)? = null
 
@@ -1294,6 +1298,10 @@ class InviteRepositoryImplTest {
                     row.status == ConversationStatus.PENDING &&
                         row.participants.firstOrNull { !it.isCurrentUser }?.userId == peer
                 }
+            }
+            whenever(messageRepository.removeEmptyPendingDirect(any())).thenAnswer { invocation ->
+                val id = invocation.arguments[0] as String
+                id !in withMessages && conversations.remove(id) != null
             }
             whenever(messageRepository.findConversationByParticipantDid(any())).thenAnswer { invocation ->
                 val did = invocation.arguments[0] as String
@@ -1625,6 +1633,91 @@ class InviteRepositoryImplTest {
             // and the accept stays recorded, for a retry or the next connect
             assertEquals("for $outcome", contactDid, world.recorded()?.optString("accepted_sender_did"))
         }
+    }
+
+    @Test
+    fun `should end an accept whose requester the mediator does not know any more`() = runTest {
+        // Given - the requester's app closed its DID while the request waited
+        val repository = repository()
+        repository.storePendingInvitation(invitation())
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+        var cues = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.unconfirmedAccepts.collect { cues++ } }
+
+        // When
+        val result = repository.acceptInvitation(acceptRequest())
+
+        // Then - nothing is left that could send it again
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), result)
+        assertEquals(0, cues)
+        assertNull(world.recorded())
+        assertEquals(emptyList<String>(), world.indexedNonces())
+        assertTrue(world.conversations.isEmpty())
+        assertTrue(repository.observePendingInvitations().first().isEmpty())
+        verify(advertiser).advertiseLater(myDid)
+    }
+
+    @Test
+    fun `should end a recorded accept to a requester that is gone when it is resumed`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+
+        // When
+        val committed = repository().resumeUnconfirmedAccepts { activated += it }
+
+        // Then
+        assertEquals(0, committed)
+        assertNull(world.recorded())
+        assertTrue(world.conversations.isEmpty())
+    }
+
+    @Test
+    fun `should answer the second scan of a code after the first one's requester is gone`() = runTest {
+        // Given - the requester deleted the waiting chat and scanned the code again
+        val secondScan = "did:peer:2.EzSecondScan"
+        val repository = repository()
+        repository.storePendingInvitation(invitation())
+        repository.storePendingInvitation(invitation(senderDid = secondScan))
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any()))
+            .thenReturn(AckResult.Nacked(NackCode.GONE, null))
+            .thenReturn(AckResult.Acked)
+
+        // When
+        val first = repository.acceptInvitation(acceptRequest())
+        val waiting = repository.observePendingInvitations().first().map { it.senderDid }
+        val second = repository.acceptInvitation(acceptRequest().copy(senderDid = secondScan))
+
+        // Then
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), first)
+        assertEquals(listOf(secondScan), waiting)
+        assertTrue("Expected Success but was $second", second is AcceptInvitationResult.Success)
+        assertEquals(1, world.conversations.size)
+    }
+
+    @Test
+    fun `should open the chat when the requester wrote in it before it was gone`() = runTest {
+        // Given - an accept that did arrive, though its confirmation was lost
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.conversations["conversation-1"] = directConversation("conversation-1", ConversationStatus.PENDING)
+        world.withMessages += "conversation-1"
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+
+        // When
+        repository().resumeUnconfirmedAccepts { activated += it }
+
+        // Then
+        assertEquals(listOf("conversation-1"), activated)
+        assertNull(world.recorded())
     }
 
     @Test
