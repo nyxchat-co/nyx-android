@@ -35,6 +35,9 @@ internal class MediatorClockOffset {
         return minOf(if (offset == NONE) receivedAt else receivedAt + offset, now)
     }
 
+    /** How far this device's clock runs ahead, in milliseconds, or null while there is no estimate. */
+    val aheadMs: Long? get() = smallest.get().takeIf { it != NONE }
+
     private companion object {
         const val NONE = Long.MIN_VALUE
     }

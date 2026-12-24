@@ -2,7 +2,10 @@ package com.nyx.nyxchat.data.pay
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.domain.pay.ActiveChat
+import com.nyx.nyxchat.domain.pay.ActiveChats
 import com.nyx.nyxchat.domain.pay.ContractCrypto
+import com.nyx.nyxchat.domain.pay.FundItem
 import com.nyx.nyxchat.domain.pay.FundReply
 import com.nyx.nyxchat.domain.pay.FundedMark
 import com.nyx.nyxchat.domain.pay.IssueReply
@@ -12,6 +15,7 @@ import com.nyx.nyxchat.domain.pay.MemoryState
 import com.nyx.nyxchat.domain.pay.ParkedStore
 import com.nyx.nyxchat.domain.pay.Pauses
 import com.nyx.nyxchat.domain.pay.PayEngine
+import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.pay.PayParking
 import com.nyx.nyxchat.domain.pay.ScriptedFunds
 import com.nyx.nyxchat.domain.pay.ScriptedIssuer
@@ -183,19 +187,36 @@ class PayEngineWalletTest {
     }
 
     @Test
-    fun `in the last week the DIDs marked this month are marked again for the next one, once, after a wait`() = runTest {
+    fun `a token written to one link is never written to another, whatever was answered`() = runTest {
+        val answers = listOf("ok", "already", "spent", "invalid", "gone").map { word -> word to { items: List<FundItem> -> FundReply.Results(items.map { word }) } } + ("no answer" to { _: List<FundItem> -> FundReply.Unavailable })
+        answers.forEach { (answer, reply) ->
+            val wallet = newWallet().apply { give("2026-12", 40) }
+            val funds = ScriptedFunds(mailboxes = setOf("box-1", "box-2")).apply { this.reply = reply }
+            // A new engine for each, as after a restart; the chat of "peer" moves from the main socket to the first mailbox
+            listOf(null to "peer", "box-1" to "peer", "box-2" to "peer-2", null to "peer-3", "box-1" to "peer-4").forEach { (own, peer) ->
+                engineOf(wallet = wallet, funds = funds).fund(listOf(peer), MarkKind.IN, own, group = false)
+            }
+
+            val linksOfToken = funds.frames.zip(funds.vias).flatMap { (items, via) -> items.map { String(it.token) to via } }.groupBy({ it.first }, { it.second })
+            assertEquals(answer, emptyMap<String, Any>(), linksOfToken.filterValues { it.distinct().size > 1 })
+        }
+    }
+
+    @Test
+    fun `in the last week the marks of the chats that are still in use are set for the next month, the latest chat first, once, after a wait`() = runTest {
         val wallet = newWallet().apply { give("2026-12", 3) }
-        wallet.recordFunded("did:bob", MarkKind.IN, "2026-12")
+        listOf("did:quiet", "did:me", "did:bob").forEach { wallet.recordFunded(it, MarkKind.IN, "2026-12") }
         val funds = ScriptedFunds()
         val pauses = Pauses()
-        val engine = engineOf(wallet = wallet, funds = funds, now = LATE_DECEMBER, pauses = pauses)
+        val chats = ActiveChats { since -> listOf(ActiveChat("did:me", listOf("did:bob"))).also { assertTrue(since <= PayEpoch.startMillis("2026-12")) } }
+        val engine = engineOf(wallet = wallet, funds = funds, now = LATE_DECEMBER, pauses = pauses, chats = chats)
 
         engine.run()
         engine.run()
 
         val frame = funds.frames.single()
-        assertEquals(listOf("did:bob"), frame.map { it.did })
-        assertTrue(String(frame.single().token).contains("2027-01"))
+        assertEquals(listOf("did:me", "did:bob"), frame.map { it.did })
+        assertTrue(frame.all { String(it.token).contains("2027-01") })
         assertTrue(wallet.isFunded("did:bob", MarkKind.IN, "2027-01"))
         assertTrue(pauses.taken.all { it in 0 until PayEngine.RENEWAL_SPREAD_MS })
     }

@@ -308,7 +308,7 @@ class PayEngineIssueTest {
 
         assertEquals(1, cut.taken.size)
         assertEquals(cut.taken, resumed.taken)
-        assertEquals(1, state.notBefores.size)
+        assertEquals(1, state.notBefores.keys.count { it.endsWith("2027-01") })
         assertEquals(4, wallet.freshCount("2027-01"))
     }
 
@@ -398,10 +398,10 @@ class PayEngineIssueTest {
     }
 
     @Test
-    fun `a lapse ends when the store holds a purchase the issuer signs for, asked for once a day`() = runTest {
+    fun `a lapse ends when a purchase or a code kept here is paid again, asked for once a day`() = runTest {
         val wallet = MemoryWallet()
         val state = MemoryState(lapsed = true)
-        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"), signed)
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"), IssueReply.Refused("not_entitled"), signed)
         var now = MID_DECEMBER
         val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), clock = { now })
 
@@ -409,7 +409,7 @@ class PayEngineIssueTest {
         now += 60 * 60 * 1000
         engine.ensureIssued()
         assertTrue(state.lapsed)
-        assertEquals("a code is not asked for: its refusal was final", listOf("play"), issuer.credentials)
+        assertEquals(listOf("play", "code"), issuer.credentials)
 
         now += 24 * 60 * 60 * 1000
         engine.ensureIssued()

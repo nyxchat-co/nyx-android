@@ -11,6 +11,8 @@ class PayEngineMailboxRenewalTest {
     private val state = MemoryState()
     private val funds = ScriptedFunds(mailboxes = setOf(MAILBOX))
 
+    private val chats = ActiveChats { listOf(ActiveChat(MAILBOX, listOf(PEER_OF_MAILBOX_CHAT))) }
+
     private suspend fun fundedInDecember() {
         wallet.give("2026-12", 6)
         engineOf(wallet = wallet, state = state, funds = funds).fund(listOf(PEER_OF_MAILBOX_CHAT), MarkKind.RING, MAILBOX, group = false)
@@ -22,7 +24,7 @@ class PayEngineMailboxRenewalTest {
     @Test
     fun `the renewal of a mailbox chat goes on that mailbox's link and the main socket never names its dids`() = runTest {
         fundedInDecember()
-        val late = engineOf(wallet = wallet, state = state, funds = funds, now = LATE_DECEMBER)
+        val late = engineOf(wallet = wallet, state = state, funds = funds, now = LATE_DECEMBER, chats = chats)
         late.run()
         assertTrue(funds.frames.flatten().none { it.did == PEER_OF_MAILBOX_CHAT || it.did == MAILBOX })
 
@@ -37,7 +39,7 @@ class PayEngineMailboxRenewalTest {
     @Test
     fun `a mailbox renewal waits for its due time and draws it inside the week before the epoch`() = runTest {
         fundedInDecember()
-        val late = engineOf(wallet = wallet, state = state, funds = funds, now = LATE_DECEMBER)
+        val late = engineOf(wallet = wallet, state = state, funds = funds, now = LATE_DECEMBER, chats = chats)
 
         late.renewVia(MAILBOX)
 

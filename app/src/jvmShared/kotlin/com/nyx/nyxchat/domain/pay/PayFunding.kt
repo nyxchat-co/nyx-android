@@ -24,8 +24,8 @@ class FundResult(
 /** The mediator asked for a subscription and no token paid for it: "One of you needs a subscription". */
 class PaymentRequiredException : Exception("payment_required")
 
-/** An invite of ours that can still be answered: its DID, and the last instant somebody may write to it, in epoch millis. */
-class OpenInvite(val did: String, val until: Long) {
+/** An invite of ours that can still be answered: its DID, the last instant somebody may write to it and when it was made, in epoch millis. */
+class OpenInvite(val did: String, val until: Long, val made: Long = 0) {
     override fun toString(): String = "OpenInvite()"
 }
 
@@ -42,7 +42,8 @@ interface PayFunding {
     /**
      * Puts an `in` mark on the DID of each of [invites], oldest first, so that a free account can answer them, for every
      * month they are open in. Costs one token for a DID and month, none for one that is marked, and leaves the last quarter
-     * of the month's tokens to the chats. No failure is told: the next call tries again. No renewal takes these marks over
+     * of the month's tokens to the chats. In the hours after a batch only the one made just now is marked: a person may be
+     * showing it, and the others wait with the chats ([PayEngine.markChats]). No failure is told: the next call tries again. No renewal takes these marks over
      * until [keepInviteMark] says the invite became a chat.
      */
     suspend fun fundInvites(invites: List<OpenInvite>) = Unit

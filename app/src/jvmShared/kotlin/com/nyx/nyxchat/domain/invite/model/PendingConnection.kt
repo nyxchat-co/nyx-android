@@ -106,6 +106,13 @@ data class PendingConnection(
     fun hasLiveAccept(now: Long): Boolean = acceptedSenderDid != null &&
         now - (acceptedAt ?: createdAt) <= AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS
 
+    /** The last instant a frame to this invite's DID still matters, in epoch millis: [answeredUntil], or the end of a live accept ([hasLiveAccept]). */
+    fun writtenToUntil(now: Long): Long = if (hasLiveAccept(now)) {
+        maxOf(answeredUntil, (acceptedAt ?: createdAt) + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS)
+    } else {
+        answeredUntil
+    }
+
     /**
      * True when an accept of [senderDid]'s INVITE can no longer be made against this record.
      *

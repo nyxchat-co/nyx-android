@@ -19,13 +19,15 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
 
     override suspend fun tokenCount(epoch: String): Int = dao.countTokens(epoch)
 
-    override suspend fun reserve(epoch: String, kind: MarkKind, dids: List<String>): List<Reserved> = dao.reserveFor(epoch, kind.wire, dids).map { Reserved(it.token.id, it.did, it.token.token, it.retried) }
+    override suspend fun reserve(epoch: String, kind: MarkKind, dids: List<String>, via: String?): List<Reserved> = dao.reserveFor(epoch, kind.wire, linkOf(via), dids).map { Reserved(it.token.id, it.did, it.token.token, it.retried, it.shown) }
 
-    override suspend fun settleFund(token: Long, did: String, kind: MarkKind, epoch: String, spent: Boolean, via: String?) = dao.settleFund(token, did, kind.wire, epoch, spent, via)
+    override suspend fun settleFund(token: Long, did: String, kind: MarkKind, epoch: String, spent: Boolean, via: String?) = dao.settleFund(token, did, kind.wire, epoch, spent, via, linkOf(via))
 
     override suspend fun spend(token: Long) {
         dao.spend(token)
     }
+
+    override suspend fun keepFor(token: Long, via: String?) = dao.keepFor(token, linkOf(via))
 
     override suspend fun release(token: Long) = dao.release(token)
 
@@ -38,6 +40,8 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
     override suspend fun settleIssue(epoch: String, tokens: List<ByteArray>) = dao.settleIssue(epoch, tokens.map { PayTokenEntity(epoch = epoch, token = it, state = PayTokenEntity.FRESH) })
 
     override suspend fun freeCount(epoch: String): Int = dao.countFree(epoch)
+
+    override suspend fun countFor(epoch: String, via: String?): Int = dao.countFor(epoch, linkOf(via))
 
     override suspend fun takeFree(epoch: String, count: Int): List<ByteArray> = dao.takeFree(epoch, count).map { it.token }
 
@@ -52,6 +56,10 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
         dao.dropFundedOf(oldOwn)
     }
 
+    override suspend fun catchUpAt(mailbox: String, epoch: String): Long? = dao.catchUpAt(mailbox, epoch)?.toLongOrNull()
+
+    override suspend fun setCatchUpAt(mailbox: String, epoch: String, at: Long) = dao.putFunded(PayFundedEntity(mailbox, PayFundedEntity.CATCH_UP, epoch, at.toString()))
+
     override suspend fun keepInviteMark(did: String) = dao.keepInviteMark(did)
 
     override suspend fun forgetMarks(dids: Collection<String>) {
@@ -61,7 +69,10 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
         }
     }
 
-    override suspend fun forgetMarksVia(mailbox: String) = dao.dropFundedVia(mailbox)
+    override suspend fun forgetMarksVia(mailbox: String) {
+        dao.dropFundedVia(mailbox)
+        dao.spendAllOf(linkOf(mailbox))
+    }
 
     override suspend fun funded(epoch: String): List<FundedMark> = dao.funded(epoch).mapNotNull { row -> MarkKind.ofWire(row.kind)?.let { FundedMark(row.did, it, row.via) } }
 
@@ -73,6 +84,9 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
         dao.dropTokensBefore(epoch)
         dao.dropFundedBefore(epoch)
     }
+
+    /** The link a token is kept for, as its row says it. An invite's mark goes out on the main socket. */
+    private fun linkOf(via: String?): String = "@" + (via?.takeUnless { it == FundedMark.INVITE } ?: "main")
 
     private companion object {
         /** Stays under SQLite's limit on bound variables in one statement. */

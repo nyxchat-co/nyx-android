@@ -8,8 +8,8 @@ class ActiveChat(val own: String, val peers: List<String>) {
 /** The chats and groups that marks are kept on. */
 fun interface ActiveChats {
     /**
-     * Those with traffic since [millis], the most recent first: no blocked contact, no group that was left, nothing still waiting
-     * for an answer. The peers are only those the mediator has already seen this device write to from [ActiveChat.own], so a
+     * Those with traffic since [millis], the most recent first, no blocked contact and no group that was left; and a code this
+     * person scanned that may still be accepted, with no peer: the accept comes to [ActiveChat.own]. The peers are only those the mediator has already seen this device write to from [ActiveChat.own], so a
      * `fund` frame made of them tells it nothing new.
      */
     suspend fun since(millis: Long): List<ActiveChat>

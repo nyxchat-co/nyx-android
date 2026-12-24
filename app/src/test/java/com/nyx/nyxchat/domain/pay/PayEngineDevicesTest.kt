@@ -158,10 +158,13 @@ class PayEngineDevicesTest {
     fun `a linked device marks the DID its chats write to when it is given tokens, and never the root's`() = runTest {
         val funds = ScriptedFunds()
         val devices = Devices(main = false, own = mapOf("root" to "device"))
+        var now = MID_DECEMBER
         val engine = engineOf(
             wallet = MemoryWallet(),
             funds = funds,
             devices = devices,
+            clock = { now },
+            pauses = Pauses(onPause = { now += it }),
             chats = { listOf(ActiveChat("device", emptyList())) },
             background = CoroutineScope(Dispatchers.Unconfined),
         )

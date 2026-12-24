@@ -616,6 +616,18 @@ class InviteRepositoryImplTest {
         verify(webSocketRepository, times(1)).sendRouted(any())
     }
 
+    @Test
+    fun `an INVITE refused for payment while the marks cannot be set is an ordinary failure, not a missing subscription`() = runTest {
+        stubConnectedAndPacking()
+        whenever(webSocketRepository.sendRouted(any())).thenThrow(MediatorNackedException(NackCode.PAYMENT_REQUIRED, null))
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        funds.reply = { com.nyx.nyxchat.domain.pay.FundReply.Unavailable }
+
+        val failure = repository(pay = subscriber()).sendInviteMessage(myDid, contactDid, nonce, "Sara", TEST_PEER_BUNDLE.inviteKeys()).exceptionOrNull()
+
+        assertTrue("$failure", failure != null && failure !is com.nyx.nyxchat.domain.pay.PaymentRequiredException)
+    }
+
     // the marks a subscriber puts on its own invites
 
     private val wallet = MemoryWallet()
@@ -654,6 +666,19 @@ class InviteRepositoryImplTest {
         repository.markInvites()
 
         assertEquals(setOf(contactDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an invite whose accept is still being finished is marked in a new month`() = runTest {
+        val month = PayEpoch.of(System.currentTimeMillis())
+        val made = PayEpoch.startMillis(month) - 2 * AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        val record = JSONObject(storedRecord(createdAt = made)).put("accepted_sender_did", contactDid).put("accepted_at", System.currentTimeMillis()).toString()
+        AcceptWorld(record).apply { install() }.index(nonce to made)
+        wallet.give(month, 100)
+
+        repository(pay = subscriber()).markInvites()
+
+        assertTrue(wallet.isFunded(myDid, com.nyx.nyxchat.domain.pay.MarkKind.IN, month))
     }
 
     @Test

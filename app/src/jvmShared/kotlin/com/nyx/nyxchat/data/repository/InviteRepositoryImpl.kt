@@ -945,7 +945,7 @@ class InviteRepositoryImpl @Inject constructor(
         return possiblyLiveIndexEntries(now, openNaviaOnly)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, openNaviaOnly).getOrNull() }
             .filter { (now <= it.answeredUntil || it.hasLiveAccept(now)) && !it.declined }
-            .map { OpenInvite(it.myPairwiseDid, it.answeredUntil) }
+            .map { OpenInvite(it.myPairwiseDid, until = it.writtenToUntil(now), made = it.createdAt) }
     }
 
     /** Best effort: the accept has committed, and a mark that is not kept is paid for again next month. */
@@ -1286,7 +1286,10 @@ class InviteRepositoryImpl @Inject constructor(
                         } catch (e: MediatorNackedException) {
                             if (e.code != NackCode.PAYMENT_REQUIRED) throw e
                             // The mediator wants a mark on the contact: one token buys it, and the INVITE goes out once more
-                            if (contactDid !in pay.fund(listOf(contactDid), MarkKind.IN, myDid, group = false).funded) throw PaymentRequiredException()
+                            val funded = pay.fund(listOf(contactDid), MarkKind.IN, myDid, group = false)
+                            if (contactDid in funded.noToken) throw PaymentRequiredException()
+                            // The mark could not be set now: the refusal is an ordinary failure, and a later try may work
+                            if (contactDid !in funded.funded) throw e
                             deliver()
                         }
                         Logger.i(INVITE_FLOW_TAG, "✅ INVITE SENT TO WEBSOCKET")
