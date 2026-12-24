@@ -4,9 +4,11 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -155,6 +157,50 @@ class MailboxSyncTest {
 
         assertEquals(listOf("c1" to 9L), store.reads)
         assertTrue(store.settings.isEmpty())
+    }
+
+    @Test
+    fun `a leave goes to our other devices before the group's mailbox closes, and one that did not go is dropped with it`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
+
+        outbox.leaving("c1", erase = true)
+        assertEquals("did:mb:ours1", wire.sent.single().from)
+        outbox.groupLeft("c1", erase = true)
+        outbox.flushChat("c1")
+        assertEquals("told once", 1, wire.sent.size)
+
+        wire.result = WireResult.HELD
+        outbox.leaving("c1", erase = false)
+        assertEquals(1, database.deviceDao().syncItemsOf("d1").size)
+        outbox.groupLeft("c1", erase = false)
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `below Maximum a leave waits for its transaction`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(SyncRoutes.LinkPair)
+
+        outbox.leaving("c1", erase = true)
+
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `a member list between our devices in a chat is taken by a linked device and not by the main one`() = runTest {
+        val applier = applier(Routes(emptyMap(), own = mapOf("did:peer:root1" to "c1")))
+        val roster = JSONObject().put("t", "sent").put("conv", "c1")
+            .put("inner", JSONObject().put("id", "w1").put("type", DidCommTypes.GROUP_MEMBERS).put("body", "{}").put("created_time", 1))
+
+        pairWith(otherIsMain = false)
+        applier.apply("did:peer:root1", "did:peer:root1", body(roster))
+        assertTrue(store.sentStored.isEmpty())
+
+        pairWith(otherIsMain = true)
+        applier.apply("did:peer:root1", "did:peer:root1", body(roster))
+        assertEquals(1, store.sentStored.size)
     }
 
     @Test

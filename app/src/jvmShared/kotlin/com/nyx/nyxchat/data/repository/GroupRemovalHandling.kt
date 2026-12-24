@@ -176,20 +176,8 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
 
     val member = groupMemberDao.getMember(groupId, removedGroupDid)
     if (member == null) {
-        if (isDidClaimedElsewhere(removedGroupDid, groupId)) return RemovalApplied(GroupRemoveOutcome.DID_IN_USE)
-        groupMemberDao.insertMember(
-            GroupMemberEntity(
-                groupId = groupId,
-                groupDid = removedGroupDid,
-                // Nobody has named them to us, and nothing of theirs will reach the group
-                displayName = "",
-                isSelf = false,
-                addedAt = removedAt,
-                leftAt = removedAt,
-                leftReason = reason.name,
-            ),
-        )
-        return RemovalApplied(GroupRemoveOutcome.REMOVED_UNKNOWN)
+        val buried = buryUnknown(groupId, removedGroupDid, removedAt, reason)
+        return RemovalApplied(if (buried) GroupRemoveOutcome.REMOVED_UNKNOWN else GroupRemoveOutcome.DID_IN_USE)
     }
     if (member.leftAt != null) return RemovalApplied(GroupRemoveOutcome.ALREADY_GONE)
 
@@ -200,6 +188,24 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
         writeMemberLine(groupId, SystemLine.MemberEvent.REMOVED, removedGroupDid, byDid = creatorDid, at = lineAt)
     }
     return RemovalApplied(GroupRemoveOutcome.REMOVED)
+}
+
+/** Writes the tombstone of [did], gone from [groupId] before we heard of them; false, and nothing written, when this device holds the DID elsewhere. */
+internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: String, at: Long, reason: GroupMemberLeftReason): Boolean {
+    if (isDidClaimedElsewhere(did, groupId)) return false
+    groupMemberDao.insertMember(
+        GroupMemberEntity(
+            groupId = groupId,
+            groupDid = did,
+            // Nobody has named them to us, and nothing of theirs will reach the group
+            displayName = "",
+            isSelf = false,
+            addedAt = at,
+            leftAt = at,
+            leftReason = reason.name,
+        ),
+    )
+    return true
 }
 
 /**

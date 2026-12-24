@@ -181,6 +181,7 @@ class RoomSyncStore @Inject constructor(
         private val HANDLED_TYPES = GROUP_TYPES + setOf(
             DidCommTypes.CHAT_MESSAGE,
             DidCommTypes.ATTACHMENT,
+            DidCommTypes.GROUP_INFO,
             DidCommTypes.GCALL_START,
             DidCommTypes.GCALL_END,
             ReactionCodec.TYPE_REACTION,

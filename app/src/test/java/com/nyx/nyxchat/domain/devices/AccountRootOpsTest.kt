@@ -1,15 +1,22 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.domain.group.GroupFailure
+import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.User
+import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -17,7 +24,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** What the main device takes for `take-code`: a word code, or the text of a contact's QR code or invite link. */
+/** What the main device does for a linked one: the code it takes (a word code, or the text of a contact's QR code or invite link) and the group invites it sends. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class AccountRootOpsTest {
@@ -25,7 +32,9 @@ class AccountRootOpsTest {
     private val users: UserRepository = mock()
     private val requestWithCode: RequestWithCodeUseCase = mock()
     private val requestWithQr: RequestWithQrUseCase = mock()
-    private val ops = AccountRootOps(mock(), users, mock(), mock(), mock(), mock(), requestWithCode, requestWithQr, mock())
+    private val sendInvite: SendGroupInviteUseCase = mock()
+    private val messages: MessageRepository = mock()
+    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock())
     private val qr = """{"did":"did:peer:2.EzOwner","nonce":"n","name":"Sara","rk":${com.nyx.nyxchat.TEST_PEER_BUNDLE.inviteKeys().encoded()}}"""
 
     private suspend fun signedIn() = whenever(users.getCurrentUser()).thenReturn(User("Me", null, false))
@@ -54,6 +63,20 @@ class AccountRootOpsTest {
 
         assertEquals("c2", (ops.takeCode("one two three") as RequestWithQrUseCase.Outcome.Sent).conversation)
         verify(requestWithQr, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `a group invite is done when it went or was not needed, and not for someone we have no chat with`() = runTest {
+        val chat: Conversation = mock { on { name } doReturn "Ana" }
+        whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(chat)
+        val outcomes = listOf(Result.success(mock<GroupInvite>()) to true, Result.failure<GroupInvite>(GroupFailure.AlreadyMember()) to true, Result.failure<GroupInvite>(GroupFailure.GroupFull()) to false)
+        for ((outcome, done) in outcomes) {
+            whenever(sendInvite("g1", "did:peer:ana", "Ana")).thenReturn(outcome)
+
+            assertEquals(done, ops.inviteToGroup("g1", listOf("did:peer:ana")))
+        }
+
+        assertFalse(ops.inviteToGroup("g1", listOf("did:peer:stranger")))
     }
 
     @Test

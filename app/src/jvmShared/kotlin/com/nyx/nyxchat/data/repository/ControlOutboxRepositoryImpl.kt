@@ -218,6 +218,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** Sends spent per row in this process, keyed by [keyOf]. */
     private val attempts = ConcurrentHashMap<String, Int>()
 
+    /** The revision of each group's name and picture our other devices were last told of. One lost with the process is told again, and changes nothing there. */
+    private val told = ConcurrentHashMap<String, Long>()
+
     /** The devices a `chat-delete` has reached while the row waits for the others; a restart forgets it, and a repeat is harmless. */
     private val chatDeletesDelivered: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -757,7 +760,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                 if (remove(row) > 0) tally.owed--
                 tally.sent++
                 if (row.kind !in QUIET_KINDS) frameWent(row.conversationId, row.recipientDid, tally)
-                if (row.kind in SYNCED_KINDS) sync.get().sent(row.conversationId, frame.envelope, now)
+                if (row.kind in SYNCED_KINDS && isNews(row, frame)) sync.get().sent(row.conversationId, frame.envelope, now)
                 if (row.kind == ControlOutboxKind.GCALL_START.name) rings.get().started(row.conversationId, row.targetWireId, frame.from, row.recipientDid, row.queuedAt)
             }
             WireResult.REFUSED -> {
@@ -775,6 +778,9 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         return true
     }
+
+    /** False for a name or picture of the group our other devices were told of already, behind another member's frame. */
+    private fun isNews(row: MessageControlOutboxEntity, frame: Frame): Boolean = frame.rev == null || told.put("${row.kind}|${row.conversationId}", frame.rev) != frame.rev
 
     /**
      * Sends the `DELETE` rows [owedRows] that [recipient] is owed in [conversationId], at most
@@ -956,7 +962,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** The `group-info` [row] owes, from the group as it is now; null unless we created it and its name was ever set. */
     private suspend fun groupInfoFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
         val name = conversation.name?.takeIf { conversation.type == ConversationType.GROUP && conversation.nameRev > 0 && weCreated(conversation.id) } ?: return null
-        return Frame(ProfileCodec.groupInfoFrameOf(conversation.id, ProfileName(conversation.nameRev, name), null, party.ourDid, row.recipientDid), party.ourDid)
+        return Frame(ProfileCodec.groupInfoFrameOf(conversation.id, ProfileName(conversation.nameRev, name), null, party.ourDid, row.recipientDid), party.ourDid, conversation.nameRev)
     }
 
     /**
@@ -974,7 +980,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** The `group-info` [row] owes about the group's picture, or its removal; null unless we created the group and its picture was ever set. */
     private suspend fun groupAvatarFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
         if (conversation.type != ConversationType.GROUP || conversation.avatarRev <= 0 || !weCreated(conversation.id)) return null
-        return Frame(ProfileCodec.groupInfoFrameOf(conversation.id, null, ProfileAvatar(conversation.avatarRev, avatarDao.of(conversation.id)), party.ourDid, row.recipientDid), party.ourDid)
+        return Frame(ProfileCodec.groupInfoFrameOf(conversation.id, null, ProfileAvatar(conversation.avatarRev, avatarDao.of(conversation.id)), party.ourDid, row.recipientDid), party.ourDid, conversation.avatarRev)
     }
 
     /** The `gcall-start` [row] owes, from the body stored with it: only a group has one, and only with a body that reads. */
@@ -1042,7 +1048,8 @@ class ControlOutboxRepositoryImpl internal constructor(
         return Frame(ContactMergeCodec.frameOf(merge, party.ourDid, row.recipientDid), party.ourDid)
     }
 
-    private class Frame(val envelope: String, val from: String)
+    /** [rev] is the revision of a `group-info`, which every member gets in a frame of their own. */
+    private class Frame(val envelope: String, val from: String, val rev: Long? = null)
 
     /** What one pass has done so far; [held] ends it. */
     private class Tally(var owed: Int, val quiet: Set<String>) {
@@ -1080,6 +1087,8 @@ class ControlOutboxRepositoryImpl internal constructor(
             ControlOutboxKind.REACTION.name,
             ControlOutboxKind.PIN.name,
             ControlOutboxKind.TIMER.name,
+            ControlOutboxKind.GROUP_NAME.name,
+            ControlOutboxKind.GROUP_AVATAR.name,
             ControlOutboxKind.GCALL_START.name,
         )
 

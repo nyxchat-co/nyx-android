@@ -1,9 +1,14 @@
 package com.nyx.nyxchat.domain.group.usecase
 
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.RootAccess
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
+import org.json.JSONArray
+import org.json.JSONObject
 import javax.inject.Inject
 
 /**
@@ -12,10 +17,13 @@ import javax.inject.Inject
  * The invite is sent via the existing pairwise channel with the contact.
  * A nonce is generated for validating the accept response. With no connection to the mediator it
  * fails at once with [GroupFailure.SocketNotConnected], before a nonce is spent.
+ *
+ * On a linked device the main device sends it: the answer comes to the root, and only the device that made the invite's key can open it.
  */
 class SendGroupInviteUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val requireConnection: RequireConnectionUseCase,
+    private val roots: RootAccess,
 ) {
     suspend operator fun invoke(
         groupId: String,
@@ -29,6 +37,17 @@ class SendGroupInviteUseCase @Inject constructor(
             return Result.failure(IllegalArgumentException("Contact DID cannot be empty"))
         }
         if (!requireConnection()) return Result.failure(GroupFailure.SocketNotConnected())
+        if (!roots.isMain()) return Result.failure(askMainDevice(groupId, contactPairwiseDid))
         return groupRepository.sendGroupInvite(groupId, contactPairwiseDid, contactName)
+    }
+
+    /** Has the main device send the invite; what came of it. */
+    private suspend fun askMainDevice(groupId: String, contactPairwiseDid: String): GroupFailure {
+        val args = JSONObject().put("group_id", groupId).put("members", JSONArray().put(contactPairwiseDid)).put("at", System.currentTimeMillis())
+        return when (val reply = roots.ask(LinkItems.OP_INVITE_GROUP, args)) {
+            is RootRequests.Reply.Done -> GroupFailure.DoneOnMainDevice()
+            is RootRequests.Reply.Failed -> if (reply.error == RootRequests.ERROR_UNSUPPORTED) GroupFailure.MainDeviceOutdated() else GroupFailure.UnexpectedResult()
+            RootRequests.Reply.NoMainDevice, RootRequests.Reply.TimedOut -> GroupFailure.MainDeviceAway()
+        }
     }
 }

@@ -38,6 +38,8 @@
     <string name="link_join_code_failed">Не удалось создать код. Проверь соединение и попробуй снова.</string>
     <string name="link_join_try_again">Повторить</string>
     <string name="word_code_error_main_device">Основное устройство не ответило. Откройте на нём Nyx и повторите попытку.</string>
+    <string name="main_device_outdated">Обновите Nyx на основном устройстве и повторите попытку.</string>
+    <string name="group_invite_sent_by_main_device">Отправлено с основного устройства</string>
     <string name="qr_scan_error_already_contact">У тебя уже есть чат с этим контактом.</string>
     <string name="linked_devices_history_note">На этом устройстве есть ваши контакты, но пока нет истории сообщений.</string>
     <string name="linked_devices_history_hint">Чтобы получить её, подключите это и основное устройство к одной сети Wi-Fi. В другой сети устройство начнёт без истории.</string>

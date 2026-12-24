@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -37,6 +38,7 @@ class RootRequestsTest {
     private lateinit var requests: RootRequests
     private val wire = RecordingWire()
     private val taken = mutableListOf<String>()
+    private val invited = mutableListOf<Pair<String, List<String>>>()
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
     private val ops = object : RootOps {
@@ -48,6 +50,11 @@ class RootRequestsTest {
         }
 
         override suspend fun createGroup(name: String, members: List<String>): String? = "group-1"
+
+        override suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean {
+            invited += groupId to members
+            return true
+        }
 
         override suspend fun acceptGroup(groupId: String): Boolean = true
 
@@ -124,6 +131,22 @@ class RootRequestsTest {
         assertEquals(RootRequests.Reply.NoMainDevice, requests.ask(LinkItems.OP_SHOW_CODE))
 
         assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `the main device sends the group invites a linked device just asked for, and none of an old request`() = runTest {
+        asMain()
+        val now = 100 * 60_000L
+        fun askAt(at: Long?) = Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", at))
+
+        requests.take(linkedDevice.toDomain(), askAt(now - 10 * 60_000L), now)
+        assertTrue(sentAnswer().ok)
+        for (at in listOf(now - 10 * 60_000L - 1, null)) {
+            requests.take(linkedDevice.toDomain(), askAt(at), now)
+            assertFalse(sentAnswer().ok)
+        }
+
+        assertEquals(listOf("g1" to listOf("did:peer:ana")), invited)
     }
 
     @Test

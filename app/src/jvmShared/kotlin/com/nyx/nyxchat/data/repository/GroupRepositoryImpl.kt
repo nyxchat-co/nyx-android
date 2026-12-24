@@ -119,6 +119,9 @@ class GroupRepositoryImpl @Inject constructor(
         private const val TAG = "GroupRepository"
         internal const val GROUP_FLOW_TAG = "GROUP_FLOW"
 
+        /** The most members of one group we keep a tombstone of without ever having known them. */
+        private const val MAX_UNKNOWN_REMOVED = 100
+
         /** The outcomes of a removal that wrote something to the group. */
         internal val WRITTEN_REMOVALS = setOf(GroupRemoveOutcome.REMOVED, GroupRemoveOutcome.REMOVED_UNKNOWN, GroupRemoveOutcome.REMOVED_US)
     }
@@ -263,6 +266,7 @@ class GroupRepositoryImpl @Inject constructor(
         senderGroupDid: String,
         members: List<GroupMember>,
         receivedAt: Long,
+        own: Boolean,
     ): Result<Unit> = try {
         Logger.i(GROUP_FLOW_TAG, "Updating group members: ${members.size} member(s)")
 
@@ -277,6 +281,7 @@ class GroupRepositoryImpl @Inject constructor(
                 senderGroupDid = senderGroupDid,
                 members = members,
                 lineAt = receivedAt,
+                own = own,
             )
         }
 
@@ -375,7 +380,7 @@ class GroupRepositoryImpl @Inject constructor(
     private suspend fun removeAndTell(groupId: String, memberGroupDid: String, heard: HeardAction?): Result<GroupFanOutResult> {
         val removedAt = System.currentTimeMillis()
         val recipients = rosterLock.withLock {
-            transaction { applyRemovalAsCreator(groupId, memberGroupDid, removedAt)?.also { sync.get().memberRemoved(groupId, memberGroupDid, heard) } }
+            transaction { applyRemovalAsCreator(groupId, memberGroupDid, removedAt, heard != null)?.also { sync.get().memberRemoved(groupId, memberGroupDid, heard) } }
         }
 
         if (recipients == null) {
@@ -401,16 +406,22 @@ class GroupRepositoryImpl @Inject constructor(
      *   group and never learn why nothing comes back. A member a roster adds later is queued for
      *   it then ([queueOurRemovalsFor]).
      * - The member's row becomes a tombstone with reason `REMOVED`, as a receiver writes it.
+     * - A member only our other device knew ([heard]) gets a tombstone too, so that no later roster adds them.
+     *   Nobody is told: that device told the group.
      *
      * @return how many members are owed the removal, or null when nothing was written
      */
-    private suspend fun applyRemovalAsCreator(groupId: String, did: String, removedAt: Long): Int? {
+    private suspend fun applyRemovalAsCreator(groupId: String, did: String, removedAt: Long, heard: Boolean): Int? {
         val conversation = conversationDao.getConversationById(groupId) ?: return null
         if (conversation.type != ConversationType.GROUP.name || conversation.status != ConversationStatus.ACTIVE.name) return null
         val ourRow = groupMemberDao.getSelfMember(groupId) ?: return null
         if (ourRow.adminDid == null || ourRow.adminDid != ourRow.groupDid) return null
         val memberGroupDid = groupMemberDao.currentDidOf(groupId, did)
-        val member = groupMemberDao.getMember(groupId, memberGroupDid) ?: return null
+        val member = groupMemberDao.getMember(groupId, memberGroupDid)
+        if (member == null) {
+            val buried = heard && canBuryUnknown(groupId) && buryUnknown(groupId, memberGroupDid, removedAt, GroupMemberLeftReason.REMOVED)
+            return if (buried) 0 else null
+        }
         if (member.isSelf || member.leftAt != null) return null
 
         val recipients = groupMemberDao.getOtherMemberDids(groupId)
@@ -429,6 +440,10 @@ class GroupRepositoryImpl @Inject constructor(
         writeMemberLine(groupId, SystemLine.MemberEvent.REMOVED, memberGroupDid, byDid = ourRow.groupDid, at = removedAt)
         return recipients.size
     }
+
+    /** Whether [groupId] can take another tombstone of a member we never knew: a linked device in the wrong hands could name any number of them. */
+    private suspend fun canBuryUnknown(groupId: String): Boolean = groupMemberDao.getAllRowsForGroup(groupId)
+        .count { it.leftReason == GroupMemberLeftReason.REMOVED.name && it.displayName.isBlank() } < MAX_UNKNOWN_REMOVED
 
     /**
      * Queues every removal we made in [groupId] for [newMemberDids], members a roster just added,
@@ -478,7 +493,8 @@ class GroupRepositoryImpl @Inject constructor(
         // delivery can wait on rosterLock behind a reconnect sweep; a screen closed in that wait
         // would otherwise cancel both, and nothing sends that advertise later: the re-advertise
         // pass lists the DIDs of our member rows, and this one is gone. Everything in here is
-        // local work (Room, packing, handing frames to OkHttp), never a network round trip.
+        // local work (Room, packing, handing frames to OkHttp), but for the few seconds a leave at
+        // Maximum waits for the other devices of the account to be told first.
         withContext(NonCancellable) { leaveAndTell(groupId, eraseMine, heard) }
     } catch (e: CancellationException) {
         throw e

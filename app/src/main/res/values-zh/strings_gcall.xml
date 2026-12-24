@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">发起群组通话需要订阅</string>
     <string name="gcall_error_unavailable">群组通话目前不可用</string>
     <string name="gcall_error_gone">此群组通话已结束</string>
+    <string name="gcall_main_device_only">群组通话可在主设备上使用</string>
     <string name="gcall_muted">已静音</string>
     <string name="gcall_view_grid">网格视图</string>
     <string name="gcall_view_speaker">发言人视图</string>

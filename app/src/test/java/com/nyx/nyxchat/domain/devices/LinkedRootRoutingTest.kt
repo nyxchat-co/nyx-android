@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.AcceptGroupInviteUseCase
 import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
+import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
 import com.nyx.nyxchat.domain.qr.QrCodeRenderer
@@ -74,6 +75,27 @@ class LinkedRootRoutingTest {
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
         assertEquals("invite-1", args.firstValue.getString("group_id"))
+        verifyNoInteractions(groups)
+    }
+
+    @Test
+    fun `a linked device has the main device send a group invite and makes no nonce or bundle itself`() = runTest {
+        val args = argumentCaptor<JSONObject>()
+        val answers = listOf(
+            RootRequests.Reply.Done(JSONObject()) to GroupFailure.DoneOnMainDevice::class,
+            RootRequests.Reply.Failed(RootRequests.ERROR_UNSUPPORTED) to GroupFailure.MainDeviceOutdated::class,
+            RootRequests.Reply.Failed(RootRequests.ERROR_FAILED) to GroupFailure.UnexpectedResult::class,
+            RootRequests.Reply.TimedOut to GroupFailure.MainDeviceAway::class,
+        )
+        for ((reply, failure) in answers) {
+            whenever(requests.ask(eq("invite-group"), args.capture(), any())).thenReturn(reply)
+
+            assertEquals(failure, SendGroupInviteUseCase(groups, connection, linked)("g1", "did:peer:ana", "Ana").exceptionOrNull()!!::class)
+        }
+
+        assertEquals("g1", args.firstValue.getString("group_id"))
+        assertEquals("did:peer:ana", args.firstValue.getJSONArray("members").getString(0))
+        assertTrue(args.firstValue.getLong("at") > 0)
         verifyNoInteractions(groups)
     }
 

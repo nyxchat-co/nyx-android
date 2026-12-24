@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Для группового звонка нужна подписка</string>
     <string name="gcall_error_unavailable">Групповой звонок сейчас недоступен</string>
     <string name="gcall_error_gone">Этот групповой звонок завершён</string>
+    <string name="gcall_main_device_only">Групповые звонки работают на основном устройстве</string>
     <string name="gcall_muted">Микрофон выключен</string>
     <string name="gcall_view_grid">Сетка</string>
     <string name="gcall_view_speaker">Говорящий</string>

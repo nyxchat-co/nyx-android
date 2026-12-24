@@ -73,6 +73,10 @@ class SyncApplier internal constructor(
                 Logger.w(TAG, "Sync item dropped: a group removal of a device that is not listed in the group")
                 continue
             }
+            if (!device.main && isRoster(item)) {
+                Logger.w(TAG, "Sync item dropped: a member list from a linked device")
+                continue
+            }
             take(device, item)
         }
     }
@@ -97,6 +101,10 @@ class SyncApplier internal constructor(
                 Logger.d(TAG, "Sync item dropped: it does not belong on this chat's mailboxes")
                 continue
             }
+            if (receiverIsMain && isRoster(item)) {
+                Logger.w(TAG, "Sync item dropped: a member list from a linked device")
+                continue
+            }
             take(null, item)
         }
     }
@@ -112,6 +120,9 @@ class SyncApplier internal constructor(
             is SyncItem.Other -> device?.let { others(it, item) }
         }
     }
+
+    /** A member list names who may write in a group, so only the main device's is taken. */
+    private fun isRoster(item: SyncItem): Boolean = item is SyncItem.Sent && SyncWire.typeOf(item) == DidCommTypes.GROUP_MEMBERS
 
     /** Whether [rev] is above the one held for [scope]; if so it is kept. */
     private suspend fun newer(scope: String, rev: Long): Boolean {

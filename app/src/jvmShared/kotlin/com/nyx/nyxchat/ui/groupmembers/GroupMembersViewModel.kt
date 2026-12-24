@@ -3,10 +3,12 @@ package com.nyx.nyxchat.ui.groupmembers
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
+import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -14,6 +16,8 @@ import com.nyx.nyxchat.domain.model.GroupInviteStanding
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +44,7 @@ class GroupMembersViewModel @Inject constructor(
     private val getGroupInviteStandingUseCase: GetGroupInviteStandingUseCase,
     private val sendGroupInviteUseCase: SendGroupInviteUseCase,
     private val navigationHandler: NavigationHandler,
+    private val notifier: InAppNotifier,
     private val savedStateHandle: SavedStateHandle,
 ) : BaseViewModel() {
 
@@ -206,6 +211,7 @@ class GroupMembersViewModel @Inject constructor(
             val failed = mutableSetOf<String>()
             // Invites sent again less than a minute ago, or to a member already: nothing went out, and nothing failed
             val tooSoon = mutableSetOf<String>()
+            var sentByMain = false
             for (candidate in selected) {
                 // A cancellation ends the fan-out; it is not a failed invite
                 val result = try {
@@ -222,21 +228,24 @@ class GroupMembersViewModel @Inject constructor(
 
                 if (result.exceptionOrNull().let { it is GroupFailure.ResendTooSoon || it is GroupFailure.AlreadyMember }) {
                     tooSoon += candidate.pairwiseDid
+                } else if (result.exceptionOrNull() is GroupFailure.DoneOnMainDevice) {
+                    sentByMain = true
                 } else if (result.isFailure) {
                     // The name is relationship metadata; the failure itself is what we log.
                     Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
                     failed += candidate.pairwiseDid
-                    if (result.exceptionOrNull() is GroupFailure.SocketNotConnected) {
-                        // No connection: none of the others can go either, and the person is told so
-                        // rather than left to read it from the failed marks
+                    val stop = result.exceptionOrNull()?.let(::stopOf)
+                    if (stop != null) {
+                        // None of the others can go either, and the person is told why rather than left to read it from the failed marks
                         failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
-                        showBanner(RequireConnectionUseCase.needsConnection())
+                        showBanner(stop)
                         break
                     }
                 }
             }
 
             val invited = selected.map { it.pairwiseDid }.filterNot { it in failed || it in tooSoon }
+            if (sentByMain) notifier.show(R.string.group_invite_sent_by_main_device, NoticeTone.Success)
 
             if (failed.isEmpty() && invited.isEmpty()) {
                 _uiState.update { it.copy(isInviting = false, selectedDids = emptySet()) }
@@ -265,6 +274,14 @@ class GroupMembersViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** What the banner says when [failure] stops every invite after it too, or null when the next one can still go. */
+    private fun stopOf(failure: Throwable): AppError? = when (failure) {
+        is GroupFailure.SocketNotConnected -> RequireConnectionUseCase.needsConnection()
+        is GroupFailure.MainDeviceAway -> AppError.ActionFailed(message = "The main device did not answer", messageResId = R.string.word_code_error_main_device)
+        is GroupFailure.MainDeviceOutdated -> AppError.ActionFailed(message = "The main device is too old", messageResId = R.string.main_device_outdated)
+        else -> null
     }
 
     /**

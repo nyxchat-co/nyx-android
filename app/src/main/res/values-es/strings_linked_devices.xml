@@ -38,6 +38,8 @@
     <string name="link_join_code_failed">No se pudo crear el código. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="link_join_try_again">Reintentar</string>
     <string name="word_code_error_main_device">Tu dispositivo principal no respondió. Abre Nyx en él e inténtalo de nuevo.</string>
+    <string name="main_device_outdated">Actualiza Nyx en tu dispositivo principal e inténtalo de nuevo.</string>
+    <string name="group_invite_sent_by_main_device">Enviado desde tu dispositivo principal</string>
     <string name="qr_scan_error_already_contact">Ya tienes un chat con este contacto.</string>
     <string name="linked_devices_history_note">Este dispositivo tiene tus contactos, pero aún no tiene el historial de mensajes.</string>
     <string name="linked_devices_history_hint">Para obtenerlo, conecta este dispositivo y tu dispositivo principal a la misma red Wi-Fi. En otra red, este dispositivo empieza sin historial.</string>

@@ -361,12 +361,14 @@ interface GroupRepository {
      * @param senderGroupDid the `from` DID of the group-members frame
      * @param receivedAt when the mediator received the frame; it only sets the time of the
      *   "joined" lines in the chat
+     * @param own the list came from our main device, by `sync`: [senderGroupDid] is ours, so the second check does not apply
      */
     suspend fun updateGroupMembers(
         groupId: String,
         senderGroupDid: String,
         members: List<GroupMember>,
         receivedAt: Long = System.currentTimeMillis(),
+        own: Boolean = false,
     ): Result<Unit>
 
     /**

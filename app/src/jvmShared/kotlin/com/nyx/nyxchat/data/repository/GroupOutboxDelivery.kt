@@ -470,7 +470,7 @@ internal suspend fun GroupRepositoryImpl.deliverRoster(
     groupId: String,
     whenNotMember: () -> Result<GroupFanOutResult>,
 ): Result<GroupFanOutResult> = try {
-    withRosterLock {
+    val delivered = withRosterLock {
         val ourGroupDid = groupMemberDao.getOurGroupDid(groupId)
         if (ourGroupDid == null) {
             val dropped = groupRosterOutboxDao.clearGroup(groupId)
@@ -482,6 +482,8 @@ internal suspend fun GroupRepositoryImpl.deliverRoster(
             Result.success(deliverQueuedRoster(groupId, ourGroupDid))
         }
     }
+    if (delivered.getOrNull()?.sent.let { it != null && it > 0 }) sync.get().flushChat(groupId)
+    delivered
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
@@ -589,6 +591,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRoster(groupId: String, ou
         sent++
     }
 
+    if (sent > 0) sync.get().rosterSent(groupId, envelope)
     if (sent < pending.size) {
         Logger.w(GROUP_FLOW_TAG, "Roster reached $sent of ${pending.size} queued member(s)")
     }

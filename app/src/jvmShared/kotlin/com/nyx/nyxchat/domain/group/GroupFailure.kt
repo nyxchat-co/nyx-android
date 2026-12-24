@@ -28,6 +28,9 @@ sealed class GroupFailure(message: String) : IllegalStateException(message) {
     /** This is a linked device and the main device did not do what it was asked: it is away or refused. */
     class MainDeviceAway : GroupFailure("The main device did not answer")
 
+    /** This is a linked device and the app on the main device is too old to do what it was asked. */
+    class MainDeviceOutdated : GroupFailure("The main device does not know this request")
+
     /** This is a linked device and the main device did it: the group reaches this device by sync, so there is no result to hand back. */
     class DoneOnMainDevice : GroupFailure("Done on the main device")
 

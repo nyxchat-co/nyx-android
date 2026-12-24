@@ -388,7 +388,7 @@ class IncomingGroupMessageHandlerTest {
         whenever(groupRepository.validateInviteAccept(NONCE, GROUP_ID)).thenReturn(pendingInvite())
         whenever(groupRepository.markInviteAccepted(any(), any(), any(), anyOrNull(), any()))
             .thenReturn(Result.failure(IllegalStateException("no member row for $ACCEPTER_PAIRWISE_DID")))
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any()))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any()))
             .thenThrow(IllegalStateException("no member row for $INVITER_GROUP_DID"))
         ShadowLog.clear()
 
@@ -413,7 +413,7 @@ class IncomingGroupMessageHandlerTest {
         whenever(groupRepository.validateInviteAccept(NONCE, GROUP_ID)).thenReturn(pendingInvite())
         whenever(groupRepository.markInviteAccepted(any(), any(), any(), anyOrNull(), any()))
             .thenReturn(Result.failure(GroupFailure.InviteNotPending()))
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any()))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any()))
             .thenReturn(Result.failure(GroupFailure.SenderNotGroupMember()))
         ShadowLog.clear()
 
@@ -432,7 +432,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `a roster the repository fails to apply is logged by type only, with no DID and no throwable`() = runTest {
         // Given the roster's write fails with text naming a DID
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any()))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any()))
             .thenReturn(Result.failure(SQLiteConstraintException("UNIQUE failed for $INVITER_GROUP_DID")))
         ShadowLog.clear()
 
@@ -543,7 +543,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should update members for the group named in the body`() = runTest {
         // Given
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any())).thenReturn(Result.success(Unit))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
         val message = groupMembersMessage(
             groupId = GROUP_ID,
             members = listOf("Alice" to INVITER_GROUP_DID, "Bobo" to ACCEPTER_GROUP_DID),
@@ -555,7 +555,7 @@ class IncomingGroupMessageHandlerTest {
         // Then
         assertTrue(handled)
         val captor = argumentCaptor<List<GroupMember>>()
-        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any())
+        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any(), any())
         val members = captor.firstValue
         assertEquals(2, members.size)
         assertEquals(GroupMember(name = "Alice", groupDid = INVITER_GROUP_DID), members[0])
@@ -565,7 +565,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should keep a member whose name is blank and drop one with no DID`() = runTest {
         // Given a list where one entry has no name and one has no DID
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any())).thenReturn(Result.success(Unit))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
         val message = groupMembersMessage(
             groupId = GROUP_ID,
             members = listOf("" to ACCEPTER_GROUP_DID, "Nameless" to ""),
@@ -576,14 +576,14 @@ class IncomingGroupMessageHandlerTest {
 
         // Then a nameless member is still routable; a DID-less one is not
         val captor = argumentCaptor<List<GroupMember>>()
-        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any())
+        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any(), any())
         assertEquals(listOf(GroupMember(name = "", groupDid = ACCEPTER_GROUP_DID)), captor.firstValue)
     }
 
     @Test
     fun `should pass on the roster entry marked as the creator, and only a literal true`() = runTest {
         // Given a roster marking one entry true and another with a string
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any())).thenReturn(Result.success(Unit))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
         val message = groupMembersMessage(
             groupId = GROUP_ID,
             members = listOf("Alice" to INVITER_GROUP_DID, "Bobo" to ACCEPTER_GROUP_DID, "Caty" to CREATOR_GROUP_DID),
@@ -595,7 +595,7 @@ class IncomingGroupMessageHandlerTest {
 
         // Then
         val captor = argumentCaptor<List<GroupMember>>()
-        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any())
+        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(INVITER_GROUP_DID), captor.capture(), any(), any())
         assertEquals(listOf(false, false, true), captor.firstValue.map { it.isAdmin })
     }
 
@@ -625,13 +625,13 @@ class IncomingGroupMessageHandlerTest {
         handler.handleMessage(message)
 
         // Then
-        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any())
+        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any(), any())
     }
 
     @Test
     fun `should pass the sender DID through so the repository can authorise the roster`() = runTest {
         // Given
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any())).thenReturn(Result.success(Unit))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
 
         // When a roster arrives from Bob's group DID
         handler.handleMessage(
@@ -643,7 +643,7 @@ class IncomingGroupMessageHandlerTest {
         )
 
         // Then the sender travels with the list — routing is not authorisation
-        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(ACCEPTER_GROUP_DID), any(), any())
+        verify(groupRepository).updateGroupMembers(eq(GROUP_ID), eq(ACCEPTER_GROUP_DID), any(), any(), any())
     }
 
     @Test
@@ -659,7 +659,7 @@ class IncomingGroupMessageHandlerTest {
         handler.handleMessage(message)
 
         // Then
-        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any())
+        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any(), any())
     }
 
     @Test
@@ -671,7 +671,7 @@ class IncomingGroupMessageHandlerTest {
         handler.handleMessage(message)
 
         // Then
-        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any())
+        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any(), any())
     }
 
     // group-leave
@@ -698,7 +698,7 @@ class IncomingGroupMessageHandlerTest {
 
         verify(groupRepository).leaveGroup(GROUP_ID, true, HeardAction("l1", 1_800_000_000_000L))
         verify(groupRepository, never()).recordMemberLeft(any(), any(), any())
-        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any())
+        verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any(), any())
     }
 
     @Test
@@ -936,7 +936,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow cancellation while updating members`() = runTest {
         // Given
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any()))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any()))
             .thenThrow(CancellationException("inbound pipeline stopped"))
         val message = groupMembersMessage(groupId = GROUP_ID, members = listOf("Alice" to INVITER_GROUP_DID))
 
@@ -949,7 +949,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow an ordinary failure so the journal keeps the frame`() = runTest {
         // Given
-        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any()))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any()))
             .thenThrow(IllegalStateException("disk full"))
         val message = groupMembersMessage(groupId = GROUP_ID, members = listOf("Alice" to INVITER_GROUP_DID))
 

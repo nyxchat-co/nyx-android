@@ -267,10 +267,14 @@ class GroupRepositoryImplOwnLeaveTest {
         // When the chat screen goes away while the first frame is being packed
         val caller = launch { repository.leaveGroup(GROUP_ID, eraseMine = true) }
         packing.await()
-        verify(sync).groupLeft(GROUP_ID, true, null)
-        verify(sync, never()).flushChat(any())
-        caller.cancel()
-        release.complete(Unit)
+        try {
+            verify(sync).groupLeft(GROUP_ID, true, null)
+            verify(sync, never()).flushChat(any())
+        } finally {
+            // A failed check must not leave the packing waiting: the leave cannot be cancelled
+            caller.cancel()
+            release.complete(Unit)
+        }
         caller.join()
 
         // Then our other devices are told, the closing advertise was handed over, and both frames still went out
@@ -279,6 +283,16 @@ class GroupRepositoryImplOwnLeaveTest {
         verify(webSocketRepository).sendRouted(routed(packedFor(BOB_GROUP_DID)))
         verify(webSocketRepository).sendRouted(routed(packedFor(CAROL_GROUP_DID)))
         assertTrue(database.groupLeaveOutboxDao().getQueued(GROUP_ID).isEmpty())
+    }
+
+    @Test
+    fun `should tell our other devices while the group's DID is still ours, and not of a leave that is refused`() = runTest {
+        whenever(sync.leaving(any(), any(), anyOrNull())).doSuspendableAnswer { assertNotNull(database.groupMemberDao().getOurGroupDid(GROUP_ID)) }
+
+        repository.leaveGroup(GROUP_ID, eraseMine = true)
+        repository.leaveGroup(GROUP_ID, eraseMine = true)
+
+        verify(sync, times(1)).leaving(GROUP_ID, true, null)
     }
 
     @Test

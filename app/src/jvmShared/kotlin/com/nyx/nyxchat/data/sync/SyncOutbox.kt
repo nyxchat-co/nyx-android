@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
@@ -123,8 +124,30 @@ class SyncOutbox internal constructor(
     }
 
     override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) {
-        if (heard != null && !directory.isMain()) return
-        enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard))
+        if (routes.perConversation()) return dropLeavesOf(groupId)
+        queueLeave(groupId, erase, heard)
+    }
+
+    override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = guarded {
+        if (!routes.perConversation() || !queueLeave(groupId, erase, heard)) return@guarded
+        withTimeoutOrNull(LEAVE_WAIT_MS) { pass(groupId) }
+    }
+
+    private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?): Boolean {
+        if (heard != null && !directory.isMain()) return false
+        return enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard))
+    }
+
+    /** The leaves of [groupId] that did not go: the mailbox they would have gone on closes with the group. */
+    private suspend fun dropLeavesOf(groupId: String) {
+        for (row in dao.ownDevices().flatMap { dao.syncItemsOf(it.id) }) {
+            val item = SyncWire.parseItem(row.item)
+            if (item is SyncItem.Sent && item.conv == groupId && SyncWire.typeOf(item) == DidCommTypes.GROUP_LEAVE) dao.removeSyncItem(row.id)
+        }
+    }
+
+    override suspend fun rosterSent(groupId: String, envelope: String) = guarded {
+        if (directory.isMain()) innerOf(envelope, clock())?.let { enqueue(SyncItem.Sent(groupId, it)) }
     }
 
     override suspend fun flushChat(conversationId: String) = guarded { passChat(conversationId) }
@@ -433,6 +456,9 @@ class SyncOutbox internal constructor(
         const val CONTACT_SCOPE = "contact:"
         const val CONTACT_SEEDED = "contact-seeded"
         const val FLUSH_DEBOUNCE_MS = 2_000L
+
+        /** How long a leave waits for the other devices to be told of it first. */
+        const val LEAVE_WAIT_MS = 5_000L
         private const val BATCH_BYTES = 32 * 1024
         private const val TAG = "SYNC_FLOW"
     }

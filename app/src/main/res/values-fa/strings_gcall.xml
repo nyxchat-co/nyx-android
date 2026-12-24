@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">شروع تماس گروهی به اشتراک نیاز دارد</string>
     <string name="gcall_error_unavailable">تماس گروهی اکنون در دسترس نیست</string>
     <string name="gcall_error_gone">این تماس گروهی پایان یافته است</string>
+    <string name="gcall_main_device_only">تماس‌های گروهی روی دستگاه اصلی شما کار می‌کنند</string>
     <string name="gcall_muted">بی‌صدا</string>
     <string name="gcall_view_grid">نمای شبکه‌ای</string>
     <string name="gcall_view_speaker">نمای گوینده</string>

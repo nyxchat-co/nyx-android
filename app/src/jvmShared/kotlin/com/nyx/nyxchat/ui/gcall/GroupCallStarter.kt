@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Asks for the call permissions, then starts a group call and opens its window. A call that shows the phone's IP address (a
- * mailbox chat, or a device that uses Tor) first asks about it, and a call placed while another is on says why it was not.
+ * mailbox chat, or a device that uses Tor) first asks about it, and a call placed while another is on, or on a linked device, says why it was not.
  * A start the mediator refuses for want of a subscription opens the paywall from the call window.
  */
 @Composable
@@ -67,6 +67,10 @@ fun rememberGroupCallStarter(viewModel: ChatGroupCallViewModel): (groupId: Strin
             entry == GroupCallEntry.HIDDEN -> Unit
             viewModel.isBusy() -> notifier.show(R.string.call_busy, NoticeTone.Info)
             else -> scope.launch {
+                if (!viewModel.worksHere()) {
+                    notifier.show(R.string.gcall_main_device_only, NoticeTone.Info)
+                    return@launch
+                }
                 // The chat's own DID decides, whatever the screen that asked believed
                 if (entry == GroupCallEntry.WARNED || viewModel.needsWarning(groupId)) warned = groupId to video else requestPermissions(groupId, video, false)
             }

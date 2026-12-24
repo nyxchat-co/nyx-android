@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.repository.MessageControlRepositoryImpl
 import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
@@ -31,6 +32,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -215,6 +217,26 @@ class ProfileHandlersTest {
 
         assertEquals("Family", groupName())
         assertEquals(listOf<SystemLine?>(SystemLine.GroupRenamed(CREATOR, "Family")), lines(GROUP))
+    }
+
+    @Test
+    fun `a group-info of our own other device renames a group we created, forward only, and no other group`() = runTest {
+        suspend fun own(rev: Long, value: String) = IncomingGroupInfoHandler(sender, repository, pendingFrames)
+            .handleMessage(InboundSync.mark(JSONObject(frame(DidCommTypes.GROUP_INFO, nameBody(rev, value, GROUP), OUR_GROUP_DID)), GROUP).toString())
+
+        val group = ConversationMapper.toDomainModel(database.conversationDao().getConversationById(GROUP)!!)
+        whenever(sender.resolveOwn(OUR_GROUP_DID, GROUP)).thenReturn(ControlFrameSender.Resolved(group, OUR_GROUP_DID))
+
+        own(5, "Not ours")
+        assertEquals("Old name", groupName())
+
+        database.groupMemberDao().deleteMemberByDid(GROUP, OUR_GROUP_DID)
+        database.groupMemberDao().insertMember(GroupMemberEntity(GROUP, OUR_GROUP_DID, "Me", isSelf = true, addedAt = 0, adminDid = OUR_GROUP_DID))
+        own(5, "Family")
+        own(4, "Older")
+
+        assertEquals("Family", groupName())
+        verifyNoInteractions(pendingFrames)
     }
 
     private fun avatarBody(rev: Long, jpeg: ByteArray?, name: JSONObject? = null, groupId: String? = null) = JSONObject()

@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">بدء مكالمة جماعية يتطلب اشتراكًا</string>
     <string name="gcall_error_unavailable">المكالمة الجماعية غير متاحة الآن</string>
     <string name="gcall_error_gone">انتهت هذه المكالمة الجماعية</string>
+    <string name="gcall_main_device_only">المكالمات الجماعية تعمل على جهازك الرئيسي</string>
     <string name="gcall_muted">مكتوم</string>
     <string name="gcall_view_grid">عرض الشبكة</string>
     <string name="gcall_view_speaker">عرض المتحدث</string>

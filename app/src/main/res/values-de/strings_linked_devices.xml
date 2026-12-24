@@ -38,6 +38,8 @@
     <string name="link_join_code_failed">Der Code konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="link_join_try_again">Erneut versuchen</string>
     <string name="word_code_error_main_device">Dein Hauptgerät hat nicht geantwortet. Öffne Nyx darauf und versuche es erneut.</string>
+    <string name="main_device_outdated">Aktualisiere Nyx auf deinem Hauptgerät und versuche es dann erneut.</string>
+    <string name="group_invite_sent_by_main_device">Von deinem Hauptgerät gesendet</string>
     <string name="qr_scan_error_already_contact">Du hast bereits einen Chat mit diesem Kontakt.</string>
     <string name="linked_devices_history_note">Dieses Gerät hat deine Kontakte, aber noch keinen Nachrichtenverlauf.</string>
     <string name="linked_devices_history_hint">Verbinde dieses Gerät und dein Hauptgerät dafür mit demselben WLAN. In einem anderen Netz startet dieses Gerät ohne Verlauf.</string>

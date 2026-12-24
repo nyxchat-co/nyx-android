@@ -2,10 +2,12 @@ package com.nyx.nyxchat.ui.groupmembers
 
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
+import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -15,6 +17,8 @@ import com.nyx.nyxchat.domain.model.GroupInviteStatus
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.util.LogCapture
 import com.nyx.nyxchat.util.MainDispatcherRule
@@ -53,6 +57,7 @@ class GroupMembersViewModelTest {
     private val getGroupInviteStandingUseCase: GetGroupInviteStandingUseCase = mock()
     private val sendGroupInviteUseCase: SendGroupInviteUseCase = mock()
     private val navigationHandler: NavigationHandler = mock()
+    private val notifier: InAppNotifier = mock()
 
     private companion object {
         const val GROUP_ID = "group-1"
@@ -66,6 +71,7 @@ class GroupMembersViewModelTest {
         getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
         sendGroupInviteUseCase = sendGroupInviteUseCase,
         navigationHandler = navigationHandler,
+        notifier = notifier,
         savedStateHandle = SavedStateHandle(mapOf(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID)),
     )
 
@@ -299,6 +305,43 @@ class GroupMembersViewModelTest {
     }
 
     @Test
+    fun `an invite the main device sent counts as sent and is said to have gone from there`() = runTest {
+        whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(directConversation("c1", ALICE_DID, "Alice"))))
+        whenever(sendGroupInviteUseCase(eq(GROUP_ID), any(), any())).thenReturn(Result.failure(GroupFailure.DoneOnMainDevice()))
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onCandidateToggled(ALICE_DID)
+
+        vm.onInviteClicked()
+        advanceUntilIdle()
+
+        verify(notifier).show(R.string.group_invite_sent_by_main_device, NoticeTone.Success)
+        assertTrue(vm.uiState.first().failedDids.isEmpty())
+        verify(navigationHandler).navigate(eq("chat/$GROUP_ID"), any())
+    }
+
+    @Test
+    fun `a main device that is away or too old stops the fan-out, and the banner says which`() {
+        listOf(GroupFailure.MainDeviceAway() to R.string.word_code_error_main_device, GroupFailure.MainDeviceOutdated() to R.string.main_device_outdated).forEach { (failure, text) ->
+            runTest {
+                whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(directConversation("c1", ALICE_DID, "Alice"), directConversation("c2", BOB_DID, "Bob"))))
+                whenever(sendGroupInviteUseCase(eq(GROUP_ID), any(), any())).thenReturn(Result.failure(failure))
+                val vm = viewModel()
+                advanceUntilIdle()
+                vm.onCandidateToggled(ALICE_DID)
+                vm.onCandidateToggled(BOB_DID)
+
+                vm.onInviteClicked()
+                advanceUntilIdle()
+
+                verify(sendGroupInviteUseCase, never())(any(), eq(BOB_DID), any())
+                assertEquals(setOf(ALICE_DID, BOB_DID), vm.uiState.first().failedDids)
+                assertEquals(text, (vm.error.value as AppError.ActionFailed).messageResId)
+            }
+        }
+    }
+
+    @Test
     fun `should flag a total failure when no invite gets through`() = runTest {
         // Given
         whenever(getConversationsUseCase()).thenReturn(
@@ -519,6 +562,7 @@ class GroupMembersViewModelTest {
             getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
             sendGroupInviteUseCase = sendGroupInviteUseCase,
             navigationHandler = navigationHandler,
+            notifier = notifier,
             savedStateHandle = SavedStateHandle(
                 mapOf(
                     GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID,
@@ -578,6 +622,7 @@ class GroupMembersViewModelTest {
             getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
             sendGroupInviteUseCase = sendGroupInviteUseCase,
             navigationHandler = navigationHandler,
+            notifier = notifier,
             savedStateHandle = SavedStateHandle(
                 mapOf(
                     GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID,

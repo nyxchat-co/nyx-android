@@ -340,6 +340,19 @@ class SyncOutboxTest {
     }
 
     @Test
+    fun `the main device alone queues the member list its members got, and a linked one never does`() = runTest {
+        pairWith(otherIsMain = false)
+        outbox.rosterSent(CONV, JSONObject(ENVELOPE).put("type", DidCommTypes.GROUP_MEMBERS).toString())
+        assertTrue("called under a lock", wire.sent.isEmpty())
+        outbox.flushChat(CONV)
+        assertEquals(DidCommTypes.GROUP_MEMBERS, JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner).getString("type"))
+
+        pairWith(otherIsMain = true)
+        outbox.rosterSent(CONV, ENVELOPE)
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
     fun `a frame refused for good drops its items`() = runTest {
         pairWith(otherIsMain = false)
         wire.result = WireResult.REFUSED

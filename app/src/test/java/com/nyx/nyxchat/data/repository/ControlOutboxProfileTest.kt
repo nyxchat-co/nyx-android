@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -33,6 +34,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -70,6 +77,7 @@ class ControlOutboxProfileTest {
 
     private lateinit var database: TestAppDatabase
     private var now = NOW
+    private val sync: SentSync = mock()
     private val sent = mutableListOf<Triple<JSONObject, String, String>>()
     private val wire = object : ControlWire {
         override suspend fun send(envelope: String, from: String, to: String): WireResult {
@@ -136,6 +144,7 @@ class ControlOutboxProfileTest {
         InlineTransactionRunner,
         wire,
         scope,
+        sync = dagger.Lazy { sync },
         removePacked = {},
     ) { now }
 
@@ -234,6 +243,21 @@ class ControlOutboxProfileTest {
         val read = ProfileCodec.parseGroupInfo(frame.first.getJSONObject("body"))!!
         assertEquals(OWN_GROUP, read.groupId)
         assertEquals(ProfileName(NOW, "Home"), read.name)
+    }
+
+    @Test
+    fun `our other devices are told of a group's new name and picture once each, however many members got them`() = runTest {
+        repo.renameGroup(OWN_GROUP, "Home")
+        repo.setGroupAvatar(OWN_GROUP, byteArrayOf(1))
+        flushOut()
+        verify(sync, times(2)).sent(eq(OWN_GROUP), any(), any())
+
+        now += 1
+        repo.renameGroup(OWN_GROUP, "Family")
+        flushOut()
+        val told = argumentCaptor<String>()
+        verify(sync, times(3)).sent(eq(OWN_GROUP), told.capture(), any())
+        assertEquals("Family", ProfileCodec.parseGroupInfo(JSONObject(told.lastValue).getJSONObject("body"))!!.name!!.value)
     }
 
     @Test

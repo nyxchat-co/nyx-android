@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.AcceptGroupInviteUseCase
 import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
@@ -47,17 +48,27 @@ class AccountRootOps @Inject constructor(
 
     override suspend fun createGroup(name: String, members: List<String>): String? {
         val group = createGroupUseCase(name).getOrNull() ?: return null
+        inviteToGroup(group.id, members)
+        return group.id
+    }
+
+    override suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean {
+        var all = true
         for (member in members) {
-            try {
-                val chat = messages.findConversationByParticipantDid(member) ?: continue
-                sendInviteUseCase(group.id, member, chat.name.orEmpty())
+            val failure = try {
+                val chat = messages.findConversationByParticipantDid(member)
+                if (chat == null) GroupFailure.NoDirectChat() else sendInviteUseCase(groupId, member, chat.name.orEmpty()).exceptionOrNull()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Logger.w(TAG, "A group invite for a linked device's group was not sent: ${e.javaClass.simpleName}")
+                e
             }
+            // A member already, or an invite that went a moment ago: nothing is missing
+            if (failure == null || failure is GroupFailure.AlreadyMember || failure is GroupFailure.ResendTooSoon) continue
+            Logger.w(TAG, "A group invite a linked device asked for was not sent: ${failure.javaClass.simpleName}")
+            all = false
         }
-        return group.id
+        return all
     }
 
     override suspend fun acceptGroup(groupId: String): Boolean = acceptGroupUseCase(groupId).isSuccess

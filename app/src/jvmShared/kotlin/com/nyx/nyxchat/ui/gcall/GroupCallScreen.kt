@@ -96,6 +96,10 @@ fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: 
     LaunchedEffect(joinCallId) {
         if (joinCallId == null || state.isEngaged || joinStarted) return@LaunchedEffect
         joinStarted = true
+        if (!viewModel.worksHere()) {
+            joinFailed = R.string.gcall_main_device_only
+            return@LaunchedEffect
+        }
         when (viewModel.needsWarning(joinCallId)) {
             null -> joinFailed = R.string.gcall_error_gone
             true -> asking = true

@@ -36,7 +36,8 @@ import java.util.concurrent.Executor
 
 /**
  * What a linked device cannot do in a group, because the group's DID is its root's and the root's sessions are on the main device:
- * an invite it sends is answered where nothing can open the answer, and it hears nobody in a group call and is heard by nobody.
+ * an invite it made itself would be answered where nothing can open the answer, so the main device sends it, and in a group call it would
+ * hear nobody and be heard by nobody, so it is in none.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
@@ -90,7 +91,18 @@ class LinkedDeviceGroupsTest {
     }
 
     @Test
-    fun `the accept of an invite a linked device sent is lost on the main device, which cannot open it and asks for nothing`() = runTest {
+    fun `the accept of an invite the main device sent for a linked one opens there`() = runTest {
+        val main = Device("main")
+        val invitee = Device("invitee")
+        invitee.startFrom(main, MEMBER, ROOT)
+
+        val accept = invitee.service.encrypt(MEMBER, ROOT, RatchetWire.innerBytes("accept", "group-invite-accept", "{}", NOW))
+
+        assertTrue(main.receive(accept) is ReceiveOutcome.Admitted)
+    }
+
+    @Test
+    fun `the accept of an invite a linked device sent itself, as the first release does, is lost on the main device, which asks for nothing`() = runTest {
         // Given the invite names the root and carries a bundle from the linked device's own account
         val linked = Device("linked")
         val main = Device("main")
@@ -110,7 +122,12 @@ class LinkedDeviceGroupsTest {
     private val secret = GroupCallSecrets.newSecret()
 
     private fun keysOf(device: Device, speaksAs: String, pid: String, peer: String) = GroupCallKeys(
-        secret, speaksAs, "call", pid, { listOf(peer) }, RatchetPairCipher(device.service),
+        secret,
+        speaksAs,
+        "call",
+        pid,
+        { listOf(peer) },
+        RatchetPairCipher(device.service),
         object : GroupCallFrameKeys by mock() {
             override fun setKey(pid: String, material: ByteArray, index: Int) = Unit
         },

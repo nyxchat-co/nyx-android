@@ -38,6 +38,8 @@
     <string name="link_join_code_failed">Impossibile creare il codice. Controlla la connessione e riprova.</string>
     <string name="link_join_try_again">Riprova</string>
     <string name="word_code_error_main_device">Il tuo dispositivo principale non ha risposto. Apri Nyx su di esso e riprova.</string>
+    <string name="main_device_outdated">Aggiorna Nyx sul tuo dispositivo principale, poi riprova.</string>
+    <string name="group_invite_sent_by_main_device">Inviato dal tuo dispositivo principale</string>
     <string name="qr_scan_error_already_contact">Hai già una chat con questo contatto.</string>
     <string name="linked_devices_history_note">Questo dispositivo ha i tuoi contatti, ma non ancora la cronologia dei messaggi.</string>
     <string name="linked_devices_history_hint">Per ottenerla, collega questo dispositivo e il dispositivo principale alla stessa rete Wi-Fi. Su un\'altra rete, questo dispositivo parte senza cronologia.</string>
