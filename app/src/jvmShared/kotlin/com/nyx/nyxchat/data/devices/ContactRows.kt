@@ -4,31 +4,26 @@ import com.nyx.nyxchat.data.backup.BackupDatabase
 import com.nyx.nyxchat.data.backup.RawSql
 import com.nyx.nyxchat.data.backup.RowCodec
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
-import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
-import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.ContactSource
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.model.ConversationType
-import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * The `contact` item of protocol 7.7: a chat made after linking, as the rows of the tables it lives in. [rows] reads them on the
  * device that made the chat, [file] writes them on the other. A row that is already there is left as it is, so an item that comes twice
- * or after the snapshot changes nothing, unless a new invite gave the chat two other DIDs ([mended]), and no secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
+ * or after the snapshot changes nothing, and no secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
  */
 @Singleton
 class ContactRows @Inject constructor(
     private val database: BackupDatabase,
     private val roots: OwnRoots,
     private val conversations: ConversationDao,
-    private val messages: dagger.Lazy<MessageRepository>,
 ) : ContactSource {
 
     override suspend fun chats(only: String?): List<String> = if (only == null) roots.all().map { it.conversationId } else listOfNotNull(chatOf(only)?.conversationId)
@@ -73,6 +68,7 @@ class ContactRows @Inject constructor(
     override suspend fun file(items: List<ContactRow>): List<String> {
         val filed = ArrayList<String>()
         for (item in items) {
+            if (conversations.getConversationById(item.conv) != null) continue
             val decoded = try {
                 item.data.map { RowCodec.decodeRecord(it.toByteArray(Charsets.UTF_8)) }
             } catch (e: Exception) {
@@ -86,11 +82,6 @@ class ContactRows @Inject constructor(
             }
             if (decoded.any { !belongs(item, it) }) {
                 Logger.d(TAG, "A contact item with rows of another chat dropped")
-                continue
-            }
-            val known = conversations.getConversationById(item.conv)
-            if (known != null) {
-                if (mended(known, byTable)) filed += item.conv
                 continue
             }
             try {
@@ -107,28 +98,6 @@ class ContactRows @Inject constructor(
             if (conversations.getConversationById(item.conv) != null) filed += item.conv
         }
         return filed
-    }
-
-    /**
-     * A chat this device has already, named again by our main device: the item goes on with two other DIDs when a new invite
-     * brought the chat back there, and it is brought back here in the same way. Any other item of a chat that is here changes nothing.
-     */
-    private suspend fun mended(known: ConversationEntity, item: Map<String, RowCodec.Decoded>): Boolean {
-        val row = item.getValue(CONVERSATIONS).rows.single()
-        val new = (row["participants"] as? String)?.let(ConversationMapper::deserializeParticipants).orEmpty()
-        val old = ConversationMapper.toDomainModel(known).participants
-        if (known.type != ConversationType.DIRECT.name || new.size != old.size || new.any { side -> old.any { it.userId == side.userId } }) return false
-        return try {
-            val fresh = conversations.getActiveDirectConversations().firstOrNull { chat ->
-                ConversationMapper.toDomainModel(chat).participants.map { it.userId }.toSet() == new.map { it.userId }.toSet()
-            }?.id ?: UUID.randomUUID().toString().also { id -> database.transaction { insert(CONVERSATIONS, row + ("id" to id)) } }
-            messages.get().mendDirectConversation(fresh, known.id, contactRestored = false) {}
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "A chat could not be brought back: ${e.javaClass.simpleName}")
-            false
-        }
     }
 
     private fun fits(item: ContactRow, conversation: RowCodec.Decoded?): Boolean {

@@ -467,10 +467,6 @@ interface ConversationDao {
     @Query("UPDATE conversations SET verified_via = :via, verified_at = :at WHERE id = :conversationId AND verified_via IS NULL")
     suspend fun markVerified(conversationId: String, via: String, at: Long): Int
 
-    /** The chat takes the pair secret and the verification of the pairing that brought it back; without a new secret it keeps its own. */
-    @Query("UPDATE conversations SET pair_secret = COALESCE(:pair, pair_secret), verified_via = :via, verified_at = :at WHERE id = :conversationId")
-    suspend fun setPairing(conversationId: String, pair: String?, via: String?, at: Long?): Int
-
     /**
      * Forgets how and when the chat was verified.
      *

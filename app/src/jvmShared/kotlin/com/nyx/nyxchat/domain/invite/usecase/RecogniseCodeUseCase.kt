@@ -33,7 +33,7 @@ class RecogniseCodeUseCase @Inject constructor(
         if (codeDid in inviteRepository.pendingInviteDids()) return null
         val known = inviteRepository.fetchKnownTags(codeDid, nonce, via) ?: return null
         return try {
-            verification.recognise(known, codeDid, nonce)
+            verification.recognise(known, codeDid, nonce, excluding = null, includingBlocked = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -155,7 +155,13 @@ held in memory until the accept binds the thread DID. A whistle is never part of
 A person who scans the code of a contact they already chat with gets no second chat, and the contact is never told
 who scanned. Every chat made from a code holds a 32-byte pair secret, minted with the code, sent as `pair` in the
 INVITE-ACCEPT and kept with the chat; it leaves the chat only when the chat does. A chat is tagged only while it is kept
-(active, not blocked, not hidden, not deleted).
+(active, not blocked, not hidden, not deleted) and this device has a ratchet session with the contact. The pair secret is
+not a proof of identity: both phones hold it, and so does every backup of either.
+
+After a restore a chat has no session until the contact answers, and it never gets one when the contact has moved to
+another DID since the backup. Such a chat is neither tagged nor recognised, so a new code gives both people a chat of its
+own; the old one stays as it is, and no verification mark is carried over. A code scanned after a restore while the contact
+has yet to answer therefore makes a second chat beside one that would have come back by itself.
 
 - Tag: `HMAC-SHA256(pair, "nyx-known/3" 0 code_did 0 nonce)[0..6]`. A set is always 512 tags of 6 bytes (3072 bytes):
   the real tags shuffled in with random ones, so it tells neither how many chats the owner has nor whether it has any.
@@ -169,19 +175,6 @@ INVITE-ACCEPT and kept with the chat; it leaves the chat only when the chat does
   without a prompt. `contact-merge` is `{did_new_self, did_new_peer, proof}` with
   `proof = HMAC(pair, "nyx-merge/1" 0 did_new_self 0 did_new_peer)`, sent from the control outbox; the receiver folds only
   on a valid proof and a chat of those DIDs.
-- A chat a restore left dead: after a restore a chat has no ratchet session until the contact is heard from, and when the
-  contact moved to another DID after the backup was made it never gets one. A device calls such a chat silent. Its code
-  carries a second kind of tag, `HMAC-SHA256(pair, "nyx-known/4" 0 code_did 0 nonce)[0..6]`, which says "I can bring this
-  chat back": alone for a silent chat, and beside the first tag for one that works. A code never ends at a chat that is
-  silent on either end: it is answered like the code of a stranger, and the INVITE-ACCEPT carries the set as `known` for a
-  QR code or a link too, with the second kind of tag only.
-- Bringing it back: when the scanner has the new chat, and the owner named an old one that is silent on either end, the old
-  chat goes on with the two DIDs, the pair secret and the verification of the new one, and keeps its messages, its name and
-  its settings. `contact-merge` then goes out in the new chat, names that chat's own two DIDs, and its `proof` is keyed by
-  the pair secret of the old chat; the owner finds the chat by that proof and does the same. The side whose contact had
-  restored gets the "restored on a new phone" line, unless the code was read in person. What was written into the dead chat
-  goes out again. Only the other end of the old chat holds its pair secret, so a code that somebody else saw makes a chat of
-  its own. A contact on version 1.0 does not know the second tag, and then too the new chat stays a separate one.
 - Verified in person: only a camera scan, by an explicit tap, marks the chat verified and sends `contact-confirm` with
   `proof = HMAC(key = nonce, "nyx-confirm/v1" || pair_fp || code_did)`. The receiver accepts it only for a code it still
   shows and never exported.

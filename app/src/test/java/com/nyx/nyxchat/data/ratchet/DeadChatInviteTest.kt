@@ -7,7 +7,7 @@ import com.nyx.nyxchat.domain.control.ContactMergeCodec
 import com.nyx.nyxchat.domain.control.ControlFrameSender
 import com.nyx.nyxchat.domain.control.InviteVerificationCodec
 import com.nyx.nyxchat.domain.control.KnownTags
-import com.nyx.nyxchat.domain.control.SystemLineCodec
+import com.nyx.nyxchat.domain.control.VerifiedVia
 import com.nyx.nyxchat.domain.control.handler.IncomingContactMergeHandler
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.invite.usecase.ProcessInviteAcceptUseCase
@@ -21,6 +21,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -60,20 +62,26 @@ class DeadChatInviteTest {
     fun tearDown() = networks.close()
 
     /** Alice restored from an archive older than the move: her chat names a DID of Bob's that is gone. */
-    private class Dead(val net: RatchetNetwork, val alice: RatchetPeer, val bob: RatchetPeer, val chatA: String, val chatB: String)
+    private data class Dead(val net: RatchetNetwork, val alice: RatchetPeer, val bob: RatchetPeer, val chatA: String, val chatB: String)
 
-    private suspend fun RatchetPeer.edit(chat: String, pair: String? = null, ours: String? = null, peer: String? = null) {
+    private suspend fun RatchetPeer.edit(chat: String, pair: String? = null, via: String? = null, ours: String? = null, peer: String? = null) {
         val row = database.conversationDao().getConversationById(chat)!!
         val participants = ConversationMapper.toDomainModel(row).participants.map { it.copy(userId = (if (it.isCurrentUser) ours else peer) ?: it.userId) }
         database.conversationDao().updateParticipants(chat, ConversationMapper.serializeParticipants(participants))
-        database.conversationDao().setPairing(chat, pair, row.verifiedVia, row.verifiedAt)
+        database.openHelper.writableDatabase.execSQL("UPDATE conversations SET pair_secret = ?, verified_via = ?, verified_at = 1 WHERE id = ?", arrayOf(pair ?: row.pairSecret, via ?: row.verifiedVia, chat))
     }
+
+    /** Alice and Bob in a chat that both have verified in person. */
+    private suspend fun RatchetNetwork.paired(): Chat = chatting().also { chat ->
+        chat.alice.edit(chat.chatA, pair = PAIR, via = VerifiedVia.SCAN)
+        chat.bob.edit(chat.chatB, pair = PAIR, via = VerifiedVia.SCAN)
+    }
+
+    private suspend fun RatchetPeer.stateOf(chat: String) = database.conversationDao().getConversationById(chat) to messagesOf(chat)
 
     private suspend fun TestScope.dead(moved: Moved): Dead {
         val net = networks.open(this)
-        val chat = net.chatting()
-        chat.alice.edit(chat.chatA, pair = PAIR)
-        chat.bob.edit(chat.chatB, pair = PAIR)
+        val chat = net.paired()
         val archive = net.backupOf(chat.alice)
         chat.alice.online = false
         chat.alice.disconnect()
@@ -121,9 +129,8 @@ class DeadChatInviteTest {
         scanner.service.startOutbound(SCAN, CODE, owner.service.mintBundle(CODE))
         owner.edit(owner.seedDirect(CODE, SCAN), pair = NEW_PAIR)
 
-        val named = if (channel == Channel.WORD_CODE) published else owner.verification().mendTags(CODE, NONCE)
         val body = JSONObject().put("nonce", NONCE).put("ime", "Contact").put(InviteVerificationCodec.FIELD_PAIR, NEW_PAIR)
-            .put(InviteVerificationCodec.FIELD_KNOWN, Base64Url.encode(KnownTags.build(named)))
+        if (channel == Channel.WORD_CODE) body.put(InviteVerificationCodec.FIELD_KNOWN, Base64Url.encode(KnownTags.build(published)))
         val accept = JSONObject().put("type", DidCommTypes.INVITE_ACCEPT).put("from", CODE).put("to", JSONArray().put(SCAN)).put("body", body)
         ProcessInviteAcceptUseCase(scanner.messages, mock(), scanner.verification(), mock(), mock(), mock())(accept.toString())
 
@@ -145,31 +152,74 @@ class DeadChatInviteTest {
     }
 
     @Test
-    fun `a new invite brings a dead chat back in its place, whoever shows the code and however it travels`() = runTest {
+    fun `a new invite after a restore gives both people one new chat that works, and leaves the dead one as it is`() = runTest {
         val failures = mutableListOf<String>()
         for (moved in Moved.entries) {
             for (channel in Channel.entries) {
                 for (restoredShows in listOf(true, false)) {
-                    val dead = dead(moved)
-                    dead.bob.write(dead.chatB, "lost")
-                    dead.net.settle()
-                    val (owner, scanner) = if (restoredShows) dead.alice to dead.bob else dead.bob to dead.alice
+                    val (net, alice, bob, chatA, chatB) = dead(moved)
+                    val old = listOf(alice.stateOf(chatA), bob.stateOf(chatB))
+                    fun postedToTheOldChat() = listOf(ALICE, ALICE_MOVED, BOB, BOB_MOVED).sumOf { net.mediator.postedTo(it).size }
+                    val posted = postedToTheOldChat()
+                    val (owner, scanner) = if (restoredShows) alice to bob else bob to alice
 
-                    val sent = invite(dead.net, owner, scanner, channel)
+                    val sent = invite(net, owner, scanner, channel)
+                    val newA = (alice.chats() - chatA).singleOrNull()
+                    val newB = (bob.chats() - chatB).singleOrNull()
+                    if (newA != null) alice.write(newA, "from alice")
+                    net.settle()
+                    if (newB != null) bob.write(newB, "from bob")
+                    net.settle()
 
-                    val chats = "alice ${dead.alice.chats()} bob ${dead.bob.chats()}"
-                    for (chat in dead.alice.chats().take(1)) dead.alice.write(chat, "from alice")
-                    dead.net.settle()
-                    for (chat in dead.bob.chats().take(1)) dead.bob.write(chat, "from bob")
-                    dead.net.settle()
-                    val got = dead.bob.messagesOf(dead.chatB).map { it.content }.sorted() to dead.alice.messagesOf(dead.chatA).map { it.content }.sorted()
-                    val wanted = listOf("from alice", "from bob", "hi", "lost")
-                    if (!sent || got != ((wanted + SystemLineCodec.restoredContent()).sorted() to wanted) || dead.alice.chats() != listOf(dead.chatA) || dead.bob.chats() != listOf(dead.chatB)) {
-                        failures += "moved=$moved channel=$channel restoredShows=$restoredShows: invite sent=$sent, $chats, bob has ${got.first}, alice has ${got.second}"
+                    val got = listOf(alice to newA, bob to newB).map { (peer, chat) -> chat?.let(peer::messagesOf)?.map { it.content } }
+                    val verified = listOf(alice to newA, bob to newB).map { (peer, chat) -> chat?.let { peer.stateOf(it).first?.verifiedVia } }
+                    val kept = listOf(alice.stateOf(chatA), bob.stateOf(chatB)) == old && postedToTheOldChat() == posted
+                    if (!sent || !kept || got != List(2) { listOf("from alice", "from bob") } || VerifiedVia.SCAN in verified) {
+                        failures += "moved=$moved channel=$channel restoredShows=$restoredShows: invite sent=$sent, old chats kept=$kept, new chats hold $got, verified $verified"
                     }
                 }
             }
         }
         assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `a code of a contact whose chat works gives no second chat`() = runTest {
+        for (channel in Channel.entries) {
+            for (aliceShows in listOf(true, false)) {
+                val net = networks.open(this)
+                val chat = net.paired()
+                val (owner, scanner) = if (aliceShows) chat.alice to chat.bob else chat.bob to chat.alice
+
+                assertEquals("a QR or link code sends nothing", channel == Channel.WORD_CODE, invite(net, owner, scanner, channel))
+
+                assertEquals(listOf(chat.chatA) to listOf(chat.chatB), chat.alice.chats() to chat.bob.chats())
+                chat.alice.write(chat.chatA, "again")
+                net.settle()
+                assertEquals("again", chat.bob.messagesOf(chat.chatB).last().content)
+            }
+        }
+    }
+
+    @Test
+    fun `a code scanned after a restore and before the contact has answered makes a second chat, and one scanned later does not`() = runTest {
+        val net = networks.open(this)
+        val chat = net.paired()
+        val archive = net.backupOf(chat.alice)
+        chat.alice.online = false
+        chat.alice.disconnect()
+        chat.bob.online = false
+        val restored = net.restoredFrom(archive, "alice2", ALICE)
+        restored.connect()
+
+        assertTrue(invite(net, chat.bob, restored, Channel.QR_OR_LINK))
+        chat.bob.online = true
+        net.settle()
+
+        assertEquals(2 to 2, restored.chats().size to chat.bob.chats().size)
+        chat.bob.write(chat.chatB, "still here")
+        net.settle()
+        assertEquals("still here", restored.messagesOf(chat.chatA).last().content)
+        assertFalse(invite(net, chat.bob, restored, Channel.QR_OR_LINK))
     }
 }

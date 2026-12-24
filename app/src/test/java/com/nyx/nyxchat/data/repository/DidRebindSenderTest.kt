@@ -564,18 +564,6 @@ class DidRebindSenderTest {
     }
 
     @Test
-    fun `a move of a chat that a new invite brought back is let go instead of sent again`() = runTest {
-        givenRebinding(confirmedAt = 0L, closeAt = 0L)
-        whenever(conversationDao.getConversationById(CHAT)).thenReturn(chat("did:peer:2.EzNewInvite"))
-        now = START + 14 * 24 * 60 * 60_000L
-
-        sender.settle()
-
-        verify(registry).clearRebind(NEW)
-        verify(naviaRepository, never()).packRouted(any(), any(), any())
-    }
-
-    @Test
     fun `a rebind that is being sent is not sent again by the pass`() = runTest {
         givenUnmovedChat()
         whenever(registry.hasAny()).thenReturn(false)

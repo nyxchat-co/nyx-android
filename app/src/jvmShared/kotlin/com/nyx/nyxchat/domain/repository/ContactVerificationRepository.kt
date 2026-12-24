@@ -18,11 +18,6 @@ import com.nyx.nyxchat.domain.control.VerifyLink
  * chats ([knownTags]); the one that reads the code looks for a tag of a chat of its own ([recognise]), and
  * sends nothing when it finds one. A chat takes part only with a pair secret, which it gets with its
  * activation ([activateScan], [activateShownInvite]).
- *
- * A chat a restore left without a session is silent: its contact may have moved to a DID the backup does not
- * know, and then nothing sent in it arrives. A code never ends at such a chat. It is answered, and once the new
- * chat is made the old one goes on with its DIDs ([foldIntoKnown]). Only the other end of the old chat has its pair
- * secret, so somebody else who saw the code gets a chat of their own.
  */
 interface ContactVerificationRepository {
 
@@ -42,13 +37,13 @@ interface ContactVerificationRepository {
      * Applies a `contact-merge` that arrived in the direct chat [conversationId] from [peerDid], sent
      * to [ourDid]: when the proof is the chat's own ([ContactFingerprint.mergeProof]) and this device
      * has an ACTIVE direct chat with exactly the two DIDs the frame names, that chat is folded into
-     * [conversationId]. When the frame names the two DIDs of [conversationId] itself, the chat whose proof it is goes on with them.
+     * [conversationId].
      *
      * A merge that arrives before the new chat is ACTIVE (the code's owner finishes its accept after the scanner
      * has answered it) is kept on the record of that accept and done by [foldInto] once the chat is.
      * Neither chat is folded into or from a blocked or hidden chat.
      *
-     * @return whether a chat was folded or brought back, or the merge was kept.
+     * @return whether a chat was folded or the merge was kept.
      */
     suspend fun applyContactMerge(conversationId: String, peerDid: String, ourDid: String, merge: ContactMerge): Boolean
 
@@ -62,25 +57,21 @@ interface ContactVerificationRepository {
     suspend fun confirmInPerson(conversationId: String, codeDid: String, nonce: String): Boolean
 
     /**
-     * Folds the chat [conversationId], just made with the code of [codeDid] and [nonce], together with the kept chat of this
-     * device that the code's owner named in [known], and queues the `contact-merge` that has the owner do the same.
+     * Queues a `contact-merge` in the chat [keeping], which tells its peer to fold the chat [folding]
+     * into it, and folds [folding] into [keeping] here: its messages move and its DIDs are let go.
+     * The frame is queued first, so a failure here never leaves the peer folded and this device not.
      *
-     * - A chat that works on both ends stays on its DIDs and takes in the new one.
-     * - A chat that is silent on either end goes on with the DIDs of the new one.
-     * - Neither, when the owner's app cannot bring a chat back: the new chat stays a chat of its own.
-     *
-     * @return the chat that stays, or null when nothing was folded.
+     * @return whether both are ACTIVE direct chats, [keeping] holds a pair secret and the fold was done.
      */
-    suspend fun foldIntoKnown(conversationId: String, known: KnownTags, codeDid: String, nonce: String): String?
+    suspend fun mergeChats(keeping: String, folding: String): Boolean
 
     /**
-     * Folds [folding] into [keeping], or with [mends] has [keeping] go on with the DIDs of [folding], as [applyContactMerge] does
-     * for a frame whose chat was not ACTIVE yet: the accept that held the frame calls it once the chat is. Both must be ACTIVE
-     * direct chats and [keeping] neither blocked nor hidden.
+     * Folds [folding] into [keeping], as [applyContactMerge] does for a frame whose chat was not ACTIVE yet: the accept
+     * that held the frame calls it once the chat is. Both must be ACTIVE direct chats and [keeping] neither blocked nor hidden.
      *
      * @return the chat that stays, or null when the fold was not done.
      */
-    suspend fun foldInto(folding: String, keeping: String, mends: Boolean): String?
+    suspend fun foldInto(folding: String, keeping: String): String?
 
     /**
      * Keeps on the scanner's PENDING row [conversationId] how it got its code ([intake], a
@@ -95,21 +86,17 @@ interface ContactVerificationRepository {
     /**
      * The recognition tags of the kept chats of this device for the code of [codeDid] and [nonce], the
      * most recently active first: one for each ACTIVE direct chat that is not hidden, not blocked and
-     * holds a pair secret, which says whether the chat works or is silent, then for each that works one that
-     * says it can be brought back. The caller seals them with random ones up to the set's size.
+     * holds a pair secret, and that this device has a session for. The caller seals them with random ones up to the set's size.
      */
     suspend fun knownTags(codeDid: String, nonce: String): List<ByteArray>
 
-    /** The tags of [knownTags] that say a chat can be brought back, for the scanner of a QR code or a link, who has read the rest beside the code. */
-    suspend fun mendTags(codeDid: String, nonce: String): List<ByteArray>
-
     /**
-     * The kept chat of this device, hidden ones excluded, that holds a pair secret and whose tag for
-     * the code of [codeDid] and [nonce] is in [known]; null when none does, or when the chat is silent on
-     * either end and the code is to be answered. A blocked contact's chat is always recognised, because the
-     * scanner still tells the person whose code it is.
+     * The kept chat of this device, hidden ones and those without a session excluded, that holds a pair secret and whose tag for
+     * the code of [codeDid] and [nonce] is in [known]; null when none does. The chat [excluding] is
+     * never the answer. A blocked chat is an answer only with [includingBlocked]: the scanner still tells the
+     * person a code is a blocked contact's, but nothing is ever folded into one; one without a session is named too.
      */
-    suspend fun recognise(known: KnownTags, codeDid: String, nonce: String): KnownChat?
+    suspend fun recognise(known: KnownTags, codeDid: String, nonce: String, excluding: String?, includingBlocked: Boolean): KnownChat?
 
     /**
      * Lets go of the scan's fresh DID [did]: its advertise is closed and its keys removed, best

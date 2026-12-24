@@ -116,9 +116,6 @@ abstract class DeviceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putRev(rev: SyncRevEntity)
 
-    @Query("DELETE FROM sync_revs WHERE scope = :scope")
-    abstract suspend fun dropRev(scope: String): Int
-
     @Query("SELECT tag FROM device_lists WHERE root_did = :rootDid AND own = 1")
     abstract suspend fun ownListTag(rootDid: String): String?
 

@@ -11,7 +11,6 @@ import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_EXPI
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_EXPORTED
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_KIND
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_MERGE_INTO
-import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_MERGE_MENDS
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_MY_PAIRWISE_DID
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_MY_SERVER_DID
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.FIELD_NONCE
@@ -185,7 +184,6 @@ private fun InviteRepositoryImpl.parsePendingConnection(raw: String, nonce: Stri
             declined = json.optBoolean(FIELD_DECLINED, false),
             pairSecret = json.optString(FIELD_PAIR_SECRET).ifBlank { null },
             mergeInto = json.optString(FIELD_MERGE_INTO).ifBlank { null },
-            mergeMends = json.optBoolean(FIELD_MERGE_MENDS, false),
         )
     }
 } catch (e: Exception) {
@@ -212,7 +210,6 @@ internal fun InviteRepositoryImpl.serializePendingConnection(pending: PendingCon
     if (pending.declined) put(FIELD_DECLINED, true)
     pending.pairSecret?.let { put(FIELD_PAIR_SECRET, it) }
     pending.mergeInto?.let { put(FIELD_MERGE_INTO, it) }
-    if (pending.mergeMends) put(FIELD_MERGE_MENDS, true)
 }.toString()
 
 private const val KIND_CODE = "code"

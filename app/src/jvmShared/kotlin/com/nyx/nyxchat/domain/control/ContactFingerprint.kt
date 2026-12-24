@@ -21,8 +21,7 @@ import javax.crypto.spec.SecretKeySpec
  *   device from verifying with its own link.
  * - Tag: HMAC-SHA256 keyed with the chat's 32-byte pair secret over a context string, the code's DID
  *   and the code's nonce (UTF-8, `0x00` between), the first [TAG_BYTES] bytes. Only the other end of
- *   the chat holds the secret, so only it can tell the tag from a random one. One context names a chat
- *   that works, the other a chat its owner can bring back with this code.
+ *   the chat holds the secret, so only it can tell the tag from a random one.
  * - Confirm proof: HMAC-SHA256 keyed with the code's nonce over a context string, `pair_fp` and the
  *   code's DID (UTF-8). It is sent in the chat by the contact who read a code in person, and the
  *   device that displayed the code checks it against the codes it still shows, never exported.
@@ -41,7 +40,6 @@ object ContactFingerprint {
 
     private const val FP_CONTEXT = "NyxContact/v1"
     private const val KNOWN_CONTEXT = "nyx-known/3"
-    private const val MEND_CONTEXT = "nyx-known/4"
     private const val MERGE_CONTEXT = "nyx-merge/1"
     private const val CONFIRM_CONTEXT = "nyx-confirm/v1"
     private const val LINK_VERSION: Byte = 0x01
@@ -75,14 +73,9 @@ object ContactFingerprint {
     fun linkPayload(mine: String, theirs: String): String = Base64Url.encode(byteArrayOf(LINK_VERSION) + fp(mine) + fp(theirs))
 
     /** The recognition tag of the chat that holds [pair] for the code of [codeDid] and [nonce]: the first [TAG_BYTES] bytes of the HMAC. */
-    fun knownTag(pair: ByteArray, codeDid: String, nonce: String): ByteArray = tag(KNOWN_CONTEXT, pair, codeDid, nonce)
-
-    /** The tag that says its sender can bring back the chat that holds [pair] with the code of [codeDid] and [nonce]. */
-    fun mendTag(pair: ByteArray, codeDid: String, nonce: String): ByteArray = tag(MEND_CONTEXT, pair, codeDid, nonce)
-
-    private fun tag(context: String, pair: ByteArray, codeDid: String, nonce: String): ByteArray = Mac.getInstance("HmacSHA256").apply {
+    fun knownTag(pair: ByteArray, codeDid: String, nonce: String): ByteArray = Mac.getInstance("HmacSHA256").apply {
         init(SecretKeySpec(pair, "HmacSHA256"))
-        update(context.toByteArray(Charsets.UTF_8))
+        update(KNOWN_CONTEXT.toByteArray(Charsets.UTF_8))
         update(0)
         update(codeDid.toByteArray(Charsets.UTF_8))
         update(0)

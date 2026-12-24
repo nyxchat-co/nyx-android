@@ -242,7 +242,7 @@ class ContactVerificationFlowTest {
         whenever(alice.invites.shownCodes()).thenReturn(listOf(ShownCode(NONCE, A_INVITE_DID)))
         val known = KnownTags.of(KnownTags.build(alice.repository.knownTags(A_INVITE_DID, NONCE)))!!
 
-        val matched = bob.repository.recognise(known, A_INVITE_DID, NONCE)!!
+        val matched = bob.repository.recognise(known, A_INVITE_DID, NONCE, excluding = "scan", includingBlocked = true)!!
 
         assertEquals("chat", matched.conversationId)
         assertTrue("a match queues nothing", bob.outbox().isEmpty())
@@ -266,15 +266,15 @@ class ContactVerificationFlowTest {
         bob.database.conversationDao().insertConversation(bob.row("chat")!!.copy(isHidden = true))
 
         assertTrue(alice.repository.knownTags(A_INVITE_DID, NONCE).isEmpty())
-        assertNull(bob.repository.recognise(known, A_INVITE_DID, NONCE))
+        assertNull(bob.repository.recognise(known, A_INVITE_DID, NONCE, excluding = null, includingBlocked = true))
     }
 
     @Test
     fun `the tags differ per code, so two codes of one owner cannot be linked`() = runTest {
         val (alice, _) = chatOnBothPhones(pair = PAIR)
 
-        val first = alice.repository.knownTags(A_INVITE_DID, NONCE).first()
-        val second = alice.repository.knownTags(A_INVITE_DID, "another-nonce-of-another-code").first()
+        val first = alice.repository.knownTags(A_INVITE_DID, NONCE).single()
+        val second = alice.repository.knownTags(A_INVITE_DID, "another-nonce-of-another-code").single()
 
         assertFalse(first.contentEquals(second))
     }
@@ -285,8 +285,7 @@ class ContactVerificationFlowTest {
         bob.put("new", B_SCAN_DID, A_INVITE_DID, ConversationStatus.ACTIVE)
         alice.put("new", A_INVITE_DID, B_SCAN_DID, ConversationStatus.ACTIVE)
 
-        val known = KnownTags.of(KnownTags.build(alice.repository.knownTags(A_INVITE_DID, NONCE)))!!
-        assertEquals("chat", bob.repository.foldIntoKnown("new", known, A_INVITE_DID, NONCE))
+        assertTrue(bob.repository.mergeChats(keeping = "chat", folding = "new"))
 
         verify(bob.messages).foldDirectConversation("new", "chat")
         val queued = bob.outbox().single()

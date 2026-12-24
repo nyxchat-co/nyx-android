@@ -34,9 +34,6 @@ interface SentSync {
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
 
-    /** [conversationId] goes on with two new DIDs after a new invite: the other devices are told of the chat again. */
-    suspend fun chatMended(conversationId: String)
-
     /**
      * We removed [memberDid] from our group [groupId]: the other devices remove the member too. Called in the transaction of the removal,
      * which fails with this, and sends nothing: [flushChat] does. [heard] is the removal of another device this one carried out; only the
@@ -60,7 +57,6 @@ interface SentSync {
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?) = Unit
         override suspend fun chatDeleted(conversationId: String) = Unit
-        override suspend fun chatMended(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
         override suspend fun flushChat(conversationId: String) = Unit

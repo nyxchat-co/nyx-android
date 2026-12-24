@@ -54,10 +54,10 @@ import javax.inject.Singleton
  * failure in between leaves the peer's fold to be asked again and never a chat that only this side
  * lost. The peer's side is [applyContactMerge].
  *
- * ## Bringing a chat back
- * After a restore a chat has no session until the contact answers, and one whose contact has moved since the
- * backup never gets one: every chat that is dead has a side without a session. [mend] gives such a chat the DIDs
- * of the new one and queues the `contact-merge` there, in one transaction.
+ * ## Silent chats
+ * After a restore a chat has no session until the contact answers, and one whose contact has moved since the backup
+ * never gets one. No code ends at such a chat ([knownTags], [recognise]): it is answered like a stranger's and makes a
+ * chat of its own. Nothing the two sides hold proves that the person with the code is the contact of the old chat.
  *
  * ## One write per activation
  * [activateScan] and [activateShownInvite] turn a PENDING row ACTIVE and verify it in a single
@@ -100,7 +100,6 @@ class ContactVerificationRepositoryImpl internal constructor(
     }
 
     override suspend fun applyContactMerge(conversationId: String, peerDid: String, ourDid: String, merge: ContactMerge): Boolean {
-        if (merge.didNewPeer == ourDid && merge.didNewSelf == peerDid) return applyMend(conversationId, merge)
         val old = conversationDao.getConversationById(conversationId)?.takeIf(::isKeepable) ?: return false
         val pair = pairSecretOf(old) ?: return false
         if (!ContactFingerprint.isMergeProof(pair, merge.didNewSelf, merge.didNewPeer, merge.proof)) return false
@@ -110,50 +109,13 @@ class ContactVerificationRepositoryImpl internal constructor(
         }
         named(conversationDao.getActiveDirectConversations())?.let { return messageRepository.foldDirectConversation(it.id, conversationId) }
         // Not ACTIVE yet: the frame can pass our own accept to the mediator. The proof holds, so the merge waits on the accept.
-        if (!inviteRepository.get().parkMerge(ourDid = merge.didNewPeer, peerDid = merge.didNewSelf, oldChatId = conversationId, mends = false)) return false
+        if (!inviteRepository.get().parkMerge(ourDid = merge.didNewPeer, peerDid = merge.didNewSelf, oldChatId = conversationId)) return false
         // The chat may have gone ACTIVE while the merge was kept, after the accept read its record
         named(conversationDao.getActiveDirectConversations())?.let { return messageRepository.foldDirectConversation(it.id, conversationId) }
         return true
     }
 
-    /** The `contact-merge` came in the new chat [freshId] itself: the kept chat whose proof it carries goes on with its DIDs. */
-    private suspend fun applyMend(freshId: String, merge: ContactMerge): Boolean {
-        val kept = conversationDao.getKeptDirectConversations(includingBlocked = false).firstOrNull { chat ->
-            chat.id != freshId && pairSecretOf(chat)?.let { ContactFingerprint.isMergeProof(it, merge.didNewSelf, merge.didNewPeer, merge.proof) } == true
-        } ?: return false
-        if (mend(kept.id, freshId, tell = false)) return true
-        if (!inviteRepository.get().parkMerge(ourDid = merge.didNewPeer, peerDid = merge.didNewSelf, oldChatId = kept.id, mends = true)) return false
-        // As in applyContactMerge: the chat may have gone ACTIVE meanwhile, and then the parked merge is done here
-        mend(kept.id, freshId, tell = false)
-        return true
-    }
-
-    /**
-     * [keptId] goes on with the DIDs of [freshId]. With [tell] the contact is asked to do the same, by the proof of the secret both
-     * ends of [keptId] hold. The contact restored their device unless this device is the one that has not heard from them since its own.
-     */
-    private suspend fun mend(keptId: String, freshId: String, tell: Boolean): Boolean {
-        val kept = conversationDao.getConversationById(keptId)?.takeIf(::isKeepable) ?: return false
-        val fresh = conversationDao.getConversationById(freshId)?.takeIf(::isActiveDirect) ?: return false
-        val pair = pairSecretOf(kept) ?: return false
-        val old = pairOf(kept) ?: return false
-        val new = pairOf(fresh) ?: return false
-        val mended = messageRepository.mendDirectConversation(freshId, keptId, contactRestored = !isSilent(old)) {
-            outboxDao.dropAllButState(keptId)
-            outboxDao.retarget(keptId, old.ours, old.peer, new.ours, new.peer)
-            outboxDao.moveTo(freshId, keptId)
-            if (tell) {
-                val merge = ContactMerge(new.ours, new.peer, ContactFingerprint.mergeProof(pair, new.ours, new.peer))
-                queue(ControlOutboxKind.MERGE, keptId, new.peer, ContactMergeCodec.body(merge).toString(), clock())
-            }
-        }
-        // What either side wrote on the old DIDs went nowhere
-        if (mended) naviaManager.oweRatchetResend(new.ours, new.peer)
-        return mended
-    }
-
-    override suspend fun foldInto(folding: String, keeping: String, mends: Boolean): String? {
-        if (mends) return keeping.takeIf { mend(keeping, folding, tell = false) }
+    override suspend fun foldInto(folding: String, keeping: String): String? {
         if (conversationDao.getConversationById(folding)?.takeIf(::isActiveDirect) == null) return null
         if (conversationDao.getConversationById(keeping)?.takeIf(::isKeepable) == null) return null
         return keeping.takeIf { messageRepository.foldDirectConversation(folding, keeping) }
@@ -168,22 +130,7 @@ class ContactVerificationRepositoryImpl internal constructor(
         true
     }
 
-    override suspend fun foldIntoKnown(conversationId: String, known: KnownTags, codeDid: String, nonce: String): String? {
-        for (chat in conversationDao.getKeptDirectConversations(includingBlocked = false)) {
-            val pair = pairSecretOf(chat)
-            val sides = pairOf(chat)
-            if (chat.id == conversationId || pair == null || sides == null) continue
-            val folded = when {
-                !isSilent(sides) && known.contains(ContactFingerprint.knownTag(pair, codeDid, nonce)) -> mergeChats(keeping = chat.id, folding = conversationId)
-                known.contains(ContactFingerprint.mendTag(pair, codeDid, nonce)) -> mend(chat.id, conversationId, tell = true)
-                else -> false
-            }
-            if (folded) return chat.id
-        }
-        return null
-    }
-
-    internal suspend fun mergeChats(keeping: String, folding: String): Boolean {
+    override suspend fun mergeChats(keeping: String, folding: String): Boolean {
         if (keeping == folding) return false
         val kept = conversationDao.getConversationById(keeping)?.takeIf(::isKeepable) ?: return false
         val folded = conversationDao.getConversationById(folding)?.takeIf(::isActiveDirect) ?: return false
@@ -215,33 +162,23 @@ class ContactVerificationRepositoryImpl internal constructor(
         return conversationDao.setScan(conversationId, intake, kept) > 0
     }
 
-    override suspend fun knownTags(codeDid: String, nonce: String): List<ByteArray> = tags { pair, silent ->
-        if (silent) ContactFingerprint.mendTag(pair, codeDid, nonce) else ContactFingerprint.knownTag(pair, codeDid, nonce)
-    } + tags { pair, silent -> if (silent) null else ContactFingerprint.mendTag(pair, codeDid, nonce) }
-
-    override suspend fun mendTags(codeDid: String, nonce: String): List<ByteArray> = tags { pair, _ -> ContactFingerprint.mendTag(pair, codeDid, nonce) }
-
-    private suspend fun tags(of: (pair: ByteArray, silent: Boolean) -> ByteArray?): List<ByteArray> = conversationDao.getKeptDirectConversations(includingBlocked = false).mapNotNull { chat ->
-        val sides = pairOf(chat) ?: return@mapNotNull null
-        pairSecretOf(chat)?.let { of(it, isSilent(sides)) }
+    override suspend fun knownTags(codeDid: String, nonce: String): List<ByteArray> = conversationDao.getKeptDirectConversations(includingBlocked = false).mapNotNull { chat ->
+        pairSecretOf(chat)?.takeUnless { isSilent(chat) }?.let { ContactFingerprint.knownTag(it, codeDid, nonce) }
     }
 
-    override suspend fun recognise(known: KnownTags, codeDid: String, nonce: String): KnownChat? {
-        for (chat in conversationDao.getKeptDirectConversations(includingBlocked = true)) {
-            val pair = pairSecretOf(chat) ?: continue
+    override suspend fun recognise(known: KnownTags, codeDid: String, nonce: String, excluding: String?, includingBlocked: Boolean): KnownChat? {
+        for (chat in conversationDao.getKeptDirectConversations(includingBlocked)) {
+            val pair = pairSecretOf(chat)
+            if (chat.id == excluding || pair == null || !known.contains(ContactFingerprint.knownTag(pair, codeDid, nonce))) continue
             val sides = pairOf(chat) ?: continue
-            val recognised = if (chat.blocked) {
-                known.contains(ContactFingerprint.knownTag(pair, codeDid, nonce)) || known.contains(ContactFingerprint.mendTag(pair, codeDid, nonce))
-            } else {
-                !isSilent(sides) && known.contains(ContactFingerprint.knownTag(pair, codeDid, nonce))
-            }
-            if (recognised) return KnownChat(chat.id, sides.peerName)
+            if (!chat.blocked && isSilent(chat)) continue
+            return KnownChat(chat.id, sides.peerName)
         }
         return null
     }
 
-    /** Whether this device was restored and has not heard from the contact since: it made a session with everybody it heard from. */
-    private suspend fun isSilent(sides: Sides): Boolean = ratchetDao.sessionCount(sides.ours, sides.peer) == 0
+    /** Whether this device has no session with the chat's peer. */
+    private suspend fun isSilent(chat: ConversationEntity): Boolean = pairOf(chat)?.let { ratchetDao.sessionCount(it.ours, it.peer) == 0 } ?: true
 
     override suspend fun activateScan(conversationId: String, shown: Boolean, pair: ByteArray?): Boolean {
         val activated = conversationDao.activateScan(conversationId, shown, VerifiedVia.INVITE, clock(), pair?.let(Base64Url::encode)) > 0

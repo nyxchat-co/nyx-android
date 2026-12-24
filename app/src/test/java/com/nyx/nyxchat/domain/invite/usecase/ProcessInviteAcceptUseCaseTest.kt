@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.invite.usecase
 
 import android.util.Log
 import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.domain.control.KnownChat
 import com.nyx.nyxchat.domain.control.KnownTags
 import com.nyx.nyxchat.domain.control.usecase.ApplyDefaultChatTimerUseCase
 import com.nyx.nyxchat.domain.control.usecase.OwePeerProfileUseCase
@@ -258,7 +259,8 @@ class ProcessInviteAcceptUseCaseTest {
     fun `should fold the new chat into the contact the known tags name, and keep the old chat`() = runTest {
         givenPendingConversationBecomesActive()
         val known = KnownTags.build(listOf(ByteArray(6) { 9 }))
-        whenever(contactVerification.foldIntoKnown(eq(CONVERSATION_ID), any(), eq(PEER_DID), eq(NONCE))).thenReturn("old-chat")
+        whenever(contactVerification.recognise(any(), eq(PEER_DID), eq(NONCE), eq(CONVERSATION_ID), eq(false))).thenReturn(KnownChat("old-chat", "Sara"))
+        whenever(contactVerification.mergeChats("old-chat", CONVERSATION_ID)).thenReturn(true)
 
         val result = useCase(inviteAccept(pair = ByteArray(32), known = known))
 
@@ -266,13 +268,17 @@ class ProcessInviteAcceptUseCaseTest {
     }
 
     @Test
-    fun `should keep the new chat when nothing was folded, or no tags came`() = runTest {
+    fun `should keep the new chat when the known tags name no contact, the merge fails, or no tags came`() = runTest {
         givenPendingConversationBecomesActive()
         val known = KnownTags.build(listOf(ByteArray(6) { 9 }))
 
         assertEquals(CONVERSATION_ID, (useCase(inviteAccept(known = known)) as ProcessInviteAcceptUseCase.Result.Success).conversationId)
 
-        whenever(contactVerification.foldIntoKnown(any(), any(), any(), any())).thenReturn("old-chat")
+        whenever(contactVerification.recognise(any(), any(), any(), anyOrNull(), any())).thenReturn(KnownChat("old-chat", "Sara"))
+        whenever(contactVerification.mergeChats(any(), any())).thenReturn(false)
+        assertEquals(CONVERSATION_ID, (useCase(inviteAccept(known = known)) as ProcessInviteAcceptUseCase.Result.Success).conversationId)
+
+        whenever(contactVerification.mergeChats(any(), any())).thenReturn(true)
         assertEquals(CONVERSATION_ID, (useCase(inviteAccept()) as ProcessInviteAcceptUseCase.Result.Success).conversationId)
     }
 
@@ -406,14 +412,15 @@ class ProcessInviteAcceptUseCaseTest {
         whenever(messageRepository.findPendingDirectConversations(PEER_DID)).thenReturn(emptyList())
         whenever(messageRepository.findConversationByParticipantDid(PEER_DID))
             .thenReturn(pendingConversation().copy(status = ConversationStatus.ACTIVE))
-        whenever(contactVerification.foldIntoKnown(eq(CONVERSATION_ID), any(), eq(PEER_DID), eq(NONCE))).thenReturn("old-chat")
+        whenever(contactVerification.recognise(any(), eq(PEER_DID), eq(NONCE), eq(CONVERSATION_ID), eq(false))).thenReturn(KnownChat("old-chat", "Sara"))
+        whenever(contactVerification.mergeChats("old-chat", CONVERSATION_ID)).thenReturn(true)
 
         // When
         val result = useCase(inviteAccept(known = known))
 
         // Then
         assertEquals(ProcessInviteAcceptUseCase.Result.Success("old-chat", "Bojana"), result)
-        verify(contactVerification).foldIntoKnown(eq(CONVERSATION_ID), any(), eq(PEER_DID), eq(NONCE))
+        verify(contactVerification).mergeChats("old-chat", CONVERSATION_ID)
     }
 
     @Test

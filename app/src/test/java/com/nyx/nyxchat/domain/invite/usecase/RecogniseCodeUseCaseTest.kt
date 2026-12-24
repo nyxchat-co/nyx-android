@@ -25,7 +25,7 @@ class RecogniseCodeUseCaseTest {
     fun `should recognise a contact's code, a blocked contact included`() = runTest {
         whenever(invites.pendingInviteDids()).thenReturn(emptyList())
         whenever(invites.fetchKnownTags("did:code", "nonce", "did:via")).thenReturn(known)
-        whenever(verification.recognise(known, "did:code", "nonce")).thenReturn(KnownChat("chat", "Sara"))
+        whenever(verification.recognise(known, "did:code", "nonce", null, true)).thenReturn(KnownChat("chat", "Sara"))
 
         assertEquals("chat", useCase("did:code", "nonce", "did:via")?.conversationId)
     }
@@ -34,9 +34,9 @@ class RecogniseCodeUseCaseTest {
     fun `should not read a code this device made itself, whose tags are those of its own chats`() = runTest {
         whenever(invites.pendingInviteDids()).thenReturn(listOf("did:code"))
         whenever(invites.fetchKnownTags(any(), any(), any())).thenReturn(known)
-        whenever(verification.recognise(any(), any(), any())).thenReturn(KnownChat("chat", "Sara"))
+        whenever(verification.recognise(any(), any(), any(), any(), any())).thenReturn(KnownChat("chat", "Sara"))
 
         assertNull(useCase("did:code", "nonce", "did:via"))
-        verify(verification, never()).recognise(any(), any(), any())
+        verify(verification, never()).recognise(any(), any(), any(), any(), any())
     }
 }

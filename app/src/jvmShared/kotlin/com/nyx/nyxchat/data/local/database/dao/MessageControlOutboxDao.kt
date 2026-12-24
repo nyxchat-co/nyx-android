@@ -57,22 +57,6 @@ interface MessageControlOutboxDao {
         queuedAt: Long,
     ): Int
 
-    /** Drops what [conversationId] owes that only makes sense on the DIDs it had, and keeps the state of its messages and its timer. */
-    @Query("DELETE FROM message_control_outbox WHERE conversation_id = :conversationId AND kind NOT IN ('DELETE', 'EDIT', 'REACTION', 'PIN', 'TIMER')")
-    suspend fun dropAllButState(conversationId: String): Int
-
-    /** Follows a direct chat whose two DIDs changed: from [oldOurs] and [oldPeer] to [ours] and [peer]. */
-    @Query(
-        "UPDATE OR IGNORE message_control_outbox SET recipient_did = :peer, " +
-            "target_sender_did = CASE target_sender_did WHEN :oldOurs THEN :ours WHEN :oldPeer THEN :peer ELSE target_sender_did END " +
-            "WHERE conversation_id = :conversationId",
-    )
-    suspend fun retarget(conversationId: String, oldOurs: String, oldPeer: String, ours: String, peer: String): Int
-
-    /** Files under [to] what [from] owes. */
-    @Query("UPDATE OR IGNORE message_control_outbox SET conversation_id = :to WHERE conversation_id = :from")
-    suspend fun moveTo(from: String, to: String): Int
-
     /** Drops every queued row of [kind] owed to [recipientDid], in every conversation. */
     @Query("DELETE FROM message_control_outbox WHERE kind = :kind AND recipient_did = :recipientDid")
     suspend fun removeAll(kind: String, recipientDid: String): Int

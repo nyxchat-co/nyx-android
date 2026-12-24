@@ -65,8 +65,6 @@ data class PendingConnection(
      * came before the chat was ACTIVE. The accept does the fold once it has activated the chat.
      */
     val mergeInto: String? = null,
-    /** The chat [mergeInto] names goes on with the DIDs of this accept's chat, instead of taking it in. */
-    val mergeMends: Boolean = false,
 ) {
 
     // The pair secret, the nonce and the DIDs name the code and the chat made from it
