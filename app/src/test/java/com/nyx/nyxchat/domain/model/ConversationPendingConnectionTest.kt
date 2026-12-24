@@ -7,11 +7,11 @@ import org.junit.Test
 
 /**
  * [Conversation.pendingConnectionState]: the scanner's side of a connection the other person has
- * not accepted, waiting while the invitation lives and expired once it has outlived its TTL.
+ * not accepted, waiting for as long as the inviter can accept and expired after that.
  */
 class ConversationPendingConnectionTest {
 
-    private val ttl = AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+    private val ttl = AppConstants.Invite.PENDING_REQUEST_TTL_MS
     private val created = 1_000_000L
 
     private fun conversation(type: ConversationType, status: ConversationStatus) = Conversation(
@@ -29,7 +29,7 @@ class ConversationPendingConnectionTest {
     )
 
     @Test
-    fun `a pending direct conversation waits for the whole TTL`() {
+    fun `a pending direct conversation waits as long as the inviter can accept`() {
         val pending = conversation(ConversationType.DIRECT, ConversationStatus.PENDING)
 
         assertEquals(PendingConnectionState.WAITING, pending.pendingConnectionState(created))
@@ -37,7 +37,7 @@ class ConversationPendingConnectionTest {
     }
 
     @Test
-    fun `a pending direct conversation expires once the TTL has passed`() {
+    fun `a pending direct conversation expires once the inviter can accept no more`() {
         val pending = conversation(ConversationType.DIRECT, ConversationStatus.PENDING)
 
         assertEquals(PendingConnectionState.EXPIRED, pending.pendingConnectionState(created + ttl + 1))

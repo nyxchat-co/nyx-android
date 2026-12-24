@@ -482,6 +482,15 @@ interface MessageRepository {
     suspend fun removePendingDirectConversation(conversationId: String, moveMessagesTo: String): Boolean
 
     /**
+     * Deletes the PENDING DIRECT conversation [conversationId] if no message was filed in it. Our
+     * DID in it is left as it is: the invite that minted it may still be answered for someone else.
+     *
+     * @return false, with nothing changed, when it holds a message, is gone or is not a PENDING
+     *   DIRECT conversation
+     */
+    suspend fun removeEmptyPendingDirect(conversationId: String): Boolean
+
+    /**
      * Folds the ACTIVE DIRECT conversation [conversationId] into [keptId], another ACTIVE DIRECT
      * conversation, and deletes it: its messages move with their unread count, its contact goes and
      * its DID gets the closing advertise. Nothing goes to the peer. A contact merge does this to the
