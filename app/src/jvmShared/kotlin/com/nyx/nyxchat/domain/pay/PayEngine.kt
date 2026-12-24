@@ -507,7 +507,7 @@ class PayEngine internal constructor(
     }
 
     override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult = fundLock.withLock {
-        fundIn(funds.sessionEpoch() ?: PayEpoch.of(clock()), dids, kind, ownDid, group)
+        fundIn(funds.sessionEpoch() ?: PayEpoch.of(clock()), dids, kind, ownDid?.let { devices.ourDid(it) }, group)
     }
 
     /** The newest invites go first when the wallet is short. One made while a connection is down waits for the next. */
