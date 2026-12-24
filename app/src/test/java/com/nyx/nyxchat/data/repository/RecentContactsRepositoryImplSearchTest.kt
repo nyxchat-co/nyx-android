@@ -54,8 +54,7 @@ class RecentContactsRepositoryImplSearchTest {
 
     private fun person(did: String, name: String) = Participant(did, name, null, ParticipantRole.MEMBER, 0L, false)
 
-    private fun conversation(id: String, type: ConversationType, vararg people: Participant) =
-        ConversationMapper.toEntity(Conversation(id, null, people.toList(), null, 0, false, 0, 0, type, ConversationStatus.ACTIVE, null))
+    private fun conversation(id: String, type: ConversationType, vararg people: Participant) = ConversationMapper.toEntity(Conversation(id, null, people.toList(), null, 0, false, 0, 0, type, ConversationStatus.ACTIVE, null))
 
     @Test
     fun `a contact with a photo is found with it, by the direct chat and by the group, and a group only member gets the group's colour`() = runTest {

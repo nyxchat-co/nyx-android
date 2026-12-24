@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
 import com.nyx.nyxchat.domain.model.Conversation
-import com.nyx.nyxchat.ui.components.AvatarGradient
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupMember
@@ -9,6 +8,7 @@ import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.PendingConnectionState
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
