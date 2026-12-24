@@ -18,34 +18,34 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Every avatar goes through [GlassAvatarFrame]: it keeps the size it is given and holds the content. */
+/** Every avatar goes through [AvatarTile]: it keeps the size it is given and its content fills it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestNyxChatApplication::class)
-class GlassAvatarFrameTest {
+class AvatarTileTest {
 
     @Test
-    fun `the frame keeps its outer size and draws its content inside it`() {
+    fun `the tile keeps its outer size and its content fills it`() {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                // The host's constraints are tight, so the frame is centred to be free to take its own size
+                // The host's constraints are tight, so the tile is centred to be free to take its own size
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    GlassAvatarFrame(size = 48.dp, cornerRadius = 15.dp, modifier = Modifier.testTag("frame")) {
-                        Box(Modifier.testTag("inner"))
+                    AvatarTile(size = 48.dp, cornerRadius = 15.dp, modifier = Modifier.testTag("tile")) {
+                        Box(Modifier.fillMaxSize().testTag("inner"))
                     }
                 }
             }
         }.use { host ->
-            val frame = host.unmergedNodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "frame" }
+            val tile = host.unmergedNodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "tile" }
             val inner = host.unmergedNodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "inner" }
-            assertEquals(frame.size.width, frame.size.height)
-            assertTrue("the content sits inside the ring", inner.size.width < frame.size.width)
+            assertEquals(tile.size.width, tile.size.height)
+            assertEquals("no ring: the content takes the whole tile", tile.size, inner.size)
         }
     }
 
     @Test
-    fun `an avatar with no photo draws its initials in the frame`() {
+    fun `an avatar with no photo draws its initials in the tile`() {
         ComposeSemanticsHost {
-            MyApplicationTheme { AvatarImage(seed = "Ana Petrovic") }
+            MyApplicationTheme { AvatarImage(name = "Ana Petrovic", seed = "chat-1") }
         }.use { host ->
             assertTrue(host.hasText("AP"))
         }

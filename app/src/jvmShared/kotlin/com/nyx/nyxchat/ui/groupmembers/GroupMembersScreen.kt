@@ -214,6 +214,7 @@ private fun CandidateList(
         ) { candidate ->
             SelectableMemberRow(
                 name = candidate.displayName,
+                seed = candidate.conversationId,
                 isSelected = candidate.pairwiseDid in state.selectedDids,
                 onToggle = { onCandidateToggle(candidate.pairwiseDid) },
                 avatarUrl = candidate.avatarUrl,

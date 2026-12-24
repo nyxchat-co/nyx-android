@@ -59,6 +59,7 @@ fun GroupMembersSheet(
     modifier: Modifier = Modifier,
     onRemoveMemberClick: ((String) -> Unit)? = null,
     groupName: String = "",
+    groupId: String = "",
     onRenameGroup: ((String) -> Unit)? = null,
     groupPicture: AvatarRef? = null,
     onGroupPictureChosen: ((String?) -> Unit)? = null,
@@ -79,6 +80,7 @@ fun GroupMembersSheet(
             onAddMembersClick = onAddMembersClick,
             onRemoveMemberClick = onRemoveMemberClick,
             groupName = groupName,
+            groupId = groupId,
             onRenameGroup = onRenameGroup,
             groupPicture = groupPicture,
             onChangePicture = onGroupPictureChosen?.let { pickPicture },
@@ -97,6 +99,7 @@ fun GroupMembersSheetContent(
     modifier: Modifier = Modifier,
     onRemoveMemberClick: ((String) -> Unit)? = null,
     groupName: String = "",
+    groupId: String = "",
     onRenameGroup: ((String) -> Unit)? = null,
     groupPicture: AvatarRef? = null,
     onChangePicture: (() -> Unit)? = null,
@@ -104,7 +107,7 @@ fun GroupMembersSheetContent(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         onRenameGroup?.let { GroupNameRow(name = groupName, onRename = it) }
-        onChangePicture?.let { GroupPictureRow(groupName = groupName, picture = groupPicture, onChange = it, onRemove = onRemovePicture) }
+        onChangePicture?.let { GroupPictureRow(groupName = groupName, groupId = groupId, picture = groupPicture, onChange = it, onRemove = onRemovePicture) }
 
         if (members.isEmpty()) {
             Text(
@@ -167,7 +170,8 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AvatarImage(
-            seed = member.name.ifBlank { member.groupDid },
+            name = member.name.ifBlank { member.groupDid },
+            seed = member.seed,
             avatar = member.picture,
             size = Dimensions.avatarSizeChatHeader,
             cornerRadius = Dimensions.cornerRadiusXLarge,
@@ -202,6 +206,7 @@ private fun MemberRow(
 @Composable
 private fun GroupPictureRow(
     groupName: String,
+    groupId: String,
     picture: AvatarRef?,
     onChange: () -> Unit,
     onRemove: (() -> Unit)?,
@@ -217,7 +222,8 @@ private fun GroupPictureRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AvatarImage(
-            seed = groupName,
+            name = groupName,
+            seed = groupId,
             avatar = picture,
             size = Dimensions.avatarSizeChatHeader,
             cornerRadius = Dimensions.cornerRadiusXLarge,

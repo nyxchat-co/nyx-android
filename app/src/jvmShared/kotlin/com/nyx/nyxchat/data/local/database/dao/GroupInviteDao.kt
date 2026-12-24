@@ -116,6 +116,17 @@ interface GroupInviteDao {
     suspend fun linksForGroup(groupId: String): List<GroupDidLink>
 
     /**
+     * Follows a contact whose chat moved to [to]: the accepted invites that tie a group member to the contact by [from] tie them
+     * by [to] instead, so the member keeps the chat, the picture and the colour of the contact.
+     */
+    @Query("UPDATE group_invites SET invitee_pairwise_did = :to WHERE invitee_pairwise_did = :from AND accepter_group_did IS NOT NULL")
+    suspend fun repointInviteePairwise(from: String, to: String): Int
+
+    /** The same for the invites we accepted, which name the inviter by their pairwise DID. */
+    @Query("UPDATE incoming_group_invites SET inviter_pairwise_did = :to WHERE inviter_pairwise_did = :from AND status = 'ACCEPTED'")
+    suspend fun repointInviterPairwise(from: String, to: String): Int
+
+    /**
      * Mark every PENDING invite of a group CANCELLED: we left the group they invite into.
      */
     @Query("UPDATE group_invites SET status = 'CANCELLED' WHERE group_id = :groupId AND status = 'PENDING'")

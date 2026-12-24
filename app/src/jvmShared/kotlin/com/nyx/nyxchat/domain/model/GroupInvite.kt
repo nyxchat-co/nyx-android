@@ -116,7 +116,14 @@ data class GroupMember(
     val isAdmin: Boolean = false,
     /** The picture of the contact this member is known to be, or null: the device holds no other link. */
     val picture: AvatarRef? = null,
+    /** The id of the direct chat with the contact this member is known to be, or null. */
+    val chatId: String? = null,
+    /** The first DID this member had in the group, before any move: [groupDid] for one who never moved. */
+    val firstDid: String = groupDid,
 ) {
+    /** What colours this member's avatar: the direct chat when there is one, so a person looks the same everywhere, else the first group DID, so a move does not recolour them. */
+    val avatarSeed: String get() = chatId ?: firstDid
+
     // Fixed text only: the name and the DID are what this app keeps out of logs
     override fun toString(): String = "GroupMember(isAdmin=$isAdmin)"
 }
