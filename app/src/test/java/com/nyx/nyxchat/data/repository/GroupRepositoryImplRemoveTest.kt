@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -29,6 +30,7 @@ import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -107,6 +109,8 @@ class GroupRepositoryImplRemoveTest {
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser = mock()
     private val connected = MutableStateFlow(true)
 
+    private var justBack = false
+
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
     private val packed = mutableListOf<Triple<String, String, String>>()
 
@@ -136,6 +140,11 @@ class GroupRepositoryImplRemoveTest {
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
+            catchUps = object : GroupCatchUpSchedule {
+                override fun due() = emptyFlow<Long>()
+
+                override fun isJustBack() = justBack
+            },
         )
         handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
 
@@ -187,13 +196,15 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
-    fun `should record a leave the creator passes on as a leave`() = runTest {
+    fun `should record a leave the creator passes on as a leave, and as a removal when this device was never away`() = runTest {
         givenGroup(creator = BOB_GROUP_DID)
-        val frame = JSONObject(remove(from = BOB_GROUP_DID, did = CAROL_GROUP_DID)).apply { getJSONObject("body").put("left", true) }
-
-        handler.handleMessage(frame.toString())
+        for ((did, back) in listOf(CAROL_GROUP_DID to true, DAVE_GROUP_DID to false)) {
+            justBack = back
+            handler.handleMessage(JSONObject(remove(from = BOB_GROUP_DID, did = did)).apply { getJSONObject("body").put("left", true) }.toString())
+        }
 
         assertEquals("LEFT", database.groupMemberDao().getMember(GROUP_ID, CAROL_GROUP_DID)?.leftReason)
+        assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, DAVE_GROUP_DID)?.leftReason)
     }
 
     // receiving: accepted only from the creator

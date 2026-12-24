@@ -23,6 +23,7 @@ import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.devices.PeerDevices
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
@@ -109,6 +110,7 @@ class GroupRepositoryImpl @Inject constructor(
     internal val groupMoves: dagger.Lazy<com.nyx.nyxchat.domain.rebind.GroupMoveLeave> = dagger.Lazy { com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None },
     rosterGate: RosterLock = RosterLock(),
     internal val devices: PeerDevices = PeerDevices.None,
+    private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
 ) : GroupRepository {
 
     companion object {
@@ -345,9 +347,11 @@ class GroupRepositoryImpl @Inject constructor(
         left: Boolean,
     ): Result<GroupRemoveOutcome> = try {
         val removedAt = System.currentTimeMillis()
+        // Only a device that was away can have missed a leave: anywhere else the creator would be passing off a removal as one
+        val missedLeave = left && catchUps.isJustBack()
         // The checks share the transaction with the writes they guard, as a leave's do
         val applied = rosterLock.withLock {
-            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, left) }
+            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, missedLeave) }
         }
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us

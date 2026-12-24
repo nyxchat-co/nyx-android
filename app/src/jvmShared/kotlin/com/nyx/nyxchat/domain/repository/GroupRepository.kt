@@ -420,7 +420,7 @@ interface GroupRepository {
      *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
      *
      * With [left] the creator tells us of a member who left while we were away: the same checks and
-     * writes, with reason `LEFT`.
+     * writes, with reason `LEFT`. On a device that was not away it is a removal like any other.
      *
      * @return success with what happened; failure only when a read or write throws.
      */
