@@ -115,7 +115,7 @@ class SyncOutbox internal constructor(
         val inner = JSONObject()
             .put("id", UUID.randomUUID().toString())
             .put("type", ChatDeleteCodec.TYPE_CHAT_DELETE)
-            .put("body", JSONObject())
+            .put("body", JSONObject().toString())
             .put("created_time", clock())
             .toString()
         if (enqueue(SyncItem.Sent(conversationId, inner))) flushChat(conversationId)
@@ -401,7 +401,7 @@ class SyncOutbox internal constructor(
         JSONObject()
             .put("id", json.getString("id"))
             .put("type", json.getString("type"))
-            .put("body", json.get("body"))
+            .put("body", json.get("body").toString())
             .put("created_time", if (json.has("created_time")) json.getLong("created_time") else createdAt)
             .toString()
     } catch (e: JSONException) {

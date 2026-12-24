@@ -298,6 +298,15 @@ class SyncOutboxTest {
     }
 
     @Test
+    fun `a structured body goes out as text`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.sent(CONV, JSONObject(ENVELOPE).put("body", JSONObject().put("id", "w1")).toString(), NOW)
+
+        assertEquals("""{"id":"w1"}""", JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner).get("body"))
+    }
+
+    @Test
     fun `a frame refused for good drops its items`() = runTest {
         pairWith(otherIsMain = false)
         wire.result = WireResult.REFUSED
