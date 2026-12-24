@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.data.linkpreview
 
+import com.nyx.nyxchat.data.attachments.decode.DecodeFailure
+import com.nyx.nyxchat.data.attachments.decode.DecodeResult
+import com.nyx.nyxchat.data.attachments.decode.ImageFormat
 import com.nyx.nyxchat.data.attachments.transfer.TestTls
 import com.nyx.nyxchat.data.network.security.ClearnetGate
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +104,8 @@ class LinkPreviewFetcherTest {
         assertNull(request.headers["Referer"])
         assertNull(request.headers["Cookie"])
         assertNull(request.headers["Authorization"])
-        assertEquals("text/html", request.headers["Accept"])
+        assertNull(request.headers["Accept"])
+        assertEquals("X and YouTube answer their tags only to a known client", "WhatsApp/2", request.headers["User-Agent"])
     }
 
     @Test
@@ -187,6 +191,27 @@ class LinkPreviewFetcherTest {
 
         assertNull(fetch()?.thumb)
         assertEquals(0, thumbInputs)
+    }
+
+    @Test
+    fun `hands JPEG, PNG and WebP to the isolated decoder, and nothing else`() {
+        val pictures = mapOf(
+            jpeg to ImageFormat.JPEG,
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) to ImageFormat.PNG,
+            "RIFF\u0000\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.ISO_8859_1) to ImageFormat.WEBP,
+            "GIF89a".toByteArray() to null,
+            "<svg/>".toByteArray() to null,
+        )
+        pictures.forEach { (bytes, expected) ->
+            var asked: ImageFormat? = null
+            runBlocking {
+                LinkPreviewFetcher.thumbnailOf(bytes) {
+                    asked = it.format
+                    DecodeResult.Failed(DecodeFailure.TIMEOUT)
+                }
+            }
+            assertEquals(expected, asked)
+        }
     }
 
     @Test
