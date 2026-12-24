@@ -948,6 +948,7 @@ private fun InvitationRejectionReason.toMessageRes(): Int = when (this) {
     InvitationRejectionReason.ANOTHER_SCAN_ACCEPTED,
     InvitationRejectionReason.CODE_DECLINED,
     InvitationRejectionReason.CODE_ANOTHER_REQUEST,
+    InvitationRejectionReason.REQUESTER_GONE,
     -> R.string.invite_error_no_longer_valid
     InvitationRejectionReason.EXPIRED -> R.string.invite_error_expired
 }

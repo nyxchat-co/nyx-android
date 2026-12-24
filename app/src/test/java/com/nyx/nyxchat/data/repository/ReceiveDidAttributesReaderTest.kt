@@ -150,10 +150,10 @@ class ReceiveDidAttributesReaderTest {
 
     @Test
     fun `our DID on a PENDING DIRECT conversation is class connection until the invite TTL ends`() = runTest {
-        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_CONNECTION_TTL_MS))
+        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_REQUEST_TTL_MS))
         assertEquals(AdvertiseAttrs.of(DidClass.CONNECTION), listed(ReceiveDidSource.CONVERSATION))
 
-        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 1))
+        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 1))
         assertNull(listed(ReceiveDidSource.CONVERSATION))
     }
 
@@ -216,7 +216,7 @@ class ReceiveDidAttributesReaderTest {
 
     @Test
     fun `a change to a PENDING DIRECT row past the invite TTL sends the closing advertise`() = runTest {
-        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 1))
+        stored(row(ConversationType.DIRECT, ConversationStatus.PENDING, createdAt = NOW - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 1))
 
         assertEquals(AdvertiseAttrs.CLOSING, changed())
     }

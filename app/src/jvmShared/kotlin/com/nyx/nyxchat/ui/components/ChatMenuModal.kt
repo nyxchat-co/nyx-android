@@ -209,7 +209,8 @@ private fun UserInfoSection(
                 val participant = conversation.getOtherParticipant()
                 if (participant != null) {
                     AvatarImage(
-                        seed = participant.displayName,
+                        name = participant.displayName,
+                        seed = conversation.id,
                         imageUrl = participant.avatarUrl,
                         avatar = conversation.avatarRef,
                         size = 36.dp,
@@ -220,7 +221,8 @@ private fun UserInfoSection(
             }
             ConversationType.GROUP -> {
                 AvatarImage(
-                    seed = conversation.displayName, // Use group name as seed
+                    name = conversation.displayName,
+                    seed = conversation.id,
                     imageUrl = conversation.avatarUrl, // Groups can have custom images
                     avatar = conversation.avatarRef,
                     size = 36.dp,

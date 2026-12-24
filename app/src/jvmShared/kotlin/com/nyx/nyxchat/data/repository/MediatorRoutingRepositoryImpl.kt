@@ -62,7 +62,7 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
             .asSequence()
             .map { ConversationMapper.toDomainModel(it) }
             .filter { it.status == ConversationStatus.PENDING && !it.canStillReceive(now) }
-            .filter { now - it.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS + AppConstants.Mediator.ATTRIBUTE_PURGE_MS }
+            .filter { now - it.createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS + AppConstants.Mediator.ATTRIBUTE_PURGE_MS }
             .mapNotNull { conversation -> conversation.participants.firstOrNull { it.isCurrentUser }?.userId }
             .filter { it.isNotBlank() }
             .distinct()
@@ -96,8 +96,8 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
     /**
      * ACTIVE always; CLOSED never; PENDING only while the inviter can still accept.
      *
-     * A PENDING DIRECT row is the scanner waiting for INVITE-ACCEPT. The inviter refuses a nonce
-     * older than [AppConstants.Invite.PENDING_CONNECTION_TTL_MS], counted from when it generated
+     * A PENDING DIRECT row is the scanner waiting for INVITE-ACCEPT. The inviter accepts nothing for
+     * a nonce older than [AppConstants.Invite.PENDING_REQUEST_TTL_MS], counted from when it generated
      * the QR code, which is before the scan that created this row. So once this row is older than
      * the TTL, no genuine accept that was delivered promptly can still arrive for it.
      *
@@ -118,7 +118,7 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
     private fun Conversation.canStillReceive(now: Long): Boolean = when (status) {
         ConversationStatus.ACTIVE -> true
         ConversationStatus.CLOSED -> false
-        ConversationStatus.PENDING -> now - createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        ConversationStatus.PENDING -> now - createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS
     }
 }
 
