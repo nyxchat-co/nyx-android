@@ -184,7 +184,7 @@ class SessionOpenHelperDeviceTest {
 
         // The read that meets the page, then a write of the connection SQLCipher has given up
         val failures = listOf(
-            runCatching { database.contactDao().getNicknames() },
+            runCatching { database.contactDao().getContactById("a") },
             runCatching { database.accountDao().setAvatarRev(8) },
         ).map { it.exceptionOrNull() }
         assertTrue("failed with $failures", failures.all { it != null && it.isLockRefusal() })
