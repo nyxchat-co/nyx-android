@@ -197,7 +197,10 @@ class PayEngine internal constructor(
         val now = clock()
         val credentials = entitlements.flatMap { it.credentials() }.sortedBy { it.kind == CODE }
         presentUnacknowledged(credentials, now)?.let { return it }
-        if (state.lapsed) return null
+        if (state.lapsed) {
+            liftLapse(credentials, now)?.let { return it }
+            if (state.lapsed) return null
+        }
         val current = PayEpoch.of(now)
         val missing = PayEpoch.wanted(now).filter { it !in abandoned && (it == current || it !in unpaidAhead) && wallet.tokenCount(it) == 0 }
         if (missing.isEmpty()) return null
@@ -254,6 +257,27 @@ class PayEngine internal constructor(
         return null
     }
 
+    /**
+     * A lapse that is over: the month's tokens are here, which only 1.0.0 took for a lapse when next month was refused early,
+     * or the store holds a purchase again and the issuer signs for it. A subscription that came back tells the app nothing,
+     * so the issuer is asked about it, once a day.
+     */
+    private suspend fun liftLapse(credentials: List<Credential>, now: Long): Wait? {
+        val epoch = PayEpoch.of(now)
+        if (wallet.tokenCount(epoch) > 0) {
+            state.lapsed = false
+            tokensChanged()
+            return null
+        }
+        val bought = credentials.filter { it.kind != CODE }
+        // More than a day away is a clock that was set back
+        val held = (state.notBefore(LAPSE_ASKED) ?: 0L) - now in 1..DAY_MS
+        if (bought.isEmpty() || held) return null
+        val step = issue(epoch, bought)
+        if (step is Step.Next || step is Step.Later) state.setNotBefore(LAPSE_ASKED, now + DAY_MS)
+        return (step as? Step.Retry)?.let { Wait(it.millis, rateLimited = true) }
+    }
+
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
     /** The time a renewal under [key] may start, drawn the first time it is asked and kept after. */
@@ -296,6 +320,7 @@ class PayEngine internal constructor(
             return Step.Next
         }
         state.lapsed = true
+        state.setNotBefore(LAPSE_ASKED, clock() + DAY_MS)
         return Step.Halt
     }
 
@@ -621,5 +646,6 @@ class PayEngine internal constructor(
         private const val TOO_EARLY = "too_early"
         private const val CODE = "code"
         private const val WAIT = "wait-"
+        private const val LAPSE_ASKED = "lapse-asked"
     }
 }
