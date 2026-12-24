@@ -21,7 +21,7 @@ fun NoteToSelfAvatar(
     cornerRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
-    GlassAvatarFrame(size = size, cornerRadius = cornerRadius, modifier = modifier) {
+    AvatarTile(size = size, cornerRadius = cornerRadius, modifier = modifier) {
         NyxIcon(
             glyph = NyxIcons.Bookmark,
             contentDescription = null,

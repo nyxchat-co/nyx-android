@@ -21,7 +21,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * 1. A profile picture the chat holds ([avatar]), or an image URL (if available)
  * 2. Initials from the seed
  *
- * Both sit in a [GlassAvatarFrame], so an avatar wears the ring of a glass button.
+ * Both sit in an [AvatarTile]; a picture gets its hairline, initials do not.
  *
  * @param modifier applied to the outer tile, before its own size and clip.
  */
@@ -40,7 +40,12 @@ fun AvatarImage(
         mutableStateOf(if (image == null) AvatarState.Initials else AvatarState.Photo)
     }
 
-    GlassAvatarFrame(size = size, cornerRadius = cornerRadius, modifier = modifier) {
+    AvatarTile(
+        size = size,
+        cornerRadius = cornerRadius,
+        modifier = modifier,
+        photo = avatarState == AvatarState.Photo,
+    ) {
         when (avatarState) {
             AvatarState.Photo -> AvatarPhoto(
                 model = image,

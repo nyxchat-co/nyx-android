@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.nyx.nyxchat.R
-import com.nyx.nyxchat.ui.components.GlassAvatarFrame
+import com.nyx.nyxchat.ui.components.AvatarTile
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
@@ -58,7 +58,7 @@ fun OrgLogo(
     // in a recycled LazyColumn slot does not inherit the previous row's failure.
     var showInitials by remember(safeLogoUrl) { mutableStateOf(true) }
 
-    GlassAvatarFrame(size = size, cornerRadius = cornerRadius, modifier = modifier) {
+    AvatarTile(size = size, cornerRadius = cornerRadius, modifier = modifier, photo = !showInitials) {
         if (showInitials) {
             Text(
                 text = orgInitials(name),

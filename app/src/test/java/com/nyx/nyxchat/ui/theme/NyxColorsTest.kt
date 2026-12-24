@@ -34,6 +34,7 @@ class NyxColorsTest {
         assertEquals(Color(0x801C2531), dark.sheetGlassStrong)
         assertEquals(Color(0xF2121821), dark.actionBar)
         assertEquals(Color(0xFF2A2D3A), dark.placeholder)
+        assertEquals(Color(0x40FFFFFF), dark.photoHairline)
         assertEquals(Color(0xFFEF4444), dark.errorText)
         assertEquals(Color(0xFFFF8A80), dark.errorTextSoft)
         assertEquals(Color(0xFFE22B1F), dark.danger)

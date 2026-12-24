@@ -135,7 +135,7 @@ internal fun ColumnScope.CreateGroupModalContent(
                 .clip(RoundedCornerShape(Dimensions.avatarCornerRadiusListItem))
                 .clickable(onClickLabel = pickLabel, role = Role.Button, onClick = onPickPicture)
             if (pictureUri == null) {
-                GlassAvatarFrame(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
+                AvatarTile(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
                     NyxIcon(
                         glyph = NyxIcons.MaskFilled,
                         contentDescription = pickLabel,

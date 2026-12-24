@@ -57,6 +57,8 @@ class NyxColors(
     val actionBar: Color,
     /** The fill of an avatar that has no picture. */
     val placeholder: Color,
+    /** The thin line inside the edge of a picture, so a picture close to the background keeps its shape. */
+    val photoHairline: Color,
     /** Inline form errors and destructive glyphs. */
     val errorText: Color,
     /** The destructive action and the warning of a device that cannot be trusted. */
@@ -149,6 +151,7 @@ val NyxDarkColors = NyxColors(
     sheetGlassStrong = Color(0x801C2531),
     actionBar = Color(0xF2121821),
     placeholder = Color(0xFF2A2D3A),
+    photoHairline = Color(0xFFFFFFFF).copy(alpha = 0.25f),
     errorText = Color(0xFFEF4444),
     danger = Color(0xFFE22B1F),
     errorTextSoft = Color(0xFFFF8A80),
@@ -190,6 +193,7 @@ val NyxLightColors = NyxColors(
     sheetGlassStrong = Color(0xB3FFFFFF),
     actionBar = Color(0xF2FFFFFF),
     placeholder = Color(0xFFDDE2EE),
+    photoHairline = Ink.copy(alpha = 0.18f),
     errorText = Color(0xFFC62828),
     danger = Color(0xFFC62828),
     errorTextSoft = Color(0xFFC62828),

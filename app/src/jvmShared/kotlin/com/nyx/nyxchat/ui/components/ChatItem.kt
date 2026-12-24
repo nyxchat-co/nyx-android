@@ -389,7 +389,7 @@ private fun ChatAvatar(
                     contentDescription = stringResource(R.string.content_desc_user_avatar, participant.displayName),
                 )
             } else {
-                GlassAvatarFrame(
+                AvatarTile(
                     size = Dimensions.avatarSizeListItem,
                     cornerRadius = Dimensions.avatarCornerRadiusListItem,
                     modifier = modifier,
