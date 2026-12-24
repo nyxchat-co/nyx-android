@@ -66,9 +66,9 @@ constructor(
             try {
                 val result = getStartDestinationUseCase()
 
-                // Handle error from use case result
+                // The setup goes on whatever the check came to, so its failure is not the person's to act on
                 if (result.error != null) {
-                    handleError(Exception(result.error))
+                    handleError(Exception(result.error), showGlobalBanner = false)
                 }
 
                 val destination =
@@ -95,7 +95,7 @@ constructor(
                         shouldNavigateToSetup = true,
                         navigationDestination = Destinations.PIN_CODE_SET_UP,
                     )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }
@@ -193,7 +193,7 @@ constructor(
                 }
                 is GetAvailableLanguagesUseCase.Result.Error -> {
                     Logger.e(TAG, "Failed to load languages: ${result.message}")
-                    handleError(Exception(result.message))
+                    handleError(Exception(result.message), showGlobalBanner = false)
                 }
             }
         }

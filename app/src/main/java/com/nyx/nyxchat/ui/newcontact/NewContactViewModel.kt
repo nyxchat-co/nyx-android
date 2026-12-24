@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * ViewModel for NewContactScreen following Clean Architecture + MVVM pattern
@@ -58,12 +59,14 @@ class NewContactViewModel @Inject constructor(
                     contactGroups = contactGroups,
                     currentFilter = if (contactGroups.isEmpty()) ContactFilter.SCAN_CODE else _uiState.value.currentFilter,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message,
                 )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }
@@ -79,22 +82,18 @@ class NewContactViewModel @Inject constructor(
      * Handle contact item click - toggle selection
      */
     fun onContactClicked(contactId: String) {
-        launchWithErrorHandling(showGlobalBanner = true) {
-            try {
-                val updatedContact = toggleContactSelectionUseCase(contactId)
+        launchWithErrorHandling {
+            toggleContactSelectionUseCase(contactId)
 
-                // Reload contacts to reflect selection changes
-                val contactGroups = getAllContactsGroupedUseCase(Unit)
-                val selectedContacts = getSelectedContactsUseCase()
+            // Reload contacts to reflect selection changes
+            val contactGroups = getAllContactsGroupedUseCase(Unit)
+            val selectedContacts = getSelectedContactsUseCase()
 
-                _uiState.value = _uiState.value.copy(
-                    contactGroups = contactGroups,
-                    selectedContacts = selectedContacts,
-                    hasSelectedContacts = selectedContacts.isNotEmpty(),
-                )
-            } catch (e: Exception) {
-                handleError(e)
-            }
+            _uiState.value = _uiState.value.copy(
+                contactGroups = contactGroups,
+                selectedContacts = selectedContacts,
+                hasSelectedContacts = selectedContacts.isNotEmpty(),
+            )
         }
     }
 
@@ -102,15 +101,9 @@ class NewContactViewModel @Inject constructor(
      * Handle start chat button click
      */
     fun onStartChatClicked() {
-        launchWithErrorHandling(showGlobalBanner = true) {
-            try {
-                val conversationId = startChatWithSelectedContactsUseCase()
-
-                // Navigate to the new chat
-                navigationHandler.navigate(Destinations.chatRoute(conversationId)) { leaveNewContact() }
-            } catch (e: Exception) {
-                handleError(e)
-            }
+        launchWithErrorHandling {
+            val conversationId = startChatWithSelectedContactsUseCase()
+            navigationHandler.navigate(Destinations.chatRoute(conversationId)) { leaveNewContact() }
         }
     }
 }

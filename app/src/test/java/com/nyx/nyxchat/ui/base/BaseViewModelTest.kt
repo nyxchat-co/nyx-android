@@ -8,6 +8,7 @@ import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.error.toAppError
 import com.nyx.nyxchat.util.LogCapture
 import com.nyx.nyxchat.util.MainDispatcherRule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -54,6 +56,8 @@ class BaseViewModelTest {
         fun runWithLastResortHandler() {
             viewModelScope.launch(exceptionHandler) { throw failure }
         }
+
+        fun report(caught: Throwable) = handleError(caught)
 
         fun cancelScreenScope() = viewModelScope.cancel()
     }
@@ -99,6 +103,19 @@ class BaseViewModelTest {
 
         assertTrue("A silent loader raised a banner: ${handler.shown}", handler.shown.isEmpty())
         assertNotNull(viewModel.error.value)
+    }
+
+    @Test
+    fun `a cancellation a catch-all handed over is no error, a timeout is`() = runTest {
+        val handler = RecordingErrorHandler()
+        val viewModel = viewModelWith(handler)
+
+        viewModel.report(CancellationException("the screen is gone"))
+        assertTrue(handler.shown.isEmpty())
+        assertNull(viewModel.error.value)
+
+        viewModel.report(runCatching { withTimeout(1) { awaitCancellation() } }.exceptionOrNull()!!)
+        assertEquals(1, handler.shown.size)
     }
 
     @Test

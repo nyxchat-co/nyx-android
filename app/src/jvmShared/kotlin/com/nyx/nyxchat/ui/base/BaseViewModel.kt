@@ -9,6 +9,7 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,9 +99,13 @@ abstract class BaseViewModel : ViewModel() {
      * 3. Forwards the error to the global error handler, whose banner the app shows at the top,
      *    unless [showGlobalBanner] is off
      *
+     * A cancellation is no failure, only a screen that has gone, so one a `catch (e: Exception)`
+     * hands over is dropped here. A timeout is a failure.
+     *
      * @param throwable The exception to handle
      */
     protected fun handleError(throwable: Throwable, showGlobalBanner: Boolean = true) {
+        if (throwable is CancellationException && throwable !is TimeoutCancellationException) return
         val appError = throwable.toAppError()
         _error.value = appError
 

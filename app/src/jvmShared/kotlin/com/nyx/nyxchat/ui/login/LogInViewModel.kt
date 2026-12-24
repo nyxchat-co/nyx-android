@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.crypto.Cipher
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 data class LogInUiState(
     val isLoading: Boolean = true,
@@ -208,7 +209,7 @@ constructor(
             if (biometricWaitsOnLockout && !_uiState.value.isLockedOut) {
                 biometricWaitsOnLockout = false
                 biometricPromptOffered = true
-                launchWithErrorHandling { preparePrompt(promptNow = false) }
+                launchWithErrorHandling(showGlobalBanner = false) { preparePrompt(promptNow = false) }
             }
         }
     }
@@ -216,10 +217,11 @@ constructor(
     /**
      * Loads whether biometrics unlock the app, which picks the layout. Only the lock screen's
      * profile is read: the display name and avatar are in the database, which the PIN opens, so
-     * the greeting has no name.
+     * the greeting has no name. A failure shows the PIN pad, which works without any of it, so it
+     * raises no banner.
      */
     fun loadUserData() {
-        launchWithErrorHandling {
+        launchWithErrorHandling(showGlobalBanner = false) {
             try {
                 when (val result = getLockScreenProfileUseCase()) {
                     is GetLockScreenProfileUseCase.Result.Success -> {
@@ -253,15 +255,18 @@ constructor(
                             )
                     }
                 }
+            } catch (e: CancellationException) {
+                // The screen was replaced while it loaded, as when the lock's own login screen
+                // lands on the one a new activity opened on
+                throw e
             } catch (e: Exception) {
-                // If there's an error loading preferences, show the PIN pad
                 _uiState.value =
                     _uiState.value.copy(
                         isLoading = false,
                         biometricsEnabled = false,
                         showPinInput = true,
                     )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }
