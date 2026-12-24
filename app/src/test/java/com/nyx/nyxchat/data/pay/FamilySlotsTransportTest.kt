@@ -35,7 +35,8 @@ class FamilySlotsTransportTest {
             assertEquals("""{"credential":{"kind":"play","value":"token"}}""", JSONObject(body!!).toString())
         }
 
-        val none = listOf(null, PayResponse(404, ""), PayResponse(429, """{"error":"rate_limited"}"""), PayResponse(200, "<html>"))
-        none.forEach { assertEquals(it?.body, null, count(it)) }
+        val refused = listOf(400 to "bad_request", 403 to "not_entitled", 429 to "rate_limited", 503 to "unavailable")
+            .map { (status, error) -> PayResponse(status, """{"error":"$error"}""") }
+        (refused + listOf(null, PayResponse(404, ""), PayResponse(200, "<html>"))).forEach { assertEquals(it?.body, null, count(it)) }
     }
 }
