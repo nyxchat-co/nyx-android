@@ -8,8 +8,11 @@ import android.os.CancellationSignal
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.SupportSQLiteOpenHelper.Callback
 import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteStatement
+import com.nyx.nyxchat.data.local.database.AppDatabase
+import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -214,11 +218,12 @@ private class CountingDatabase(
 @Singleton
 class SessionOpenHelperFactory internal constructor(
     private val keyGate: KeyGate,
-    private val delegateFactory: (ByteArray) -> SupportSQLiteOpenHelper.Factory,
+    private val built: Provider<AppDatabase>? = null,
+    private val delegateFactory: (ByteArray) -> SupportSQLiteOpenHelper.Factory = { SupportOpenHelperFactory(it) },
 ) : SupportSQLiteOpenHelper.Factory,
     com.nyx.nyxchat.domain.auth.DatabaseLock {
     @Inject
-    constructor(keyGate: KeyGate) : this(keyGate, { SupportOpenHelperFactory(it) })
+    constructor(keyGate: KeyGate, database: Provider<AppDatabase>) : this(keyGate, built = database)
 
     private val lock = Any()
     private var helper: SessionOpenHelper? = null
@@ -228,7 +233,12 @@ class SessionOpenHelperFactory internal constructor(
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper = synchronized(lock) {
         // The previous helper is closed, so its passphrase copy does not outlive the replacement
         helper?.closeForLock()
-        SessionOpenHelper(configuration, keyGate, delegateFactory).also { helper = it }
+        SessionOpenHelper(configuration.refusingUnreadable(), keyGate, delegateFactory).also { helper = it }
+    }
+
+    override suspend fun openForSession() {
+        val database = built ?: return
+        withContext(Dispatchers.IO) { database.get().openHelper.writableDatabase }
     }
 
     /**
@@ -282,6 +292,29 @@ class SessionOpenHelperFactory internal constructor(
         const val TRANSACTIONS_POLL_MS = 5L
     }
 }
+
+/** Room's callback, with its refusal of a file it has no migration for, or whose schema is not the one its version names, told apart. */
+private class RefusingCallback(private val room: Callback) : Callback(room.version) {
+    override fun onConfigure(db: SupportSQLiteDatabase) = room.onConfigure(db)
+
+    override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
+
+    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing { room.onUpgrade(db, oldVersion, newVersion) }
+
+    override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing { room.onDowngrade(db, oldVersion, newVersion) }
+
+    override fun onOpen(db: SupportSQLiteDatabase) = refusing { room.onOpen(db) }
+
+    override fun onCorruption(db: SupportSQLiteDatabase) = room.onCorruption(db)
+
+    private inline fun refusing(step: () -> Unit) = try {
+        step()
+    } catch (e: IllegalStateException) {
+        throw ChatsUnreadableException(e)
+    }
+}
+
+private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable() = SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback), useNoBackupDirectory, allowDataLossOnRecovery)
 
 private const val RAW_KEY_BYTES = 32
 private const val HEX_DIGITS = "0123456789abcdef"

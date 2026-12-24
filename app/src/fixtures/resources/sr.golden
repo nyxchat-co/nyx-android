@@ -428,6 +428,7 @@ s chats_empty_subtitle=Povežite se sa prijateljem i\npočnite sigurno ćaskanje
 s chats_empty_title=Trenutno nemate\naktivne razgovore
 s chats_screen_title=Razgovori
 s chats_search_failed_title=Pretraga nije uspela
+s chats_unreadable=Ova verzija aplikacije Nyx ne može da otvori tvoje razgovore. Ažuriraj Nyx iz prodavnice iz koje je instaliran.
 s clear_app_data_message=Nyx nije uspeo da obriše stare podatke na ovom telefonu. Otvorite sistemska podešavanja, idite na Aplikacije, Nyx, Skladište i obrišite podatke.
 s clock_fault_action=Podešavanja
 s clock_fault_message=Vreme na tvom telefonu izgleda pogrešno: podesi ga na automatsko

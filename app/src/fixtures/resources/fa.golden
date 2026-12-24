@@ -428,6 +428,7 @@ s chats_empty_subtitle=با دوستتان ارتباط بگیرید و\nامن 
 s chats_empty_title=فعلاً گفتگوی\nفعالی ندارید
 s chats_screen_title=چت‌ها
 s chats_search_failed_title=جستجو ناموفق بود
+s chats_unreadable=این نسخهٔ Nyx نمی‌تواند چت‌های شما را باز کند. Nyx را از همان فروشگاهی که آن را گرفته‌اید به‌روزرسانی کنید.
 s clear_app_data_message=Nyx نتوانست داده‌های قدیمی این گوشی را پاک کند. تنظیمات سیستم را باز کنید، به برنامه‌ها، Nyx و سپس حافظه بروید و داده‌ها را پاک کنید.
 s clock_fault_action=تنظیمات
 s clock_fault_message=ساعت گوشی‌تان درست نیست — آن را روی خودکار بگذارید

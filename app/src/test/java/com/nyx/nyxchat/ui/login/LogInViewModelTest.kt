@@ -6,6 +6,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.DatabaseLock
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
@@ -112,6 +113,7 @@ class LogInViewModelTest {
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
     private val requestNotificationPermission: RequestNotificationPermissionUseCase = mock()
     private val keyGate = KeyGate()
+    private val databaseLock: DatabaseLock = mock()
     private val vault = FakeBiometricVault(keyGate)
     private val manager = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
@@ -123,7 +125,7 @@ class LogInViewModelTest {
         appLockCleanups = Provider { emptySet() },
         attachmentTransfers = Provider { mock<AttachmentTransferRepository>() },
         keyGate = keyGate,
-        databaseLock = mock<DatabaseLock>(),
+        databaseLock = databaseLock,
         workHold = BackupWorkHold(),
         stayConnected = com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository(),
         chooseInitialLevel = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
@@ -147,6 +149,23 @@ class LogInViewModelTest {
         naviaInitializer.stub {
             onBlocking { cleanupOnLogout() } doSuspendableAnswer { naviaClosing.await() }
         }
+    }
+
+    @Test
+    fun `chats this build cannot read ask for an update, with no session and the gate closed`() = runTest {
+        whenever(databaseLock.openForSession()).thenThrow(ChatsUnreadableException(IllegalStateException()))
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.chatsUnreadable)
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+
+        viewModel.onChatsUnreadableDismissed()
+        assertFalse(viewModel.uiState.value.chatsUnreadable)
     }
 
     @Test

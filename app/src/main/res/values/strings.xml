@@ -496,6 +496,8 @@
     <string name="update_required_message">This version of Nyx can no longer send or receive messages. Your old chats and export stay open. Update to use Nyx again.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Update</string>
+    <!-- At the PIN, when a newer version of the app has written the chats on this phone; with the Update button above -->
+    <string name="chats_unreadable">This version of Nyx can\'t open your chats. Update Nyx from the store you got it from.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Keep reading</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

@@ -467,6 +467,7 @@
     <string name="update_required_message">此版本的 Nyx 已无法发送或接收消息。你的旧聊天记录和导出功能仍可使用。更新后即可继续使用 Nyx。</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">更新</string>
+    <string name="chats_unreadable">此版本的 Nyx 无法打开你的聊天记录。请从你获取 Nyx 的应用商店更新。</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">继续阅读</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

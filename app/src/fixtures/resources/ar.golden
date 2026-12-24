@@ -428,6 +428,7 @@ s chats_empty_subtitle=تواصل مع صديقك\nوابدأ الدردشة ب�
 s chats_empty_title=ليس لديك حاليًا\nأي محادثات نشطة
 s chats_screen_title=الدردشات
 s chats_search_failed_title=فشل البحث
+s chats_unreadable=لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.
 s clear_app_data_message=تعذّر على Nyx مسح البيانات القديمة على هذا الهاتف. افتح إعدادات النظام، ثم التطبيقات، ثم Nyx، ثم التخزين، وامسح البيانات.
 s clock_fault_action=الإعدادات
 s clock_fault_message=يبدو أن وقت هاتفك غير صحيح — اضبطه على التلقائي

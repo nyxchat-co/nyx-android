@@ -2,12 +2,16 @@ package com.nyx.nyxchat.data.crypto
 
 import android.app.Application
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.openWithTestKeys
@@ -45,7 +49,7 @@ import org.robolectric.annotation.Config
 class SessionOpenHelperRoomTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val keyGate = KeyGate()
-    private val factory = SessionOpenHelperFactory(keyGate) { FrameworkSQLiteOpenHelperFactory() }
+    private val factory = SessionOpenHelperFactory(keyGate, { database }) { FrameworkSQLiteOpenHelperFactory() }
     private val encryption = DatabaseEncryptionHelper(keyGate, factory)
     private lateinit var database: AppDatabase
     private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
@@ -54,7 +58,7 @@ class SessionOpenHelperRoomTest {
     @Before
     fun setUp() {
         keyGate.openWithTestKeys()
-        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, "session-helper-room-test.db").build()
+        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).build()
         encryption.attachToLock(database)
     }
 
@@ -62,7 +66,7 @@ class SessionOpenHelperRoomTest {
     fun tearDown() {
         scope.cancel()
         runCatching { database.close() }
-        context.deleteDatabase("session-helper-room-test.db")
+        context.deleteDatabase(FILE)
     }
 
     private fun contact(id: String) = ContactEntity(id = id, displayName = "name $id", did = "did:$id")
@@ -70,6 +74,49 @@ class SessionOpenHelperRoomTest {
     private suspend fun lock() {
         keyGate.close()
         factory.closeForLock()
+    }
+
+    /** Closes the database, runs [change] on its file and builds it again with [migrations]. */
+    private fun reopenAfter(vararg migrations: Migration, change: (SQLiteDatabase) -> Unit) {
+        database.close()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use(change)
+        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).addMigrations(*migrations).build()
+        encryption.attachToLock(database)
+    }
+
+    @Test
+    fun `a file of a newer or an unknown older build is refused at the PIN and stays as it was`() = runBlocking {
+        for (version in listOf(1, 36)) {
+            factory.openForSession()
+            database.contactDao().insertContact(contact("kept-$version"))
+            reopenAfter { it.version = version }
+
+            assertThrows(ChatsUnreadableException::class.java) { runBlocking { factory.openForSession() } }
+
+            reopenAfter {
+                assertEquals(version, it.version)
+                it.version = 35
+            }
+            assertEquals("name kept-$version", database.contactDao().getContactById("kept-$version")?.displayName)
+        }
+    }
+
+    @Test
+    fun `an older file with a migration opens with its rows`() = runBlocking {
+        factory.openForSession()
+        database.contactDao().insertContact(contact("kept"))
+        val step = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE added_in_34")
+        }
+        reopenAfter(step) {
+            it.execSQL("CREATE TABLE added_in_34 (id TEXT)")
+            it.version = 34
+        }
+
+        factory.openForSession()
+
+        assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
+        assertEquals(35, database.openHelper.writableDatabase.version)
     }
 
     @Test
@@ -223,4 +270,8 @@ class SessionOpenHelperRoomTest {
     private suspend fun next(channel: Channel<List<String>>): List<String> = withTimeout(10_000) { channel.receive() }
 
     private fun <T : Throwable> Throwable.rootOf(type: Class<T>): Throwable? = generateSequence(this) { it.cause }.firstOrNull { type.isInstance(it) }
+
+    private companion object {
+        const val FILE = "session-helper-room-test.db"
+    }
 }

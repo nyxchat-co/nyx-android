@@ -467,6 +467,7 @@
     <string name="update_required_message">Ova verzija aplikacije Nyx više ne može da šalje ni da prima poruke. Stari razgovori i izvoz ostaju dostupni. Ažuriraj da bi ponovo koristio Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Ažuriraj</string>
+    <string name="chats_unreadable">Ova verzija aplikacije Nyx ne može da otvori tvoje razgovore. Ažuriraj Nyx iz prodavnice iz koje je instaliran.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Nastavi sa čitanjem</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

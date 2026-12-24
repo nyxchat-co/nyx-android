@@ -428,6 +428,7 @@ s chats_empty_subtitle=友達と接続して\n安全にチャットを始めま�
 s chats_empty_title=現在、アクティブな\n会話がありません
 s chats_screen_title=チャット
 s chats_search_failed_title=検索に失敗しました
+s chats_unreadable=このバージョンの Nyx ではチャットを開けません。Nyx を入手したストアから更新してください。
 s clear_app_data_message=このスマートフォンの古いデータを Nyx が消去できませんでした。システム設定で、アプリ、Nyx、ストレージの順に開き、データを消去してください。
 s clock_fault_action=設定
 s clock_fault_message=お使いの端末の時刻が正しくないようです。自動に設定してください

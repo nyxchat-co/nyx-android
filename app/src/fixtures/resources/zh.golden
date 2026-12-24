@@ -428,6 +428,7 @@ s chats_empty_subtitle=与您的朋友连接，\n开始安全聊天。
 s chats_empty_title=您目前没有\n活跃的对话
 s chats_screen_title=聊天
 s chats_search_failed_title=搜索失败
+s chats_unreadable=此版本的 Nyx 无法打开你的聊天记录。请从你获取 Nyx 的应用商店更新。
 s clear_app_data_message=Nyx 无法清除这台手机上的旧数据。请打开系统设置，进入应用、Nyx、存储，然后清除数据。
 s clock_fault_action=设置
 s clock_fault_message=你手机的时间似乎不对，请设为自动

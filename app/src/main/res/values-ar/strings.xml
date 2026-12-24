@@ -478,6 +478,7 @@
     <string name="update_required_message">لم يعد بإمكان هذا الإصدار من Nyx إرسال الرسائل أو استقبالها. تبقى دردشاتك القديمة وتصديرها متاحة. حدّث التطبيق لاستخدام Nyx من جديد.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">تحديث</string>
+    <string name="chats_unreadable">لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">متابعة القراءة</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

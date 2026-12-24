@@ -6,11 +6,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.domain.version.model.UpdateChannel
+import com.nyx.nyxchat.domain.version.usecase.GetUpdateChannelUseCase
 import com.nyx.nyxchat.utils.logging.Logger
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
 private const val TAG = "UpdateLink"
+
+/** Where this install came from, for a screen before the PIN: [UpdateRequiredViewModel] asks Play and is made only past it. */
+@HiltViewModel
+class UpdateLinkViewModel @Inject constructor(getUpdateChannel: GetUpdateChannelUseCase) : ViewModel() {
+    val channel: UpdateChannel = getUpdateChannel()
+}
 
 /** The one way to open the update of [channel]; no app that takes the link leaves the screen as it is. */
 @Composable

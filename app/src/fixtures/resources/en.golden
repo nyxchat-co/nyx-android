@@ -428,6 +428,7 @@ s chats_empty_subtitle=Connect with your friend and\nstart chatting securely.
 s chats_empty_title=You currently have no\nactive conversations
 s chats_screen_title=Chats
 s chats_search_failed_title=The search failed
+s chats_unreadable=This version of Nyx can't open your chats. Update Nyx from the store you got it from.
 s clear_app_data_message=Nyx could not erase the old data on this phone. Open the system settings, go to Apps, Nyx, Storage, and clear the data.
 s clock_fault_action=Settings
 s clock_fault_message=Your phone's time looks wrong — set it to automatic

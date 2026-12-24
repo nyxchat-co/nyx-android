@@ -428,6 +428,7 @@ s chats_empty_subtitle=Collegati con il tuo amico e\ninizia a chattare in sicure
 s chats_empty_title=Al momento non hai\nconversazioni attive
 s chats_screen_title=Chat
 s chats_search_failed_title=La ricerca non è riuscita
+s chats_unreadable=Questa versione di Nyx non può aprire le tue chat. Aggiorna Nyx dallo store da cui l'hai scaricato.
 s clear_app_data_message=Nyx non è riuscita a cancellare i vecchi dati di questo telefono. Apri le impostazioni di sistema, vai su App, Nyx, Spazio di archiviazione e cancella i dati.
 s clock_fault_action=Impostazioni
 s clock_fault_message=L'ora del tuo telefono sembra sbagliata: impostala su automatica
