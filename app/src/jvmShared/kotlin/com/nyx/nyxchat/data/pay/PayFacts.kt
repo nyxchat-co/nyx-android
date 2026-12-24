@@ -118,9 +118,9 @@ class EngineIssueNow @Inject constructor(
     }
 }
 
-/** The codes a family payer made, kept in the encrypted database under the kind `slot`. */
+/** The codes a family payer made, kept in the encrypted database under the kind `slot`; their mark is in the encrypted preferences. */
 @Singleton
-class RoomSlotCodes @Inject constructor(private val dao: PayDao) : SlotCodeStore {
+class RoomSlotCodes @Inject constructor(private val dao: PayDao, private val preferences: AutoDownloadPreferences) : SlotCodeStore {
     override suspend fun all(): List<String> = dao.slotCodes().map { it.code }
 
     override suspend fun add(code: String) = dao.putCode(com.nyx.nyxchat.data.local.database.entity.PayCodeEntity(KIND, code))
@@ -129,7 +129,12 @@ class RoomSlotCodes @Inject constructor(private val dao: PayDao) : SlotCodeStore
 
     override suspend fun clear() = dao.dropCodes(KIND)
 
+    override var acceptedMark: String?
+        get() = preferences.getString(KEY_ACCEPTED)?.takeIf { it.isNotEmpty() }
+        set(value) = preferences.putString(KEY_ACCEPTED, value.orEmpty())
+
     private companion object {
+        const val KEY_ACCEPTED = "pay_slots_accepted"
         const val KIND = "slot"
     }
 }

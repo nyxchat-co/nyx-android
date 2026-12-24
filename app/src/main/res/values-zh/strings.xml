@@ -467,6 +467,7 @@
     <string name="update_required_message">此版本的 Nyx 已无法发送或接收消息。你的旧聊天记录和导出功能仍可使用。更新后即可继续使用 Nyx。</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">更新</string>
+    <string name="chats_unreadable">此版本的 Nyx 无法打开你的聊天记录。请从你获取 Nyx 的应用商店更新。</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">继续阅读</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -612,10 +613,14 @@
     <string name="family_intro">给每个人一个激活码。对方在 Nyx 的设置、订阅中输入。除你之外最多 %1$d 人。</string>
     <string name="family_codes_section">代码</string>
     <string name="family_add">添加代码</string>
+    <string name="family_add_title">添加家庭代码？</string>
+    <string name="family_add_body">如果你在其他手机上或重新安装之前创建过代码，在这里添加代码会使它们失效。</string>
+    <string name="family_add_confirm">添加代码</string>
     <string name="family_copy">复制代码</string>
     <string name="family_remove">移除</string>
     <string name="family_remove_title">移除此代码？</string>
     <string name="family_remove_body">持有该代码的人将失去访问权限。</string>
+    <string name="family_remove_body_others">持有该代码的人将失去访问权限。在其他手机上或重新安装之前创建的代码也会失效。</string>
     <string name="family_cancel">取消</string>
     <string name="family_full">所有代码已生成。</string>
     <string name="family_no_purchase">需要家庭订阅。</string>

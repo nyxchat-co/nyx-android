@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.AppDatabase_Impl
+import com.nyx.nyxchat.data.local.database.MIGRATIONS
 import com.nyx.nyxchat.data.local.driver.EncryptedSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -21,6 +22,7 @@ fun openDesktopDatabase(file: File, passphrase: () -> ByteArray): AppDatabase = 
 private fun build(file: File, driver: SQLiteDriver): AppDatabase = Room
     .databaseBuilder<AppDatabase>(name = file.path, factory = { AppDatabase_Impl() })
     .setDriver(driver)
+    .addMigrations(*MIGRATIONS)
     .setQueryCoroutineContext(Dispatchers.IO)
     .build()
 

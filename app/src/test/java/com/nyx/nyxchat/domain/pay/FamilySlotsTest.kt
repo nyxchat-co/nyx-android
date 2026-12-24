@@ -1,9 +1,13 @@
 package com.nyx.nyxchat.domain.pay
 
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,10 +23,13 @@ class FamilySlotsTest {
         override suspend fun clear() {
             codes.clear()
         }
+        override var acceptedMark: String? = null
     }
 
     private class Transport(var reply: SlotsReply = SlotsReply.OK) : SlotsTransport {
         val sent = mutableListOf<Pair<Credential, List<String>>>()
+        var held: Int? = null
+        override suspend fun count(purchase: Credential) = held
         override suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply {
             sent += purchase to hashes
             return reply
@@ -37,13 +44,89 @@ class FamilySlotsTest {
 
     @Test
     fun `a new code is kept once the issuer took the set with its hash`() = runTest {
-        val result = slots.add()
+        val result = slots.add(confirmed = true)
 
         assertEquals(listOf("code-0"), (result as SlotsResult.Done).codes)
         val (credential, hashes) = transport.sent.single()
         assertEquals("play", credential.kind)
         assertEquals(listOf(FamilySlots.hashHex("code-0")), hashes)
         assertEquals(64, hashes.single().length)
+    }
+
+    @Test
+    fun `the first code here is asked about, unless the issuer is known to hold none`() = runTest {
+        assertEquals(SlotsResult.Unconfirmed, slots.add())
+        assertTrue(transport.sent.isEmpty())
+
+        play.boughtFirstFamily = true
+        assertEquals(SlotsResult.Done(listOf("code-0")), slots.add())
+        assertEquals("a code kept here", SlotsResult.Done(listOf("code-0", "code-1")), slots.add())
+
+        store.clear()
+        assertEquals("the codes were lost here", SlotsResult.Unconfirmed, slots.add())
+        slots.reset()
+        assertEquals("the empty set was sent from here", SlotsResult.Done(listOf("code-2")), slots.add())
+    }
+
+    @Test
+    fun `the issuer's count decides over what this phone remembers`() = runTest {
+        slots.add(confirmed = true)
+        transport.held = 2
+        assertFalse("an old phone, and another one made a code since", slots.knowsAll())
+        assertEquals(SlotsResult.Unconfirmed, slots.add())
+
+        transport.held = 1
+        assertEquals(SlotsResult.Done(listOf("code-0", "code-1")), slots.add())
+
+        store.clear()
+        transport.held = 0
+        assertEquals("nothing to cancel", SlotsResult.Done(listOf("code-2")), slots.add())
+    }
+
+    @Test
+    fun `a count that does not come leaves the decision to what this phone remembers`() = runTest {
+        val silent = object : SlotsTransport by transport {
+            override suspend fun count(purchase: Credential): Int? = awaitCancellation()
+        }
+        val slots = FamilySlots(store, silent, play) { "code" }
+        assertFalse(slots.knowsAll())
+
+        slots.add(confirmed = true)
+        assertTrue(slots.knowsAll())
+    }
+
+    @Test
+    fun `a restored list is not known to be whole until the issuer took a set from here`() = runTest {
+        store.codes += "restored"
+        play.boughtFirstFamily = true
+
+        assertFalse(slots.knowsAll())
+        assertEquals(SlotsResult.Unconfirmed, slots.add())
+        assertTrue(transport.sent.isEmpty())
+
+        slots.remove("restored")
+        assertTrue(slots.knowsAll())
+        assertEquals(SlotsResult.Done(listOf("code-0")), slots.add())
+
+        store.codes[0] = "from an older backup"
+        assertFalse("a restore over a list the issuer took", slots.knowsAll())
+    }
+
+    @Test
+    fun `two adds at once keep both codes`() = runTest {
+        val sizes = mutableListOf<Int>()
+        val slow = SlotsTransport { _, hashes ->
+            delay(100)
+            sizes += hashes.size
+            SlotsReply.OK
+        }
+        val slots = FamilySlots(store, slow, play) { "code-${next++}" }
+
+        repeat(2) { launch { slots.add(confirmed = true) } }
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2), sizes)
+        assertEquals(listOf("code-0", "code-1"), store.codes)
     }
 
     @Test
@@ -55,23 +138,23 @@ class FamilySlotsTest {
     fun `a refused set keeps no code`() = runTest {
         transport.reply = SlotsReply.UNREACHABLE
 
-        assertEquals(SlotsResult.Failed, slots.add())
+        assertEquals(SlotsResult.Failed, slots.add(confirmed = true))
         assertEquals(emptyList<String>(), store.codes)
     }
 
     @Test
     fun `the fifth code is refused before anything is sent`() = runTest {
-        repeat(FamilySlots.MAX_SLOTS) { slots.add() }
+        repeat(FamilySlots.MAX_SLOTS) { slots.add(confirmed = true) }
         transport.sent.clear()
 
-        assertEquals(SlotsResult.Full, slots.add())
+        assertEquals(SlotsResult.Full, slots.add(confirmed = true))
         assertTrue(transport.sent.isEmpty())
     }
 
     @Test
     fun `removing a code sends the set without it`() = runTest {
-        slots.add()
-        slots.add()
+        slots.add(confirmed = true)
+        slots.add(confirmed = true)
         transport.sent.clear()
 
         slots.remove("code-0")
@@ -84,24 +167,24 @@ class FamilySlotsTest {
     fun `without a family purchase nothing is sent`() = runTest {
         play.held = listOf(held("nyx"))
 
-        assertEquals(SlotsResult.NoFamilyPurchase, slots.add())
+        assertEquals(SlotsResult.NoFamilyPurchase, slots.add(confirmed = true))
         assertTrue(transport.sent.isEmpty())
     }
 
     @Test
     fun `a rejected set keeps the rows`() = runTest {
-        slots.add()
+        slots.add(confirmed = true)
         transport.reply = SlotsReply.REJECTED
 
-        assertEquals(SlotsResult.Rejected, slots.add())
+        assertEquals(SlotsResult.Rejected, slots.add(confirmed = true))
         assertEquals(SlotsResult.Rejected, slots.remove("code-0"))
         assertEquals(listOf("code-0"), store.codes)
     }
 
     @Test
     fun `reset sends the empty set and then drops the rows`() = runTest {
-        slots.add()
-        slots.add()
+        slots.add(confirmed = true)
+        slots.add(confirmed = true)
         transport.sent.clear()
 
         assertEquals(SlotsResult.Done(emptyList()), slots.reset())
@@ -117,7 +200,7 @@ class FamilySlotsTest {
             gate.await()
             SlotsReply.OK
         }
-        val job = launch { FamilySlots(store, gated, play) { "code-x" }.add() }
+        val job = launch { FamilySlots(store, gated, play) { "code-x" }.add(confirmed = true) }
         runCurrent()
 
         job.cancel()
@@ -129,7 +212,7 @@ class FamilySlotsTest {
 
     @Test
     fun `a failed reset keeps the rows`() = runTest {
-        slots.add()
+        slots.add(confirmed = true)
         transport.reply = SlotsReply.UNREACHABLE
 
         assertEquals(SlotsResult.Failed, slots.reset())

@@ -5,6 +5,7 @@ import androidx.room.ExperimentalRoomApi
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.nyx.nyxchat.data.local.database.MIGRATIONS
 import com.nyx.nyxchat.domain.auth.KeyGate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -50,6 +51,7 @@ constructor(
 
         return Room.databaseBuilder(context, klass, databaseName)
             .openHelperFactory(sessionOpenHelperFactory)
+            .addMigrations(*MIGRATIONS)
             .addCallback(
                 object : RoomDatabase.Callback() {
                     // A deleted row is overwritten with zeros, not left in its page until the next VACUUM

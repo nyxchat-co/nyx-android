@@ -58,10 +58,21 @@ internal class PurchaseUpdates(private val scope: CoroutineScope, private val is
     @Volatile
     var opened: PlanChoice? = null
 
+    /** The account had never subscribed when that flow was opened. */
+    @Volatile
+    var neverSubscribed = false
+
+    @Volatile
+    var boughtFirstFamily = false
+        private set
+
     fun onUpdate(ok: Boolean, holdings: List<PlayHolding>) {
         if (!ok) return
         opened?.let { choice ->
-            holdings.firstOrNull { choice.productId in it.products }?.let { ui.lastBasePlan = basePlanOf(choice.productId, choice.basePlanId, it.token) }
+            holdings.firstOrNull { choice.productId in it.products }?.let {
+                ui.lastBasePlan = basePlanOf(choice.productId, choice.basePlanId, it.token)
+                if (choice.family && neverSubscribed && it.state == HeldState.PURCHASED) boughtFirstFamily = true
+            }
         }
         changed()
         if (holdings.any { it.state == HeldState.PURCHASED }) scope.launch { issue.now() }
@@ -86,6 +97,7 @@ class PlayBilling @Inject constructor(
     override val changes: Flow<Unit> = _changes
 
     private val updates = PurchaseUpdates(scope, issue, ui) { _changes.tryEmit(Unit) }
+    override val boughtFirstFamily: Boolean get() = updates.boughtFirstFamily
     private val connecting = Mutex()
     private var connection: Deferred<Boolean>? = null
     private var details: Map<String, ProductDetails> = emptyMap()
@@ -161,6 +173,8 @@ class PlayBilling @Inject constructor(
         }
         val params = flow.setProductDetailsParamsList(listOf(line.build())).build()
         updates.opened = choice
+        // Play lists the free month only to an account that never subscribed
+        updates.neverSubscribed = held == null && planChoices(details.values.flatMap(::offersOf)).any { it.freeTrial }
         return when (client.launchBillingFlow(activity, params).responseCode) {
             BillingClient.BillingResponseCode.OK -> PurchaseOutcome.STARTED
             BillingClient.BillingResponseCode.USER_CANCELED -> PurchaseOutcome.CANCELED

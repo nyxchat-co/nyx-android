@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import java.time.LocalDate
 
 open class FakePlayStore(var held: List<PlayHolding>? = emptyList(), override val sells: Boolean = true) : PlayStore {
+    override var boughtFirstFamily = false
     override val changes: Flow<Unit> = MutableSharedFlow()
     override suspend fun holdings() = held
     open override suspend fun choices(): List<PlanChoice> = emptyList()

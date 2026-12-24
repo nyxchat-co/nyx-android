@@ -140,6 +140,9 @@ jobs:
         timeout-minutes: 40
         run: ./gradlew check -x lint -x lintPlayDebug -x spotlessCheck -x testPlayReleaseUnitTest -x testFossReleaseUnitTest -x testFossDebugUnitTest -x :app:desktopTest --no-daemon --parallel
 
+      - name: Check that the build exported the committed database schema
+        run: scripts/ci-hygiene.sh exported
+
       - name: Upload test results
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()

@@ -496,6 +496,8 @@
     <string name="update_required_message">This version of Nyx can no longer send or receive messages. Your old chats and export stay open. Update to use Nyx again.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Update</string>
+    <!-- At the PIN, when a newer version of the app has written the chats on this phone; with the Update button above -->
+    <string name="chats_unreadable">This version of Nyx can\'t open your chats. Update Nyx from the store you got it from.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Keep reading</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -647,10 +649,14 @@
     <string name="family_intro">Give each person one activation code. They enter it in Nyx under Settings, Subscription. Up to %1$d people besides you.</string>
     <string name="family_codes_section">Codes</string>
     <string name="family_add">Add a code</string>
+    <string name="family_add_title">Add a family code?</string>
+    <string name="family_add_body">If you made codes on another phone, or before reinstalling, adding one here cancels them.</string>
+    <string name="family_add_confirm">Add code</string>
     <string name="family_copy">Copy code</string>
     <string name="family_remove">Remove</string>
     <string name="family_remove_title">Remove this code?</string>
     <string name="family_remove_body">The person who has it loses access.</string>
+    <string name="family_remove_body_others">The person who has it loses access. Codes made on another phone, or before reinstalling, stop working too.</string>
     <string name="family_cancel">Cancel</string>
     <string name="family_full">All codes are made.</string>
     <string name="family_no_purchase">A family subscription is needed.</string>

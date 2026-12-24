@@ -5,6 +5,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
 import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
 import com.nyx.nyxchat.domain.auth.usecase.GetPinAttemptInfoUseCase
@@ -53,6 +54,8 @@ data class LogInUiState(
     val biometricRetry: Boolean = false,
     /** The encrypt cipher of the one-time enrolment prompt that follows a PIN login; null when none is due. */
     val biometricEnrolCipher: Cipher? = null,
+    /** This build cannot read the chats on the phone, and the person is asked to update. */
+    val chatsUnreadable: Boolean = false,
 )
 
 @HiltViewModel
@@ -354,6 +357,8 @@ constructor(
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
                 checkPin(enteredPin)
+            } catch (e: ChatsUnreadableException) {
+                showChatsUnreadable()
             } finally {
                 isValidating = false
             }
@@ -435,6 +440,23 @@ constructor(
         }
     }
 
+    /** The PIN was right and the database stays closed. The pad says it too, for the call's PIN step, which has no modal. */
+    private fun showChatsUnreadable() {
+        typedPin = ""
+        _uiState.value = _uiState.value.copy(
+            showPinInput = true,
+            pinLength = 0,
+            shouldResetPin = true,
+            showError = true,
+            errorMessage = strings.getString(R.string.chats_unreadable),
+            chatsUnreadable = true,
+        )
+    }
+
+    fun onChatsUnreadableDismissed() {
+        _uiState.value = _uiState.value.copy(chatsUnreadable = false)
+    }
+
     /** Empties the PIN pad after a check that ended without an answer. */
     private fun resetPinPad() {
         typedPin = ""
@@ -470,6 +492,8 @@ constructor(
             isBiometricUnlocking = true
             try {
                 unlockWithFingerprint(cipher)
+            } catch (e: ChatsUnreadableException) {
+                showChatsUnreadable()
             } finally {
                 isBiometricUnlocking = false
             }

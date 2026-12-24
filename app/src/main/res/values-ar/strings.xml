@@ -478,6 +478,7 @@
     <string name="update_required_message">لم يعد بإمكان هذا الإصدار من Nyx إرسال الرسائل أو استقبالها. تبقى دردشاتك القديمة وتصديرها متاحة. حدّث التطبيق لاستخدام Nyx من جديد.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">تحديث</string>
+    <string name="chats_unreadable">لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">متابعة القراءة</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -629,10 +630,14 @@
     <string name="family_intro">أعطِ كل شخص رمز تفعيل واحدًا. يدخله في Nyx ضمن الإعدادات، الاشتراك. حتى %1$d أشخاص إلى جانبك.</string>
     <string name="family_codes_section">الرموز</string>
     <string name="family_add">إضافة رمز</string>
+    <string name="family_add_title">هل تريد إضافة رمز عائلة؟</string>
+    <string name="family_add_body">إذا أنشأت رموزًا على هاتف آخر أو قبل إعادة تثبيت التطبيق، فإن إضافة رمز هنا تلغيها.</string>
+    <string name="family_add_confirm">إضافة الرمز</string>
     <string name="family_copy">نسخ الرمز</string>
     <string name="family_remove">إزالة</string>
     <string name="family_remove_title">إزالة هذا الرمز؟</string>
     <string name="family_remove_body">سيفقد الشخص الذي يملكه الوصول.</string>
+    <string name="family_remove_body_others">سيفقد الشخص الذي يملكه الوصول. وستتوقف أيضًا عن العمل الرموز التي أُنشئت على هاتف آخر أو قبل إعادة تثبيت التطبيق.</string>
     <string name="family_cancel">إلغاء</string>
     <string name="family_full">تم إنشاء كل الرموز.</string>
     <string name="family_no_purchase">يلزم اشتراك عائلي.</string>

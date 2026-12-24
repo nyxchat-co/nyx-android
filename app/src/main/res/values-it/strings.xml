@@ -468,6 +468,7 @@
     <string name="update_required_message">Questa versione di Nyx non può più inviare né ricevere messaggi. Le vecchie chat e l\'esportazione restano accessibili. Aggiorna per usare di nuovo Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Aggiorna</string>
+    <string name="chats_unreadable">Questa versione di Nyx non può aprire le tue chat. Aggiorna Nyx dallo store da cui l\'hai scaricato.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Continua a leggere</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -613,10 +614,14 @@
     <string name="family_intro">Dai un codice di attivazione a ogni persona. Lo inserisce in Nyx, in Impostazioni, Abbonamento. Fino a %1$d persone oltre a te.</string>
     <string name="family_codes_section">Codici</string>
     <string name="family_add">Aggiungi un codice</string>
+    <string name="family_add_title">Aggiungere un codice famiglia?</string>
+    <string name="family_add_body">Se hai creato dei codici su un altro telefono o prima di reinstallare l’app, aggiungerne uno qui li annulla.</string>
+    <string name="family_add_confirm">Aggiungi codice</string>
     <string name="family_copy">Copia codice</string>
     <string name="family_remove">Rimuovi</string>
     <string name="family_remove_title">Rimuovere questo codice?</string>
     <string name="family_remove_body">La persona che lo ha perde l’accesso.</string>
+    <string name="family_remove_body_others">La persona che lo ha perde l’accesso. Anche i codici creati su un altro telefono o prima di reinstallare l’app smettono di funzionare.</string>
     <string name="family_cancel">Annulla</string>
     <string name="family_full">Tutti i codici sono stati creati.</string>
     <string name="family_no_purchase">Serve un abbonamento famiglia.</string>

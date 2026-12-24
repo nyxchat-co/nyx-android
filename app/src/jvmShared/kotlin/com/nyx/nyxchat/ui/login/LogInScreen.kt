@@ -75,6 +75,7 @@ private fun getTimeBasedGreeting(): String {
 fun LogInScreen(
     navigationHandler: NavigationHandler,
     viewModel: LogInViewModel = hiltViewModel(),
+    onUpdate: () -> Unit = {},
     routeToResume: () -> String?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -208,6 +209,17 @@ fun LogInScreen(
         onDismiss = { viewModel.onWrongPinModalDismissed() },
         isError = true,
         isDismissible = !uiState.isLockedOut, // Prevent dismissal when app is locked
+    )
+
+    InfoModal(
+        isVisible = uiState.chatsUnreadable,
+        blursOwnContent = true,
+        title = stringResource(R.string.update_required_title),
+        message = stringResource(R.string.chats_unreadable),
+        primaryButtonText = stringResource(R.string.update_required_action),
+        onPrimaryClick = onUpdate,
+        onDismiss = viewModel::onChatsUnreadableDismissed,
+        isError = true,
     )
 }
 

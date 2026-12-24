@@ -25,6 +25,9 @@ jobs:
       - name: Denied paths
         run: scripts/ci-hygiene.sh paths
 
+      - name: Database version
+        run: scripts/ci-hygiene.sh schema
+
       - name: Commit messages
         run: scripts/ci-hygiene.sh messages "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
 

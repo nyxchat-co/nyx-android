@@ -141,9 +141,13 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
  * `hidden_code` table, and the `conversation_id` and `message_timestamp` that `attachments` keeps of its
  * message, which a conversation's media screen reads its items by. Version 23 squashes in the scheduled send: the `scheduled_at` column of `messages`
  * and its `(status, scheduled_at)` index. Version 24 squashes in the `account` table. Version 25 squashes in the `chat_delete_outbox` table and the `erase` column of `group_leave_outbox`. Version 28 squashes in the four `pay_*` wallet tables. Version 29 squashes in the `pair_secret` column of `conversations`. Versions 30 and 31 squash in the `wake_pad_seed` column of `account` and the six multi-device tables (`device_lists`, `devices`, `spares_in`, `spares_out`, `own_devices`, `sync_outbox`). Version 32 squashes in the `diag_event` table of the diagnostic log. Version 33 squashes in the `pending_unlinks` table of removed devices that were not yet told to leave. Version 34 squashes in the `moves_to` column of `mailboxes`. Version 35 squashes in the `group_ring_keys` table. `wire_sender_id` is the DID the message travelled under and moves only with a whistle organisation's
- * thread (`docs/protocols/whistles.md`, "Handshake messages"); `sender_id` is the DID it is attributed to here, which also moves when we join a group again. There is no migration path: nothing is live, so a development
- * install of an earlier version is reinstalled, and a database file from before the vault is never
- * opened, since with no key vault the device is wiped as a fresh install.
+ * thread (`docs/protocols/whistles.md`, "Handshake messages"); `sender_id` is the DID it is attributed to here, which also moves when we join a group again. A database file from before the vault is never opened, since with no key vault
+ * the device is wiped as a fresh install.
+ *
+ * Version 35 is the first public release's, and nothing migrates from an earlier one. A later version needs a migration for
+ * every step from 35 in [MIGRATIONS]: without it Room refuses the file, and nobody gets past the unlock.
+ * `scripts/ci-hygiene.sh schema` fails until there is one. An entity changed without a new version is refused the same way, so
+ * 35's export never changes: the script pins its hash, and a pull request fails when its build writes another export.
  *
  * The schema is exported to `app/schemas` (KSP `room.schemaLocation`) and committed. A backup names this version, and nyx-ios
  * refuses one newer than its `AppDatabaseSchema.androidVersion`, so raise that number in the same change.

@@ -468,6 +468,7 @@
     <string name="update_required_message">Cette version de Nyx ne peut plus envoyer ni recevoir de messages. Vos anciennes conversations et l\'export restent accessibles. Mettez à jour pour réutiliser Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Mettre à jour</string>
+    <string name="chats_unreadable">Cette version de Nyx ne peut pas ouvrir vos conversations. Mettez Nyx à jour depuis la boutique où vous l\'avez obtenu.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Continuer à lire</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -613,10 +614,14 @@
     <string name="family_intro">Donnez un code d’activation à chaque personne. Elle le saisit dans Nyx, sous Réglages, Abonnement. Jusqu’à %1$d personnes en plus de vous.</string>
     <string name="family_codes_section">Codes</string>
     <string name="family_add">Ajouter un code</string>
+    <string name="family_add_title">Ajouter un code famille ?</string>
+    <string name="family_add_body">Si vous avez créé des codes sur un autre téléphone ou avant une réinstallation, en ajouter un ici les annule.</string>
+    <string name="family_add_confirm">Ajouter le code</string>
     <string name="family_copy">Copier le code</string>
     <string name="family_remove">Retirer</string>
     <string name="family_remove_title">Retirer ce code ?</string>
     <string name="family_remove_body">La personne qui l’a perd l’accès.</string>
+    <string name="family_remove_body_others">La personne qui l’a perd l’accès. Les codes créés sur un autre téléphone ou avant une réinstallation cessent aussi de fonctionner.</string>
     <string name="family_cancel">Annuler</string>
     <string name="family_full">Tous les codes sont créés.</string>
     <string name="family_no_purchase">Un abonnement famille est nécessaire.</string>

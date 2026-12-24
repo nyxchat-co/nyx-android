@@ -172,7 +172,8 @@ request needs none of them: it builds without Firebase and unsigned. The product
 `config/release.env`, which the release job writes into `.env`.
 
 `hygiene.yml` runs on every pull request: `scripts/ci-hygiene.sh` rejects tracked files that belong to local tooling or
-hold credentials and commit messages with a tool trailer, and gitleaks scans the tree with `.gitleaks.toml`.
+hold credentials, commit messages with a tool trailer, a changed export of the first release's schema and a database
+version above it that has no migration in `Migrations.kt`, and gitleaks scans the tree with `.gitleaks.toml`.
 
 Runner labels come from the repository variables `RUNNER_LINUX_X64`, `RUNNER_LINUX_ARM64`, `RUNNER_MAC`,
 `RUNNER_WINDOWS` and `RUNNER_LINUX_BWRAP`; a fork without them runs on GitHub-hosted runners.

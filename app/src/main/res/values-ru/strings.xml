@@ -468,6 +468,7 @@
     <string name="update_required_message">Эта версия Nyx больше не может отправлять и получать сообщения. Старые чаты и экспорт остаются доступны. Обновите, чтобы снова пользоваться Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Обновить</string>
+    <string name="chats_unreadable">Эта версия Nyx не может открыть ваши чаты. Обновите Nyx в том магазине, откуда вы его установили.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Продолжить чтение</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -613,10 +614,14 @@
     <string name="family_intro">Дайте каждому человеку один код активации. Он вводит его в Nyx: Настройки, Подписка. До %1$d человек, кроме вас.</string>
     <string name="family_codes_section">Коды</string>
     <string name="family_add">Добавить код</string>
+    <string name="family_add_title">Добавить семейный код?</string>
+    <string name="family_add_body">Если вы создавали коды на другом телефоне или до переустановки, то после добавления кода здесь они перестанут действовать.</string>
+    <string name="family_add_confirm">Добавить код</string>
     <string name="family_copy">Копировать код</string>
     <string name="family_remove">Удалить</string>
     <string name="family_remove_title">Удалить этот код?</string>
     <string name="family_remove_body">Человек, у которого он есть, потеряет доступ.</string>
+    <string name="family_remove_body_others">Человек, у которого он есть, потеряет доступ. Коды, созданные на другом телефоне или до переустановки, тоже перестанут действовать.</string>
     <string name="family_cancel">Отмена</string>
     <string name="family_full">Все коды созданы.</string>
     <string name="family_no_purchase">Нужна семейная подписка.</string>
