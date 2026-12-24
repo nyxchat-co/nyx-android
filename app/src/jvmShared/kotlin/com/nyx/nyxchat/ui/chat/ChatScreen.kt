@@ -426,7 +426,7 @@ fun ChatScreen(
                             } else {
                                 null
                             },
-                            avatar = { ChatHeaderAvatar(uiState, headerTitle) },
+                            avatar = { ChatHeaderAvatar(uiState, headerTitle, conversationId) },
                             isGroup = uiState.isGroup,
                             isMuted = uiState.isMuted,
                             isMailbox = callMailbox,

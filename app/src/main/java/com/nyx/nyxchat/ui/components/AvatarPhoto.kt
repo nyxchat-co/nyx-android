@@ -6,14 +6,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
-/** The picture inside an avatar frame; [onError] hands the frame back to the initials. */
+/** The picture inside an avatar tile; [onSuccess] is its first frame, [onError] hands the tile back to the initials. */
 @Composable
-fun AvatarPhoto(model: Any?, contentDescription: String?, onError: () -> Unit) {
+fun AvatarPhoto(model: Any?, contentDescription: String?, onSuccess: () -> Unit, onError: () -> Unit) {
     AsyncImage(
         model = model,
         contentDescription = contentDescription,
         modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,
+        onSuccess = { onSuccess() },
         onError = { onError() },
     )
 }

@@ -380,7 +380,8 @@ private fun ChatAvatar(
             val participant = conversation.getOtherParticipant()
             if (participant != null) {
                 AvatarImage(
-                    seed = participant.displayName, // Use display name as seed for letter generation
+                    name = participant.displayName,
+                    seed = conversation.id,
                     modifier = modifier,
                     imageUrl = participant.avatarUrl,
                     avatar = conversation.avatarRef,
@@ -405,7 +406,8 @@ private fun ChatAvatar(
         }
         ConversationType.GROUP -> {
             AvatarImage(
-                seed = conversation.displayName, // Use group name as seed for consistent letters and color
+                name = conversation.displayName,
+                seed = conversation.id,
                 modifier = modifier,
                 imageUrl = conversation.avatarUrl, // Groups can also have custom images
                 avatar = conversation.avatarRef,

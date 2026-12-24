@@ -9,4 +9,6 @@ data class RecentContact(
     val displayName: String,
     val avatarUrl: String?,
     val lastContactedAt: Long,
+    /** Colours the avatar: the id of the direct chat with this person, else their DID in the group they were found in. */
+    val avatarSeed: String = userId,
 )

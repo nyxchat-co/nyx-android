@@ -45,7 +45,7 @@ class AvatarTileTest {
     @Test
     fun `an avatar with no photo draws its initials in the tile`() {
         ComposeSemanticsHost {
-            MyApplicationTheme { AvatarImage(seed = "Ana Petrovic") }
+            MyApplicationTheme { AvatarImage(name = "Ana Petrovic", seed = "chat-1") }
         }.use { host ->
             assertTrue(host.hasText("AP"))
         }

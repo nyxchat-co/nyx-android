@@ -17,16 +17,19 @@ import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
 /**
- * Reusable avatar image component with smart fallback strategy:
- * 1. A profile picture the chat holds ([avatar]), or an image URL (if available)
- * 2. Initials from the seed
+ * An avatar: a profile picture the chat holds ([avatar]), or an image URL, or, when there is none
+ * or it fails, the initials of [name] in white on a gradient of the palette.
  *
- * Both sit in an [AvatarTile]; a picture gets its hairline, initials do not.
+ * The gradient comes from [seed] alone: the id of the chat or the group, never the name (a
+ * rename would recolour it and a stranger with the same name would match) and never a DID. See
+ * [AvatarGradient]. While a picture loads the tile shows the gradient with no initials; the
+ * hairline of a picture comes with the picture.
  *
  * @param modifier applied to the outer tile, before its own size and clip.
  */
 @Composable
 fun AvatarImage(
+    name: String,
     seed: String,
     modifier: Modifier = Modifier,
     imageUrl: String? = null,
@@ -37,26 +40,29 @@ fun AvatarImage(
 ) {
     val image: Any? = avatar ?: imageUrl?.takeIf { it.isNotBlank() }
     var avatarState by remember(seed, image) {
-        mutableStateOf(if (image == null) AvatarState.Initials else AvatarState.Photo)
+        mutableStateOf(if (image == null) AvatarState.Initials else AvatarState.Loading)
     }
+    val gradient = remember(seed) { AvatarGradient.of(seed) }
 
     AvatarTile(
         size = size,
         cornerRadius = cornerRadius,
         modifier = modifier,
         photo = avatarState == AvatarState.Photo,
+        gradient = gradient,
     ) {
         when (avatarState) {
-            AvatarState.Photo -> AvatarPhoto(
+            AvatarState.Loading, AvatarState.Photo -> AvatarPhoto(
                 model = image,
                 contentDescription = contentDescription,
+                onSuccess = { avatarState = AvatarState.Photo },
                 onError = { avatarState = AvatarState.Initials },
             )
 
             AvatarState.Initials -> Text(
-                text = getInitials(seed),
+                text = getInitials(name),
                 fontSize = (size.value * 0.4f).sp,
-                color = NyxTheme.colors.onContent,
+                color = NyxTheme.colors.onAvatar,
                 fontFamily = BricolageGrotesque,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -65,8 +71,8 @@ fun AvatarImage(
     }
 }
 
-/** What an avatar draws: the photo while it loads, the initials when there is none or it fails. */
-private enum class AvatarState { Photo, Initials }
+/** What an avatar draws: the gradient alone while the picture loads, the picture once it has, the initials when there is none or it fails. */
+private enum class AvatarState { Loading, Photo, Initials }
 
 // Helper functions for avatar generation
 private fun getInitials(displayName: String): String {

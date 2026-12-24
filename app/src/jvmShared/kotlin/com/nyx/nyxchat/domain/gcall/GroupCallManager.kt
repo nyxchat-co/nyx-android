@@ -388,7 +388,7 @@ class GroupCallManager(private val clock: () -> Long) {
                     .mapNotNull { r ->
                         val did = r.memberDid ?: return@mapNotNull null
                         val entry = s.roster[did]
-                        GroupCallParticipant(r.pid, did, entry?.name.orEmpty(), entry?.avatar, r.muted, r.camera, r.speaking, proven = true)
+                        GroupCallParticipant(r.pid, did, entry?.name.orEmpty(), entry?.avatar, r.muted, r.camera, r.speaking, proven = true, seed = entry?.chatId ?: did)
                     }
                     .sortedByDescending { it.speaking },
                 self = GroupCallControls(muted = s.micMuted, cameraOn = s.cameraOn, frontCamera = s.front, route = route, routes = routes, sharingScreen = s.sharingScreen),

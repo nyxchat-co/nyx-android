@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.endOnLock
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.RecentContact
 import com.nyx.nyxchat.domain.repository.RecentContactsRepository
@@ -45,6 +46,7 @@ class RecentContactsRepositoryImpl @Inject constructor(
                                 displayName = nicknames[conversation.id] ?: otherParticipant.displayName,
                                 avatarUrl = null, // Avatars handled separately via encrypted storage
                                 lastContactedAt = conversation.timestamp,
+                                avatarSeed = conversation.id,
                             ),
                         )
                     }
@@ -71,6 +73,8 @@ class RecentContactsRepositoryImpl @Inject constructor(
         val matches = SearchText.matcherFor(query)
         return conversationDao.getVisibleConversations().endOnLock().combine(nicknames()) { conversations, nicknames ->
             val matchingContacts = mutableListOf<RecentContact>()
+            // Once for the whole list: the direct chat of each person, so a member of a group looks as in the chat list
+            val directChats = directChatIds(conversations)
 
             for (conversation in conversations) {
                 // Search both direct and group conversations for participants
@@ -91,6 +95,7 @@ class RecentContactsRepositoryImpl @Inject constructor(
                                     displayName = nickname ?: participant.displayName,
                                     avatarUrl = null,
                                     lastContactedAt = conversation.timestamp,
+                                    avatarSeed = if (conversation.type == ConversationType.DIRECT.name) conversation.id else directChats[participant.userId] ?: participant.userId,
                                 ),
                             )
                         }
@@ -105,6 +110,17 @@ class RecentContactsRepositoryImpl @Inject constructor(
                 .sortedBy { it.displayName.lowercase() }
                 .take(limit)
         }
+    }
+
+    private fun directChatIds(conversations: List<ConversationEntity>): Map<String, String> {
+        val type = object : TypeToken<List<com.nyx.nyxchat.domain.model.Participant>>() {}.type
+        val ids = mutableMapOf<String, String>()
+        for (conversation in conversations) {
+            if (conversation.type != ConversationType.DIRECT.name) continue
+            val participants = runCatching { Gson().fromJson<List<com.nyx.nyxchat.domain.model.Participant>>(conversation.participants, type) }.getOrNull() ?: continue
+            participants.filter { !it.isCurrentUser }.forEach { ids.putIfAbsent(it.userId, conversation.id) }
+        }
+        return ids
     }
 
     private fun nicknames(): Flow<Map<String, String>> = conversationDao.observeNicknames().endOnLock().map { rows -> rows.associate { it.id to it.nickname } }

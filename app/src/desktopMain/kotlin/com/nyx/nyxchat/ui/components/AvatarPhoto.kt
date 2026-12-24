@@ -4,6 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 
 @Composable
-fun AvatarPhoto(model: Any?, contentDescription: String?, onError: () -> Unit) {
+fun AvatarPhoto(model: Any?, contentDescription: String?, onSuccess: () -> Unit, onError: () -> Unit) {
     LaunchedEffect(model) { onError() }
 }

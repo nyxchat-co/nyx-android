@@ -38,6 +38,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param inviteFailed marks someone whose invite failed on the last attempt.
  * @param alreadyInvited marks someone who already has a pending invite for this group. The row
  *   stays labelled and selectable: confirming sends the same invite again.
+ * @param seed colours the avatar: the id of the person's chat, never the name.
  * @param alreadyInGroup marks a current member of this group. Inert the same way, labelled as
  *   already in the group; it wins over [alreadyInvited].
  * @param removedByCreator marks someone the group's creator removed, whom only the creator may
@@ -49,6 +50,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
 @Composable
 fun SelectableMemberRow(
     name: String,
+    seed: String,
     isSelected: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -120,7 +122,8 @@ fun SelectableMemberRow(
             leading()
         } else {
             AvatarImage(
-                seed = name,
+                name = name,
+                seed = seed,
                 imageUrl = avatarUrl,
                 size = Dimensions.avatarSizeListItem,
                 // The row already announces the person's name.

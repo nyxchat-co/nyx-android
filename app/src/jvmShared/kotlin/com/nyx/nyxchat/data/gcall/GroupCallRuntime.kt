@@ -390,7 +390,7 @@ class GroupCallRuntime @Inject constructor(
         return roster
     }
 
-    private fun GroupMember.entry() = RosterEntry(name, picture)
+    private fun GroupMember.entry() = RosterEntry(name, picture, chatId)
 
     private suspend fun onMedia(event: GroupCallMediaEvent, current: Live, keys: GroupCallKeys) {
         when (event) {

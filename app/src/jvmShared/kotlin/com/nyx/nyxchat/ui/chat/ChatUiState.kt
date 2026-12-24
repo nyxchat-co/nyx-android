@@ -35,6 +35,8 @@ data class GroupMemberUi(
     val isSelf: Boolean,
     val canRemove: Boolean = false,
     val picture: AvatarRef? = null,
+    /** What colours the member's avatar: see [GroupMember.avatarSeed]. */
+    val seed: String = groupDid,
 ) {
     // Fixed text only: the DID and the name are what this app keeps out of logs
     override fun toString(): String = "GroupMemberUi(isSelf=$isSelf, canRemove=$canRemove)"
@@ -568,6 +570,7 @@ data class ChatUiState(
                     isSelf = isSelf,
                     canRemove = canRemoveMembers && !isSelf,
                     picture = member.picture,
+                    seed = member.avatarSeed,
                 )
             }
             else -> conversation?.participants.orEmpty().map { participant ->
