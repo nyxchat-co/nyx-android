@@ -231,6 +231,19 @@ interface InviteRepository {
     suspend fun sweepExpiredInvites()
 
     /**
+     * Removes every pending connection that no request can reach any more: [PendingConnection.answeredUntil] was
+     * before [since], no request is stored for it and no accept is recorded on it. The caller has had a connection
+     * up since [since] for long enough that whatever the mediator still held for the DID has come, so a request made
+     * in time would be stored by now. Until then the record keeps the DID, and the socket it is received on, in use.
+     *
+     * A removed mailbox is closed on the mediator; any other DID is left to the caller to advertise as closed.
+     *
+     * @param receivedOn whether the connection the caller speaks of carries a DID
+     * @return the DIDs of the removed records; none while an accept runs, or when a store cannot be read
+     */
+    suspend fun dropUnansweredInvites(since: Long, receivedOn: suspend (did: String) -> Boolean): List<String>
+
+    /**
      * Stores an incoming INVITE the user has still to answer, so the handler that parsed it can
      * finish and the frame be ACKed: the accept modal reads it from here after the PIN. The same
      * invitation (nonce and sender) stored again changes nothing.

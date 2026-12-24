@@ -20,8 +20,9 @@ enum class MarkKind(val wire: String) {
  * What the issuer takes as proof of an entitlement. [kind] is the issuer's wire word (`play`,
  * `apple` or `code`); [value] is a purchase token or a code, so [toString] names neither. [unacknowledged]
  * marks a store purchase the store has not seen acknowledged: the issuer does that, so it must be shown one.
+ * [renewable] is false for the free month, which nobody can pay on.
  */
-class Credential(val kind: String, val value: String, val unacknowledged: Boolean = false) {
+class Credential(val kind: String, val value: String, val unacknowledged: Boolean = false, val renewable: Boolean = true) {
     override fun toString(): String = "Credential(kind=$kind)"
 }
 
@@ -137,18 +138,22 @@ sealed interface FundReply {
     /** One word for each item, in order: `ok`, `already`, `spent`, `invalid`, `gone`. */
     class Results(val words: List<String>) : FundReply
 
+    /** The frame was refused whole by the rate limit: it was read, and no token was taken. */
+    data object RateLimited : FundReply
+
+    /** The frame was written and nobody can say what became of it: no answer, a lost connection, or a store that failed part of the way. */
     data object Unavailable : FundReply
+
+    /** Nothing was written. */
+    data object NotSent : FundReply
 }
 
 /** Sends `fund` frames: on the main connection, or on the link of the mailbox [fund] is told to go through. */
 interface FundTransport {
-    /** The epoch the mediator says is current, or null while no session says. */
-    fun sessionEpoch(): String?
+    /** The month by the mediator's clock on the link of the mailbox [via], or on the main connection when it is null; null while that one is down. */
+    fun sessionEpoch(via: String? = null): String?
 
-    /**
-     * @param via the DID the frame is sent from; a mailbox DID sends it on that mailbox's own link and
-     *   nowhere else, anything else (or null) on the main connection
-     */
+    /** @param via the mailbox whose own link carries the frame, and no other; null for the main connection */
     suspend fun fund(items: List<FundItem>, via: String?): FundReply
 
     /** Whether [did] is a mailbox DID, whose frames go on its own link. */

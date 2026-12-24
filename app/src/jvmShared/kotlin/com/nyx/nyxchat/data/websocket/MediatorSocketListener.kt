@@ -96,7 +96,7 @@ internal class MediatorSocketListener(
         DiagLog.event(DiagCode.WS_OPEN)
 
         // The mediator's own clock reading, before any queued frame can mislead the estimate
-        // (runCatching: a response with no readable headers just leaves the estimate to the frames)
+        // (runCatching: a response with no readable headers just leaves no estimate)
         runCatching { response.headers.getDate("Date") }.getOrNull()?.let {
             val now = System.currentTimeMillis()
             mediatorClockOffset.seed(it.time, now)

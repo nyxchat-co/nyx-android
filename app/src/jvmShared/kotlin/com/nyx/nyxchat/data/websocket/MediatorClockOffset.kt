@@ -7,15 +7,15 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * An inbound message is stamped with the mediator's `received_at`, but the device's own messages
  * carry the device clock. With the device a couple of minutes ahead, a reply the other side sent
- * a second after our message would sort above it. Every frame shows `now - received_at`, which is
- * the clock difference plus the time the frame spent on its way, so the smallest value seen on a
- * connection is the best estimate of the difference. [adjust] moves a mediator time onto the device
- * clock with it. The estimate starts afresh on every connection, since a clock can be set between two.
+ * a second after our message would sort above it. The connection's own reply to the upgrade request
+ * carries the mediator's `Date`, which is the clock difference with no queue in it, and [seed] takes
+ * it. Every frame shows `now - received_at`, the clock difference plus the time the frame spent on its
+ * way, so a frame can only refine the estimate downwards. [adjust] moves a mediator time onto the
+ * device clock with it. The estimate starts afresh on every connection, since a clock can be set between two.
  *
- * Frames alone would misread a queue: the first frames after a long offline stretch are hours old,
- * and an estimate taken from them would stamp every one of them with the time it was fetched. The
- * connection's own reply to the upgrade request carries the mediator's `Date`, which is the clock
- * difference with no queue in it, so [seed] takes it first and the frames only refine it downwards.
+ * A frame alone makes no estimate: after a long offline stretch the first ones are hours old, and
+ * would all be stamped with the time they were fetched. So it is while a new connection is dialled and
+ * a frame of the one before it is still being read, and for good when the reply carries no `Date`.
  */
 internal class MediatorClockOffset {
 
@@ -29,15 +29,14 @@ internal class MediatorClockOffset {
         smallest.accumulateAndGet(now - serverTime) { old, new -> if (old == NONE) new else minOf(old, new) }
     }
 
-    /**
-     * [receivedAt] on the device clock, never later than [now]. A frame older than any seen before
-     * lowers the estimate first, so the first frame of a connection gets an offset of its own delay.
-     */
+    /** [receivedAt] on the device clock, never later than [now]; as it is while there is no estimate. */
     fun adjust(receivedAt: Long, now: Long): Long {
-        val seen = now - receivedAt
-        val offset = smallest.accumulateAndGet(seen) { old, new -> if (old == NONE) new else minOf(old, new) }
-        return minOf(receivedAt + offset, now)
+        val offset = smallest.accumulateAndGet(now - receivedAt) { old, new -> if (old == NONE) NONE else minOf(old, new) }
+        return minOf(if (offset == NONE) receivedAt else receivedAt + offset, now)
     }
+
+    /** How far this device's clock runs ahead, in milliseconds, or null while there is no estimate. */
+    val aheadMs: Long? get() = smallest.get().takeIf { it != NONE }
 
     private companion object {
         const val NONE = Long.MIN_VALUE

@@ -7,9 +7,9 @@ import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.pay.FundItem
 import com.nyx.nyxchat.domain.pay.FundReply
 import com.nyx.nyxchat.domain.pay.FundTransport
-import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import org.json.JSONArray
 import org.json.JSONException
@@ -36,22 +36,21 @@ class MediatorFundTransport internal constructor(
 
     override suspend fun isMailbox(did: String): Boolean = mailboxDids.isMailboxOrUnknown(did)
 
-    /** The session says the month once, when it opens. A clock that agreed with it then is believed when the month turns; one that did not is wrong. */
-    override fun sessionEpoch(): String? {
-        val pay = control.connection.value?.session?.pay ?: return null
-        val now = PayEpoch.of(clock())
-        return if (pay.heardIn == pay.epoch && now == PayEpoch.next(pay.epoch)) now else pay.epoch
+    override fun sessionEpoch(via: String?): String? {
+        val session = if (via == null) control.connection.value?.session else mailboxes.session(via)
+        return session?.pay?.epochAt(clock())
     }
 
     override suspend fun fund(items: List<FundItem>, via: String?): FundReply {
-        val mailbox = via?.takeIf { mailboxDids.isMailboxOrUnknown(it) }
-        if (mailbox != null) return send(items, mailbox)
-        // A mailbox DID is marked on its own link only: here it is answered "gone", so its token goes back
+        if (via != null) return send(items, via)
+        // A mailbox DID is marked on its own link only: here it is answered "gone", and its token is not written
         val allowed = mailboxDids.withoutMailboxes(items.map { it.did }).toSet()
         val kept = items.filter { it.did in allowed }
         if (kept.size == items.size) return send(items, null)
         if (kept.isEmpty()) return FundReply.Results(items.map { GONE })
-        val reply = send(kept, null) as? FundReply.Results ?: return FundReply.Unavailable
+        val reply = send(kept, null)
+        if (reply !is FundReply.Results) return reply
+        if (reply.words.size != kept.size) return FundReply.Unavailable
         val words = reply.words.iterator()
         return FundReply.Results(items.map { if (it.did in allowed) words.next() else GONE })
     }
@@ -68,7 +67,11 @@ class MediatorFundTransport internal constructor(
         }
         if (result !is ControlResult.Replied || result.type != TYPE_FUNDED) {
             DiagLog.event(DiagCode.PAY_FUND, DiagKey.OUTCOME to 1, DiagKey.ERR to if (result is ControlResult.Nacked) 1 + result.code.ordinal else 0)
-            return FundReply.Unavailable
+            return when {
+                result is ControlResult.NotSent -> FundReply.NotSent
+                result is ControlResult.Nacked && result.code == NackCode.RATE_LIMITED -> FundReply.RateLimited
+                else -> FundReply.Unavailable
+            }
         }
         return try {
             val words = JSONObject(result.body).getJSONArray("results")

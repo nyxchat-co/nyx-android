@@ -33,6 +33,12 @@ interface InboundOrigin {
     /** True for the link of a mailbox account: the only link kind that carries call-lane frames. */
     val isMailbox: Boolean get() = false
 
+    /**
+     * The mediator's time [receivedAt] on the device clock, never later than [now], by the clock reading of this
+     * origin's own socket: no link lends its estimate to another.
+     */
+    fun onDeviceClock(receivedAt: Long, now: Long): Long = minOf(receivedAt, now)
+
     /** Sends the ACK of the delivery [target] on this origin's socket. Returns at once. */
     fun ack(target: String)
 }

@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.TorBridgeStore
 import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorHold
 import com.nyx.nyxchat.data.websocket.InboundDeliveries
+import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
@@ -43,6 +44,9 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
+
+/** The mailbox [did] has had everything the mediator held for it when its link authenticated, at [since]. */
+data class QuietMailbox(val did: String, val since: Long)
 
 /**
  * The owner of the mailbox links (`docs/protocols/mailboxes.md`): one [WhistleLink] of kind
@@ -129,6 +133,11 @@ class MailboxLinks internal constructor(
 
     /** The DID of each mailbox that carried a frame, either way. */
     val traffic: SharedFlow<String> get() = frames
+
+    private val quieted = MutableSharedFlow<QuietMailbox>(extraBufferCapacity = AUTHENTICATIONS_BUFFER)
+
+    /** Each mailbox whose link closed because nothing more came on it. */
+    val quiet: SharedFlow<QuietMailbox> get() = quieted
 
     // the session
 
@@ -247,6 +256,7 @@ class MailboxLinks internal constructor(
                     scope.launch { registry.markTraffic(did, now) }
                 }
             },
+            onQuiet = { did, authenticatedAt -> quieted.tryEmit(QuietMailbox(did, authenticatedAt)) },
             scope = scope,
             clock = clock,
             random = random,
@@ -280,6 +290,9 @@ class MailboxLinks internal constructor(
     suspend fun hasAny(): Boolean = registry.hasAny()
 
     override fun isUp(whistleDid: String): Boolean = links[whistleDid]?.isAuthenticated == true
+
+    /** What the mediator said of the link of [mailboxDid], or null while it is down. */
+    fun session(mailboxDid: String): MediatorSession? = links[mailboxDid]?.mediatorSession
 
     fun open(): List<String> = links.filterValues { it.isAuthenticated }.keys.toList()
 

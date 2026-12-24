@@ -75,8 +75,10 @@ internal object MediatorDirectFrame {
      * characters (`!`–`~`). The nonce is opaque here and goes back as it came. Of `features`, the
      * string entries this app knows are kept and every other entry skipped; a missing or ill-typed
      * `features` lists nothing.
+     *
+     * @param aheadMs this phone's clock ahead of the mediator's on the connection, or null when it is not known
      */
-    fun sessionOf(ackBody: String): MediatorSession? {
+    fun sessionOf(ackBody: String, aheadMs: Long? = null): MediatorSession? {
         val session = objectOf(ackBody)?.opt(FIELD_SESSION) as? JSONObject ?: return null
         val nonce = session.opt(FIELD_NONCE) as? String ?: return null
         if (nonce.length !in 1..MAX_NONCE_LENGTH || nonce.any { it !in '!'..'~' }) return null
@@ -97,15 +99,15 @@ internal object MediatorDirectFrame {
             recommendedClient = buildNumberOf(session, FIELD_RECOMMENDED_CLIENT),
             latestClient = buildNumberOf(session, FIELD_LATEST_CLIENT),
             vapid = vapid,
-            pay = if (MediatorFeature.PAY in features) payOf(session) else null,
+            pay = if (MediatorFeature.PAY in features) payOf(session, aheadMs) else null,
         )
     }
 
-    private fun payOf(session: JSONObject): MediatorPay? {
+    private fun payOf(session: JSONObject, aheadMs: Long?): MediatorPay? {
         val pay = session.opt(FIELD_PAY) as? JSONObject ?: return null
         val enforce = pay.opt("enforce") as? Boolean ?: return null
         val epoch = (pay.opt("epoch") as? String)?.takeIf { EPOCH_FORMAT.matches(it) } ?: return null
-        return MediatorPay(enforce, epoch)
+        return MediatorPay(enforce, epoch, aheadMs)
     }
 
     /**

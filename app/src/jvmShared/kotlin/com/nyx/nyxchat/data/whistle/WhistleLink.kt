@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.websocket.AckTracker
 import com.nyx.nyxchat.data.websocket.InboundDeliveries
 import com.nyx.nyxchat.data.websocket.InboundOrigin
+import com.nyx.nyxchat.data.websocket.MediatorClockOffset
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
 import com.nyx.nyxchat.data.websocket.control.MediatorDirectFrame
@@ -92,6 +93,8 @@ import kotlin.random.Random
  * @property account what the registry of this link's account holds
  * @property onAuthenticated runs on each authentication, beside the frame loop (the sends the whistle
  *   owes), and is cancelled with the session
+ * @property onQuiet runs when an authenticated socket closes by the idle rule: whatever waited for the account when it
+ *   authenticated has come
  */
 internal class WhistleLink(
     val whistleDid: String,
@@ -105,6 +108,7 @@ internal class WhistleLink(
     private val onAuthenticated: suspend (String) -> Unit,
     private val onDrained: (WhistleLink) -> Unit,
     private val onTraffic: (String) -> Unit = {},
+    private val onQuiet: (did: String, authenticatedAt: Long) -> Unit = { _, _ -> },
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
@@ -114,6 +118,9 @@ internal class WhistleLink(
 
     /** Whether a socket is up and authenticated and not yet stopped: only then is anything packed for it. */
     val isAuthenticated: Boolean get() = session?.let { it.authenticated && !it.isRetired() } == true
+
+    /** What the mediator said of the connection that is up, or null while none is authenticated. */
+    val mediatorSession: MediatorSession? get() = session?.takeIf { it.authenticated && !it.isRetired() }?.mediatorSession
 
     /** Whether a thread on screen holds this link open. */
     val hasPin: Boolean get() = pins.get() > 0
@@ -461,8 +468,8 @@ internal class WhistleLink(
     private sealed interface Event {
         data class Text(val text: String) : Event
 
-        /** The upgrade response arrived: the mediator's `Date` in milliseconds, or null without one, and the [clock] reading when it did. */
-        data class Opened(val serverTimeMs: Long?, val at: Long) : Event
+        /** The upgrade response arrived: the mediator's `Date` in milliseconds, or null without one, and the [clock] and device clock readings when it did. */
+        data class Opened(val serverTimeMs: Long?, val at: Long, val deviceTimeMs: Long) : Event
         data object Closed : Event
 
         /** The mediator closed the socket because a newer phone holds the mailbox. */
@@ -475,6 +482,8 @@ internal class WhistleLink(
 
         @Volatile var authenticated = false
 
+        @Volatile var authenticatedAt = 0L
+
         /** This socket's place in the link's life: no two sockets of a link share it. */
         val connectionId: Int = nextSocketId.incrementAndGet()
 
@@ -484,6 +493,7 @@ internal class WhistleLink(
         @Volatile var lastActivity = clock()
 
         @Volatile private var mediatorDate: Event.Opened? = null
+        private val clockOffset = MediatorClockOffset()
         val inFlight = AtomicInteger(0)
         private val acksOwed = AtomicInteger(0)
         private val retired = AtomicBoolean(false)
@@ -497,7 +507,12 @@ internal class WhistleLink(
 
         fun opened(event: Event.Opened) {
             mediatorDate = event
+            event.serverTimeMs?.let { clockOffset.seed(it, event.deviceTimeMs) }
         }
+
+        override fun onDeviceClock(receivedAt: Long, now: Long): Long = clockOffset.adjust(receivedAt, now)
+
+        val clockAheadMs: Long? get() = clockOffset.aheadMs
 
         /** The mediator's time now, in seconds: the `Date` of this socket's upgrade response and the time since it. Null when the mediator sent none. */
         fun mediatorSeconds(): Long? = mediatorDate?.let { opened -> opened.serverTimeMs?.let { (it + clock() - opened.at) / MILLIS_PER_SECOND } }
@@ -566,7 +581,7 @@ internal class WhistleLink(
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val date = runCatching { response.headers.getDate("Date") }.getOrNull()
-                events.trySend(Event.Opened(date?.time, clock()))
+                events.trySend(Event.Opened(date?.time, clock(), System.currentTimeMillis()))
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -660,7 +675,10 @@ internal class WhistleLink(
                         outcome = Outcome.FAILED
                         break
                     }
-                    if (!live.busy() && clock() - live.lastActivity >= kind.idleCloseMs) break
+                    if (!live.busy() && clock() - live.lastActivity >= kind.idleCloseMs) {
+                        onQuiet(whistleDid, live.authenticatedAt)
+                        break
+                    }
                     continue
                 }
                 if (event is Event.Closed) {
@@ -693,6 +711,7 @@ internal class WhistleLink(
                 }
                 if (handled && !live.authenticated) {
                     live.authenticated = true
+                    live.authenticatedAt = clock()
                     authDeadline = Long.MAX_VALUE
                     _state.value = if (draining) WhistleLinkState.Draining else WhistleLinkState.Authenticated
                     demand = false
@@ -755,7 +774,7 @@ internal class WhistleLink(
                 ackTracker.onAckReceived(ids)
                 correlator.onAck(live.connectionId, ids)
                 val isAuthAck = authId in ids
-                if (isAuthAck) live.mediatorSession = MediatorDirectFrame.sessionOf(unpacked.body)
+                if (isAuthAck) live.mediatorSession = MediatorDirectFrame.sessionOf(unpacked.body, live.clockAheadMs)
                 isAuthAck
             }
             DidCommTypes.NACK -> {

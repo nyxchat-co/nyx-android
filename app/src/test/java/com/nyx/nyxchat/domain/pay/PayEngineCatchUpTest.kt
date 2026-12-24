@@ -56,12 +56,15 @@ class PayEngineCatchUpTest {
     }
 
     @Test
-    fun `the first batch of a month marks the chats when it arrives`() = runTest {
-        val engine = engineOf(wallet = wallet, state = state, crypto = ContractCrypto(batch = 40), funds = ScriptedFunds(), chats = { listOf(ActiveChat("own", listOf("peer"))) }, background = background)
+    fun `a batch marks the chats some hours after it arrives`() = runTest {
+        var now = MID_DECEMBER
+        val clock = Pauses(onPause = { now += it })
+        val engine = engineOf(wallet = wallet, state = state, crypto = ContractCrypto(batch = 40), funds = ScriptedFunds(), clock = { now }, pauses = clock, chats = { listOf(ActiveChat("own", listOf("peer"))) }, background = background)
 
         engine.resume()
 
         assertEquals(setOf("own", "peer"), wallet.fundedMarks.map { it.first }.toSet())
+        assertTrue("a purchase and the marks are hours apart", now - MID_DECEMBER in PayEngine.MONTH_CHECK_MS..PayEngine.RENEWAL_SPREAD_MS)
     }
 
     @Test
@@ -134,6 +137,25 @@ class PayEngineCatchUpTest {
         assertEquals(listOf(listOf("peer", "mailbox")), named())
         assertEquals(listOf<String?>("mailbox"), funds.vias)
         assertTrue(pauses.taken.single() in 1..PayEngine.MAILBOX_SPREAD_MS)
+    }
+
+    @Test
+    fun `a mailbox whose link closed before its time is marked at once by the first link after it, in the last week of a month too`() = runTest {
+        val december = "2026-12"
+        listOf(secondOfJanuary to january, LATE_DECEMBER to december).forEach { (now, epoch) ->
+            val wallet = MemoryWallet().apply { give(epoch, 100) }
+            val state = MemoryState()
+            val funds = ScriptedFunds(epoch = epoch, mailboxes = setOf("mailbox"))
+            fun engine(now: Long, pauses: Pauses) = engineOf(wallet = wallet, state = state, funds = funds, now = now, pauses = pauses, chats = { listOf(ActiveChat("mailbox", listOf("peer"))) })
+
+            runCatching { engine(now, Pauses(cutBy = CancellationException("the link closed"))).renewVia("mailbox") }
+            assertTrue(funds.frames.isEmpty())
+            val later = Pauses()
+            engine(PayEpoch.startMillis(PayEpoch.next(epoch)) - 1, later).renewVia("mailbox")
+
+            assertEquals(epoch, listOf(listOf("peer", "mailbox")), funds.frames.map { frame -> frame.map { it.did } })
+            assertEquals(epoch, emptyList<Long>(), later.taken)
+        }
     }
 
     @Test

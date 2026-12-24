@@ -182,6 +182,7 @@ private fun PickerRow(chat: Conversation, noteTitle: String, selected: Boolean, 
     val name = if (chat.isNoteToSelf) noteTitle else chat.displayName
     SelectableMemberRow(
         name = name,
+        seed = chat.id,
         isSelected = selected,
         onToggle = onToggle,
         modifier = Modifier.padding(horizontal = INSET - Dimensions.contentPaddingHorizontal),

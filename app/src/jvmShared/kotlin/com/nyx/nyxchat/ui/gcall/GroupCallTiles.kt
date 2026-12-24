@@ -41,13 +41,14 @@ internal class TileModel(
     val key: String,
     val pid: String?,
     val name: String,
+    val seed: String,
     val avatar: AvatarRef?,
     val muted: Boolean,
     val camera: Boolean,
     val speaking: Boolean,
 )
 
-internal fun TileModel(participant: GroupCallParticipant) = TileModel(participant.pid, participant.pid, participant.name, participant.avatar, participant.muted, participant.camera, participant.speaking)
+internal fun TileModel(participant: GroupCallParticipant) = TileModel(participant.pid, participant.pid, participant.name, participant.seed, participant.avatar, participant.muted, participant.camera, participant.speaking)
 
 /**
  * One person of the call: their picture while their camera is on and the tile is [showVideo], else their avatar, with their
@@ -67,7 +68,7 @@ internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: 
         if (tile.camera && showVideo) {
             ParticipantVideo(video, tile.pid, Modifier.fillMaxSize())
         } else {
-            AvatarImage(seed = tile.name, avatar = tile.avatar, size = TileAvatar, cornerRadius = TileAvatar / 2, contentDescription = null)
+            AvatarImage(name = tile.name, seed = tile.seed, avatar = tile.avatar, size = TileAvatar, cornerRadius = TileAvatar / 2, contentDescription = null)
         }
         Row(
             modifier = Modifier.align(Alignment.BottomStart).padding(Dimensions.spacingSmall),

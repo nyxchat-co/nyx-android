@@ -107,6 +107,8 @@ private fun CallContent(
     val local by video.localVideo.collectAsState()
     val named = state.shownCall?.presentation == CallPresentation.NAMED
     val title = if (named && name != null) name else stringResource(R.string.call_caller_generic)
+    // An unnamed call hides who it is, so its colour must not give the chat away
+    val avatarSeed = if (named) state.shownCall?.conversationId.orEmpty() else ""
     val remoteScreen = state.shownCall?.remoteScreenSharing == true
     val inCall = state.phase == CallPhase.ACTIVE || state.phase == CallPhase.RECONNECTING
     val reducedMotion = rememberMotionReduced()
@@ -128,7 +130,7 @@ private fun CallContent(
             val ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(avatarTop.coerceAtLeast(0.dp)))
-                AvatarHalo(title, avatar, ripples, reducedMotion)
+                AvatarHalo(title, avatarSeed, avatar, ripples, reducedMotion)
                 Heading(title, state, controls, name)
             }
             if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize())

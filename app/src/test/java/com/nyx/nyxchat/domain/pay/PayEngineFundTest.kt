@@ -179,7 +179,7 @@ class PayEngineFundTest {
             give(epoch, 10)
             give(next, 10)
         }
-        val engine = engineOf(wallet = wallet, now = LATE_DECEMBER)
+        val engine = engineOf(wallet = wallet, now = LATE_DECEMBER, chats = { listOf(ActiveChat("did:qr", emptyList())) })
         val invites = listOf(OpenInvite("did:qr", until = newYear - 1), OpenInvite("did:code", until = newYear))
 
         engine.fundInvites(invites)

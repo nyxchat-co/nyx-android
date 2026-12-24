@@ -49,7 +49,8 @@ fun ContactItem(
         ) {
             // Avatar
             AvatarImage(
-                seed = contact.displayName,
+                name = contact.displayName,
+                seed = contact.id,
                 size = 48.dp,
             )
 
@@ -78,7 +79,8 @@ fun ContactItem(
         ) {
             // Avatar
             AvatarImage(
-                seed = contact.displayName,
+                name = contact.displayName,
+                seed = contact.id,
                 size = 48.dp,
             )
 

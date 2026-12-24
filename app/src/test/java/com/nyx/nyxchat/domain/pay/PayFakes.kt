@@ -8,12 +8,14 @@ import kotlin.random.Random
 
 /** The wallet as the database keeps it, in memory. */
 class MemoryWallet : PayWallet {
-    private class Row(val id: Long, val epoch: String, val bytes: ByteArray, var spent: Boolean = false, var did: String? = null, var kind: MarkKind? = null)
+    /** [link] is the one link that may show the token, [MAIN] or a mailbox, and null while none has. */
+    private class Row(val id: Long, val epoch: String, val bytes: ByteArray, var spent: Boolean = false, var did: String? = null, var kind: MarkKind? = null, var link: String? = null)
 
     private val rows = mutableListOf<Row>()
     private val pendingByEpoch = mutableMapOf<String, PendingBatch>()
     private val funded = mutableSetOf<Triple<String, MarkKind, String>>()
     private val vias = mutableMapOf<Triple<String, MarkKind, String>, String>()
+    private val catchUps = mutableMapOf<Pair<String, String>, Long>()
     private val parked = mutableSetOf<String>()
     private var nextId = 1L
 
@@ -30,25 +32,34 @@ class MemoryWallet : PayWallet {
 
     override suspend fun hasAnyTokens() = rows.isNotEmpty()
     override suspend fun tokenCount(epoch: String) = rows.count { it.epoch == epoch }
-    override suspend fun reserve(epoch: String, kind: MarkKind, dids: List<String>) = dids.mapNotNull { did ->
-        rows.firstOrNull { it.epoch == epoch && !it.spent && it.did == did && it.kind == kind }?.let { return@mapNotNull Reserved(it.id, did, it.bytes, retried = true) }
-        val free = rows.firstOrNull { it.epoch == epoch && !it.spent && it.did == null } ?: return@mapNotNull null
-        free.did = did
-        free.kind = kind
-        Reserved(free.id, did, free.bytes, retried = false)
+    override suspend fun reserve(epoch: String, kind: MarkKind, dids: List<String>, via: String?) = dids.mapNotNull { did ->
+        val link = via ?: MAIN
+        val fresh = rows.filter { it.epoch == epoch && !it.spent }
+        fresh.firstOrNull { it.did == did && it.kind == kind && it.link == link }?.let { return@mapNotNull Reserved(it.id, did, it.bytes, retried = true) }
+        val shown = fresh.firstOrNull { it.did == null && it.link == link }
+        val row = shown ?: fresh.lastOrNull { it.did == null && it.link == null } ?: return@mapNotNull null
+        row.did = did
+        row.kind = kind
+        row.link = link
+        Reserved(row.id, did, row.bytes, retried = false, shown = shown != null)
     }
     override suspend fun settleFund(token: Long, did: String, kind: MarkKind, epoch: String, spent: Boolean, via: String?) {
-        if (spent) spend(token) else release(token)
+        if (spent) spend(token) else keepFor(token, via.takeUnless { it == FundedMark.INVITE })
         funded += Triple(did, kind, epoch)
         if (via != null) vias[Triple(did, kind, epoch)] = via
     }
     override suspend fun spend(token: Long) {
         rows.first { it.id == token }.spent = true
     }
+    override suspend fun keepFor(token: Long, via: String?) {
+        release(token)
+        rows.first { it.id == token }.link = via ?: MAIN
+    }
     override suspend fun release(token: Long) {
         rows.first { it.id == token }.apply {
             did = null
             kind = null
+            link = null
         }
     }
     override suspend fun pending(epoch: String) = pendingByEpoch[epoch]
@@ -62,9 +73,10 @@ class MemoryWallet : PayWallet {
         tokens.forEach { rows += Row(nextId++, epoch, it) }
         pendingByEpoch.remove(epoch)
     }
-    override suspend fun freeCount(epoch: String) = rows.count { it.epoch == epoch && !it.spent && it.did == null }
+    override suspend fun freeCount(epoch: String) = rows.count { it.epoch == epoch && !it.spent && it.link == null }
+    override suspend fun countFor(epoch: String, via: String?) = rows.count { it.epoch == epoch && !it.spent && it.did == null && (it.link == null || it.link == (via ?: MAIN)) }
     override suspend fun takeFree(epoch: String, count: Int): List<ByteArray> {
-        val taken = rows.filter { it.epoch == epoch && !it.spent && it.did == null }.take(count)
+        val taken = rows.filter { it.epoch == epoch && !it.spent && it.link == null }.takeLast(count)
         rows.removeAll(taken.toSet())
         return taken.map { it.bytes }
     }
@@ -79,6 +91,10 @@ class MemoryWallet : PayWallet {
         funded.filter { it.first == peer }.forEach { if (via == null) vias.remove(it) else vias[it] = via }
         funded.removeAll { it.first == oldOwn }
     }
+    override suspend fun catchUpAt(mailbox: String, epoch: String) = catchUps[mailbox to epoch]
+    override suspend fun setCatchUpAt(mailbox: String, epoch: String, at: Long) {
+        catchUps[mailbox to epoch] = at
+    }
     override suspend fun keepInviteMark(did: String) {
         vias.entries.removeAll { (mark, via) -> mark.first == did && via == FundedMark.INVITE }
     }
@@ -88,6 +104,8 @@ class MemoryWallet : PayWallet {
     }
     override suspend fun forgetMarksVia(mailbox: String) {
         funded.removeAll { it.first == mailbox || vias[it] == mailbox }
+        catchUps.keys.removeAll { it.first == mailbox }
+        rows.filter { it.link == mailbox }.forEach { it.spent = true }
     }
     override suspend fun funded(epoch: String) = funded.filter { it.third == epoch }.map { FundedMark(it.first, it.second, vias[it]) }
     override suspend fun parkedChats(): Set<String> = parked
@@ -96,6 +114,10 @@ class MemoryWallet : PayWallet {
     }
     override suspend fun dropBefore(epoch: String) {
         rows.removeAll { it.epoch < epoch }
+    }
+
+    private companion object {
+        const val MAIN = "main"
     }
 }
 
@@ -215,7 +237,7 @@ class ScriptedFunds(var epoch: String? = "2026-12", var word: String = "ok", val
     val vias = mutableListOf<String?>()
     var reply: ((List<FundItem>) -> FundReply)? = null
 
-    override fun sessionEpoch() = epoch
+    override fun sessionEpoch(via: String?) = epoch
 
     override suspend fun isMailbox(did: String) = did in mailboxes
 

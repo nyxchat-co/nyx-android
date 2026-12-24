@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.pay
 
 import androidx.room.Room
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
@@ -20,7 +21,7 @@ import org.robolectric.annotation.Config
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class RoomActiveChatsTest {
     private val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java).allowMainThreadQueries().build()
-    private val chats = RoomActiveChats(database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.deviceDao())
+    private val chats = RoomActiveChats(database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.deviceDao()) { 1_000L }
 
     @After
     fun tearDown() = database.close()
@@ -45,7 +46,7 @@ class RoomActiveChatsTest {
 
     @Test
     fun `only live chats with traffic are named, and a peer only once we wrote to it from the DID the chat has now`() = runTest {
-        chat("wrote", at = 900)
+        chat("wrote", at = 890)
         wrote("wrote", "own-wrote", 800)
         chat("answered", at = 800)
         wrote("answered", "peer-answered", 800, status = "READ")
@@ -56,10 +57,11 @@ class RoomActiveChatsTest {
         chat("quiet", at = SINCE - 1)
         chat("blocked", at = 900, blocked = true)
         chat("asked", at = 900, status = "PENDING")
+        chat("expired", at = 900 - AppConstants.Invite.PENDING_REQUEST_TTL_MS, status = "PENDING")
         chat("whistle", at = 900, type = "WHISTLE")
 
         assertEquals(
-            listOf("own-wrote" to listOf("peer-wrote"), "own-answered" to emptyList(), "own-moved" to emptyList(), "own-failed" to emptyList()),
+            listOf("own-asked" to emptyList(), "own-wrote" to listOf("peer-wrote"), "own-answered" to emptyList(), "own-moved" to emptyList(), "own-failed" to emptyList()),
             since(),
         )
     }
