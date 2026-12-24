@@ -111,7 +111,7 @@ class MailboxSessionWiringTest {
         runCurrent()
 
         verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
-        verify(outbox).flush(BOX_A, CONVERSATION)
+        verify(outbox).flush(BOX_A)
     }
 
     @Test

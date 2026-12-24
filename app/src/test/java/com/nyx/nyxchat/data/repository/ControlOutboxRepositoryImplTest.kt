@@ -246,13 +246,12 @@ class ControlOutboxRepositoryImplTest {
     }
 
     @Test
-    fun `should send for a mailbox only what its own chat owes from it`() = runTest {
+    fun `should send for a mailbox only what is owed from it`() = runTest {
         repo.setChatTimer(GROUP, 3_600)
         repo.setChatTimer(DIRECT, 3_600)
         database.chatDeleteOutboxDao().enqueue(ChatDeleteOutboxEntity(ourDid = "did:key:zOther", peerDid = "did:key:zOtherPeer", queuedAt = NOW))
 
-        assertEquals("the chat speaks from another DID", 0, repo.flushMailbox(DIRECT, OUR_GROUP_DID).sent)
-        assertEquals(1, repo.flushMailbox(DIRECT, OUR).sent)
+        repo.flushFrom(OUR)
 
         assertEquals(listOf(OUR to PEER), wire.sent.map { it.from to it.to })
         assertEquals(setOf(MEMBER_A, MEMBER_B), owed().map { it.recipientDid }.toSet())

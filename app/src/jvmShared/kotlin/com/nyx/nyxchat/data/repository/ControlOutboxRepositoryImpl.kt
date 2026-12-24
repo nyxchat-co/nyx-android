@@ -572,16 +572,19 @@ class ControlOutboxRepositoryImpl internal constructor(
         return drain()
     }
 
-    override suspend fun flushMailbox(conversationId: String, ourDid: String): ControlFlushSummary {
+    override suspend fun flushFrom(ourDid: String): ControlFlushSummary {
         val summary = passLock.withLock {
-            val chat = conversationDao.getConversationById(conversationId)?.let { ConversationMapper.toDomainModel(it) }
-            val speaks = chat != null && ControlParty.of(chat, groupMemberDao, devices)?.ourDid == ourDid
-            val rows = if (speaks) outboxDao.getAll().filter { it.conversationId == conversationId } else emptyList()
+            val rows = outboxDao.getAll().groupBy { it.conversationId }.filterKeys { speaksFrom(it, ourDid) }.values.flatten()
             runPass(clock(), rows, released.keys.toSet(), chatDeletes.getAll().filter { it.ourDid == ourDid })
         }
         // The quiet rows behind what just went, and a request that found this pass running
         drain()
         return summary
+    }
+
+    private suspend fun speaksFrom(conversationId: String, ourDid: String): Boolean {
+        val chat = conversationDao.getConversationById(conversationId) ?: return false
+        return ControlParty.of(ConversationMapper.toDomainModel(chat), groupMemberDao, devices)?.ourDid == ourDid
     }
 
     override suspend fun releaseDevices(conversationId: String, recipient: String) {

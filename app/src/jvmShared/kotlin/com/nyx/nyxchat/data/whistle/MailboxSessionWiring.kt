@@ -135,7 +135,7 @@ class MailboxSessionWiring @Inject internal constructor(
 
     private suspend fun flushOutbox(did: String) {
         try {
-            outbox.get().flush(did, registry.conversationOf(did))
+            outbox.get().flush(did)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

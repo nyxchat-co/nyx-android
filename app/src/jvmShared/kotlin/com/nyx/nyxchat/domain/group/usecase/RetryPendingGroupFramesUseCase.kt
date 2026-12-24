@@ -120,18 +120,14 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
     }
 
     /**
-     * Replays what [groupId] owes from the mailbox [did], whose link has just come up, on that link
-     * alone and on the budget of the sweep. It takes no [sweepLock], so it never costs a connection its sweep.
+     * Replays once what is owed from the mailbox [did], whose link has just come up, and nothing owed from
+     * another DID of ours. It charges no budget: a mailbox link comes up a few times a day.
      */
-    suspend fun fromMailbox(groupId: String, did: String) {
-        val tally = Tally()
-        val group = listOf(groupId)
-        val connected = replay(group, rosterAttempts, tally) { groupRepository.resendPendingRoster(it, did) } &&
-            replay(group, answerAttempts, tally) { groupRepository.resendPendingInviteAnswer(it, did) } &&
-            replay(group, removeAttempts, tally) { groupRepository.resendPendingRemove(it, did) }
-        if (connected) {
-            replay(group, leaveAttempts, tally) { groupRepository.resendPendingLeave(it, did) }
-        }
+    suspend fun fromMailbox(did: String) {
+        groupRepository.getGroupsWithPendingRoster().forEach { groupRepository.resendPendingRoster(it, did) }
+        groupRepository.getGroupsWithPendingInviteAnswer().forEach { groupRepository.resendPendingInviteAnswer(it, did) }
+        groupRepository.getGroupsWithPendingRemove().forEach { groupRepository.resendPendingRemove(it, did) }
+        groupRepository.getGroupsWithPendingLeave().forEach { groupRepository.resendPendingLeave(it, did) }
     }
 
     private suspend fun sweep(): Summary {
