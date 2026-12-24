@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.data.linkpreview
 
 import android.graphics.Bitmap
+import com.nyx.nyxchat.data.attachments.crypto.MediaSniffer
+import com.nyx.nyxchat.data.attachments.crypto.SniffedType
 import com.nyx.nyxchat.data.attachments.decode.DecodeKind
 import com.nyx.nyxchat.data.attachments.decode.DecodeResult
+import com.nyx.nyxchat.data.attachments.decode.ImageFormat
 import com.nyx.nyxchat.data.attachments.decode.ImageSource
 import com.nyx.nyxchat.data.attachments.decode.IsolatedImageDecoder
 import com.nyx.nyxchat.data.attachments.media.ThumbnailOutcome
@@ -31,6 +34,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.BufferedSource
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.Proxy
@@ -82,14 +86,14 @@ internal class LinkUrlPolicy(private val port: Int = HTTPS_PORT, private val all
  *   with the app's client, whose interceptors log URLs.
  * - **The URL**: [LinkUrlPolicy], for the page, for every redirect and for the image. At most
  *   [MAX_REDIRECTS] redirects are followed, by hand, each one re-checked; a fourth is refused.
- * - **The request**: a GET with a generic `User-Agent`, `Accept: text/html` and no `Referer`.
+ * - **The request**: a GET with [USER_AGENT], `Cache-Control: no-cache` for the page, and no other header of ours.
  * - **The page**: a 200 of `text/html` or `application/xhtml+xml`, read to at most
  *   [MAX_HTML_BYTES] while streaming (the rest is not read), decoded as the header says, else the
  *   `<meta charset>`, else UTF-8, and scanned by [HeadTagScanner].
  * - **The image**: the page's `og:image` and its kin, an absolute https URL under the same
  *   policy, a 200 whose type is an image, read to at most [MAX_IMAGE_BYTES] while streaming (one byte more
- *   drops the image, and the preview goes without one). Its bytes must sniff as JPEG or PNG, are
- *   decoded only in the isolated process, and come out as a [Thumbnailer.forLinkPreview] JPEG.
+ *   drops the image, and the preview goes without one). Its bytes must sniff as JPEG, PNG or
+ *   WebP, are decoded only in the isolated process, and come out as a [Thumbnailer.forLinkPreview] JPEG.
  */
 @Singleton
 class LinkPreviewFetcher internal constructor(
@@ -135,12 +139,12 @@ class LinkPreviewFetcher internal constructor(
     }
 
     private suspend fun build(url: String, start: HttpUrl): LinkPreview? {
-        val html = get(start, ACCEPT_HTML, ::readPage) ?: return null
+        val html = get(start, page = true, ::readPage) ?: return null
         val meta = HeadTagScanner.scan(html)
         val title = meta.title ?: return null
         val thumb = meta.image?.toHttpUrlOrNull()?.takeIf(policy::allows)?.let { image ->
             try {
-                get(image, ACCEPT_IMAGE, ::readImage)?.let { makeThumb(it) }
+                get(image, page = false, ::readImage)?.let { makeThumb(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -152,7 +156,7 @@ class LinkPreviewFetcher internal constructor(
     }
 
     /** GETs [start], following redirects by hand, and hands the 200's [read] result back; null for anything else. */
-    private suspend fun <T : Any> get(start: HttpUrl, accept: String, read: (Response) -> T?): T? {
+    private suspend fun <T : Any> get(start: HttpUrl, page: Boolean, read: (Response) -> T?): T? {
         var current = start
         var redirects = 0
         while (true) {
@@ -161,7 +165,7 @@ class LinkPreviewFetcher internal constructor(
                 .url(current)
                 .get()
                 .header("User-Agent", USER_AGENT)
-                .header("Accept", accept)
+                .apply { if (page) header("Cache-Control", "no-cache") }
                 .build()
             val response = client.newCall(request).await()
             val next: HttpUrl? = response.use {
@@ -221,9 +225,12 @@ class LinkPreviewFetcher internal constructor(
         private const val THUMB_BOX = 256
         private const val HTTP_OK = 200
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
-        private const val ACCEPT_HTML = "text/html"
-        private const val ACCEPT_IMAGE = "image/jpeg,image/png"
-        private const val USER_AGENT = "Mozilla/5.0 (Android; Mobile)"
+
+        /**
+         * X, YouTube, TikTok and Reddit put their title and picture in the page only for a preview client
+         * they know. Signal for Android sends the same headers, so the request does not single out Nyx.
+         */
+        private const val USER_AGENT = "WhatsApp/2"
         private const val COPY_BUFFER_BYTES = 8 * 1024
 
         /**
@@ -269,12 +276,15 @@ class LinkPreviewFetcher internal constructor(
         }
 
         /**
-         * The JPEG thumbnail of a fetched picture: [bytes] must sniff as JPEG or PNG, are decoded by
-         * [decode] (the isolated process) and re-encoded by [Thumbnailer.forLinkPreview]. Null when
+         * The JPEG thumbnail of a fetched picture: [bytes] must sniff as JPEG, PNG or WebP (the
+         * photos of X), are decoded by [decode] (the isolated process) and re-encoded by [Thumbnailer.forLinkPreview]. Null when
          * any step refuses.
          */
         internal suspend fun thumbnailOf(bytes: ByteArray, decode: suspend (ImageSource) -> DecodeResult): ByteArray? {
-            val source = ImageSource.of(bytes) ?: return null
+            val source = when (MediaSniffer.sniff(bytes)) {
+                SniffedType.WEBP -> ImageSource.sniffed(ImageFormat.WEBP) { ByteArrayInputStream(bytes) }
+                else -> ImageSource.of(bytes) ?: return null
+            }
             val bitmap: Bitmap = (decode(source) as? DecodeResult.Decoded)?.bitmap ?: return null
             return try {
                 (Thumbnailer.forLinkPreview().thumbnail(bitmap) as? ThumbnailOutcome.Made)?.jpeg

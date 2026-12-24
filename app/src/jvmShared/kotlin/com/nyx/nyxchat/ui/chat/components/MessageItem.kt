@@ -215,7 +215,7 @@ internal fun OwnMessageRow(
             onShowReactors = onShowReactors,
             sent = true,
         ) {
-            Column(
+            BubbleColumn(
                 modifier = Modifier
                     .then(bubbleWidth(edge, media))
                     .then(if (emojiSize == null) Modifier.background(bubbleBrush, bubbleShape) else Modifier.alpha(bubbleStrength))
@@ -244,7 +244,7 @@ internal fun OwnMessageRow(
                 horizontalAlignment = Alignment.End,
             ) {
                 if (quote != null) {
-                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onBubble, onClick = onQuoteClick)
+                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onBubble, onClick = onQuoteClick, modifier = Modifier.bubbleWide())
                     Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
                 }
 
@@ -417,7 +417,7 @@ internal fun OtherMessageRow(
             onToggle = onReactionClick,
             onShowReactors = onShowReactors,
         ) {
-            Column(
+            BubbleColumn(
                 modifier = Modifier
                     .then(bubbleWidth(edge, media))
                     .then(
@@ -463,7 +463,7 @@ internal fun OtherMessageRow(
                 }
 
                 if (quote != null) {
-                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick, bubbleFill = bubbleFill)
+                    QuoteBlock(quote = quote, author = quoteAuthor, onBubble = onSurface, onClick = onQuoteClick, bubbleFill = bubbleFill, modifier = Modifier.bubbleWide())
                     Spacer(modifier = Modifier.height(Dimensions.messageRowSpacing))
                 }
 

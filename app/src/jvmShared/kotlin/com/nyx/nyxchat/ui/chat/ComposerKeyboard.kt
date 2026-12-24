@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.chat
 
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 
 /**
  * What the composer's text field asks of the keyboard, in one place so the field and its tests read
@@ -21,8 +22,14 @@ internal object ComposerKeyboard {
      */
     fun asksIncognito(isWhistle: Boolean, incognitoKeyboard: Boolean): Boolean = isWhistle || incognitoKeyboard
 
-    /** The field's [KeyboardOptions]: no autocorrect when [asksIncognito], the keyboard's default otherwise. */
-    fun keyboardOptions(asksIncognito: Boolean): KeyboardOptions = if (asksIncognito) KeyboardOptions(autoCorrectEnabled = false) else KeyboardOptions.Default
+    /** The field's [KeyboardOptions]: sentences start with a capital, and no autocorrect when [asksIncognito]. */
+    fun keyboardOptions(asksIncognito: Boolean): KeyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Sentences,
+        autoCorrectEnabled = if (asksIncognito) false else null,
+    )
+
+    /** The [KeyboardOptions] of the field for a one-time word code: no autocorrect, and the words as they are typed. */
+    fun codeKeyboardOptions(): KeyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
 
     /** The [KeyboardOptions] of a field for a name (display, group or contact name): the composer's request, always, and the Done action. */
     fun nameKeyboardOptions(): KeyboardOptions = keyboardOptions(asksIncognito = true).copy(imeAction = ImeAction.Done)
@@ -33,5 +40,5 @@ internal object ComposerKeyboard {
      * and the Search action. What is searched for is as private as what is written. The field is
      * also wrapped in `NoPersonalizedLearning`, which sets the flag these options do not.
      */
-    fun searchKeyboardOptions(): KeyboardOptions = keyboardOptions(asksIncognito = true).copy(imeAction = ImeAction.Search)
+    fun searchKeyboardOptions(): KeyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search)
 }
