@@ -576,8 +576,9 @@ internal class InboundPipeline(
         val refusalsBefore = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN)
         val failures = handlers.mapNotNull { runHandler(it, handlerJson) }
         val refused = failures.any { it.isLockRefusal() }
-        if (refused) databaseRefused = true
         val gateRefused = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN) != refusalsBefore
+        // A refused Navia open says nothing of the database
+        if (refused && !gateRefused) databaseRefused = true
         if (gateRefused) {
             Logger.w(TAG, "Inbound message handlers met the closed key gate - message left incomplete")
         }
