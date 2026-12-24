@@ -51,6 +51,7 @@ fun ContactItem(
             AvatarImage(
                 name = contact.displayName,
                 seed = contact.id,
+                avatar = contact.avatar,
                 size = 48.dp,
             )
 
@@ -81,6 +82,7 @@ fun ContactItem(
             AvatarImage(
                 name = contact.displayName,
                 seed = contact.id,
+                avatar = contact.avatar,
                 size = 48.dp,
             )
 

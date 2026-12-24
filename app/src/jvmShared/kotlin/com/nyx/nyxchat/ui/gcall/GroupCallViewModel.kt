@@ -7,9 +7,12 @@ import com.nyx.nyxchat.domain.auth.unlessLocked
 import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallState
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.pay.PaywallRequests
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +25,7 @@ class GroupCallViewModel @Inject constructor(
     private val controller: dagger.Lazy<GroupCallController>,
     private val paywall: PaywallRequests,
     private val auth: AuthenticationStateManager,
+    private val pictures: ProfilePictureRepository,
 ) : ViewModel() {
     val state: StateFlow<GroupCallState> get() = controller.get().state
     val video get() = controller.get().video
@@ -31,6 +35,10 @@ class GroupCallViewModel @Inject constructor(
 
     private val mutableTitle = MutableStateFlow<String?>(null)
     val title: StateFlow<String?> = mutableTitle.asStateFlow()
+
+    /** Our own picture, for our tile. Read only while the call is drawn in full, so not while the app is locked. */
+    fun ownPicture(): Flow<AvatarRef?> = pictures.observeOwn()
+
     private var titleFor: String? = null
 
     fun askPaywall() = paywall.open(PaywallReason.CALL)

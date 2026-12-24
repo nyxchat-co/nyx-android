@@ -87,7 +87,7 @@ internal fun ReactorsSheetHost(
     val youLabel = stringResource(R.string.chat_reply_to_you)
     val unknownLabel = stringResource(R.string.chat_unknown_user)
     val currentUserDid = uiState.currentUserDid
-    val lines = remember(reactions, messageId, uiState.groupMembers, uiState.groupSenders, currentUserDid, youLabel, unknownLabel) {
+    val lines = remember(reactions, messageId, uiState.conversation, uiState.groupMembers, uiState.groupSenders, currentUserDid, youLabel, unknownLabel) {
         reactorsOf(reactions, messageId.orEmpty()).map { reaction ->
             val own = reaction.reactorDid == currentUserDid
             ReactorLine(if (own) youLabel else uiState.senderNameFor(reaction.reactorDid) ?: unknownLabel, reaction.emoji, own)

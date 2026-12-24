@@ -99,7 +99,12 @@ data class IncomingGroupInvite(
     val bundle: PeerBundle? = null,
     /** The group's disappearing-messages setting when we were invited, from the body's `timer`; null when it carried none. */
     val timer: com.nyx.nyxchat.domain.control.ChatTimer? = null,
+    /** What the user calls the inviter. Shown in place of [inviterName] on this phone; accepting stores [inviterName] as the member's name. */
+    val inviterNickname: String? = null,
 ) {
+    /** The name the user sees for the inviter. */
+    val shownInviterName: String get() = inviterNickname ?: inviterName
+
     // Fixed text only: every field but the time is a DID, a name, an id or the nonce
     override fun toString(): String = "IncomingGroupInvite(receivedAt=$receivedAt)"
 }
@@ -118,11 +123,16 @@ data class GroupMember(
     val picture: AvatarRef? = null,
     /** The id of the direct chat with the contact this member is known to be, or null. */
     val chatId: String? = null,
+    /** What the user calls the contact this member is known to be. Shown in place of [name] on this phone, and never sent. */
+    val nickname: String? = null,
     /** The first DID this member had in the group, before any move: [groupDid] for one who never moved. */
     val firstDid: String = groupDid,
 ) {
     /** What colours this member's avatar: the direct chat when there is one, so a person looks the same everywhere, else the first group DID, so a move does not recolour them. */
     val avatarSeed: String get() = chatId ?: firstDid
+
+    /** The name the user sees for this member; [name] is the one the group knows. */
+    val shownName: String get() = nickname ?: name
 
     // Fixed text only: the name and the DID are what this app keeps out of logs
     override fun toString(): String = "GroupMember(isAdmin=$isAdmin)"

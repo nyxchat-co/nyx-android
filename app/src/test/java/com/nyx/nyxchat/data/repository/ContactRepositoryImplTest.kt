@@ -1,9 +1,10 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
-import com.nyx.nyxchat.data.local.database.dao.ContactNickname
+import com.nyx.nyxchat.data.local.database.dao.ContactFace
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.model.AvatarRef
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -33,13 +34,13 @@ class ContactRepositoryImplTest {
         const val CAROL_DID = "did:key:zCarolPairwise0000000"
     }
 
-    private var nicknames = emptyList<ContactNickname>()
+    private var faces = emptyList<ContactFace>()
 
-    private val contactDao: ContactDao = mock {
-        onBlocking { getNicknames() } doAnswer { nicknames }
+    private val contactDao: ContactDao = mock()
+
+    private val conversationDao: ConversationDao = mock {
+        on { observeVisibleContactFaces() } doAnswer { flowOf(faces) }
     }
-
-    private val conversationDao: ConversationDao = mock()
 
     private fun repository() = ContactRepositoryImpl(contactDao, conversationDao)
 
@@ -162,7 +163,7 @@ class ContactRepositoryImplTest {
     }
 
     @Test
-    fun `should show a nickname in place of the name and find the contact by either`() = runTest {
+    fun `should show the picture and the nickname of a contact and find the contact by either name`() = runTest {
         whenever(contactDao.getAllContacts()).thenReturn(
             flowOf(
                 listOf(
@@ -171,9 +172,9 @@ class ContactRepositoryImplTest {
                 ),
             ),
         )
-        nicknames = listOf(ContactNickname("1", "Bobby"))
+        faces = listOf(ContactFace("1", "[]", hasAvatar = true, avatarRev = 4, nickname = "Bobby"), ContactFace("2", "[]", hasAvatar = false, avatarRev = 0, nickname = null))
 
-        assertEquals(listOf("Bobby", "Carol"), repository().searchContacts("").map { it.displayName })
+        assertEquals(listOf("Bobby" to AvatarRef("1", 4), "Carol" to null), repository().searchContacts("").map { it.displayName to it.avatar })
         assertEquals(listOf("1"), repository().searchContacts("bobby").map { it.id })
         assertEquals(listOf("1"), repository().searchContacts("robert").map { it.id })
     }

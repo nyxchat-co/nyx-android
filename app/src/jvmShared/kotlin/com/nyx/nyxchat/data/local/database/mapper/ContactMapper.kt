@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.local.database.mapper
 
+import com.nyx.nyxchat.data.local.database.dao.ContactFace
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.domain.model.Contact
 
@@ -47,12 +48,13 @@ object ContactMapper {
     }
 
     /**
-     * Convert ContactEntity to domain Contact with selection state.
+     * Convert ContactEntity to domain Contact with selection state, with what its chat shows of the person.
      */
-    fun toDomainModelWithSelection(entity: ContactEntity, isSelected: Boolean, nickname: String? = null): Contact = Contact(
+    fun toDomainModelWithSelection(entity: ContactEntity, isSelected: Boolean, face: ContactFace?): Contact = Contact(
         id = entity.id,
-        displayName = nickname ?: entity.displayName,
-        avatarUrl = null, // Avatars handled separately via encrypted storage
+        displayName = face?.nickname ?: entity.displayName,
+        avatarUrl = null,
+        avatar = face?.picture,
         isSelected = isSelected,
     )
 }

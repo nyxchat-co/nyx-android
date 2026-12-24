@@ -157,8 +157,10 @@ class GroupMembersViewModel @Inject constructor(
         return MemberCandidate(
             conversationId = id,
             pairwiseDid = other.userId,
-            displayName = other.displayName,
+            displayName = displayName,
+            ownName = other.displayName,
             avatarUrl = other.avatarUrl,
+            avatar = avatarRef,
         )
     }
 
@@ -212,7 +214,7 @@ class GroupMembersViewModel @Inject constructor(
                     sendGroupInviteUseCase(
                         groupId = groupId,
                         contactPairwiseDid = candidate.pairwiseDid,
-                        contactName = candidate.displayName,
+                        contactName = candidate.ownName,
                     )
                 } catch (e: CancellationException) {
                     throw e

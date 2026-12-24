@@ -332,7 +332,8 @@ class MessageRepositoryImpl internal constructor(
             LastEvents(conversationEntities, lastMessages, lastReactions)
         }.endOnLock()
         val latestCalls = conversationDao.observeLatestCalls().endOnLock().distinctUntilChanged()
-        return combine(events, conversationDao.observeNicknames().endOnLock(), latestCalls) { last, nicknameRows, callRows ->
+        val memberNicknames = conversationDao.observeMemberContacts().map { it.nicknames() }.distinctUntilChanged()
+        return combine(events, conversationDao.observeNicknames().endOnLock(), memberNicknames, latestCalls) { last, nicknameRows, members, callRows ->
             // Groups carry no calls and a hidden chat leaks none into its row
             val callable = last.entities.filter { it.type == ConversationType.DIRECT.name && !it.isHidden }.map { it.id }.toSet()
             val lastCalls = callRows
@@ -340,6 +341,7 @@ class MessageRepositoryImpl internal constructor(
                 .mapNotNull { row -> ConversationMapper.callOf(row)?.ifNewerThan(last.messages[row.conversationId], last.reactions[row.conversationId])?.let { row.conversationId to it } }
                 .toMap()
             ConversationMapper.toDomainModels(last.entities, last.messages, last.reactions, nicknameRows.associate { it.id to it.nickname }, lastCalls)
+                .map { if (it.type == ConversationType.GROUP) it.copy(memberNicknames = members) else it }
         }
     }
 

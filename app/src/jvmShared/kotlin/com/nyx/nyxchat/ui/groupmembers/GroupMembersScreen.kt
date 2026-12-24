@@ -218,6 +218,7 @@ private fun CandidateList(
                 isSelected = candidate.pairwiseDid in state.selectedDids,
                 onToggle = { onCandidateToggle(candidate.pairwiseDid) },
                 avatarUrl = candidate.avatarUrl,
+                avatar = candidate.avatar,
                 inviteFailed = candidate.pairwiseDid in state.failedDids,
                 alreadyInvited = state.isAlreadyInvited(candidate.pairwiseDid),
                 alreadyInGroup = state.isAlreadyInGroup(candidate.pairwiseDid),
