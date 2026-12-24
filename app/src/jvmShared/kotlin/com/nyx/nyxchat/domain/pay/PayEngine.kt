@@ -21,6 +21,9 @@ import kotlin.random.Random
 /** Starts the engine's work for one authenticated connection; the socket's initializer runs it beside the outbox sweep. */
 fun interface PaySession {
     suspend fun run()
+
+    /** Runs again what a session starts with each time a month turns while the session is open, and then [turned]. Ends only when it is cancelled. */
+    suspend fun followMonths(turned: () -> Unit) = Unit
 }
 
 /**
@@ -92,6 +95,10 @@ class PayEngine internal constructor(
 
     override suspend fun run() {
         parking.restore()
+        pass()
+    }
+
+    private suspend fun pass() {
         // With the tokens the wallet holds already, before any wait; a batch that arrives asks again
         catchUp()
         var hold = issueAll(immediate = false, sleepHolds = false)
@@ -102,6 +109,26 @@ class PayEngine internal constructor(
             hold = issueAll(immediate = false, sleepHolds = false)
             renewFunding()
             giveToDevices()
+        }
+    }
+
+    /**
+     * The first pass of a month waits the same random time as [markChats] does on the first day, so the phones with an open
+     * session do not all ask at midnight. The clock is looked at every [MONTH_CHECK_MS]: a wait does not count the time a phone sleeps.
+     */
+    override suspend fun followMonths(turned: () -> Unit) {
+        var epoch = PayEpoch.of(clock())
+        while (true) {
+            val now = clock()
+            val current = PayEpoch.of(now)
+            if (current == PayEpoch.next(epoch)) {
+                val wait = chatsNotBefore(current, now) - now
+                if (wait > 0) pause(wait)
+                turned()
+                pass()
+            }
+            epoch = current
+            pause((PayEpoch.startMillis(PayEpoch.next(current)) - clock()).coerceIn(1, MONTH_CHECK_MS))
         }
     }
 
@@ -283,6 +310,8 @@ class PayEngine internal constructor(
     /** The time a renewal under [key] may start, drawn the first time it is asked and kept after. */
     private fun notBeforeOf(key: String, now: Long, spread: Long = RENEWAL_SPREAD_MS): Long = state.notBefore(key) ?: (now + random.nextLong(spread)).also { state.setNotBefore(key, it) }
 
+    private fun chatsNotBefore(epoch: String, now: Long): Long = notBeforeOf("chats-$epoch", now, CATCH_UP_SPREAD_MS)
+
     private suspend fun issue(epoch: String, credentials: List<Credential>, lapseOnRefusal: Boolean = true): Step {
         var alreadyIssued = false
         var notYet = false
@@ -448,7 +477,7 @@ class PayEngine internal constructor(
         if (due.isEmpty()) return@withLock
         val now = clock()
         if (now - PayEpoch.startMillis(epoch) < DAY_MS) {
-            val wait = notBeforeOf("chats-$epoch", now, CATCH_UP_SPREAD_MS) - now
+            val wait = chatsNotBefore(epoch, now) - now
             if (wait > 0) pause(wait)
         }
         due.chunked(MAX_ITEMS).forEachIndexed { i, dids ->
@@ -469,7 +498,8 @@ class PayEngine internal constructor(
         if ((chat.peers + mailbox).all { wallet.isFunded(it, MarkKind.IN, epoch) }) return
         // The row keeps one time, and in the last week of a month it is the one of the renewal
         val renewing = PayEpoch.next(epoch) in PayEpoch.wanted(now)
-        val notBefore = state.mailboxNotBefore(mailbox, epoch)
+        // One drawn by last month's renewal has passed for every mailbox at once when the month turns
+        val notBefore = state.mailboxNotBefore(mailbox, epoch)?.takeIf { it >= PayEpoch.startMillis(epoch) }
             ?: (now + random.nextLong(MAILBOX_SPREAD_MS)).also { if (!renewing) state.setMailboxNotBefore(mailbox, epoch, it) }
         if (notBefore > now) pause(notBefore - now)
         fundLock.withLock {
@@ -630,6 +660,7 @@ class PayEngine internal constructor(
         const val MAX_ITEMS = 64
         const val CATCH_UP_SPREAD_MS = 10L * 60 * 1000
         const val MAILBOX_SPREAD_MS = 60L * 60 * 1000
+        const val MONTH_CHECK_MS = 60L * 60 * 1000
 
         /** The mediator takes 10 `fund` frames a minute; the rest are left to the messages of that minute. */
         const val FRAME_GAP_MS = 10_000L

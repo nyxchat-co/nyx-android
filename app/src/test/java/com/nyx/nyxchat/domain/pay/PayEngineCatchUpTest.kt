@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.pay
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -83,6 +84,35 @@ class PayEngineCatchUpTest {
     }
 
     @Test
+    fun `a session open when the month turns marks its chats for the new month within ten minutes, with no reconnect`() = runTest {
+        val midnight = PayEpoch.startMillis(january)
+        var now = midnight - 90L * 60 * 1000
+        var markedAt = 0L
+        val open = ScriptedFunds(epoch = "2026-12")
+        open.reply = { items ->
+            markedAt = now
+            FundReply.Results(items.map { "ok" })
+        }
+        val clock = Pauses(onPause = {
+            now += it
+            open.epoch = PayEpoch.of(now)
+            if (now > midnight + 2 * PayEngine.MONTH_CHECK_MS) throw CancellationException("the session closed")
+        })
+        wallet.give(january, 100)
+        var turns = 0
+        val engine = engineOf(wallet = wallet, state = state, funds = open, clock = { now }, pauses = clock, chats = { listOf(ActiveChat("own", listOf("peer"))) }, background = background)
+
+        try {
+            engine.followMonths { turns++ }
+        } catch (_: CancellationException) {
+        }
+
+        assertEquals(listOf(listOf("own", "peer")), open.frames.map { frame -> frame.map { it.did } })
+        assertTrue(markedAt - midnight in 1..PayEngine.CATCH_UP_SPREAD_MS)
+        assertEquals(1, turns)
+    }
+
+    @Test
     fun `more DIDs than one frame holds are spread over the minute`() = runTest {
         wallet.give(january, 200)
 
@@ -103,6 +133,16 @@ class PayEngineCatchUpTest {
         engine.renewVia("mailbox")
         assertEquals(listOf(listOf("peer", "mailbox")), named())
         assertEquals(listOf<String?>("mailbox"), funds.vias)
+        assertTrue(pauses.taken.single() in 1..PayEngine.MAILBOX_SPREAD_MS)
+    }
+
+    @Test
+    fun `mailboxes open when the month turns are not marked together, though last month's renewal times have passed`() = runTest {
+        wallet.give(january, 100)
+        state.mailboxNotBefores["mailbox" to january] = PayEpoch.startMillis(january) - 1
+
+        engine(PayEpoch.startMillis(january) + 1, ActiveChat("mailbox", listOf("peer"))).renewVia("mailbox")
+
         assertTrue(pauses.taken.single() in 1..PayEngine.MAILBOX_SPREAD_MS)
     }
 

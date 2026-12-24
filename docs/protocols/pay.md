@@ -134,11 +134,12 @@ The reply is **`funded`**, body `{results: [...]}`, one word for each item, in o
   month an answer may still come in. Invites never take the last quarter of a month's tokens. The mark is not renewed,
   unless the invite became a chat. The acceptor funds a refused answer like any other frame.
 - A free contact may write while the pair exchanged a message in this month or the last. So that this holds without the
-  subscriber writing first, a device that opens a session or gets a batch marks its own DID in every chat and group with
-  such traffic, and the peers it wrote to itself from that DID, unless they have a mark it knows of. The list comes from
-  the chats, not from the marks. It keeps 32 tokens back, starts within ten minutes on the first day of a month and at
-  once on any other, and leaves ten seconds between two frames. A chat on a mailbox is marked on its own link only,
-  within an hour of the link's connect. A linked device marks its own DIDs, as contacts write to each device.
+  subscriber writing first, a device that opens a session, holds one open while a month turns, or gets a batch marks its
+  own DID in every chat and group with such traffic, and the peers it wrote to itself from that DID, unless they have a
+  mark it knows of. The list comes from the chats, not from the marks. It keeps 32 tokens back, starts within ten
+  minutes on the first day of a month and at once on any other, and leaves ten seconds between two frames. A chat on a
+  mailbox is marked on its own link only, within an hour of the link's connect or of the month's turn. A linked device
+  marks its own DIDs, as contacts write to each device.
 
 ## Refusal
 

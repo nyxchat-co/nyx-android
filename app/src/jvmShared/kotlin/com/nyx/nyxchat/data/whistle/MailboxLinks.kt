@@ -281,6 +281,8 @@ class MailboxLinks internal constructor(
 
     override fun isUp(whistleDid: String): Boolean = links[whistleDid]?.isAuthenticated == true
 
+    fun open(): List<String> = links.filterValues { it.isAuthenticated }.keys.toList()
+
     override fun wake(whistleDid: String) {
         if (!sessionOpen.value) return
         askTor()
