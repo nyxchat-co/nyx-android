@@ -65,6 +65,12 @@ interface GroupRepository {
     fun getLeftMemberNames(): Flow<Map<String, Map<String, String>>>
 
     /**
+     * What the user calls the members of our groups who are contacts, by group DID, for naming senders outside the chat screen.
+     * Shown on this phone only; a contact whose chat is hidden is not here.
+     */
+    suspend fun getMemberNicknames(): Map<String, String>
+
+    /**
      * Whether we created [groupId] (`docs/protocols/groups.md`, "Leaving and removal"): our own member row records our group
      * DID there as the creator's. False while we are not in the group, and in a group we joined.
      * Only the creator may remove a member ([removeMember]).

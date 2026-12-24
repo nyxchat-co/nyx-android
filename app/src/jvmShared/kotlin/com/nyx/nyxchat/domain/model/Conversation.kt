@@ -56,6 +56,8 @@ data class Conversation(
     val draftAt: Long? = null,
     /** What the user calls the peer of a direct chat; shown instead of the name the peer chose. */
     val nickname: String? = null,
+    /** What the user calls the members of a group who are contacts, by group DID; shown instead of their names in the group, never sent. */
+    val memberNicknames: Map<String, String> = emptyMap(),
     /** The newest reaction in the chat, only while it is newer than [lastMessage]; the list previews it instead. */
     val lastReaction: ConversationReaction? = null,
     /** The newest call of a direct chat, only while it is newer than [lastMessage]; the list previews it instead. */
@@ -93,7 +95,7 @@ data class Conversation(
                     name ?: participants
                         .filter { !it.isCurrentUser }
                         .take(3)
-                        .joinToString(", ") { it.displayName }
+                        .joinToString(", ") { memberNicknames[it.userId] ?: it.displayName }
                 }
                 ConversationType.WHISTLE -> {
                     // For whistles, show the company/organization name
@@ -106,6 +108,9 @@ data class Conversation(
     /** The name the user sees for the other person of a direct chat: the nickname, else the name they chose. */
     val peerName: String?
         get() = nickname ?: getOtherParticipant()?.displayName
+
+    /** What the user calls [did] in this chat: the peer of a direct chat or a member of a group; null for us and for anybody without a nickname. */
+    fun nicknameOf(did: String): String? = memberNicknames[did] ?: nickname?.takeIf { participants.any { it.userId == did && !it.isCurrentUser } }
 
     /** Whether this is the account's note-to-self conversation: local only, nothing in it is ever sent. */
     val isNoteToSelf: Boolean

@@ -142,7 +142,7 @@ fun GlobalModals(manager: GlobalModalManager, hazeState: HazeState, showGroupInv
         val invite = groupInviteModalState.invite
         if (invite != null) {
             GroupInviteModal(
-                inviterName = invite.inviterName,
+                inviterName = invite.shownInviterName,
                 groupName = invite.groupName,
                 isLoading = groupInviteModalState.isLoading,
                 error = groupInviteModalState.error,

@@ -209,13 +209,13 @@ private fun UserInfoSection(
                 val participant = conversation.getOtherParticipant()
                 if (participant != null) {
                     AvatarImage(
-                        name = participant.displayName,
+                        name = conversation.displayName,
                         seed = conversation.id,
                         imageUrl = participant.avatarUrl,
                         avatar = conversation.avatarRef,
                         size = 36.dp,
                         cornerRadius = 12.dp, // Proportional to size
-                        contentDescription = stringResource(R.string.content_desc_user_avatar, participant.displayName),
+                        contentDescription = stringResource(R.string.content_desc_user_avatar, conversation.displayName),
                     )
                 }
             }

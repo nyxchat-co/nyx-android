@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.group.usecase.RenameGroupUseCase
 import com.nyx.nyxchat.domain.model.ChatMenuAction
 import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.Destinations
@@ -47,6 +48,7 @@ internal class ChatConversationActions(
     private val getGroupSendersUseCase: GetGroupSendersUseCase,
     private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
+    private val profilePictures: ProfilePictureRepository,
     private val setChatTimerUseCase: SetChatTimerUseCase,
     private val globalModalManager: GlobalModalManager,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -76,6 +78,16 @@ internal class ChatConversationActions(
                 }
                 .collect { senders ->
                     chat.state.update { it.copy(groupSenders = senders) }
+                }
+        }
+        chat.scope.launch {
+            profilePictures.observeOwn()
+                .catch { throwable ->
+                    Logger.w(TAG, "Own picture stream failed: ${throwable.javaClass.simpleName}")
+                    emit(null)
+                }
+                .collect { picture ->
+                    chat.state.update { it.copy(ownPicture = picture) }
                 }
         }
         // Who may remove a member, and why a closed group closed (`docs/protocols/groups.md`, "Leaving and removal"). Both

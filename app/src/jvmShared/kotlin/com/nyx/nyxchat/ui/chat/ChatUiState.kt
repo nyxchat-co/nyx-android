@@ -88,6 +88,8 @@ data class ChatUiState(
     val groupMembers: List<GroupMember> = emptyList(),
     // Group chats only: every member the group has listed, those who left included, for naming senders
     val groupSenders: List<GroupMember> = emptyList(),
+    /** Our own picture, for our row of the member list; null while we have none. */
+    val ownPicture: AvatarRef? = null,
     val showMembersSheet: Boolean = false,
     // Overflow menu raised by the header's "more options" button, and its delete confirmation
     val showChatMenu: Boolean = false,
@@ -566,18 +568,19 @@ data class ChatUiState(
                 val isSelf = member.groupDid == currentUserDid
                 GroupMemberUi(
                     groupDid = member.groupDid,
-                    name = member.name,
+                    name = member.shownName,
                     isSelf = isSelf,
                     canRemove = canRemoveMembers && !isSelf,
-                    picture = member.picture,
+                    picture = if (isSelf) ownPicture else member.picture,
                     seed = member.avatarSeed,
                 )
             }
             else -> conversation?.participants.orEmpty().map { participant ->
                 GroupMemberUi(
                     groupDid = participant.userId,
-                    name = participant.displayName,
+                    name = conversation?.nicknameOf(participant.userId) ?: participant.displayName,
                     isSelf = participant.isCurrentUser,
+                    picture = ownPicture.takeIf { participant.isCurrentUser },
                 )
             }
         }
@@ -642,13 +645,14 @@ data class ChatUiState(
     /**
      * Resolves a message sender to a display name.
      *
-     * Falls back through the member table (members who left included, so their old messages keep
+     * A nickname the user gave the sender comes first. Then it falls back through the member table (members who left included, so their old messages keep
      * the name), then the conversation participants, then a short tail of the sender DID — enough
      * to tell two unnamed senders apart without inventing a name. Returns null when there is
      * nothing at all to show.
      */
     fun senderNameFor(senderId: String): String? {
         if (senderId.isBlank()) return null
+        conversation?.nicknameOf(senderId)?.let { return it }
         val member = groupMembers.firstOrNull { it.groupDid == senderId }
             ?: groupSenders.firstOrNull { it.groupDid == senderId }
         if (member != null) {

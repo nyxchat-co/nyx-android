@@ -66,6 +66,7 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.share.model.SharedContent
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
@@ -131,6 +132,7 @@ class ChatViewModelWhistleAttachmentsTest {
     private val removeGroupMemberUseCase: RemoveGroupMemberUseCase = mock()
     private val renameGroupUseCase: RenameGroupUseCase = mock()
     private val setGroupPictureUseCase: SetGroupPictureUseCase = mock()
+    private val profilePictures: ProfilePictureRepository = mock { on { observeOwn() } doReturn flowOf(null) }
     private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase = mock()
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase = mock()
     private val sendAttachmentsUseCase: SendAttachmentsUseCase = mock()
@@ -216,6 +218,7 @@ class ChatViewModelWhistleAttachmentsTest {
         removeGroupMemberUseCase,
         renameGroupUseCase,
         setGroupPictureUseCase,
+        profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
         sendAttachmentsUseCase,

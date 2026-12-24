@@ -89,10 +89,6 @@ interface ContactDao {
     @Query("UPDATE contacts SET nickname = :nickname WHERE id = :id")
     suspend fun setNickname(id: String, nickname: String?)
 
-    /** Every nickname the user has given, by contact id. */
-    @Query("SELECT id, nickname FROM contacts WHERE nickname IS NOT NULL")
-    suspend fun getNicknames(): List<ContactNickname>
-
     /**
      * Check if contact exists by DID.
      * Used before adding new contacts to avoid duplicates.

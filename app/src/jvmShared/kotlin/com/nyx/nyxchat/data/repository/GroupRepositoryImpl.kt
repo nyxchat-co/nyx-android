@@ -14,7 +14,6 @@ import com.nyx.nyxchat.data.local.database.dao.GroupRemoveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.endOnLock
-import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -25,7 +24,6 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupFailure
-import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -54,6 +52,8 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -154,21 +154,12 @@ class GroupRepositoryImpl @Inject constructor(
     override suspend fun getCreatorDid(groupId: String): String? = groupMemberDao.getAdminDid(groupId)
 
     override fun getGroupMembers(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersForGroup(groupId).endOnLock().map { entities ->
-        val chats = contactChats(groupId)
         val first = firstDids(groupMemberDao.getAllRowsForGroup(groupId))
-        GroupMapper.toMemberDomainModels(entities).map { it.copy(firstDid = first[it.groupDid] ?: it.groupDid) }.map { member ->
-            chats[member.groupDid]?.let { chat -> member.copy(picture = if (chat.hasAvatar) AvatarRef(chat.id, chat.avatarRev) else null, chatId = chat.id) } ?: member
+        GroupMapper.toMemberDomainModels(entities).map { it.copy(firstDid = first[it.groupDid] ?: it.groupDid) }
+    }.endOnLock().combine(conversationDao.observeMemberContacts()) { members, contacts ->
+        members.map { member ->
+            contacts[member.groupDid]?.let { member.copy(picture = it.picture, chatId = it.chatId, nickname = it.nickname) } ?: member
         }
-    }.endOnLock()
-
-    /** The direct chat of each member who is a contact whose pairwise DID an invite of this group tied to the member's group DID. */
-    private suspend fun contactChats(groupId: String): Map<String, ConversationEntity> {
-        val chats = mutableMapOf<String, ConversationEntity>()
-        for (link in groupInviteDao.linksForGroup(groupId)) {
-            val chat = ConversationMapper.firstWithParticipant(conversationDao.findDirectConversationCandidates(link.pairwiseDid), link.pairwiseDid) ?: continue
-            chats[link.groupDid] = chat
-        }
-        return chats
     }
 
     override fun getGroupSenders(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersIncludingLeft(groupId).endOnLock().map { entities ->
@@ -178,6 +169,8 @@ class GroupRepositoryImpl @Inject constructor(
     override fun getLeftMemberNames(): Flow<Map<String, Map<String, String>>> = groupMemberDao.getLeftMembers().endOnLock().map { entities ->
         entities.groupBy { it.groupId }.mapValues { (_, rows) -> rows.associate { it.groupDid to it.displayName } }
     }
+
+    override suspend fun getMemberNicknames(): Map<String, String> = conversationDao.observeMemberContacts().first().nicknames()
 
     override fun observeIsGroupCreator(groupId: String): Flow<Boolean> = groupMemberDao.observeIsCreator(groupId).endOnLock().map { it == true }
 
@@ -243,8 +236,8 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> = deliverInviteAnswers(groupId)
 
-    override fun getPendingIncomingInvites(): Flow<List<IncomingGroupInvite>> = groupInviteDao.getPendingIncomingInvites().endOnLock().map { entities ->
-        GroupMapper.toIncomingDomainModels(entities)
+    override fun getPendingIncomingInvites(): Flow<List<IncomingGroupInvite>> = combine(groupInviteDao.getPendingIncomingInvites().endOnLock(), conversationDao.observeKnownContacts()) { entities, contacts ->
+        GroupMapper.toIncomingDomainModels(entities).map { it.copy(inviterNickname = contacts[it.inviterPairwiseDid]?.nickname) }
     }
 
     override suspend fun acceptIncomingInvite(

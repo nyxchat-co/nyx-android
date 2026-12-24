@@ -10,18 +10,21 @@ private val previewCandidates = listOf(
         conversationId = "c1",
         pairwiseDid = "did:peer:alice",
         displayName = "Mark Anderson",
+        ownName = "Mark Anderson",
         avatarUrl = null,
     ),
     MemberCandidate(
         conversationId = "c2",
         pairwiseDid = "did:peer:bob",
         displayName = "Aleksandra Petrović-Nikolić",
+        ownName = "Aleksandra Petrović-Nikolić",
         avatarUrl = null,
     ),
     MemberCandidate(
         conversationId = "c3",
         pairwiseDid = "did:peer:carol",
         displayName = "Jun Watanabe",
+        ownName = "Jun Watanabe",
         avatarUrl = null,
     ),
 )

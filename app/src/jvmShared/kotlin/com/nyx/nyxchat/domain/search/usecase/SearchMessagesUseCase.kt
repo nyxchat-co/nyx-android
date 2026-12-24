@@ -97,12 +97,10 @@ class SearchMessagesUseCase @Inject constructor(
             }
         }
 
-        // Names of the members who left each group, read only when a group is among the matches
-        val leftMemberNames = if (conversationsMap.values.any { it.type == ConversationType.GROUP }) {
-            groupRepository.getLeftMemberNames().first()
-        } else {
-            emptyMap()
-        }
+        // Names of the members who left each group and what the user calls the members, read only when a group is among the matches
+        val hasGroup = conversationsMap.values.any { it.type == ConversationType.GROUP }
+        val leftMemberNames = if (hasGroup) groupRepository.getLeftMemberNames().first() else emptyMap()
+        val memberNicknames = if (hasGroup) groupRepository.getMemberNicknames() else emptyMap()
 
         // Build rich search results
         return matchingMessages.mapNotNull { message ->
@@ -126,9 +124,11 @@ class SearchMessagesUseCase @Inject constructor(
                 return@mapNotNull null
             }
 
-            // Find sender name from participants, then from the members who left a group
+            // Find sender name from the nicknames, then from participants, then from the members who left a group
             val sender = conversation.participants.find { it.userId == message.senderId }
-            val senderName = sender?.displayName
+            val senderName = memberNicknames[message.senderId]
+                ?: conversation.nicknameOf(message.senderId)
+                ?: sender?.displayName
                 ?: leftMemberNames[conversation.id]?.get(message.senderId)?.ifBlank { null }
                 ?: "Unknown"
 
