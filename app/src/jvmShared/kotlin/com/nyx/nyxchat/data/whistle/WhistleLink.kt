@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.websocket.AckTracker
 import com.nyx.nyxchat.data.websocket.InboundDeliveries
 import com.nyx.nyxchat.data.websocket.InboundOrigin
+import com.nyx.nyxchat.data.websocket.MediatorClockOffset
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
 import com.nyx.nyxchat.data.websocket.control.MediatorDirectFrame
@@ -464,8 +465,8 @@ internal class WhistleLink(
     private sealed interface Event {
         data class Text(val text: String) : Event
 
-        /** The upgrade response arrived: the mediator's `Date` in milliseconds, or null without one, and the [clock] reading when it did. */
-        data class Opened(val serverTimeMs: Long?, val at: Long) : Event
+        /** The upgrade response arrived: the mediator's `Date` in milliseconds, or null without one, and the [clock] and device clock readings when it did. */
+        data class Opened(val serverTimeMs: Long?, val at: Long, val deviceTimeMs: Long) : Event
         data object Closed : Event
 
         /** The mediator closed the socket because a newer phone holds the mailbox. */
@@ -489,6 +490,7 @@ internal class WhistleLink(
         @Volatile var lastActivity = clock()
 
         @Volatile private var mediatorDate: Event.Opened? = null
+        private val clockOffset = MediatorClockOffset()
         val inFlight = AtomicInteger(0)
         private val acksOwed = AtomicInteger(0)
         private val retired = AtomicBoolean(false)
@@ -502,7 +504,10 @@ internal class WhistleLink(
 
         fun opened(event: Event.Opened) {
             mediatorDate = event
+            event.serverTimeMs?.let { clockOffset.seed(it, event.deviceTimeMs) }
         }
+
+        override fun onDeviceClock(receivedAt: Long, now: Long): Long = clockOffset.adjust(receivedAt, now)
 
         /** The mediator's time now, in seconds: the `Date` of this socket's upgrade response and the time since it. Null when the mediator sent none. */
         fun mediatorSeconds(): Long? = mediatorDate?.let { opened -> opened.serverTimeMs?.let { (it + clock() - opened.at) / MILLIS_PER_SECOND } }
@@ -571,7 +576,7 @@ internal class WhistleLink(
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val date = runCatching { response.headers.getDate("Date") }.getOrNull()
-                events.trySend(Event.Opened(date?.time, clock()))
+                events.trySend(Event.Opened(date?.time, clock(), System.currentTimeMillis()))
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
