@@ -18,6 +18,7 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
 import com.nyx.nyxchat.data.receipts.testReceiptBatcher
@@ -29,6 +30,7 @@ import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
 import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.backup.BackupKeySource
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -50,6 +52,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
+import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -364,7 +367,7 @@ class RatchetPeer internal constructor(
 
         override fun release() = Unit
     }
-    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
+    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.groupInviteDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
 
     /**
      * The DIDs of this device that are whistle accounts: what leaves from one goes on a link of its own
@@ -431,13 +434,17 @@ class RatchetPeer internal constructor(
         { clock.nowMs },
     )
     val sealer = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(database.deviceDao()))
+    val chatLines: MessageControlRepository = mock()
+    val advertiser: MediatorAuthAdvertiser = mock()
     val sessions = RatchetSessionsImpl(
-        dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { mock() }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
+        dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { chatLines }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
         object : com.nyx.nyxchat.domain.devices.LinkedDevices {
             override fun observe() = kotlinx.coroutines.flow.emptyFlow<List<com.nyx.nyxchat.domain.devices.AccountDevice>>()
 
             override suspend fun isMain() = true
         },
+        dagger.Lazy { advertiser },
+        BackupOutdated.None,
         { clock.nowMs },
     )
 

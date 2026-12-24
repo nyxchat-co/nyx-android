@@ -1,7 +1,11 @@
 package com.nyx.nyxchat.data.ratchet
 
+import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
+import com.nyx.nyxchat.data.repository.rebindSender
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.PeerBundle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -11,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -33,6 +38,8 @@ class RatchetDesyncTest {
         const val RESEND_CAP = 500
         const val CAROL = "did:peer:2.EzCarol"
         const val MOVED = "did:peer:2.EzAliceMailbox"
+        const val MOVED_AGAIN = "did:peer:2.EzAliceSecondMailbox"
+        const val BOB_ELSEWHERE = "did:peer:2.EzBobElsewhere"
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
         const val DAY_MS = 24 * HOUR_MS
@@ -128,25 +135,90 @@ class RatchetDesyncTest {
         assertEquals(0, alice2.journalRows("PENDING"))
     }
 
+    /** Bob applies Alice's move to [MOVED], now by the network's clock, as the rebind's receiver does. */
+    private suspend fun Chat.aliceMoves(net: RatchetNetwork, from: String = ALICE, to: String = MOVED) {
+        net.tick()
+        bob.service.rebindPeer(BOB, from, to, alice.service.mintBundle(to)) {
+            bob.database.messageDao().rebindSender(chatB, from, to)
+            bob.setParticipants(chatB, bob.participant(BOB, true), bob.participant(to, false).copy(formerDid = from, formerUntil = net.clock.seconds * 1_000))
+        }
+        net.tick()
+    }
+
+    private suspend fun RatchetPeer.setParticipants(conversationId: String, vararg participants: Participant) = database.conversationDao().updateParticipants(conversationId, ConversationMapper.serializeParticipants(participants.toList()))
+
+    private suspend fun RatchetPeer.contactOf(conversationId: String) = ConversationMapper.toDomainModel(database.conversationDao().getConversationById(conversationId)!!).participants.single { !it.isCurrentUser }
+
     @Test
-    fun `a device restored from before its chat moved to another DID cannot reach the contact that applied the move`() = runTest {
+    fun `a device restored from before its chat moved to another DID is taken back on the old one, with what it missed, in a hidden chat too`() = runTest {
+        for (hidden in listOf(false, true)) {
+            val net = network()
+            val chat = net.chatting()
+            val bobDb = chat.bob.database
+            val archive = net.backupOf(chat.alice)
+            chat.aliceMoves(net)
+            bobDb.openHelper.writableDatabase.execSQL("UPDATE conversations SET is_hidden = ${if (hidden) 1 else 0}")
+            bobDb.groupInviteDao().insertIncomingInvite(IncomingGroupInviteEntity("i-1", "g-1", "did:group:alice", MOVED, "Alice", nonce = "n-1", receivedAt = 1, status = "ACCEPTED"))
+            chat.bob.send(chat.chatB, BOB, "missed")
+            chat.alice.online = false
+            chat.alice.disconnect()
+
+            val alice2 = net.restoredFrom(archive, "alice2", ALICE)
+            alice2.connect()
+            alice2.send(chat.chatA, ALICE, "after the restore")
+            net.settle()
+
+            assertEquals(net.trace(), listOf("hi", "after the restore"), chat.bob.textsFrom(chat.chatB, ALICE))
+            assertEquals(listOf("missed"), alice2.textsFrom(chat.chatA, BOB))
+            assertEquals(chat.bob.participant(ALICE, false), chat.bob.contactOf(chat.chatB))
+            assertEquals("the group member stays tied to the contact", ALICE, bobDb.groupInviteDao().getIncomingInviteById("i-1")?.inviterPairwiseDid)
+            assertEquals(0, chat.bob.sessionCount(BOB, MOVED))
+            verify(chat.bob.chatLines).applyDeviceRestored(chat.chatB)
+            verify(chat.bob.advertiser).advertiseLater(BOB)
+
+            // The DID it had meanwhile is a stranger's now, and the chat can move again
+            net.clock.advance(HOUR_MS)
+            assertEquals(InitOutcome.REFUSED_UNKNOWN_PEER, chat.bob.service.acceptInit(BOB, MOVED, net.clock.seconds, restoredInit(chat.alice, MOVED)))
+            chat.aliceMoves(net, to = MOVED_AGAIN)
+            assertEquals(1, chat.bob.sessionCount(BOB, MOVED_AGAIN))
+            assertEquals(ALICE, chat.bob.contactOf(chat.chatB).formerDid)
+        }
+    }
+
+    private suspend fun restoredInit(from: RatchetPeer, did: String, reason: String = "restored") = from.service.mintBundle(did).encoded().put("reason", reason)
+
+    @Test
+    fun `an init from the DID a contact moved away from changes nothing unless a restore of that chat sent it after the move`() = runTest {
         val net = network()
         val chat = net.chatting()
-        val archive = net.backupOf(chat.alice)
-        chat.bob.service.rebindPeer(BOB, ALICE, MOVED, chat.alice.service.mintBundle(MOVED)) {
-            chat.bob.database.conversationDao().updateParticipants(chat.chatB, ConversationMapper.serializeParticipants(listOf(chat.bob.participant(BOB, true), chat.bob.participant(MOVED, false))))
-        }
-        chat.alice.online = false
-        chat.alice.disconnect()
+        val otherChat = chat.bob.seedDirect(BOB_ELSEWHERE, CAROL)
+        val beforeTheMove = net.clock.seconds
+        chat.aliceMoves(net)
+        val moved = chat.bob.contactOf(chat.chatB)
+        suspend fun init(reason: String = "restored", to: String = BOB, from: String = ALICE, at: Long = net.clock.seconds, spoil: JSONObject.() -> Unit = {}) = chat.bob.service.acceptInit(to, from, at, restoredInit(chat.alice, from, reason).apply(spoil))
 
-        val alice2 = net.restoredFrom(archive, "alice2", ALICE)
-        alice2.connect()
-        alice2.send(chat.chatA, ALICE, "after the restore")
-        net.settle()
+        for (reason in listOf("failed", "new", "rekey")) assertEquals(reason, InitOutcome.REFUSED_UNKNOWN_PEER, init(reason))
+        assertEquals("sent before the move", InitOutcome.REFUSED_STALE, init(at = beforeTheMove))
+        assertEquals("to our DID in another chat", InitOutcome.REFUSED_UNKNOWN_PEER, init(to = BOB_ELSEWHERE))
+        assertEquals("from the former DID of nobody", InitOutcome.REFUSED_UNKNOWN_PEER, init(from = MALLORY))
+        assertEquals(InitOutcome.REFUSED_MALFORMED, init { remove(PeerBundle.FIELD_KEM) })
+        chat.bob.crypto.failStartOutbound = RatchetCryptoException(RatchetFailure.NON_CONTRIBUTORY_KEY)
+        assertEquals("a bundle the engine refuses", InitOutcome.REFUSED_MALFORMED, init())
+        chat.bob.crypto.failStartOutbound = null
 
-        assertEquals(0, alice2.sessionCount(ALICE, BOB))
+        assertEquals(moved, chat.bob.contactOf(chat.chatB))
+        assertEquals(1, chat.bob.sessionCount(BOB, MOVED))
         assertEquals(0, chat.bob.sessionCount(BOB, ALICE))
-        assertEquals(listOf("hi"), chat.bob.textsFrom(chat.chatB, ALICE))
+        assertEquals(CAROL, chat.bob.contactOf(otherChat).userId)
+
+        // At most one init in ten minutes, counted over both DIDs of the contact
+        assertEquals(InitOutcome.ACCEPTED, init(from = MOVED))
+        assertEquals(InitOutcome.REFUSED_RATE_LIMITED, init())
+        assertEquals(1, chat.bob.sessionCount(BOB, MOVED))
+
+        chat.bob.database.conversationDao().deleteConversationById(chat.chatB)
+        net.clock.advance(HOUR_MS)
+        assertEquals("the chat was deleted", InitOutcome.REFUSED_UNKNOWN_PEER, init())
     }
 
     @Test

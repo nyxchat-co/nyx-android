@@ -210,6 +210,8 @@ object ConversationMapper {
                 role = participant.role.name,
                 joinedAt = participant.joinedAt,
                 isCurrentUser = participant.isCurrentUser,
+                formerDid = participant.formerDid,
+                formerUntil = participant.formerUntil,
             )
         }
 
@@ -219,7 +221,7 @@ object ConversationMapper {
     /**
      * Deserialize JSON string to participants list.
      */
-    private fun deserializeParticipants(json: String): List<Participant> = try {
+    internal fun deserializeParticipants(json: String): List<Participant> = try {
         val type = object : TypeToken<List<ParticipantData>>() {}.type
         val rows = JsonArray().apply { gson.fromJson(json, JsonArray::class.java).forEach { add(it.asJsonObject.withFieldNames()) } }
         val participantData = gson.fromJson<List<ParticipantData>>(rows, type)
@@ -232,6 +234,8 @@ object ConversationMapper {
                 role = ParticipantRole.valueOf(data.role),
                 joinedAt = data.joinedAt,
                 isCurrentUser = data.isCurrentUser,
+                formerDid = data.formerDid,
+                formerUntil = data.formerUntil,
             )
         }
     } catch (e: Exception) {
@@ -262,5 +266,7 @@ object ConversationMapper {
         @SerializedName("role") val role: String,
         @SerializedName("joinedAt") val joinedAt: Long,
         @SerializedName("isCurrentUser") val isCurrentUser: Boolean,
+        @SerializedName("formerDid") val formerDid: String? = null,
+        @SerializedName("formerUntil") val formerUntil: Long? = null,
     )
 }
