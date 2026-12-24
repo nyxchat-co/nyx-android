@@ -107,7 +107,9 @@ class DidRebindReceiver @Inject constructor(
             val devices = body.optStringOrNull("devices")?.let { Base64Url.decode(it) }
             if (conversation.type == ConversationType.GROUP) return applyGroupMove(conversation, ourDid, oldDid, newDid, bundle, devices)
             if (conversation.type != ConversationType.DIRECT) return drop("unknown chat")
-            applyChatMove(conversation, ourDid, oldDid, newDid, bundle, devices, movedAt = InboundChannel.createdTimeOf(message)?.times(MILLIS) ?: System.currentTimeMillis())
+            // Only a row an older version journaled carries no time
+            val movedAt = InboundChannel.createdTimeOf(message)?.times(MILLIS) ?: System.currentTimeMillis()
+            applyChatMove(conversation, ourDid, oldDid, newDid, bundle, devices, movedAt)
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {

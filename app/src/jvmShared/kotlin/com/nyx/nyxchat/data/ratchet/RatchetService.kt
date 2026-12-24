@@ -294,12 +294,15 @@ class RatchetService internal constructor(
      */
     suspend fun rebindPeer(ourDid: String, oldPeerDid: String, newPeerDid: String, bundle: PeerBundle, alongside: suspend () -> Unit = {}): Boolean {
         val made = transaction {
+            val lastInitTime = dao.getPeer(ourDid, oldPeerDid)?.lastInitTime ?: 0L
             dao.deleteSessionsOf(ourDid, oldPeerDid)
             dao.deletePeer(ourDid, oldPeerDid)
             val peer = dao.getPeer(ourDid, newPeerDid)
             val kept = peer?.peerIk?.contentEquals(bundle.ik) == true && dao.sessionCount(ourDid, newPeerDid) > 0
             if (!kept) makeOutbound(ourDid, newPeerDid, bundle, replace = true, lastInitTime = null, owed = Owed(hello = true, resend = true, haveUntil = null))
             alongside()
+            // The record of the last init goes with the old peer, and a replayed one must stay refused
+            if (lastInitTime > 0) directory.movedAfterInit(oldPeerDid, lastInitTime * MILLIS)
             !kept
         }
         if (made) ready.tryEmit(SessionReady(ourDid, newPeerDid))

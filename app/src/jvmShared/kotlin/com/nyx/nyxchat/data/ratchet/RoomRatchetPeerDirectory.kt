@@ -97,6 +97,14 @@ class RoomRatchetPeerDirectory @Inject constructor(
         deviceDao.moveDevices(moved.peerDid, formerDid)
     }
 
+    override suspend fun movedAfterInit(formerDid: String, at: Long) {
+        for (entity in conversationDao.findAnyConversationCandidates(formerDid)) {
+            val participants = ConversationMapper.toDomainModel(entity).participants
+            val later = participants.map { if (it.formerDid == formerDid && (it.formerUntil ?: 0L) < at) it.copy(formerUntil = at) else it }
+            if (later != participants) conversationDao.updateParticipants(entity.id, ConversationMapper.serializeParticipants(later))
+        }
+    }
+
     override suspend fun isOurGroupDid(did: String): Boolean = devices.rootOf(did) in groupMemberDao.getAllOurGroupDids()
 
     override suspend fun allPeers(): List<RatchetPeerDirectory.RatchetPeer> {
