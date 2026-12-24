@@ -860,7 +860,7 @@ class InviteRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         return possiblyLiveIndexEntries(now, onDemandNavia)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
-            .filter { !it.isCode && !it.exported && (now <= it.answeredUntil || it.hasLiveAccept(now)) }
+            .filter { !it.isCode && !it.exported && (now - it.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS || it.hasLiveAccept(now)) }
             .map { ShownCode(it.nonce, it.myPairwiseDid) }
     }
 

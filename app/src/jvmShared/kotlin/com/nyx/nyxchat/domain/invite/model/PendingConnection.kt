@@ -90,11 +90,11 @@ data class PendingConnection(
 
     /**
      * The last instant an INVITE may reach the mediator and still be answered, in epoch millis. For a QR code or
-     * link this is the end of its 24 hours. The mediator's copy of the ML-KEM key does not enforce that: it lives
-     * two hours longer, and a scanner that fetched it can hold on to it.
+     * link this is when the mediator drops its ML-KEM key ([AppConstants.Invite.INVITE_KEY_TTL_MS]). The missing key
+     * alone does not enforce that: a scanner that fetched it can hold on to it.
      */
     val answeredUntil: Long
-        get() = if (isCode) expiresAt + AppConstants.Invite.CODE_REQUEST_WINDOW_MS else createdAt + AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        get() = if (isCode) expiresAt + AppConstants.Invite.CODE_REQUEST_WINDOW_MS else createdAt + AppConstants.Invite.INVITE_KEY_TTL_MS
 
     /**
      * True when an accept is recorded and still has time to be finished: less than

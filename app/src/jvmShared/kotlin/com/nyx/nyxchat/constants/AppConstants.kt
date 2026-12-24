@@ -656,10 +656,18 @@ object AppConstants {
      */
     object Invite {
         /**
-         * How long a QR code or link can be opened, counted from when it was generated. An INVITE
-         * that reached the mediator later than this is rejected without a modal.
+         * How long a QR code or link works, as the app says it, counted from when it was generated.
+         * An INVITE is judged by [INVITE_KEY_TTL_MS].
          */
         const val PENDING_CONNECTION_TTL_MS = 86_400_000L // 24 hours
+
+        /**
+         * How long the mediator keeps the ML-KEM key of a QR code or link (`PREKEY_TTL` in navia-server). An INVITE that
+         * reached the mediator later than this is rejected without a modal. It is two hours longer than the 24 hours the
+         * app shows: until the key is gone the other person's app still opens the code, and refusing it then would leave
+         * them waiting for an accept that cannot come.
+         */
+        const val INVITE_KEY_TTL_MS = 26L * 60 * 60 * 1_000 // 26 hours
 
         /** How long a one-time word code lives: its slot at the mediator and the offer behind it. Fixed, the same as a QR code. */
         const val CODE_TTL_MS = 86_400_000L // 24 hours
