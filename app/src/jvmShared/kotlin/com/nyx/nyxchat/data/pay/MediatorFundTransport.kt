@@ -22,7 +22,7 @@ import javax.inject.Singleton
 
 /**
  * `fund` frames (`docs/protocols/pay.md`, "Fund"): on the main connection, which must list `pay/1`, or,
- * for a mailbox DID, on that mailbox's own link and never on another socket.
+ * for a mailbox DID, on that mailbox's own link and never on another socket. A mailbox's link that is down is not dialled for one.
  */
 @Singleton
 class MediatorFundTransport internal constructor(
@@ -42,7 +42,7 @@ class MediatorFundTransport internal constructor(
     }
 
     override suspend fun fund(items: List<FundItem>, via: String?): FundReply {
-        if (via != null) return send(items, via)
+        if (via != null) return if (mailboxes.isUp(via)) send(items, via) else FundReply.NotSent
         // A mailbox DID is marked on its own link only: here it is answered "gone", and its token is not written
         val allowed = mailboxDids.withoutMailboxes(items.map { it.did }).toSet()
         val kept = items.filter { it.did in allowed }

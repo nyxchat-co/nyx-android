@@ -159,6 +159,8 @@ written to another**. A link is the main connection or one mailbox's own.
 - After a restore a device has no marks in its database, and every mark it asks for is `already`. A mailbox then keeps one
   token for each DID of its chat, about two of the 1024, and uses them for its next marks. Nothing is burnt for it.
 - When a mailbox is closed the tokens only it may show are ended.
+- A spent or ended token keeps its row, with its bytes, at least until its month is over. A main device's `tokens` item may
+  arrive twice, and the bytes are how a linked device knows a token it has used already.
 - `pay_tokens` holds this with no new column: `reserved_kind` is `kind@link` while a token is set aside, and `@link` with an
   empty `reserved_did` once it came back. Only a token with neither was never shown.
 - 1.0 gave a token back with no word of the link that showed it. It took the lowest id first, so this version takes the
@@ -173,9 +175,12 @@ The others wait, because their timing would say something:
   purchase, and a burst of marks right after it would say whose account paid. The first tokens a main device gives a
   linked one count as a batch.
 - **A mailbox's catch-up**: a time of its own, drawn once a month and kept for that mailbox. In the first week of a month
-  it is within an hour, when everybody's mailboxes catch up. After that week, or once a batch has arrived in the month (a
-  first purchase, a restore), only this person's do, and their times are spread over up to 7 days, no later than the end
-  of the month. If the link is down at that time nothing is dialled: the first link up after it sets the marks at once.
+  it is within an hour, when everybody's mailboxes catch up. Once a batch has arrived in the month (a first purchase, a
+  restore) only this person's do, so their times are counted from the end of the batch's wait. In the first week they are
+  spread over 24 hours, because a contact without a subscription cannot send until the mark stands. After that week, batch
+  or not, they are spread over up to 7 days, no later than the end of the month. If the link is down at that time nothing
+  is dialled: the first link up after it sets the marks at once. A time that falls in a batch's wait, drawn before the
+  batch came, is left to the first link up after the wait.
 - **The renewal**: in the 7 days before a month starts the marks of this month are set for the next, for the chats with
   traffic in this month only, the latest first, up to 6 hours after the session opens. A mailbox's marks go on its own
   link, the first time it is up after a time drawn at random in that week. The renewal never waits for the catch-up.

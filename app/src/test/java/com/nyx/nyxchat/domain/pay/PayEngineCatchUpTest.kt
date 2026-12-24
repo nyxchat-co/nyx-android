@@ -173,6 +173,48 @@ class PayEngineCatchUpTest {
     }
 
     @Test
+    fun `a mailbox whose time falls in the hold of a batch is marked by the first link after the hold`() = runTest {
+        listOf(-1L, 30L * 60 * 1000).forEach { offset ->
+            val wallet = MemoryWallet().apply { give(january, 100) }
+            val state = MemoryState()
+            val funds = ScriptedFunds(epoch = january, mailboxes = setOf("mailbox"))
+            var now = secondOfJanuary
+            val holdEnd = now + PayEngine.BATCH_HOLD_MIN_MS
+            val engine = engineOf(wallet = wallet, state = state, funds = funds, clock = { now }, pauses = Pauses(onPause = { now += it }), chats = { listOf(ActiveChat("mailbox", listOf("peer"))) })
+            wallet.setCatchUpAt("mailbox", january, now + offset)
+            state.setNotBefore("marks-held", holdEnd)
+
+            engine.renewVia("mailbox")
+            assertTrue("$offset", funds.frames.isEmpty())
+            now = holdEnd
+            engine.renewVia("mailbox")
+
+            assertEquals("$offset", listOf(listOf("peer", "mailbox")), funds.frames.map { frame -> frame.map { it.did } })
+        }
+    }
+
+    @Test
+    fun `after a batch the times of the mailboxes are spread over a day in the first week, then over a week or the rest of the month`() = runTest {
+        val hour = 60L * 60 * 1000
+        val start = PayEpoch.startMillis(january)
+        listOf(
+            secondOfJanuary to 24 * hour,
+            start + PayEpoch.EARLY_MS + 1 to PayEpoch.EARLY_MS,
+            PayEpoch.startMillis("2027-02") - 3 * hour to 2 * hour,
+        ).forEach { (now, spread) ->
+            val wallet = MemoryWallet().apply { give(january, 100) }
+            val state = MemoryState().apply { setNotBefore("marks-held", now + hour) }
+            val boxes = List(50) { "mailbox-$it" }
+            val engine = engineOf(wallet = wallet, state = state, funds = ScriptedFunds(epoch = january, mailboxes = boxes.toSet()), now = now, chats = { boxes.map { ActiveChat(it, listOf("peer")) } })
+
+            boxes.forEach { engine.renewVia(it) }
+
+            val times = boxes.map { wallet.catchUpAt(it, january)!! - now - hour }
+            assertTrue("$spread: $times", times.all { it in 0 until spread } && times.max() > spread / 2)
+        }
+    }
+
+    @Test
     fun `mailboxes open when the month turns are not marked together, though last month's renewal times have passed`() = runTest {
         wallet.give(january, 100)
         state.mailboxNotBefores["mailbox" to january] = PayEpoch.startMillis(january) - 1
