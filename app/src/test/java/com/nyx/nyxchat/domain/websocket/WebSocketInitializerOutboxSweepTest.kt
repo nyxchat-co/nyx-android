@@ -29,7 +29,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -88,7 +87,6 @@ class WebSocketInitializerOutboxSweepTest {
     fun setUp() = runTest {
         whenever(authStateManager.isSetupCompleted).thenReturn(MutableStateFlow(false))
         whenever(authStateManager.isAuthenticated).thenReturn(MutableStateFlow(false))
-        whenever(authStateManager.chatsReopened).thenReturn(MutableSharedFlow())
         whenever(webSocketRepository.isConnected).thenReturn(connected)
         whenever(retryPendingGroupFramesUseCase.invoke())
             .thenReturn(RetryPendingGroupFramesUseCase.Summary(attempted = 0, completed = 0, skipped = 0))

@@ -1077,24 +1077,20 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
-    fun `should say that a PIN opened the damaged database again under a session a call kept, and only then`() = runTest {
-        val reopened = mutableListOf<Unit>()
-        backgroundScope.launch { manager.chatsReopened.collect { reopened += it } }
+    fun `should ask for the lock over a damaged database once per process`() = runTest {
         val onDamaged = argumentCaptor<() -> Unit>()
         signIn()
         verify(databaseLock).openForSession(onDamaged.capture())
-        engagedCall.engaged.value = true
-
-        manager.onLocked()
-        manager.unlockAndLogin()
-        runCurrent()
-        assertEquals(0, reopened.size)
-
         onDamaged.lastValue.invoke()
+        assertTrue(manager.chatsDamaged.value)
         manager.onLocked()
-        manager.unlockAndLogin()
         runCurrent()
-        assertEquals(1, reopened.size)
+
+        signIn()
+        verify(databaseLock, times(2)).openForSession(onDamaged.capture())
+        onDamaged.lastValue.invoke()
+        assertFalse(manager.chatsDamaged.value)
+        assertTrue(manager.isAuthenticated.value)
     }
 
     @Test

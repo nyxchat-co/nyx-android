@@ -27,7 +27,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -90,7 +89,6 @@ class WebSocketInitializerSessionTest {
     private val connectWebSocketUseCase: ConnectWebSocketUseCase = mock()
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
     private val isAuthenticated = MutableStateFlow(false)
-    private val chatsReopened = MutableSharedFlow<Unit>()
 
     private val scopes = mutableListOf<CoroutineScope>()
 
@@ -106,7 +104,6 @@ class WebSocketInitializerSessionTest {
     fun setUp() = runTest {
         whenever(authStateManager.isSetupCompleted).thenReturn(MutableStateFlow(true))
         whenever(authStateManager.isAuthenticated).thenReturn(isAuthenticated)
-        whenever(authStateManager.chatsReopened).thenReturn(chatsReopened)
         whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
         whenever(connectWebSocketUseCase.invoke()).thenReturn(Result.Success(Unit))
         whenever(disconnectWebSocketUseCase.invoke()).thenReturn(Result.Success(Unit))
@@ -230,18 +227,6 @@ class WebSocketInitializerSessionTest {
 
         // Then - nothing of the whistle side is built or ended, and Tor is not touched
         assertFalse("whistleLinks" in resolved)
-    }
-
-    @Test
-    fun `should replay the inbox again when the damaged database opens again under the open session`() = runTest {
-        isAuthenticated.value = true
-        startInitializer()
-
-        chatsReopened.emit(Unit)
-        runCurrent()
-
-        verify(webSocketRepository, times(2)).replayInbox()
-        verify(connectWebSocketUseCase, times(1)).invoke()
     }
 
     @Test

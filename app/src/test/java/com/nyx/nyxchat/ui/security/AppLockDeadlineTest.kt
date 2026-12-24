@@ -173,26 +173,16 @@ class AppLockDeadlineTest {
     }
 
     @Test
-    fun `should lock and show the login when the open database turns out damaged, also before the session is on`() = runTest {
-        var tellDamaged = {}
-        databaseLock.stub { onBlocking { openForSession(any()) } doAnswer { tellDamaged = it.getArgument(0) } }
-        val watching = launch { observer.lockWhenChatsAreDamaged() }
-        signIn()
-        verifyNoInteractions(navigationHandler)
-
-        tellDamaged()
-        runCurrent()
-
-        verify(navigationHandler).navigateAndClearStack(Destinations.LOGIN)
-        assertFalse(manager.isAuthenticated.value)
-
-        // The next PIN starts without the notice, and finds the damage while it opens
+    fun `should lock and show the login when the open database turns out damaged while the PIN still opens it`() = runTest {
         databaseLock.stub { onBlocking { openForSession(any()) } doAnswer { it.getArgument<() -> Unit>(0)() } }
+        val watching = launch { observer.lockWhenChatsAreDamaged() }
+        manager.setSetupCompletedState(true)
         keyGate.load(com.nyx.nyxchat.testKeys())
+
         manager.onLoginSuccess()
         runCurrent()
 
-        verify(navigationHandler, times(2)).navigateAndClearStack(Destinations.LOGIN)
+        verify(navigationHandler).navigateAndClearStack(Destinations.LOGIN)
         assertFalse(manager.isAuthenticated.value)
         watching.cancel()
     }

@@ -23,11 +23,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -36,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -172,14 +170,12 @@ constructor(
 
     /**
      * True from the moment a query of the open session finds the database damaged until the next
-     * PIN. The session is locked on it, and the login screen says why.
+     * PIN. The session is locked on it, and the login screen says why. Once in a process: a second
+     * lock over the same page would keep the user from everything that still reads, a backup included.
      */
     val chatsDamaged: StateFlow<Boolean> = _chatsDamaged.asStateFlow()
 
-    private val _chatsReopened = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-
-    /** A PIN opened the damaged database again under a session that a call had kept, so `isAuthenticated` did not change. */
-    val chatsReopened: SharedFlow<Unit> = _chatsReopened.asSharedFlow()
+    private val damageShown = AtomicBoolean(false)
 
     /**
      * Called when the user completes the ENTIRE setup flow (after accepting Terms).
@@ -544,13 +540,12 @@ constructor(
      */
     private suspend fun startSession(returning: Boolean) {
         cancelLockTeardown()
-        val reopening = _isAuthenticated.value && _chatsDamaged.value
         _isLocked.value = false
         _chatsDamaged.value = false
         try {
             if (returning) databaseLock.requireFile()
             keyGate.open()
-            databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
+            databaseLock.openForSession(onDamaged = { if (damageShown.compareAndSet(false, true)) _chatsDamaged.value = true })
         } catch (e: Throwable) {
             if (_isAuthenticated.value) {
                 // The session a call, a backup or a transfer had kept: the PIN cancelled its close
@@ -563,7 +558,6 @@ constructor(
             throw e
         }
         _isAuthenticated.value = true
-        if (reopening) _chatsReopened.tryEmit(Unit)
     }
 
     private fun cancelLockTeardown() {
