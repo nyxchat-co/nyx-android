@@ -293,6 +293,7 @@ class ReadvertiseClosingAndWakeTest {
             webSocketRepository = webSocketRepository,
             backgroundDeliverySetting = switch,
             mailboxDids = NoMailboxDids,
+            settleMainSocket = { mock() },
         )
         return pass to registrar
     }

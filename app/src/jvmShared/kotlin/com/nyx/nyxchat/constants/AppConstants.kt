@@ -688,6 +688,13 @@ object AppConstants {
         const val PENDING_REQUEST_TTL_MS = PENDING_CONNECTION_TTL_MS + CODE_REQUEST_WINDOW_MS // 8 days
 
         /**
+         * How long a main connection has to hold before all that waited at the mediator when it came up is taken as
+         * received, so that an invite with no request can go: twice the 60 s after which the mediator sends an unACKed
+         * delivery again.
+         */
+        const val DRAIN_SETTLE_MS = 120_000L
+
+        /**
          * How long this device keeps trying to finish an accept whose INVITE-ACCEPT the mediator
          * never confirmed, counted from when the accept was recorded
          * (`PendingConnection.acceptedAt`).

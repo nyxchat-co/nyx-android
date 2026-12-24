@@ -2447,6 +2447,31 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `should drop an invite nobody answered once a later connection has brought what waited for it`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        val repository = repository()
+        val since = System.currentTimeMillis()
+        val tooOld = since - AppConstants.Invite.INVITE_KEY_TTL_MS - 1
+        world.store["unanswered"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "unanswered").toString()
+        world.store["requested"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "requested").toString()
+        world.store["accepted"] = recordWithAccept(createdAt = tooOld, recordNonce = "accepted")
+        world.store["elsewhere"] = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "elsewhere").toString()
+        world.store["open"] = JSONObject(storedRecord(createdAt = tooOld + 60_000)).put("nonce", "open").toString()
+        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
+        repository.storePendingInvitation(invitation(inviteId = "requested"))
+
+        // When
+        val dropped = repository.dropUnansweredInvites(since) { it == myDid }
+
+        // Then
+        assertEquals(listOf(myDid), dropped)
+        assertEquals(listOf("requested", "accepted", "elsewhere", "open"), world.indexedNonces())
+        assertFalse("unanswered" in world.store)
+    }
+
+    @Test
     fun `should skip the sweep while an accept is in flight`() = runTest {
         // Given - an accept waiting on the mediator, and an expired offer nobody accepted
         val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L

@@ -92,6 +92,8 @@ import kotlin.random.Random
  * @property account what the registry of this link's account holds
  * @property onAuthenticated runs on each authentication, beside the frame loop (the sends the whistle
  *   owes), and is cancelled with the session
+ * @property onQuiet runs when an authenticated socket closes by the idle rule: whatever waited for the account when it
+ *   authenticated has come
  */
 internal class WhistleLink(
     val whistleDid: String,
@@ -105,6 +107,7 @@ internal class WhistleLink(
     private val onAuthenticated: suspend (String) -> Unit,
     private val onDrained: (WhistleLink) -> Unit,
     private val onTraffic: (String) -> Unit = {},
+    private val onQuiet: (did: String, authenticatedAt: Long) -> Unit = { _, _ -> },
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
@@ -475,6 +478,8 @@ internal class WhistleLink(
 
         @Volatile var authenticated = false
 
+        @Volatile var authenticatedAt = 0L
+
         /** This socket's place in the link's life: no two sockets of a link share it. */
         val connectionId: Int = nextSocketId.incrementAndGet()
 
@@ -660,7 +665,10 @@ internal class WhistleLink(
                         outcome = Outcome.FAILED
                         break
                     }
-                    if (!live.busy() && clock() - live.lastActivity >= kind.idleCloseMs) break
+                    if (!live.busy() && clock() - live.lastActivity >= kind.idleCloseMs) {
+                        onQuiet(whistleDid, live.authenticatedAt)
+                        break
+                    }
                     continue
                 }
                 if (event is Event.Closed) {
@@ -693,6 +701,7 @@ internal class WhistleLink(
                 }
                 if (handled && !live.authenticated) {
                     live.authenticated = true
+                    live.authenticatedAt = clock()
                     authDeadline = Long.MAX_VALUE
                     _state.value = if (draining) WhistleLinkState.Draining else WhistleLinkState.Authenticated
                     demand = false

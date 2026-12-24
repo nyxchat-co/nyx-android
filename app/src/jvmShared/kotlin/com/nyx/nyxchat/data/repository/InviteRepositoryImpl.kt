@@ -1073,6 +1073,22 @@ class InviteRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun dropUnansweredInvites(since: Long, receivedOn: suspend (did: String) -> Boolean): List<String> {
+        if (!acceptMutex.tryLock()) return emptyList()
+        try {
+            val requested = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
+            val unanswered = possiblyLiveIndexEntries(System.currentTimeMillis(), onDemandNavia)
+                .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
+                .filter { it.answeredUntil < since && it.acceptedSenderDid == null && it.nonce !in requested && receivedOn(it.myPairwiseDid) }
+            return unanswered.filter { removePendingConnection(it.nonce, onDemandNavia).isSuccess }.map {
+                receiveDids.discard(it.myPairwiseDid)
+                it.myPairwiseDid
+            }
+        } finally {
+            acceptMutex.unlock()
+        }
+    }
+
     /** Adds [nonce] to the index of issued pending connections. */
     private suspend fun indexPendingConnection(nonce: String, createdAt: Long) {
         indexMutex.withLock {
