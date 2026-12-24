@@ -69,6 +69,7 @@ class InboundReceivedAtTest {
         val t0 = 1_700_000_000_000L
         val ahead = 2 * minute
         val offset = com.nyx.nyxchat.data.websocket.MediatorClockOffset()
+        offset.seed(serverTime = t0, now = t0 + ahead + 80L)
 
         val openArrives = t0 + ahead + 50L
         val openStamp = offset.adjust(t0, openArrives)
@@ -92,15 +93,28 @@ class InboundReceivedAtTest {
     }
 
     @Test
+    fun `a queued frame read before the new connection's Date keeps its own time and makes no offset`() {
+        val offset = com.nyx.nyxchat.data.websocket.MediatorClockOffset()
+        val now = 1_700_000_000_000L
+        offset.seed(now, now)
+        offset.reset()
+
+        assertEquals(now - 3_600_000L, offset.adjust(now - 3_600_000L, now))
+        assertEquals(now - 1_800_000L, offset.adjust(now - 1_800_000L, now))
+        assertEquals(now, offset.adjust(now + 5_000L, now))
+    }
+
+    @Test
     fun `a delayed frame does not lift the offset, and a new connection starts afresh`() {
         val offset = com.nyx.nyxchat.data.websocket.MediatorClockOffset()
         val sent = 1_700_000_000_000L
 
-        offset.adjust(sent, sent + 100L)
+        offset.seed(sent, sent + 100L)
         // A frame that sat in the queue for an hour is stamped with when it was sent
         assertEquals(sent - 3_600_000L + 100L, offset.adjust(sent - 3_600_000L, sent + 100L))
         // Reset: the next connection's clock offset is learned again
         offset.reset()
+        offset.seed(sent, sent + 5L)
         assertEquals(sent + 5L, offset.adjust(sent, sent + 5L))
     }
 
@@ -109,7 +123,7 @@ class InboundReceivedAtTest {
         val offset = com.nyx.nyxchat.data.websocket.MediatorClockOffset()
         val sent = 1_700_000_000_000L
 
-        offset.adjust(sent, sent + 10L)
+        offset.seed(sent, sent + 10L)
         // The mediator's time runs ahead of anything seen: the stamp is held at now
         assertEquals(sent + 500L, offset.adjust(sent + 900L, sent + 500L))
     }

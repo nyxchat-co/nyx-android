@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.INVITE_FLOW_TAG
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.TAG
 import com.nyx.nyxchat.domain.control.InviteVerificationCodec
@@ -51,8 +50,8 @@ internal fun InviteRepositoryImpl.acceptRefusal(request: AcceptInvitationRequest
         Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - invitation addressed to an unexpected DID")
         return AcceptInvitationResult.Rejected(InvitationRejectionReason.DID_MISMATCH)
     }
-    // The QR code's TTL, or, once an accept of this sender is recorded, the time that
-    // accept has to be finished: the scanner may be live on it past the QR code's TTL.
+    // The record's own time, or, once an accept of this sender is recorded, the time that
+    // accept has to be finished: the scanner may be live on it past the record's time.
     if (pending.isExpiredFor(request.senderDid, System.currentTimeMillis())) {
         Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - pending connection expired")
         return AcceptInvitationResult.Rejected(InvitationRejectionReason.EXPIRED)
@@ -124,8 +123,8 @@ internal suspend fun InviteRepositoryImpl.packAccept(
     return PackedAccept.Ready(routedAccept)
 }
 
-/** Sends the packed INVITE-ACCEPT and waits for the mediator; why it was not confirmed, or null when it was. */
-internal suspend fun InviteRepositoryImpl.sendAcceptForConfirmation(routedAccept: RoutedFrame): String? = when (webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)) {
+/** Why the mediator's [answer] to an INVITE-ACCEPT does not confirm it, or null when it does. */
+internal fun unconfirmedReason(answer: AckResult): String? = when (answer) {
     AckResult.Acked -> null
     // update_required included: the accept stays recorded and goes again once the app is current
     is AckResult.Nacked -> "refused by the mediator"

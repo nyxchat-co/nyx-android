@@ -7,12 +7,14 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.repository.BackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.coroutineScope
@@ -23,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.random.Random
@@ -96,6 +99,7 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
     private val webSocketRepository: WebSocketRepository,
     private val backgroundDeliverySetting: BackgroundDeliverySettingRepository,
     private val mailboxDids: MailboxDids,
+    private val settleMainSocket: dagger.Lazy<MainSocketSettler>,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
 ) {
     /**
@@ -194,10 +198,33 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
                     passes.withLock { invoke() }
                 }
             }
+            launch { dropUnansweredInvites() }
             passes.withLock { invoke() }
             turnedOn.consumeEach {
                 if (mediatorRoutingRepository.advertisesAttributes()) passes.withLock { invoke() }
             }
+        }
+    }
+
+    /**
+     * Drops the invites on this connection that nobody answered in time, closes their DIDs and lets the main socket
+     * go if they were all that held it ([InviteRepository.dropUnansweredInvites]). An invite is judged by a moment the
+     * connection had been up for, [AppConstants.Invite.DRAIN_SETTLE_MS] later, when all that waited at the mediator
+     * then has come. Runs until the caller cancels it.
+     */
+    private suspend fun dropUnansweredInvites() {
+        while (true) {
+            val since = System.currentTimeMillis()
+            delay(AppConstants.Invite.DRAIN_SETTLE_MS)
+            val dropped = source(SOURCE_UNANSWERED) {
+                inviteRepository.dropUnansweredInvites(since) { did -> mailboxDids.withoutMailboxes(listOf(did)).isNotEmpty() }
+            }
+            if (dropped.isNotEmpty()) {
+                dropped.forEach { advertise(it, AdvertiseRequest.Changed) }
+                // The disconnect cancels this pass, and must not be cut short by that
+                withContext(NonCancellable) { settleMainSocket.get()() }
+            }
+            delay(UNANSWERED_INTERVAL_MS)
         }
     }
 
@@ -252,5 +279,8 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
         const val SOURCE_CONVERSATION = "conversation"
         const val SOURCE_AGED_OUT = "aged-out pending"
         const val SOURCE_LINK = "link"
+        const val SOURCE_UNANSWERED = "unanswered invite"
+
+        const val UNANSWERED_INTERVAL_MS = 60L * 60 * 1_000
     }
 }

@@ -38,6 +38,7 @@ import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 import dev.chrisbanes.haze.HazeState
+import java.util.UUID
 
 /**
  * Create Group Modal - for creating a new group chat
@@ -98,6 +99,8 @@ internal fun ColumnScope.CreateGroupModalContent(
     onCancel: () -> Unit,
     onCreate: () -> Unit,
 ) {
+    // No chat exists yet, so the colour comes from an id made for this sheet alone
+    val avatarSeed = remember { UUID.randomUUID().toString() }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -135,7 +138,7 @@ internal fun ColumnScope.CreateGroupModalContent(
                 .clip(RoundedCornerShape(Dimensions.avatarCornerRadiusListItem))
                 .clickable(onClickLabel = pickLabel, role = Role.Button, onClick = onPickPicture)
             if (pictureUri == null) {
-                GlassAvatarFrame(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
+                AvatarTile(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
                     NyxIcon(
                         glyph = NyxIcons.MaskFilled,
                         contentDescription = pickLabel,
@@ -145,7 +148,8 @@ internal fun ColumnScope.CreateGroupModalContent(
                 }
             } else {
                 AvatarImage(
-                    seed = groupName.ifBlank { profileInitials },
+                    name = groupName.ifBlank { profileInitials },
+                    seed = avatarSeed,
                     imageUrl = pictureUri,
                     size = Dimensions.avatarSizeLarge,
                     cornerRadius = Dimensions.avatarCornerRadiusListItem,

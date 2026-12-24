@@ -13,6 +13,7 @@ import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
+import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
@@ -36,6 +37,7 @@ import javax.inject.Singleton
  * What ties the mailbox links to the rest of the open app for one session (`docs/protocols/mailboxes.md`,
  * "Connection strategy"):
  * - a link that authenticates sends what its chat queued while it was down;
+ * - a link that ends quiet drops the invite of its mailbox once nobody can answer it any more;
  * - a send, a frame and a wake-log hit tell the [MailboxScheduler], which decides which links are up;
  * - the wake stream is followed while the app is open, and the slots that hit dial their mailboxes;
  * - the stay-connected service runs exactly while the level is Maximum, whatever an earlier run left;
@@ -55,6 +57,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private val accountDao: dagger.Lazy<AccountDao>,
     private val messages: dagger.Lazy<MessageRepository>,
     private val unlinks: dagger.Lazy<UnlinkRetry>,
+    private val invites: dagger.Lazy<InviteRepository>,
     @WebSocketScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
@@ -64,6 +67,7 @@ class MailboxSessionWiring @Inject internal constructor(
         if (jobs.any { it.isActive }) return
         jobs = listOf(
             scope.launch { links.authentications.collect { did -> flushQueue(did) } },
+            scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
             scope.launch { registry.observeWake().collect { rows -> syncWake(rows) } },
@@ -119,6 +123,16 @@ class MailboxSessionWiring @Inject internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A mailbox link could not send what it owed (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun dropUnansweredInvite(mailbox: QuietMailbox) {
+        try {
+            invites.get().dropUnansweredInvites(mailbox.since) { it == mailbox.did }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The invite of a mailbox was not checked (${e.javaClass.simpleName})")
         }
     }
 

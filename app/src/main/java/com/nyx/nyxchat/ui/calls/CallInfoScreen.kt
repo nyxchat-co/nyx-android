@@ -107,6 +107,7 @@ fun CallInfoScreen(
             item {
                 Header(
                     name = name,
+                    seed = conversationId,
                     avatar = state.contact?.avatarRef,
                     callsDimmed = state.blocked || !entry.isCallable(),
                     onMessage = openChat,
@@ -221,7 +222,7 @@ private fun TopBar(onBack: () -> Unit, onMore: () -> Unit) {
 }
 
 @Composable
-private fun Header(name: String, avatar: AvatarRef?, callsDimmed: Boolean, onMessage: () -> Unit, onCall: (CallMedia) -> Unit) {
+private fun Header(name: String, seed: String, avatar: AvatarRef?, callsDimmed: Boolean, onMessage: () -> Unit, onCall: (CallMedia) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -229,7 +230,7 @@ private fun Header(name: String, avatar: AvatarRef?, callsDimmed: Boolean, onMes
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
     ) {
-        AvatarImage(seed = name, imageUrl = null, avatar = avatar, size = AvatarSize, cornerRadius = AvatarCornerRadius, contentDescription = null)
+        AvatarImage(name = name, seed = seed, imageUrl = null, avatar = avatar, size = AvatarSize, cornerRadius = AvatarCornerRadius, contentDescription = null)
         Text(
             text = name,
             style = MaterialTheme.typography.titleLarge,

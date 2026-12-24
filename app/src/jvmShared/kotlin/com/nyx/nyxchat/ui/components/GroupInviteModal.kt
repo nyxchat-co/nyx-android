@@ -35,6 +35,7 @@ import dev.chrisbanes.haze.HazeState
  * Shows the three things the decision hinges on: who invited you, which group, and what joining
  * exposes about you to the people already in it.
  *
+ * @param groupId Id of the group the invite is to: the same one the group's chat will have, so the avatar keeps its colour once joined.
  * @param groupName Name the inviter gave the group. Blank when the peer omitted it, in which case
  *   a neutral placeholder is shown rather than an empty field.
  * @param error String resource for an inline error, or null. A resource id rather than text: the
@@ -44,6 +45,7 @@ import dev.chrisbanes.haze.HazeState
 fun GroupInviteModal(
     inviterName: String,
     groupName: String,
+    groupId: String,
     isLoading: Boolean,
     @StringRes error: Int?,
     onIgnore: () -> Unit,
@@ -69,7 +71,8 @@ fun GroupInviteModal(
                 .padding(top = 20.dp, bottom = 20.dp),
         ) {
             AvatarImage(
-                seed = groupLabel,
+                name = groupLabel,
+                seed = groupId,
                 size = Dimensions.avatarSizeLarge,
                 cornerRadius = Dimensions.avatarCornerRadiusListItem,
             )

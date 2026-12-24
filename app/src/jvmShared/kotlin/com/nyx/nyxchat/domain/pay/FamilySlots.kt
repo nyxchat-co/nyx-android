@@ -35,8 +35,8 @@ fun interface SlotsTransport {
     /** `POST /v1/family/slots`: [hashes] (lowercase hex of the SHA-256 of each code) become the purchase's slots and no others. */
     suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply
 
-    /** `POST /v1/family/slots/count`: how many slots of the purchase still work, null when the issuer did not say. */
-    suspend fun count(purchase: Credential): Int? = null
+    /** `POST /v1/family/slots/count`: how many slots of the purchase that still work are not in [hashes], null when the issuer did not say. */
+    suspend fun others(purchase: Credential, hashes: List<String>): Int? = null
 }
 
 sealed interface SlotsResult {
@@ -80,7 +80,7 @@ class FamilySlots @Inject constructor(
 
     // The mark is for an issuer that does not answer: a phone the payer no longer uses still finds its own there
     private suspend fun knowsAll(held: List<String>): Boolean {
-        withTimeoutOrNull(COUNT_WAIT_MS) { purchase()?.let { transport.count(it) } }?.let { return it <= held.size }
+        withTimeoutOrNull(COUNT_WAIT_MS) { purchase()?.let { transport.others(it, held.distinct().map(::hashHex)) } }?.let { return it == 0 }
         return when (val mark = codes.acceptedMark) {
             null -> held.isEmpty() && play.boughtFirstFamily
             else -> mark == markOf(held)

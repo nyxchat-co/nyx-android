@@ -74,6 +74,7 @@ fun ContactInfoSheet(
     LaunchedEffect(viewModel) { viewModel.onOpened() }
     ContactInfoContent(
         state = state,
+        conversationId = conversationId,
         onAdvancedToggled = viewModel::onAdvancedToggled,
         onDigitsMatch = viewModel::onDigitsMatch,
         onClearVerification = viewModel::onClearVerificationClicked,
@@ -93,6 +94,7 @@ fun ContactInfoSheet(
 @Composable
 internal fun ContactInfoContent(
     state: ContactInfoUiState,
+    conversationId: String,
     onAdvancedToggled: () -> Unit,
     onDigitsMatch: () -> Unit,
     onClearVerification: () -> Unit,
@@ -116,7 +118,8 @@ internal fun ContactInfoContent(
     ) {
         if (security == null) return@BottomSheetModal
         AvatarImage(
-            seed = security.theirName,
+            name = security.theirName,
+            seed = conversationId,
             avatar = security.picture,
             size = Dimensions.avatarSizeChatHeader,
             cornerRadius = Dimensions.avatarCornerRadiusChatHeader,

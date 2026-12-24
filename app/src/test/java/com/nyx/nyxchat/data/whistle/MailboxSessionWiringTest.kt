@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.wake.WakeSlot
 import com.nyx.nyxchat.data.wake.WakeState
 import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
+import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
@@ -28,6 +29,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -57,6 +60,7 @@ class MailboxSessionWiringTest {
     }
 
     private val authentications = MutableSharedFlow<String>()
+    private val quiet = MutableSharedFlow<QuietMailbox>()
     private val sends = MutableSharedFlow<String>()
     private val traffic = MutableSharedFlow<String>()
     private val hits = MutableSharedFlow<Set<String>>()
@@ -70,12 +74,14 @@ class MailboxSessionWiringTest {
     private val accountDao: AccountDao = mock<AccountDao>().also { runBlocking { whenever(it.wakePadSeed()).thenReturn(Base64Url.encode(TEST_PAD_SEED)) } }
     private val messages: MessageRepository = mock()
     private val unlinks: UnlinkRetry = mock()
+    private val invites: InviteRepository = mock()
     private var maximum = false
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
 
     private fun TestScope.wiring(): MailboxSessionWiring {
         whenever(links.authentications).thenReturn(authentications)
+        whenever(links.quiet).thenReturn(quiet)
         whenever(links.sends).thenReturn(sends)
         whenever(links.traffic).thenReturn(traffic)
         whenever(registry.observeWake()).thenReturn(rows)
@@ -88,7 +94,7 @@ class MailboxSessionWiringTest {
 
                 override val isLevelChosen = true
             },
-            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, backgroundScope, StandardTestDispatcher(testScheduler),
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, backgroundScope, StandardTestDispatcher(testScheduler),
         )
             .also { it.start() }
     }
@@ -115,6 +121,19 @@ class MailboxSessionWiringTest {
         runCurrent()
 
         verify(unlinks).run()
+    }
+
+    @Test
+    fun `a mailbox that ends quiet has its own unanswered invite dropped`() = runTest {
+        wiring()
+        runCurrent()
+
+        quiet.emit(QuietMailbox(BOX_A, since = 7L))
+        runCurrent()
+
+        val receivedOn = argumentCaptor<suspend (String) -> Boolean>()
+        verify(invites).dropUnansweredInvites(eq(7L), receivedOn.capture())
+        assertEquals(listOf(true, false), listOf(receivedOn.firstValue(BOX_A), receivedOn.firstValue("did:peer:2.EzOther")))
     }
 
     @Test

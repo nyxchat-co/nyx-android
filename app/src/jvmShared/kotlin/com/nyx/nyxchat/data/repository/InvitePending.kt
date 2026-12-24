@@ -76,11 +76,11 @@ internal suspend fun InviteRepositoryImpl.readPendingConnection(nonce: String, n
 
 /**
  * The index entries whose record may still be live ([PendingConnection.isLive]), by the index
- * timestamp alone. An accept is recorded only while its QR code is unexpired, so a record whose
+ * timestamp alone. An accept is recorded only while its record is unexpired, so a record whose
  * entry is older than both TTLs together cannot hold a live accept either.
  */
 internal suspend fun InviteRepositoryImpl.possiblyLiveIndexEntries(now: Long, navia: AcceptNavia): List<Pair<String, Long>> = readPendingIndex(navia).filter { (_, createdAt) ->
-    now - createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS
+    now - createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS
 }
 
 /** [deletePendingConnection], with the record and the index reached through [navia]. */
