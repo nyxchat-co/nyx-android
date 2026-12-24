@@ -78,9 +78,11 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
     }
 
     fun askRemove(code: String) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             val knowsAll = unlessLocked(false) { slots.knowsAll() }
-            _state.update { it.copy(removing = code, removingCancelsOthers = !knowsAll) }
+            _state.update { it.copy(busy = false, removing = code, removingCancelsOthers = !knowsAll) }
         }
     }
 

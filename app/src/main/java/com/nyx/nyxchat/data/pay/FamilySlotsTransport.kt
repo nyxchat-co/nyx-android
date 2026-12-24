@@ -11,9 +11,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * `POST /v1/family/slots` over the routes of [PayHttp], the same as an issue: over Tor to the mediator's
+ * `POST /v1/family/slots` and its `/count` over the routes of [PayHttp], the same as an issue: over Tor to the mediator's
  * onion service, which hands the path on, and on the plain network to the issuer's own host. The family
- * purchase is the credential; the request carries the hashes of the codes and nothing else.
+ * purchase is the credential; beside it a replacement carries the hashes of the codes, and the count nothing.
  */
 @Singleton
 class FamilySlotsTransport @Inject constructor(
@@ -22,11 +22,7 @@ class FamilySlotsTransport @Inject constructor(
     private val origin: PayIssuerOrigin,
 ) : SlotsTransport {
     override suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply {
-        val body = JSONObject()
-            .put("credential", JSONObject().put("kind", purchase.kind).put("value", purchase.value))
-            .put("slots", JSONArray(hashes))
-            .toString()
-        val answer = http.send(PayRequest(onionHosts.hosts, ONION_PATH, origin.url?.let { it + CLEARNET_PATH }, body)) ?: return SlotsReply.UNREACHABLE
+        val answer = post(PATH, body(purchase).put("slots", JSONArray(hashes))) ?: return SlotsReply.UNREACHABLE
         if (answer.status == 200) return SlotsReply.OK
         val error = try {
             JSONObject(answer.body).optString("error")
@@ -40,8 +36,20 @@ class FamilySlotsTransport @Inject constructor(
         }
     }
 
+    override suspend fun count(purchase: Credential): Int? {
+        val answer = post("$PATH/count", body(purchase))?.takeIf { it.status == 200 } ?: return null
+        return try {
+            JSONObject(answer.body).getInt("slots")
+        } catch (e: JSONException) {
+            null
+        }
+    }
+
+    private fun body(purchase: Credential) = JSONObject().put("credential", JSONObject().put("kind", purchase.kind).put("value", purchase.value))
+
+    private suspend fun post(path: String, body: JSONObject): PayResponse? = http.send(PayRequest(onionHosts.hosts, "/pay$path", origin.url?.let { it + path }, body.toString()))
+
     private companion object {
-        const val ONION_PATH = "/pay/v1/family/slots"
-        const val CLEARNET_PATH = "/v1/family/slots"
+        const val PATH = "/v1/family/slots"
     }
 }

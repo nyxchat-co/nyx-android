@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.pay
 
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -27,6 +28,8 @@ class FamilySlotsTest {
 
     private class Transport(var reply: SlotsReply = SlotsReply.OK) : SlotsTransport {
         val sent = mutableListOf<Pair<Credential, List<String>>>()
+        var held: Int? = null
+        override suspend fun count(purchase: Credential) = held
         override suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply {
             sent += purchase to hashes
             return reply
@@ -63,6 +66,33 @@ class FamilySlotsTest {
         assertEquals("the codes were lost here", SlotsResult.Unconfirmed, slots.add())
         slots.reset()
         assertEquals("the empty set was sent from here", SlotsResult.Done(listOf("code-2")), slots.add())
+    }
+
+    @Test
+    fun `the issuer's count decides over what this phone remembers`() = runTest {
+        slots.add(confirmed = true)
+        transport.held = 2
+        assertFalse("an old phone, and another one made a code since", slots.knowsAll())
+        assertEquals(SlotsResult.Unconfirmed, slots.add())
+
+        transport.held = 1
+        assertEquals(SlotsResult.Done(listOf("code-0", "code-1")), slots.add())
+
+        store.clear()
+        transport.held = 0
+        assertEquals("nothing to cancel", SlotsResult.Done(listOf("code-2")), slots.add())
+    }
+
+    @Test
+    fun `a count that does not come leaves the decision to what this phone remembers`() = runTest {
+        val silent = object : SlotsTransport by transport {
+            override suspend fun count(purchase: Credential): Int? = awaitCancellation()
+        }
+        val slots = FamilySlots(store, silent, play) { "code" }
+        assertFalse(slots.knowsAll())
+
+        slots.add(confirmed = true)
+        assertTrue(slots.knowsAll())
     }
 
     @Test

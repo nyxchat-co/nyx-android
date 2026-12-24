@@ -4,6 +4,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -30,9 +31,12 @@ interface SlotCodeStore {
 /** What the issuer answered to the replacement of the family's slots. */
 enum class SlotsReply { OK, NOT_ENTITLED, REJECTED, UNREACHABLE }
 
-/** `POST /v1/family/slots`: [hashes] (lowercase hex of the SHA-256 of each code) become the purchase's slots and no others. */
 fun interface SlotsTransport {
+    /** `POST /v1/family/slots`: [hashes] (lowercase hex of the SHA-256 of each code) become the purchase's slots and no others. */
     suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply
+
+    /** `POST /v1/family/slots/count`: how many slots of the purchase still work, null when the issuer did not say. */
+    suspend fun count(purchase: Credential): Int? = null
 }
 
 sealed interface SlotsResult {
@@ -74,11 +78,16 @@ class FamilySlots @Inject constructor(
     /** Whether a change here cancels no code but the ones it means to, as far as this phone can tell. */
     suspend fun knowsAll(): Boolean = knowsAll(codes.all())
 
-    // A phone the payer no longer uses still finds its own mark, and does not see the codes made since on another one
-    private fun knowsAll(held: List<String>): Boolean = when (val mark = codes.acceptedMark) {
-        null -> held.isEmpty() && play.boughtFirstFamily
-        else -> mark == markOf(held)
+    // The mark is for an issuer that does not answer: a phone the payer no longer uses still finds its own there
+    private suspend fun knowsAll(held: List<String>): Boolean {
+        withTimeoutOrNull(COUNT_WAIT_MS) { purchase()?.let { transport.count(it) } }?.let { return it <= held.size }
+        return when (val mark = codes.acceptedMark) {
+            null -> held.isEmpty() && play.boughtFirstFamily
+            else -> mark == markOf(held)
+        }
     }
+
+    private suspend fun purchase(): Credential? = credentialsOf(play.holdings().orEmpty().filter { PlayProducts.FAMILY in it.products }).firstOrNull()
 
     /** Without [confirmed], an add that may cancel codes this phone does not know sends nothing and answers [SlotsResult.Unconfirmed]. */
     suspend fun add(confirmed: Boolean = false): SlotsResult = lock.withLock {
@@ -95,7 +104,7 @@ class FamilySlots @Inject constructor(
     suspend fun reset(): SlotsResult = lock.withLock { replace(emptyList()) { codes.clear() } }
 
     private suspend fun replace(next: List<String>, then: suspend () -> Unit): SlotsResult {
-        val purchase = credentialsOf(play.holdings().orEmpty().filter { PlayProducts.FAMILY in it.products }).firstOrNull() ?: return SlotsResult.NoFamilyPurchase
+        val purchase = purchase() ?: return SlotsResult.NoFamilyPurchase
         return withContext(NonCancellable) {
             when (transport.replace(purchase, next.map(::hashHex))) {
                 SlotsReply.OK -> {
@@ -112,6 +121,7 @@ class FamilySlots @Inject constructor(
 
     companion object {
         const val MAX_SLOTS = 4
+        private const val COUNT_WAIT_MS = 20_000L
 
         /** Names a set of codes without naming a code. */
         private fun markOf(codes: List<String>): String = hashHex(codes.map(::hashHex).sorted().joinToString(","))
