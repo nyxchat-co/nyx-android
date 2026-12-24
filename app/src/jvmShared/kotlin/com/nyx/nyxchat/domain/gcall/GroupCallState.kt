@@ -16,6 +16,8 @@ data class GroupCallParticipant(
     val camera: Boolean,
     val speaking: Boolean,
     val proven: Boolean,
+    /** Colours the avatar: the direct chat with this member when there is one, else their group DID. */
+    val seed: String = memberDid,
 ) {
     // The DID and the name name a person
     override fun toString(): String = "GroupCallParticipant(muted=$muted, camera=$camera, speaking=$speaking, proven=$proven)"
@@ -125,7 +127,7 @@ sealed interface GroupCallEvent {
 }
 
 /** What the screen shows of a member of the roster. */
-data class RosterEntry(val name: String, val avatar: AvatarRef?) {
+data class RosterEntry(val name: String, val avatar: AvatarRef?, val chatId: String? = null, val firstDid: String? = null) {
     override fun toString(): String = "RosterEntry"
 }
 

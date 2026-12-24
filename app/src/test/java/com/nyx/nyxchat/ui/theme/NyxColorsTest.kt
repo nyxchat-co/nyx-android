@@ -34,6 +34,7 @@ class NyxColorsTest {
         assertEquals(Color(0x801C2531), dark.sheetGlassStrong)
         assertEquals(Color(0xF2121821), dark.actionBar)
         assertEquals(Color(0xFF2A2D3A), dark.placeholder)
+        assertEquals(Color(0x40FFFFFF), dark.photoHairline)
         assertEquals(Color(0xFFEF4444), dark.errorText)
         assertEquals(Color(0xFFFF8A80), dark.errorTextSoft)
         assertEquals(Color(0xFFE22B1F), dark.danger)
@@ -54,8 +55,14 @@ class NyxColorsTest {
         assertEquals(Color.White, dark.paper)
         assertEquals(
             listOf(
-                0xFF3D5C93, 0xFF2F4087, 0xFF802F45, 0xFF34594D, 0xFF5E4A2A, 0xFF41522E,
-                0xFF522E41, 0xFF2E4152, 0xFF553D2F, 0xFF3D552F, 0xFF2F3D55, 0xFF552F3D,
+                0xFF4A6FB0, 0xFF2F4087,
+                0xFF536AC2, 0xFF522E41,
+                0xFFB24F68, 0xFF552F3D,
+                0xFF4D796B, 0xFF2E4152,
+                0xFF846C45, 0xFF553D2F,
+                0xFF62774B, 0xFF34594D,
+                0xFF91637A, 0xFF2F3D55,
+                0xFF5B7389, 0xFF3D5C93,
             ).map { Color(it) },
             dark.avatarPalette,
         )
@@ -130,6 +137,19 @@ class NyxColorsTest {
         assertEquals(dark.onMedia, light.onMedia)
         assertEquals(dark.paper, light.paper)
         assertEquals(dark.avatarPalette, light.avatarPalette)
+        assertEquals(dark.onAvatar, light.onAvatar)
+    }
+
+    @Test
+    fun `white initials read on every gradient of the avatar palette across the whole tile`() {
+        val colors = dark.avatarPalette
+        assertEquals(16, colors.size)
+        for (pair in 0 until colors.size / 2) {
+            for (step in 0..16) {
+                val at = androidx.compose.ui.graphics.lerp(colors[2 * pair], colors[2 * pair + 1], step / 16f)
+                assertContrast("pair $pair at $step/16", dark.onAvatar, at, BODY)
+            }
+        }
     }
 
     @Test

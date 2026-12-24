@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +28,7 @@ import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 import dev.chrisbanes.haze.HazeState
+import java.util.UUID
 
 /**
  * Accept Connection Invitation Modal
@@ -46,6 +48,8 @@ fun AcceptInvitationModal(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
+    // No chat exists yet, so the colour comes from an id made for this sheet alone
+    val avatarSeed = remember { UUID.randomUUID().toString() }
     // While the accept runs (about 20 s at most, twice that behind an accept the invite outbox
     // is sending) the sheet stays up: a swipe, back press or tap outside would count as
     // Ignore, and the accept's result belongs on this modal.
@@ -64,7 +68,8 @@ fun AcceptInvitationModal(
                 .padding(top = 20.dp, bottom = 20.dp),
         ) {
             AvatarImage(
-                seed = contactName,
+                name = contactName,
+                seed = avatarSeed,
                 size = Dimensions.avatarSizeLarge,
                 cornerRadius = Dimensions.avatarCornerRadiusListItem,
             )

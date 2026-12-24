@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -49,8 +50,8 @@ fun ProfileCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AvatarImage(
-            // Seeded on the name so the generated initials and colour follow a rename.
-            seed = displayName,
+            name = displayName,
+            seed = AvatarGradient.OWN_SEED,
             imageUrl = avatarUrl,
             avatar = avatar,
             size = Dimensions.settingsProfileAvatarSize,
