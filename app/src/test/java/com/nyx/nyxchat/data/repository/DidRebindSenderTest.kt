@@ -1069,6 +1069,7 @@ class DidRebindSenderTest {
                 whenever(links.sendVia(eq(NEW), any(), any())).thenReturn(AckResult.Acked)
             }
             clearInvocations(registry, links, advertiser, receiveDids, lists)
+            backupMarks = 0
 
             sender.settle()
 
@@ -1083,6 +1084,7 @@ class DidRebindSenderTest {
                 else -> Outcome.NOTHING
             }
             assertEquals(flip.name, flip.outcome, outcome)
+            assertEquals("${flip.name}: only a first send puts the backups out of date", if (sent && flip.row.rebindSentAt == 0L) 1 else 0, backupMarks)
         }
     }
 
