@@ -1,13 +1,16 @@
 package com.nyx.nyxchat.domain.group.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +58,7 @@ import javax.inject.Singleton
 class RetryPendingGroupFramesUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val webSocketRepository: WebSocketRepository,
+    private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
 ) {
 
     companion object {
@@ -105,17 +109,31 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
             Logger.d(TAG, "Group outbox sweep already in flight - skipping this request")
             return Summary(attempted = 0, completed = 0, skipped = 0)
         }
-
         return try {
-            sweep()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
-            Logger.w(TAG, "Group outbox sweep failed: ${e.javaClass.simpleName}")
-            Summary(attempted = 0, completed = 0, skipped = 0)
+            sweepOrNothing()
         } finally {
             sweepLock.unlock()
+        }
+    }
+
+    private suspend fun sweepOrNothing(): Summary = try {
+        sweep()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
+        Logger.w(TAG, "Group outbox sweep failed: ${e.javaClass.simpleName}")
+        Summary(attempted = 0, completed = 0, skipped = 0)
+    }
+
+    /**
+     * Sweeps when the time of each frame queued for later comes, until cancelled with the connection. Waits for a sweep that is
+     * running, which may have read the queues before that time.
+     */
+    suspend fun sweepWhenDue() {
+        catchUps.due().collect { dueAt ->
+            delay(dueAt - System.currentTimeMillis() + 1)
+            sweepLock.withLock { sweepOrNothing() }
         }
     }
 

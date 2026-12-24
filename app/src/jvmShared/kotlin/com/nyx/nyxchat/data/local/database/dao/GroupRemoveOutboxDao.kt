@@ -24,6 +24,9 @@ interface GroupRemoveOutboxDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun enqueue(rows: List<GroupRemoveOutboxEntity>)
 
+    @Query("SELECT * FROM group_remove_outbox")
+    suspend fun getAllQueued(): List<GroupRemoveOutboxEntity>
+
     /**
      * Every removal still owed for [groupId], oldest first.
      */

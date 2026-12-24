@@ -7,11 +7,14 @@ import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupRosterOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.domain.control.InboundSync
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -26,9 +29,13 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.routed
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -44,7 +51,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNotNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -106,6 +115,9 @@ class GroupRepositoryImplRemoveTest {
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser = mock()
     private val connected = MutableStateFlow(true)
 
+    private var justBack = false
+    private val sync: SentSync = mock()
+
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
     private val packed = mutableListOf<Triple<String, String, String>>()
 
@@ -135,6 +147,12 @@ class GroupRepositoryImplRemoveTest {
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
+            catchUps = object : GroupCatchUpSchedule {
+                override fun due() = emptyFlow<Long>()
+
+                override fun isJustBack() = justBack
+            },
+            sync = dagger.Lazy { sync },
         )
         handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
 
@@ -151,6 +169,50 @@ class GroupRepositoryImplRemoveTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    // a member who was away
+
+    @Test
+    fun `should send what a returning member missed when its time comes, a leave marked as one, and nothing to one removed meanwhile`() = runTest {
+        // Given we created the group, Dave left it, and Bob and Carol, back after a long absence, are owed that leave
+        givenGroup(creator = OUR_GROUP_DID)
+        repository.recordMemberLeft(GROUP_ID, DAVE_GROUP_DID).getOrThrow()
+        val leave = GroupRemoveOutboxEntity(GROUP_ID, removedDid = DAVE_GROUP_DID, recipientDid = BOB_GROUP_DID, ourGroupDid = OUR_GROUP_DID, queuedAt = System.currentTimeMillis() + 60_000L)
+        database.groupRosterOutboxDao().clearGroup(GROUP_ID)
+        database.groupRosterOutboxDao().enqueueIfAbsent(GroupRosterOutboxEntity(GROUP_ID, BOB_GROUP_DID, queuedAt = leave.queuedAt))
+        database.groupRemoveOutboxDao().enqueue(listOf(leave))
+
+        // When a sweep comes before that time
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRemove(GROUP_ID).getOrThrow())
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRoster(GROUP_ID).getOrThrow())
+        assertTrue(packed.isEmpty())
+
+        // And one after it, with Carol removed since
+        database.groupMemberDao().markLeft(GROUP_ID, CAROL_GROUP_DID, 5_000L, "REMOVED")
+        database.groupRemoveOutboxDao().remove(GROUP_ID, DAVE_GROUP_DID, BOB_GROUP_DID)
+        database.groupRemoveOutboxDao().enqueue(listOf(leave.copy(queuedAt = 1_000L), leave.copy(recipientDid = CAROL_GROUP_DID, queuedAt = 1_000L)))
+        repository.resendPendingRemove(GROUP_ID).getOrThrow()
+
+        // Then only Bob hears of it, and nothing stays queued for Carol
+        val (envelope, _, to) = packed.single()
+        assertEquals(BOB_GROUP_DID, to)
+        val body = JSONObject(envelope).getJSONObject("body")
+        assertEquals(DAVE_GROUP_DID, body.getString("did"))
+        assertTrue(body.getBoolean("left"))
+        assertTrue(repository.getGroupsWithPendingRemove().isEmpty())
+    }
+
+    @Test
+    fun `should record a leave the creator passes on as a leave, and as a removal when this device was never away`() = runTest {
+        givenGroup(creator = BOB_GROUP_DID)
+        for ((did, back) in listOf(CAROL_GROUP_DID to true, DAVE_GROUP_DID to false)) {
+            justBack = back
+            handler.handleMessage(JSONObject(remove(from = BOB_GROUP_DID, did = did)).apply { getJSONObject("body").put("left", true) }.toString())
+        }
+
+        assertEquals("LEFT", database.groupMemberDao().getMember(GROUP_ID, CAROL_GROUP_DID)?.leftReason)
+        assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, DAVE_GROUP_DID)?.leftReason)
     }
 
     // receiving: accepted only from the creator
@@ -865,6 +927,60 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
+    fun `should carry out a removal our other device made as our own, under the DID the member is on now`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        database.groupMemberDao().moveDid(GROUP_ID, CAROL_GROUP_DID, CAROL_NEW_GROUP_DID, at = 5_000L)
+
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = CAROL_GROUP_DID)))
+
+        assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, CAROL_NEW_GROUP_DID)?.leftReason)
+        assertEquals(setOf(BOB_GROUP_DID, DAVE_GROUP_DID), repository.getOtherMemberDids(GROUP_ID).toSet())
+        verify(sync).memberRemoved(eq(GROUP_ID), eq(CAROL_GROUP_DID), isNotNull())
+    }
+
+    @Test
+    fun `should not carry out our other device's removal in a group somebody else created`() = runTest {
+        givenGroup(creator = BOB_GROUP_DID)
+
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = CAROL_GROUP_DID)))
+
+        assertNothingChanged()
+    }
+
+    @Test
+    fun `should owe the removal to our other devices before the first frame goes, and send it when the screen is gone`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        val packing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        whenever(naviaManager.packRouted(any(), any(), any())).doSuspendableAnswer { invocation ->
+            packing.complete(Unit)
+            release.await()
+            routed(packedFor(invocation.getArgument(2)))
+        }
+
+        val caller = launch { repository.removeMember(GROUP_ID, CAROL_GROUP_DID) }
+        packing.await()
+        verify(sync).memberRemoved(GROUP_ID, CAROL_GROUP_DID, null)
+        verify(sync, never()).flushChat(any())
+        caller.cancel()
+        release.complete(Unit)
+        caller.join()
+
+        verify(sync).flushChat(GROUP_ID)
+    }
+
+    @Test
+    fun `should not remove a member our other devices cannot be told of`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        whenever(sync.memberRemoved(any(), any(), anyOrNull())).thenThrow(IllegalStateException("disk"))
+
+        assertTrue(repository.removeMember(GROUP_ID, CAROL_GROUP_DID).isFailure)
+
+        assertNothingChanged()
+        assertTrue(database.groupRemoveOutboxDao().getQueued(GROUP_ID).isEmpty())
+    }
+
+    @Test
     fun `should keep the removal queued while offline and deliver it, to the removed member too, on the next connection`() = runTest {
         // Given we removed Carol while offline
         givenGroup(creator = OUR_GROUP_DID)
@@ -1279,6 +1395,9 @@ class GroupRepositoryImplRemoveTest {
             },
         )
     }.toString()
+
+    /** [frame] as the sync applier hands it over: a frame of ours in the group. */
+    private fun fromOurOtherDevice(frame: String) = InboundSync.mark(JSONObject(frame), GROUP_ID).toString()
 
     /** A roster frame; the entry whose DID is [admin] is marked `"admin": true`. */
     private fun roster(from: String, vararg members: Pair<String, String>, admin: String? = null) = JSONObject().apply {

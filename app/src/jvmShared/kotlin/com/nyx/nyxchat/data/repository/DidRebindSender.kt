@@ -19,6 +19,7 @@ import com.nyx.nyxchat.data.whistle.MailboxRegistry
 import com.nyx.nyxchat.data.whistle.MailboxState
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -104,6 +105,7 @@ class DidRebindSender @Inject constructor(
     private val account: LinkedDevices = LinkedDevices.Single,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
     private val engagedCall: EngagedCallHook = NoEngagedCallHook(),
+    private val backup: BackupOutdated = BackupOutdated.None,
 ) : RebindProgressSource,
     GroupMoveLeave,
     ChatMoves {
@@ -197,8 +199,11 @@ class DidRebindSender @Inject constructor(
     /**
      * Records that the rebind of [move] went out. Back, D's `in` mark is funded only now: a rebind that never left, or an attempt that
      * is tried again every few minutes, spends no token. A failed fund leaves D parked, as for any DID without a token.
+     *
+     * The first send puts every backup out of date. A [resend] changes nothing about that.
      */
-    private suspend fun markSent(move: Move, at: Long, group: Boolean) {
+    private suspend fun markSent(move: Move, at: Long, group: Boolean, resend: Boolean = false) {
+        if (!resend) backup.mark()
         if (!move.back) return registry.markRebindSent(move.new, move.old, at)
         registry.markBackSent(move.link, at)
         try {
@@ -555,7 +560,7 @@ class DidRebindSender @Inject constructor(
                     now >= row.oldCloseAt -> if (send(move, peer).left) markSent(move, now, group = false)
                 }
                 row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now)
-                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (send(move, peer).left) markSent(move, now, group = false)
+                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (send(move, peer).left) markSent(move, now, group = false, resend = true)
                 row.confirmedAt == 0L && !wanted && now - row.rebindSentAt >= ABANDON_AFTER_MS -> undo(move)
                 // A chat that moved to a mailbox while the level fell is moved back in its turn, so its old DID is not kept open for days
                 row.confirmedAt != 0L && !move.back && !maximum && row.oldCloseAt > now + HASTEN_MAX_MS -> registry.setCloseAt(move.link, now + spreadMs(HASTEN_MIN_MS, HASTEN_MAX_MS))

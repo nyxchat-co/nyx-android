@@ -40,6 +40,11 @@ interface BackupReminderSettings {
     fun lastRemindedAt(): Long?
 
     fun setLastRemindedAt(at: Long)
+
+    /** When a chat last moved to another DID after the last backup ([MarkBackupOutdatedUseCase]), or null. */
+    fun outdatedAt(): Long?
+
+    fun setOutdatedAt(at: Long?)
 }
 
 /** What the periodic check decided. */
@@ -56,6 +61,9 @@ object BackupReminderPolicy {
     /**
      * Remind once the interval has passed since the last backup, or since the reminder started when
      * there is none, and at most once per interval.
+     *
+     * A backup that a chat has moved past ([outdatedAt]) is reminded of sooner, once per backup and a
+     * day after the last move, so a run of moves asks once and not after each chat.
      */
     fun decide(
         now: Long,
@@ -63,17 +71,45 @@ object BackupReminderPolicy {
         lastBackupAt: Long?,
         startedAt: Long?,
         lastRemindedAt: Long?,
+        outdatedAt: Long? = null,
     ): ReminderDecision {
         val days = interval.days ?: return ReminderDecision.Nothing
         val period = TimeUnit.DAYS.toMillis(days.toLong())
         val reference = lastBackupAt ?: startedAt ?: return ReminderDecision.Nothing
+        if (lastBackupAt != null && outdatedAt != null && now - outdatedAt >= OUTDATED_QUIET_MS && (lastRemindedAt == null || lastRemindedAt < lastBackupAt)) {
+            return daysSince(lastBackupAt, now)
+        }
         if (now - reference < period) return ReminderDecision.Nothing
         if (lastRemindedAt != null && now - lastRemindedAt < period) return ReminderDecision.Nothing
         return if (lastBackupAt == null) {
             ReminderDecision.NeverBackedUp
         } else {
-            ReminderDecision.DaysSinceBackup(TimeUnit.MILLISECONDS.toDays(now - lastBackupAt).toInt())
+            daysSince(lastBackupAt, now)
         }
+    }
+
+    private fun daysSince(lastBackupAt: Long, now: Long) = ReminderDecision.DaysSinceBackup(TimeUnit.MILLISECONDS.toDays(now - lastBackupAt).toInt())
+
+    private val OUTDATED_QUIET_MS = TimeUnit.DAYS.toMillis(1)
+}
+
+/** Told when a chat moves to another DID: a backup made before that restores the chat on a DID the contact no longer answers. */
+fun interface BackupOutdated {
+    fun mark()
+
+    companion object {
+        /** A device that makes no backups. */
+        val None = BackupOutdated { }
+    }
+}
+
+/** Records the move for the reminder. A user who never made a backup has none to redo. */
+class MarkBackupOutdatedUseCase @Inject constructor(
+    private val settings: BackupReminderSettings,
+    private val clock: StorageClock,
+) : BackupOutdated {
+    override fun mark() {
+        if (settings.lastBackupAt() != null) settings.setOutdatedAt(clock.nowMillis())
     }
 }
 
@@ -91,7 +127,7 @@ class RunBackupReminderUseCase @Inject constructor(
 ) {
     operator fun invoke(): Boolean {
         val now = clock.nowMillis()
-        val decision = BackupReminderPolicy.decide(now, settings.interval(), settings.lastBackupAt(), settings.startedAt(), settings.lastRemindedAt())
+        val decision = BackupReminderPolicy.decide(now, settings.interval(), settings.lastBackupAt(), settings.startedAt(), settings.lastRemindedAt(), settings.outdatedAt())
         if (decision == ReminderDecision.Nothing) return false
         // Counted as reminded only when it was posted, so a user who turns notifications on is reminded then
         if (!notifier.show(decision)) return false
