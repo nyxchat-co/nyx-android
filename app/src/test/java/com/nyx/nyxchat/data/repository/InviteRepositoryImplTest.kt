@@ -2020,7 +2020,7 @@ class InviteRepositoryImplTest {
         val world = AcceptWorld(recordWithAccept()).apply { install() }
         world.store[secondNonce] = JSONObject(recordWithAccept(recordNonce = secondNonce)).put("my_pairwise_did", secondPairwiseDid).toString()
         world.index(nonce to now, secondNonce to now)
-        whenever(naviaRepository.packRouted(any(), any(), any())).thenAnswer { Result.Success(routed("packed-jwe").copy(via = it.getArgument(1))) }
+        whenever(naviaManager.packRoutedIfOpen(any(), any(), any())).thenAnswer { routed("packed-jwe").copy(via = it.getArgument(1)) }
         val mainSocket: WebSocketManager = mock()
         whenever(mainSocket.isConnected).thenReturn(MutableStateFlow(false))
         val links: MailboxLinks = mock()
