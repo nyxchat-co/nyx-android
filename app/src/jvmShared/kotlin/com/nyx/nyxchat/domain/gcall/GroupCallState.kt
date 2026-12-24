@@ -127,7 +127,7 @@ sealed interface GroupCallEvent {
 }
 
 /** What the screen shows of a member of the roster. */
-data class RosterEntry(val name: String, val avatar: AvatarRef?, val chatId: String? = null) {
+data class RosterEntry(val name: String, val avatar: AvatarRef?, val chatId: String? = null, val firstDid: String? = null) {
     override fun toString(): String = "RosterEntry"
 }
 
