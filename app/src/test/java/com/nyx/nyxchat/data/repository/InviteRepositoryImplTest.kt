@@ -121,7 +121,7 @@ class InviteRepositoryImplTest {
     private val messageRepository: MessageRepository = mock()
 
     /** The activation of a row whose code never left the screen, and its verification in one write. */
-    private val contactVerification: ContactVerificationRepository = mock()
+    private val contactVerification: ContactVerificationRepository = mock { onBlocking { mendTags(any(), any()) } doReturn emptyList() }
     private val userRepository: UserRepository = mock()
     private val contactRepository: ContactRepository = mock()
 

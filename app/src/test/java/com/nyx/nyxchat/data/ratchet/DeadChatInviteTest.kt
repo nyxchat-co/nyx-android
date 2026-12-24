@@ -65,7 +65,8 @@ class DeadChatInviteTest {
     private suspend fun RatchetPeer.edit(chat: String, pair: String? = null, ours: String? = null, peer: String? = null) {
         val row = database.conversationDao().getConversationById(chat)!!
         val participants = ConversationMapper.toDomainModel(row).participants.map { it.copy(userId = (if (it.isCurrentUser) ours else peer) ?: it.userId) }
-        database.conversationDao().insertConversation(row.copy(participants = ConversationMapper.serializeParticipants(participants), pairSecret = pair ?: row.pairSecret))
+        database.conversationDao().updateParticipants(chat, ConversationMapper.serializeParticipants(participants))
+        database.conversationDao().setPairing(chat, pair, row.verifiedVia, row.verifiedAt)
     }
 
     private suspend fun TestScope.dead(moved: Moved): Dead {
@@ -115,6 +116,8 @@ class DeadChatInviteTest {
         scanner.ownDids += SCAN
         val asked = scanner.seedDirect(SCAN, CODE)
         scanner.database.conversationDao().let { it.insertConversation(it.getConversationById(asked)!!.copy(status = "PENDING")) }
+        // The INVITE-ACCEPT travels in the ratchet, so both have a session once it is read
+        owner.service.startOutbound(CODE, SCAN, scanner.service.mintBundle(SCAN))
         scanner.service.startOutbound(SCAN, CODE, owner.service.mintBundle(CODE))
         owner.edit(owner.seedDirect(CODE, SCAN), pair = NEW_PAIR)
 
@@ -144,23 +147,27 @@ class DeadChatInviteTest {
     @Test
     fun `a new invite brings a dead chat back in its place, whoever shows the code and however it travels`() = runTest {
         val failures = mutableListOf<String>()
-        for (moved in Moved.entries) for (channel in Channel.entries) for (restoredShows in listOf(true, false)) {
-            val dead = dead(moved)
-            dead.bob.write(dead.chatB, "lost")
-            dead.net.settle()
-            val (owner, scanner) = if (restoredShows) dead.alice to dead.bob else dead.bob to dead.alice
+        for (moved in Moved.entries) {
+            for (channel in Channel.entries) {
+                for (restoredShows in listOf(true, false)) {
+                    val dead = dead(moved)
+                    dead.bob.write(dead.chatB, "lost")
+                    dead.net.settle()
+                    val (owner, scanner) = if (restoredShows) dead.alice to dead.bob else dead.bob to dead.alice
 
-            val sent = invite(dead.net, owner, scanner, channel)
+                    val sent = invite(dead.net, owner, scanner, channel)
 
-            val chats = "alice ${dead.alice.chats()} bob ${dead.bob.chats()}"
-            for (chat in dead.alice.chats().take(1)) dead.alice.write(chat, "from alice")
-            dead.net.settle()
-            for (chat in dead.bob.chats().take(1)) dead.bob.write(chat, "from bob")
-            dead.net.settle()
-            val got = dead.bob.messagesOf(dead.chatB).map { it.content }.sorted() to dead.alice.messagesOf(dead.chatA).map { it.content }.sorted()
-            val wanted = listOf("from alice", "from bob", "hi", "lost")
-            if (!sent || got != ((wanted + SystemLineCodec.restoredContent()).sorted() to wanted) || dead.alice.chats() != listOf(dead.chatA) || dead.bob.chats() != listOf(dead.chatB)) {
-                failures += "moved=$moved channel=$channel restoredShows=$restoredShows: invite sent=$sent, $chats, bob has ${got.first}, alice has ${got.second}"
+                    val chats = "alice ${dead.alice.chats()} bob ${dead.bob.chats()}"
+                    for (chat in dead.alice.chats().take(1)) dead.alice.write(chat, "from alice")
+                    dead.net.settle()
+                    for (chat in dead.bob.chats().take(1)) dead.bob.write(chat, "from bob")
+                    dead.net.settle()
+                    val got = dead.bob.messagesOf(dead.chatB).map { it.content }.sorted() to dead.alice.messagesOf(dead.chatA).map { it.content }.sorted()
+                    val wanted = listOf("from alice", "from bob", "hi", "lost")
+                    if (!sent || got != ((wanted + SystemLineCodec.restoredContent()).sorted() to wanted) || dead.alice.chats() != listOf(dead.chatA) || dead.bob.chats() != listOf(dead.chatB)) {
+                        failures += "moved=$moved channel=$channel restoredShows=$restoredShows: invite sent=$sent, $chats, bob has ${got.first}, alice has ${got.second}"
+                    }
+                }
             }
         }
         assertEquals(emptyList<String>(), failures)

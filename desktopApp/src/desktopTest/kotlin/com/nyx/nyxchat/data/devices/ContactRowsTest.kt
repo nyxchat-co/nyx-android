@@ -186,21 +186,20 @@ class ContactRowsTest {
     fun `a chat that is here already is brought back only when it is named with two other DIDs`() = runBlocking {
         directChat("c1", "did:ana", "Ana", at = 100)
         val before = readAll()
+        val old = db.conversationDao().getConversationById("c1")!!.participants
         whenever(messages.mendDirectConversation(any(), any(), any(), any())).thenReturn(true)
 
         assertEquals(emptyList(), contacts.file(before))
         val new = listOf(Participant("me-new", "Me", null, ParticipantRole.OWNER, 100, true), Participant("did:ana-new", "Ana", null, ParticipantRole.MEMBER, 100, false))
         db.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(new))
         val after = readAll()
-        db.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(ConversationMapper.deserializeParticipants(before.participants())))
+        db.conversationDao().updateParticipants("c1", old)
 
         assertEquals(listOf("c1"), contacts.file(after))
         val fresh = argumentCaptor<String>()
         verify(messages).mendDirectConversation(fresh.capture(), eq("c1"), eq(false), any())
-        assertEquals(new.map { it.userId }, ConversationMapper.deserializeParticipants(db.conversationDao().getConversationById(fresh.firstValue)!!.participants).map { it.userId })
+        assertEquals(new.map { it.userId }, ConversationMapper.toDomainModel(db.conversationDao().getConversationById(fresh.firstValue)!!).participants.map { it.userId })
     }
-
-    private fun List<ContactRow>.participants(): String = tables(single()).getValue("conversations").getString("participants")
 
     @Test
     fun `the rows of a chat are filed on another device, which then holds the chat`() = runBlocking {
