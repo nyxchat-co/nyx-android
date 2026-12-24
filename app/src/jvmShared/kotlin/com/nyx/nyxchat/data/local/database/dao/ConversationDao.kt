@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.domain.model.AvatarRef
 import kotlinx.coroutines.flow.Flow
 
 /** Matches the conversations that are not muted now: no mute, or one that has run out. */
@@ -376,6 +377,22 @@ interface ConversationDao {
     @Query("SELECT id, nickname FROM contacts WHERE nickname IS NOT NULL")
     fun observeNicknames(): Flow<List<ContactNickname>>
 
+    /** What each direct chat that is not hidden shows of its contact. */
+    @Query(
+        "SELECT conversations.id, participants, has_avatar AS hasAvatar, avatar_rev AS avatarRev, contacts.nickname FROM conversations " +
+            "LEFT JOIN contacts ON contacts.id = conversations.id WHERE type = 'DIRECT' AND is_hidden = 0",
+    )
+    fun observeVisibleContactFaces(): Flow<List<ContactFace>>
+
+    /** Every group DID that an invite tied to a contact's pairwise DID, from the invites we sent and the ones we accepted. */
+    @Query(
+        "SELECT accepter_group_did AS groupDid, invitee_pairwise_did AS pairwiseDid FROM group_invites " +
+            "WHERE accepter_group_did IS NOT NULL AND invitee_pairwise_did != '' " +
+            "UNION SELECT inviter_group_did AS groupDid, inviter_pairwise_did AS pairwiseDid FROM incoming_group_invites " +
+            "WHERE status = 'ACCEPTED' AND inviter_pairwise_did != ''",
+    )
+    fun observeGroupDidLinks(): Flow<List<GroupDidLink>>
+
     /** Sets or clears the by-hand unread mark of the conversations in [ids], and only those. */
     @Query("UPDATE conversations SET marked_unread = :marked WHERE id IN (:ids)")
     suspend fun setMarkedUnread(ids: List<String>, marked: Boolean)
@@ -550,6 +567,14 @@ interface ConversationDao {
 
 /** The nickname the user gave the contact [id]. */
 data class ContactNickname(val id: String, val nickname: String)
+
+/** What the direct chat [id] shows of its contact: the picture's revision, when it holds one, and the nickname. */
+data class ContactFace(val id: String, val participants: String, val hasAvatar: Boolean, val avatarRev: Long, val nickname: String?) {
+    val picture: AvatarRef? get() = if (hasAvatar) AvatarRef(id, avatarRev) else null
+
+    // DIDs and names
+    override fun toString() = "ContactFace"
+}
 
 /** The columns of an ACTIVE direct chat that decide whether its DID takes a ring. */
 data class RingFact(val id: String, val mutedUntil: Long?, val isHidden: Boolean)

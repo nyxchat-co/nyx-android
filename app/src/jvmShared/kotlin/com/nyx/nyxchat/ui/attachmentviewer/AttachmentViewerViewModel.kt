@@ -235,7 +235,7 @@ class AttachmentViewerViewModel @Inject constructor(
         val offered = conversation != null && !holder.viewOnce
         return ViewerMessage(
             id = holder.id,
-            sender = conversation?.participants?.firstOrNull { it.userId == holder.senderId }?.displayName?.ifBlank { null },
+            sender = conversation?.nicknameOf(holder.senderId) ?: conversation?.participants?.firstOrNull { it.userId == holder.senderId }?.displayName?.ifBlank { null },
             own = own,
             sentAt = holder.timestamp,
             caption = holder.content.takeIf { it.isNotBlank() },

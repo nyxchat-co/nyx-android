@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.groupmembers
 
 import androidx.compose.runtime.Immutable
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.search.SearchText
 
 /**
@@ -9,6 +10,8 @@ import com.nyx.nyxchat.domain.search.SearchText
  * Candidates come from existing DIRECT conversations: a group invite travels over the pairwise
  * channel we already share with someone, so anyone we have never chatted with is unreachable.
  *
+ * @property displayName The name the user sees: the nickname when there is one. It stays on this phone.
+ * @property ownName The name the person chose. The invite is filed under it, and it becomes the member's name when their accept carries none.
  * @property pairwiseDid The other participant's DID in our one-to-one conversation. This is the
  *   address the invite is sent to, and it doubles as the selection key.
  */
@@ -17,7 +20,9 @@ data class MemberCandidate(
     val conversationId: String,
     val pairwiseDid: String,
     val displayName: String,
+    val ownName: String,
     val avatarUrl: String?,
+    val avatar: AvatarRef? = null,
 )
 
 /**
@@ -63,7 +68,7 @@ data class GroupMembersUiState(
         get() = if (searchQuery.isBlank()) {
             candidates
         } else {
-            SearchText.matcherFor(searchQuery).let { matches -> candidates.filter { matches(it.displayName) } }
+            SearchText.matcherFor(searchQuery).let { matches -> candidates.filter { matches(it.displayName) || matches(it.ownName) } }
         }
 
     val selectedCount: Int

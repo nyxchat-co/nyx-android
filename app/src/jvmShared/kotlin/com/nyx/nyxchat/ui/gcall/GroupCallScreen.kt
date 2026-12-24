@@ -194,7 +194,8 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
     var focusedKey by remember { mutableStateOf<String?>(null) }
     var showingPeople by remember { mutableStateOf(false) }
     val you = stringResource(R.string.gcall_you)
-    val self = TileModel("self", null, you, AvatarGradient.OWN_SEED, null, state.self.muted, state.self.cameraOn, speaking = false)
+    val ownPicture by remember { viewModel.ownPicture() }.collectAsState(null)
+    val self = TileModel("self", null, you, AvatarGradient.OWN_SEED, ownPicture, state.self.muted, state.self.cameraOn, speaking = false)
     val tiles = listOf(self) + state.participants.map(::TileModel)
     val pages = tiles.chunked(TILES_PER_PAGE)
     val pager = rememberPagerState { pages.size.coerceAtLeast(1) }

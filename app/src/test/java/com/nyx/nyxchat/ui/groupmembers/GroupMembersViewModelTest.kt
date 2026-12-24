@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.model.AppError
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -104,6 +105,23 @@ class GroupMembersViewModelTest {
         assertEquals(listOf(ALICE_DID, BOB_DID), state.candidates.map { it.pairwiseDid })
         assertFalse(state.isLoading)
         assertFalse(state.showEmptyState)
+    }
+
+    @Test
+    fun `a contact is listed by nickname and picture, and invited under the name they chose`() = runTest {
+        val conversation = directConversation("c1", ALICE_DID, "Alice").copy(nickname = "Mum", hasAvatar = true, avatarRev = 3)
+        whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(conversation)))
+        whenever(sendGroupInviteUseCase(any(), any(), any())).thenReturn(Result.success(groupInvite(ALICE_DID)))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        val candidate = vm.uiState.value.candidates.single()
+        assertEquals("Mum" to AvatarRef("c1", 3), candidate.displayName to candidate.avatar)
+
+        vm.onCandidateToggled(ALICE_DID)
+        vm.onInviteClicked()
+        advanceUntilIdle()
+        verify(sendGroupInviteUseCase).invoke(GROUP_ID, ALICE_DID, "Alice")
     }
 
     @Test
