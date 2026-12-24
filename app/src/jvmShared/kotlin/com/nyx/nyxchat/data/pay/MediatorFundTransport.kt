@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.pay.FundItem
 import com.nyx.nyxchat.domain.pay.FundReply
 import com.nyx.nyxchat.domain.pay.FundTransport
+import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -24,14 +25,23 @@ import javax.inject.Singleton
  * for a mailbox DID, on that mailbox's own link and never on another socket.
  */
 @Singleton
-class MediatorFundTransport @Inject constructor(
+class MediatorFundTransport internal constructor(
     private val control: MediatorControlClient,
     private val mailboxes: MailboxLinks,
     private val mailboxDids: MailboxDids,
+    private val clock: () -> Long,
 ) : FundTransport {
+    @Inject
+    constructor(control: MediatorControlClient, mailboxes: MailboxLinks, mailboxDids: MailboxDids) : this(control, mailboxes, mailboxDids, System::currentTimeMillis)
+
     override suspend fun isMailbox(did: String): Boolean = mailboxDids.isMailboxOrUnknown(did)
 
-    override fun sessionEpoch(): String? = control.connection.value?.session?.pay?.epoch
+    /** The session says the month once, when it opens. A clock that agreed with it then is believed when the month turns; one that did not is wrong. */
+    override fun sessionEpoch(): String? {
+        val pay = control.connection.value?.session?.pay ?: return null
+        val now = PayEpoch.of(clock())
+        return if (pay.heardIn == pay.epoch && now == PayEpoch.next(pay.epoch)) now else pay.epoch
+    }
 
     override suspend fun fund(items: List<FundItem>, via: String?): FundReply {
         val mailbox = via?.takeIf { mailboxDids.isMailboxOrUnknown(it) }

@@ -1,13 +1,18 @@
 package com.nyx.nyxchat.data.pay
 
+import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
+import com.nyx.nyxchat.data.websocket.control.MediatorPay
+import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.data.whistle.ControlReply
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.pay.FundItem
 import com.nyx.nyxchat.domain.pay.FundReply
 import com.nyx.nyxchat.domain.pay.MarkKind
+import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -72,5 +77,21 @@ class MediatorFundTransportTest {
     private companion object {
         const val MAILBOX = "did:peer:2.Ez6LSmailbox"
         const val PEER = "did:peer:2.Ez6LSpeer"
+    }
+
+    @Test
+    fun `the month turns with the clock during a session, when the clock was right as it opened`() {
+        val january = PayEpoch.startMillis("2027-01") + 1
+        listOf(
+            Triple("2026-12", january, "2027-01"),
+            Triple("2026-12", january - 2, "2026-12"),
+            Triple("2027-01", january, "2026-12"),
+            Triple("2026-12", PayEpoch.startMillis("2031-05"), "2026-12"),
+        ).forEach { (heardIn, now, expected) ->
+            val session = MediatorSession(nonce = "", features = emptySet(), pay = MediatorPay(enforce = true, epoch = "2026-12", heardIn = heardIn))
+            whenever(control.connection).thenReturn(MutableStateFlow(MediatorConnection(1, session)))
+
+            assertEquals("$heardIn at $now", expected, MediatorFundTransport(control, links, dids) { now }.sessionEpoch())
+        }
     }
 }
