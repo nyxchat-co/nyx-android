@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.chat
 
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.nyx.nyxchat.architecture.LayerSources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +32,16 @@ class ComposerKeyboardTest {
         assertEquals(false, ComposerKeyboard.keyboardOptions(asksIncognito = true).autoCorrectEnabled)
         assertNotEquals(false, ComposerKeyboard.keyboardOptions(asksIncognito = false).autoCorrectEnabled)
         assertEquals(ImeAction.Unspecified, ComposerKeyboard.keyboardOptions(asksIncognito = false).imeAction)
+    }
+
+    @Test
+    fun `should start sentences with a capital in messages and names, not in codes or searches`() {
+        val sentences = KeyboardCapitalization.Sentences
+        assertEquals(sentences, ComposerKeyboard.keyboardOptions(asksIncognito = false).capitalization)
+        assertEquals(sentences, ComposerKeyboard.keyboardOptions(asksIncognito = true).capitalization)
+        assertEquals(sentences, ComposerKeyboard.nameKeyboardOptions().capitalization)
+        assertNotEquals(sentences, ComposerKeyboard.codeKeyboardOptions().capitalization)
+        assertNotEquals(sentences, ComposerKeyboard.searchKeyboardOptions().capitalization)
     }
 
     @Test
