@@ -720,13 +720,14 @@ class RatchetService internal constructor(
      * One sender that is not a peer is let in: the DID the contact of a direct chat had before its last move, with reason
      * `restored` and a `created_time` after that move. Its device came back from a backup older than the move. The pair
      * and the chat go back to that DID in the same transaction ([InitOutcome.ACCEPTED_FORMER_DID]), and it counts as a new
-     * device whatever its key.
+     * device whatever its key. [onMovedBack] runs in that transaction.
      */
     suspend fun acceptInit(
         ourDid: String,
         peerDid: String,
         createdTimeSeconds: Long?,
         body: JSONObject?,
+        onMovedBack: () -> Unit = {},
         onNewDevice: suspend (devices: ByteArray?) -> Unit = {},
     ): InitOutcome {
         if (createdTimeSeconds == null || body == null) return InitOutcome.REFUSED_MALFORMED
@@ -776,6 +777,7 @@ class RatchetService internal constructor(
                 )
                 makeOutbound(ourDid, peerDid, bundle, replace = true, lastInitTime = createdTimeSeconds, owed = owed)
                 if (newDevice) onNewDevice(RatchetWire.devicesOfInit(body))
+                if (moved != null) onMovedBack()
                 true
             }
         } catch (e: RatchetCryptoException) {

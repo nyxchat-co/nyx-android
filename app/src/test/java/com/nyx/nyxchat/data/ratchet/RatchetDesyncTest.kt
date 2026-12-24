@@ -176,6 +176,7 @@ class RatchetDesyncTest {
             verify(chat.bob.chatLines).applyDeviceRestored(chat.chatB)
             // Once for the move and once for the way back
             verify(chat.bob.advertiser, times(2)).advertiseLater(BOB)
+            assertEquals("the backup is marked out of date with the move, not after it", listOf(true), chat.bob.backupMarkedInTransaction)
 
             // The DID it had meanwhile is a stranger's now, and the chat can move again
             net.clock.advance(HOUR_MS)
