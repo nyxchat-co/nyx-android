@@ -1141,6 +1141,16 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
+    fun `setup is not complete when its session does not start`() = runTest {
+        databaseLock.stub { onBlocking { openForSession() } doThrow ChatsUnreadableException(IllegalStateException()) }
+
+        assertThrows(ChatsUnreadableException::class.java) { runBlocking { manager.unlockAndCompleteSetup() } }
+
+        assertFalse(manager.isSetupCompleted.value)
+        assertFalse(manager.isAuthenticated.value)
+    }
+
+    @Test
     fun `a start the database refuses leaves neither the gate nor the database with a key`() = runTest {
         for (failure in listOf(ChatsUnreadableException(IllegalStateException()), OutOfMemoryError())) {
             val database: AppDatabase = mock()

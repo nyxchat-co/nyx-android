@@ -180,8 +180,8 @@ constructor(
         withContext(NonCancellable) {
             sessionMutex.withLock {
                 check(chooseInitialLevel.get().ensureChosen()) { "No privacy level could be stored" }
-                _isSetupCompleted.value = true
                 startSession()
+                _isSetupCompleted.value = true
             }
 
             initializeNaviaIfNeeded()
