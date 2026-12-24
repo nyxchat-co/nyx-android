@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.chat
 import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.ui.platform.DurationWidth
+import com.nyx.nyxchat.ui.platform.inAppScript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,6 +111,20 @@ class SystemLineTextTest {
         }
     }
 
+    @Test
+    fun `should read the timer line grammatically for 1, 2, 5 and 21 weeks in every language`() {
+        val weeks = listOf(1, 2, 5, 21)
+        val found = ALL_LOCALES.associateWith { tag ->
+            val directory = if (tag == "en") "values" else "values-$tag"
+            val line = strings(directory).getValue("chat_timer_set_unknown")
+            weeks.map { count ->
+                val locale = Locale.forLanguageTag(tag).inAppScript()
+                String.format(locale, line, SystemLineText.duration(locale, count * 604_800))
+            }
+        }
+        assertEquals(EXPECTED_TIMER_LINES, found)
+    }
+
     private fun strings(directory: String): Map<String, String> {
         val dir = listOf(File("src/main/res/$directory"), File("app/src/main/res/$directory")).first { it.isDirectory }
         val factory = DocumentBuilderFactory.newInstance()
@@ -123,5 +138,86 @@ class SystemLineTextTest {
 
     private companion object {
         val LOCALES = listOf("de", "es", "fr", "it", "ja", "ko", "pt", "ru", "sr", "zh")
+        val ALL_LOCALES = listOf("en", "ar", "de", "es", "fa", "fr", "it", "ja", "ko", "pt", "ru", "sr", "zh")
+        val EXPECTED_TIMER_LINES: Map<String, List<String>> = mapOf(
+            "en" to listOf(
+                "Messages now disappear after 1 week.",
+                "Messages now disappear after 2 weeks.",
+                "Messages now disappear after 5 weeks.",
+                "Messages now disappear after 21 weeks.",
+            ),
+            "ar" to listOf(
+                "أصبح اختفاء الرسائل مضبوطًا الآن: أسبوع.",
+                "أصبح اختفاء الرسائل مضبوطًا الآن: أسبوعان.",
+                "أصبح اختفاء الرسائل مضبوطًا الآن: ٥ أسابيع.",
+                "أصبح اختفاء الرسائل مضبوطًا الآن: ٢١ أسبوعًا.",
+            ),
+            "de" to listOf(
+                "Verschwindende Nachrichten sind jetzt auf 1 Woche festgelegt.",
+                "Verschwindende Nachrichten sind jetzt auf 2 Wochen festgelegt.",
+                "Verschwindende Nachrichten sind jetzt auf 5 Wochen festgelegt.",
+                "Verschwindende Nachrichten sind jetzt auf 21 Wochen festgelegt.",
+            ),
+            "es" to listOf(
+                "Los mensajes ahora desaparecen después de 1 semana.",
+                "Los mensajes ahora desaparecen después de 2 semanas.",
+                "Los mensajes ahora desaparecen después de 5 semanas.",
+                "Los mensajes ahora desaparecen después de 21 semanas.",
+            ),
+            "fa" to listOf(
+                "اکنون پیام‌ها پس از ۱ هفته ناپدید می‌شوند.",
+                "اکنون پیام‌ها پس از ۲ هفته ناپدید می‌شوند.",
+                "اکنون پیام‌ها پس از ۵ هفته ناپدید می‌شوند.",
+                "اکنون پیام‌ها پس از ۲۱ هفته ناپدید می‌شوند.",
+            ),
+            "fr" to listOf(
+                "Les messages disparaissent désormais après 1 semaine.",
+                "Les messages disparaissent désormais après 2 semaines.",
+                "Les messages disparaissent désormais après 5 semaines.",
+                "Les messages disparaissent désormais après 21 semaines.",
+            ),
+            "it" to listOf(
+                "I messaggi ora scompaiono dopo 1 settimana.",
+                "I messaggi ora scompaiono dopo 2 settimane.",
+                "I messaggi ora scompaiono dopo 5 settimane.",
+                "I messaggi ora scompaiono dopo 21 settimane.",
+            ),
+            "ja" to listOf(
+                "メッセージは 1 週間後に消えます。",
+                "メッセージは 2 週間後に消えます。",
+                "メッセージは 5 週間後に消えます。",
+                "メッセージは 21 週間後に消えます。",
+            ),
+            "ko" to listOf(
+                "이제 메시지는 1주 후에 사라집니다.",
+                "이제 메시지는 2주 후에 사라집니다.",
+                "이제 메시지는 5주 후에 사라집니다.",
+                "이제 메시지는 21주 후에 사라집니다.",
+            ),
+            "pt" to listOf(
+                "As mensagens agora desaparecem após 1 semana.",
+                "As mensagens agora desaparecem após 2 semanas.",
+                "As mensagens agora desaparecem após 5 semanas.",
+                "As mensagens agora desaparecem após 21 semanas.",
+            ),
+            "ru" to listOf(
+                "Исчезновение сообщений теперь настроено: 1 неделя.",
+                "Исчезновение сообщений теперь настроено: 2 недели.",
+                "Исчезновение сообщений теперь настроено: 5 недель.",
+                "Исчезновение сообщений теперь настроено: 21 неделя.",
+            ),
+            "sr" to listOf(
+                "Nestajanje poruka je sada podešeno: 1 nedelja.",
+                "Nestajanje poruka je sada podešeno: 2 nedelje.",
+                "Nestajanje poruka je sada podešeno: 5 nedelja.",
+                "Nestajanje poruka je sada podešeno: 21 nedelja.",
+            ),
+            "zh" to listOf(
+                "消息现在会在 1周后消失。",
+                "消息现在会在 2周后消失。",
+                "消息现在会在 5周后消失。",
+                "消息现在会在 21周后消失。",
+            ),
+        )
     }
 }

@@ -461,11 +461,11 @@
     <string name="chat_encryption_notice">الرسائل مشفّرة من طرف إلى طرف. لا يستطيع أحد خارج هذه الدردشة قراءتها، ولا حتى Nyx.</string>
     <string name="chat_needs_subscription">يمكنك الرد عندما يراسلك %1$s</string>
     <!-- The line a chat draws when we set its disappearing-messages timer; %1$s is the duration, such as 1 day -->
-    <string name="chat_timer_set_you">لقد ضبطت الرسائل لتختفي بعد %1$s.</string>
+    <string name="chat_timer_set_you">لقد ضبطت اختفاء الرسائل: %1$s.</string>
     <!-- The same, set by another member; %1$s is their name, %2$s the duration -->
-    <string name="chat_timer_set_other">ضبط %1$s الرسائل لتختفي بعد %2$s.</string>
+    <string name="chat_timer_set_other">ضبط %1$s اختفاء الرسائل: %2$s.</string>
     <!-- The same, learned from a message with no one to name; %1$s is the duration -->
-    <string name="chat_timer_set_unknown">أصبحت الرسائل تختفي الآن بعد %1$s.</string>
+    <string name="chat_timer_set_unknown">أصبح اختفاء الرسائل مضبوطًا الآن: %1$s.</string>
     <!-- The line a chat draws when we turn disappearing messages off -->
     <string name="chat_timer_off_you">لقد أوقفت الرسائل المختفية.</string>
     <!-- The same, turned off by another member; %1$s is their name -->

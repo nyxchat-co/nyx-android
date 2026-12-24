@@ -456,9 +456,9 @@
     <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
     <string name="chat_encryption_notice">Nachrichten sind Ende-zu-Ende-verschlüsselt. Niemand außerhalb dieses Chats, nicht einmal Nyx, kann sie lesen.</string>
     <string name="chat_needs_subscription">Du kannst antworten, sobald %1$s dir schreibt</string>
-    <string name="chat_timer_set_you">Du hast festgelegt, dass Nachrichten nach %1$s verschwinden.</string>
-    <string name="chat_timer_set_other">%1$s hat festgelegt, dass Nachrichten nach %2$s verschwinden.</string>
-    <string name="chat_timer_set_unknown">Nachrichten verschwinden jetzt nach %1$s.</string>
+    <string name="chat_timer_set_you">Du hast verschwindende Nachrichten auf %1$s festgelegt.</string>
+    <string name="chat_timer_set_other">%1$s hat verschwindende Nachrichten auf %2$s festgelegt.</string>
+    <string name="chat_timer_set_unknown">Verschwindende Nachrichten sind jetzt auf %1$s festgelegt.</string>
     <string name="chat_timer_off_you">Du hast verschwindende Nachrichten ausgeschaltet.</string>
     <string name="chat_timer_off_other">%1$s hat verschwindende Nachrichten ausgeschaltet.</string>
     <string name="chat_timer_off_unknown">Verschwindende Nachrichten sind ausgeschaltet.</string>

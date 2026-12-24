@@ -86,6 +86,7 @@ import com.nyx.nyxchat.ui.platform.systemConfirmsCopy
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
 import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
@@ -287,7 +288,7 @@ private fun MediaTabChip(
         fontFamily = BricolageGrotesque,
         fontSize = TAB_FONT_SIZE,
         fontWeight = FontWeight.Normal,
-        letterSpacing = TAB_LETTER_SPACING,
+        letterSpacing = tracked(TAB_LETTER_SPACING),
     )
     Box(
         modifier = Modifier.semantics(mergeDescendants = true) {

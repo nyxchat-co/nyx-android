@@ -59,6 +59,7 @@ import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -257,7 +258,7 @@ private fun HeaderSection(
             fontSize = if (isCompactMode) 24.sp else 36.sp,
             color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Normal,
-            letterSpacing = if (isCompactMode) (-1.2).sp else (-1.8).sp,
+            letterSpacing = tracked(if (isCompactMode) (-1.2).sp else (-1.8).sp),
             fontFamily = BricolageGrotesque,
         )
 
@@ -365,7 +366,7 @@ private fun EmptyStateSection(
                 fontSize = 24.sp,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Normal,
-                letterSpacing = (-1.2).sp,
+                letterSpacing = tracked((-1.2).sp),
                 textAlign = TextAlign.Center,
                 fontFamily = BricolageGrotesque,
             )
