@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -265,6 +266,7 @@ class JoinAccountUseCase @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e.isStoreFailure()) throw e
                 Logger.w(TAG, "A spare could not start a session: ${e.javaClass.simpleName}")
             }
         }

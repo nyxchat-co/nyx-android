@@ -1,20 +1,20 @@
 package com.nyx.nyxchat.ui.settings.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.components.AvatarGradient
@@ -24,7 +24,7 @@ import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.Dimensions
 
 /**
- * Avatar plus display name; tapping the row asks to rename, which the screen answers with a modal.
+ * Avatar plus display name; the pencil alone asks to edit them, which the screen answers with a modal.
  *
  * Stateless: the name arrives as an input and the tap leaves through [onEditClick].
  */
@@ -42,7 +42,6 @@ fun ProfileCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = editActionLabel, role = Role.Button, onClick = onEditClick)
             .padding(
                 horizontal = Dimensions.settingsRowHorizontalPadding,
                 vertical = Dimensions.settingsRowVerticalPadding,
@@ -80,10 +79,19 @@ fun ProfileCard(
 
         Spacer(modifier = Modifier.width(Dimensions.spacingMedium))
 
-        NyxIcon(
-            glyph = NyxIcons.Pencil,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
-        )
+        IconButton(
+            onClick = onEditClick,
+            // The touch area is wider than the glyph, which stays at the edge of the row
+            modifier = Modifier
+                .offset(x = (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2)
+                .size(Dimensions.minTouchTarget),
+        ) {
+            NyxIcon(
+                glyph = NyxIcons.Pencil,
+                contentDescription = editActionLabel,
+                modifier = Modifier.size(Dimensions.iconSizeMedium),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            )
+        }
     }
 }

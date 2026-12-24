@@ -29,6 +29,12 @@ interface InviteRepository {
     suspend fun createInviteCode(): Result<InviteCode>
 
     /**
+     * Puts the payment mark on the DID of every invite that can still be answered, when this account has tokens: a free
+     * account that scans one has none to pay with. Nobody waits for it, and what fails is tried again on the next connection.
+     */
+    fun markInvites()
+
+    /**
      * Revokes the word code of [nonce]: its slot is dropped, then its record and DID are withdrawn. A code that is
      * gone already counts as revoked. A slot that could not be reached is remembered and dropped again on the next connect.
      *
@@ -95,6 +101,9 @@ interface InviteRepository {
      * @return how many accepts were committed
      */
     suspend fun resumeUnconfirmedAccepts(onCommitted: (conversationId: String) -> Unit): Int
+
+    /** [resumeUnconfirmedAccepts] for the accepts sent from [mailboxDid] alone, whose own link has just come up. Nothing of another mailbox is sent. */
+    suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int
 
     /**
      * Emits each time an accept ends unfinished with its INVITE-ACCEPT possibly out: not confirmed
@@ -195,6 +204,13 @@ interface InviteRepository {
      * Read-only: expired records are left for [sweepExpiredInvites].
      */
     suspend fun pendingInviteDids(): List<String>
+
+    /**
+     * Those of [pendingInviteDids] that have had [com.nyx.nyxchat.constants.AppConstants.Invite.INVITE_KEY_TTL_MS]
+     * and only wait: for our answer to a stored request, or to be dropped. One with a recorded accept is not among
+     * them, since that accept is still to be finished. Read-only.
+     */
+    suspend fun waitingInviteDids(): List<String>
 
     /**
      * Keeps on the pending record of the accept that made the chat of [ourDid] and [peerDid] that this chat folds into

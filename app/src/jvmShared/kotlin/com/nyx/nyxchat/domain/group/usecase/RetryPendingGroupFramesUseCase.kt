@@ -1,13 +1,16 @@
 package com.nyx.nyxchat.domain.group.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,9 +22,10 @@ import javax.inject.Singleton
  * (E4.1a). Last, it deletes the Navia keys of the group DIDs whose membership ended and from which
  * nothing is owed any more.
  *
- * Runs when the socket comes back authenticated, next to the message outbox. It walks the groups
- * with a queued roster oldest queue first, each replay sending the group's current roster to every
- * member still waiting for it, then the groups with an invite answer still owed, each replay
+ * Runs when the socket comes back authenticated, next to the message outbox. First it finishes a
+ * leave the app died in ([GroupRepository.finishLeaves]), before the sync items that tell of it go
+ * out. Then it walks the groups with a queued roster oldest queue first, each replay sending the
+ * group's current roster to every member still waiting for it, then the groups with an invite answer still owed, each replay
  * answering every inviter still waiting, then the groups with a removal still owed, each replay
  * sending it to every member still waiting for it, and then the groups we left whose leave is
  * still owed, the same way. A removal goes before a leave because a member who has applied our
@@ -55,6 +59,7 @@ import javax.inject.Singleton
 class RetryPendingGroupFramesUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val webSocketRepository: WebSocketRepository,
+    private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
 ) {
 
     companion object {
@@ -105,21 +110,36 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
             Logger.d(TAG, "Group outbox sweep already in flight - skipping this request")
             return Summary(attempted = 0, completed = 0, skipped = 0)
         }
-
         return try {
-            sweep()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
-            Logger.w(TAG, "Group outbox sweep failed: ${e.javaClass.simpleName}")
-            Summary(attempted = 0, completed = 0, skipped = 0)
+            sweepOrNothing()
         } finally {
             sweepLock.unlock()
         }
     }
 
+    private suspend fun sweepOrNothing(): Summary = try {
+        sweep()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
+        Logger.w(TAG, "Group outbox sweep failed: ${e.javaClass.simpleName}")
+        Summary(attempted = 0, completed = 0, skipped = 0)
+    }
+
+    /**
+     * Sweeps when the time of each frame queued for later comes, until cancelled with the connection. Waits for a sweep that is
+     * running, which may have read the queues before that time.
+     */
+    suspend fun sweepWhenDue() {
+        catchUps.due().collect { dueAt ->
+            delay(dueAt - System.currentTimeMillis() + 1)
+            sweepLock.withLock { sweepOrNothing() }
+        }
+    }
+
     private suspend fun sweep(): Summary {
+        groupRepository.finishLeaves()
         val summary = replayQueues()
         deleteKeysOfEndedMemberships()
         return summary
@@ -168,6 +188,17 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
         val endedBefore = System.currentTimeMillis() - KEY_DELETION_GRACE_MS
         groupRepository.deleteKeysOfEndedMemberships(endedBefore)
             .onFailure { Logger.w(TAG, "Deleting the keys of ended memberships failed: ${it.javaClass.simpleName}") }
+    }
+
+    /**
+     * Replays once what is owed from the mailbox [did], whose link has just come up, and nothing owed from
+     * another DID of ours. It charges no budget: a mailbox link comes up a few times a day.
+     */
+    suspend fun fromMailbox(did: String) {
+        groupRepository.getGroupsWithPendingRoster().forEach { groupRepository.resendPendingRoster(it, did) }
+        groupRepository.getGroupsWithPendingInviteAnswer().forEach { groupRepository.resendPendingInviteAnswer(it, did) }
+        groupRepository.getGroupsWithPendingRemove().forEach { groupRepository.resendPendingRemove(it, did) }
+        groupRepository.getGroupsWithPendingLeave().forEach { groupRepository.resendPendingLeave(it, did) }
     }
 
     /** The counts of one sweep, over the four queues. */

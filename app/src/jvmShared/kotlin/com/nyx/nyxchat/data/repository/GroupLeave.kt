@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.rebind.LeaveRoute
+import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
@@ -149,14 +150,15 @@ private suspend fun GroupRepositoryImpl.deleteKeysIfNothingOwed(membership: Ende
 // Our Own Leave
 
 /** The body of [leaveGroup]: the leave's transaction, then its closing advertise and its first delivery. */
-internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine: Boolean): Result<GroupFanOutResult> {
+internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine: Boolean, heard: HeardAction?): Result<GroupFanOutResult> {
     val leftAt = System.currentTimeMillis()
     // The checks share the transaction with the writes they guard, and rosterLock keeps an
     // accept or a roster delivery from working on the group's rows halfway through.
     // The new DID's link is dialled before the leave picks the DIDs it goes from, and never inside the transaction
     groupMoves.get().beforeLeave(groupId)
+    if (canLeave(groupId, heard)) sync.get().leaving(groupId, eraseMine, heard)
     val left = withRosterLock {
-        transaction { applyOwnLeave(groupId, leftAt, eraseMine) }
+        transaction { applyOwnLeave(groupId, leftAt, eraseMine, heard)?.also { sync.get().groupLeft(groupId, eraseMine, heard) } }
     }
 
     if (left == null) {
@@ -176,7 +178,19 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     // The leave has committed whatever this delivery does: a failure here leaves the rows
     // queued for the reconnect sweep, which is what the outbox is for.
     val delivered = deliverLeave(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
+    sync.get().flushChat(groupId)
     return Result.success(delivered)
+}
+
+/**
+ * Whether we can leave [groupId]: only an ACTIVE group conversation for which we hold our own member row, and not by a
+ * leave another device of ours made ([heard]) before we joined, which was of an earlier membership.
+ */
+private suspend fun GroupRepositoryImpl.canLeave(groupId: String, heard: HeardAction?): Boolean {
+    val conversation = conversationDao.getConversationById(groupId) ?: return false
+    if (conversation.type != ConversationType.GROUP.name || conversation.status != ConversationStatus.ACTIVE.name) return false
+    val ourRow = groupMemberDao.getSelfMember(groupId) ?: return false
+    return heard == null || heard.at >= ourRow.addedAt
 }
 
 /** What [applyOwnLeave] committed: the group DID we left from and how many members are owed the leave. */
@@ -185,7 +199,7 @@ internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherD
 /**
  * The body of [leaveGroup]'s transaction. The caller holds [withRosterLock].
  *
- * - Only an ACTIVE group conversation for which we hold our own member row can be left.
+ * - [canLeave] is asked again here, since it was read outside the transaction.
  * - The members owed the leave are read before their rows go: every current member other than
  *   us. A member who already left has a tombstone and gets nothing.
  * - The roster queue goes with the members it was for, and so do the answers we still owed to
@@ -206,9 +220,8 @@ internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherD
  *
  * @return null when the group cannot be left, and nothing was written
  */
-internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: Long, eraseMine: Boolean = false): OwnLeave? {
-    val conversation = conversationDao.getConversationById(groupId) ?: return null
-    if (conversation.type != ConversationType.GROUP.name || conversation.status != ConversationStatus.ACTIVE.name) return null
+internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: Long, eraseMine: Boolean = false, heard: HeardAction? = null): OwnLeave? {
+    if (!canLeave(groupId, heard)) return null
     val ourGroupDid = groupMemberDao.getOurGroupDid(groupId) ?: return null
 
     val recipients = groupMemberDao.getOtherMemberDids(groupId)

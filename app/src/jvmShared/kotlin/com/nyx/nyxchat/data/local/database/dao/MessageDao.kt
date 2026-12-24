@@ -171,6 +171,10 @@ interface MessageDao :
     @Query("SELECT * FROM messages WHERE id = :messageId")
     suspend fun getMessageById(messageId: String): MessageEntity?
 
+    /** When the newest message of [senderDid] that [conversationId] still holds was sent. */
+    @Query("SELECT MAX(timestamp) FROM messages WHERE conversation_id = :conversationId AND sender_id = :senderDid")
+    suspend fun lastMessageAt(conversationId: String, senderDid: String): Long?
+
     /**
      * The message that travelled under [senderDid] with [wireId], the identity a frame's id names;
      * null when there is none. Matches `wire_sender_id`, which [reassignSender] never moves, so a
@@ -637,6 +641,10 @@ interface MessageDao :
             "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status <> 'READ' AND messages.wire_id <> messages.id))",
     )
     suspend fun clampUnreadCounts(): Int
+
+    /** When we last wrote in [conversationId] from [ownDid], since [since], counting only what the mediator took; null for never. */
+    @Query("SELECT MAX(timestamp) FROM messages WHERE conversation_id = :conversationId AND wire_sender_id = :ownDid AND status IN ('SENT', 'DELIVERED', 'READ') AND timestamp >= :since")
+    suspend fun lastSentFrom(conversationId: String, ownDid: String, since: Long): Long?
 }
 
 /** A message's local id with its identity, `senderId` being the wire sender; see [MessageDao.resolveWireIds]. */

@@ -267,6 +267,11 @@ object NyxIcons {
         "M11 12h1v4h1",
     )
 
+    val ExclamationMark = outline(
+        "M12 19v.01",
+        "M12 15v-10",
+    )
+
     val AlertCircle = outline(
         "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
         "M12 8v4",

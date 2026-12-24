@@ -452,7 +452,7 @@ private fun HeaderSection(
             fontSize = if (isCompactMode) 24.sp else 36.sp,
             color = NyxTheme.colors.content,
             fontWeight = FontWeight.Normal,
-            letterSpacing = if (isCompactMode) (-1.2).sp else (-1.8).sp,
+            letterSpacing = tracked(if (isCompactMode) (-1.2).sp else (-1.8).sp),
             fontFamily = BricolageGrotesque,
         )
 

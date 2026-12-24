@@ -285,6 +285,40 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `a chosen picture waits for Save and goes without a rename when the name is the same`() = runTest {
+        whenever(setProfilePictureUseCase(any())).thenReturn(SetProfilePictureUseCase.Result.SET)
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onEditDisplayNameClicked()
+        vm.onPictureChosen("content://photo")
+        advanceUntilIdle()
+        verify(setProfilePictureUseCase, never()).invoke(any())
+
+        vm.onDisplayNameSaveClicked()
+        advanceUntilIdle()
+
+        verify(setProfilePictureUseCase).invoke("content://photo")
+        verify(updateDisplayNameUseCase, never()).invoke(any())
+        assertFalse(vm.uiState.value.isEditingDisplayName)
+        assertEquals(null, vm.uiState.value.pictureDraft)
+    }
+
+    @Test
+    fun `Cancel leaves the picture as it was`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onEditDisplayNameClicked()
+        vm.onPictureChosen("content://photo")
+        vm.onDisplayNameEditCancelled()
+        advanceUntilIdle()
+
+        verify(setProfilePictureUseCase, never()).invoke(any())
+        assertEquals(null, vm.uiState.value.pictureDraft)
+    }
+
+    @Test
     fun `should close the editor without saving when the trimmed name is unchanged`() = runTest {
         // Given
         val vm = viewModel()

@@ -16,6 +16,7 @@ import com.nyx.nyxchat.data.repository.ContactVerificationRepositoryImpl
 import com.nyx.nyxchat.data.repository.ControlOutboxRepositoryImpl
 import com.nyx.nyxchat.data.repository.DeviceIntegrityRepositoryImpl
 import com.nyx.nyxchat.data.repository.DoubleTapRepositoryImpl
+import com.nyx.nyxchat.data.repository.GroupCatchUp
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl
 import com.nyx.nyxchat.data.repository.IncognitoKeyboardSettingRepositoryImpl
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl
@@ -43,6 +44,7 @@ import com.nyx.nyxchat.domain.attachment.WhistleVoiceWarningRepository
 import com.nyx.nyxchat.domain.attachment.repository.WhistleAttachmentsRepository
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.PeerFrameFollower
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.keyboard.IncognitoKeyboardSettingRepository
 import com.nyx.nyxchat.domain.qr.QrCodeRenderer
@@ -220,6 +222,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindGroupRepository(groupRepositoryImpl: GroupRepositoryImpl): GroupRepository
+
+    @Binds
+    abstract fun bindGroupCatchUpSchedule(impl: GroupCatchUp): GroupCatchUpSchedule
 
     @Binds
     abstract fun bindPendingGroupFrames(pendingGroupFrames: com.nyx.nyxchat.data.repository.PendingGroupFrames): com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer

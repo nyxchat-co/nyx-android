@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.INVITE_FLOW_TAG
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.TAG
 import com.nyx.nyxchat.domain.control.InviteVerificationCodec
@@ -15,7 +16,9 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.RoutedFrame
+import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.websocket.model.AckResult
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -131,6 +134,14 @@ internal fun unconfirmedReason(answer: AckResult): String? = when (answer) {
     AckResult.TimedOut -> "no answer in time"
     AckResult.NotConnected -> "socket not ready"
     is AckResult.Failed -> "connection lost"
+}
+
+/** Sends the packed INVITE-ACCEPT. A free scanner's DID carries no mark: ours pays for it, the frame goes once more, and the second answer counts. */
+internal suspend fun InviteRepositoryImpl.sendPaidAccept(routedAccept: RoutedFrame, request: AcceptInvitationRequest): AckResult {
+    val sent = webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
+    if ((sent as? AckResult.Nacked)?.code != NackCode.PAYMENT_REQUIRED) return sent
+    if (request.senderDid !in pay.fund(listOf(request.senderDid), MarkKind.IN, request.receiverDid, group = false).funded) return sent
+    return webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
 }
 
 /** Makes the accepted conversation visible, once; a row already ACTIVE counts. */

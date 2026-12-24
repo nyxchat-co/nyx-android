@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.TorBridgeStore
 import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorHold
 import com.nyx.nyxchat.data.websocket.InboundDeliveries
+import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
@@ -289,6 +290,11 @@ class MailboxLinks internal constructor(
     suspend fun hasAny(): Boolean = registry.hasAny()
 
     override fun isUp(whistleDid: String): Boolean = links[whistleDid]?.isAuthenticated == true
+
+    /** What the mediator said of the link of [mailboxDid], or null while it is down. */
+    fun session(mailboxDid: String): MediatorSession? = links[mailboxDid]?.mediatorSession
+
+    fun open(): List<String> = links.filterValues { it.isAuthenticated }.keys.toList()
 
     override fun wake(whistleDid: String) {
         if (!sessionOpen.value) return

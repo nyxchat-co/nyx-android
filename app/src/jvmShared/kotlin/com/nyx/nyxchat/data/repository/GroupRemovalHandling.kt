@@ -31,6 +31,7 @@ internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
     removedDid: String,
     removedAt: Long,
     lineAt: Long = removedAt,
+    left: Boolean = false,
 ): RemovalApplied {
     val removedGroupDid = groupMemberDao.currentDidOf(groupId, removedDid)
     val ourRow = groupMemberDao.getSelfMember(groupId) ?: return RemovalApplied(GroupRemoveOutcome.NOT_OUR_GROUP)
@@ -40,7 +41,7 @@ internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
     val creatorDid = ourRow.adminDid
         ?: return RemovalApplied(keepUntilCreatorKnown(groupId, ourRow, ourGroupDids, senderGroupDid, removedGroupDid, removedAt))
     if (senderGroupDid != creatorDid) return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
-    return applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, removedGroupDid, removedAt, lineAt)
+    return applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, removedGroupDid, removedAt, lineAt, left)
 }
 
 /**
@@ -146,6 +147,9 @@ internal suspend fun GroupRepositoryImpl.settlePendingRemovals(groupId: String, 
  * elsewhere ([isDidClaimedElsewhere]): it is a member we have not heard of yet, and a roster
  * that still lists it, sent before its sender applied the removal, then finds the tombstone
  * and does not add it.
+ *
+ * With [left] the creator says that the member left, to somebody who may have missed it: the same
+ * writes, recorded as a leave. It never closes the group on us as a leave of our own.
  */
 internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
     groupId: String,
@@ -155,7 +159,9 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
     removedDid: String,
     removedAt: Long,
     lineAt: Long = removedAt,
+    left: Boolean = false,
 ): RemovalApplied {
+    val reason = if (left) GroupMemberLeftReason.LEFT else GroupMemberLeftReason.REMOVED
     val removedGroupDid = groupMemberDao.currentDidOf(groupId, removedDid)
     val sender = groupMemberDao.getMember(groupId, creatorDid)
     if (sender != null && (sender.isSelf || sender.leftAt != null)) return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
@@ -170,26 +176,36 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
 
     val member = groupMemberDao.getMember(groupId, removedGroupDid)
     if (member == null) {
-        if (isDidClaimedElsewhere(removedGroupDid, groupId)) return RemovalApplied(GroupRemoveOutcome.DID_IN_USE)
-        groupMemberDao.insertMember(
-            GroupMemberEntity(
-                groupId = groupId,
-                groupDid = removedGroupDid,
-                // Nobody has named them to us, and nothing of theirs will reach the group
-                displayName = "",
-                isSelf = false,
-                addedAt = removedAt,
-                leftAt = removedAt,
-                leftReason = GroupMemberLeftReason.REMOVED.name,
-            ),
-        )
-        return RemovalApplied(GroupRemoveOutcome.REMOVED_UNKNOWN)
+        val buried = buryUnknown(groupId, removedGroupDid, removedAt, reason)
+        return RemovalApplied(if (buried) GroupRemoveOutcome.REMOVED_UNKNOWN else GroupRemoveOutcome.DID_IN_USE)
     }
     if (member.leftAt != null) return RemovalApplied(GroupRemoveOutcome.ALREADY_GONE)
 
-    tombstoneMember(groupId, removedGroupDid, removedAt, GroupMemberLeftReason.REMOVED)
-    writeMemberLine(groupId, SystemLine.MemberEvent.REMOVED, removedGroupDid, byDid = creatorDid, at = lineAt)
+    tombstoneMember(groupId, removedGroupDid, removedAt, reason)
+    if (left) {
+        writeMemberLine(groupId, SystemLine.MemberEvent.LEFT, removedGroupDid, byDid = null, at = lineAt)
+    } else {
+        writeMemberLine(groupId, SystemLine.MemberEvent.REMOVED, removedGroupDid, byDid = creatorDid, at = lineAt)
+    }
     return RemovalApplied(GroupRemoveOutcome.REMOVED)
+}
+
+/** Writes the tombstone of [did], gone from [groupId] before we heard of them; false, and nothing written, when this device holds the DID elsewhere. */
+internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: String, at: Long, reason: GroupMemberLeftReason): Boolean {
+    if (isDidClaimedElsewhere(did, groupId)) return false
+    groupMemberDao.insertMember(
+        GroupMemberEntity(
+            groupId = groupId,
+            groupDid = did,
+            // Nobody has named them to us, and nothing of theirs will reach the group
+            displayName = "",
+            isSelf = false,
+            addedAt = at,
+            leftAt = at,
+            leftReason = reason.name,
+        ),
+    )
+    return true
 }
 
 /**

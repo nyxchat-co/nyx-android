@@ -1,8 +1,10 @@
 package com.nyx.nyxchat.desktop.di
 
+import com.nyx.nyxchat.data.pay.RoomActiveChats
 import com.nyx.nyxchat.data.repository.DidRebindReceiver
 import com.nyx.nyxchat.data.whistle.AccountSession
 import com.nyx.nyxchat.domain.invite.handler.InvitationPrompter
+import com.nyx.nyxchat.domain.pay.ActiveChats
 import com.nyx.nyxchat.domain.pay.PayEngine
 import com.nyx.nyxchat.domain.pay.PaySession
 import com.nyx.nyxchat.domain.rebind.DidRebind
@@ -86,6 +88,7 @@ import com.nyx.nyxchat.data.repository.DeviceEpochRepositoryImpl
 import com.nyx.nyxchat.data.repository.DidRebindSender
 import com.nyx.nyxchat.data.repository.DoubleTapRepositoryImpl
 import com.nyx.nyxchat.data.repository.ForwardAttachmentRepositoryImpl
+import com.nyx.nyxchat.data.repository.GroupCatchUp
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl
 import com.nyx.nyxchat.data.repository.IncognitoKeyboardSettingRepositoryImpl
 import com.nyx.nyxchat.data.repository.IncomingAttachmentRepositoryImpl
@@ -179,6 +182,7 @@ import com.nyx.nyxchat.domain.devices.RootOps
 import com.nyx.nyxchat.domain.devices.SpareSessions
 import com.nyx.nyxchat.domain.devices.SyncQueue
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.hidden.HiddenCodeTagger
 import com.nyx.nyxchat.domain.hidden.HiddenReveal
@@ -249,10 +253,12 @@ import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.usecase.SettleMainSocketUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxChatPin
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.repository.OrgDirectoryRepository
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
+import com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.notification.NotificationPermissionRequester
@@ -377,6 +383,8 @@ interface SharedBindingsModule {
 
     @Binds fun groupRepository(impl: GroupRepositoryImpl): GroupRepository
 
+    @Binds fun groupCatchUpSchedule(impl: GroupCatchUp): GroupCatchUpSchedule
+
     @Binds fun messageDeletionRepository(impl: MessageDeletionRepositoryImpl): MessageDeletionRepository
 
     @Binds fun messageRepository(impl: MessageRepositoryImpl): MessageRepository
@@ -429,6 +437,8 @@ interface SharedBindingsModule {
 
     @Binds fun payWallet(impl: RoomPayWallet): PayWallet
 
+    @Binds fun activeChats(impl: RoomActiveChats): ActiveChats
+
     @Binds fun rebindLists(impl: OwnDeviceLists): RebindLists
 
     @Binds fun deviceListsRepository(impl: DeviceLists): DeviceListsRepository
@@ -446,6 +456,8 @@ interface SharedBindingsModule {
     @Binds fun maxAnonymityMode(impl: MediatorRouteStore): MaxAnonymityMode
 
     @Binds fun mainSocketSettler(impl: SettleMainSocketUseCase): MainSocketSettler
+
+    @Binds fun mailboxOutbox(impl: FlushMailboxOutboxUseCase): MailboxOutbox
 
     @Binds fun linkFrameHandler(impl: LinkFrameTaker): LinkFrameHandler
 

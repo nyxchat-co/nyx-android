@@ -18,6 +18,8 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.data.whistle.MailboxRegistry
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
@@ -91,6 +93,7 @@ class DidRebindSenderTest {
     private val callEngaged = MutableStateFlow(false)
     private var peerDevices = emptyList<String>()
     private var linkDids = emptyList<String>()
+    private var backupMarks = 0
 
     private val sender = DidRebindSender(
         conversationDao,
@@ -135,6 +138,7 @@ class DidRebindSenderTest {
         engagedCall = object : EngagedCallHook {
             override val isCallEngaged = callEngaged
         },
+        backup = { backupMarks++ },
     ).also { it.clock = { now } }
 
     private fun chat(ours: String, hidden: Boolean = false, id: String = CHAT) = ConversationMapper.toEntity(
@@ -197,6 +201,7 @@ class DidRebindSenderTest {
         val frame = argumentCaptor<RoutedFrame>()
         verify(links).sendVia(eq(NEW), frame.capture(), any())
         verify(registry).markRebindSent(NEW, OLD, START)
+        assertEquals("a backup from before the move is out of date", 1, backupMarks)
     }
 
     @Test
@@ -806,6 +811,21 @@ class DidRebindSenderTest {
     }
 
     @Test
+    fun `a rebind sent again after the lock is dropped quietly`() = runTest {
+        givenGroupRebinding(confirmedAt = START, closeAt = START + HOUR, ours = NEW)
+        sender.scope = backgroundScope
+        whenever(naviaManager.awaitsRatchetSession(NEW, PEER_2)).thenReturn(true)
+        whenever(naviaRepository.mintRatchetBundle(NEW)).thenThrow(KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE))
+
+        sender.onArrival(OLD, PEER_2)
+        testScheduler.advanceTimeBy(11 * 60_000L)
+        testScheduler.runCurrent()
+
+        verify(naviaRepository).mintRatchetBundle(NEW)
+        verify(links, never()).sendVia(eq(NEW), any(), any())
+    }
+
+    @Test
     fun `a leave from a moving group goes from the new did to who has a session, and from both to the rest, the second one later`() = runTest {
         givenGroupRebinding()
         whenever(naviaManager.awaitsRatchetSession(NEW, PEER)).thenReturn(false)
@@ -1066,6 +1086,7 @@ class DidRebindSenderTest {
                 whenever(links.sendVia(eq(NEW), any(), any())).thenReturn(AckResult.Acked)
             }
             clearInvocations(registry, links, advertiser, receiveDids, lists)
+            backupMarks = 0
 
             sender.settle()
 
@@ -1080,6 +1101,7 @@ class DidRebindSenderTest {
                 else -> Outcome.NOTHING
             }
             assertEquals(flip.name, flip.outcome, outcome)
+            assertEquals("${flip.name}: only a first send puts the backups out of date", if (sent && flip.row.rebindSentAt == 0L) 1 else 0, backupMarks)
         }
     }
 

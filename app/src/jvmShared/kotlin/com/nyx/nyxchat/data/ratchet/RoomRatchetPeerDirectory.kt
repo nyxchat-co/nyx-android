@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.repository.GroupCatchUp
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.SpareFrame
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -35,6 +36,7 @@ class RoomRatchetPeerDirectory @Inject constructor(
     private val deviceDao: DeviceDao,
     private val outbox: MessageControlOutboxDao,
     private val clock: StorageClock,
+    private val groupCatchUp: GroupCatchUp,
 ) : RatchetPeerDirectory {
 
     override suspend fun isKnownPeer(ourDid: String, peerDid: String): Boolean = isKnownRootPair(devices.rootOf(ourDid), devices.rootOf(peerDid)) || isLinkPair(ourDid, peerDid) || isOwnDevicePair(ourDid, peerDid)
@@ -111,6 +113,11 @@ class RoomRatchetPeerDirectory @Inject constructor(
     override suspend fun dropSpare(ourDid: String, peerRoot: String) {
         deviceDao.deleteSpareOut(ourDid, peerRoot)
         outbox.removeAll(ControlOutboxKind.SPARE.name, peerRoot)
+    }
+
+    /** Our main device answers for all of ours: it makes the removals, and a linked device may have missed one. */
+    override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) {
+        if (devices.isMain()) groupCatchUp.heard(ourDid, devices.rootOf(peerDid), previousAt)
     }
 
     override suspend fun isMainLinkPeer(ourDid: String, peerDid: String): Boolean = deviceDao.ownDevices().any { it.main && it.linkOurDid == ourDid && it.linkPeerDid == peerDid }

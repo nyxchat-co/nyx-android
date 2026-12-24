@@ -467,6 +467,9 @@
     <string name="update_required_message">Esta versão do Nyx não pode mais enviar nem receber mensagens. Suas conversas antigas e a exportação continuam disponíveis. Atualize para voltar a usar o Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Atualizar</string>
+    <string name="chats_unreadable">Esta versão do Nyx não consegue abrir suas conversas. Atualize o Nyx na loja em que você o baixou.</string>
+    <string name="chats_damaged_title">Não foi possível ler suas conversas</string>
+    <string name="chats_damaged">O arquivo com suas conversas neste celular está danificado. O Nyx não apagou nada. Reinicie o celular e digite seu PIN de novo. Se não resolver e você tiver um arquivo de backup, reinstale o Nyx e restaure o backup. Reinstalar apaga as conversas deste celular.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Continuar lendo</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -612,10 +615,14 @@
     <string name="family_intro">Dê um código de ativação a cada pessoa. Ela o digita no Nyx, em Configurações, Assinatura. Até %1$d pessoas além de você.</string>
     <string name="family_codes_section">Códigos</string>
     <string name="family_add">Adicionar um código</string>
+    <string name="family_add_title">Adicionar um código da família?</string>
+    <string name="family_add_body">Se você criou códigos em outro celular ou antes de reinstalar o app, adicionar um aqui cancela esses códigos.</string>
+    <string name="family_add_confirm">Adicionar código</string>
     <string name="family_copy">Copiar código</string>
     <string name="family_remove">Remover</string>
     <string name="family_remove_title">Remover este código?</string>
     <string name="family_remove_body">A pessoa que o tem perde o acesso.</string>
+    <string name="family_remove_body_others">A pessoa que o tem perde o acesso. Os códigos criados em outro celular ou antes de reinstalar o app também param de funcionar.</string>
     <string name="family_cancel">Cancelar</string>
     <string name="family_full">Todos os códigos foram criados.</string>
     <string name="family_no_purchase">É preciso uma assinatura familiar.</string>

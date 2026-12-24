@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.inapp
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -9,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -111,6 +113,38 @@ class NoticeControllerTest {
         controller.post(notice())
         after(NoticeController.NOTICE_MS)
         assertNull(controller.shown.value)
+    }
+
+    @Test
+    fun `a notice that returns is back when the one over it has gone`() = runTest {
+        val unfinishedRestore = NyxNotice(NoticeTone.Error, NoticeText(1), onDismiss = {})
+        val ring = NyxNotice(NoticeTone.Info, NoticeText(2), action = NoticeAction(3) {}, returns = true)
+        for (returning in listOf(unfinishedRestore, ring)) {
+            val controller = NoticeController(backgroundScope)
+            controller.post(returning)
+            controller.post(notice(res = 9))
+
+            after(NoticeController.NOTICE_MS)
+            assertSame(returning, controller.shown.value!!.notice)
+
+            controller.dismiss()
+            assertNull(controller.shown.value)
+        }
+    }
+
+    @Test
+    fun `a lock takes down the session's notices and leaves one that waits for the person`() = runTest {
+        val locked = MutableStateFlow(false)
+        val controller = NoticeController(backgroundScope, locked)
+        runCurrent()
+        val waiting = NyxNotice(NoticeTone.Error, NoticeText(1), onDismiss = {})
+        controller.post(waiting)
+        controller.post(notice(res = 2, action = NoticeAction(3) {}))
+
+        locked.value = true
+        runCurrent()
+
+        assertSame(waiting, controller.shown.value!!.notice)
     }
 
     @Test

@@ -34,7 +34,7 @@ class NetworkOnlyGroupUseCasesTest {
     fun `should refuse to send a group invite with no connection`() = runTest {
         whenever(webSocketRepository.awaitConnected(any())).thenReturn(false)
 
-        val result = SendGroupInviteUseCase(groupRepository, requireConnection)("group-1", "did:key:zContact", "Ana")
+        val result = SendGroupInviteUseCase(groupRepository, requireConnection, com.nyx.nyxchat.domain.devices.rootAccess(), com.nyx.nyxchat.domain.devices.maximumMode())("group-1", "did:key:zContact", "Ana")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.SocketNotConnected)
         verifyNoInteractions(groupRepository)

@@ -34,8 +34,13 @@ class FlushControlOutboxUseCase @Inject constructor(
     /** A ratchet session arrived: an inbound event, so the control frames go and no sync item does. */
     suspend fun sessionReady(): ControlFlushSummary = flushWith { }
 
-    private suspend fun flushWith(syncStep: suspend () -> Unit): ControlFlushSummary = try {
-        repository.flush().also { syncStep() }
+    /** The link of the mailbox [did] came up: what is owed from it goes on that link, and no sync item does. */
+    suspend fun fromMailbox(did: String): ControlFlushSummary = guarded { repository.flushFrom(did) }
+
+    private suspend fun flushWith(syncStep: suspend () -> Unit): ControlFlushSummary = guarded { repository.flush().also { syncStep() } }
+
+    private suspend fun guarded(pass: suspend () -> ControlFlushSummary): ControlFlushSummary = try {
+        pass()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

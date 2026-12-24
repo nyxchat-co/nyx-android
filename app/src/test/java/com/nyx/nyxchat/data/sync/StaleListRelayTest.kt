@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -102,6 +103,17 @@ class StaleListRelayTest {
         val owed = owedLists().single()
         assertEquals(PEER, owed.recipientDid)
         assertArrayEquals(blob, DeviceFrames.parseDevices(JSONObject(owed.payload!!))!!.list)
+    }
+
+    @Test
+    fun `a structured body is relayed as text`() = runTest {
+        asMain()
+
+        relay.handleMessage(JSONObject(message("stale-tag", type = ReactionCodec.TYPE_REACTION)).put("body", JSONObject().put("id", "w1")).toString())
+        outbox.flush()
+
+        val inner = JSONObject((wire.sent.single().items.single() as SyncItem.Recv).inner)
+        assertEquals("""{"id":"w1"}""", inner.get("body"))
     }
 
     @Test

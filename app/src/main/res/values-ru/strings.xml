@@ -456,9 +456,9 @@
     <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
     <string name="chat_encryption_notice">Сообщения защищены сквозным шифрованием. Никто за пределами этого чата, даже Nyx, не может их прочитать.</string>
     <string name="chat_needs_subscription">Вы сможете ответить, когда %1$s вам напишет</string>
-    <string name="chat_timer_set_you">Вы настроили исчезновение сообщений через %1$s.</string>
-    <string name="chat_timer_set_other">%1$s настроил(а) исчезновение сообщений через %2$s.</string>
-    <string name="chat_timer_set_unknown">Теперь сообщения исчезают через %1$s.</string>
+    <string name="chat_timer_set_you">Вы настроили исчезновение сообщений: %1$s.</string>
+    <string name="chat_timer_set_other">%1$s настроил(а) исчезновение сообщений: %2$s.</string>
+    <string name="chat_timer_set_unknown">Исчезновение сообщений теперь настроено: %1$s.</string>
     <string name="chat_timer_off_you">Вы отключили исчезающие сообщения.</string>
     <string name="chat_timer_off_other">%1$s отключил(а) исчезающие сообщения.</string>
     <string name="chat_timer_off_unknown">Исчезающие сообщения отключены.</string>
@@ -468,6 +468,9 @@
     <string name="update_required_message">Эта версия Nyx больше не может отправлять и получать сообщения. Старые чаты и экспорт остаются доступны. Обновите, чтобы снова пользоваться Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Обновить</string>
+    <string name="chats_unreadable">Эта версия Nyx не может открыть ваши чаты. Обновите Nyx в том магазине, откуда вы его установили.</string>
+    <string name="chats_damaged_title">Не удалось прочитать ваши чаты</string>
+    <string name="chats_damaged">Файл с вашими чатами на этом телефоне повреждён. Nyx ничего не удалил. Перезапустите телефон и снова введите PIN. Если это не поможет и у вас есть файл резервной копии, переустановите Nyx и восстановите её. Переустановка сотрёт чаты на этом телефоне.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Продолжить чтение</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -613,10 +616,14 @@
     <string name="family_intro">Дайте каждому человеку один код активации. Он вводит его в Nyx: Настройки, Подписка. До %1$d человек, кроме вас.</string>
     <string name="family_codes_section">Коды</string>
     <string name="family_add">Добавить код</string>
+    <string name="family_add_title">Добавить семейный код?</string>
+    <string name="family_add_body">Если вы создавали коды на другом телефоне или до переустановки, то после добавления кода здесь они перестанут действовать.</string>
+    <string name="family_add_confirm">Добавить код</string>
     <string name="family_copy">Копировать код</string>
     <string name="family_remove">Удалить</string>
     <string name="family_remove_title">Удалить этот код?</string>
     <string name="family_remove_body">Человек, у которого он есть, потеряет доступ.</string>
+    <string name="family_remove_body_others">Человек, у которого он есть, потеряет доступ. Коды, созданные на другом телефоне или до переустановки, тоже перестанут действовать.</string>
     <string name="family_cancel">Отмена</string>
     <string name="family_full">Все коды созданы.</string>
     <string name="family_no_purchase">Нужна семейная подписка.</string>

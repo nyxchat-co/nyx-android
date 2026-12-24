@@ -38,6 +38,10 @@
     <string name="link_join_code_failed">コードを作成できませんでした。接続を確認してやり直してください。</string>
     <string name="link_join_try_again">やり直す</string>
     <string name="word_code_error_main_device">メインデバイスから応答がありません。メインデバイスでNyxを開いて、もう一度お試しください。</string>
+    <string name="main_device_outdated">メインデバイスのNyxを更新してから、もう一度お試しください。</string>
+    <string name="group_invite_sent_by_main_device">メインデバイスから送信しました</string>
+    <string name="group_invite_from_main_device">「最大」では、グループへの招待はメインデバイスから行ってください。</string>
+    <string name="device_clocks_differ">2台のデバイスの時刻が異なります。両方とも自動に設定してから、もう一度お試しください。</string>
     <string name="qr_scan_error_already_contact">このコンタクトとのチャットはすでにあります。</string>
     <string name="linked_devices_history_note">このデバイスには連絡先はありますが、メッセージ履歴はまだありません。</string>
     <string name="linked_devices_history_hint">履歴を受け取るには、このデバイスとメインデバイスを同じWi-Fiネットワークに接続してください。別のネットワークでは、履歴なしで始まります。</string>

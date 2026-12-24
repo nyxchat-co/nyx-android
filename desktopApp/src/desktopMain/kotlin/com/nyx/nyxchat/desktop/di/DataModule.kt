@@ -15,6 +15,7 @@ import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.desktop.storage.FileAtomicBytes
 import com.nyx.nyxchat.di.DirectoryCacheDir
 import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.backup.Bip39Words
 import com.nyx.nyxchat.domain.backup.RecoveryWordlist
 import com.nyx.nyxchat.domain.message.schedule.ScheduleClock
@@ -58,6 +59,9 @@ object DataModule {
 
     @Provides
     fun scheduleClock(): ScheduleClock = ScheduleClock { System.currentTimeMillis() }
+
+    @Provides
+    fun backupOutdated(): BackupOutdated = BackupOutdated.None
 
     @Provides
     fun storageClock(): StorageClock = StorageClock { System.currentTimeMillis() }

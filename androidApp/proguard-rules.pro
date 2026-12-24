@@ -104,3 +104,6 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 -keep class com.google.crypto.tink.subtle.Ed25519Verify { *; }
+
+# kotlinx.coroutines finds this handler through META-INF/services, by its name.
+-keep class com.nyx.nyxchat.data.diag.QuietRefusals { <init>(); }

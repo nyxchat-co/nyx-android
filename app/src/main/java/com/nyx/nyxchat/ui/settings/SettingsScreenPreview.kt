@@ -41,8 +41,6 @@ private fun PreviewContent(state: SettingsUiState) {
             state = state,
             bottomContentPadding = Dimensions.bottomNavHeight,
             onEditDisplayName = {},
-            onChangePicture = {},
-            onRemovePicture = {},
             onChangePin = {},
             onDuressPin = {},
             onPresenceCheck = {},

@@ -107,6 +107,9 @@ Two members can still start at the same moment. A starter whose own call is youn
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
 lower one. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
 
+A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
+"Group calls work on your main device" before a room is named or a mark is funded.
+
 ### Ring
 
 A ring is watched. The room is peeked, on the route a join takes, 4 to 6 s after the ring began and then every 4 to 6 s (each wait

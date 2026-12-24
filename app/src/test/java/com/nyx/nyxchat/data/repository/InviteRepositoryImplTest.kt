@@ -16,6 +16,8 @@ import com.nyx.nyxchat.data.prekey.InviteKeyDirectory
 import com.nyx.nyxchat.data.prekey.InviteSlotDirectory
 import com.nyx.nyxchat.data.prekey.KeyResult
 import com.nyx.nyxchat.data.prekey.SlotResult
+import com.nyx.nyxchat.data.websocket.WebSocketManager
+import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
 import com.nyx.nyxchat.domain.invite.InviteCodeLimitException
 import com.nyx.nyxchat.domain.invite.InviteKeyUnavailableException
@@ -34,6 +36,10 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.pay.MemoryWallet
+import com.nyx.nyxchat.domain.pay.PayEpoch
+import com.nyx.nyxchat.domain.pay.ScriptedFunds
+import com.nyx.nyxchat.domain.pay.engineOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -41,6 +47,7 @@ import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
@@ -53,6 +60,8 @@ import com.nyx.nyxchat.testUser
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -114,6 +123,7 @@ import uniffi.navia_core.DidCommException
 class InviteRepositoryImplTest {
 
     private val webSocketRepository: WebSocketRepository = mock()
+    private val settler: MainSocketSettler = mock()
     private val naviaRepository: NaviaRepository = mock()
 
     /** Only its `IfOpen` operations are stubbed: the resume of unconfirmed accepts uses nothing else. */
@@ -199,6 +209,7 @@ class InviteRepositoryImplTest {
         mediatorAuthAdvertiser: MediatorAuthAdvertiser = advertiser,
         mediatorOrigin: MediatorOriginConfig = MediatorOriginConfig("https://mediator.example.org"),
         pay: com.nyx.nyxchat.domain.pay.PayFunding = com.nyx.nyxchat.domain.pay.PayFunding.None,
+        webSocketRepository: WebSocketRepository = this.webSocketRepository,
     ) = InviteRepositoryImpl(
         keyDirectory = keyDirectory,
         webSocketRepository = webSocketRepository,
@@ -217,6 +228,8 @@ class InviteRepositoryImplTest {
         slotCodec = InviteSlotCodec(WordCodeTestKit.hashArgon2),
         wordCode = WordCodeTestKit.wordCode,
         pay = pay,
+        mainSocket = { settler },
+        scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
     private suspend fun stubConnectedAndPacking() {
@@ -607,6 +620,98 @@ class InviteRepositoryImplTest {
 
         assertTrue(result.exceptionOrNull() is com.nyx.nyxchat.domain.pay.PaymentRequiredException)
         verify(webSocketRepository, times(1)).sendRouted(any())
+    }
+
+    @Test
+    fun `an INVITE refused for payment while the marks cannot be set is an ordinary failure, not a missing subscription`() = runTest {
+        stubConnectedAndPacking()
+        whenever(webSocketRepository.sendRouted(any())).thenThrow(MediatorNackedException(NackCode.PAYMENT_REQUIRED, null))
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        funds.reply = { com.nyx.nyxchat.domain.pay.FundReply.Unavailable }
+
+        val failure = repository(pay = subscriber()).sendInviteMessage(myDid, contactDid, nonce, "Sara", TEST_PEER_BUNDLE.inviteKeys()).exceptionOrNull()
+
+        assertTrue("$failure", failure != null && failure !is com.nyx.nyxchat.domain.pay.PaymentRequiredException)
+    }
+
+    // the marks a subscriber puts on its own invites
+
+    private val wallet = MemoryWallet()
+    private val funds = ScriptedFunds(epoch = PayEpoch.of(System.currentTimeMillis()))
+
+    private fun subscriber() = engineOf(wallet = wallet, funds = funds, clock = System::currentTimeMillis)
+
+    @Test
+    fun `a subscriber's new QR code and word code carry a mark, so a free account can answer them`() = runTest {
+        stubInviteGeneration()
+        AcceptWorld().apply { install() }.store.clear()
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(naviaRepository.generateDID(any(), any())).thenReturn(Result.Success(myDid), Result.Success(contactDid))
+        val repository = repository(pay = subscriber())
+
+        repository.generateInviteLink("Sara").getOrThrow()
+        repository.createInviteCode().getOrThrow()
+
+        assertEquals(setOf(myDid, contactDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an invite made before the tokens came is marked later, an expired one is not`() = runTest {
+        stubInviteGeneration()
+        val world = AcceptWorld().apply { install() }
+        world.store.clear()
+        whenever(naviaRepository.generateDID(any(), any())).thenReturn(Result.Success(myDid), Result.Success(contactDid))
+        val repository = repository(pay = subscriber())
+        repository.generateInviteLink("Sara").getOrThrow()
+        val expired = world.store.keys.single { it != PENDING_INDEX }
+        world.store[expired] = storedRecord(createdAt = 0)
+        repository.generateInviteLink("Sara").getOrThrow()
+        assertTrue(wallet.fundedMarks.isEmpty())
+
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        repository.markInvites()
+
+        assertEquals(setOf(contactDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an invite whose accept is still being finished is marked in a new month`() = runTest {
+        val month = PayEpoch.of(System.currentTimeMillis())
+        val made = PayEpoch.startMillis(month) - 2 * AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        val record = JSONObject(storedRecord(createdAt = made)).put("accepted_sender_did", contactDid).put("accepted_at", System.currentTimeMillis()).toString()
+        AcceptWorld(record).apply { install() }.index(nonce to made)
+        wallet.give(month, 100)
+
+        repository(pay = subscriber()).markInvites()
+
+        assertTrue(wallet.isFunded(myDid, com.nyx.nyxchat.domain.pay.MarkKind.IN, month))
+    }
+
+    @Test
+    fun `an INVITE-ACCEPT refused for payment is funded with one token and sent once more`() = runTest {
+        stubAcceptable(storedRecord())
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null), AckResult.Acked)
+
+        val result = repository(pay = subscriber()).acceptInvitation(acceptRequest())
+
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        assertEquals(setOf(contactDid, myDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an INVITE-ACCEPT paid for and then refused because the requester is gone ends the accept`() = runTest {
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null), AckResult.Nacked(NackCode.GONE, null))
+
+        val result = repository(pay = subscriber()).acceptInvitation(acceptRequest())
+
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), result)
+        assertNull(world.recorded())
+        assertTrue(world.conversations.isEmpty())
     }
 
     @Test
@@ -1870,6 +1975,70 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `should send the accept of a mailbox invite on the mailbox's own link, with the main socket down and left down`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        whenever(naviaRepository.packRouted(any(), any(), any())).thenReturn(Result.Success(routed("packed-jwe").copy(via = myDid)))
+        val mainSocket: WebSocketManager = mock()
+        whenever(mainSocket.isConnected).thenReturn(MutableStateFlow(false))
+        val links: MailboxLinks = mock()
+        whenever(links.owns(myDid)).thenReturn(true)
+        whenever(links.sendVia(eq(myDid), any(), any())).thenReturn(AckResult.Acked)
+
+        // When
+        val result = repository(webSocketRepository = WebSocketRepositoryImpl(mainSocket) { links }).acceptInvitation(acceptRequest())
+
+        // Then
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        verify(links).sendVia(eq(myDid), any(), any())
+        verify(mainSocket, never()).connect()
+        verify(mainSocket, never()).sendRouted(any(), any())
+        verify(settler, never()).bringUpIfUnwanted()
+    }
+
+    @Test
+    fun `should dial the main socket for an answer that waited while the socket was let go`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        var up = false
+        whenever(webSocketRepository.awaitConnected(any())).thenAnswer { up }
+        whenever(settler.bringUpIfUnwanted()).thenAnswer { up = true }
+
+        // When
+        val result = repository().acceptInvitation(acceptRequest())
+
+        // Then
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        verify(settler).stopDraining()
+    }
+
+    @Test
+    fun `should finish the accept sent from the mailbox whose link came up, and leave another mailbox's alone`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val now = System.currentTimeMillis()
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.store[secondNonce] = JSONObject(recordWithAccept(recordNonce = secondNonce)).put("my_pairwise_did", secondPairwiseDid).toString()
+        world.index(nonce to now, secondNonce to now)
+        whenever(naviaManager.packRoutedIfOpen(any(), any(), any())).thenAnswer { routed("packed-jwe").copy(via = it.getArgument(1)) }
+        val mainSocket: WebSocketManager = mock()
+        whenever(mainSocket.isConnected).thenReturn(MutableStateFlow(false))
+        val links: MailboxLinks = mock()
+        whenever(links.owns(any())).thenReturn(true)
+        whenever(links.sendVia(any(), any(), any())).thenReturn(AckResult.Acked)
+
+        // When
+        val committed = repository(webSocketRepository = WebSocketRepositoryImpl(mainSocket) { links }).resumeUnconfirmedAcceptsFrom(myDid) { activated += it }
+
+        // Then
+        assertEquals(1, committed)
+        verify(links).sendVia(eq(myDid), any(), any())
+        verify(links, never()).sendVia(eq(secondPairwiseDid), any(), any())
+        verify(mainSocket, never()).sendRouted(any(), any())
+        assertTrue(world.store.containsKey(secondNonce))
+    }
+
+    @Test
     fun `should fail without sending or committing when the socket stays down`() = runTest {
         // Given - no authenticated socket once the connection check's grace is over
         stubAcceptable(storedRecord())
@@ -2458,16 +2627,21 @@ class InviteRepositoryImplTest {
         world.store["requested"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "requested").toString()
         world.store["accepted"] = recordWithAccept(createdAt = tooOld, recordNonce = "accepted")
         world.store["elsewhere"] = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "elsewhere").toString()
+        val code = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "code")
+        world.store["code"] = code.put("kind", "code").put("expires_at", since).toString()
         world.store["open"] = JSONObject(storedRecord(createdAt = tooOld + 60_000)).put("nonce", "open").toString()
-        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
+        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere", "code").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
         repository.storePendingInvitation(invitation(inviteId = "requested"))
+
+        // Then only those that have had their time and hold no accept wait
+        assertEquals(listOf(myDid, myDid, secondPairwiseDid, secondPairwiseDid), repository.waitingInviteDids())
 
         // When
         val dropped = repository.dropUnansweredInvites(since) { it == myDid }
 
         // Then
         assertEquals(listOf(myDid), dropped)
-        assertEquals(listOf("requested", "accepted", "elsewhere", "open"), world.indexedNonces())
+        assertEquals(listOf("requested", "accepted", "elsewhere", "code", "open"), world.indexedNonces())
         assertFalse("unanswered" in world.store)
     }
 

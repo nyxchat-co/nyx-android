@@ -54,7 +54,7 @@ class DesktopGroupCallRinger internal constructor(
             ring.end(RING_ID)
             GroupCallJoins.request(call.callId, fromRing = true)
         }
-        notifier.show(NyxNotice(NoticeTone.Info, NoticeText(R.string.gcall_ring_title), action = join))
+        notifier.show(NyxNotice(NoticeTone.Info, NoticeText(R.string.gcall_ring_title), action = join, returns = true))
         if (inForeground() && path == RingPath.IN_APP) return
         ring.begin(RING_ID, AndroidResources.string(R.string.gcall_ring_title, locale()), repeat = path == RingPath.SYSTEM, forMs = RING_MS)
         if (!inForeground()) raiseWindow()

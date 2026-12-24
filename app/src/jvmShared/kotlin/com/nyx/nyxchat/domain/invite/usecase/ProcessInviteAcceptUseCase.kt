@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
@@ -225,7 +226,7 @@ class ProcessInviteAcceptUseCase @Inject constructor(
      * fallback for a conversation that never captured one.
      *
      * Best-effort: the conversation is already ACTIVE and the chat works without a contact row, so
-     * a storage failure here must not report the acceptance as failed.
+     * only a store that failed is thrown: the accept then runs again and stores it ([repairContactOfActiveRow]).
      */
     private suspend fun storeContact(conversation: Conversation, from: String, senderName: String) {
         val knownName = conversation.participants
@@ -242,14 +243,15 @@ class ProcessInviteAcceptUseCase @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (e.isStoreFailure()) throw e
             Logger.w(TAG, "[SENDER] Could not store the new contact: ${e.javaClass.simpleName}")
         }
     }
 
     /**
      * A redelivered accept whose row is already ACTIVE: the process may have died after the row
-     * went ACTIVE and before its contact was stored, so the contact is written again (it is an
-     * upsert, so a stored one is only refreshed), as `InviteRepositoryImpl` does for the accepting
+     * went ACTIVE and before its contact was stored, so our DID is bound and the contact written again
+     * (an upsert, so a stored one is only refreshed), as `InviteRepositoryImpl` does for the accepting
      * side. Only a DIRECT ACTIVE row of this peer on our own DID counts. The accept itself is still
      * refused, unless the row's merge was still owed: the accept's `known` tags are read again and the merge is done.
      */
@@ -261,11 +263,13 @@ class ProcessInviteAcceptUseCase @Inject constructor(
                     it.participants.firstOrNull { participant -> participant.isCurrentUser }?.userId == myDid &&
                     it.participants.firstOrNull { participant -> !participant.isCurrentUser }?.userId == from
             } ?: return null
+            receiveDids.bind(myDid, active.id)
             storeContact(active, from, senderName)
             active
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (e.isStoreFailure()) throw e
             Logger.w(TAG, "[SENDER] Could not look for the active row: ${e.javaClass.simpleName}")
             null
         }

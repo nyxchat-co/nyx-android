@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.wake.DailyMainDial
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.data.wake.WakeKey
 import com.nyx.nyxchat.data.wake.WakeLogFollower
@@ -11,11 +12,13 @@ import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.data.wake.WakeTags
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
+import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -24,7 +27,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +42,7 @@ import javax.inject.Singleton
  * - a link that ends quiet drops the invite of its mailbox once nobody can answer it any more;
  * - a send, a frame and a wake-log hit tell the [MailboxScheduler], which decides which links are up;
  * - the wake stream is followed while the app is open, and the slots that hit dial their mailboxes;
+ * - what only waits on the main socket gets its one connection a day ([DailyMainDial]);
  * - the stay-connected service runs exactly while the level is Maximum, whatever an earlier run left;
  * - the closed app's wake store is kept equal to the `mailboxes` table and the chats' mutes, from the
  *   session's start on and after every change, so a restore or a mute reaches it.
@@ -58,6 +61,8 @@ class MailboxSessionWiring @Inject internal constructor(
     private val messages: dagger.Lazy<MessageRepository>,
     private val unlinks: dagger.Lazy<UnlinkRetry>,
     private val invites: dagger.Lazy<InviteRepository>,
+    private val outbox: dagger.Lazy<MailboxOutbox>,
+    private val mainDial: DailyMainDial,
     @WebSocketScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
@@ -67,11 +72,13 @@ class MailboxSessionWiring @Inject internal constructor(
         if (jobs.any { it.isActive }) return
         jobs = listOf(
             scope.launch { links.authentications.collect { did -> flushQueue(did) } },
+            scope.launch { links.authentications.collect { did -> launch { flushOutbox(did) } } },
             scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
             scope.launch { registry.observeWake().collect { rows -> syncWake(rows) } },
             scope.launch { follower.hits.collect { keys -> dialHits(keys) } },
+            scope.launch { runMainDial() },
             scope.launch {
                 keepServiceToLevel()
                 dialHits(emptySet())
@@ -110,7 +117,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private suspend fun dialHits(hit: Set<String>) {
         val ids = hit + withContext(io) { store.takePending() }
         if (ids.isEmpty()) return
-        val keys = registry.observeWake().first().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
+        val keys = registry.observeWake().firstOrRefusal().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
         if (keys.isNotEmpty()) scheduler.onHits(keys)
     }
 
@@ -126,6 +133,16 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
+    private suspend fun flushOutbox(did: String) {
+        try {
+            outbox.get().flush(did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The outbox of a mailbox was not replayed (${e.javaClass.simpleName})")
+        }
+    }
+
     private suspend fun dropUnansweredInvite(mailbox: QuietMailbox) {
         try {
             invites.get().dropUnansweredInvites(mailbox.since) { it == mailbox.did }
@@ -133,6 +150,16 @@ class MailboxSessionWiring @Inject internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "The invite of a mailbox was not checked (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun runMainDial() {
+        try {
+            mainDial.run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The daily main connection stopped for this session (${e.javaClass.simpleName})")
         }
     }
 

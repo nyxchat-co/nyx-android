@@ -38,6 +38,10 @@
     <string name="link_join_code_failed">تعذر إنشاء الرمز. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="link_join_try_again">حاول مرة أخرى</string>
     <string name="word_code_error_main_device">لم يردّ جهازك الرئيسي. افتح Nyx عليه وحاول مرة أخرى.</string>
+    <string name="main_device_outdated">حدّث Nyx على جهازك الرئيسي، ثم حاول مرة أخرى.</string>
+    <string name="group_invite_sent_by_main_device">أُرسلت من جهازك الرئيسي</string>
+    <string name="group_invite_from_main_device">في مستوى «أقصى»، ادعُ الأشخاص إلى المجموعة من جهازك الرئيسي.</string>
+    <string name="device_clocks_differ">الوقت على جهازيك مختلف. اضبط الوقت في كليهما على التلقائي، ثم حاول مرة أخرى.</string>
     <string name="qr_scan_error_already_contact">لديك بالفعل محادثة مع جهة الاتصال هذه.</string>
     <string name="linked_devices_history_note">لدى هذا الجهاز جهات اتصالك لكن ليس سجل الرسائل بعد.</string>
     <string name="linked_devices_history_hint">للحصول عليه، صِل هذا الجهاز وجهازك الرئيسي بشبكة Wi-Fi نفسها. في شبكة أخرى يبدأ هذا الجهاز بلا سجل.</string>

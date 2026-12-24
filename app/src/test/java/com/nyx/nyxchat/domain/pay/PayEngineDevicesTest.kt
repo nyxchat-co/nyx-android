@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.pay
 
 import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -16,15 +18,17 @@ import org.robolectric.annotation.Config
 class PayEngineDevicesTest {
     private val epoch = "2026-12"
 
-    private class Devices(var main: Boolean = true, val linked: List<String> = emptyList()) : PayDevices {
+    private class Devices(var main: Boolean = true, val linked: List<String> = emptyList(), private val own: Map<String, String> = emptyMap()) : PayDevices {
         val sent = mutableMapOf<String, MutableList<SyncItem.Other>>()
 
         override suspend fun isMain() = main
 
         override suspend fun linked() = linked
 
-        override suspend fun send(deviceId: String, items: List<SyncItem.Other>) {
-            sent.getOrPut(deviceId) { mutableListOf() } += items
+        override suspend fun ourDid(root: String) = own[root] ?: root
+
+        override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) {
+            sent.getOrPut(deviceId) { mutableListOf() } += take()
         }
 
         fun tokensTo(deviceId: String) = sent[deviceId].orEmpty().mapNotNull { TokenItems.parse(it.json) }.sumOf { it.tokens.size }
@@ -148,5 +152,27 @@ class PayEngineDevicesTest {
             """{"t":"tokens","epoch":"2026-12"}""",
             "not json",
         ).forEach { assertNull(it, TokenItems.parse(it)) }
+    }
+
+    @Test
+    fun `a linked device marks the DID its chats write to when it is given tokens, and never the root's`() = runTest {
+        val funds = ScriptedFunds()
+        val devices = Devices(main = false, own = mapOf("root" to "device"))
+        var now = MID_DECEMBER
+        val engine = engineOf(
+            wallet = MemoryWallet(),
+            funds = funds,
+            devices = devices,
+            clock = { now },
+            pauses = Pauses(onPause = { now += it }),
+            chats = { listOf(ActiveChat("device", emptyList())) },
+            background = CoroutineScope(Dispatchers.Unconfined),
+        )
+
+        engine.take(GivenTokens(epoch, List(64) { byteArrayOf(it.toByte()) }))
+        assertEquals(listOf("device"), funds.frames.flatten().map { it.did })
+
+        engine.fund(listOf("bob"), MarkKind.RING, ownDid = "root", group = false)
+        assertEquals(listOf("device", "bob", "device"), funds.frames.flatten().map { it.did })
     }
 }

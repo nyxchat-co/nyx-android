@@ -131,6 +131,66 @@ The reply is **`funded`**, body `{results: [...]}`, one word for each item, in o
   answer, a roster, a removal and a leave alike. A frame that goes to several members of a group funds all of those
   still waiting in one `fund`. The mark on a person who was removed, or on the members of a group that was left, is
   forgotten once that last frame is out, so it is not renewed.
+- An invite DID is the exception, marked before anyone is refused: who answers it may have no token. A device with
+  tokens marks the DIDs of its open invites when it makes one, when a session starts and when a batch arrives, for every
+  month an answer may still come in. Invites never take the last quarter of a month's tokens. The mark is not renewed,
+  unless the invite became a chat. The acceptor funds a refused answer like any other frame.
+- A free contact may write while the pair exchanged a message in this month or the last. So that this holds without the
+  subscriber writing first, a device that opens a session, holds one open while a month turns, or gets a batch marks its
+  own DID in every chat and group with such traffic, and the peers it wrote to itself from that DID, unless they have a
+  mark it knows of. A code this person scanned and that may still be accepted (8 days) counts as a chat with no peer:
+  the accept comes to the own DID. The list comes from the chats, not from the marks. It keeps 32 tokens back, starts
+  within ten minutes on the first day of a month and at once on any other, except after a batch (below), and leaves ten
+  seconds between two frames. A linked device marks its own DIDs, as contacts write to each device.
+
+### One token, one link
+
+A token names nobody, but its bytes are the same wherever they are written. Shown on the main connection and then on a
+mailbox's link, it would prove that both belong to one person. So **a token whose bytes were written to one link is never
+written to another**. A link is the main connection or one mailbox's own.
+
+| What came of the frame | The token |
+|---|---|
+| `ok`, `spent`, `invalid` | Gone. |
+| `already`, `gone`, or the whole frame `rate_limited` | Kept for the link that showed it. That link uses it before a new one; no other link and no linked device ever gets it. |
+| No answer, a lost connection, `unavailable`, or an answer that cannot be read | Stays set aside for the same DID, kind and link, and goes out again only there. |
+| Never written | Free again, unless its link had shown it before. |
+
+- After a restore a device has no marks in its database, and every mark it asks for is `already`. A mailbox then keeps one
+  token for each DID of its chat, about two of the 1024, and uses them for its next marks. Nothing is burnt for it.
+- When a mailbox is closed the tokens only it may show are ended.
+- A spent or ended token keeps its row, with its bytes, at least until its month is over. A main device's `tokens` item may
+  arrive twice, and the bytes are how a linked device knows a token it has used already.
+- `pay_tokens` holds this with no new column: `reserved_kind` is `kind@link` while a token is set aside, and `@link` with an
+  empty `reserved_did` once it came back. Only a token with neither was never shown.
+- 1.0 gave a token back with no word of the link that showed it. It took the lowest id first, so this version takes the
+  highest first, and those that 1.0 may have shown come last. A token that 1.0 had set aside is never sent again.
+
+### When marks nobody waits for go out
+
+A mark for a refused send, and that of an invite made in the last ten minutes, which may be on the screen, go out at once.
+The others wait, because their timing would say something:
+
+- **After a batch**: 1 to 6 hours, drawn at random when the batch arrives. The issuer and the store know the second of a
+  purchase, and a burst of marks right after it would say whose account paid. The first tokens a main device gives a
+  linked one count as a batch.
+- **A mailbox's catch-up**: a time of its own, drawn once a month and kept for that mailbox. In the first week of a month
+  it is within an hour, when everybody's mailboxes catch up. Once a batch has arrived in the month (a first purchase, a
+  restore) only this person's do, so their times are counted from the end of the batch's wait. In the first week they are
+  spread over 24 hours, because a contact without a subscription cannot send until the mark stands. After that week, batch
+  or not, they are spread over up to 7 days, no later than the end of the month. If the link is down at that time nothing
+  is dialled: the first link up after it sets the marks at once. A time that falls in a batch's wait, drawn before the
+  batch came, is left to the first link up after the wait.
+- **The renewal**: in the 7 days before a month starts the marks of this month are set for the next, for the chats with
+  traffic in this month only, the latest first, up to 6 hours after the session opens. A mailbox's marks go on its own
+  link, the first time it is up after a time drawn at random in that week. The renewal never waits for the catch-up.
+
+The month is the mediator's: the one its session named, and the next one once its time has come by the mediator's clock,
+which the app knows from the `Date` of the connection. Without that date the month of the session stands.
+
+A device whose subscription lapsed asks the issuer about the store purchase and the codes it still holds once a day, as
+neither tells the app when it is paid again. The free month's code is not asked about. A code the issuer refused when it
+was typed is not kept, so that one has to be typed again.
 
 ## Refusal
 

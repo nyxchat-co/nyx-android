@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -56,13 +57,21 @@ class NyxColorsTest {
         assertEquals(
             listOf(
                 0xFF4A6FB0, 0xFF2F4087,
+                0xFF7B5CBF, 0xFF3B2C6B,
                 0xFF536AC2, 0xFF522E41,
+                0xFF288090, 0xFF1D3A5C,
                 0xFFB24F68, 0xFF552F3D,
+                0xFFAF5F35, 0xFF5A2A36,
                 0xFF4D796B, 0xFF2E4152,
+                0xFFA24C94, 0xFF43285E,
                 0xFF846C45, 0xFF553D2F,
+                0xFF2E8560, 0xFF1B4348,
                 0xFF62774B, 0xFF34594D,
+                0xFF8C7120, 0xFF4F3A1C,
                 0xFF91637A, 0xFF2F3D55,
+                0xFF6E737C, 0xFF33373F,
                 0xFF5B7389, 0xFF3D5C93,
+                0xFF5A7F22, 0xFF2A4A1C,
             ).map { Color(it) },
             dark.avatarPalette,
         )
@@ -143,7 +152,7 @@ class NyxColorsTest {
     @Test
     fun `white initials read on every gradient of the avatar palette across the whole tile`() {
         val colors = dark.avatarPalette
-        assertEquals(16, colors.size)
+        assertEquals(2 * AvatarGradient.PAIRS, colors.size)
         for (pair in 0 until colors.size / 2) {
             for (step in 0..16) {
                 val at = androidx.compose.ui.graphics.lerp(colors[2 * pair], colors[2 * pair + 1], step / 16f)

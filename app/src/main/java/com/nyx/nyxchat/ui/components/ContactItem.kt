@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.domain.model.Contact
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 
 /**
  * Contact item component.
@@ -62,7 +63,7 @@ fun ContactItem(
                 fontFamily = BricolageGrotesque,
                 fontWeight = FontWeight.Normal,
                 color = NyxTheme.colors.content,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = tracked((-0.8).sp),
                 modifier = Modifier.weight(1f),
             )
 
@@ -93,7 +94,7 @@ fun ContactItem(
                 fontFamily = BricolageGrotesque,
                 fontWeight = FontWeight.Normal,
                 color = NyxTheme.colors.content,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = tracked((-0.8).sp),
             )
         }
     }

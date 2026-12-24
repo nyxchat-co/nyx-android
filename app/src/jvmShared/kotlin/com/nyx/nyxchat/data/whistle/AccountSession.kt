@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.LinkedPairSecrets
 import com.nyx.nyxchat.data.repository.DidRebindScheduler
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.di.WebSocketScope
@@ -23,6 +24,7 @@ class AccountSession @Inject internal constructor(
     private val renewals: dagger.Lazy<MailboxFundRenewal>,
     private val wiring: dagger.Lazy<MailboxSessionWiring>,
     private val pay: dagger.Lazy<PaySession>,
+    private val pairSecrets: dagger.Lazy<LinkedPairSecrets>,
     @WebSocketScope private val scope: CoroutineScope,
 ) : WhistleSession {
 
@@ -39,21 +41,25 @@ class AccountSession @Inject internal constructor(
         renewals.get().start()
         wiring.get().start()
         rebindsStarted = true
+        scope.launch { pairSecrets.get().forget() }
         startPay()
     }
 
     /**
-     * The month's tokens are fetched once per session, from here, so a phone with mailboxes only, which never opens the main
+     * The month's tokens are fetched once per session and at each turn of the month, from here, so a phone with mailboxes only, which never opens the main
      * socket, still pays. Not again on a mailbox's connect: an issuer request beside each mailbox's authentication would tie that mailbox to the wallet.
      */
     private fun startPay() {
         if (payJob != null) return
-        payJob = scope.launch { runPay() }
+        payJob = scope.launch {
+            launch { guarded { pay.get().followMonths { renewals.get().renewOpen() } } }
+            guarded { pay.get().run() }
+        }
     }
 
-    private suspend fun runPay() {
+    private suspend fun guarded(work: suspend () -> Unit) {
         try {
-            pay.get().run()
+            work()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

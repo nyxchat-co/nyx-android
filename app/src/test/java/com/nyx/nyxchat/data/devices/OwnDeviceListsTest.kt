@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.devices
 
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
@@ -29,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -58,6 +61,7 @@ class OwnDeviceListsTest {
     private var hasSpare = true
     private val released = mutableListOf<String>()
     private val peerDevices = mutableListOf<String>()
+    private var ringTokensFail = false
     private val signedVersions = mutableListOf<Long>()
     private val linkedRow = OwnDeviceEntity("d1", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
 
@@ -101,8 +105,10 @@ class OwnDeviceListsTest {
             },
             { inUseHere },
             { 5L },
+            ringTokens = { _, _, _ -> if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") },
             devicesOf = { peer -> listOf(peer) + peerDevices },
             release = { _, recipient -> released += recipient },
+            transaction = database.transactionRunner(),
         )
     }
 
@@ -126,6 +132,20 @@ class OwnDeviceListsTest {
         val stored = database.deviceDao().getList(ROOT)!!
         assertTrue(stored.own)
         assertEquals(signedVersions.single(), ListVersions.of(stored.blob))
+    }
+
+    @Test
+    fun `a report that could not be stored whole leaves nothing, so its next run gives the device its list and tokens`() = runTest {
+        ringTokensFail = true
+        assertTrue(runCatching { lists.takeKeys(linkedRow, keys()) }.isFailure)
+        assertNull(database.deviceDao().getDevice(DEVICE))
+        assertNull(database.deviceDao().getList(ROOT))
+        assertEquals(emptyList<Any>(), database.deviceDao().syncItemsOf("d1"))
+
+        ringTokensFail = false
+        lists.takeKeys(linkedRow, keys())
+        assertNotNull(database.deviceDao().getDevice(DEVICE))
+        assertEquals(1, wire.sent.size)
     }
 
     @Test

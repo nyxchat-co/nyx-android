@@ -155,7 +155,13 @@ held in memory until the accept binds the thread DID. A whistle is never part of
 A person who scans the code of a contact they already chat with gets no second chat, and the contact is never told
 who scanned. Every chat made from a code holds a 32-byte pair secret, minted with the code, sent as `pair` in the
 INVITE-ACCEPT and kept with the chat; it leaves the chat only when the chat does. A chat is tagged only while it is kept
-(active, not blocked, not hidden, not deleted).
+(active, not blocked, not hidden, not deleted) and this device has a ratchet session with the contact. The pair secret is
+not a proof of identity: both phones hold it, and so does every backup of either.
+
+After a restore a chat has no session until the contact answers, and it never gets one when the contact has moved to
+another DID since the backup. Such a chat is neither tagged nor recognised, so a new code gives both people a chat of its
+own; the old one stays as it is, and no verification mark is carried over. A code scanned after a restore while the contact
+has yet to answer therefore makes a second chat beside one that would have come back by itself.
 
 - Tag: `HMAC-SHA256(pair, "nyx-known/3" 0 code_did 0 nonce)[0..6]`. A set is always 512 tags of 6 bytes (3072 bytes):
   the real tags shuffled in with random ones, so it tells neither how many chats the owner has nor whether it has any.

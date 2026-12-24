@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.invite.usecase
 
 import android.util.Log
 import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.control.KnownChat
 import com.nyx.nyxchat.domain.control.KnownTags
 import com.nyx.nyxchat.domain.control.usecase.ApplyDefaultChatTimerUseCase
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -87,6 +89,18 @@ class ProcessInviteAcceptUseCaseTest {
             peerDid = eq(PEER_DID),
             displayName = any(),
         )
+    }
+
+    @Test
+    fun `should pass a failed store on for the accept to run again, and nothing else that keeps the contact from being stored`() = runTest {
+        for (failure in listOf(ChatsDamagedException(IllegalStateException()), IllegalStateException())) {
+            givenPendingConversationBecomesActive()
+            doAnswer { throw failure }.whenever(contactRepository).upsertDirectContact(any(), any(), any())
+
+            val outcome = runCatching { useCase(inviteAccept()) }
+
+            assertEquals(failure is ChatsDamagedException, outcome.isFailure)
+        }
     }
 
     @Test

@@ -1,7 +1,11 @@
 package com.nyx.nyxchat.domain.auth
 
 import android.util.Log
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.crypto.SessionOpenHelper
+import com.nyx.nyxchat.data.crypto.SessionOpenHelperFactory
+import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.model.AppError
@@ -40,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
@@ -1052,6 +1057,43 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
+    fun `should end the session when the PIN during a deferred close finds a database that does not open again`() = runTest {
+        // Given - damage locked the session during an engaged call
+        signIn()
+        engagedCall.engaged.value = true
+        manager.onLocked()
+        runCurrent()
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow ChatsDamagedException(IllegalStateException()) }
+
+        // When
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndLogin() } }
+
+        // Then - nothing of the session is left without its keys, though the call is still engaged
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+        verify(disconnectWebSocketUseCase).invoke()
+        verify(databaseLock).closeForLock()
+        verify(naviaInitializer).cleanupOnLogout()
+    }
+
+    @Test
+    fun `should ask for the lock over a damaged database once per process`() = runTest {
+        val onDamaged = argumentCaptor<() -> Unit>()
+        signIn()
+        verify(databaseLock).openForSession(onDamaged.capture())
+        onDamaged.lastValue.invoke()
+        assertTrue(manager.chatsDamaged.value)
+        manager.onLocked()
+        runCurrent()
+
+        signIn()
+        verify(databaseLock, times(2)).openForSession(onDamaged.capture())
+        onDamaged.lastValue.invoke()
+        assertFalse(manager.chatsDamaged.value)
+        assertTrue(manager.isAuthenticated.value)
+    }
+
+    @Test
     fun `should close once when the user logs out during a deferred close`() = runTest {
         // Given - locked during an engaged call
         signIn()
@@ -1134,6 +1176,61 @@ class AuthenticationStateManagerTest {
 
         assertTrue(failure is IllegalStateException)
         assertFalse(refusing.isSetupCompleted.value)
+    }
+
+    @Test
+    fun `setup is not complete when its session does not start`() = runTest {
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow ChatsUnreadableException(IllegalStateException()) }
+
+        assertThrows(ChatsUnreadableException::class.java) { runBlocking { manager.unlockAndCompleteSetup() } }
+
+        assertFalse(manager.isSetupCompleted.value)
+        assertFalse(manager.isAuthenticated.value)
+    }
+
+    @Test
+    fun `a login stops before the gate opens when the database file is gone, and a setup does not ask for one`() = runTest {
+        val gateAtCheck = mutableListOf<Boolean>()
+        databaseLock.stub {
+            onBlocking { requireFile() } doSuspendableAnswer {
+                gateAtCheck += keyGate.isOpen
+                throw ChatsDamagedException(IllegalStateException())
+            }
+        }
+
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndLogin() } }
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndStartSession({ keyGate.load(testKeys()) }, { true }) } }
+
+        assertEquals(listOf(false, false), gateAtCheck)
+        assertFalse(keyGate.isOpen)
+        assertFalse(manager.isAuthenticated.value)
+        verify(databaseLock, never()).openForSession(any())
+
+        manager.unlockAndCompleteSetup()
+        assertTrue(manager.isAuthenticated.value)
+    }
+
+    @Test
+    fun `a start the database refuses leaves neither the gate nor the database with a key`() = runTest {
+        for (failure in listOf(ChatsUnreadableException(IllegalStateException()), OutOfMemoryError())) {
+            val database: AppDatabase = mock()
+            val passphrases = mutableListOf<ByteArray>()
+            val lock = SessionOpenHelperFactory(keyGate, { database }) { passphrase ->
+                passphrases += passphrase
+                SupportSQLiteOpenHelper.Factory { mock { on { writableDatabase } doThrow failure } }
+            }
+            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(mock()).name("chats.db").callback(mock()).build()) as SessionOpenHelper
+            whenever(database.openHelper).thenReturn(helper)
+
+            val thrown = assertThrows(Throwable::class.java) { runBlocking { manager(database = lock).unlockAndLogin() } }
+
+            // Coroutines hand a copy out of withContext, with the original as its cause
+            assertTrue("thrown $thrown", generateSequence(thrown) { it.cause }.any { it === failure })
+            assertFalse(keyGate.isOpen)
+            assertFalse(helper.isOpen)
+            assertTrue(passphrases.single().all { it == 0.toByte() })
+            assertThrows(KeyGateClosedException::class.java) { helper.writableDatabase }
+        }
     }
 
     // the notification permission
@@ -1681,6 +1778,7 @@ class AuthenticationStateManagerTest {
         cleanups: Provider<Set<AppLockCleanup>> = Provider { setOf(cleanup) },
         pushRemoval: Provider<RemovePushRegistrationUseCase> = Provider { removePushRegistration },
         chooseLevel: Provider<ChooseInitialPrivacyLevelUseCase> = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
+        database: DatabaseLock = databaseLock,
     ) = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
         disconnectWebSocketUseCase = disconnect,
@@ -1691,7 +1789,7 @@ class AuthenticationStateManagerTest {
         appLockCleanups = cleanups,
         attachmentTransfers = Provider { attachmentTransfers },
         keyGate = keyGate,
-        databaseLock = databaseLock,
+        databaseLock = database,
         workHold = workHold,
         stayConnected = stayConnected,
         chooseInitialLevel = chooseLevel,

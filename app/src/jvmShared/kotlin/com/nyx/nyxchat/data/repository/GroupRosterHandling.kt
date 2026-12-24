@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.map
  * - the sender has to be somebody we already count as a member, other than us, who has not
  *   left. A roster is the mechanism by which new DIDs become valid message senders, so
  *   accepting one from an unknown DID would let anyone who learns a group id write themselves
- *   into the group ([RosterOutcome.UnknownSender]).
+ *   into the group ([RosterOutcome.UnknownSender]). With [own] it is the list our main device sent
+ *   the group, and the sender is our own row.
  *
  * Naming rules, all of them narrow on purpose — a roster is broadcast by one member but
  * describes everybody:
@@ -72,10 +73,11 @@ internal suspend fun GroupRepositoryImpl.applyMemberRoster(
     senderGroupDid: String,
     members: List<GroupMember>,
     lineAt: Long = System.currentTimeMillis(),
+    own: Boolean = false,
 ): RosterOutcome = transaction {
     val ourRow = groupMemberDao.getSelfMember(groupId) ?: return@transaction RosterOutcome.NotOurGroup
     val sender = groupMemberDao.getMember(groupId, senderGroupDid)
-    if (sender == null || sender.isSelf || sender.leftAt != null) return@transaction RosterOutcome.UnknownSender
+    if (sender == null || sender.isSelf != own || sender.leftAt != null) return@transaction RosterOutcome.UnknownSender
 
     val ourGroupDid = ourRow.groupDid
     val entries = if (members.size > AppConstants.Group.MAX_ROSTER_ENTRIES) {
@@ -139,8 +141,8 @@ internal suspend fun GroupRepositoryImpl.applyMemberRoster(
     val creatorRecorded = fillCreatorFromRoster(groupId, ourRow, senderGroupDid, entries)
     val rosterOwed = creatorRecorded && queueRosterForOurInvitees(groupId, ourGroupDid, now)
     val removalsOwed = queueOurRemovalsFor(groupId, ourRow, added.toList(), now) > 0
-    // A member who joined through somebody else has not been told the group's name
-    if (added.isNotEmpty()) controlOutbox.get().oweGroupInfo(groupId, added.toList())
+    // A member who joined through somebody else has not been told the group's name; one our main device listed has
+    if (added.isNotEmpty() && !own) controlOutbox.get().oweGroupInfo(groupId, added.toList())
 
     // Mirror the roster onto the conversation so the chat screen can name senders
     updateConversationParticipants(groupId)

@@ -478,6 +478,9 @@
     <string name="update_required_message">این نسخهٔ Nyx دیگر نمی‌تواند پیام بفرستد یا دریافت کند. چت‌های قبلی و خروجی‌تان در دسترس می‌مانند. برای استفادهٔ دوباره از Nyx، به‌روزرسانی کنید.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">به‌روزرسانی</string>
+    <string name="chats_unreadable">این نسخهٔ Nyx نمی‌تواند چت‌های شما را باز کند. Nyx را از همان فروشگاهی که آن را گرفته‌اید به‌روزرسانی کنید.</string>
+    <string name="chats_damaged_title">چت‌های شما خوانده نشد</string>
+    <string name="chats_damaged">فایل چت‌های شما روی این گوشی آسیب دیده است. Nyx چیزی را حذف نکرده است. گوشی را دوباره راه‌اندازی کنید و PIN را دوباره وارد کنید. اگر کمک نکرد و فایل پشتیبان دارید، Nyx را دوباره نصب کنید و آن را بازیابی کنید. نصب دوباره چت‌های این گوشی را پاک می‌کند.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">فقط خواندن</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -629,10 +632,14 @@
     <string name="family_intro">به هر نفر یک کد فعال‌سازی بدهید. او آن را در Nyx، در تنظیمات، اشتراک وارد می‌کند. تا %1$d نفر علاوه بر شما.</string>
     <string name="family_codes_section">کدها</string>
     <string name="family_add">افزودن کد</string>
+    <string name="family_add_title">کد خانواده اضافه شود؟</string>
+    <string name="family_add_body">اگر روی گوشی دیگری یا پیش از نصب دوباره کد ساخته‌اید، افزودن کد در اینجا آن‌ها را باطل می‌کند.</string>
+    <string name="family_add_confirm">افزودن کد</string>
     <string name="family_copy">کپی کد</string>
     <string name="family_remove">حذف</string>
     <string name="family_remove_title">این کد حذف شود؟</string>
     <string name="family_remove_body">کسی که این کد را دارد دسترسی‌اش را از دست می‌دهد.</string>
+    <string name="family_remove_body_others">کسی که این کد را دارد دسترسی‌اش را از دست می‌دهد. کدهایی که روی گوشی دیگری یا پیش از نصب دوباره ساخته شده‌اند نیز از کار می‌افتند.</string>
     <string name="family_cancel">لغو</string>
     <string name="family_full">همه کدها ساخته شده‌اند.</string>
     <string name="family_no_purchase">اشتراک خانواده لازم است.</string>

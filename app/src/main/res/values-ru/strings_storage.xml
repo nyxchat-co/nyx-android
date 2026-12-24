@@ -26,8 +26,8 @@
     <string name="storage_auto_delete_sheet_title">Автоудаление старше</string>
     <string name="storage_auto_delete_off">Выключено</string>
     <string name="storage_auto_delete_footnote">Автоудаление никогда не затрагивает отправляемые и неотправленные сообщения, системные сообщения и чаты, ожидающие принятия.</string>
-    <string name="storage_auto_delete_confirm_title">Удалить сообщения старше %1$s?</string>
-    <string name="storage_auto_delete_confirm_body">Сообщения и медиафайлы старше %1$s будут удалены с этого телефона сейчас, а затем примерно раз в день.</string>
+    <string name="storage_auto_delete_confirm_title">Удалить сообщения старше выбранного срока (%1$s)?</string>
+    <string name="storage_auto_delete_confirm_body">Сообщения и медиафайлы старше выбранного срока (%1$s) будут удалены с этого телефона сейчас, а затем примерно раз в день.</string>
     <string name="storage_auto_delete_confirm_action">Удалить</string>
     <string name="storage_chats_title">Чаты</string>
     <string name="storage_chats_empty">Пока ни один чат не занимает место.</string>
@@ -36,7 +36,7 @@
     <string name="storage_clear_chat">Очистить этот чат на этом телефоне</string>
     <string name="storage_clear_chat_description">Удаляет здесь сообщения и медиафайлы. Чат и контакт остаются.</string>
     <string name="storage_confirm_media_title">Удалить медиафайлы с этого телефона?</string>
-    <string name="storage_confirm_media_body_age">Медиафайлы старше %1$s будут удалены с этого телефона. Сообщения останутся. Полученный элемент можно скачать снова, только пока он доступен, то есть менее 30 дней после отправки.</string>
+    <string name="storage_confirm_media_body_age">Медиафайлы старше выбранного срока (%1$s) будут удалены с этого телефона. Сообщения останутся. Полученный элемент можно скачать снова, только пока он доступен, то есть менее 30 дней после отправки.</string>
     <string name="storage_confirm_media_body_all">Все медиафайлы будут удалены с этого телефона. Сообщения останутся. Полученный элемент можно скачать снова, только пока он доступен, то есть менее 30 дней после отправки.</string>
     <string name="storage_confirm_clear_title">Очистить этот чат?</string>
     <string name="storage_confirm_clear_body">Все сообщения и медиафайлы чата «%1$s» будут удалены с этого телефона. Чат и контакт останутся.</string>

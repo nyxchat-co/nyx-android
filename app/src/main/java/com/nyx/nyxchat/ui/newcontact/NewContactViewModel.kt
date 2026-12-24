@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.contact.usecase.ToggleContactSelectionUseCase
 import com.nyx.nyxchat.domain.model.ContactFilter
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.leaveNewContact
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,11 +60,12 @@ class NewContactViewModel @Inject constructor(
                     currentFilter = if (contactGroups.isEmpty()) ContactFilter.SCAN_CODE else _uiState.value.currentFilter,
                 )
             } catch (e: Exception) {
+                if (e.isCancellation) throw e
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message,
                 )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }
@@ -79,22 +81,18 @@ class NewContactViewModel @Inject constructor(
      * Handle contact item click - toggle selection
      */
     fun onContactClicked(contactId: String) {
-        launchWithErrorHandling(showGlobalBanner = true) {
-            try {
-                val updatedContact = toggleContactSelectionUseCase(contactId)
+        launchWithErrorHandling {
+            toggleContactSelectionUseCase(contactId)
 
-                // Reload contacts to reflect selection changes
-                val contactGroups = getAllContactsGroupedUseCase(Unit)
-                val selectedContacts = getSelectedContactsUseCase()
+            // Reload contacts to reflect selection changes
+            val contactGroups = getAllContactsGroupedUseCase(Unit)
+            val selectedContacts = getSelectedContactsUseCase()
 
-                _uiState.value = _uiState.value.copy(
-                    contactGroups = contactGroups,
-                    selectedContacts = selectedContacts,
-                    hasSelectedContacts = selectedContacts.isNotEmpty(),
-                )
-            } catch (e: Exception) {
-                handleError(e)
-            }
+            _uiState.value = _uiState.value.copy(
+                contactGroups = contactGroups,
+                selectedContacts = selectedContacts,
+                hasSelectedContacts = selectedContacts.isNotEmpty(),
+            )
         }
     }
 
@@ -102,15 +100,9 @@ class NewContactViewModel @Inject constructor(
      * Handle start chat button click
      */
     fun onStartChatClicked() {
-        launchWithErrorHandling(showGlobalBanner = true) {
-            try {
-                val conversationId = startChatWithSelectedContactsUseCase()
-
-                // Navigate to the new chat
-                navigationHandler.navigate(Destinations.chatRoute(conversationId)) { leaveNewContact() }
-            } catch (e: Exception) {
-                handleError(e)
-            }
+        launchWithErrorHandling {
+            val conversationId = startChatWithSelectedContactsUseCase()
+            navigationHandler.navigate(Destinations.chatRoute(conversationId)) { leaveNewContact() }
         }
     }
 }

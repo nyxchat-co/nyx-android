@@ -200,6 +200,25 @@ class MediatorRoutingRepositoryImplTest {
     }
 
     @Test
+    fun `should list a scan as waiting from the 26th hour until it ages out`() = runTest {
+        // Given
+        val now = System.currentTimeMillis()
+        whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenReturn(
+            listOf(
+                directEntity(id = "fresh", ourDid = CLOSED_DID, status = ConversationStatus.PENDING, createdAt = now - AppConstants.Invite.INVITE_KEY_TTL_MS + 60_000L),
+                directEntity(id = "waits", ourDid = PENDING_DID, status = ConversationStatus.PENDING, createdAt = now - AppConstants.Invite.INVITE_KEY_TTL_MS - 60_000L),
+                directEntity(id = "over", ourDid = AGED_OUT_DID, status = ConversationStatus.PENDING, createdAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L),
+                directEntity(id = "chat", ourDid = ACTIVE_DID, status = ConversationStatus.ACTIVE, createdAt = 0L),
+            ),
+        )
+
+        // When / Then
+        assertEquals(listOf(PENDING_DID), repository.waitingReceiveDids(AppConstants.Invite.INVITE_KEY_TTL_MS))
+        val life = AppConstants.Invite.PENDING_REQUEST_TTL_MS - AppConstants.Invite.INVITE_KEY_TTL_MS
+        assertEquals(listOf(now + life + 60_000L, now + life - 60_000L), repository.scansEndAt())
+    }
+
+    @Test
     fun `should stop listing an aged-out DID once the mediator no longer holds a wake for it`() = runTest {
         // Given two aged-out rows, one inside the mediator's purge window and one past it
         val now = System.currentTimeMillis()

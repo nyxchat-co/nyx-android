@@ -21,7 +21,13 @@ class DisplayNameModalTest {
 
         cases.forEach { (names, expected) ->
             val (current, draft) = names
-            assertEquals("$current -> $draft", expected, canSaveDisplayName(current, draft))
+            assertEquals("$current -> $draft", expected, canSaveProfile(current, draft, pictureChanged = false))
         }
+    }
+
+    @Test
+    fun `a new picture may be saved with the same name, but not without a name`() {
+        assertEquals(true, canSaveProfile("Alice", "Alice", pictureChanged = true))
+        assertEquals(false, canSaveProfile("Alice", " ", pictureChanged = true))
     }
 }

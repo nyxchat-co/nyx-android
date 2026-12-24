@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Für einen Gruppenanruf brauchst du ein Abo</string>
     <string name="gcall_error_unavailable">Der Gruppenanruf ist gerade nicht verfügbar</string>
     <string name="gcall_error_gone">Dieser Gruppenanruf ist beendet</string>
+    <string name="gcall_main_device_only">Gruppenanrufe funktionieren auf deinem Hauptgerät</string>
     <string name="gcall_muted">Stumm</string>
     <string name="gcall_view_grid">Rasteransicht</string>
     <string name="gcall_view_speaker">Sprecheransicht</string>

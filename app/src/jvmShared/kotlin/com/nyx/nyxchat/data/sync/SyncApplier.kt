@@ -23,8 +23,8 @@ fun interface OtherSyncItems {
 /**
  * Takes the items of a `sync` body that came over a link pair (protocol 7.7). The sender is the
  * device whose link DID the frame came from; a frame from any other DID is dropped. Every item
- * is checked against [SyncRules] before it is applied, and a `sent` group removal only from the main device (the creator's own
- * device: a linked one is no creator), so a device that sends what it may not has
+ * is checked against [SyncRules] before it is applied, and a `sent` group removal of a linked device only while that
+ * device is in the list signed for our DID in the group, as the members check it, so a device that sends what it may not has
  * that item dropped and the rest of its frame applied. An item of a chat or setting is applied only
  * when its rev is above the one held; a `settings` item never lowers the level ([SyncStore.applySettings]).
  *
@@ -69,8 +69,12 @@ class SyncApplier internal constructor(
                 Logger.d(TAG, "Sync item dropped: its sender may not send it")
                 continue
             }
-            if (item is SyncItem.Sent && !device.main && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) {
-                Logger.d(TAG, "Sync item dropped: a group removal is the main device's")
+            if (item is SyncItem.Sent && !device.main && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE && !dao.isListedInGroup(device.id, item.conv)) {
+                Logger.w(TAG, "Sync item dropped: a group removal of a device that is not listed in the group")
+                continue
+            }
+            if (!device.main && isRoster(item)) {
+                Logger.w(TAG, "Sync item dropped: a member list from a linked device")
                 continue
             }
             take(device, item)
@@ -80,6 +84,7 @@ class SyncApplier internal constructor(
     /**
      * A frame between our two devices on the mailboxes of [conversation] (Maximum). It carries items of that chat only: a
      * linking item or a setting, and an item of any other chat, is dropped, so a chat's mailbox never does what the link pair does.
+     * Only a device in the list of this chat's root resolves to [conversation], so a group removal needs no check of its own here.
      */
     private suspend fun applyInConversation(conversation: String, body: Any?) {
         val receiverIsMain = directory.isMain()
@@ -96,7 +101,10 @@ class SyncApplier internal constructor(
                 Logger.d(TAG, "Sync item dropped: it does not belong on this chat's mailboxes")
                 continue
             }
-            if (item is SyncItem.Sent && receiverIsMain && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) continue
+            if (receiverIsMain && isRoster(item)) {
+                Logger.w(TAG, "Sync item dropped: a member list from a linked device")
+                continue
+            }
             take(null, item)
         }
     }
@@ -106,18 +114,21 @@ class SyncApplier internal constructor(
             is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
             is SyncItem.Recv -> store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
             is SyncItem.Read -> store.markRead(item.conv, item.until)
-            is SyncItem.Conv -> if (newer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev)) store.applyConv(item)
+            is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> if (newer(SyncOutbox.SETTINGS_SCOPE, item.rev)) store.applySettings(item)
+            is SyncItem.Settings -> applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
             is SyncItem.Other -> device?.let { others(it, item) }
         }
     }
 
-    /** Whether [rev] is above the one held for [scope]; if so it is kept. */
-    private suspend fun newer(scope: String, rev: Long): Boolean {
-        if (rev <= (dao.revOf(scope) ?: 0L)) return false
-        dao.putRev(SyncRevEntity(scope, rev))
-        return true
+    /** A member list names who may write in a group, so only the main device's is taken. */
+    private fun isRoster(item: SyncItem): Boolean = item is SyncItem.Sent && SyncWire.typeOf(item) == DidCommTypes.GROUP_MEMBERS
+
+    /** Runs [apply] when [rev] is above the one held for [scope]. The rev is kept after it, so an apply that failed runs again with the frame. */
+    private suspend fun applyNewer(scope: String, rev: Long, apply: suspend () -> Unit) {
+        if (rev <= (dao.revOf(scope) ?: 0L)) return
+        apply()
+        if (rev > (dao.revOf(scope) ?: 0L)) dao.putRev(SyncRevEntity(scope, rev))
     }
 
     private companion object {

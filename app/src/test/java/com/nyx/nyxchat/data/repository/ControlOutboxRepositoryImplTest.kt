@@ -246,6 +246,18 @@ class ControlOutboxRepositoryImplTest {
     }
 
     @Test
+    fun `should send for a mailbox only what is owed from it`() = runTest {
+        repo.setChatTimer(GROUP, 3_600)
+        repo.setChatTimer(DIRECT, 3_600)
+        database.chatDeleteOutboxDao().enqueue(ChatDeleteOutboxEntity(ourDid = "did:key:zOther", peerDid = "did:key:zOtherPeer", queuedAt = NOW))
+
+        repo.flushFrom(OUR)
+
+        assertEquals(listOf(OUR to PEER), wire.sent.map { it.from to it.to })
+        assertEquals(setOf(MEMBER_A, MEMBER_B), owed().map { it.recipientDid }.toSet())
+    }
+
+    @Test
     fun `should send a frame the receiver reads back as the same timer`() = runTest {
         repo.setChatTimer(DIRECT, 604_800)
         repo.flush()

@@ -137,6 +137,9 @@ object LinkItems {
     const val OP_CREATE_GROUP = "create-group"
     const val OP_ACCEPT_GROUP = "accept-group"
 
+    /** Invites contacts into a group that exists. An older main device answers `unsupported`. */
+    const val OP_INVITE_GROUP = "invite-group"
+
     /** Not in the fixed table of protocol 7.7: the optional history transfer, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
     const val OP_HISTORY = "history"
 

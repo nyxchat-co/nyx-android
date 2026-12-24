@@ -1,11 +1,14 @@
 package com.nyx.nyxchat.ui.login
 
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
+import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.DatabaseLock
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
@@ -37,6 +40,8 @@ import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +51,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -112,6 +118,7 @@ class LogInViewModelTest {
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
     private val requestNotificationPermission: RequestNotificationPermissionUseCase = mock()
     private val keyGate = KeyGate()
+    private val databaseLock: DatabaseLock = mock()
     private val vault = FakeBiometricVault(keyGate)
     private val manager = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
@@ -123,7 +130,7 @@ class LogInViewModelTest {
         appLockCleanups = Provider { emptySet() },
         attachmentTransfers = Provider { mock<AttachmentTransferRepository>() },
         keyGate = keyGate,
-        databaseLock = mock<DatabaseLock>(),
+        databaseLock = databaseLock,
         workHold = BackupWorkHold(),
         stayConnected = com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository(),
         chooseInitialLevel = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
@@ -147,6 +154,61 @@ class LogInViewModelTest {
         naviaInitializer.stub {
             onBlocking { cleanupOnLogout() } doSuspendableAnswer { naviaClosing.await() }
         }
+    }
+
+    @Test
+    fun `chats this build cannot read ask for an update, with no session and the gate closed`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenThrow(ChatsUnreadableException(IllegalStateException()))
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.chatsUnreadable)
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+
+        viewModel.onChatsUnreadableDismissed()
+        assertFalse(viewModel.uiState.value.chatsUnreadable)
+    }
+
+    @Test
+    fun `damaged chats are named at the PIN that finds them, and a dismissed notice does not stop the next PIN`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenThrow(ChatsDamagedException(IllegalStateException())).thenReturn(Unit)
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.chatsDamaged)
+        assertFalse(viewModel.uiState.value.chatsUnreadable)
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+
+        viewModel.onChatsDamagedDismissed()
+        assertFalse(viewModel.uiState.value.chatsDamaged)
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+    }
+
+    @Test
+    fun `chats found damaged while the login finishes keep it from HOME, and the next login screen says why`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenAnswer { it.getArgument<() -> Unit>(0)() }
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertTrue(viewModel.uiState.value.chatsDamaged)
+
+        val afterTheLock = viewModel(getLockScreenProfileUseCase = profileWithBiometrics(enabled = true))
+        afterTheLock.loadUserData()
+        advanceUntilIdle()
+        assertTrue(afterTheLock.uiState.value.chatsDamaged)
+        assertFalse(afterTheLock.uiState.value.showBiometricPrompt)
     }
 
     @Test
@@ -456,6 +518,36 @@ class LogInViewModelTest {
         assertEquals(0, state.pinLength)
         assertTrue(state.shouldResetPin)
         verify(errorHandler).handleError(any<com.nyx.nyxchat.domain.model.AppError>(), anyOrNull(), anyOrNull())
+    }
+
+    // A new activity over a locked session opens on the login screen, and the lock's own login screen,
+    // queued while no activity was there, replaces it at once
+    @Test
+    fun `should raise no banner when the screen is replaced while it still loads`() = runTest {
+        val profile = mock<GetLockScreenProfileUseCase>()
+        whenever(profile.invoke()).doSuspendableAnswer { awaitCancellation() }
+        val viewModel = viewModel(profile)
+        viewModel.loadUserData()
+        runCurrent()
+
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        verifyNoInteractions(errorHandler)
+    }
+
+    @Test
+    fun `should show the PIN pad and no banner when the lock screen profile cannot be read in time`() = runTest {
+        val profile = mock<GetLockScreenProfileUseCase>()
+        whenever(profile.invoke()).doSuspendableAnswer { withTimeout(1) { awaitCancellation() } }
+        val viewModel = viewModel(profile)
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showPinInput)
+        assertFalse(viewModel.uiState.value.isLoading)
+        verifyNoInteractions(errorHandler)
     }
 
     // a lost setup flag

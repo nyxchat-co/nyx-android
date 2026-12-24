@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -404,6 +405,10 @@ class ReadvertiseReceiveDidsUseCaseTest {
         assertEquals(listOf(listOf(true, false)), asked)
         assertEquals(AdvertiseRequest.Changed, routing.requests[INVITE_1])
         verify(settler).invoke()
+
+        // A DID that is left may have come to only wait, so the demand is asked again with nothing dropped
+        advanceTimeBy(2 * 60 * 60 * 1_000L)
+        verify(settler, atLeast(2)).invoke()
     }
 
     // the daily pass
@@ -727,6 +732,10 @@ class ReadvertiseReceiveDidsUseCaseTest {
             conversationFailure?.let { throw it }
             return conversationDids
         }
+
+        override suspend fun waitingReceiveDids(ageMs: Long): List<String> = emptyList()
+
+        override suspend fun scansEndAt(): List<Long> = emptyList()
 
         override suspend fun agedOutPendingDids(): List<String> {
             agedOutReads++

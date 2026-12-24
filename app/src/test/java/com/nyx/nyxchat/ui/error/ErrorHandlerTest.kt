@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.ui.error
 
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.AppError
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.NoticeTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,5 +38,20 @@ class ErrorHandlerTest {
         val error = IllegalStateException("a state").toAppError()
 
         assertEquals(AppError.UnknownError("a state", error.cause), error)
+    }
+
+    @Test
+    fun `should show an error as an error notice, with a retry when it has an action`() {
+        val notifier = InAppNotifier()
+        var retried = false
+
+        ErrorHandlerImpl(notifier).handleError(IllegalStateException("a state")) { retried = true }
+
+        val shown = notifier.takeEarly()!!
+        assertEquals(NoticeTone.Error, shown.tone)
+        assertEquals(R.string.error_general_something_wrong, shown.title.res)
+        assertEquals(R.string.error_action_retry, shown.action?.labelRes)
+        shown.action?.onClick?.invoke()
+        assertTrue(retried)
     }
 }

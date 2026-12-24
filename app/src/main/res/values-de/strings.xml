@@ -456,9 +456,9 @@
     <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
     <string name="chat_encryption_notice">Nachrichten sind Ende-zu-Ende-verschlüsselt. Niemand außerhalb dieses Chats, nicht einmal Nyx, kann sie lesen.</string>
     <string name="chat_needs_subscription">Du kannst antworten, sobald %1$s dir schreibt</string>
-    <string name="chat_timer_set_you">Du hast festgelegt, dass Nachrichten nach %1$s verschwinden.</string>
-    <string name="chat_timer_set_other">%1$s hat festgelegt, dass Nachrichten nach %2$s verschwinden.</string>
-    <string name="chat_timer_set_unknown">Nachrichten verschwinden jetzt nach %1$s.</string>
+    <string name="chat_timer_set_you">Du hast verschwindende Nachrichten auf %1$s festgelegt.</string>
+    <string name="chat_timer_set_other">%1$s hat verschwindende Nachrichten auf %2$s festgelegt.</string>
+    <string name="chat_timer_set_unknown">Verschwindende Nachrichten sind jetzt auf %1$s festgelegt.</string>
     <string name="chat_timer_off_you">Du hast verschwindende Nachrichten ausgeschaltet.</string>
     <string name="chat_timer_off_other">%1$s hat verschwindende Nachrichten ausgeschaltet.</string>
     <string name="chat_timer_off_unknown">Verschwindende Nachrichten sind ausgeschaltet.</string>
@@ -468,6 +468,9 @@
     <string name="update_required_message">Diese Version von Nyx kann keine Nachrichten mehr senden oder empfangen. Ihre bisherigen Chats und der Export bleiben zugänglich. Aktualisieren Sie, um Nyx wieder zu nutzen.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Aktualisieren</string>
+    <string name="chats_unreadable">Diese Version von Nyx kann Ihre Chats nicht öffnen. Aktualisieren Sie Nyx über den Store, aus dem Sie es haben.</string>
+    <string name="chats_damaged_title">Ihre Chats konnten nicht gelesen werden</string>
+    <string name="chats_damaged">Die Datei mit Ihren Chats auf diesem Telefon ist beschädigt. Nyx hat nichts gelöscht. Starten Sie das Telefon neu und geben Sie Ihre PIN noch einmal ein. Wenn das nicht hilft und Sie eine Backup-Datei haben, installieren Sie Nyx neu und stellen Sie sie wieder her. Die Neuinstallation löscht die Chats auf diesem Telefon.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Weiter lesen</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -613,10 +616,14 @@
     <string name="family_intro">Gib jeder Person einen Aktivierungscode. Sie gibt ihn in Nyx unter Einstellungen, Abo ein. Bis zu %1$d Personen außer dir.</string>
     <string name="family_codes_section">Codes</string>
     <string name="family_add">Code hinzufügen</string>
+    <string name="family_add_title">Familiencode hinzufügen?</string>
+    <string name="family_add_body">Wenn du Codes auf einem anderen Telefon oder vor einer Neuinstallation erstellt hast, werden sie ungültig, sobald du hier einen hinzufügst.</string>
+    <string name="family_add_confirm">Code hinzufügen</string>
     <string name="family_copy">Code kopieren</string>
     <string name="family_remove">Entfernen</string>
     <string name="family_remove_title">Diesen Code entfernen?</string>
     <string name="family_remove_body">Die Person, die ihn hat, verliert den Zugang.</string>
+    <string name="family_remove_body_others">Die Person, die ihn hat, verliert den Zugang. Codes, die auf einem anderen Telefon oder vor einer Neuinstallation erstellt wurden, funktionieren dann auch nicht mehr.</string>
     <string name="family_cancel">Abbrechen</string>
     <string name="family_full">Alle Codes sind erstellt.</string>
     <string name="family_no_purchase">Ein Familien-Abo ist nötig.</string>

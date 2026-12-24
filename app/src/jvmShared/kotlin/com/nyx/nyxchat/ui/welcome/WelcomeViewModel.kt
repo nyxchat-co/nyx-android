@@ -8,9 +8,9 @@ import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,9 +66,9 @@ constructor(
             try {
                 val result = getStartDestinationUseCase()
 
-                // Handle error from use case result
+                // The setup goes on whatever the check came to, so its failure is not the person's to act on
                 if (result.error != null) {
-                    handleError(Exception(result.error))
+                    handleError(Exception(result.error), showGlobalBanner = false)
                 }
 
                 val destination =
@@ -85,17 +85,16 @@ constructor(
                         shouldNavigateToSetup = true,
                         navigationDestination = destination,
                     )
-            } catch (e: CancellationException) {
-                // A cancelled scope is not a failed setup check; let launchWithErrorHandling rethrow it
-                throw e
             } catch (e: Exception) {
+                // A cancelled scope is not a failed setup check; let launchWithErrorHandling rethrow it
+                if (e.isCancellation) throw e
                 _uiState.value =
                     _uiState.value.copy(
                         isLoading = false,
                         shouldNavigateToSetup = true,
                         navigationDestination = Destinations.PIN_CODE_SET_UP,
                     )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }
@@ -193,7 +192,7 @@ constructor(
                 }
                 is GetAvailableLanguagesUseCase.Result.Error -> {
                     Logger.e(TAG, "Failed to load languages: ${result.message}")
-                    handleError(Exception(result.message))
+                    handleError(Exception(result.message), showGlobalBanner = false)
                 }
             }
         }

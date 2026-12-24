@@ -23,6 +23,7 @@ class NoticeAction(@StringRes val labelRes: Int, val onClick: () -> Unit)
  * [body] or their arguments, and one that names a person is [isPastPinOnly].
  *
  * @property onDismiss set for a notice that stays until the person puts it away, and called when they do.
+ * @property returns is back once a later notice over it has gone, instead of making way for good.
  * @property isPastPinOnly shows only while the app is unlocked: the banner is above the login screen too.
  */
 class NyxNotice(
@@ -32,6 +33,7 @@ class NyxNotice(
     val action: NoticeAction? = null,
     val isPastPinOnly: Boolean = false,
     val onDismiss: (() -> Unit)? = null,
+    val returns: Boolean = onDismiss != null,
 ) {
     /** Two notices that read the same collapse into one on screen. */
     fun readsAs(other: NyxNotice): Boolean = tone == other.tone &&

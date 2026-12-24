@@ -45,7 +45,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class FamilyUiState(val codes: List<String> = emptyList(), val busy: Boolean = false, val error: Int? = null, val removing: String? = null, val rejected: Boolean = false, val resetting: Boolean = false)
+data class FamilyUiState(
+    val codes: List<String> = emptyList(),
+    val busy: Boolean = false,
+    val error: Int? = null,
+    val removing: String? = null,
+    val removingCancelsOthers: Boolean = false,
+    val rejected: Boolean = false,
+    val resetting: Boolean = false,
+    val adding: Boolean = false,
+)
 
 @HiltViewModel
 class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) : ViewModel() {
@@ -61,11 +70,27 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
 
     fun add() = run { slots.add() }
 
-    fun askRemove(code: String?) = _state.update { it.copy(removing = code) }
+    fun dismissAdd() = _state.update { it.copy(adding = false) }
+
+    fun confirmAdd() {
+        dismissAdd()
+        run { slots.add(confirmed = true) }
+    }
+
+    fun askRemove(code: String) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val knowsAll = unlessLocked(false) { slots.knowsAll() }
+            _state.update { it.copy(busy = false, removing = code, removingCancelsOthers = !knowsAll) }
+        }
+    }
+
+    fun dismissRemove() = _state.update { it.copy(removing = null) }
 
     fun confirmRemove() {
         val code = _state.value.removing ?: return
-        askRemove(null)
+        dismissRemove()
         run { slots.remove(code) }
     }
 
@@ -85,6 +110,7 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
                 when (result) {
                     is SlotsResult.Done -> it.copy(busy = false, codes = result.codes, rejected = false)
                     SlotsResult.Rejected -> it.copy(busy = false, rejected = true)
+                    SlotsResult.Unconfirmed -> it.copy(busy = false, adding = true)
                     SlotsResult.Full -> it.copy(busy = false, error = R.string.family_full)
                     SlotsResult.NoFamilyPurchase -> it.copy(busy = false, error = R.string.family_no_purchase)
                     SlotsResult.Failed -> it.copy(busy = false, error = R.string.family_failed)
@@ -146,6 +172,13 @@ fun FamilySlotsScreen(navigationHandler: NavigationHandler, modifier: Modifier =
             }
         }
     }
+    if (state.adding) {
+        BottomSheetModal(title = stringResource(R.string.family_add_title), onDismiss = viewModel::dismissAdd) {
+            Text(text = stringResource(R.string.family_add_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+            GlassButton(text = stringResource(R.string.family_add_confirm), onClick = viewModel::confirmAdd, size = ButtonSize.Medium, fillMaxWidth = true, icon = null)
+            FlatButton(text = stringResource(R.string.family_cancel), onClick = viewModel::dismissAdd, size = ButtonSize.Medium, fillMaxWidth = true)
+        }
+    }
     if (state.resetting) {
         BottomSheetModal(title = stringResource(R.string.family_reset), onDismiss = { viewModel.askReset(false) }) {
             Text(text = stringResource(R.string.family_reset_confirm), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
@@ -154,10 +187,10 @@ fun FamilySlotsScreen(navigationHandler: NavigationHandler, modifier: Modifier =
         }
     }
     state.removing?.let {
-        BottomSheetModal(title = stringResource(R.string.family_remove_title), onDismiss = { viewModel.askRemove(null) }) {
-            Text(text = stringResource(R.string.family_remove_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+        BottomSheetModal(title = stringResource(R.string.family_remove_title), onDismiss = viewModel::dismissRemove) {
+            Text(text = stringResource(if (state.removingCancelsOthers) R.string.family_remove_body_others else R.string.family_remove_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             GlassButton(text = stringResource(R.string.family_remove), onClick = viewModel::confirmRemove, size = ButtonSize.Medium, fillMaxWidth = true, icon = null)
-            FlatButton(text = stringResource(R.string.family_cancel), onClick = { viewModel.askRemove(null) }, size = ButtonSize.Medium, fillMaxWidth = true)
+            FlatButton(text = stringResource(R.string.family_cancel), onClick = viewModel::dismissRemove, size = ButtonSize.Medium, fillMaxWidth = true)
         }
     }
 }

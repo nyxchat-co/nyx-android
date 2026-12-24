@@ -64,7 +64,7 @@ class RingTokens internal constructor(
         directory,
         { root, callee -> navia.callTokenIfOpen(root, callee) },
         { outbox.get().queueQuiet(it) },
-        { id, items -> outbox.get().queueFor(id, items) },
+        { id, items -> outbox.get().queueQuietFor(id, items) },
     )
 
     /** The token a linked device holds for [callee], or null when the main device has not given one. */
@@ -91,7 +91,7 @@ class RingTokens internal constructor(
         for (item in itemsFor(ourRoot, callees)) queue(item)
     }
 
-    /** The main device hands the tokens that ring [callees] from our root [ourRoot] to the one new device [ownDeviceId]. */
+    /** The main device queues the tokens that ring [callees] from our root [ourRoot] for the one new device [ownDeviceId]. */
     suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>) {
         if (!directory.isMain()) return
         val items = itemsFor(ourRoot, callees)
@@ -102,6 +102,8 @@ class RingTokens internal constructor(
         try {
             LinkItems.ring(RingToken(callee, derive(ourRoot, callee)))
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: NaviaClosedException) {
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A ring token was not derived (${e.javaClass.simpleName})")

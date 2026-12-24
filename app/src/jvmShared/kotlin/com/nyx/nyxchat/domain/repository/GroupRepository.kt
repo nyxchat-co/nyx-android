@@ -9,6 +9,8 @@ import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.GroupRemoveOutcome
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
+import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -42,9 +44,6 @@ interface GroupRepository {
      * Gets our group DID for a specific group.
      */
     suspend fun getOurGroupDid(groupId: String): String?
-
-    /** The group DID of [groupId]'s creator as our own row records it; null when we are not in the group or it records none. */
-    suspend fun getCreatorDid(groupId: String): String?
 
     /**
      * Gets the current members of a group; members who left are not listed.
@@ -274,7 +273,8 @@ interface GroupRepository {
 
     /**
      * Replays the invite answer outbox of [groupId]: the `group-invite-accept` each queued invite
-     * is owed, from our group DID there, with the name our member row holds now. A row goes once
+     * is owed, from our group DID there, with the name our member row holds now. With [from], only what is
+     * owed from that group DID of ours, as in every replay below. A row goes once
      * its frame has been ACKed by the mediator, and unsent once the answer is no longer owed: the
      * group is not ACTIVE for us, we are in it under another group DID, or the inviter is no longer
      * a current member.
@@ -282,7 +282,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingInviteAnswer(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Gets all pending incoming invites.
@@ -368,12 +368,14 @@ interface GroupRepository {
      * @param senderGroupDid the `from` DID of the group-members frame
      * @param receivedAt when the mediator received the frame; it only sets the time of the
      *   "joined" lines in the chat
+     * @param own the list came from our main device, by `sync`: [senderGroupDid] is ours, so the second check does not apply
      */
     suspend fun updateGroupMembers(
         groupId: String,
         senderGroupDid: String,
         members: List<GroupMember>,
         receivedAt: Long = System.currentTimeMillis(),
+        own: Boolean = false,
     ): Result<Unit>
 
     /**
@@ -425,6 +427,9 @@ interface GroupRepository {
      *   owed only to the members who joined through our invites; the membership is recorded as
      *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
      *
+     * With [left] the creator tells us of a member who left while we were away: the same checks and
+     * writes, with reason `LEFT`. On a device that was not away it is a removal like any other.
+     *
      * @return success with what happened; failure only when a read or write throws.
      */
     suspend fun recordMemberRemoved(
@@ -432,6 +437,7 @@ interface GroupRepository {
         senderGroupDid: String,
         removedGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
+        left: Boolean = false,
     ): Result<GroupRemoveOutcome>
 
     /**
@@ -453,8 +459,11 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the removal has committed;
      *   failure when we did not create [groupId], the group is not ACTIVE, [memberGroupDid] is not
      *   a current member other than us, or the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the removal to our other devices ([SentSync]). [heard] is the removal of
+     * one of them, which this device carries out as its own.
      */
-    suspend fun removeMember(groupId: String, memberGroupDid: String): Result<GroupFanOutResult>
+    suspend fun removeMember(groupId: String, memberGroupDid: String, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
      * Groups whose `group-remove` is still owed to at least one member, oldest queue first.
@@ -468,7 +477,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingRemove(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingRemove(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Deletes from Navia the keys of the group DIDs whose membership ended before [endedBefore]
@@ -509,8 +518,18 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the leave has committed, also
      *   when nothing went out yet; failure when [groupId] is not an ACTIVE group of ours, or when
      *   the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the leave to our other devices ([SentSync]). [heard] is the leave of one
+     * of them; one from before we joined is refused, since it meant a membership that is over.
      */
-    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false): Result<GroupFanOutResult>
+    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
+
+    /**
+     * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group
+     * is left, one of them may have left it on this device's word, or will. A leave that is running is not touched, nor is a group we
+     * joined after the leave.
+     */
+    suspend fun finishLeaves()
 
     /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.
@@ -524,7 +543,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingLeave(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingLeave(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Sends the group's current roster to every member the roster outbox holds for [groupId].
@@ -557,5 +576,5 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingRoster(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingRoster(groupId: String, from: String? = null): Result<GroupFanOutResult>
 }

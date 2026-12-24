@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.group.usecase
 
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.usecase.RetryPendingGroupFramesUseCase.Companion.KEY_DELETION_GRACE_MS
 import com.nyx.nyxchat.domain.group.usecase.RetryPendingGroupFramesUseCase.Companion.MAX_ATTEMPTS_PER_GROUP
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
@@ -10,8 +11,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,6 +72,61 @@ class RetryPendingGroupFramesUseCaseTest {
     fun setup() {
         whenever(webSocketRepository.isConnected).thenReturn(connected)
         runBlocking { whenever(webSocketRepository.hasMailboxRoute(anyOrNull())).thenReturn(false) }
+    }
+
+    @Test
+    fun `should sweep when the time of a frame queued for later comes`() = runTest {
+        val dueAt = System.currentTimeMillis() + 60_000L
+        val swept = sweepingAt(dueAt)
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        val waiting = launch { swept.sweepWhenDue() }
+        advanceTimeBy(50_000L)
+        assertEquals(emptyList<String>(), groupRepository.replayed)
+
+        waiting.join()
+        assertEquals(listOf(OLDEST_GROUP), groupRepository.replayed)
+    }
+
+    @Test
+    fun `should sweep a due frame after the sweep that is running, which may have read the queues too early`() = runTest {
+        val swept = sweepingAt(System.currentTimeMillis())
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        groupRepository.pendingGroups = {
+            if (reads++ == 0) gate.await()
+            emptyList()
+        }
+        val running = launch { swept() }
+        runCurrent()
+
+        val waiting = launch { swept.sweepWhenDue() }
+        advanceTimeBy(1_000L)
+        gate.complete(Unit)
+        waiting.join()
+        running.join()
+
+        assertEquals(2, reads)
+    }
+
+    private fun sweepingAt(dueAt: Long) = RetryPendingGroupFramesUseCase(
+        groupRepository,
+        webSocketRepository,
+        object : GroupCatchUpSchedule {
+            override fun due() = flowOf(dueAt)
+
+            override fun isJustBack() = false
+        },
+    )
+
+    @Test
+    fun `should finish a leave the app died in before anything is replayed`() = runTest {
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        useCase()
+
+        assertEquals(0, groupRepository.replaysBeforeLeaves)
+        assertEquals(listOf("roster:$OLDEST_GROUP"), groupRepository.calls)
     }
 
     @Test
@@ -568,6 +626,7 @@ class RetryPendingGroupFramesUseCaseTest {
 
         /** How many replays [calls] held when each deletion of ended memberships' keys ran. */
         val replaysBeforeKeys = mutableListOf<Int>()
+        var replaysBeforeLeaves: Int? = null
 
         /** Every group whose roster was replayed, in call order. */
         val replayed = mutableListOf<String>()
@@ -577,7 +636,7 @@ class RetryPendingGroupFramesUseCaseTest {
 
         override suspend fun getGroupsWithPendingRoster(): List<String> = pendingGroups()
 
-        override suspend fun resendPendingRoster(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingRoster(groupId: String, from: String?): Result<GroupFanOutResult> {
             replayed += groupId
             calls += "roster:$groupId"
             return replay(groupId)
@@ -585,23 +644,27 @@ class RetryPendingGroupFramesUseCaseTest {
 
         override suspend fun getGroupsWithPendingLeave(): List<String> = pendingLeaveGroups()
 
-        override suspend fun resendPendingLeave(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "leave:$groupId"
             return replayLeave(groupId)
         }
 
         override suspend fun getGroupsWithPendingRemove(): List<String> = pendingRemoveGroups()
 
-        override suspend fun resendPendingRemove(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingRemove(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "remove:$groupId"
             return replayRemove(groupId)
         }
 
         override suspend fun getGroupsWithPendingInviteAnswer(): List<String> = pendingAnswerGroups()
 
-        override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "answer:$groupId"
             return replayAnswer(groupId)
+        }
+
+        override suspend fun finishLeaves() {
+            replaysBeforeLeaves = calls.size
         }
 
         override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> {

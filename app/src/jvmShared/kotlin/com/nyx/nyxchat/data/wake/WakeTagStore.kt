@@ -192,6 +192,7 @@ class WakeTagStore(
             days = readDays(slotList),
             cursor = json.optJSONObject(FIELD_CURSOR)?.let { WakeCursor(it.getLong(FIELD_DAY), it.getLong(FIELD_INDEX)) },
             pending = (0 until pending.length()).map(pending::getString).toSet(),
+            mainDialAt = json.optLong(FIELD_MAIN_DIAL),
         )
     } catch (e: Exception) {
         Logger.w(TAG, "Wake state unreadable (${e.javaClass.simpleName}); it reads as empty until the next write")
@@ -235,6 +236,7 @@ class WakeTagStore(
         val json = JSONObject()
             .put(FIELD_SLOTS, JSONArray(state.slots.map { JSONObject().put(FIELD_ID, it.id).put(FIELD_MUTE, it.muteUntilMs) }))
             .put(FIELD_PENDING, JSONArray(state.pending.toList()))
+            .put(FIELD_MAIN_DIAL, state.mainDialAt)
         state.cursor?.let { json.put(FIELD_CURSOR, JSONObject().put(FIELD_DAY, it.day).put(FIELD_INDEX, it.index)) }
         seal(file, json, STATE_AAD)
         cached = state
@@ -265,6 +267,7 @@ class WakeTagStore(
         private const val FIELD_DAY = "day"
         private const val FIELD_INDEX = "index"
         private const val FIELD_PENDING = "pending"
+        private const val FIELD_MAIN_DIAL = "main_dial_at"
         private const val DAY_MS = 86_400_000L
         private const val DAY_BYTES = AppConstants.Mailbox.TAGS_PER_DAY * AppConstants.Mailbox.TAG_BYTES
     }

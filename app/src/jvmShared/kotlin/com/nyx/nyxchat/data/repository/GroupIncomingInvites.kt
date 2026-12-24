@@ -344,6 +344,7 @@ internal suspend fun GroupRepositoryImpl.joinFromInvite(
                     newStatus = ConversationStatus.ACTIVE.name,
                 ) > 0
                 if (reopened) fileOurOldMessagesUnder(invite.groupId, ourGroupDid)
+                sync.get().joined(invite.groupId)
                 updateConversationParticipants(invite.groupId)
                 true
             }

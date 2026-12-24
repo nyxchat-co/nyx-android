@@ -38,6 +38,10 @@
     <string name="link_join_code_failed">Não foi possível criar o código. Verifique sua conexão e tente de novo.</string>
     <string name="link_join_try_again">Tentar de novo</string>
     <string name="word_code_error_main_device">O teu dispositivo principal não respondeu. Abre o Nyx nele e tenta de novo.</string>
+    <string name="main_device_outdated">Atualiza o Nyx no teu dispositivo principal e tenta de novo.</string>
+    <string name="group_invite_sent_by_main_device">Enviado a partir do teu dispositivo principal</string>
+    <string name="group_invite_from_main_device">No nível Máximo, convida pessoas para um grupo a partir do teu dispositivo principal.</string>
+    <string name="device_clocks_differ">A hora dos teus dois dispositivos é diferente. Define-a como automática em ambos e tenta de novo.</string>
     <string name="qr_scan_error_already_contact">Já tens uma conversa com este contacto.</string>
     <string name="linked_devices_history_note">Este dispositivo tem os teus contactos, mas ainda não tem o histórico de mensagens.</string>
     <string name="linked_devices_history_hint">Para o obteres, liga este dispositivo e o dispositivo principal à mesma rede Wi-Fi. Noutra rede, este dispositivo começa sem histórico.</string>

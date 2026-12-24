@@ -74,7 +74,7 @@ class LinkJoinFlowTest {
 
         override suspend fun thisDeviceDid(root: String): String? = null
 
-        override suspend fun putThisDevice(did: String, root: String, ik: ByteArray?) = Unit
+        override suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit) = report()
 
         override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = Unit
     }

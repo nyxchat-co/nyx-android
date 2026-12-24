@@ -68,9 +68,9 @@ class ImageReencoderDeviceTest {
 
         reencoded.use { photo ->
             assertEquals("image/jpeg", photo.mediaType)
-            assertFalse(photo.bitmap.hasGainmap())
+            assertFalse(photo.raster.toBitmap().hasGainmap())
             assertEquals(GuardResult.Clean, photo.encoded.inputStream().use { ContainerMetadataGuard.checkImage(it) })
-            val thumbnail = Thumbnailer().thumbnail(photo.bitmap) as ThumbnailOutcome.Made
+            val thumbnail = Thumbnailer().thumbnail(photo.raster) as ThumbnailOutcome.Made
             assertEquals(GuardResult.Clean, ContainerMetadataGuard.checkImage(thumbnail.jpeg))
         }
     }

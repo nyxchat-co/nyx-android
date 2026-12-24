@@ -5,12 +5,14 @@ import androidx.room.Room
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.InboxJournalEntity
 import com.nyx.nyxchat.data.local.database.entity.InboxState
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.repository.MediatorDidRepositoryImpl
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -41,6 +43,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
@@ -67,6 +70,7 @@ import java.util.concurrent.Executor
  *    the row DEAD and ACKs;
  *  - (e) handlers cut off by the session close (a disconnect, or a refusal of the key gate) leave
  *    the row PENDING with no attempt spent and send no ACK, and the replay runs them once;
+ *  - (g) a message that meets a damaged page is set aside for the process with no attempt spent, and the others go on;
  *  - (f) handlers that never return spend their attempt when the run starts, so the row goes DEAD
  *    after five session starts and is not run a sixth time.
  */
@@ -146,7 +150,7 @@ class WebSocketManagerInboxJournalTest {
         return scope
     }
 
-    private fun manager(scope: CoroutineScope, gate: KeyGate = keyGate) = WebSocketManager(
+    private fun manager(scope: CoroutineScope, gate: KeyGate = keyGate, blocked: BlockedInbound? = null) = WebSocketManager(
         okHttpClient = okHttpClient,
         userPreferences = userPreferences,
         naviaManager = naviaManager,
@@ -159,6 +163,7 @@ class WebSocketManagerInboxJournalTest {
         keyGate = gate,
         isInForeground = { true },
         coroutineScope = scope,
+        blocked = blocked,
     )
 
     private fun idOf(json: String): String = JSONObject(json).optString("id")
@@ -506,6 +511,101 @@ class WebSocketManagerInboxJournalTest {
         // Then - still PENDING, no attempt spent
         assertEquals(InboxState.PENDING.name, row("m-1")?.state)
         assertEquals(0, row("m-1")?.attempts)
+    }
+
+    // (g) a damaged database
+
+    @Test
+    fun `a message that meets a damaged page is set aside for the process with its attempt, and the others go on`() = runTest {
+        stubInbound()
+        // What meets the page: a handler, or the check for a blocked sender ahead of the handlers
+        for ((id, atTheBlockCheck) in listOf("m-1" to false, "m-2" to true)) {
+            var damaged = true
+            var meetings = 0
+            val events = mutableListOf<String>()
+            fun readPage() {
+                if (!damaged) return
+                meetings++
+                throw ChatsDamagedException(IllegalStateException())
+            }
+            val conversations: ConversationDao = mock {
+                onBlocking { findDirectConversationCandidates(any()) } doAnswer {
+                    if (atTheBlockCheck && it.getArgument<String>(0) == PEER_DID) readPage()
+                    emptyList()
+                }
+            }
+
+            fun session() = manager(processScope(), blocked = BlockedInbound { conversations }).also {
+                it.addMessageHandler(HANDLER_ID) { json ->
+                    if (!atTheBlockCheck && idOf(json) == id) readPage()
+                    events += idOf(json)
+                }
+            }
+            val manager = session()
+            val payload = frame("p-$id", message(id))
+
+            // When - it comes in, more PINs than it has attempts replay the journal, and it is redelivered
+            manager.onInboundFrame(delivery("damaged-$id", payload))
+            advanceUntilIdle()
+            repeat(AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS + 1) { manager.replayInbox() }
+            manager.onInboundFrame(delivery("again-$id", payload))
+            manager.onInboundFrame(delivery("later-$id", frame("p-later-$id", message("later-$id", from = OTHER_DID))))
+            advanceUntilIdle()
+
+            // Then - the page was met once, nothing is ACKed or spent for it, and the later message is handled
+            assertEquals(1, meetings)
+            assertEquals(InboxState.PENDING.name, row(id)?.state)
+            assertEquals(0, row(id)?.attempts)
+            assertEquals(listOf("later-$id"), events)
+            assertEquals(listOf("later-$id"), ackedIds().filter { id in it })
+
+            // And after the next start of the process it has all its attempts
+            damaged = false
+            val next = session()
+            next.replayInbox()
+            next.onInboundFrame(delivery("redelivered-$id", payload))
+            advanceUntilIdle()
+            assertEquals(listOf("later-$id", id), events)
+            assertEquals(1, row(id)?.attempts)
+            assertEquals(listOf("later-$id", "redelivered-$id"), ackedIds().filter { id in it })
+        }
+    }
+
+    @Test
+    fun `a message whose connection went because another query met a damaged page is handled in the same run`() = runTest {
+        stubInbound()
+        val manager = manager(processScope())
+        val events = mutableListOf<String>()
+        manager.addMessageHandler(HANDLER_ID) { json ->
+            events += idOf(json)
+            if (events.size == 1) throw ChatsDamagedException(IllegalStateException(), elsewhere = true)
+        }
+
+        manager.onInboundFrame(delivery("delivery-1", frame("p-1", message("m-1"))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m-1", "m-1"), events)
+        assertEquals(1, row("m-1")?.attempts)
+        assertEquals(listOf("delivery-1"), ackedIds())
+    }
+
+    @Test
+    fun `an attempt the refusing database did not take back is given back ahead of the next message`() = runTest {
+        stubInbound()
+        val manager = manager(processScope())
+        manager.addMessageHandler(HANDLER_ID) { json ->
+            if (idOf(json) == "m-1") throw ChatsDamagedException(IllegalStateException()).also { journal.refusal = it }
+        }
+        manager.onInboundFrame(delivery("delivery-1", frame("p-1", message("m-1"))))
+        advanceUntilIdle()
+        journal.refusal = null
+        assertEquals(1, row("m-1")?.attempts)
+
+        manager.onInboundFrame(delivery("delivery-2", frame("p-2", message("m-2"))))
+        advanceUntilIdle()
+
+        assertEquals(0, row("m-1")?.attempts)
+        assertEquals(listOf("delivery-2"), ackedIds())
     }
 
     // (f) handlers that never return

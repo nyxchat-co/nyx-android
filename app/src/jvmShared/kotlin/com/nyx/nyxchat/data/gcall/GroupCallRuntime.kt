@@ -10,8 +10,10 @@ import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallRoute
+import com.nyx.nyxchat.domain.devices.RootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEffect
@@ -49,7 +51,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -82,6 +83,7 @@ class GroupCallRuntime @Inject constructor(
     private val routeStore: MediatorRouteStore,
     private val conversations: dagger.Lazy<ConversationDao>,
     private val sightings: GroupCallSightings,
+    private val roots: dagger.Lazy<RootAccess>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
@@ -175,6 +177,8 @@ class GroupCallRuntime @Inject constructor(
         }
     }
 
+    override suspend fun worksHere(): Boolean = roots.get().isMain()
+
     override suspend fun callOf(callId: String): GroupCall? = calls.get(callId)
 
     override suspend fun groupName(groupId: String): String? = conversations.get().getConversationById(groupId)?.let { ConversationMapper.toDomainModel(it).displayName }
@@ -195,7 +199,7 @@ class GroupCallRuntime @Inject constructor(
     override suspend fun canCall(groupId: String): Boolean = groups.get().getOurGroupDid(groupId) != null && groups.get().getOtherMemberDids(groupId).isNotEmpty()
 
     override suspend fun start(groupId: String, video: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
+        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
         if (needsWarning(groupId) && !warned) return false
         val ourDid = groups.get().getOurGroupDid(groupId) ?: return false
         if (groups.get().getOtherMemberDids(groupId).isEmpty()) return false
@@ -213,7 +217,7 @@ class GroupCallRuntime @Inject constructor(
     }
 
     override suspend fun join(callId: String, fromRing: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
+        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
         val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return false
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return false
         if (needsWarning(call.groupId) && !warned) return false
@@ -385,7 +389,7 @@ class GroupCallRuntime @Inject constructor(
     private fun rosterDids(current: Live): Collection<String> = roster.keys
 
     private suspend fun rosterOf(groupId: String, ourDid: String): Map<String, RosterEntry> {
-        val members = groups.get().getGroupMembers(groupId).first()
+        val members = groups.get().getGroupMembers(groupId).firstOrRefusal()
         roster = members.filter { it.groupDid != ourDid }.associate { it.groupDid to it.entry() }
         return roster
     }

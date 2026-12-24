@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import android.database.sqlite.SQLiteFullException
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
@@ -30,13 +31,16 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -59,6 +63,7 @@ class DidRebindReceiverTest {
     private var moves: GroupMoveLeave = GroupMoveLeave.None
     private var unanswered: ChatMove? = null
     private val events = mutableListOf<String>()
+    private var backupMarks = 0
     private val chatMoves = object : ChatMoves {
         override suspend fun <T> holdingMoves(block: suspend () -> T): T = block()
 
@@ -68,7 +73,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
+    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, { backupMarks++ })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -92,7 +97,13 @@ class DidRebindReceiverTest {
         whenever(conversationDao.findAnyConversationCandidates(any())).thenReturn(emptyList())
         whenever(groupMemberDao.findMemberByGroupDid(any())).thenReturn(null)
         whenever(mediatorDids.getOwnMediatorDid()).thenReturn("did:peer:2.Ez6LSmediator")
-        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenReturn(Result.Success(Unit))
+        whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
+        naviaRepository.stub {
+            onBlocking { rebindRatchetPeer(any(), any(), any(), any(), any()) } doSuspendableAnswer {
+                it.getArgument<suspend () -> Unit>(4)()
+                Result.Success(Unit)
+            }
+        }
     }
 
     private fun frame(rk: JSONObject, to: String = OURS): String = JSONObject()
@@ -118,7 +129,7 @@ class DidRebindReceiverTest {
     }
 
     @Test
-    fun `the list that comes with a rebind is handed to the device lists once the chat moved`() = runTest {
+    fun `the list that comes with a rebind is handed to the device lists in the write that moves the chat, and a move without it fails`() = runTest {
         givenChat()
         val list = byteArrayOf(5, 6, 7)
         val body = JSONObject(frame(TEST_PEER_BUNDLE.encoded())).getJSONObject("body").put("devices", com.nyx.nyxchat.utils.Base64Url.encode(list))
@@ -126,17 +137,14 @@ class DidRebindReceiverTest {
         receiver.applyReceived(JSONObject(frame(TEST_PEER_BUNDLE.encoded())).put("body", body).toString())
 
         verify(deviceLists).applyRebound(eq(OURS), eq(OLD), eq(NEW), org.mockito.kotlin.argThat { contentEquals(list) })
+
+        whenever(deviceLists.applyRebound(any(), any(), any(), any())).thenThrow(SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)"))
+        assertTrue(runCatching { receiver.applyReceived(JSONObject(frame(TEST_PEER_BUNDLE.encoded())).put("body", body).toString()) }.isFailure)
     }
 
     @Test
     fun `a contact's move takes the contact row and the group members they are tied to along to the new did`() = runTest {
         givenChat()
-        whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
-        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
-            @Suppress("UNCHECKED_CAST")
-            kotlinx.coroutines.runBlocking { (call.arguments[4] as suspend () -> Unit)() }
-            Result.Success(Unit)
-        }
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
 
@@ -152,9 +160,11 @@ class DidRebindReceiverTest {
 
         receiver.applyReceived(frame(classicalOnly))
         verify(advertiser, never()).advertiseLater(any())
+        assertEquals(0, backupMarks)
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
         verify(advertiser).advertiseLater(OURS)
+        assertEquals("a backup from before the move is out of date", 1, backupMarks)
     }
 
     @Test

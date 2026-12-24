@@ -101,6 +101,6 @@ internal enum class HandlerOutcome {
     /** A handler threw, with the session still open. */
     FAILED,
 
-    /** The session closed under the handlers (the key gate refused a Navia open, or `disconnect` ended the connection), so the run says nothing about the message. */
+    /** The session closed under the handlers (the key gate refused a Navia open, the database refused a query, or `disconnect` ended the connection), so the run says nothing about the message. */
     INTERRUPTED,
 }

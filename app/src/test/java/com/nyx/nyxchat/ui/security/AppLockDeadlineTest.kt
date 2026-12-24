@@ -40,10 +40,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -168,6 +170,21 @@ class AppLockDeadlineTest {
 
         // And the message notifications wait in the shade for the PIN
         verifyNoInteractions(clearIncomingNotifications)
+    }
+
+    @Test
+    fun `should lock and show the login when the open database turns out damaged while the PIN still opens it`() = runTest {
+        databaseLock.stub { onBlocking { openForSession(any()) } doAnswer { it.getArgument<() -> Unit>(0)() } }
+        val watching = launch { observer.lockWhenChatsAreDamaged() }
+        manager.setSetupCompletedState(true)
+        keyGate.load(com.nyx.nyxchat.testKeys())
+
+        manager.onLoginSuccess()
+        runCurrent()
+
+        verify(navigationHandler).navigateAndClearStack(Destinations.LOGIN)
+        assertFalse(manager.isAuthenticated.value)
+        watching.cancel()
     }
 
     @Test

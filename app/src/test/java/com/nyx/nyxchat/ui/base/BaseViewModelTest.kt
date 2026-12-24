@@ -3,20 +3,19 @@ package com.nyx.nyxchat.ui.base
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.model.AppError
-import com.nyx.nyxchat.ui.error.ErrorEvent
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.error.toAppError
 import com.nyx.nyxchat.util.LogCapture
 import com.nyx.nyxchat.util.MainDispatcherRule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -55,19 +54,20 @@ class BaseViewModelTest {
             viewModelScope.launch(exceptionHandler) { throw failure }
         }
 
+        fun report(caught: Throwable) = handleError(caught)
+
         fun cancelScreenScope() = viewModelScope.cancel()
     }
 
     /** The banner's feed: what the screen sees is what the view model hands it. */
     private class RecordingErrorHandler : ErrorHandler {
         val shown = mutableListOf<AppError>()
-        override val errorEvents: Flow<ErrorEvent> = emptyFlow()
 
-        override fun handleError(error: AppError, actionLabel: String?, action: (() -> Unit)?) {
+        override fun handleError(error: AppError, actionLabel: Int?, action: (() -> Unit)?) {
             shown += error
         }
 
-        override fun handleError(throwable: Throwable, actionLabel: String?, action: (() -> Unit)?) {
+        override fun handleError(throwable: Throwable, actionLabel: Int?, action: (() -> Unit)?) {
             handleError(throwable.toAppError(), actionLabel, action)
         }
     }
@@ -102,6 +102,23 @@ class BaseViewModelTest {
     }
 
     @Test
+    fun `a cancellation is no error, a timeout is, handed over or thrown`() = runTest {
+        val timeout = runCatching { withTimeout(1) { awaitCancellation() } }.exceptionOrNull() as Exception
+        val handler = RecordingErrorHandler()
+        val viewModel = viewModelWith(handler, timeout)
+
+        viewModel.report(CancellationException("the screen is gone"))
+        assertTrue(handler.shown.isEmpty())
+        assertNull(viewModel.error.value)
+
+        viewModel.report(timeout)
+        assertEquals(1, handler.shown.size)
+        viewModel.run()
+        advanceUntilIdle()
+        assertEquals(2, handler.shown.size)
+    }
+
+    @Test
     fun `an uncaught failure of work with the last-resort handler reaches the banner`() = runTest {
         val handler = RecordingErrorHandler()
         val viewModel = viewModelWith(handler)
@@ -116,7 +133,7 @@ class BaseViewModelTest {
     fun `the error hook runs on a failure before the banner, so a stuck flag is put right`() = runTest {
         val order = mutableListOf<String>()
         val handler = object : ErrorHandler by RecordingErrorHandler() {
-            override fun handleError(error: AppError, actionLabel: String?, action: (() -> Unit)?) {
+            override fun handleError(error: AppError, actionLabel: Int?, action: (() -> Unit)?) {
                 order += "banner"
             }
         }

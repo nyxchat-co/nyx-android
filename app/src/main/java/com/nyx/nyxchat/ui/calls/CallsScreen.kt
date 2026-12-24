@@ -69,6 +69,7 @@ import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -223,7 +224,7 @@ private fun CallRow(
                 text = title,
                 fontFamily = BricolageGrotesque,
                 fontSize = 16.sp,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = tracked((-0.8).sp),
                 color = NyxTheme.colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -298,7 +299,7 @@ internal fun HeaderSection(showMore: Boolean, onMore: () -> Unit) {
             fontSize = 36.sp,
             color = NyxTheme.colors.content,
             fontWeight = FontWeight.Normal,
-            letterSpacing = (-1.8).sp,
+            letterSpacing = tracked((-1.8).sp),
             fontFamily = BricolageGrotesque,
         )
         if (showMore) MoreButton(onMore)
@@ -328,7 +329,7 @@ private fun SelectionBar(count: Int, onExit: () -> Unit, onDelete: () -> Unit) {
                 fontSize = 20.sp,
                 color = NyxTheme.colors.content,
                 fontWeight = FontWeight.Normal,
-                letterSpacing = (-1).sp,
+                letterSpacing = tracked((-1).sp),
                 fontFamily = BricolageGrotesque,
             )
         }
@@ -377,7 +378,7 @@ private fun EmptyContent(modifier: Modifier = Modifier) {
                 fontSize = 24.sp,
                 color = NyxTheme.colors.content,
                 fontWeight = FontWeight.Normal,
-                letterSpacing = (-1.2).sp,
+                letterSpacing = tracked((-1.2).sp),
                 textAlign = TextAlign.Center,
                 fontFamily = BricolageGrotesque,
             )

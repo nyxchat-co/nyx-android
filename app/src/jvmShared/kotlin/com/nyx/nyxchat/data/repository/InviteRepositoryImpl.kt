@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.prekey.InviteKeyDirectory
 import com.nyx.nyxchat.data.prekey.InviteSlotDirectory
 import com.nyx.nyxchat.data.prekey.KeyResult
 import com.nyx.nyxchat.data.prekey.SlotResult
+import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.control.ContactFingerprint
 import com.nyx.nyxchat.domain.control.KnownTags
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
@@ -38,6 +39,7 @@ import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.pay.MarkKind
+import com.nyx.nyxchat.domain.pay.OpenInvite
 import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.pay.PaymentRequiredException
 import com.nyx.nyxchat.domain.repository.ContactRepository
@@ -48,6 +50,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
@@ -59,6 +62,7 @@ import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +72,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -105,8 +110,10 @@ class InviteRepositoryImpl @Inject constructor(
     private val slotDirectory: InviteSlotDirectory,
     private val slotCodec: InviteSlotCodec,
     private val wordCode: WordCode,
-    private val pay: PayFunding,
+    internal val pay: PayFunding,
+    @WebSocketScope private val scope: CoroutineScope,
     internal val newContactRings: com.nyx.nyxchat.domain.devices.NewContactRings = com.nyx.nyxchat.domain.devices.NewContactRings.None,
+    private val mainSocket: dagger.Lazy<MainSocketSettler>,
 ) : InviteRepository {
 
     companion object {
@@ -354,6 +361,7 @@ class InviteRepositoryImpl @Inject constructor(
             ) {
                 is com.nyx.nyxchat.domain.model.Result.Success -> {
                     indexPendingConnection(nonce, System.currentTimeMillis())
+                    markInvites()
 
                     // Generate QR code data (contains pairwise DID, NOT server DID!)
                     // Cap the name to the same bound validateConnectionCode
@@ -490,6 +498,7 @@ class InviteRepositoryImpl @Inject constructor(
             }
             recorded = true
             indexPendingConnection(nonce, now)
+            markInvites()
             if (!putLedgerKey(LAST_CODE_KEY, nonce)) Logger.w(TAG, "The code made could not be remembered for a refresh")
             return Result.success(InviteCode(nonce, wordCode.words(sealed.code)))
         } catch (e: Exception) {
@@ -679,18 +688,24 @@ class InviteRepositoryImpl @Inject constructor(
      * second send.
      */
     override suspend fun resumeUnconfirmedAccepts(onCommitted: (conversationId: String) -> Unit): Int {
-        var committed = 0
         // Nothing to confirm on a dead socket and no mailbox link; the store stays unread
         if (!webSocketRepository.canSendFrom(null)) return 0
         // Rides on the same connect: the slots a revoke could not drop are dropped again
         retrySlotDrops()
+        return resumeAccepts(onCommitted) { webSocketRepository.canSendFrom(it) }
+    }
+
+    override suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int = resumeAccepts(onCommitted) { it == mailboxDid }
+
+    private suspend fun resumeAccepts(onCommitted: (conversationId: String) -> Unit, sendsFrom: suspend (did: String) -> Boolean): Int {
+        var committed = 0
         try {
             val now = System.currentTimeMillis()
             val unconfirmed = possiblyLiveIndexEntries(now, openNaviaOnly)
                 .mapNotNull { (entryNonce, _) ->
                     readPendingConnection(entryNonce, openNaviaOnly).getOrNull()?.let { entryNonce to it }
                 }
-                .filter { (_, pending) -> pending.hasLiveAccept(now) && webSocketRepository.canSendFrom(pending.myPairwiseDid) }
+                .filter { (_, pending) -> pending.hasLiveAccept(now) && sendsFrom(pending.myPairwiseDid) }
             if (unconfirmed.isEmpty()) return 0
 
             for ((entryNonce, pending) in unconfirmed) {
@@ -731,6 +746,7 @@ class InviteRepositoryImpl @Inject constructor(
         // every way this accept ends unfinished asks for a retry (unconfirmedAcceptSignals): on a
         // socket that stays up, the next connect can be hours away.
         var mayBeOut = false
+        var holdsMainSocket = false
         return try {
             Logger.i(INVITE_FLOW_TAG, "🎯 ACCEPTING INVITATION")
 
@@ -757,6 +773,7 @@ class InviteRepositoryImpl @Inject constructor(
                 Logger.i(INVITE_FLOW_TAG, "Invitation already accepted - burning its nonce")
                 storeContact(conversationId, request)
                 val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+                keepInviteMark(request.receiverDid)
                 removePendingConnection(request.inviteId, navia)
                 return AcceptInvitationResult.Success(kept, alreadyAccepted = true)
             }
@@ -771,8 +788,14 @@ class InviteRepositoryImpl @Inject constructor(
             }
 
             // The accept cannot go without the mediator: with no connection it says so now, before
-            // anything is packed, instead of after the wait a send gets
-            if (!webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
+            // anything is packed, instead of after the wait a send gets. A mailbox DID answers on its own
+            // link, which dials for it, so it does not wait for the main socket
+            val onMailbox = webSocketRepository.hasMailboxRoute(myPairwiseDid)
+            if (!onMailbox) {
+                holdsMainSocket = true
+                mainSocket.get().bringUpIfUnwanted()
+            }
+            if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.NeedsConnection
             }
@@ -786,7 +809,7 @@ class InviteRepositoryImpl @Inject constructor(
             }
 
             // A send inside a reconnect window waits for the socket, like every other user-driven send.
-            if (!webSocketRepository.awaitConnected(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS)) {
+            if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.Failed("WebSocket not connected")
             }
@@ -806,7 +829,7 @@ class InviteRepositoryImpl @Inject constructor(
             // changes nothing.
             Logger.i(INVITE_FLOW_TAG, "📡 SENDING INVITE-ACCEPT, AWAITING THE MEDIATOR...")
             mayBeOut = true
-            val answer = webSocketRepository.sendRoutedAndConfirm(packed.frame, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
+            val answer = sendPaidAccept(packed.frame, request)
             val requesterGone = answer is AckResult.Nacked && answer.code == NackCode.GONE
             if (requesterGone && endAcceptToNobody(request, conversationId, navia)) {
                 Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - nothing receives on the requester's DID any more")
@@ -840,6 +863,7 @@ class InviteRepositoryImpl @Inject constructor(
             // be replayed against us.
             // A contact-merge that came before the row was ACTIVE is done now, before the record that holds it is burned
             val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+            keepInviteMark(request.receiverDid)
             removePendingConnection(request.inviteId, navia)
             if (!pending.isCode) dropKnownTags(myPairwiseDid, request.inviteId)
 
@@ -855,6 +879,19 @@ class InviteRepositoryImpl @Inject constructor(
             Logger.e(INVITE_FLOW_TAG, "❌ Failed to accept invitation: ${e.javaClass.simpleName}")
             if (mayBeOut) unconfirmedAcceptSignals.tryEmit(Unit)
             AcceptInvitationResult.Failed("Failed to accept the invitation: ${e.javaClass.simpleName}")
+        } finally {
+            if (holdsMainSocket) releaseMainSocket()
+        }
+    }
+
+    /** The accept has ended whichever way it did, and a failure here does not change that. */
+    private suspend fun releaseMainSocket() {
+        try {
+            mainSocket.get().stopDraining()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The main socket was not settled after an accept: ${e.javaClass.simpleName}")
         }
     }
 
@@ -915,6 +952,50 @@ class InviteRepositoryImpl @Inject constructor(
             .filter { it.isLive(now) }
             .map { it.myPairwiseDid }
             .distinct()
+    }
+
+    override suspend fun waitingInviteDids(): List<String> {
+        val now = System.currentTimeMillis()
+        return possiblyLiveIndexEntries(now, onDemandNavia)
+            .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
+            .filter { now - it.createdAt > AppConstants.Invite.INVITE_KEY_TTL_MS && it.acceptedSenderDid == null }
+            .map { it.myPairwiseDid }
+    }
+
+    /** The nonces whose request is stored and waits for our answer. */
+    private suspend fun requestedNonces(): Set<String> = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
+
+    override fun markInvites() {
+        scope.launch {
+            try {
+                val open = openInvites()
+                if (open.isNotEmpty()) pay.fundInvites(open)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "The open invites were not marked: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Read on an open Navia only: a lock ends it, and never opens it again. */
+    private suspend fun openInvites(): List<OpenInvite> {
+        val now = System.currentTimeMillis()
+        return possiblyLiveIndexEntries(now, openNaviaOnly)
+            .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, openNaviaOnly).getOrNull() }
+            .filter { (now <= it.answeredUntil || it.hasLiveAccept(now)) && !it.declined }
+            .map { OpenInvite(it.myPairwiseDid, until = it.writtenToUntil(now), made = it.createdAt) }
+    }
+
+    /** Best effort: the accept has committed, and a mark that is not kept is paid for again next month. */
+    private suspend fun keepInviteMark(did: String) {
+        try {
+            pay.keepInviteMark(did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The mark of an accepted invite was not kept: ${e.javaClass.simpleName}")
+        }
     }
 
     override suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String): Boolean {
@@ -1076,7 +1157,7 @@ class InviteRepositoryImpl @Inject constructor(
     override suspend fun dropUnansweredInvites(since: Long, receivedOn: suspend (did: String) -> Boolean): List<String> {
         if (!acceptMutex.tryLock()) return emptyList()
         try {
-            val requested = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
+            val requested = requestedNonces()
             val unanswered = possiblyLiveIndexEntries(System.currentTimeMillis(), onDemandNavia)
                 .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
                 .filter { it.answeredUntil < since && it.acceptedSenderDid == null && it.nonce !in requested && receivedOn(it.myPairwiseDid) }
@@ -1244,7 +1325,10 @@ class InviteRepositoryImpl @Inject constructor(
                         } catch (e: MediatorNackedException) {
                             if (e.code != NackCode.PAYMENT_REQUIRED) throw e
                             // The mediator wants a mark on the contact: one token buys it, and the INVITE goes out once more
-                            if (contactDid !in pay.fund(listOf(contactDid), MarkKind.IN, myDid, group = false).funded) throw PaymentRequiredException()
+                            val funded = pay.fund(listOf(contactDid), MarkKind.IN, myDid, group = false)
+                            if (contactDid in funded.noToken) throw PaymentRequiredException()
+                            // The mark could not be set now: the refusal is an ordinary failure, and a later try may work
+                            if (contactDid !in funded.funded) throw e
                             deliver()
                         }
                         Logger.i(INVITE_FLOW_TAG, "✅ INVITE SENT TO WEBSOCKET")

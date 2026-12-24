@@ -308,7 +308,7 @@ class PayEngineIssueTest {
 
         assertEquals(1, cut.taken.size)
         assertEquals(cut.taken, resumed.taken)
-        assertEquals(1, state.notBefores.size)
+        assertEquals(1, state.notBefores.keys.count { it.endsWith("2027-01") })
         assertEquals(4, wallet.freshCount("2027-01"))
     }
 
@@ -383,7 +383,7 @@ class PayEngineIssueTest {
         val devices = object : PayDevices {
             override suspend fun isMain() = true
             override suspend fun linked(): List<String> = emptyList<String>().also { linkedAsked++ }
-            override suspend fun send(deviceId: String, items: List<SyncItem.Other>) = Unit
+            override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) = Unit
         }
         var askedAtFirstPause = -1
         val pauses = Pauses(cutBy = CancellationException("cut"), onPause = { if (askedAtFirstPause < 0) askedAtFirstPause = linkedAsked })
@@ -395,5 +395,39 @@ class PayEngineIssueTest {
         }
 
         assertEquals(1, askedAtFirstPause)
+    }
+
+    @Test
+    fun `a lapse ends when a purchase or a code kept here is paid again, asked for once a day`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState(lapsed = true)
+        val issuer = ScriptedIssuer(IssueReply.Refused("not_entitled"), IssueReply.Refused("not_entitled"), signed)
+        var now = MID_DECEMBER
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, entitlements = setOf(StaticEntitlement("play", "code")), clock = { now })
+
+        engine.ensureIssued()
+        now += 60 * 60 * 1000
+        engine.ensureIssued()
+        assertTrue(state.lapsed)
+        assertEquals(listOf("play", "code"), issuer.credentials)
+
+        now += 24 * 60 * 60 * 1000
+        engine.ensureIssued()
+        assertFalse(state.lapsed)
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a lapse kept by 1_0_0 while the month was paid is lifted at the next session, with nothing asked`() = runTest {
+        val wallet = MemoryWallet().apply { give("2026-12", 2) }
+        val state = MemoryState(lapsed = true)
+        val issuer = ScriptedIssuer(signed)
+        var told = 0
+
+        engineOf(wallet = wallet, state = state, issuer = issuer, tokensChanged = { told++ }).ensureIssued()
+
+        assertFalse(state.lapsed)
+        assertEquals(1, told)
+        assertTrue(issuer.requests.isEmpty())
     }
 }

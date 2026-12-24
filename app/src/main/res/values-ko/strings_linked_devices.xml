@@ -38,6 +38,10 @@
     <string name="link_join_code_failed">코드를 만들지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="link_join_try_again">다시 시도</string>
     <string name="word_code_error_main_device">기본 기기가 응답하지 않았습니다. 기본 기기에서 Nyx를 열고 다시 시도하세요.</string>
+    <string name="main_device_outdated">주 기기에서 Nyx를 업데이트한 후 다시 시도하세요.</string>
+    <string name="group_invite_sent_by_main_device">주 기기에서 보냈습니다</string>
+    <string name="group_invite_from_main_device">최대 수준에서는 주 기기에서 그룹에 초대하세요.</string>
+    <string name="device_clocks_differ">두 기기의 시간이 서로 다릅니다. 둘 다 자동으로 설정한 후 다시 시도하세요.</string>
     <string name="qr_scan_error_already_contact">이미 이 연락처와 채팅이 있습니다.</string>
     <string name="linked_devices_history_note">이 기기에는 연락처는 있지만 아직 메시지 기록이 없습니다.</string>
     <string name="linked_devices_history_hint">기록을 받으려면 이 기기와 기본 기기를 같은 Wi-Fi 네트워크에 연결하세요. 다른 네트워크에서는 기록 없이 시작합니다.</string>

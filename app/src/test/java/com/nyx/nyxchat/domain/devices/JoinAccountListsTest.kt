@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.devices
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
+import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
@@ -68,7 +70,7 @@ class JoinAccountListsTest {
             .setTransactionExecutor(direct)
             .build()
         database.deviceDao().putDevice(DeviceEntity(MINE, OLD, null, thisDevice = true))
-        join = JoinAccountUseCase(env, transport, RoomDeviceBook(database.deviceDao()), mock(), minter, signer, mock(), progress, rootMove)
+        join = JoinAccountUseCase(env, transport, RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), mock(), minter, signer, mock(), progress, rootMove)
     }
 
     @After
@@ -100,6 +102,17 @@ class JoinAccountListsTest {
         join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, MINE)), OwnList(NEW, list(NEW, SIBLING))), emptyList()))
 
         verify(rootMove, never()).move(any(), any())
+    }
+
+    @Test
+    fun `a DID whose report could not be queued is not kept, so the next pass mints and reports again`() = runTest {
+        val book = RoomDeviceBook(database.deviceDao(), database.transactionRunner())
+
+        assertTrue(runCatching { book.putThisDevice("did:peer:minted", NEW, null) { error("full") } }.isFailure)
+        assertNull(book.thisDeviceDid(NEW))
+
+        book.putThisDevice("did:peer:minted", NEW, null) {}
+        assertEquals("did:peer:minted", book.thisDeviceDid(NEW))
     }
 
     @Test

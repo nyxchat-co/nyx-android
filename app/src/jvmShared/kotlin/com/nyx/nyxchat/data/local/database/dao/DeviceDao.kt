@@ -116,6 +116,9 @@ abstract class DeviceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putRev(rev: SyncRevEntity)
 
+    @Query("DELETE FROM sync_revs WHERE scope = :scope")
+    abstract suspend fun dropRev(scope: String)
+
     @Query("SELECT tag FROM device_lists WHERE root_did = :rootDid AND own = 1")
     abstract suspend fun ownListTag(rootDid: String): String?
 
@@ -127,6 +130,18 @@ abstract class DeviceDao {
 
     @Query("SELECT * FROM devices WHERE owner_device_id = :ownDeviceId AND retired_at IS NULL")
     abstract suspend fun devicesOfOwn(ownDeviceId: String): List<DeviceEntity>
+
+    /** Whether the linked device [ownDeviceId] is in the list we signed for our DID in the group [groupId]. */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM devices INNER JOIN group_members ON group_members.group_did = devices.root_did
+            WHERE devices.owner_device_id = :ownDeviceId AND devices.retired_at IS NULL
+                AND group_members.group_id = :groupId AND group_members.is_self = 1
+        )
+        """,
+    )
+    abstract suspend fun isListedInGroup(ownDeviceId: String, groupId: String): Boolean
 
     @Query("DELETE FROM devices WHERE owner_device_id = :ownDeviceId")
     abstract suspend fun deleteDevicesOfOwn(ownDeviceId: String): Int

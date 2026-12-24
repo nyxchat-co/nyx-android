@@ -14,6 +14,9 @@ interface GroupCallController {
     /** The mediator session lists `gcall/1`: the only case in which a group call can start or be joined. */
     val available: StateFlow<Boolean>
 
+    /** Whether this device can be in a group call: only the main one can, since the members send the call's keys to its group DID alone. */
+    suspend fun worksHere(): Boolean
+
     suspend fun callOf(callId: String): GroupCall?
 
     /** The name of the group chat [groupId], for the call screen's title. */

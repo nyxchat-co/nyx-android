@@ -467,6 +467,9 @@
     <string name="update_required_message">Esta versión de Nyx ya no puede enviar ni recibir mensajes. Tus chats anteriores y la exportación siguen disponibles. Actualiza para volver a usar Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Actualizar</string>
+    <string name="chats_unreadable">Esta versión de Nyx no puede abrir tus chats. Actualiza Nyx desde la tienda donde lo obtuviste.</string>
+    <string name="chats_damaged_title">No se pudieron leer tus chats</string>
+    <string name="chats_damaged">El archivo con tus chats en este teléfono está dañado. Nyx no ha borrado nada. Reinicia el teléfono e introduce tu PIN de nuevo. Si no funciona y tienes una copia de seguridad, reinstala Nyx y restáurala. Al reinstalar se borran los chats de este teléfono.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Seguir leyendo</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -612,10 +615,14 @@
     <string name="family_intro">Da un código de activación a cada persona. Lo introduce en Nyx, en Ajustes, Suscripción. Hasta %1$d personas además de ti.</string>
     <string name="family_codes_section">Códigos</string>
     <string name="family_add">Añadir un código</string>
+    <string name="family_add_title">¿Añadir un código de familia?</string>
+    <string name="family_add_body">Si creaste códigos en otro teléfono o antes de reinstalar la app, al añadir uno aquí se anulan.</string>
+    <string name="family_add_confirm">Añadir código</string>
     <string name="family_copy">Copiar código</string>
     <string name="family_remove">Quitar</string>
     <string name="family_remove_title">¿Quitar este código?</string>
     <string name="family_remove_body">La persona que lo tiene pierde el acceso.</string>
+    <string name="family_remove_body_others">La persona que lo tiene pierde el acceso. Los códigos creados en otro teléfono o antes de reinstalar la app también dejan de funcionar.</string>
     <string name="family_cancel">Cancelar</string>
     <string name="family_full">Todos los códigos están creados.</string>
     <string name="family_no_purchase">Se necesita una suscripción familiar.</string>

@@ -47,6 +47,10 @@ class StoragePreferences(
 
     override fun setLastRemindedAt(at: Long) = prefs.edit().putLong(KEY_LAST_REMINDED_AT, at).apply()
 
+    override fun outdatedAt(): Long? = longOrNull(KEY_BACKUP_OUTDATED_AT)
+
+    override fun setOutdatedAt(at: Long?) = prefs.edit().run { if (at == null) remove(KEY_BACKUP_OUTDATED_AT) else putLong(KEY_BACKUP_OUTDATED_AT, at) }.apply()
+
     private fun longOrNull(key: String): Long? = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
 
     private inline fun <reified E : Enum<E>> enumOf(key: String, default: E): E = enumValues<E>().firstOrNull { it.name == prefs.getString(key, null) } ?: default
@@ -61,5 +65,6 @@ class StoragePreferences(
         private const val KEY_LAST_BACKUP_AT = "last_backup_at"
         private const val KEY_REMINDER_STARTED_AT = "backup_reminder_started_at"
         private const val KEY_LAST_REMINDED_AT = "backup_last_reminded_at"
+        private const val KEY_BACKUP_OUTDATED_AT = "backup_outdated_at"
     }
 }

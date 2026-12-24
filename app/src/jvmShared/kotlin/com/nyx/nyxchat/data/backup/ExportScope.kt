@@ -17,6 +17,8 @@ internal class TableSpec(
     val where: String?,
     /** The column holding a DID that must not be a whistle DID, or null. */
     val didColumn: String? = null,
+    /** Columns that leave as null. */
+    val blanked: Set<String> = emptySet(),
 )
 
 /**
@@ -144,7 +146,8 @@ internal class ExportScope private constructor(
         /**
          * The tables of the link snapshot, an allow-list: what a new device needs to know its account's chats and who it
          * talks to. `own_devices` is carried empty: a link pair belongs to the two devices that made it. The messages and
-         * attachments, the frames this device owes, the entered codes and the mailboxes stay on the main device.
+         * attachments, the frames this device owes, the entered codes and the mailboxes stay on the main device. So does the
+         * pair secret of a chat: only the main device shows and scans codes, and an unlinked device would keep it.
          */
         private val LINK_TABLE_NAMES = setOf(
             "contacts",
@@ -161,7 +164,13 @@ internal class ExportScope private constructor(
             "ended_group_memberships",
         )
 
-        val LINK_TABLES: List<TableSpec> = TABLES.filter { it.name in LINK_TABLE_NAMES }.map { if (it.name == "own_devices") TableSpec(it.name, "0 = 1") else it }
+        val LINK_TABLES: List<TableSpec> = TABLES.filter { it.name in LINK_TABLE_NAMES }.map {
+            when (it.name) {
+                "own_devices" -> TableSpec(it.name, "0 = 1")
+                "conversations" -> TableSpec(it.name, it.where, blanked = setOf("pair_secret"))
+                else -> it
+            }
+        }
 
         // A history archive leaves out a message still being sent and an item that is mid-transfer: the other device could not finish either
         private const val HISTORY_MESSAGE = "$CARRIED_MESSAGE AND status <> 'SENDING'"

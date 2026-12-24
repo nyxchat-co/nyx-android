@@ -37,6 +37,21 @@ class SettleMainSocketUseCase @Inject constructor(
         withTimeoutOrNull(CONNECT_WAIT_MS) { webSocket.isConnected.first { it } }
     }
 
+    override suspend fun bringUpIfUnwanted() {
+        demand.hold()
+        if (!demand.isWanted(countWaiting = false)) bringUp()
+    }
+
+    override suspend fun startDraining(): Boolean {
+        demand.hold()
+        return demand().also { if (it) connect() }
+    }
+
+    override suspend fun stopDraining() {
+        demand.release()
+        invoke()
+    }
+
     private companion object {
         const val TAG = "SettleMainSocket"
         const val CONNECT_WAIT_MS = 60_000L

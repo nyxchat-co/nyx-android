@@ -84,7 +84,7 @@ class NyxColors(
     /** The three stops of the glow round a confirmation check; the last is its lightest blue. */
     val glowStops: List<Color>,
     /**
-     * The eight gradients an avatar without a picture picks from, the same in both palettes: the
+     * The sixteen gradients an avatar without a picture picks from, the same in both palettes: the
      * colours of a pair follow each other, start then end, so pair `i` is entries `2i` and `2i + 1`.
      * [onAvatar] reads on the whole of every pair.
      */
@@ -124,20 +124,36 @@ internal val Ink = Color(0xFF090C10)
 private val AvatarFills = listOf(
     Color(0xFF4A6FB0),
     Color(0xFF2F4087),
+    Color(0xFF7B5CBF),
+    Color(0xFF3B2C6B),
     Color(0xFF536AC2),
     Color(0xFF522E41),
+    Color(0xFF288090),
+    Color(0xFF1D3A5C),
     Color(0xFFB24F68),
     Color(0xFF552F3D),
+    Color(0xFFAF5F35),
+    Color(0xFF5A2A36),
     Color(0xFF4D796B),
     Color(0xFF2E4152),
+    Color(0xFFA24C94),
+    Color(0xFF43285E),
     Color(0xFF846C45),
     Color(0xFF553D2F),
+    Color(0xFF2E8560),
+    Color(0xFF1B4348),
     Color(0xFF62774B),
     Color(0xFF34594D),
+    Color(0xFF8C7120),
+    Color(0xFF4F3A1C),
     Color(0xFF91637A),
     Color(0xFF2F3D55),
+    Color(0xFF6E737C),
+    Color(0xFF33373F),
     Color(0xFF5B7389),
     Color(0xFF3D5C93),
+    Color(0xFF5A7F22),
+    Color(0xFF2A4A1C),
 )
 private val GlowStops = listOf(Color(0xFF80AAFF), Color(0xFF85A5FF), Color(0xFF80B4FF))
 

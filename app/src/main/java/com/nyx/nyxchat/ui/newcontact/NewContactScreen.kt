@@ -44,6 +44,7 @@ import com.nyx.nyxchat.ui.qrscan.QrScanSection
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -149,7 +150,7 @@ private fun HeaderSection(
             fontFamily = BricolageGrotesque,
             fontWeight = FontWeight.Normal,
             color = NyxTheme.colors.content,
-            letterSpacing = (-1.2).sp,
+            letterSpacing = tracked((-1.2).sp),
         )
     }
 }
@@ -223,7 +224,7 @@ private fun ContactsListSection(
                         fontFamily = BricolageGrotesque,
                         fontWeight = FontWeight.Light,
                         color = NyxTheme.colors.contentSecondary,
-                        letterSpacing = (-0.7).sp,
+                        letterSpacing = tracked((-0.7).sp),
                         modifier = Modifier.width(20.dp),
                     )
 

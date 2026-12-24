@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.sync
 
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -10,6 +11,8 @@ import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +24,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -76,6 +83,24 @@ class SyncOutboxTest {
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `what is queued behind an acknowledged message or with other rows fails when it cannot be stored, and the rest stays quiet`() = runTest {
+        pairWith(otherIsMain = false)
+        val dao = spy(database.deviceDao())
+        doAnswer { throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") }.whenever(dao).enqueueSync(any())
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { NOW }
+        val item = SyncItem.LocalDelete(CONV, listOf("w1"))
+        val calls = listOf<Pair<Boolean, suspend () -> Unit>>(
+            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString()) },
+            true to { outbox.queueQuiet(item) },
+            true to { outbox.queueQuietFor("d1", listOf(item)) },
+            false to { outbox.queue(item) },
+            false to { outbox.queueFor("d1", listOf(item)) },
+        )
+
+        for ((index, call) in calls.withIndex()) assertEquals("call $index", call.first, runCatching { call.second() }.isFailure)
     }
 
     @Test
@@ -298,6 +323,59 @@ class SyncOutboxTest {
     }
 
     @Test
+    fun `a structured body goes out as text`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.sent(CONV, JSONObject(ENVELOPE).put("body", JSONObject().put("id", "w1")).toString(), NOW)
+
+        assertEquals("""{"id":"w1"}""", JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner).get("body"))
+    }
+
+    @Test
+    fun `a removal and a leave go out as the frames a member gets`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.memberRemoved(CONV, "did:peer:carol")
+        outbox.groupLeft(CONV, erase = true)
+        assertTrue("called in a transaction", wire.sent.isEmpty())
+        outbox.flushChat(CONV)
+
+        val inners = wire.sent.flatMap { it.items }.map { JSONObject((it as SyncItem.Sent).inner) }
+        assertEquals(listOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE), inners.map { it.getString("type") })
+        val bodies = inners.map { JSONObject(it.getString("body")) }
+        assertEquals(CONV to "did:peer:carol", bodies[0].getString("group_id") to bodies[0].getString("did"))
+        assertEquals(CONV to true, bodies[1].getString("group_id") to bodies[1].getBoolean("erase"))
+    }
+
+    @Test
+    fun `the main device alone passes on what another device did, with the id and time it came with`() = runTest {
+        val heard = HeardAction("5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11", NOW - 5)
+        pairWith(otherIsMain = false)
+        outbox.groupLeft(CONV, erase = false, heard)
+        outbox.flushChat(CONV)
+        val inner = JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner)
+        assertEquals(heard, HeardAction(inner.getString("id"), inner.getLong("created_time")))
+
+        pairWith(otherIsMain = true)
+        outbox.memberRemoved(CONV, "did:peer:carol", heard)
+        outbox.groupLeft(CONV, erase = false, heard)
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `the main device alone queues the member list its members got, and a linked one never does`() = runTest {
+        pairWith(otherIsMain = false)
+        outbox.rosterSent(CONV, JSONObject(ENVELOPE).put("type", DidCommTypes.GROUP_MEMBERS).toString())
+        assertTrue("called under a lock", wire.sent.isEmpty())
+        outbox.flushChat(CONV)
+        assertEquals(DidCommTypes.GROUP_MEMBERS, JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner).getString("type"))
+
+        pairWith(otherIsMain = true)
+        outbox.rosterSent(CONV, ENVELOPE)
+        assertTrue(owed().isEmpty())
+    }
+
+    @Test
     fun `a frame refused for good drops its items`() = runTest {
         pairWith(otherIsMain = false)
         wire.result = WireResult.REFUSED
@@ -377,6 +455,10 @@ class SyncOutboxTest {
 
         announcing.sent("fresh", ENVELOPE.replace("5f0b1c52", "6a0b1c52"), NOW)
         assertEquals(listOf("sent"), wire.sent.last().items.map { it.t })
+
+        announcing.joined("fresh")
+        announcing.flush()
+        assertEquals("a group joined again is told of again", listOf("contact"), wire.sent.last().items.map { it.t })
     }
 
     @Test

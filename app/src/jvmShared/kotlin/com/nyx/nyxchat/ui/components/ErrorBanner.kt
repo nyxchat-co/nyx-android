@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,11 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -27,17 +23,14 @@ import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
 /**
- * Error box for QR errors, a failed delete and other temporary messages. It is a settings card
- * with the warning triangle, the message and an optional underlined action (a retry) that reads
- * as a button to assistive tech. The card sits 20.dp from the sides and 8.dp from what is above
- * and below, like the iOS banner slot.
+ * An error that is part of a page and stays on it, such as a failed account delete: a settings card
+ * with the warning triangle and the message, 20.dp from the sides and 8.dp from what is above and
+ * below. An error that comes and goes is a notice ([com.nyx.nyxchat.ui.inapp.InAppNotifier]).
  */
 @Composable
 fun ErrorBanner(
     message: String,
     modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
 ) {
     SettingsCard(modifier = modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         Row(
@@ -63,18 +56,6 @@ fun ErrorBanner(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (actionLabel != null && onAction != null) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .clickable(role = Role.Button, onClick = onAction)
-                        .padding(vertical = 8.dp),
-                )
-            }
         }
     }
 }

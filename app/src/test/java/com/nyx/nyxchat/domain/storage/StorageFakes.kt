@@ -29,6 +29,7 @@ internal class InMemoryStorageSettings :
     var started: Long? = null
     var lastReminded: Long? = null
     var lastAutoDelete: Long? = null
+    var outdated: Long? = null
 
     override fun autoDeletePeriod() = autoDelete
 
@@ -70,6 +71,12 @@ internal class InMemoryStorageSettings :
 
     override fun setLastRemindedAt(at: Long) {
         lastReminded = at
+    }
+
+    override fun outdatedAt() = outdated
+
+    override fun setOutdatedAt(at: Long?) {
+        outdated = at
     }
 }
 

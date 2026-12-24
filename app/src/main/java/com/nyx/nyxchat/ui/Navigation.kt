@@ -70,8 +70,10 @@ import com.nyx.nyxchat.ui.transfer.RestoreTransferScreen
 import com.nyx.nyxchat.ui.transfer.SendTransferScreen
 import com.nyx.nyxchat.ui.update.ClockFaultBannerHost
 import com.nyx.nyxchat.ui.update.FlexibleUpdateBannerHost
+import com.nyx.nyxchat.ui.update.UpdateLinkViewModel
 import com.nyx.nyxchat.ui.update.UpdateReadOnlyBannerHost
 import com.nyx.nyxchat.ui.update.UpdateRequiredHost
+import com.nyx.nyxchat.ui.update.rememberOpenUpdate
 import com.nyx.nyxchat.ui.welcome.ClearAppDataScreen
 import com.nyx.nyxchat.ui.welcome.WelcomeScreen
 import com.nyx.nyxchat.ui.whistles.directory.OrgDetailScreen
@@ -291,6 +293,7 @@ fun MainNavigation(
                         val resumeWork: ResumeWorkViewModel = hiltViewModel()
                         LogInScreen(
                             navigationHandler = navigationHandler,
+                            onUpdate = rememberOpenUpdate(hiltViewModel<UpdateLinkViewModel>().channel),
                             routeToResume = resumeWork::routeToResume,
                         )
                     }

@@ -51,11 +51,12 @@ class StaleListRelay @Inject constructor(
             val tag = dao.ownListTag(resolved.ourDid) ?: return
             if (json.optString("dl", "") == tag) return
 
+            // The document holds a structured body decoded; an inner message carries it as text (protocol 4.9)
             val body = json.opt("body")
             val inner = JSONObject()
                 .put("id", json.getString("id"))
                 .put("type", json.getString("type"))
-                .put("body", body ?: "")
+                .put("body", body?.toString().orEmpty())
             outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString())
             control.enqueue(
                 MessageControlOutboxEntity(

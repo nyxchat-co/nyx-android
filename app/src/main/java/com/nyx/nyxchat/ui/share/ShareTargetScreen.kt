@@ -34,6 +34,7 @@ import com.nyx.nyxchat.ui.selection.ConversationSelectionDialogs
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
+import com.nyx.nyxchat.ui.theme.tracked
 
 /** Key of the note row; every other row's is prefixed, so a conversation id a peer chose never equals it. */
 private const val NOTE_KEY = "note_to_self"
@@ -80,7 +81,7 @@ internal fun ShareTargetContent(
             fontSize = 24.sp,
             color = MaterialTheme.colorScheme.onBackground,
             fontFamily = BricolageGrotesque,
-            letterSpacing = (-1.2).sp,
+            letterSpacing = tracked((-1.2).sp),
         )
 
         when {

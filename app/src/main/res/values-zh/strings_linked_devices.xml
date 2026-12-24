@@ -38,6 +38,10 @@
     <string name="link_join_code_failed">无法生成二维码。请检查网络后重试。</string>
     <string name="link_join_try_again">重试</string>
     <string name="word_code_error_main_device">主设备没有响应。请在主设备上打开 Nyx 后重试。</string>
+    <string name="main_device_outdated">请在主设备上更新 Nyx，然后重试。</string>
+    <string name="group_invite_sent_by_main_device">已从主设备发送</string>
+    <string name="group_invite_from_main_device">在“最高”级别下，请从主设备邀请他人加入群组。</string>
+    <string name="device_clocks_differ">你的两台设备时间不一致。请将两台都设为自动，然后重试。</string>
     <string name="qr_scan_error_already_contact">你已经有与此联系人的聊天了。</string>
     <string name="linked_devices_history_note">此设备已有你的联系人，但还没有消息记录。</string>
     <string name="linked_devices_history_hint">要获取记录，请让此设备和主设备连接同一个 Wi-Fi 网络。在其他网络下，此设备将不带记录开始使用。</string>

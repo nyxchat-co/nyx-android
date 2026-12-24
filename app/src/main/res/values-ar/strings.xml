@@ -461,11 +461,11 @@
     <string name="chat_encryption_notice">الرسائل مشفّرة من طرف إلى طرف. لا يستطيع أحد خارج هذه الدردشة قراءتها، ولا حتى Nyx.</string>
     <string name="chat_needs_subscription">يمكنك الرد عندما يراسلك %1$s</string>
     <!-- The line a chat draws when we set its disappearing-messages timer; %1$s is the duration, such as 1 day -->
-    <string name="chat_timer_set_you">لقد ضبطت الرسائل لتختفي بعد %1$s.</string>
+    <string name="chat_timer_set_you">لقد ضبطت اختفاء الرسائل: %1$s.</string>
     <!-- The same, set by another member; %1$s is their name, %2$s the duration -->
-    <string name="chat_timer_set_other">ضبط %1$s الرسائل لتختفي بعد %2$s.</string>
+    <string name="chat_timer_set_other">ضبط %1$s اختفاء الرسائل: %2$s.</string>
     <!-- The same, learned from a message with no one to name; %1$s is the duration -->
-    <string name="chat_timer_set_unknown">أصبحت الرسائل تختفي الآن بعد %1$s.</string>
+    <string name="chat_timer_set_unknown">أصبح اختفاء الرسائل مضبوطًا الآن: %1$s.</string>
     <!-- The line a chat draws when we turn disappearing messages off -->
     <string name="chat_timer_off_you">لقد أوقفت الرسائل المختفية.</string>
     <!-- The same, turned off by another member; %1$s is their name -->
@@ -478,6 +478,9 @@
     <string name="update_required_message">لم يعد بإمكان هذا الإصدار من Nyx إرسال الرسائل أو استقبالها. تبقى دردشاتك القديمة وتصديرها متاحة. حدّث التطبيق لاستخدام Nyx من جديد.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">تحديث</string>
+    <string name="chats_unreadable">لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.</string>
+    <string name="chats_damaged_title">تعذّرت قراءة دردشاتك</string>
+    <string name="chats_damaged">الملف الذي يحتوي على دردشاتك على هذا الهاتف تالف. لم يحذف Nyx أي شيء. أعد تشغيل الهاتف وأدخل PIN مرة أخرى. إذا لم ينجح ذلك وكان لديك ملف نسخة احتياطية، فأعد تثبيت Nyx واسترد الملف. إعادة التثبيت تمسح الدردشات على هذا الهاتف.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">متابعة القراءة</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -629,10 +632,14 @@
     <string name="family_intro">أعطِ كل شخص رمز تفعيل واحدًا. يدخله في Nyx ضمن الإعدادات، الاشتراك. حتى %1$d أشخاص إلى جانبك.</string>
     <string name="family_codes_section">الرموز</string>
     <string name="family_add">إضافة رمز</string>
+    <string name="family_add_title">هل تريد إضافة رمز عائلة؟</string>
+    <string name="family_add_body">إذا أنشأت رموزًا على هاتف آخر أو قبل إعادة تثبيت التطبيق، فإن إضافة رمز هنا تلغيها.</string>
+    <string name="family_add_confirm">إضافة الرمز</string>
     <string name="family_copy">نسخ الرمز</string>
     <string name="family_remove">إزالة</string>
     <string name="family_remove_title">إزالة هذا الرمز؟</string>
     <string name="family_remove_body">سيفقد الشخص الذي يملكه الوصول.</string>
+    <string name="family_remove_body_others">سيفقد الشخص الذي يملكه الوصول. وستتوقف أيضًا عن العمل الرموز التي أُنشئت على هاتف آخر أو قبل إعادة تثبيت التطبيق.</string>
     <string name="family_cancel">إلغاء</string>
     <string name="family_full">تم إنشاء كل الرموز.</string>
     <string name="family_no_purchase">يلزم اشتراك عائلي.</string>

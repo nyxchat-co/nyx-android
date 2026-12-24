@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.theme
 
+import android.app.ActivityManager
 import android.graphics.drawable.ColorDrawable
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /** The theme turns a mode into a palette, and a change of mode reaches everything under it in place. */
 @RunWith(RobolectricTestRunner::class)
@@ -91,6 +93,22 @@ class ThemeApplicationTest {
             host.settle()
 
             assertEquals(NyxDarkColors.background.toArgb(), (window.decorView.background as ColorDrawable).color)
+        }
+    }
+
+    @Test
+    fun `the blank recents card and its bars take the palette's background`() {
+        var mode by mutableStateOf(ThemeMode.LIGHT)
+        ComposeSemanticsHost { ApplyWindowTheme(mode) }.use { host ->
+            val activity = host.view.context as ComponentActivity
+            fun colours() = ReflectionHelpers.getField<ActivityManager.TaskDescription>(activity, "mTaskDescription")
+                .run { listOf(backgroundColor, statusBarColor, navigationBarColor) }
+            assertEquals(List(3) { NyxLightColors.background.toArgb() }, colours())
+
+            mode = ThemeMode.DARK
+            host.settle()
+
+            assertEquals(List(3) { NyxDarkColors.background.toArgb() }, colours())
         }
     }
 

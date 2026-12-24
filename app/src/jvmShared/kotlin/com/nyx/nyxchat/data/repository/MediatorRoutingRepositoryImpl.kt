@@ -48,6 +48,20 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
             .distinct()
     }
 
+    override suspend fun waitingReceiveDids(ageMs: Long): List<String> {
+        val now = System.currentTimeMillis()
+        return waitingScans(now)
+            .filter { now - it.createdAt > ageMs }
+            .mapNotNull { conversation -> conversation.participants.firstOrNull { it.isCurrentUser }?.userId }
+    }
+
+    override suspend fun scansEndAt(): List<Long> = waitingScans(System.currentTimeMillis()).map { it.createdAt + AppConstants.Invite.PENDING_REQUEST_TTL_MS }
+
+    private suspend fun waitingScans(now: Long): List<Conversation> = conversationDao
+        .getConversationsByType(ConversationType.DIRECT.name)
+        .map { ConversationMapper.toDomainModel(it) }
+        .filter { it.status == ConversationStatus.PENDING && it.canStillReceive(now) }
+
     /**
      * Read from the same rows as [conversationReceiveDids], by the same age ([canStillReceive]): a
      * row leaves that list and enters this one at the same moment. The mediator purges a DID's

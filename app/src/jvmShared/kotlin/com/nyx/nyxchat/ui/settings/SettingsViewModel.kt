@@ -243,6 +243,7 @@ constructor(
                 isEditingDisplayName = true,
                 displayNameDraft = it.displayName,
                 displayNameError = null,
+                pictureDraft = null,
             )
         }
     }
@@ -259,22 +260,32 @@ constructor(
                 isEditingDisplayName = false,
                 displayNameDraft = it.displayName,
                 displayNameError = null,
+                pictureDraft = null,
             )
         }
     }
 
     fun onDisplayNameSaveClicked() {
         val draft = _uiState.value.displayNameDraft
-        // An unchanged name closes the editor: nothing to save, so no update and no notice.
-        if (draft.isNotEmpty() && draft.trim() == _uiState.value.displayName) {
+        val picture = _uiState.value.pictureDraft
+        val sameName = draft.isNotEmpty() && draft.trim() == _uiState.value.displayName
+        // Nothing changed, so the editor closes with no update and no notice.
+        if (sameName && picture == null) {
             onDisplayNameEditCancelled()
             return
         }
         launchWithErrorHandling {
             _uiState.update { it.copy(isSavingDisplayName = true, displayNameError = null) }
+            if (sameName) {
+                savePicture(picture)
+                _uiState.update { it.copy(isSavingDisplayName = false) }
+                onDisplayNameEditCancelled()
+                return@launchWithErrorHandling
+            }
 
             when (val result = updateDisplayNameUseCase(UpdateDisplayNameUseCase.Params(draft))) {
                 is UpdateDisplayNameUseCase.Result.Success -> {
+                    savePicture(picture)
                     clearDraft()
                     val saved = draft.trim()
                     _uiState.update {
@@ -284,6 +295,7 @@ constructor(
                             displayName = saved,
                             displayNameDraft = saved,
                             displayNameError = null,
+                            pictureDraft = null,
                         )
                     }
                     _events.tryEmit(SettingsEvent.DisplayNameSaved)
@@ -334,18 +346,19 @@ constructor(
         _uiState.update { it.copy(showPictureNotice = false) }
     }
 
-    /** The photo picker returned [uri], or nothing. */
+    /** The photo picker returned [uri], or nothing. Like the name, the picture waits for Save. */
     fun onPictureChosen(uri: String?) {
-        if (uri == null) return
-        viewModelScope.launch {
-            if (setProfilePictureUseCase(uri) != SetProfilePictureUseCase.Result.SET) _events.tryEmit(SettingsEvent.ProfilePictureFailed)
-        }
+        if (uri != null) _uiState.update { it.copy(pictureDraft = PictureDraft.Chosen(uri)) }
     }
 
     fun onRemovePictureClicked() {
-        viewModelScope.launch {
-            if (setProfilePictureUseCase(null) != SetProfilePictureUseCase.Result.SET) _events.tryEmit(SettingsEvent.ProfilePictureFailed)
-        }
+        _uiState.update { it.copy(pictureDraft = if (it.ownPicture == null) null else PictureDraft.Removed) }
+    }
+
+    private suspend fun savePicture(draft: PictureDraft?) {
+        if (draft == null) return
+        val uri = (draft as? PictureDraft.Chosen)?.uri
+        if (setProfilePictureUseCase(uri) != SetProfilePictureUseCase.Result.SET) _events.tryEmit(SettingsEvent.ProfilePictureFailed)
     }
 
     private fun clearDraft() {

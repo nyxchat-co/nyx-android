@@ -5,6 +5,9 @@ interface PlayStore {
     /** False in a build that has no store at all: nothing can be bought or restored, only a code redeemed. */
     val sells: Boolean get() = true
 
+    /** An account that never subscribed before bought the family plan in this run of the app, so no family code can exist yet. */
+    val boughtFirstFamily: Boolean get() = false
+
     /** What the account holds now, read from Play each time; null when Play cannot be reached. */
     suspend fun holdings(): List<PlayHolding>?
 
