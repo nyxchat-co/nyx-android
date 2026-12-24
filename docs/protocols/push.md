@@ -44,7 +44,7 @@ address, `push_key` and `wakes` (a non-empty subset of `message` and `ring`; `ri
   current intent when it sends it, because the frame the mediator received last decides.
 - The registration runs after each authenticated connect when it is pending, the computed `wakes` changed or the
   last one is 7 days old, and once a day on a connection that stays up (a Tor socket can last weeks). The mediator
-  purges registrations not refreshed for 30 days.
+  purges registrations not refreshed for 90 days.
 - `wakes` contains `message` only while background delivery is on, notifications are allowed and the `messages`
   channel is not blocked, and `ring` only while background delivery is on and calls are listed and the app can post
   the ring notification.
