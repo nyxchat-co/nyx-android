@@ -34,6 +34,6 @@ class EmojiOnlyTest {
     }
 
     private companion object {
-        const val FIXTURE_SHA256 = "e5251bec0745376f99ab131b2f7b63ef228e11b017f0b78d92cc5d669ff3b0c4"
+        const val FIXTURE_SHA256 = "55d288aa924cf34053d69b42fb7ee26122aff5e287148df50fb0f9e223481010"
     }
 }
