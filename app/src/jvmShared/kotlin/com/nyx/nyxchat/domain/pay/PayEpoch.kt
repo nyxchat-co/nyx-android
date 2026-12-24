@@ -13,6 +13,8 @@ object PayEpoch {
 
     fun next(epoch: String): String = YearMonth.parse(epoch).plusMonths(1).toString()
 
+    fun previous(epoch: String): String = YearMonth.parse(epoch).minusMonths(1).toString()
+
     fun startMillis(epoch: String): Long = YearMonth.parse(epoch).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
     /** The epochs a wallet should hold at [millis]: this month's, and next month's from a week before it starts. */

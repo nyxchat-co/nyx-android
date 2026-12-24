@@ -119,6 +119,9 @@ internal class WhistleLink(
     /** Whether a socket is up and authenticated and not yet stopped: only then is anything packed for it. */
     val isAuthenticated: Boolean get() = session?.let { it.authenticated && !it.isRetired() } == true
 
+    /** What the mediator said of the connection that is up, or null while none is authenticated. */
+    val mediatorSession: MediatorSession? get() = session?.takeIf { it.authenticated && !it.isRetired() }?.mediatorSession
+
     /** Whether a thread on screen holds this link open. */
     val hasPin: Boolean get() = pins.get() > 0
 
@@ -509,6 +512,8 @@ internal class WhistleLink(
 
         override fun onDeviceClock(receivedAt: Long, now: Long): Long = clockOffset.adjust(receivedAt, now)
 
+        val clockAheadMs: Long? get() = clockOffset.aheadMs
+
         /** The mediator's time now, in seconds: the `Date` of this socket's upgrade response and the time since it. Null when the mediator sent none. */
         fun mediatorSeconds(): Long? = mediatorDate?.let { opened -> opened.serverTimeMs?.let { (it + clock() - opened.at) / MILLIS_PER_SECOND } }
 
@@ -769,7 +774,7 @@ internal class WhistleLink(
                 ackTracker.onAckReceived(ids)
                 correlator.onAck(live.connectionId, ids)
                 val isAuthAck = authId in ids
-                if (isAuthAck) live.mediatorSession = MediatorDirectFrame.sessionOf(unpacked.body)
+                if (isAuthAck) live.mediatorSession = MediatorDirectFrame.sessionOf(unpacked.body, live.clockAheadMs)
                 isAuthAck
             }
             DidCommTypes.NACK -> {

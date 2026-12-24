@@ -17,7 +17,7 @@ import javax.inject.Singleton
 class CodeEntitlementSource @Inject constructor(private val dao: PayDao) :
     EntitlementSource,
     CodeStore {
-    override suspend fun credentials(): List<Credential> = dao.codes().sortedBy { it.kind == PayCodeEntity.TRIAL }.map { Credential(CODE_KIND, it.code) }
+    override suspend fun credentials(): List<Credential> = dao.codes().sortedBy { it.kind == PayCodeEntity.TRIAL }.map { Credential(CODE_KIND, it.code, renewable = it.kind != PayCodeEntity.TRIAL) }
 
     override suspend fun put(kind: String, code: String) = dao.putCode(PayCodeEntity(kind, code.trim()))
 

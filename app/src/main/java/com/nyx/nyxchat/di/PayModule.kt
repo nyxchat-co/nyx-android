@@ -15,9 +15,11 @@ import com.nyx.nyxchat.data.pay.PayIssuerOrigin
 import com.nyx.nyxchat.data.pay.PayIssuerTransport
 import com.nyx.nyxchat.data.pay.PayStatePrefs
 import com.nyx.nyxchat.data.pay.PayUiPrefs
+import com.nyx.nyxchat.data.pay.RoomActiveChats
 import com.nyx.nyxchat.data.pay.RoomPayWallet
 import com.nyx.nyxchat.data.pay.RoomSlotCodes
 import com.nyx.nyxchat.data.pay.play.PlayEntitlementSource
+import com.nyx.nyxchat.domain.pay.ActiveChats
 import com.nyx.nyxchat.domain.pay.CodeSource
 import com.nyx.nyxchat.domain.pay.CodeStore
 import com.nyx.nyxchat.domain.pay.DeferredPayFunding
@@ -53,6 +55,8 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 abstract class PayModule {
     @Binds abstract fun wallet(wallet: RoomPayWallet): PayWallet
+
+    @Binds abstract fun activeChats(chats: RoomActiveChats): ActiveChats
 
     @Binds abstract fun crypto(crypto: NaviaPayCrypto): PayCrypto
 

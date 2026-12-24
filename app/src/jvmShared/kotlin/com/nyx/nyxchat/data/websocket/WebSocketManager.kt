@@ -448,7 +448,7 @@ class WebSocketManager internal constructor(
                 connectionAuth?.takeIf { it.generation == generation && connectionGeneration.get() == generation && !it.ackSeen }
             } ?: return
             if (auth.authMessageId !in ackedIds) return
-            val session = MediatorDirectFrame.sessionOf(ackBody)
+            val session = MediatorDirectFrame.sessionOf(ackBody, mediatorClockOffset.aheadMs)
             synchronized(stateLock) {
                 if (connectionAuth === auth && !auth.ackSeen) {
                     auth.ackSeen = true

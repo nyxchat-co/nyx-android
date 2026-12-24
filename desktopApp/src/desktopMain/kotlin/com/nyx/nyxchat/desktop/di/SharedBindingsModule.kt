@@ -1,8 +1,10 @@
 package com.nyx.nyxchat.desktop.di
 
+import com.nyx.nyxchat.data.pay.RoomActiveChats
 import com.nyx.nyxchat.data.repository.DidRebindReceiver
 import com.nyx.nyxchat.data.whistle.AccountSession
 import com.nyx.nyxchat.domain.invite.handler.InvitationPrompter
+import com.nyx.nyxchat.domain.pay.ActiveChats
 import com.nyx.nyxchat.domain.pay.PayEngine
 import com.nyx.nyxchat.domain.pay.PaySession
 import com.nyx.nyxchat.domain.rebind.DidRebind
@@ -428,6 +430,8 @@ interface SharedBindingsModule {
     @Binds fun payStateStore(impl: PayStatePrefs): PayStateStore
 
     @Binds fun payWallet(impl: RoomPayWallet): PayWallet
+
+    @Binds fun activeChats(impl: RoomActiveChats): ActiveChats
 
     @Binds fun rebindLists(impl: OwnDeviceLists): RebindLists
 

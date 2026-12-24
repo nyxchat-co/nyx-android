@@ -1,13 +1,19 @@
 package com.nyx.nyxchat.data.pay
 
+import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
+import com.nyx.nyxchat.data.websocket.control.MediatorPay
+import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.data.whistle.ControlReply
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.pay.FundItem
 import com.nyx.nyxchat.domain.pay.FundReply
 import com.nyx.nyxchat.domain.pay.MarkKind
+import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -67,6 +73,44 @@ class MediatorFundTransportTest {
         val members = argumentCaptor<JSONObject>()
         verify(control).request(any(), any(), members.capture(), any(), anyOrNull(), any())
         assertEquals(1, members.firstValue.getJSONArray("items").length())
+    }
+
+    @Test
+    fun `the month is the one of the mediator's clock on the link that asks, whatever this phone's clock says`() {
+        val january = PayEpoch.startMillis("2027-01")
+        val minute = 60_000L
+        listOf(
+            Triple(0L, january, "2027-01"),
+            Triple(0L, january - 1, "2026-12"),
+            Triple(5 * minute, january + minute, "2026-12"),
+            Triple(5 * minute, january + 5 * minute, "2027-01"),
+            Triple(-5 * minute, january - 5 * minute, "2027-01"),
+            Triple(null, january, "2026-12"),
+            Triple(0L, PayEpoch.startMillis("2031-05"), "2026-12"),
+        ).forEach { (aheadMs, now, expected) ->
+            val session = MediatorSession(nonce = "", features = emptySet(), pay = MediatorPay(enforce = true, epoch = "2026-12", aheadMs = aheadMs))
+            whenever(control.connection).thenReturn(MutableStateFlow(MediatorConnection(1, session)))
+            whenever(links.session(MAILBOX)).thenReturn(session)
+            val transport = MediatorFundTransport(control, links, dids) { now }
+
+            assertEquals("$aheadMs at $now", listOf(expected, expected, null), listOf(null, MAILBOX, PEER).map { transport.sessionEpoch(it) })
+        }
+    }
+
+    @Test
+    fun `a frame that was not written, one over the rate limit and one with no answer are told apart`() = runTest {
+        whenever(dids.withoutMailboxes(any())).thenReturn(listOf(PEER))
+        listOf(
+            ControlResult.NotSent(ControlResult.NotSent.Reason.entries.first()) to FundReply.NotSent,
+            ControlResult.Nacked(NackCode.RATE_LIMITED, null) to FundReply.RateLimited,
+            ControlResult.Nacked(NackCode.UNAVAILABLE, null) to FundReply.Unavailable,
+            ControlResult.TimedOut to FundReply.Unavailable,
+            ControlResult.ConnectionLost to FundReply.Unavailable,
+        ).forEach { (result, expected) ->
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(result)
+
+            assertEquals(expected, transport.fund(listOf(item(PEER)), via = null))
+        }
     }
 
     private companion object {
