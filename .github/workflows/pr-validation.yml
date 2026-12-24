@@ -54,7 +54,7 @@ jobs:
             code=true
           else
             # On its own line: when git fails the step fails, and the gate with it
-            changed="$(git diff --name-only "$BASE...$HEAD")"
+            changed="$(git diff --no-renames --name-only "$BASE...$HEAD")"
             while IFS= read -r file; do
               case "$file" in
                 .github/actions/*|.github/workflows/pr-validation.yml) code=true ;;
@@ -266,6 +266,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
+      # All the tasks in one job need more than the 14 GB a hosted runner guarantees
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo apt-get clean
+          df -h
+
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -323,7 +330,8 @@ jobs:
 
   security-checks:
     name: Security Checks
-    if: github.event_name != 'push'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
