@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.backup
 
 import com.nyx.nyxchat.data.backup.Seed.BOB
 import com.nyx.nyxchat.data.backup.Seed.ME
+import com.nyx.nyxchat.data.devices.LinkedPairSecrets
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupKeySource
@@ -788,6 +789,37 @@ class BackupArchiveTest {
 
         assertNothingKept()
         assertEquals(1, target.clearAllCalls)
+    }
+
+    @Test
+    fun `a linked device gets no pair secret of a chat, and a restored phone gets them all`() = runTest {
+        Seed.populate(source, whistle = false)
+        source.raw().execSQL("UPDATE conversations SET pair_secret = 'secret-of-' || id")
+        val snapshot = ByteArrayOutputStream()
+        source.exporter().exportForLink(snapshot, BackupKit.passphrase()) {}
+        val linked = BackupKit(tmp.newFolder("linked"))
+
+        linked.importer().restoreFromLink(ByteArrayInputStream(snapshot.toByteArray()), BackupKit.passphrase()) {}
+        restore(backup())
+
+        fun secrets(kit: BackupKit) = kit.dump("conversations").associate { it["id"] to it["pair_secret"] }
+        assertEquals(mapOf("c-direct" to null, "c-group" to null), secrets(linked))
+        assertEquals(mapOf("c-direct" to "secret-of-c-direct", "c-group" to "secret-of-c-group"), secrets(target))
+        linked.close()
+    }
+
+    @Test
+    fun `a device linked by an older app drops the pair secrets it was given, and a main device keeps its own`() = runTest {
+        Seed.populate(source, whistle = false)
+        source.raw().execSQL("UPDATE conversations SET pair_secret = 'secret-of-' || id")
+        val pairSecrets = LinkedPairSecrets(source.database.deviceDao(), source.database.conversationDao())
+
+        pairSecrets.forget()
+        assertEquals("secret-of-c-direct", source.dump("conversations").single { it["id"] == "c-direct" }["pair_secret"])
+
+        source.put("own_devices", "id" to "d1", "name" to "Phone", "platform" to "android", "main" to true, "link_our_did" to "did:peer:link-us", "link_peer_did" to "did:peer:link-them")
+        pairSecrets.forget()
+        assertTrue(source.dump("conversations").all { it["pair_secret"] == null })
     }
 
     @Test
