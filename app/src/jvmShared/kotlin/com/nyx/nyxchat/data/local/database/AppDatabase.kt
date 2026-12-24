@@ -145,8 +145,9 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
  * the device is wiped as a fresh install.
  *
  * Version 35 is the first public release's, and nothing migrates from an earlier one. A later version needs a migration for
- * every step from 35, added in `DatabaseEncryptionHelper` and `DesktopDatabase`: without it Room refuses the file, and nobody
- * gets past the unlock. `scripts/ci-hygiene.sh schema` fails until there is one.
+ * every step from 35 in [MIGRATIONS]: without it Room refuses the file, and nobody gets past the unlock.
+ * `scripts/ci-hygiene.sh schema` fails until there is one. An entity changed without a new version is refused the same way, so
+ * 35's export never changes: the script pins its hash, and a pull request fails when its build writes another export.
  *
  * The schema is exported to `app/schemas` (KSP `room.schemaLocation`) and committed. A backup names this version, and nyx-ios
  * refuses one newer than its `AppDatabaseSchema.androidVersion`, so raise that number in the same change.
