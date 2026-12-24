@@ -613,6 +613,9 @@
     <string name="family_intro">Gib jeder Person einen Aktivierungscode. Sie gibt ihn in Nyx unter Einstellungen, Abo ein. Bis zu %1$d Personen außer dir.</string>
     <string name="family_codes_section">Codes</string>
     <string name="family_add">Code hinzufügen</string>
+    <string name="family_add_title">Familiencode hinzufügen?</string>
+    <string name="family_add_body">Wenn du Codes auf einem anderen Telefon oder vor einer Neuinstallation erstellt hast, werden sie ungültig, sobald du hier einen hinzufügst.</string>
+    <string name="family_add_confirm">Code hinzufügen</string>
     <string name="family_copy">Code kopieren</string>
     <string name="family_remove">Entfernen</string>
     <string name="family_remove_title">Diesen Code entfernen?</string>

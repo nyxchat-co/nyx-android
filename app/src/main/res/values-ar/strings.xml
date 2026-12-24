@@ -629,6 +629,9 @@
     <string name="family_intro">أعطِ كل شخص رمز تفعيل واحدًا. يدخله في Nyx ضمن الإعدادات، الاشتراك. حتى %1$d أشخاص إلى جانبك.</string>
     <string name="family_codes_section">الرموز</string>
     <string name="family_add">إضافة رمز</string>
+    <string name="family_add_title">هل تريد إضافة رمز عائلة؟</string>
+    <string name="family_add_body">إذا أنشأت رموزًا على هاتف آخر أو قبل إعادة تثبيت التطبيق، فإن إضافة رمز هنا تلغيها.</string>
+    <string name="family_add_confirm">إضافة الرمز</string>
     <string name="family_copy">نسخ الرمز</string>
     <string name="family_remove">إزالة</string>
     <string name="family_remove_title">إزالة هذا الرمز؟</string>

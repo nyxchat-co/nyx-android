@@ -647,6 +647,9 @@
     <string name="family_intro">Give each person one activation code. They enter it in Nyx under Settings, Subscription. Up to %1$d people besides you.</string>
     <string name="family_codes_section">Codes</string>
     <string name="family_add">Add a code</string>
+    <string name="family_add_title">Add a family code?</string>
+    <string name="family_add_body">If you made codes on another phone, or before reinstalling, adding one here cancels them.</string>
+    <string name="family_add_confirm">Add code</string>
     <string name="family_copy">Copy code</string>
     <string name="family_remove">Remove</string>
     <string name="family_remove_title">Remove this code?</string>

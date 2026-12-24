@@ -613,6 +613,9 @@
     <string name="family_intro">Дайте каждому человеку один код активации. Он вводит его в Nyx: Настройки, Подписка. До %1$d человек, кроме вас.</string>
     <string name="family_codes_section">Коды</string>
     <string name="family_add">Добавить код</string>
+    <string name="family_add_title">Добавить семейный код?</string>
+    <string name="family_add_body">Если вы создавали коды на другом телефоне или до переустановки, то после добавления кода здесь они перестанут действовать.</string>
+    <string name="family_add_confirm">Добавить код</string>
     <string name="family_copy">Копировать код</string>
     <string name="family_remove">Удалить</string>
     <string name="family_remove_title">Удалить этот код?</string>

@@ -612,6 +612,9 @@
     <string name="family_intro">Dajte svakoj osobi jedan aktivacioni kod. Unosi ga u Nyx, u Podešavanja, Pretplata. Do %1$d osoba pored vas.</string>
     <string name="family_codes_section">Kodovi</string>
     <string name="family_add">Dodaj kod</string>
+    <string name="family_add_title">Dodati porodični kod?</string>
+    <string name="family_add_body">Ako ste pravili kodove na drugom telefonu ili pre ponovne instalacije, dodavanje koda ovde ih poništava.</string>
+    <string name="family_add_confirm">Dodaj kod</string>
     <string name="family_copy">Kopiraj kod</string>
     <string name="family_remove">Ukloni</string>
     <string name="family_remove_title">Ukloniti ovaj kod?</string>

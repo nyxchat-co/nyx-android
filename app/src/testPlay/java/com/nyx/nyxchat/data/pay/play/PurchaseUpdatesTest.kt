@@ -11,7 +11,9 @@ import com.nyx.nyxchat.domain.pay.held
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PurchaseUpdatesTest {
@@ -46,6 +48,21 @@ class PurchaseUpdatesTest {
         updates.onUpdate(ok = true, holdings = listOf(held("nyx", token = "new")))
 
         assertEquals(basePlanOf("nyx", "yearly", "new"), ui.lastBasePlan)
+    }
+
+    @Test
+    fun `only a completed family purchase of an account that never subscribed is its first`() {
+        val family = PlanChoice(PlayProducts.FAMILY, "yearly", "offer", "39.99", "P1Y", freeTrial = false)
+        updates.opened = family
+        updates.onUpdate(ok = true, holdings = listOf(held(PlayProducts.FAMILY)))
+        assertFalse(updates.boughtFirstFamily)
+
+        updates.neverSubscribed = true
+        updates.onUpdate(ok = true, holdings = listOf(held(PlayProducts.FAMILY, state = HeldState.PENDING)))
+        assertFalse(updates.boughtFirstFamily)
+
+        updates.onUpdate(ok = true, holdings = listOf(held(PlayProducts.FAMILY)))
+        assertTrue(updates.boughtFirstFamily)
     }
 
     @Test

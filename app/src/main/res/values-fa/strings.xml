@@ -629,6 +629,9 @@
     <string name="family_intro">به هر نفر یک کد فعال‌سازی بدهید. او آن را در Nyx، در تنظیمات، اشتراک وارد می‌کند. تا %1$d نفر علاوه بر شما.</string>
     <string name="family_codes_section">کدها</string>
     <string name="family_add">افزودن کد</string>
+    <string name="family_add_title">کد خانواده اضافه شود؟</string>
+    <string name="family_add_body">اگر روی گوشی دیگری یا پیش از نصب دوباره کد ساخته‌اید، افزودن کد در اینجا آن‌ها را باطل می‌کند.</string>
+    <string name="family_add_confirm">افزودن کد</string>
     <string name="family_copy">کپی کد</string>
     <string name="family_remove">حذف</string>
     <string name="family_remove_title">این کد حذف شود؟</string>

@@ -612,6 +612,9 @@
     <string name="family_intro">1人に1つずつアクティベーションコードを渡してください。Nyx の設定、サブスクリプションで入力します。あなた以外に最大 %1$d 人。</string>
     <string name="family_codes_section">コード</string>
     <string name="family_add">コードを追加</string>
+    <string name="family_add_title">ファミリーコードを追加しますか？</string>
+    <string name="family_add_body">別のスマートフォンや再インストール前に作成したコードがある場合、ここでコードを追加するとそれらは無効になります。</string>
+    <string name="family_add_confirm">コードを追加</string>
     <string name="family_copy">コードをコピー</string>
     <string name="family_remove">削除</string>
     <string name="family_remove_title">このコードを削除しますか？</string>

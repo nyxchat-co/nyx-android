@@ -612,6 +612,9 @@
     <string name="family_intro">한 사람에게 활성화 코드를 하나씩 주세요. Nyx의 설정, 구독에서 입력합니다. 본인 외에 최대 %1$d명.</string>
     <string name="family_codes_section">코드</string>
     <string name="family_add">코드 추가</string>
+    <string name="family_add_title">가족 코드를 추가할까요?</string>
+    <string name="family_add_body">다른 휴대폰에서 또는 앱을 다시 설치하기 전에 만든 코드가 있다면, 여기에서 코드를 추가할 때 모두 취소됩니다.</string>
+    <string name="family_add_confirm">코드 추가</string>
     <string name="family_copy">코드 복사</string>
     <string name="family_remove">삭제</string>
     <string name="family_remove_title">이 코드를 삭제할까요?</string>

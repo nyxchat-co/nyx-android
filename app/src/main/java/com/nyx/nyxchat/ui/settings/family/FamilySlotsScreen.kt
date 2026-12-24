@@ -45,7 +45,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class FamilyUiState(val codes: List<String> = emptyList(), val busy: Boolean = false, val error: Int? = null, val removing: String? = null, val rejected: Boolean = false, val resetting: Boolean = false)
+data class FamilyUiState(
+    val codes: List<String> = emptyList(),
+    val busy: Boolean = false,
+    val error: Int? = null,
+    val removing: String? = null,
+    val rejected: Boolean = false,
+    val resetting: Boolean = false,
+    val adding: Boolean = false,
+)
 
 @HiltViewModel
 class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) : ViewModel() {
@@ -60,6 +68,13 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
     }
 
     fun add() = run { slots.add() }
+
+    fun dismissAdd() = _state.update { it.copy(adding = false) }
+
+    fun confirmAdd() {
+        dismissAdd()
+        run { slots.add(confirmed = true) }
+    }
 
     fun askRemove(code: String?) = _state.update { it.copy(removing = code) }
 
@@ -85,6 +100,7 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
                 when (result) {
                     is SlotsResult.Done -> it.copy(busy = false, codes = result.codes, rejected = false)
                     SlotsResult.Rejected -> it.copy(busy = false, rejected = true)
+                    SlotsResult.Unconfirmed -> it.copy(busy = false, adding = true)
                     SlotsResult.Full -> it.copy(busy = false, error = R.string.family_full)
                     SlotsResult.NoFamilyPurchase -> it.copy(busy = false, error = R.string.family_no_purchase)
                     SlotsResult.Failed -> it.copy(busy = false, error = R.string.family_failed)
@@ -144,6 +160,13 @@ fun FamilySlotsScreen(navigationHandler: NavigationHandler, modifier: Modifier =
                     GlassButton(text = stringResource(R.string.family_add), onClick = viewModel::add, size = ButtonSize.Large, fillMaxWidth = true, enabled = !state.busy, icon = null)
                 }
             }
+        }
+    }
+    if (state.adding) {
+        BottomSheetModal(title = stringResource(R.string.family_add_title), onDismiss = viewModel::dismissAdd) {
+            Text(text = stringResource(R.string.family_add_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+            GlassButton(text = stringResource(R.string.family_add_confirm), onClick = viewModel::confirmAdd, size = ButtonSize.Medium, fillMaxWidth = true, icon = null)
+            FlatButton(text = stringResource(R.string.family_cancel), onClick = viewModel::dismissAdd, size = ButtonSize.Medium, fillMaxWidth = true)
         }
     }
     if (state.resetting) {

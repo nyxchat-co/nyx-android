@@ -612,6 +612,9 @@
     <string name="family_intro">给每个人一个激活码。对方在 Nyx 的设置、订阅中输入。除你之外最多 %1$d 人。</string>
     <string name="family_codes_section">代码</string>
     <string name="family_add">添加代码</string>
+    <string name="family_add_title">添加家庭代码？</string>
+    <string name="family_add_body">如果你在其他手机上或重新安装之前创建过代码，在这里添加代码会使它们失效。</string>
+    <string name="family_add_confirm">添加代码</string>
     <string name="family_copy">复制代码</string>
     <string name="family_remove">移除</string>
     <string name="family_remove_title">移除此代码？</string>

@@ -37,6 +37,9 @@ sealed interface SlotsResult {
 
     data object Full : SlotsResult
 
+    /** No code is kept here, but the issuer may hold some made on another phone or before a reinstall, and adding one cancels them: ask first. */
+    data object Unconfirmed : SlotsResult
+
     /** The issuer holds codes of an earlier purchase that this set cannot replace; [FamilySlots.reset] removes them all. */
     data object Rejected : SlotsResult
 
@@ -55,11 +58,17 @@ class FamilySlots @Inject constructor(
     private val play: PlayStore,
     private val newCode: CodeSource,
 ) {
+    /** Whether the last set the issuer took from here in this run was empty; null when it took none. */
+    @Volatile
+    private var leftEmpty: Boolean? = null
+
     suspend fun list(): List<String> = codes.all()
 
-    suspend fun add(): SlotsResult {
+    /** Without [confirmed], an add that may cancel codes this device does not know sends nothing and answers [SlotsResult.Unconfirmed]. */
+    suspend fun add(confirmed: Boolean = false): SlotsResult {
         val held = codes.all()
         if (held.size >= MAX_SLOTS) return SlotsResult.Full
+        if (held.isEmpty() && !confirmed && !(leftEmpty ?: play.boughtFirstFamily)) return SlotsResult.Unconfirmed
         val code = newCode.next()
         return replace(held + code) { codes.add(code) }
     }
@@ -74,6 +83,7 @@ class FamilySlots @Inject constructor(
         return withContext(NonCancellable) {
             when (transport.replace(purchase, next.map(::hashHex))) {
                 SlotsReply.OK -> {
+                    leftEmpty = next.isEmpty()
                     then()
                     SlotsResult.Done(codes.all())
                 }

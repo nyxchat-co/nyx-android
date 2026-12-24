@@ -613,6 +613,9 @@
     <string name="family_intro">Dai un codice di attivazione a ogni persona. Lo inserisce in Nyx, in Impostazioni, Abbonamento. Fino a %1$d persone oltre a te.</string>
     <string name="family_codes_section">Codici</string>
     <string name="family_add">Aggiungi un codice</string>
+    <string name="family_add_title">Aggiungere un codice famiglia?</string>
+    <string name="family_add_body">Se hai creato dei codici su un altro telefono o prima di reinstallare l’app, aggiungerne uno qui li annulla.</string>
+    <string name="family_add_confirm">Aggiungi codice</string>
     <string name="family_copy">Copia codice</string>
     <string name="family_remove">Rimuovi</string>
     <string name="family_remove_title">Rimuovere questo codice?</string>
