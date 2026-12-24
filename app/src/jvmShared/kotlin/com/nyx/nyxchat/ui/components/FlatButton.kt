@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 
 @Composable
 fun FlatButton(
@@ -49,7 +50,7 @@ fun FlatButton(
     ) {
         Text(
             text = text,
-            style = size.textStyle,
+            style = size.textStyle.tracked(),
             color = if (enabled) NyxTheme.colors.content else NyxTheme.colors.content.copy(alpha = 0.25f),
             maxLines = if (fitOneLine) 1 else Int.MAX_VALUE,
             overflow = if (fitOneLine) TextOverflow.Ellipsis else TextOverflow.Clip,

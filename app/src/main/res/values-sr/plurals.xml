@@ -9,7 +9,7 @@
     </plurals>
 
     <plurals name="lockout_minutes">
-        <item quantity="one">%d minutu</item>
+        <item quantity="one">%d minut</item>
         <item quantity="few">%d minuta</item>
         <item quantity="many">%d minuta</item>
         <item quantity="other">%d minuta</item>
