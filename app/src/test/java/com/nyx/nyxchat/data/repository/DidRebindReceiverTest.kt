@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupLeaveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
@@ -25,6 +26,7 @@ import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -46,6 +48,7 @@ import org.robolectric.annotation.Config
 class DidRebindReceiverTest {
 
     private val conversationDao: ConversationDao = mock()
+    private val contactDao: ContactDao = mock()
     private val messageDao: MessageDao = mock()
     private val groupMemberDao: GroupMemberDao = mock()
     private val naviaRepository: NaviaRepository = mock()
@@ -64,7 +67,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
+    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -111,6 +114,19 @@ class DidRebindReceiverTest {
         val bundle = argumentCaptor<PeerBundle>()
         verify(naviaRepository, times(1)).rebindRatchetPeer(eq(OURS), eq(OLD), eq(NEW), bundle.capture(), any())
         assertEquals(PeerBundle.KEM_BYTES, bundle.firstValue.kem.size)
+    }
+
+    @Test
+    fun `the contact follows the chat to its new did`() = runTest {
+        givenChat()
+        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
+            runBlocking { call.getArgument<suspend () -> Unit>(4)() }
+            Result.Success(Unit)
+        }
+
+        receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
+
+        verify(contactDao).setDid(CHAT, NEW)
     }
 
     @Test

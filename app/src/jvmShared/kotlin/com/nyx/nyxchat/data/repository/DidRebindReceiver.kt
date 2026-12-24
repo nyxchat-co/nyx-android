@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupLeaveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
@@ -60,6 +61,7 @@ import javax.inject.Singleton
 @Singleton
 class DidRebindReceiver @Inject constructor(
     private val conversationDao: ConversationDao,
+    private val contactDao: ContactDao,
     private val messageDao: MessageDao,
     private val groupMemberDao: GroupMemberDao,
     private val groupRosterOutboxDao: GroupRosterOutboxDao,
@@ -134,6 +136,7 @@ class DidRebindReceiver @Inject constructor(
             messageDao.rebindSender(conversation.id, oldDid, newDid)
             val rebound = conversation.participants.map { if (it.isCurrentUser) it else it.copy(userId = newDid) }
             conversationDao.updateParticipants(conversation.id, ConversationMapper.serializeParticipants(rebound))
+            contactDao.setDid(conversation.id, newDid)
         }
         if (moved is Result.Error && moved.exception is AppError.ValidationError) return@holdingMoves drop("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")

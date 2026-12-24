@@ -63,9 +63,13 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE did = :did")
     suspend fun getContactByDid(did: String): ContactEntity?
 
-    /** Sets the name a contact chose for itself. */
-    @Query("UPDATE contacts SET display_name = :displayName WHERE did = :did")
-    suspend fun setDisplayNameByDid(did: String, displayName: String)
+    /** Sets the name the contact [id] chose for itself. */
+    @Query("UPDATE contacts SET display_name = :displayName WHERE id = :id")
+    suspend fun setDisplayName(id: String, displayName: String)
+
+    /** Follows the contact [id], whose chat moved to [did]. Another row holding [did] is of a chat that is gone, and is replaced. */
+    @Query("UPDATE OR REPLACE contacts SET did = :did WHERE id = :id")
+    suspend fun setDid(id: String, did: String)
 
     /**
      * Get contacts with specific IDs.
