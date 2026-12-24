@@ -9,6 +9,8 @@ import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.GroupRemoveOutcome
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
+import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -448,8 +450,11 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the removal has committed;
      *   failure when we did not create [groupId], the group is not ACTIVE, [memberGroupDid] is not
      *   a current member other than us, or the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the removal to our other devices ([SentSync]). [heard] is the removal of
+     * one of them, which this device carries out as its own.
      */
-    suspend fun removeMember(groupId: String, memberGroupDid: String): Result<GroupFanOutResult>
+    suspend fun removeMember(groupId: String, memberGroupDid: String, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
      * Groups whose `group-remove` is still owed to at least one member, oldest queue first.
@@ -504,8 +509,11 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the leave has committed, also
      *   when nothing went out yet; failure when [groupId] is not an ACTIVE group of ours, or when
      *   the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the leave to our other devices ([SentSync]). [heard] is the leave of one
+     * of them; one from before we joined is refused, since it meant a membership that is over.
      */
-    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false): Result<GroupFanOutResult>
+    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.

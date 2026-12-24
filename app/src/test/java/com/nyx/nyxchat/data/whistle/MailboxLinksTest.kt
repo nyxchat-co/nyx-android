@@ -498,6 +498,24 @@ class MailboxLinksTest {
     }
 
     @Test
+    fun `a mailbox link that closes for want of traffic says since when it was up, one cut short says nothing`() = runTest {
+        val links = links()
+        val quiet = mutableListOf<QuietMailbox>()
+        backgroundScope.launch { links.quiet.collect { quiet += it } }
+        runCurrent()
+        authenticate(links, BOX_A)
+        val since = testScheduler.currentTime
+        links.hangUp(BOX_A)
+
+        advanceTimeBy(AppConstants.Mailbox.LINK_IDLE_CLOSE_MS - 1)
+        assertEquals(emptyList<QuietMailbox>(), quiet)
+        advanceTimeBy(AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS + 2)
+        runCurrent()
+
+        assertEquals(listOf(QuietMailbox(BOX_A, since)), quiet)
+    }
+
+    @Test
     fun `a mailbox link sends no call-auth while Navia is closed, instead of clearing the verifier`() = runTest {
         whenever(navia.callVerifierIfOpen(any(), any())).thenThrow(NaviaClosedException())
         val links = links(attributes = attributesOf(AdvertiseAttrs.of(DidClass.CHAT).copy(call = true, callPeer = CallTokenKat.aliceRingsBob.caller)))

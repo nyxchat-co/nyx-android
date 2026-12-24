@@ -36,7 +36,7 @@ internal fun MentionSuggestions(
             )
         }
         members.take(MAX_ROWS).forEach { member ->
-            SelectableMemberRow(name = member.name, isSelected = false, onToggle = { onPick(member) }, showsSelection = false)
+            SelectableMemberRow(name = member.name, seed = member.avatarSeed, isSelected = false, onToggle = { onPick(member) }, showsSelection = false)
         }
     }
 }

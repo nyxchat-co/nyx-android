@@ -176,6 +176,19 @@ internal suspend fun MessageRepositoryImpl.mergePendingDirect(conversationId: St
     return true
 }
 
+internal suspend fun MessageRepositoryImpl.dropEmptyPendingDirect(conversationId: String): Boolean {
+    val forgotten = transaction {
+        val entity = conversationDao.getConversationById(conversationId)
+            ?.takeIf { it.type == ConversationType.DIRECT.name && it.status == ConversationStatus.PENDING.name }
+            ?: return@transaction null
+        if (messageDao.getLatestMessageForConversation(conversationId) != null) return@transaction null
+        conversationDao.deleteConversationById(conversationId)
+        peerDidsListedNowhereElse(listOfNotNull(peerDidOf(entity)), conversationId)
+    } ?: return false
+    pay.forget(forgotten)
+    return true
+}
+
 internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, keptId: String): Boolean {
     if (conversationId == keptId) return false
 

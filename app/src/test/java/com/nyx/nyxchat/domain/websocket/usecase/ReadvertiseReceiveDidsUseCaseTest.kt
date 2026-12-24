@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.websocket.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.AppError
@@ -7,6 +8,7 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.repository.BackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -18,6 +20,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -25,6 +28,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -55,6 +60,7 @@ class ReadvertiseReceiveDidsUseCaseTest {
     }
 
     private val mailboxDids = HeldMailboxes()
+    private val settler: MainSocketSettler = mock()
     private val connected = MutableStateFlow(true)
 
     /** The switch's off-to-on signal, as the setting repository emits it. */
@@ -66,6 +72,7 @@ class ReadvertiseReceiveDidsUseCaseTest {
         webSocketRepository = webSocketRepository,
         backgroundDeliverySetting = setting,
         mailboxDids = mailboxDids,
+        settleMainSocket = { settler },
     )
 
     @Before
@@ -73,6 +80,7 @@ class ReadvertiseReceiveDidsUseCaseTest {
         whenever(webSocketRepository.isConnected).thenReturn(connected)
         whenever(setting.turnedOn).thenReturn(turnedOn)
         whenever(inviteRepository.pendingInviteDids()).thenReturn(emptyList())
+        whenever(inviteRepository.dropUnansweredInvites(any(), any())).thenReturn(emptyList())
     }
 
     // what gets advertised
@@ -96,6 +104,7 @@ class ReadvertiseReceiveDidsUseCaseTest {
         webSocketRepository = webSocketRepository,
         backgroundDeliverySetting = setting,
         mailboxDids = mailboxDids,
+        settleMainSocket = { settler },
         deviceDids = object : DeviceReceiveDids {
             override suspend fun linkDids() = links
 
@@ -373,6 +382,28 @@ class ReadvertiseReceiveDidsUseCaseTest {
         assertEquals(2, routing.conversationReads)
         assertEquals(listOf(DIRECT_1, DIRECT_1), routing.started)
         assertEquals(1, routing.maxInFlight)
+    }
+
+    @Test
+    fun `an invite nobody answered is closed once the connection has settled, and the main socket let go`() = runTest {
+        // Given an unanswered invite on the main socket and one on a mailbox
+        mailboxDids.held = setOf(DIRECT_1)
+        val asked = mutableListOf<List<Boolean>>()
+        whenever(inviteRepository.dropUnansweredInvites(any(), any())).doSuspendableAnswer { invocation ->
+            val receivedOn = invocation.getArgument<suspend (String) -> Boolean>(1)
+            asked += listOf(receivedOn(INVITE_1), receivedOn(DIRECT_1))
+            if (asked.size == 1) listOf(INVITE_1) else emptyList()
+        }
+        routing.attributes = true
+        backgroundScope.launch { useCase.readvertiseUntilCancelled() }
+
+        // When / Then
+        advanceTimeBy(AppConstants.Invite.DRAIN_SETTLE_MS)
+        assertEquals(emptyList<List<Boolean>>(), asked)
+        runCurrent()
+        assertEquals(listOf(listOf(true, false)), asked)
+        assertEquals(AdvertiseRequest.Changed, routing.requests[INVITE_1])
+        verify(settler).invoke()
     }
 
     // the daily pass

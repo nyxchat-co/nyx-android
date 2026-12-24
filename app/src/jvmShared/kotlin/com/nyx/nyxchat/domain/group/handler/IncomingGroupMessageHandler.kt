@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
@@ -141,14 +142,15 @@ class IncomingGroupMessageHandler @Inject constructor(
     private suspend fun handleOwn(messageType: String, conversationId: String, messageJson: JSONObject) {
         val body = messageJson.optJSONObject("body")
         if (body == null || body.optString("group_id", "") != conversationId) return
+        val heard = HeardAction(messageJson.optString("id"), InboundReceivedAt.of(messageJson) ?: System.currentTimeMillis())
         when (messageType) {
             DidCommTypes.GROUP_LEAVE ->
-                groupRepository.leaveGroup(conversationId, eraseMine = body.opt("erase") == true)
+                groupRepository.leaveGroup(conversationId, eraseMine = body.opt("erase") == true, heard)
                     .onFailure { retryUnlessRefused(it) }
             DidCommTypes.GROUP_REMOVE -> {
                 val removed = body.optString("did", "")
                 if (removed.isBlank()) return
-                groupRepository.removeMember(conversationId, removed).onFailure { retryUnlessRefused(it) }
+                groupRepository.removeMember(conversationId, removed, heard).onFailure { retryUnlessRefused(it) }
             }
             else -> Logger.d(TAG, "Group frame of our other device needs no change here")
         }

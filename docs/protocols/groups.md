@@ -99,6 +99,22 @@ members with a new id at each resend. Frames from a group DID that arrive before
 A restored device has its groups and none of their sessions: it sends `init` with reason `restored` to every member
 and each member resends what it had not received.
 
+## Between a person's own devices
+
+A removal or a leave is made on one device and owed to the others in the same transaction, as the frame a member
+gets. Each device carries it out as its own: it changes its rows and tells the members it knows, who ignore the
+second copy. Linked devices have a pair with the main one only, so the main device passes on what it carried out,
+with the id and time it came with; a linked device passes nothing on.
+
+- A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
+  members check it.
+- A leave counts from any device that is still linked. A device linked a moment ago is not in the group's list yet, and
+  a check would lose its leave and keep the account in the group. So a stolen linked device can make the main one leave
+  any group, and ask the members to delete what we wrote there. In a group that lists it, it can send the members both
+  by itself; unlinking ends it, the history stays here, and a new invite brings the account back.
+- A leave made before this device joined is ignored: it waited while the account left, was invited again and accepted,
+  and is of the membership that is over.
+
 ## A member who was away
 
 The mediator keeps a frame for 30 days, so a member away for longer has lost the rosters, leaves and removals of
@@ -148,8 +164,8 @@ leave.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
-- A person's devices tell each other of a removal and a leave, but not of an invite one of them made or of the
-  group's new name or picture: the others keep the old name and do not count the new member until a roster names it.
-  At Maximum a leave stays on the device it was made on, because the group's mailbox, the only way such a message may
-  take there, is gone with the leave.
+- A person's devices do not tell each other of an invite one of them made or of the group's new name or picture: the
+  others keep the old name and do not count the new member until a roster names it. At Maximum a leave stays on the
+  device it was made on, because the group's mailbox, the only way such a message may take there, is gone with the
+  leave.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

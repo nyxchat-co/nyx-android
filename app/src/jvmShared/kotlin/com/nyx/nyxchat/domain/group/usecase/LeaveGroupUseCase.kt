@@ -2,7 +2,6 @@ package com.nyx.nyxchat.domain.group.usecase
 
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
-import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
@@ -21,14 +20,13 @@ import javax.inject.Inject
 class LeaveGroupUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val flushControlOutbox: FlushControlOutboxUseCase,
-    private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
 ) {
     suspend operator fun invoke(groupId: String): Result<Unit> {
         if (groupId.isBlank()) {
             return Result.failure(IllegalArgumentException("Group ID cannot be empty"))
         }
         withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flushControlOutbox() }
-        return groupRepository.leaveGroup(groupId).onSuccess { sync.get().groupLeft(groupId, erase = false) }.map { }
+        return groupRepository.leaveGroup(groupId).map { }
     }
 
     private companion object {

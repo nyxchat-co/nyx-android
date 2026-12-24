@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupLeaveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRemoveOutboxDao
@@ -48,6 +49,7 @@ class DidRebindReceiverTest {
     private val conversationDao: ConversationDao = mock()
     private val messageDao: MessageDao = mock()
     private val groupMemberDao: GroupMemberDao = mock()
+    private val groupInviteDao: GroupInviteDao = mock()
     private val naviaRepository: NaviaRepository = mock()
     private val mediatorDids: MediatorDidRepository = mock()
     private val deviceLists: DeviceListsRepository = mock()
@@ -65,7 +67,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, { backupMarks++ })
+    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, { backupMarks++ })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -123,6 +125,22 @@ class DidRebindReceiverTest {
         receiver.applyReceived(JSONObject(frame(TEST_PEER_BUNDLE.encoded())).put("body", body).toString())
 
         verify(deviceLists).applyRebound(eq(OURS), eq(OLD), eq(NEW), org.mockito.kotlin.argThat { contentEquals(list) })
+    }
+
+    @Test
+    fun `a contact's move keeps the group members they are tied to by the new did`() = runTest {
+        givenChat()
+        whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
+        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
+            @Suppress("UNCHECKED_CAST")
+            kotlinx.coroutines.runBlocking { (call.arguments[4] as suspend () -> Unit)() }
+            Result.Success(Unit)
+        }
+
+        receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
+
+        verify(groupInviteDao).repointInviteePairwise(OLD, NEW)
+        verify(groupInviteDao).repointInviterPairwise(OLD, NEW)
     }
 
     @Test

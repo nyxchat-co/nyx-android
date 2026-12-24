@@ -75,8 +75,10 @@ fun RecentContactsSection(
                 ) {
                     // The name under it is the label, so the avatar carries no description of its own
                     AvatarImage(
-                        seed = contact.displayName,
+                        name = contact.displayName,
+                        seed = contact.avatarSeed,
                         imageUrl = contact.avatarUrl,
+                        avatar = contact.avatar,
                         size = 52.dp,
                         cornerRadius = 16.dp,
                     )

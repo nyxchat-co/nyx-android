@@ -871,6 +871,8 @@ class MessageRepositoryImpl internal constructor(
         moveMessagesTo: String,
     ): Boolean = mergePendingDirect(conversationId, moveMessagesTo)
 
+    override suspend fun removeEmptyPendingDirect(conversationId: String): Boolean = dropEmptyPendingDirect(conversationId)
+
     override suspend fun foldDirectConversation(conversationId: String, keptId: String): Boolean = foldDirect(conversationId, keptId)
 
     override suspend fun mendDirectConversation(conversationId: String, keptId: String, contactRestored: Boolean, alongside: suspend () -> Unit): Boolean = mendDirect(conversationId, keptId, contactRestored, alongside)

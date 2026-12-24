@@ -84,7 +84,6 @@ class DeleteConversationUseCase @Inject constructor(
                 if (left.isFailure && isActiveGroupOfOurs(conversationId)) {
                     return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
                 }
-                sync.get().groupLeft(conversationId, erase = false)
             }
             messageRepository.deleteConversation(conversationId)
             Result.Success
@@ -116,7 +115,6 @@ class DeleteConversationUseCase @Inject constructor(
                     if (left.isFailure && isActiveGroupOfOurs(id)) {
                         return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
                     }
-                    sync.get().groupLeft(id, erase = true)
                 }
                 messageRepository.deleteConversation(id)
                 // The person does not wait on the mediator for the blobs

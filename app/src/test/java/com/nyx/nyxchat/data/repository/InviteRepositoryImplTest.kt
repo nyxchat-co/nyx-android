@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -695,7 +696,7 @@ class InviteRepositoryImplTest {
     fun `should re-advertise the DID of every offer the sweep removes`() = runTest {
         // Given an expired offer nobody accepted, with its own DID
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubInviteGeneration()
         val world = AcceptWorld(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = generatedAt)).apply { install() }
         world.index(nonce to generatedAt)
@@ -714,7 +715,7 @@ class InviteRepositoryImplTest {
     fun `should close the DID of every expired offer when a connection's pass sweeps`() = runTest {
         // Given an expired offer nobody accepted, next to one still pending, and no invite to come
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         val world = AcceptWorld(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = generatedAt)).apply { install() }
         world.store[secondNonce] = JSONObject(storedRecord(createdAt = now)).put("nonce", secondNonce).toString()
         world.index(nonce to generatedAt, secondNonce to now)
@@ -733,7 +734,7 @@ class InviteRepositoryImplTest {
     @Test
     fun `should leave an expired offer for a connected sweep when the invite is made offline`() = runTest {
         // Given an expired offer nobody accepted, and a socket that is down
-        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubInviteGeneration()
         whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
         runBlocking { whenever(webSocketRepository.hasMailboxRoute(anyOrNull())).thenReturn(false) }
@@ -949,7 +950,7 @@ class InviteRepositoryImplTest {
     fun `should refuse to accept an invitation against an expired pending connection`() = runTest {
         // Given
         val expiredAt = System.currentTimeMillis() -
-            AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 1_000L
+            AppConstants.Invite.PENDING_REQUEST_TTL_MS - 1_000L
         stubAcceptable(storedRecord(createdAt = expiredAt))
 
         // When
@@ -1200,6 +1201,9 @@ class InviteRepositoryImplTest {
         val store = mutableMapOf(nonce to record)
         val conversations = mutableMapOf<String, Conversation>()
 
+        /** The rows the peer has written in. */
+        val withMessages = mutableSetOf<String>()
+
         /** Runs once, inside the next index update, before it is written. */
         var beforeNextIndexUpdate: (suspend () -> Unit)? = null
 
@@ -1295,6 +1299,10 @@ class InviteRepositoryImplTest {
                     row.status == ConversationStatus.PENDING &&
                         row.participants.firstOrNull { !it.isCurrentUser }?.userId == peer
                 }
+            }
+            whenever(messageRepository.removeEmptyPendingDirect(any())).thenAnswer { invocation ->
+                val id = invocation.arguments[0] as String
+                id !in withMessages && conversations.remove(id) != null
             }
             whenever(messageRepository.findConversationByParticipantDid(any())).thenAnswer { invocation ->
                 val did = invocation.arguments[0] as String
@@ -1633,6 +1641,91 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `should end an accept whose requester the mediator does not know any more`() = runTest {
+        // Given - the requester's app closed its DID while the request waited
+        val repository = repository()
+        repository.storePendingInvitation(invitation())
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+        var cues = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.unconfirmedAccepts.collect { cues++ } }
+
+        // When
+        val result = repository.acceptInvitation(acceptRequest())
+
+        // Then - nothing is left that could send it again
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), result)
+        assertEquals(0, cues)
+        assertNull(world.recorded())
+        assertEquals(emptyList<String>(), world.indexedNonces())
+        assertTrue(world.conversations.isEmpty())
+        assertTrue(repository.observePendingInvitations().first().isEmpty())
+        verify(advertiser).advertiseLater(myDid)
+    }
+
+    @Test
+    fun `should end a recorded accept to a requester that is gone when it is resumed`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+
+        // When
+        val committed = repository().resumeUnconfirmedAccepts { activated += it }
+
+        // Then
+        assertEquals(0, committed)
+        assertNull(world.recorded())
+        assertTrue(world.conversations.isEmpty())
+    }
+
+    @Test
+    fun `should answer the second scan of a code after the first one's requester is gone`() = runTest {
+        // Given - the requester deleted the waiting chat and scanned the code again
+        val secondScan = "did:peer:2.EzSecondScan"
+        val repository = repository()
+        repository.storePendingInvitation(invitation())
+        repository.storePendingInvitation(invitation(senderDid = secondScan))
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any()))
+            .thenReturn(AckResult.Nacked(NackCode.GONE, null))
+            .thenReturn(AckResult.Acked)
+
+        // When
+        val first = repository.acceptInvitation(acceptRequest())
+        val waiting = repository.observePendingInvitations().first().map { it.senderDid }
+        val second = repository.acceptInvitation(acceptRequest().copy(senderDid = secondScan))
+
+        // Then
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), first)
+        assertEquals(listOf(secondScan), waiting)
+        assertTrue("Expected Success but was $second", second is AcceptInvitationResult.Success)
+        assertEquals(1, world.conversations.size)
+    }
+
+    @Test
+    fun `should open the chat when the requester wrote in it before it was gone`() = runTest {
+        // Given - an accept that did arrive, though its confirmation was lost
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.conversations["conversation-1"] = directConversation("conversation-1", ConversationStatus.PENDING)
+        world.withMessages += "conversation-1"
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.GONE, null))
+
+        // When
+        repository().resumeUnconfirmedAccepts { activated += it }
+
+        // Then
+        assertEquals(listOf("conversation-1"), activated)
+        assertNull(world.recorded())
+    }
+
+    @Test
     fun `should send nothing when the accept cannot be recorded`() = runTest {
         // Given - the secure store refuses the update
         stubAcceptable(storedRecord())
@@ -1958,8 +2051,8 @@ class InviteRepositoryImplTest {
         // device was not connected again before the QR code's TTL ran out. The scanner has been
         // live since the INVITE-ACCEPT reached it.
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60 * 60 * 1_000L
-        val acceptedAt = generatedAt + AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60 * 60 * 1_000L
+        val acceptedAt = generatedAt + AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubAcceptable(storedRecord())
         val world = AcceptWorld(recordWithAccept(createdAt = generatedAt, acceptedAt = acceptedAt)).apply { install() }
         world.conversations["conversation-1"] = directConversation("conversation-1", ConversationStatus.PENDING)
@@ -1979,7 +2072,7 @@ class InviteRepositoryImplTest {
     fun `should accept the recorded sender again after the QR code expired`() = runTest {
         // Given - the same late accept, retried from the modal after the QR code's TTL
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubAcceptable(storedRecord())
         val world = AcceptWorld(recordWithAccept(createdAt = generatedAt, acceptedAt = now - 120_000L)).apply { install() }
 
@@ -1994,7 +2087,7 @@ class InviteRepositoryImplTest {
     @Test
     fun `should still refuse any other sender once the QR code expired`() = runTest {
         // Given - an expired code whose accept is recorded for someone else
-        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubAcceptable(
             JSONObject(recordWithAccept(createdAt = generatedAt)).apply {
                 put("accepted_sender_did", "did:peer:2.EzFirstScanPairwiseDid")
@@ -2316,7 +2409,7 @@ class InviteRepositoryImplTest {
     fun `should keep an expired offer whose accept can still be finished when sweeping`() = runTest {
         // Given - two expired offers: one with an accept still being finished, one nobody accepted
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubInviteGeneration()
         val world = AcceptWorld(recordWithAccept(createdAt = generatedAt, acceptedAt = now - 120_000L)).apply { install() }
         world.store[secondNonce] = JSONObject(storedRecord(createdAt = generatedAt)).put("nonce", secondNonce).toString()
@@ -2338,7 +2431,7 @@ class InviteRepositoryImplTest {
         // Given - two expired offers: one with an accept still being finished, whose record the
         // store fails to read this once, and one nobody accepted
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubInviteGeneration()
         val world = AcceptWorld(recordWithAccept(createdAt = generatedAt, acceptedAt = now - 120_000L)).apply { install() }
         world.store[secondNonce] = JSONObject(storedRecord(createdAt = generatedAt)).put("nonce", secondNonce).toString()
@@ -2359,9 +2452,34 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `should drop an invite nobody answered once a later connection has brought what waited for it`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        val repository = repository()
+        val since = System.currentTimeMillis()
+        val tooOld = since - AppConstants.Invite.INVITE_KEY_TTL_MS - 1
+        world.store["unanswered"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "unanswered").toString()
+        world.store["requested"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "requested").toString()
+        world.store["accepted"] = recordWithAccept(createdAt = tooOld, recordNonce = "accepted")
+        world.store["elsewhere"] = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "elsewhere").toString()
+        world.store["open"] = JSONObject(storedRecord(createdAt = tooOld + 60_000)).put("nonce", "open").toString()
+        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
+        repository.storePendingInvitation(invitation(inviteId = "requested"))
+
+        // When
+        val dropped = repository.dropUnansweredInvites(since) { it == myDid }
+
+        // Then
+        assertEquals(listOf(myDid), dropped)
+        assertEquals(listOf("requested", "accepted", "elsewhere", "open"), world.indexedNonces())
+        assertFalse("unanswered" in world.store)
+    }
+
+    @Test
     fun `should skip the sweep while an accept is in flight`() = runTest {
         // Given - an accept waiting on the mediator, and an expired offer nobody accepted
-        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         stubInviteGeneration()
         stubAcceptable(storedRecord())
         val world = AcceptWorld().apply { install() }
@@ -2487,7 +2605,7 @@ class InviteRepositoryImplTest {
     fun `should leave an expired pending invite out of the listed DIDs`() = runTest {
         // Given an index entry that looks fresh over a record that is past the TTL
         val now = System.currentTimeMillis()
-        val expiredAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val expiredAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         givenPendingIndex(nonce to now, secondNonce to now)
         givenPendingRecord(nonce, myDid, expiredAt)
         givenPendingRecord(secondNonce, secondPairwiseDid, now)
@@ -2518,7 +2636,7 @@ class InviteRepositoryImplTest {
     fun `should list the pairwise DID of an accept still being finished after its QR code expired`() = runTest {
         // Given an expired offer whose recorded accept can still be finished
         val now = System.currentTimeMillis()
-        val generatedAt = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val generatedAt = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         givenPendingIndex(nonce to generatedAt)
         whenever(naviaRepository.getSecureData(eq("pending_connections"), eq(nonce)))
             .thenReturn(Result.Success(recordWithAccept(createdAt = generatedAt, acceptedAt = now - 120_000L)))
@@ -2566,6 +2684,7 @@ class InviteRepositoryImplTest {
     @Test
     fun `should store an incoming invitation once, however often the frame is replayed`() = runTest {
         // Given
+        givenPendingRecord(nonce, myDid, System.currentTimeMillis())
         val repository = repository()
 
         // When - the INVITE handler runs twice over the same frame
@@ -2581,6 +2700,7 @@ class InviteRepositoryImplTest {
     @Test
     fun `should keep two scans of one QR code apart, by their senders`() = runTest {
         // Given
+        givenPendingRecord(nonce, myDid, System.currentTimeMillis())
         val repository = repository()
 
         // When
@@ -2594,6 +2714,7 @@ class InviteRepositoryImplTest {
     @Test
     fun `should remove one invitation when the user ignores it, and leave the other scan`() = runTest {
         // Given
+        givenPendingRecord(nonce, myDid, System.currentTimeMillis())
         val repository = repository()
         repository.storePendingInvitation(invitation(senderDid = contactDid))
         repository.storePendingInvitation(invitation(senderDid = "did:peer:2.EzOther"))
@@ -2610,6 +2731,7 @@ class InviteRepositoryImplTest {
         // Given - two scans of one code wait for the accept modal, and another code has one
         whenever(naviaRepository.getSecureData(eq("pending_connections"), eq(nonce))).thenReturn(Result.Success(storedRecord(pairwiseDid = secondPairwiseDid)))
         whenever(naviaRepository.removeSecureData(eq("pending_connections"), eq(nonce))).thenReturn(Result.Success(Unit))
+        givenPendingRecord("another-code", secondPairwiseDid, System.currentTimeMillis())
         val repository = repository(mock())
         repository.storePendingInvitation(invitation(senderDid = contactDid))
         repository.storePendingInvitation(invitation(senderDid = "did:peer:2.EzOther"))
@@ -2623,18 +2745,34 @@ class InviteRepositoryImplTest {
     }
 
     @Test
-    fun `should drop an invitation older than the pending-connection lifetime`() = runTest {
-        // Given - one that outlived the TTL and one fresh
+    fun `should still accept a request that waited two days for an answer`() = runTest {
+        // Given - it came to a link made three days ago
+        val day = 24 * 60 * 60 * 1_000L
+        val now = System.currentTimeMillis()
         val repository = repository()
-        val stale = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 1
-        repository.storePendingInvitation(invitation(inviteId = "stale", timestamp = stale))
-        repository.storePendingInvitation(invitation(inviteId = "fresh"))
+        repository.storePendingInvitation(invitation(timestamp = now - 2 * day))
+        stubAcceptable(storedRecord(createdAt = now - 3 * day))
 
         // When
         val listed = repository.observePendingInvitations().first()
+        val result = repository.acceptInvitation(acceptRequest())
 
         // Then
-        assertEquals(listOf("fresh"), listed.map { it.inviteId })
+        assertEquals(listOf(nonce), listed.map { it.inviteId })
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+    }
+
+    @Test
+    fun `should drop a request once its pending connection has ended`() = runTest {
+        // Given - one request whose record is past its time, one whose record is gone, one still live
+        val now = System.currentTimeMillis()
+        val repository = repository()
+        listOf("expired", "gone", nonce).forEach { repository.storePendingInvitation(invitation(inviteId = it)) }
+        givenPendingRecord("expired", secondPairwiseDid, now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 1)
+        givenPendingRecord(nonce, myDid, now)
+
+        // When / Then
+        assertEquals(listOf(nonce), repository.observePendingInvitations().first().map { it.inviteId })
     }
 
     @Test
