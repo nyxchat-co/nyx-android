@@ -14,7 +14,6 @@ import com.nyx.nyxchat.data.local.database.dao.GroupRemoveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.endOnLock
-import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -25,7 +24,6 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupFailure
-import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -154,22 +152,12 @@ class GroupRepositoryImpl @Inject constructor(
     override suspend fun getCreatorDid(groupId: String): String? = groupMemberDao.getAdminDid(groupId)
 
     override fun getGroupMembers(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersForGroup(groupId).endOnLock().map { entities ->
-        val chats = contactChats(groupId)
-        val first = firstDids(groupMemberDao.getAllRowsForGroup(groupId))
-        GroupMapper.toMemberDomainModels(entities).map { it.copy(firstDid = first[it.groupDid] ?: it.groupDid) }.map { member ->
-            chats[member.groupDid]?.let { chat -> member.copy(picture = if (chat.hasAvatar) AvatarRef(chat.id, chat.avatarRev) else null, chatId = chat.id) } ?: member
+        val looks = memberLooks(conversationDao, groupInviteDao, groupMemberDao, groupId)
+        GroupMapper.toMemberDomainModels(entities).map { member ->
+            val look = looks[member.groupDid] ?: return@map member.copy(firstDid = member.groupDid)
+            member.copy(firstDid = look.firstDid, picture = look.picture, chatId = look.chatId)
         }
     }.endOnLock()
-
-    /** The direct chat of each member who is a contact whose pairwise DID an invite of this group tied to the member's group DID. */
-    private suspend fun contactChats(groupId: String): Map<String, ConversationEntity> {
-        val chats = mutableMapOf<String, ConversationEntity>()
-        for (link in groupInviteDao.linksForGroup(groupId)) {
-            val chat = ConversationMapper.firstWithParticipant(conversationDao.findDirectConversationCandidates(link.pairwiseDid), link.pairwiseDid) ?: continue
-            chats[link.groupDid] = chat
-        }
-        return chats
-    }
 
     override fun getGroupSenders(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersIncludingLeft(groupId).endOnLock().map { entities ->
         GroupMapper.toMemberDomainModels(entities)

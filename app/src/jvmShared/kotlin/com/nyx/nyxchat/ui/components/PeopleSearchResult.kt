@@ -42,6 +42,7 @@ fun PeopleSearchResult(
             name = contact.displayName,
             seed = contact.avatarSeed,
             imageUrl = contact.avatarUrl,
+            avatar = contact.avatar,
             size = 48.dp,
             cornerRadius = 16.dp,
         )

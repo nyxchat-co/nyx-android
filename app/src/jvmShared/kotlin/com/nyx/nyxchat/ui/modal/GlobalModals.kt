@@ -144,6 +144,7 @@ fun GlobalModals(manager: GlobalModalManager, hazeState: HazeState, showGroupInv
             GroupInviteModal(
                 inviterName = invite.inviterName,
                 groupName = invite.groupName,
+                groupId = invite.groupId,
                 isLoading = groupInviteModalState.isLoading,
                 error = groupInviteModalState.error,
                 onIgnore = manager::rejectGroupInvite,

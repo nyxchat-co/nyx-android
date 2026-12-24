@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.model.PendingConnectionState
 import com.nyx.nyxchat.domain.model.ReplyTo
 import com.nyx.nyxchat.domain.whistle.model.WhistleNotice
 import com.nyx.nyxchat.ui.common.OperationState
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import kotlinx.coroutines.flow.map
 
 /**
@@ -570,7 +571,7 @@ data class ChatUiState(
                     isSelf = isSelf,
                     canRemove = canRemoveMembers && !isSelf,
                     picture = member.picture,
-                    seed = member.avatarSeed,
+                    seed = if (isSelf) AvatarGradient.OWN_SEED else member.avatarSeed,
                 )
             }
             else -> conversation?.participants.orEmpty().map { participant ->
@@ -578,6 +579,7 @@ data class ChatUiState(
                     groupDid = participant.userId,
                     name = participant.displayName,
                     isSelf = participant.isCurrentUser,
+                    seed = if (participant.isCurrentUser) AvatarGradient.OWN_SEED else participant.userId,
                 )
             }
         }

@@ -1,9 +1,12 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
@@ -42,8 +45,34 @@ internal fun firstDids(rows: List<GroupMemberEntity>): Map<String, String> {
     val before = rows.filter { it.leftReason == GroupMemberLeftReason.MOVED.name && it.movedTo != null }.associate { it.movedTo!! to it.groupDid }
     return rows.associate { row ->
         var first = row.groupDid
-        repeat(MAX_MOVES) { first = before[first] ?: return@repeat }
+        // A chain is never longer than the moves there are; the bound only ends a loop in bad data
+        repeat(before.size) { first = before[first] ?: return@repeat }
         row.groupDid to first
+    }
+}
+
+/** The direct chat of each member who is a contact whose pairwise DID an invite of this group tied to the member's group DID. */
+internal suspend fun contactChats(conversationDao: ConversationDao, groupInviteDao: GroupInviteDao, groupId: String): Map<String, ConversationEntity> {
+    val chats = mutableMapOf<String, ConversationEntity>()
+    for (link in groupInviteDao.linksForGroup(groupId)) {
+        val chat = ConversationMapper.firstWithParticipant(conversationDao.findDirectConversationCandidates(link.pairwiseDid), link.pairwiseDid) ?: continue
+        chats[link.groupDid] = chat
+    }
+    return chats
+}
+
+/** How a member of a group looks: the direct chat of the contact they are, if any, with its picture, and the DID they joined with. */
+internal class MemberLook(val chatId: String?, val firstDid: String, val picture: AvatarRef?) {
+    /** What colours the member: the id of their direct chat, else the DID they joined with. */
+    val seed: String get() = chatId ?: firstDid
+}
+
+/** How each member of [groupId] looks, by group DID, read once for the group from one lookup, so the member list and the searches agree. */
+internal suspend fun memberLooks(conversationDao: ConversationDao, groupInviteDao: GroupInviteDao, groupMemberDao: GroupMemberDao, groupId: String): Map<String, MemberLook> {
+    val chats = contactChats(conversationDao, groupInviteDao, groupId)
+    return firstDids(groupMemberDao.getAllRowsForGroup(groupId)).mapValues { (did, firstDid) ->
+        val chat = chats[did]
+        MemberLook(chat?.id, firstDid, chat?.takeIf { it.hasAvatar }?.let { AvatarRef(it.id, it.avatarRev) })
     }
 }
 

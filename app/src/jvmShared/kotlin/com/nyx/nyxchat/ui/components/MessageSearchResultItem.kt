@@ -78,6 +78,7 @@ fun MessageSearchResultItem(
                 name = result.conversationName,
                 seed = result.conversationId,
                 imageUrl = result.conversationAvatarUrl,
+                avatar = result.conversationAvatar,
                 size = 48.dp,
                 cornerRadius = 16.dp,
             )

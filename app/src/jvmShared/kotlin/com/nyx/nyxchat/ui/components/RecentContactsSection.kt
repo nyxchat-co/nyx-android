@@ -78,6 +78,7 @@ fun RecentContactsSection(
                         name = contact.displayName,
                         seed = contact.avatarSeed,
                         imageUrl = contact.avatarUrl,
+                        avatar = contact.avatar,
                         size = 52.dp,
                         cornerRadius = 16.dp,
                     )
