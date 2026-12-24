@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +28,6 @@ import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 import dev.chrisbanes.haze.HazeState
-import java.util.UUID
 
 /**
  * Group Invite Modal - for accepting/rejecting incoming group invites.
@@ -37,6 +35,7 @@ import java.util.UUID
  * Shows the three things the decision hinges on: who invited you, which group, and what joining
  * exposes about you to the people already in it.
  *
+ * @param groupId Id of the group the invite is to: the same one the group's chat will have, so the avatar keeps its colour once joined.
  * @param groupName Name the inviter gave the group. Blank when the peer omitted it, in which case
  *   a neutral placeholder is shown rather than an empty field.
  * @param error String resource for an inline error, or null. A resource id rather than text: the
@@ -46,6 +45,7 @@ import java.util.UUID
 fun GroupInviteModal(
     inviterName: String,
     groupName: String,
+    groupId: String,
     isLoading: Boolean,
     @StringRes error: Int?,
     onIgnore: () -> Unit,
@@ -54,8 +54,6 @@ fun GroupInviteModal(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
 ) {
-    // No chat exists yet, so the colour comes from an id made for this sheet alone
-    val avatarSeed = remember { UUID.randomUUID().toString() }
     val groupLabel = groupName.ifBlank { stringResource(R.string.group_unnamed) }
 
     BottomSheetModal(
@@ -74,7 +72,7 @@ fun GroupInviteModal(
         ) {
             AvatarImage(
                 name = groupLabel,
-                seed = avatarSeed,
+                seed = groupId,
                 size = Dimensions.avatarSizeLarge,
                 cornerRadius = Dimensions.avatarCornerRadiusListItem,
             )

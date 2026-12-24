@@ -6,7 +6,6 @@ import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
-import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner

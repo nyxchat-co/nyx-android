@@ -42,10 +42,20 @@ internal fun firstDids(rows: List<GroupMemberEntity>): Map<String, String> {
     val before = rows.filter { it.leftReason == GroupMemberLeftReason.MOVED.name && it.movedTo != null }.associate { it.movedTo!! to it.groupDid }
     return rows.associate { row ->
         var first = row.groupDid
-        repeat(MAX_MOVES) { first = before[first] ?: return@repeat }
+        // A chain is never longer than the moves there are; the bound only ends a loop in bad data
+        repeat(before.size) { first = before[first] ?: return@repeat }
         row.groupDid to first
     }
 }
+
+/** How a member of a group looks: the contact they are, if any, and the DID they joined with. */
+internal class MemberLook(val contact: KnownContact?, val firstDid: String) {
+    /** What colours the member: the id of their direct chat, else the DID they joined with. */
+    val seed: String get() = contact?.chatId ?: firstDid
+}
+
+/** How each member of [groupId] looks, by group DID, from the same [contacts] as the member list, so the searches agree with it. */
+internal suspend fun GroupMemberDao.memberLooks(groupId: String, contacts: Map<String, KnownContact>): Map<String, MemberLook> = firstDids(getAllRowsForGroup(groupId)).mapValues { (did, firstDid) -> MemberLook(contacts[did], firstDid) }
 
 /** The DID [did] stands for now: the one a member who moved went to, followed through every move; [did] itself for anybody else. */
 internal suspend fun GroupMemberDao.currentDidOf(groupId: String, did: String): String {

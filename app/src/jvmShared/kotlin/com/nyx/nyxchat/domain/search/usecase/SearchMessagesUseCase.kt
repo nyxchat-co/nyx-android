@@ -137,6 +137,7 @@ class SearchMessagesUseCase @Inject constructor(
                 conversationId = message.conversationId,
                 conversationName = conversation.displayName,
                 conversationAvatarUrl = conversation.avatarUrl,
+                conversationAvatar = conversation.avatarRef,
                 conversationType = conversation.type,
                 senderName = senderName,
                 senderId = message.senderId,

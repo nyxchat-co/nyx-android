@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.PendingConnectionState
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -402,6 +403,15 @@ class ChatUiStateTest {
         )
         assertEquals("Mum", state.senderNameFor("did:peer:2.alice"))
         assertEquals(listOf("Current User" to AvatarRef(null, 7), "Mum" to AvatarRef("chat-1", 2)), state.members.map { it.name to it.picture })
+    }
+
+    @Test
+    fun `our own row in the member list is coloured by the own seed, from the table and from the fallback`() {
+        val fromTable = ChatUiState(conversation = group(), groupMembers = listOf(GroupMember("Current User", "did:peer:2.self", firstDid = "did:peer:2.first"))).members
+        val fromParticipants = ChatUiState(conversation = group()).members
+
+        assertEquals(AvatarGradient.OWN_SEED, fromTable.single().seed)
+        assertEquals(AvatarGradient.OWN_SEED, fromParticipants.first { it.isSelf }.seed)
     }
 
     private fun direct(status: ConversationStatus = ConversationStatus.ACTIVE): Conversation = conversation(

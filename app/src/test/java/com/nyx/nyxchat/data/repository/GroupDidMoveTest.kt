@@ -56,6 +56,18 @@ class GroupDidMoveTest {
     }
 
     @Test
+    fun `the seeds of a group are the first did of each member, and a loop in the rows ends`() = runTest {
+        givenMembers(member(US, isSelf = true, admin = X), member(X), member(Y))
+        members.moveDid(GROUP, X, X2, at = 5L)
+        members.moveDid(GROUP, X2, X3, at = 6L)
+
+        assertEquals(mapOf(US to US, X to X, X2 to X, X3 to X, Y to Y), members.memberLooks(GROUP, emptyMap()).mapValues { it.value.seed })
+
+        val loop = listOf(member(X).copy(leftReason = "MOVED", movedTo = X2), member(X2).copy(leftReason = "MOVED", movedTo = X))
+        assertEquals(setOf(X, X2), firstDids(loop).keys)
+    }
+
+    @Test
     fun `a member's move renames the row, keeps the old did as a tombstone with its successor, and repoints what named it`() = runTest {
         givenMembers(member(US, isSelf = true, admin = X), member(X), member(Y, addedBy = X))
         database.groupInviteDao().insertGroupInvite(

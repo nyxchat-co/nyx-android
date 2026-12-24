@@ -34,4 +34,11 @@ class AvatarGradientTest {
             assertEquals("angle of '${row.seed}'", row.angle, gradient.angle, 1e-12)
         }
     }
+
+    @Test
+    fun `the note to self tile is the gradient of the own seed`() {
+        val own = AvatarGradient.of(AvatarGradient.OWN_SEED)
+        assertEquals(own.pair, NoteToSelfGradient.pair)
+        assertEquals(own.angle, NoteToSelfGradient.angle, 0.0)
+    }
 }

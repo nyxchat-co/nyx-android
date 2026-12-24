@@ -3,8 +3,10 @@ package com.nyx.nyxchat.data.repository
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.RecentContact
 import com.nyx.nyxchat.domain.repository.RecentContactsRepository
@@ -23,6 +25,7 @@ import javax.inject.Singleton
 @Singleton
 class RecentContactsRepositoryImpl @Inject constructor(
     private val conversationDao: ConversationDao,
+    private val groupMemberDao: GroupMemberDao,
 ) : RecentContactsRepository {
 
     override fun getRecentContacts(limit: Int): Flow<List<RecentContact>> = conversationDao.getVisibleConversations().endOnLock().combine(nicknames()) { conversations, nicknames ->
@@ -44,9 +47,10 @@ class RecentContactsRepositoryImpl @Inject constructor(
                             RecentContact(
                                 userId = otherParticipant.userId,
                                 displayName = nicknames[conversation.id] ?: otherParticipant.displayName,
-                                avatarUrl = null, // Avatars handled separately via encrypted storage
+                                avatarUrl = null, // The picture is held by the chat, see avatar
                                 lastContactedAt = conversation.timestamp,
                                 avatarSeed = conversation.id,
+                                avatar = conversation.picture(),
                             ),
                         )
                     }
@@ -71,12 +75,12 @@ class RecentContactsRepositoryImpl @Inject constructor(
         // Search from conversation participants (people the user has actually interacted with)
         // This is consistent with how recent contacts works
         val matches = SearchText.matcherFor(query)
-        return conversationDao.getVisibleConversations().endOnLock().combine(nicknames()) { conversations, nicknames ->
+        return combine(conversationDao.getVisibleConversations().endOnLock(), nicknames(), conversationDao.observeMemberContacts()) { conversations, nicknames, contacts ->
             val matchingContacts = mutableListOf<RecentContact>()
-            // Once for the whole list: the direct chat of each person, so a member of a group looks as in the chat list
-            val directChats = directChatIds(conversations)
-
+            val directChatIds = conversations.filter { it.type == ConversationType.DIRECT.name }.mapTo(HashSet()) { it.id }
             for (conversation in conversations) {
+                // Once per group that has a match: how its members look in the group, so a person looks as in its member list
+                var looks: Map<String, MemberLook>? = null
                 // Search both direct and group conversations for participants
                 try {
                     val type = object : TypeToken<List<com.nyx.nyxchat.domain.model.Participant>>() {}.type
@@ -89,13 +93,20 @@ class RecentContactsRepositoryImpl @Inject constructor(
                         if (!participant.isCurrentUser &&
                             (matches(participant.displayName) || nickname?.let(matches) == true)
                         ) {
+                            val isDirect = conversation.type == ConversationType.DIRECT.name
+                            val look = if (isDirect) {
+                                null
+                            } else {
+                                (looks ?: groupMemberDao.memberLooks(conversation.id, contacts).also { looks = it })[participant.userId]
+                            }
                             matchingContacts.add(
                                 RecentContact(
                                     userId = participant.userId,
-                                    displayName = nickname ?: participant.displayName,
+                                    displayName = nickname ?: look?.contact?.nickname ?: participant.displayName,
                                     avatarUrl = null,
                                     lastContactedAt = conversation.timestamp,
-                                    avatarSeed = if (conversation.type == ConversationType.DIRECT.name) conversation.id else directChats[participant.userId] ?: participant.userId,
+                                    avatarSeed = if (isDirect) conversation.id else look?.seed ?: participant.userId,
+                                    avatar = if (isDirect) conversation.picture() else look?.contact?.picture,
                                 ),
                             )
                         }
@@ -105,23 +116,18 @@ class RecentContactsRepositoryImpl @Inject constructor(
                 }
             }
 
+            // A person met in their own chat and in a group is one person: the chat's id seeds both rows, and the chat's row comes first
             matchingContacts
+                .sortedByDescending { it.avatarSeed in directChatIds }
                 .distinctBy { it.userId }
+                .distinctBy { it.avatarSeed }
                 .sortedBy { it.displayName.lowercase() }
                 .take(limit)
         }
     }
 
-    private fun directChatIds(conversations: List<ConversationEntity>): Map<String, String> {
-        val type = object : TypeToken<List<com.nyx.nyxchat.domain.model.Participant>>() {}.type
-        val ids = mutableMapOf<String, String>()
-        for (conversation in conversations) {
-            if (conversation.type != ConversationType.DIRECT.name) continue
-            val participants = runCatching { Gson().fromJson<List<com.nyx.nyxchat.domain.model.Participant>>(conversation.participants, type) }.getOrNull() ?: continue
-            participants.filter { !it.isCurrentUser }.forEach { ids.putIfAbsent(it.userId, conversation.id) }
-        }
-        return ids
-    }
+    /** The picture the chat list draws for a direct chat, or null when it has none. */
+    private fun ConversationEntity.picture(): AvatarRef? = if (type == ConversationType.DIRECT.name && hasAvatar) AvatarRef(id, avatarRev) else null
 
     private fun nicknames(): Flow<Map<String, String>> = conversationDao.observeNicknames().endOnLock().map { rows -> rows.associate { it.id to it.nickname } }
 }
