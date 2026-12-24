@@ -19,6 +19,7 @@ import com.nyx.nyxchat.data.whistle.MailboxRegistry
 import com.nyx.nyxchat.data.whistle.MailboxState
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
+import com.nyx.nyxchat.domain.auth.unlessLocked
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -463,7 +464,7 @@ class DidRebindSender @Inject constructor(
         // Minutes after the frame, so a frame that reaches the old DID does not show on the new one at once
         scope.launch {
             delay(spreadMs(REISSUE_MIN_MS, REISSUE_MAX_MS))
-            send(move, peerDid, devicesToo = true)
+            unlessLocked(Unit) { send(move, peerDid, devicesToo = true) }
         }
     }
 

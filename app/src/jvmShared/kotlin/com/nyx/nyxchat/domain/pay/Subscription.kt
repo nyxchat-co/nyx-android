@@ -434,9 +434,10 @@ class SubscriptionGate @Inject constructor(
     private val plansBack: PlansBack = PlansBack(ui),
 ) : PaywallGate {
     override suspend fun blocks(reason: PaywallReason): Boolean {
-        if (!status.current().gated) return false
-        requests.open(reason)
-        return true
+        // What asks runs on a screen; the lock, or a damaged database, ends it here
+        val gated = unlessLocked(null) { status.current().gated } ?: return true
+        if (gated) requests.open(reason)
+        return gated
     }
 
     override suspend fun offersAtSetupEnd(): Boolean {
