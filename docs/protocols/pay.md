@@ -54,10 +54,12 @@ epoch is the epoch of its key.
   a month more than one ahead, is `invalid`.
 - The AUTH ACK tells the client the month that is current and the first day of the next month's window, so the
   client does not depend on its own clock to choose a key.
-- The marks and the spent tokens of an epoch lapse 2 days after it ends: a client clock may run a day behind, and a
-  replica a day late.
-- A lapsed subscriber gets no new batch. Marks already set last to the end of their month, and then the account is
-  an ordinary free one. Nothing is deleted.
+- An `in` mark counts in its own epoch and in the next one, so a chat does not stop on the 1st before the app has
+  renewed its mark. `ring` and `room` marks count in their own epoch only.
+- The spent tokens of an epoch lapse 2 days after it ends, its marks 2 days after the next one ends: a client clock may
+  run a day behind, and a replica a day late.
+- A lapsed subscriber gets no new batch. Its `in` marks count to the end of the month after their own, its `ring`
+  and `room` marks to the end of their own, and then the account is an ordinary free one. Nothing is deleted.
 
 ## Keys document
 
@@ -134,7 +136,7 @@ The reply is **`funded`**, body `{results: [...]}`, one word for each item, in o
 
 NACK code **`payment_required`**, never with `retry_after_s`, for:
 
-- a forward whose `next` has no `in` mark for the current epoch;
+- a forward whose `next` has no `in` mark for the current or the previous epoch;
 - a ring relay (`call-relay` carrying `wake: {"kind": "ring"}`) whose `next` has no `ring` mark for the current epoch.
 
 A refused forward is not charged against any quota and not published. Senders that are whistle accounts and
@@ -163,7 +165,7 @@ All of it in Valkey, one Lua step for each `fund` item. `k_pay` is one more HKDF
 
 | Key | Members | Expiry |
 |---|---|---|
-| `navia:paid:<epoch>` (set) | `hex(HMAC-SHA256(k_pay, "mark" 0x00 epoch 0x00 kind 0x00 DID 0x00)[..16])` | epoch end + 2 days |
+| `navia:paid:<epoch>` (set) | `hex(HMAC-SHA256(k_pay, "mark" 0x00 epoch 0x00 kind 0x00 DID 0x00)[..16])` | end of the next epoch + 2 days |
 | `navia:spent:<epoch>` (set) | `hex(SHA-256(token input)[..16])`, the token input being its first 98 bytes | epoch end + 2 days |
 | `navia:callwin:<hex HMAC-SHA256(k_pay, "window" 0x00 the two DIDs sorted)>` | a flag | 12 hours from the ring |
 | `navia:crl:fnd1m:<hex HMAC-SHA256(k_pay, "fund" 0x00 queue)[..16]>:<minute>` | the account's `fund` frame counter | 2 minutes |
@@ -179,6 +181,7 @@ windows opened, signals refused) with 1 to 4 shown as `<5`, and never a DID or a
 |---|---|---|
 | `PAY_ENABLE` | off | List `pay/1`, serve `fund`, read and publish the keys document. |
 | `PAY_ENFORCE` | off | Refuse forwards and rings that have no mark. Implies `PAY_ENABLE`. |
+| `PAY_LAST_MONTH_MARKS` | on | Let an `in` mark count in the month after its own. Off, marks count and are kept for their own month only. |
 | `PAY_BATCH_SIZE` | 1024 | Tokens in one issue batch. The keys document must name the same. |
 | `PAY_FUND_ITEMS` | 64 | The most items in one `fund` frame (at most 256). |
 | `PAY_FUND_FRAMES_PER_MINUTE` | 10 | `fund` frames an account may send in a minute (at most 600). |
