@@ -13,32 +13,54 @@ import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
+import com.nyx.nyxchat.domain.auth.chatsDamage
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.auth.isLockRefusal
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.security.AppLockPolicy
+import com.nyx.nyxchat.domain.tor.chosenLevel
+import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
+import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.openWithTestKeys
+import com.nyx.nyxchat.testKeys
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.security.AppLockObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.atomic.AtomicInteger
@@ -53,13 +75,14 @@ import java.util.concurrent.atomic.AtomicInteger
  * object is the stable one: it asks the helper for the database on each call and tells the
  * invalidation tracker when the connection goes.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
 class SessionOpenHelperRoomTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val keyGate = KeyGate()
     private val migrations = RoomDatabase.MigrationContainer()
-    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations) { FrameworkSQLiteOpenHelperFactory() }
+    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations, { context.getDatabasePath(FILE) }) { FrameworkSQLiteOpenHelperFactory() }
     private val encryption = DatabaseEncryptionHelper(keyGate, factory)
     private lateinit var database: AppDatabase
     private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
@@ -168,6 +191,43 @@ class SessionOpenHelperRoomTest {
     }
 
     @Test
+    fun `a missing or empty file is damage to a login, which leaves no new one in its place, and a new installation makes its own`() = runBlocking {
+        val file = context.getDatabasePath(FILE)
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { factory.requireFile() } }
+        assertFalse(file.exists())
+        file.parentFile?.mkdirs()
+        file.createNewFile()
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { factory.requireFile() } }
+        assertEquals(0L, file.length())
+        file.delete()
+
+        factory.openForSession()
+        factory.requireFile()
+
+        assertEquals(0, database.contactDao().getContactCount())
+    }
+
+    @Test
+    fun `a login of a new process finds its file before the gate opens and the database can be built`() = runBlocking {
+        factory.openForSession()
+        database.contactDao().insertContact(contact("kept"))
+        database.close()
+        keyGate.close()
+        lateinit var cold: SessionOpenHelperFactory
+        val built by lazy {
+            DatabaseEncryptionHelper(keyGate, cold).let { it.createEncryptedDatabase(context, AppDatabase::class.java, FILE).build().also(it::attachToLock) }
+        }
+        cold = SessionOpenHelperFactory(keyGate, { built }, migrations, { context.getDatabasePath(FILE) }) { FrameworkSQLiteOpenHelperFactory() }
+
+        cold.requireFile()
+        keyGate.openWithTestKeys()
+        cold.openForSession()
+
+        assertEquals("name kept", built.contactDao().getContactById("kept")?.displayName)
+        built.close()
+    }
+
+    @Test
     fun `a file damaged on its first page is refused at the PIN and never deleted`() = runBlocking {
         val damaged = damage(page = 0)
 
@@ -178,11 +238,18 @@ class SessionOpenHelperRoomTest {
     }
 
     @Test
-    fun `damage a query meets is told to the session once, reads as the lock's refusal and deletes nothing`() = runBlocking {
+    fun `damage a query meets is told once and reads as a refusal, and the next call has a connection that reads and writes the rest`() = runBlocking {
         database.contactDao().insertContact(contact("a"))
-        val damaged = damage(page = contactsPage())
+        database.accountDao().setAvatarRev(7)
+        val page = contactsPage()
+        val damaged = damage(page)
         val told = AtomicInteger()
         factory.openForSession(onDamaged = { told.incrementAndGet() })
+        val account = database.accountDao()
+        val revs = Channel<Long?>(Channel.UNLIMITED)
+        account.observeAvatarRev().endOnLock().onEach { revs.send(it) }.launchIn(scope)
+        assertEquals(7L, withTimeout(10_000) { revs.receive() })
+        val onTheFirstConnection = database.openHelper.writableDatabase.query("SELECT * FROM account")
 
         repeat(2) {
             val failure = runCatching { database.contactDao().getContactById("a") }.exceptionOrNull()
@@ -191,21 +258,72 @@ class SessionOpenHelperRoomTest {
         val first = runCatching { database.contactDao().getAllContacts().firstOrRefusal() }.exceptionOrNull()
         assertTrue("failed with $first", first?.isLockRefusal() == true)
         assertEquals(1, told.get())
+        assertEquals(true, runCatching { onTheFirstConnection.moveToFirst() }.exceptionOrNull()?.chatsDamage()?.elsewhere)
 
-        // A PIN that finds the database still open, as during a call: the connection is a new one
-        val underTheLastSession = database.openHelper.writableDatabase.query("SELECT * FROM account")
-        factory.openForSession(onDamaged = { told.incrementAndGet() })
-        assertTrue(runCatching { underTheLastSession.moveToFirst() }.exceptionOrNull()?.isLockRefusal() == true)
-        assertNull(database.accountDao().observeAvatarRev().first())
-        assertEquals(1, told.get())
+        // What is not damaged: a write, the collector of before, and a transaction that keeps its connection
+        account.setAvatarRev(8)
+        while (withTimeout(10_000) { revs.receive() } != 8L) Unit
+        database.withTransaction {
+            account.setAvatarRev(9)
+            runCatching { database.contactDao().getContactById("a") }
+        }
+        assertEquals(9L, account.observeAvatarRev().first())
 
-        // The lock and the next PIN: what is not damaged still reads
-        lock()
-        keyGate.openWithTestKeys()
-        factory.openForSession()
-        assertNull(database.accountDao().observeAvatarRev().first())
         database.close()
-        assertArrayEquals(damaged, context.getDatabasePath(FILE).readBytes())
+        val bytes = context.getDatabasePath(FILE).readBytes()
+        assertArrayEquals(damaged.copyOfRange(page * PAGE_BYTES, (page + 1) * PAGE_BYTES), bytes.copyOfRange(page * PAGE_BYTES, (page + 1) * PAGE_BYTES))
+    }
+
+    @Test
+    fun `a damaged page locks the app at the first PIN of a process, and the second PIN stays open with the rest`() = runBlocking {
+        database.contactDao().insertContact(contact("a"))
+        database.accountDao().setAvatarRev(7)
+        damage(contactsPage())
+        keyGate.close()
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val disconnect: DisconnectWebSocketUseCase = mock()
+        whenever(disconnect.invoke()).thenReturn(Result.Success(Unit))
+        val session = AuthenticationStateManager(
+            naviaInitializer = mock(),
+            disconnectWebSocketUseCase = { disconnect },
+            removePushRegistration = { mock() },
+            requestNotificationPermission = mock(),
+            clearIncomingNotifications = mock(),
+            engagedCallHook = NoEngagedCallHook(),
+            appLockCleanups = { emptySet() },
+            attachmentTransfers = { mock() },
+            keyGate = keyGate,
+            databaseLock = factory,
+            workHold = BackupWorkHold(),
+            stayConnected = FakeStayConnectedRepository(),
+            chooseInitialLevel = { chosenLevel() },
+        )
+        val login: NavigationHandler = mock()
+        val watching = launch { AppLockObserver(session, AppLockPolicy(), login, mock(), mock(), mock()).lockWhenChatsAreDamaged() }
+        try {
+            session.setSetupCompletedState(true)
+            suspend fun pinThenDamage() {
+                keyGate.load(testKeys())
+                session.onLoginSuccess()
+                assertTrue(session.isAuthenticated.value)
+                val failure = runCatching { database.contactDao().getContactById("a") }.exceptionOrNull()
+                assertTrue("failed with $failure", failure?.isLockRefusal() == true)
+            }
+
+            pinThenDamage()
+            withTimeout(10_000) { session.isAuthenticated.first { !it } }
+            assertTrue(session.chatsDamaged.value)
+
+            pinThenDamage()
+            delay(300)
+            assertTrue(session.isAuthenticated.value)
+            verify(login, times(1)).navigateAndClearStack(any())
+            database.accountDao().setAvatarRev(8)
+            assertEquals(8L, database.accountDao().observeAvatarRev().first())
+        } finally {
+            watching.cancel()
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

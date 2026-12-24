@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import uniffi.navia_core.DidCommException
@@ -118,6 +119,7 @@ constructor(
         // The engine's refusal of the bundle itself is final; any other failure may pass
         Result.Error(if (e.refusesBundle()) AppError.ValidationError("The ratchet bundle was refused") else AppError.GeneralError("Failed to start a ratchet session: ${e.javaClass.simpleName}"))
     } catch (e: Exception) {
+        if (e.isStoreFailure()) throw e
         Result.Error(AppError.GeneralError("Failed to start a ratchet session: ${e.javaClass.simpleName}"))
     }
 
@@ -131,6 +133,7 @@ constructor(
     } catch (e: RatchetCryptoException) {
         Result.Error(if (e.refusesBundle()) AppError.ValidationError("The ratchet bundle was refused") else AppError.GeneralError("Failed to move a ratchet session: ${e.javaClass.simpleName}"))
     } catch (e: Exception) {
+        if (e.isStoreFailure()) throw e
         Result.Error(AppError.GeneralError("Failed to move a ratchet session: ${e.javaClass.simpleName}"))
     }
 

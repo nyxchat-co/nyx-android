@@ -716,10 +716,13 @@ class PayEngine internal constructor(
             for (device in linked) {
                 val count = TokenShares.delta(targets.getValue(device), state.given(device, epoch), wallet.freeCount(epoch))
                 if (count == 0) continue
-                val tokens = wallet.takeFree(epoch, count)
-                if (tokens.isEmpty()) continue
-                state.setGiven(device, epoch, state.given(device, epoch) + tokens.size)
-                devices.send(device, TokenItems.items(epoch, tokens))
+                var taken = 0
+                devices.send(device) {
+                    val tokens = wallet.takeFree(epoch, count)
+                    taken = tokens.size
+                    TokenItems.items(epoch, tokens)
+                }
+                if (taken > 0) state.setGiven(device, epoch, state.given(device, epoch) + taken)
             }
         }
     }

@@ -18,6 +18,8 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.data.whistle.MailboxRegistry
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
@@ -806,6 +808,21 @@ class DidRebindSenderTest {
         testScheduler.advanceTimeBy(11 * 60_000L)
         testScheduler.runCurrent()
         verify(links, times(2)).sendVia(eq(NEW), any(), any())
+    }
+
+    @Test
+    fun `a rebind sent again after the lock is dropped quietly`() = runTest {
+        givenGroupRebinding(confirmedAt = START, closeAt = START + HOUR, ours = NEW)
+        sender.scope = backgroundScope
+        whenever(naviaManager.awaitsRatchetSession(NEW, PEER_2)).thenReturn(true)
+        whenever(naviaRepository.mintRatchetBundle(NEW)).thenThrow(KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE))
+
+        sender.onArrival(OLD, PEER_2)
+        testScheduler.advanceTimeBy(11 * 60_000L)
+        testScheduler.runCurrent()
+
+        verify(naviaRepository).mintRatchetBundle(NEW)
+        verify(links, never()).sendVia(eq(NEW), any(), any())
     }
 
     @Test

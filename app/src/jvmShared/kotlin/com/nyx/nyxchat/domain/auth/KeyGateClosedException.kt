@@ -18,6 +18,9 @@ class KeyGateClosedException(val site: KeyGate.Site) : RuntimeException("Key gat
  */
 fun Throwable.isLockRefusal(): Boolean = generateSequence(this) { it.cause }.any { it is KeyGateClosedException || it is ChatsRefusedException }
 
+/** The [ChatsDamagedException] among this failure and its causes. */
+fun Throwable.chatsDamage(): ChatsDamagedException? = generateSequence(this) { it.cause }.firstNotNullOfOrNull { it as? ChatsDamagedException }
+
 /** The first value of a database Flow. One that ends with none was ended by the lock, and so this read fails with its refusal. */
 suspend fun <T> Flow<T>.firstOrRefusal(): T = take(1).toList().ifEmpty { throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) }.single()
 

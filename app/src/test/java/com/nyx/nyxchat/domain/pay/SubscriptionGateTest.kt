@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.pay
 
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import kotlinx.coroutines.test.runTest
@@ -55,6 +56,17 @@ class SubscriptionGateTest {
         store.held = listOf(held("nyx"))
 
         assertFalse(gate.blocks(PaywallReason.CALL))
+        assertNull(requests.pending.value)
+    }
+
+    @Test
+    fun `a status the lock or a damaged database refuses lets nothing go on and opens no paywall`() = runTest {
+        val refusing = object : SubscriptionFacts by facts {
+            override suspend fun isLinked(): Boolean = throw ChatsDamagedException(IllegalStateException())
+        }
+
+        assertTrue(SubscriptionGate(subscriptionUseCase(ui, refusing, store), ui, requests, store, FreeMonth.None).blocks(PaywallReason.GROUP))
+
         assertNull(requests.pending.value)
     }
 

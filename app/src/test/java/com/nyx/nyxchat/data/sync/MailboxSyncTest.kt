@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.WireResult
@@ -119,6 +120,18 @@ class MailboxSyncTest {
         outbox.userFrame()
 
         assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `sending what linking queued writes to no chat's mailbox at Maximum`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(Routes(mapOf("c2" to ("did:mb:ours2" to "did:mb:theirs2"))))
+        outbox.read("c2", 5L)
+        outbox.queueQuietFor("d1", listOf(LinkItems.bare(LinkItems.UNLINK)))
+
+        OutboxSyncQueue(outbox).flush()
+
+        assertEquals(listOf(OUR_LINK to PEER_LINK), wire.sent.map { it.from to it.to })
     }
 
     @Test

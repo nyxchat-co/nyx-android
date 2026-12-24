@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.SyncRoutes
@@ -54,6 +55,7 @@ class OwnDeviceLists internal constructor(
     private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Unit = { _, _, _ -> },
     private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
+    private val transaction: DatabaseTransactionRunner = InPlace,
 ) : RebindLists {
 
     @Inject
@@ -71,6 +73,7 @@ class OwnDeviceLists internal constructor(
         rings: dagger.Lazy<RingTokens>,
         controlRepository: dagger.Lazy<ControlOutboxRepository>,
         routes: SyncRoutes,
+        transaction: DatabaseTransactionRunner,
     ) : this(
         dao,
         roots,
@@ -90,6 +93,7 @@ class OwnDeviceLists internal constructor(
         { peer -> directory.fanOut(listOf(peer)).keys.toList() },
         // At Maximum a frame sent to every chat at once would tie the mailboxes together in time: the row waits for a frame of its chat
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
+        transaction,
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -100,6 +104,7 @@ class OwnDeviceLists internal constructor(
     /**
      * Takes what linked device [device] reports of the DID it minted under [keys]`.root`: the DID is filed, the
      * list is signed anew, the peers named by the bundles are owed it, and the device gets its copy with the spares.
+     * All but the bundles is one write: a DID that is filed is taken for one the device has its copy for.
      */
     suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys) {
         val chat = roots.of(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
@@ -108,13 +113,17 @@ class OwnDeviceLists internal constructor(
         var withoutSpare = emptyList<String>()
         if (known == null) {
             if (usedLocally(keys.did) || dao.linkedDevicesOf(keys.root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
-            dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
-            list = sign(keys.root) ?: return
-            val handedOver = handOverSpares(chat)
-            withoutSpare = chat.peers - handedOver.map { it.peer }.toSet()
-            outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, list.blob)), handedOver))))
-            // It can ring every device of every contact of the chat from now on
-            ringTokens(device.id, keys.root, chat.peers)
+            list = transaction {
+                dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
+                val signed = sign(keys.root) ?: return@transaction null
+                val handedOver = handOverSpares(chat)
+                withoutSpare = chat.peers - handedOver.map { it.peer }.toSet()
+                outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, signed.blob)), handedOver))))
+                // It can ring every device of every contact of the chat from now on
+                ringTokens(device.id, keys.root, chat.peers)
+                signed
+            } ?: return
+            outbox.flushLinking()
         } else if (known.rootDid != keys.root || known.ownerDeviceId != device.id) {
             return Logger.d(TAG, "Device keys refused: the DID belongs to another")
         }
@@ -201,6 +210,10 @@ class OwnDeviceLists internal constructor(
             )
             if (immediately) release(conversationId, recipient)
         }
+    }
+
+    private object InPlace : DatabaseTransactionRunner {
+        override suspend fun <R> invoke(block: suspend () -> R): R = block()
     }
 
     private companion object {

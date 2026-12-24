@@ -174,8 +174,11 @@ class SyncOutbox internal constructor(
         return SyncItem.Sent(conversationId, inner.toString())
     }
 
-    /** A message a stale sender missed us with, relayed to the linked devices by the main device ([StaleListRelay]). */
-    suspend fun relay(conversationId: String, from: String, receivedAt: Long, inner: String) = guarded {
+    /**
+     * A message a stale sender missed us with, relayed to the linked devices by the main device ([StaleListRelay]). Fails when
+     * it cannot be queued: the message is acknowledged after this.
+     */
+    suspend fun relay(conversationId: String, from: String, receivedAt: Long, inner: String) {
         // Behind an inbound frame, so it only waits: it leaves behind the next user frame of the chat or at a connect
         announceContacts(conversationId)
         if (enqueue(SyncItem.Recv(conversationId, from, receivedAt, inner))) flushSoon()
@@ -218,14 +221,19 @@ class SyncOutbox internal constructor(
 
     /** [items], in order, owed to the one device [ownDeviceId] only, and sent now: the snapshot of a new device is for it alone. */
     suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = guarded {
-        val device = dao.ownDeviceById(ownDeviceId) ?: return@guarded
+        queueQuietFor(ownDeviceId, items)
+        flushLinking()
+    }
+
+    /** Queues [items] for [ownDeviceId] without sending them, for a caller that writes more with them. Fails when they cannot be queued. */
+    suspend fun queueQuietFor(ownDeviceId: String, items: List<SyncItem>) {
+        val device = dao.ownDeviceById(ownDeviceId) ?: return
         val main = directory.isMain()
         for (item in items.flatMap(::pieces)) {
             if (!SyncRules.mayTravel(item.t, senderIsMain = main, receiverIsMain = device.main)) continue
             val json = SyncWire.encode(item).toString()
             if (dao.countSyncItem(device.id, json) == 0) dao.enqueueSync(SyncOutboxEntity(ownDeviceId = device.id, item = json, queuedAt = clock()))
         }
-        flushLinking()
     }
 
     /** Whether every item owed to [ownDeviceId] over the link pair has been taken by the mediator. */
@@ -250,8 +258,11 @@ class SyncOutbox internal constructor(
         if (enqueue(SyncItem.Settings(nextRev(SETTINGS_SCOPE), name, level))) flushSoon()
     }
 
-    /** Queues [item] without sending it: the call ring tokens, which come out of a receive and must not put a frame on the link pair then. */
-    suspend fun queueQuiet(item: SyncItem) = guarded {
+    /**
+     * Queues [item] without sending it: the call ring tokens, which come out of a receive and must not put a frame on the link pair
+     * then, and what is written together with more. Fails when it cannot be queued.
+     */
+    suspend fun queueQuiet(item: SyncItem) {
         for (piece in pieces(item)) enqueue(piece)
     }
 
@@ -271,7 +282,7 @@ class SyncOutbox internal constructor(
     }
 
     /** Sends the items of linking; those of the chats go with them only where all share the link pair. A request at Maximum would otherwise write to the mailbox of every chat at once. */
-    private suspend fun flushLinking() {
+    suspend fun flushLinking() = guarded {
         announceContacts(null)
         pass { it == null }
     }
@@ -315,8 +326,8 @@ class SyncOutbox internal constructor(
         for (conv in contacts.chats(if (seeded) only else null)) {
             val scope = "$CONTACT_SCOPE$conv"
             if (dao.revOf(scope) != null) continue
-            dao.putRev(SyncRevEntity(scope, 1))
             if (seeded) contacts.rows(conv)?.let { enqueue(LinkItems.contact(listOf(it))) }
+            dao.putRev(SyncRevEntity(scope, 1))
         }
         if (!seeded) dao.putRev(SyncRevEntity(CONTACT_SEEDED, 1))
     }

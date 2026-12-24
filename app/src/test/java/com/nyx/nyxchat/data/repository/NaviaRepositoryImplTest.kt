@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import android.database.sqlite.SQLiteFullException
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.model.AppError
@@ -16,6 +17,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.whenever
 import uniffi.navia_core.DidCommException
 
 /**
@@ -66,6 +68,22 @@ class NaviaRepositoryImplTest {
         val result = repository.getSecureData(CATEGORY, KEY)
 
         assertEquals(Result.Error(AppError.DatabaseError("Navia database error: DatabaseException")), result)
+    }
+
+    @Test
+    fun `a store that failed under a ratchet session is thrown, and any other failure is a result`() = runTest {
+        val full = SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+        for (failure in listOf(full, IllegalStateException())) {
+            doAnswer { throw failure }.whenever(naviaManager).startRatchetSession(any(), any(), any())
+            doAnswer { throw failure }.whenever(naviaManager).rebindRatchetPeer(any(), any(), any(), any(), any())
+
+            val outcomes = listOf(
+                runCatching { repository.startRatchetSession(OWN_DID, PEER_DID, com.nyx.nyxchat.TEST_PEER_BUNDLE) },
+                runCatching { repository.rebindRatchetPeer(OWN_DID, PEER_DID, PEER_DID, com.nyx.nyxchat.TEST_PEER_BUNDLE) {} },
+            )
+
+            for (outcome in outcomes) assertEquals(failure === full, outcome.exceptionOrNull() === full)
+        }
     }
 
     @Test

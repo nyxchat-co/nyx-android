@@ -383,7 +383,7 @@ class PayEngineIssueTest {
         val devices = object : PayDevices {
             override suspend fun isMain() = true
             override suspend fun linked(): List<String> = emptyList<String>().also { linkedAsked++ }
-            override suspend fun send(deviceId: String, items: List<SyncItem.Other>) = Unit
+            override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) = Unit
         }
         var askedAtFirstPause = -1
         val pauses = Pauses(cutBy = CancellationException("cut"), onPause = { if (askedAtFirstPause < 0) askedAtFirstPause = linkedAsked })

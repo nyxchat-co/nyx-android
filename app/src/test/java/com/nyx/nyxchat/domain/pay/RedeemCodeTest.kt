@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.pay
 
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,7 +29,7 @@ class RedeemCodeTest {
     private val devices = object : PayDevices {
         override suspend fun isMain() = main
         override suspend fun linked(): List<String> = emptyList()
-        override suspend fun send(deviceId: String, items: List<com.nyx.nyxchat.domain.sync.SyncItem.Other>) = Unit
+        override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) = Unit
     }
     private val useCase = RedeemCodeUseCase(codes, IssueCode { _, _ -> issued++.let { answers.removeFirstOrNull() ?: IssueResult.UNKNOWN } }, subscriptionUseCase(FakeUiState(), FakeFacts(), FakePlayStore()), devices)
 

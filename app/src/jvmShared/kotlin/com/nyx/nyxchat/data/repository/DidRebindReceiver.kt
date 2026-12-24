@@ -57,8 +57,9 @@ import javax.inject.Singleton
  * end whose old DID sorts first keeps its move and drops the contact's; the other gives its own up and applies it.
  *
  * The body may carry `devices`, the list of the contact's linked devices signed under `N` (protocol 7.6). It is applied
- * after the move: the devices of `O` follow `N`, and the ones the list does not name, or all of them when the rebind
- * carries none or a list that is refused, are retired. The list of `O` is gone either way.
+ * in the same transaction, since a move that is done is not run again: the devices of `O` follow `N`, and the ones the
+ * list does not name, or all of them when the rebind carries none or a list that is refused, are retired. The list of
+ * `O` is gone either way.
  */
 @Singleton
 class DidRebindReceiver @Inject constructor(
@@ -143,12 +144,12 @@ class DidRebindReceiver @Inject constructor(
             contactDao.setDid(conversation.id, newDid)
             groupInviteDao.repointInviteePairwise(oldDid, newDid)
             groupInviteDao.repointInviterPairwise(oldDid, newDid)
+            deviceLists.applyRebound(ourDid, oldDid, newDid, devices)
         }
         if (moved is Result.Error && moved.exception is AppError.ValidationError) return@holdingMoves drop("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")
         backup.mark()
         if (crossed) chatMoves.get().giveUp(conversation.id)
-        followWithDevices(ourDid, oldDid, newDid, devices)
         // The ring verifier of the pair is derived from both DIDs, so our side advertises again or the contact's first ring is refused
         advertiser.get().advertiseLater(ourDid)
         Logger.i(TAG, "A contact moved a chat to a new DID")
@@ -180,23 +181,12 @@ class DidRebindReceiver @Inject constructor(
             groupLeaveOutboxDao.retarget(groupId, oldDid, newDid)
             groupRemoveOutboxDao.retarget(groupId, oldDid, newDid)
             rebuildGroupParticipants(conversationDao, groupMemberDao, groupId, oldDid, newDid)
+            deviceLists.applyRebound(ourDid, oldDid, newDid, devices)
         }
         if (moved is Result.Error && moved.exception is AppError.ValidationError) return@withLock drop("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")
         backup.mark()
-        followWithDevices(ourDid, oldDid, newDid, devices)
         Logger.i(TAG, "A group member moved to a new DID")
-    }
-
-    /** The move is done and cannot be run again, so a list that goes wrong is logged and never thrown. */
-    private suspend fun followWithDevices(ourDid: String, oldDid: String, newDid: String, list: ByteArray?) {
-        try {
-            deviceLists.applyRebound(ourDid, oldDid, newDid, list)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "The devices of a moved contact could not follow: ${e.javaClass.simpleName}")
-        }
     }
 
     private suspend fun isServerDid(did: String): Boolean = did == BuildConfig.FIXED_MEDIATOR_DID || did == mediatorDidRepository.getOwnMediatorDid()

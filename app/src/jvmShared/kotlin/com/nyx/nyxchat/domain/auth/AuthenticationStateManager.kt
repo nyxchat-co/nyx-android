@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -169,9 +170,12 @@ constructor(
 
     /**
      * True from the moment a query of the open session finds the database damaged until the next
-     * PIN. The session is locked on it, and the login screen says why.
+     * PIN. The session is locked on it, and the login screen says why. Once in a process: a second
+     * lock over the same page would keep the user from everything that still reads, a backup included.
      */
     val chatsDamaged: StateFlow<Boolean> = _chatsDamaged.asStateFlow()
+
+    private val damageShown = AtomicBoolean(false)
 
     /**
      * Called when the user completes the ENTIRE setup flow (after accepting Terms).
@@ -188,7 +192,7 @@ constructor(
         withContext(NonCancellable) {
             sessionMutex.withLock {
                 check(chooseInitialLevel.get().ensureChosen()) { "No privacy level could be stored" }
-                startSession()
+                startSession(returning = false)
                 _isSetupCompleted.value = true
             }
 
@@ -210,7 +214,7 @@ constructor(
     suspend fun onLoginSuccess() {
         Logger.d(TAG, "Login successful")
         withContext(NonCancellable) {
-            sessionMutex.withLock { startSession() }
+            sessionMutex.withLock { startSession(returning = true) }
 
             initializeNaviaIfNeeded()
         }
@@ -239,7 +243,7 @@ constructor(
     ): T = withContext(NonCancellable) {
         val outcome = sessionMutex.withLock {
             val result = unlock()
-            if (opened(result)) startSession()
+            if (opened(result)) startSession(returning = true)
             result
         }
         if (opened(outcome)) {
@@ -525,23 +529,32 @@ constructor(
      * still be waiting to run, opens the [KeyGate] and turns `isAuthenticated` true. Called under
      * [sessionMutex]. The gate opens first because WebSocketInitializer dials as soon as
      * `isAuthenticated` turns true, and the dial packs its AUTH frame with a lazy Navia open.
-     * A database that does not open closes the gate again and gives its passphrase back, and the
-     * session stays unauthenticated.
+     * A database that does not open closes the gate again and gives its passphrase back. The
+     * session stays unauthenticated, and one that a call had kept open past the lock ends.
      *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess].
+     *
+     * @param returning a login, whose database must be there already. It is looked for before the gate
+     *   opens, as the first query past the gate would make an empty one.
      */
-    private suspend fun startSession() {
+    private suspend fun startSession(returning: Boolean) {
         cancelLockTeardown()
         _isLocked.value = false
         _chatsDamaged.value = false
-        keyGate.open()
         try {
-            databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
+            if (returning) databaseLock.requireFile()
+            keyGate.open()
+            databaseLock.openForSession(onDamaged = { if (damageShown.compareAndSet(false, true)) _chatsDamaged.value = true })
         } catch (e: Throwable) {
-            keyGate.close()
-            // The open that failed left the passphrase with the database
-            closeDatabase(event = "refused start")
+            if (_isAuthenticated.value) {
+                // The session a call, a backup or a transfer had kept: the PIN cancelled its close
+                endSession(event = "refused start")
+            } else {
+                keyGate.close()
+                // The open that failed left the passphrase with the database
+                closeDatabase(event = "refused start")
+            }
             throw e
         }
         _isAuthenticated.value = true

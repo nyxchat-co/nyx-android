@@ -17,6 +17,7 @@ import com.nyx.nyxchat.data.call.StartedActivities
 import com.nyx.nyxchat.data.diag.CrashSlot
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.diag.DiagStore
+import com.nyx.nyxchat.data.diag.QuietRefusals
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.localization.LocaleManager
 import com.nyx.nyxchat.data.network.security.CertificatePinningValidator
@@ -153,6 +154,7 @@ abstract class NyxApplicationBase :
         loadLibrary("sqlcipher")
 
         crashSlot.get().install()
+        QuietRefusals.install()
 
         initializeLocale()
 

@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.AckResult
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -47,6 +48,8 @@ class RatchetInitSender @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // The frame no session opened is acknowledged once it is asked for again
+            if (e.isStoreFailure()) throw e
             Logger.e(TAG, "Could not build an init: ${e.javaClass.simpleName}")
             DiagLog.event(DiagCode.RATCHET_INIT_FAIL, DiagKey.ERR to 0)
             null

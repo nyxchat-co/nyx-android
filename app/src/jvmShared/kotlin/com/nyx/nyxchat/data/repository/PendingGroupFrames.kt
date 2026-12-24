@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.control.handler.IncomingGroupInfoHandler
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -89,7 +90,7 @@ class PendingGroupFrames internal constructor(
      */
     override suspend fun release(groupId: String) {
         pruneExpired()
-        var failed = 0
+        val failures = ArrayList<Exception>()
         for (row in frameDao.getReleasable(groupId)) {
             val heldAgain = AtomicBoolean(false)
             releasing[rowKey(row.groupId, row.senderDid, row.wireId)] = heldAgain
@@ -103,13 +104,14 @@ class PendingGroupFrames internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed++
+                failures += e
                 Logger.e(TAG, "Kept frame failed on release: ${e.javaClass.simpleName}")
             } finally {
                 releasing.remove(rowKey(row.groupId, row.senderDid, row.wireId))
             }
         }
-        check(failed == 0) { "$failed held frame(s) failed on release" }
+        failures.firstOrNull { it.isStoreFailure() }?.let { throw it }
+        check(failures.isEmpty()) { "${failures.size} held frame(s) failed on release" }
     }
 
     override suspend fun pruneExpired() {

@@ -31,12 +31,15 @@ class DeviceMinter @Inject constructor(
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
             val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
-            devices.putThisDevice(did, chat.root, ik)
             val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
-            for (part in parts) {
-                val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
-                outbox.queue(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
+            // A DID kept without its report would be passed over by every later pass, and never reach the main device
+            devices.putThisDevice(did, chat.root, ik) {
+                for (part in parts) {
+                    val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
+                    outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
+                }
             }
+            outbox.flush()
             count++
         }
         return count

@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nyx.nyxchat.data.local.database.AppDatabase
+import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
@@ -17,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
@@ -162,6 +162,31 @@ class SessionOpenHelperDeviceTest {
     }
 
     @Test
+    fun a_login_finds_a_missing_or_empty_file_damaged_and_a_new_database_passes_before_its_first_close() = runBlocking {
+        System.loadLibrary("sqlcipher")
+        val name = "session-helper-missing-test.db"
+        context.deleteDatabase(name)
+        keyGate.load(keys())
+        keyGate.open()
+        val path = context.getDatabasePath(name)
+        val lock = SessionOpenHelperFactory(keyGate, { damagedDatabase }, file = { path })
+        damagedDatabase = DatabaseEncryptionHelper(keyGate, lock).createEncryptedDatabase(context, AppDatabase::class.java, name).build()
+        try {
+            assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.requireFile() } }
+            path.createNewFile()
+            assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.requireFile() } }
+            assertEquals(0L, path.length())
+
+            path.delete()
+            lock.openForSession()
+            lock.requireFile()
+        } finally {
+            damagedDatabase.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun a_file_whose_start_or_end_is_damaged_is_refused_at_the_pin_and_never_deleted() = onADamagedFile(
         { it.also { bytes -> bytes.fill(0x5a, 0, 16) } },
         { it.also { bytes -> bytes.fill(0x5a, 200, 264) } },
@@ -176,31 +201,36 @@ class SessionOpenHelperDeviceTest {
     }
 
     @Test
-    fun a_page_damaged_under_a_session_ends_it_and_the_rest_reads_at_the_next_pin() = onADamagedFile(
+    fun a_page_damaged_under_a_session_takes_its_query_or_transaction_and_the_rest_reads_and_writes_on_at_every_pin() = onADamagedFile(
         { it.also { bytes -> bytes.fill(0x5a, contactsPage * PAGE_BYTES + 100, contactsPage * PAGE_BYTES + 164) } },
     ) { lock, database ->
         var told = 0
-        lock.openForSession(onDamaged = { told++ })
+        var rev = 7L
+        repeat(2) {
+            lock.openForSession(onDamaged = { told++ })
+            val revs = Channel<Long?>(Channel.UNLIMITED)
+            val collector = CoroutineScope(Dispatchers.IO)
+            database.accountDao().observeAvatarRev().endOnLock().onEach { revs.send(it) }.launchIn(collector)
+            assertEquals(rev, withTimeout(10_000) { revs.receive() })
 
-        // The read that meets the page, then a write of the connection SQLCipher has given up
-        val failures = listOf(
-            runCatching { database.contactDao().getContactById("a") },
-            runCatching { database.accountDao().setAvatarRev(8) },
-        ).map { it.exceptionOrNull() }
-        assertTrue("failed with $failures", failures.all { it != null && it.isLockRefusal() })
-        assertEquals(1, told)
+            val meetings: List<suspend () -> Unit> = listOf(
+                { database.contactDao().getContactById("a") },
+                { database.withTransaction { database.contactDao().getContactById("a") } },
+            )
+            for (meet in meetings) {
+                val failure = runCatching { meet() }.exceptionOrNull()
+                assertTrue("failed with $failure", failure?.isLockRefusal() == true)
+                database.accountDao().setAvatarRev(++rev)
+                while (withTimeout(10_000) { revs.receive() } != rev) Unit
+            }
+            assertEquals(it + 1, told)
+            collector.cancel()
 
-        // The next PIN, with the database still open, as during a call
-        lock.openForSession()
-        assertEquals(7L, database.accountDao().observeAvatarRev().first())
-
-        // And after the lock has closed it
-        keyGate.close()
-        lock.closeForLock()
-        keyGate.load(keys())
-        keyGate.open()
-        lock.openForSession()
-        assertEquals(7L, database.accountDao().observeAvatarRev().first())
+            keyGate.close()
+            lock.closeForLock()
+            keyGate.load(keys())
+            keyGate.open()
+        }
     }
 
     private lateinit var damagedDatabase: AppDatabase
@@ -208,7 +238,7 @@ class SessionOpenHelperDeviceTest {
 
     private fun keys() = UnwrappedKeys(ByteArray(32) { 5 }, ByteArray(32) { 6 })
 
-    /** Runs [check] on the app's database after each of [damages] to its closed file, and holds the file to its damaged bytes. */
+    /** Runs [check] on the app's database after each of [damages] to its closed file, and holds the damaged pages to their bytes. */
     private fun onADamagedFile(vararg damages: (ByteArray) -> ByteArray, check: suspend (SessionOpenHelperFactory, AppDatabase) -> Unit) = runBlocking {
         System.loadLibrary("sqlcipher")
         val name = "session-helper-damage-test.db"
@@ -228,7 +258,8 @@ class SessionOpenHelperDeviceTest {
             }
             damagedDatabase.close()
             val path = context.getDatabasePath(name)
-            val damaged = damage(path.readBytes())
+            val intact = path.readBytes()
+            val damaged = damage(intact.copyOf())
             path.writeBytes(damaged)
             damagedDatabase = build()
             try {
@@ -236,7 +267,12 @@ class SessionOpenHelperDeviceTest {
             } finally {
                 damagedDatabase.close()
             }
-            assertArrayEquals(damaged, path.readBytes())
+            val after = path.readBytes()
+            for (page in damaged.indices step PAGE_BYTES) {
+                val bytes = damaged.copyOfRange(page, page + PAGE_BYTES)
+                if (!bytes.contentEquals(intact.copyOfRange(page, page + PAGE_BYTES))) assertArrayEquals(bytes, after.copyOfRange(page, page + PAGE_BYTES))
+            }
+            assertTrue(after.size >= damaged.size)
             context.deleteDatabase(name)
         }
     }

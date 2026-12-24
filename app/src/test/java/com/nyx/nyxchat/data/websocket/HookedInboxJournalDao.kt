@@ -15,36 +15,41 @@ class HookedInboxJournalDao(private val real: InboxJournalDao) : InboxJournalDao
     /** Runs after every [markDone]; ending the session's scope from it is a process killed after the row settled, before the ACK. */
     var afterMarkDone: suspend () -> Unit = {}
 
-    override suspend fun insert(row: InboxJournalEntity): Long = real.insert(row)
+    /** Set, every call fails with it, as on a database that closed or was found damaged. */
+    var refusal: Exception? = null
 
-    override suspend fun get(digest: String): InboxJournalEntity? = real.get(digest)
+    private suspend fun <T> refusing(call: suspend () -> T): T = refusal?.let { throw it } ?: call()
 
-    override suspend fun getByMessage(senderDid: String, messageId: String): InboxJournalEntity? = real.getByMessage(senderDid, messageId)
+    override suspend fun insert(row: InboxJournalEntity): Long = refusing { real.insert(row) }
 
-    override suspend fun pending(): List<InboxJournalEntity> = real.pending()
+    override suspend fun get(digest: String): InboxJournalEntity? = refusing { real.get(digest) }
+
+    override suspend fun getByMessage(senderDid: String, messageId: String): InboxJournalEntity? = refusing { real.getByMessage(senderDid, messageId) }
+
+    override suspend fun pending(): List<InboxJournalEntity> = refusing { real.pending() }
 
     override suspend fun markDone(digest: String): Int {
-        val changed = real.markDone(digest)
+        val changed = refusing { real.markDone(digest) }
         afterMarkDone()
         return changed
     }
 
-    override suspend fun markDead(digest: String): Int = real.markDead(digest)
+    override suspend fun markDead(digest: String): Int = refusing { real.markDead(digest) }
 
-    override suspend fun incrementAttempts(digest: String): Int = real.incrementAttempts(digest)
+    override suspend fun incrementAttempts(digest: String): Int = refusing { real.incrementAttempts(digest) }
 
-    override suspend fun releaseAttempt(digest: String): Int = real.releaseAttempt(digest)
+    override suspend fun releaseAttempt(digest: String): Int = refusing { real.releaseAttempt(digest) }
 
-    override suspend fun claim(digest: String): InboxJournalEntity? = real.claim(digest)
+    override suspend fun claim(digest: String): InboxJournalEntity? = refusing { real.claim(digest) }
 
-    override suspend fun pruneSettledBefore(cutoff: Long): Int = real.pruneSettledBefore(cutoff)
+    override suspend fun pruneSettledBefore(cutoff: Long): Int = refusing { real.pruneSettledBefore(cutoff) }
 
-    override suspend fun count(): Int = real.count()
+    override suspend fun count(): Int = refusing { real.count() }
 
     override suspend fun admit(candidate: InboxJournalEntity): InboxAdmission {
         beforeAdmit()
-        return real.admit(candidate)
+        return refusing { real.admit(candidate) }
     }
 
-    override suspend fun recordFailure(digest: String, maxAttempts: Int): InboxJournalEntity? = real.recordFailure(digest, maxAttempts)
+    override suspend fun recordFailure(digest: String, maxAttempts: Int): InboxJournalEntity? = refusing { real.recordFailure(digest, maxAttempts) }
 }

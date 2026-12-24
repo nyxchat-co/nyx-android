@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
+import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
@@ -142,6 +143,34 @@ class DeviceListsTest {
         assertEquals("tag-3", directory.listTag(ROOT))
         verify(ratchet).pinPeerKey(eq(OUR), eq(D1), any())
         verify(ratchet).pinPeerKey(eq(OUR), eq(D2), any())
+    }
+
+    @Test
+    fun `a list whose ring tokens could not be queued is not stored, so its next copy is taken`() = runTest {
+        val handed = mutableListOf<List<String>>()
+        val lists = DeviceLists(
+            database.deviceDao(),
+            directory,
+            peers,
+            dagger.Lazy { ratchet },
+            database.conversationDao(),
+            database.groupMemberDao(),
+            database.transactionRunner(),
+            verify = { blob, root -> verdict(blob, root) },
+            clock = { NOW },
+            peerDevicesChanged = { _, devices ->
+                handed += devices
+                check(handed.size > 1)
+            },
+        )
+        accept(list(3, ROOT, D1))
+        val row = DevicesFrame(ByteArray(4), emptyList())
+
+        assertTrue(runCatching { lists.applyRow(OUR, ROOT, row) }.isFailure)
+        assertNull(directory.listTag(ROOT))
+
+        assertTrue(lists.applyRow(OUR, ROOT, row))
+        assertEquals(listOf(listOf(D1), listOf(D1)), handed)
     }
 
     @Test

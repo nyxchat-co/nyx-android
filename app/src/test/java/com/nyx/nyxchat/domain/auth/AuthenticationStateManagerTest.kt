@@ -44,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
@@ -1056,6 +1057,43 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
+    fun `should end the session when the PIN during a deferred close finds a database that does not open again`() = runTest {
+        // Given - damage locked the session during an engaged call
+        signIn()
+        engagedCall.engaged.value = true
+        manager.onLocked()
+        runCurrent()
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow ChatsDamagedException(IllegalStateException()) }
+
+        // When
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndLogin() } }
+
+        // Then - nothing of the session is left without its keys, though the call is still engaged
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+        verify(disconnectWebSocketUseCase).invoke()
+        verify(databaseLock).closeForLock()
+        verify(naviaInitializer).cleanupOnLogout()
+    }
+
+    @Test
+    fun `should ask for the lock over a damaged database once per process`() = runTest {
+        val onDamaged = argumentCaptor<() -> Unit>()
+        signIn()
+        verify(databaseLock).openForSession(onDamaged.capture())
+        onDamaged.lastValue.invoke()
+        assertTrue(manager.chatsDamaged.value)
+        manager.onLocked()
+        runCurrent()
+
+        signIn()
+        verify(databaseLock, times(2)).openForSession(onDamaged.capture())
+        onDamaged.lastValue.invoke()
+        assertFalse(manager.chatsDamaged.value)
+        assertTrue(manager.isAuthenticated.value)
+    }
+
+    @Test
     fun `should close once when the user logs out during a deferred close`() = runTest {
         // Given - locked during an engaged call
         signIn()
@@ -1148,6 +1186,28 @@ class AuthenticationStateManagerTest {
 
         assertFalse(manager.isSetupCompleted.value)
         assertFalse(manager.isAuthenticated.value)
+    }
+
+    @Test
+    fun `a login stops before the gate opens when the database file is gone, and a setup does not ask for one`() = runTest {
+        val gateAtCheck = mutableListOf<Boolean>()
+        databaseLock.stub {
+            onBlocking { requireFile() } doSuspendableAnswer {
+                gateAtCheck += keyGate.isOpen
+                throw ChatsDamagedException(IllegalStateException())
+            }
+        }
+
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndLogin() } }
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndStartSession({ keyGate.load(testKeys()) }, { true }) } }
+
+        assertEquals(listOf(false, false), gateAtCheck)
+        assertFalse(keyGate.isOpen)
+        assertFalse(manager.isAuthenticated.value)
+        verify(databaseLock, never()).openForSession(any())
+
+        manager.unlockAndCompleteSetup()
+        assertTrue(manager.isAuthenticated.value)
     }
 
     @Test
