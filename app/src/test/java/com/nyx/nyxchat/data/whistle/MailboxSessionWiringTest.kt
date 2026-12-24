@@ -94,7 +94,7 @@ class MailboxSessionWiringTest {
 
                 override val isLevelChosen = true
             },
-            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, backgroundScope, StandardTestDispatcher(testScheduler),
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, mock(), backgroundScope, StandardTestDispatcher(testScheduler),
         )
             .also { it.start() }
     }

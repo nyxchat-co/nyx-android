@@ -7,4 +7,7 @@ interface MainSocketSettler {
 
     /** Connects the main socket before a main-bound DID is advertised, and waits for it to be up. */
     suspend fun bringUp()
+
+    /** [bringUp] when the receive DIDs do not keep the main socket up by themselves: an answer that waited is about to go out. */
+    suspend fun bringUpIfUnwanted()
 }

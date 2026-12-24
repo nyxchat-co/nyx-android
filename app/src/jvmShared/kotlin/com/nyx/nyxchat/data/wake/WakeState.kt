@@ -39,6 +39,8 @@ data class WakeState(
     val days: Map<Long, DayTags> = emptyMap(),
     val cursor: WakeCursor? = null,
     val pending: Set<String> = emptySet(),
+    /** When the daily main connection is due, epoch millis; 0 before the first was drawn. Drawn whether or not anything waits for it. */
+    val mainDialAt: Long = 0L,
 ) {
     /** [toString] holds counts only. */
     override fun toString(): String = "WakeState(slots=${slots.size}, days=${days.size}, pending=${pending.size})"

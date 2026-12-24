@@ -641,6 +641,21 @@ object AppConstants {
         const val CATCH_UP_GAP_MIN_MS = 2_000L
         const val CATCH_UP_GAP_MAX_MS = 30_000L
 
+        /** The daily main connection at Maximum: the next is due a random time after the last one. */
+        const val MAIN_DIAL_GAP_MIN_MS = 12 * 60 * 60 * 1_000L
+        const val MAIN_DIAL_GAP_MAX_MS = 36 * 60 * 60 * 1_000L
+
+        /** A due one first waits this long, at random, apart from the mailbox links an opened app dials; at most [MAIN_DIAL_APART_LATE_MS] when a scan is within [MAIN_DIAL_LATE_MS] of its end. */
+        const val MAIN_DIAL_APART_MIN_MS = 30_000L
+        const val MAIN_DIAL_APART_MAX_MS = 180_000L
+        const val MAIN_DIAL_APART_LATE_MS = 60_000L
+        const val MAIN_DIAL_LATE_MS = 48 * 60 * 60 * 1_000L
+
+        /** The wait for it to connect, for another try if it did not, and its length: past [Invite.DRAIN_SETTLE_MS]. */
+        const val MAIN_DIAL_WAIT_MS = 5 * 60 * 1_000L
+        const val MAIN_DIAL_RETRY_MS = 60 * 60 * 1_000L
+        const val MAIN_DIAL_HOLD_MS = 180_000L
+
         /** The sweep: the gap between two mailboxes, in milliseconds. */
         const val SWEEP_GAP_MIN_MS = 30_000L
         const val SWEEP_GAP_MAX_MS = 90_000L

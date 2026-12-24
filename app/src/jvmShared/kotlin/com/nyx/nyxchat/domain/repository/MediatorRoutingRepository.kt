@@ -30,6 +30,12 @@ interface MediatorRoutingRepository {
     suspend fun conversationReceiveDids(): List<String>
 
     /**
+     * Those of [conversationReceiveDids] whose PENDING conversation has waited for the inviter's accept longer
+     * than [ageMs]. Read-only.
+     */
+    suspend fun waitingReceiveDids(ageMs: Long): List<String>
+
+    /**
      * Our DID on every PENDING DIRECT conversation that [conversationReceiveDids] left out for its
      * age, from the moment it passes the invite TTL until
      * [com.nyx.nyxchat.constants.AppConstants.Mediator.ATTRIBUTE_PURGE_MS] after that. A row that

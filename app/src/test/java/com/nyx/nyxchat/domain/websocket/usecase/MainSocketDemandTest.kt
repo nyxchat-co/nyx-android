@@ -4,10 +4,12 @@ import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -40,7 +42,7 @@ class MainSocketDemandTest {
             whenever(routing.conversationReceiveDids()).thenReturn(case.conversations)
             whenever(invites.pendingInviteDids()).thenReturn(case.invites)
 
-            assertEquals(case.name, case.demand, MainSocketDemand(invites, routing, HeldMailboxes(case.mailboxes, case.rebinding), push)())
+            assertEquals(case.name, case.demand, demand(invites, routing, HeldMailboxes(case.mailboxes, case.rebinding))())
         }
     }
 
@@ -53,11 +55,11 @@ class MainSocketDemandTest {
         val mailboxes = HeldMailboxes(setOf(BOX))
         whenever(push.isUnregisterOwed()).thenReturn(false)
 
-        assertEquals(false, MainSocketDemand(invites, routing, mailboxes, push)())
+        assertEquals(false, demand(invites, routing, mailboxes)())
 
         whenever(push.isUnregisterOwed()).thenReturn(true)
 
-        assertEquals(true, MainSocketDemand(invites, routing, mailboxes, push)())
+        assertEquals(true, demand(invites, routing, mailboxes)())
     }
 
     @Test
@@ -73,8 +75,8 @@ class MainSocketDemandTest {
             override suspend fun speakingAs(dids: List<String>) = dids.map { if (it == MAIN) BOX else it }
         }
 
-        assertEquals(false, MainSocketDemand(invites, routing, HeldMailboxes(setOf(BOX)), push, linked)())
-        assertEquals(true, MainSocketDemand(invites, routing, HeldMailboxes(setOf(BOX)), push)())
+        assertEquals(false, demand(invites, routing, HeldMailboxes(setOf(BOX)), linked)())
+        assertEquals(true, demand(invites, routing, HeldMailboxes(setOf(BOX)))())
     }
 
     @Test
@@ -84,10 +86,47 @@ class MainSocketDemandTest {
         whenever(push.isUnregisterOwed()).thenReturn(false)
         whenever(routing.conversationReceiveDids()).thenThrow(IllegalStateException("unreadable"))
 
-        assertEquals(true, MainSocketDemand(invites, routing, HeldMailboxes(setOf(BOX)), push)())
+        assertEquals(true, demand(invites, routing, HeldMailboxes(setOf(BOX)))())
     }
 
+    @Test
+    fun `at Maximum a DID that only waits is demand for the daily connection alone, below it for the socket as before`() = runTest {
+        val invites: InviteRepository = mock()
+        val routing: MediatorRoutingRepository = mock()
+        whenever(routing.conversationReceiveDids()).thenReturn(listOf(BOX, SCAN))
+        whenever(routing.waitingReceiveDids(any())).thenReturn(listOf(SCAN))
+        whenever(invites.pendingInviteDids()).thenReturn(listOf(MAIN))
+        whenever(invites.waitingInviteDids()).thenReturn(listOf(MAIN))
+        val demand = demand(invites, routing, HeldMailboxes(setOf(BOX)))
+
+        assertEquals(false, demand())
+        demand.draining = true
+        assertEquals(true, demand())
+        demand.draining = false
+        maximum = false
+        assertEquals(true, demand())
+        maximum = true
+        whenever(invites.waitingInviteDids()).thenReturn(emptyList())
+        assertEquals("an invite in its first 26 hours", true, demand())
+    }
+
+    private var maximum = true
+
+    private fun demand(invites: InviteRepository, routing: MediatorRoutingRepository, mailboxes: MailboxDids, devices: DeviceReceiveDids = DeviceReceiveDids.None) = MainSocketDemand(
+        invites,
+        routing,
+        mailboxes,
+        push,
+        devices,
+        object : MaxAnonymityMode {
+            override fun isOn() = maximum
+
+            override val isLevelChosen = true
+        },
+    )
+
     private companion object {
+        const val SCAN = "did:peer:2.EzScan"
         const val BOX = "did:peer:2.EzBox"
         const val MAIN = "did:peer:2.EzMain"
     }

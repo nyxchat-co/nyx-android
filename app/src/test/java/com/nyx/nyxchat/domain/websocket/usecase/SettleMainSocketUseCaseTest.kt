@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.domain.websocket.usecase
 
 import com.nyx.nyxchat.domain.push.usecase.UnregisterPushOnMediatorUseCase
+import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -16,7 +19,9 @@ class SettleMainSocketUseCaseTest {
     private val disconnect: DisconnectWebSocketUseCase = mock()
     private val unregisterPush: UnregisterPushOnMediatorUseCase = mock()
 
-    private val settle = SettleMainSocketUseCase(demand, connect, disconnect, unregisterPush, mock())
+    private val webSocket: WebSocketRepository = mock { on { isConnected }.thenReturn(MutableStateFlow(true)) }
+
+    private val settle = SettleMainSocketUseCase(demand, connect, disconnect, unregisterPush, webSocket)
 
     @Test
     fun `a main-bound DID keeps the socket up`() = runTest {
@@ -40,5 +45,16 @@ class SettleMainSocketUseCaseTest {
             verify(disconnect)()
         }
         verify(connect, never())()
+    }
+
+    @Test
+    fun `an answer that waited dials only when nothing else keeps the socket up`() = runTest {
+        whenever(demand()).thenReturn(true, false)
+
+        settle.bringUpIfUnwanted()
+        verify(connect, never())(any())
+        settle.bringUpIfUnwanted()
+
+        verify(connect)(force = true)
     }
 }
