@@ -184,7 +184,7 @@ class SessionOpenHelperRoomTest {
         factory.openForSession(onDamaged = { told.incrementAndGet() })
 
         repeat(2) {
-            val failure = runCatching { database.contactDao().getContactCount() }.exceptionOrNull()
+            val failure = runCatching { database.contactDao().getNicknames() }.exceptionOrNull()
             assertTrue("failed with $failure", failure is SQLiteDatabaseCorruptException && failure.isLockRefusal())
         }
         val first = runCatching { database.contactDao().getAllContacts().firstOrRefusal() }.exceptionOrNull()
