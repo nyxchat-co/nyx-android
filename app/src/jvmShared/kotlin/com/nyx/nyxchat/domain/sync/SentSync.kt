@@ -37,6 +37,12 @@ interface SentSync {
     /** [conversationId] goes on with two new DIDs after a new invite: the other devices are told of the chat again. */
     suspend fun chatMended(conversationId: String)
 
+    /** We removed [memberDid] from our group [groupId] on this device: the other devices remove the member too. */
+    suspend fun memberRemoved(groupId: String, memberDid: String)
+
+    /** We left [groupId] on this device, asking the members to [erase] what we wrote or not: the other devices leave it too. */
+    suspend fun groupLeft(groupId: String, erase: Boolean)
+
     object None : SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
         override suspend fun flush() = Unit
@@ -48,5 +54,7 @@ interface SentSync {
         override suspend fun settingsChanged(name: String?, level: String?) = Unit
         override suspend fun chatDeleted(conversationId: String) = Unit
         override suspend fun chatMended(conversationId: String) = Unit
+        override suspend fun memberRemoved(groupId: String, memberDid: String) = Unit
+        override suspend fun groupLeft(groupId: String, erase: Boolean) = Unit
     }
 }

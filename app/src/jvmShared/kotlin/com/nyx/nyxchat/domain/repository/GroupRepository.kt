@@ -43,9 +43,6 @@ interface GroupRepository {
      */
     suspend fun getOurGroupDid(groupId: String): String?
 
-    /** The group DID of [groupId]'s creator as our own row records it; null when we are not in the group or it records none. */
-    suspend fun getCreatorDid(groupId: String): String?
-
     /**
      * Gets the current members of a group; members who left are not listed.
      */

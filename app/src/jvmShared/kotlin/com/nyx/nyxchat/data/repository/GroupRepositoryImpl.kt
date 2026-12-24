@@ -152,8 +152,6 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getOurGroupDid(groupId: String): String? = groupMemberDao.getOurGroupDid(groupId)
 
-    override suspend fun getCreatorDid(groupId: String): String? = groupMemberDao.getAdminDid(groupId)
-
     override fun getGroupMembers(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersForGroup(groupId).endOnLock().map { entities ->
         val pictures = contactPictures(groupId)
         GroupMapper.toMemberDomainModels(entities).map { member -> pictures[member.groupDid]?.let { member.copy(picture = it) } ?: member }
@@ -401,7 +399,7 @@ class GroupRepositoryImpl @Inject constructor(
      * The body of [removeMember]'s transaction. The caller holds [rosterLock].
      *
      * - Only an ACTIVE group whose creator our own row says we are, and only a current member other
-     *   than us.
+     *   than us. Another device of ours can name the member by the DID they moved from.
      * - The members owed the removal are read before the member's row changes: every current
      *   member other than us, the removed member included, who would otherwise keep sending to the
      *   group and never learn why nothing comes back. A member a roster adds later is queued for
@@ -410,11 +408,12 @@ class GroupRepositoryImpl @Inject constructor(
      *
      * @return how many members are owed the removal, or null when nothing was written
      */
-    private suspend fun applyRemovalAsCreator(groupId: String, memberGroupDid: String, removedAt: Long): Int? {
+    private suspend fun applyRemovalAsCreator(groupId: String, did: String, removedAt: Long): Int? {
         val conversation = conversationDao.getConversationById(groupId) ?: return null
         if (conversation.type != ConversationType.GROUP.name || conversation.status != ConversationStatus.ACTIVE.name) return null
         val ourRow = groupMemberDao.getSelfMember(groupId) ?: return null
         if (ourRow.adminDid == null || ourRow.adminDid != ourRow.groupDid) return null
+        val memberGroupDid = groupMemberDao.currentDidOf(groupId, did)
         val member = groupMemberDao.getMember(groupId, memberGroupDid) ?: return null
         if (member.isSelf || member.leftAt != null) return null
 

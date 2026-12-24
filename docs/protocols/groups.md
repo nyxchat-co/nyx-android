@@ -148,6 +148,8 @@ leave.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
-- A creator's linked device can remove a member too. The members apply it, but the account's main device does not take
-  a removal from a linked one, so it keeps showing and writing to that member.
+- A person's devices tell each other of a removal and a leave, but not of an invite one of them made or of the
+  group's new name or picture: the others keep the old name and do not count the new member until a roster names it.
+  At Maximum a leave stays on the device it was made on, because the group's mailbox, the only way such a message may
+  take there, is gone with the leave.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

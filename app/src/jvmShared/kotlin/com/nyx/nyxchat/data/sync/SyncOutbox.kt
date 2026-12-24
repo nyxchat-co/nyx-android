@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
@@ -111,11 +112,18 @@ class SyncOutbox internal constructor(
     }
 
     /** The chat [conversationId] was deleted for everyone here: the other devices delete it as the peer's own `chat-delete` would. */
-    override suspend fun chatDeleted(conversationId: String) = guarded {
+    override suspend fun chatDeleted(conversationId: String) = act(conversationId, ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject())
+
+    override suspend fun memberRemoved(groupId: String, memberDid: String) = act(groupId, DidCommTypes.GROUP_REMOVE, JSONObject().put("group_id", groupId).put("did", memberDid))
+
+    override suspend fun groupLeft(groupId: String, erase: Boolean) = act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase))
+
+    /** Owes the other devices a frame of [type] in [conversationId] that no peer got in this form. */
+    private suspend fun act(conversationId: String, type: String, body: JSONObject) = guarded {
         val inner = JSONObject()
             .put("id", UUID.randomUUID().toString())
-            .put("type", ChatDeleteCodec.TYPE_CHAT_DELETE)
-            .put("body", JSONObject())
+            .put("type", type)
+            .put("body", body.toString())
             .put("created_time", clock())
             .toString()
         if (enqueue(SyncItem.Sent(conversationId, inner))) flushChat(conversationId)
@@ -406,7 +414,7 @@ class SyncOutbox internal constructor(
         JSONObject()
             .put("id", json.getString("id"))
             .put("type", json.getString("type"))
-            .put("body", json.get("body"))
+            .put("body", json.get("body").toString())
             .put("created_time", if (json.has("created_time")) json.getLong("created_time") else createdAt)
             .toString()
     } catch (e: JSONException) {

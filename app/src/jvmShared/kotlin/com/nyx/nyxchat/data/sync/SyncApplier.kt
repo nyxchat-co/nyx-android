@@ -23,8 +23,8 @@ fun interface OtherSyncItems {
 /**
  * Takes the items of a `sync` body that came over a link pair (protocol 7.7). The sender is the
  * device whose link DID the frame came from; a frame from any other DID is dropped. Every item
- * is checked against [SyncRules] before it is applied, and a `sent` group removal only from the main device (the creator's own
- * device: a linked one is no creator), so a device that sends what it may not has
+ * is checked against [SyncRules] before it is applied, and a `sent` group removal of a linked device only while that
+ * device is in the list signed for our DID in the group, as the members check it, so a device that sends what it may not has
  * that item dropped and the rest of its frame applied. An item of a chat or setting is applied only
  * when its rev is above the one held; a `settings` item never lowers the level ([SyncStore.applySettings]).
  *
@@ -69,8 +69,8 @@ class SyncApplier internal constructor(
                 Logger.d(TAG, "Sync item dropped: its sender may not send it")
                 continue
             }
-            if (item is SyncItem.Sent && !device.main && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) {
-                Logger.d(TAG, "Sync item dropped: a group removal is the main device's")
+            if (item is SyncItem.Sent && !device.main && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE && !dao.isListedInGroup(device.id, item.conv)) {
+                Logger.w(TAG, "Sync item dropped: a group removal of a device that is not listed in the group")
                 continue
             }
             take(device, item)
@@ -80,6 +80,7 @@ class SyncApplier internal constructor(
     /**
      * A frame between our two devices on the mailboxes of [conversation] (Maximum). It carries items of that chat only: a
      * linking item or a setting, and an item of any other chat, is dropped, so a chat's mailbox never does what the link pair does.
+     * Only a device in the list of this chat's root resolves to [conversation], so a group removal needs no check of its own here.
      */
     private suspend fun applyInConversation(conversation: String, body: Any?) {
         val receiverIsMain = directory.isMain()
@@ -96,7 +97,6 @@ class SyncApplier internal constructor(
                 Logger.d(TAG, "Sync item dropped: it does not belong on this chat's mailboxes")
                 continue
             }
-            if (item is SyncItem.Sent && receiverIsMain && SyncWire.typeOf(item) == DidCommTypes.GROUP_REMOVE) continue
             take(null, item)
         }
     }

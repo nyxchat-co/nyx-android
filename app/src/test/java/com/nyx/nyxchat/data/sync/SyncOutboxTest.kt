@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.test.advanceTimeBy
@@ -295,6 +296,29 @@ class SyncOutboxTest {
         val item = wire.sent.single().items.single() as SyncItem.Sent
         assertEquals(CONV, item.conv)
         assertEquals(ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject(item.inner).getString("type"))
+    }
+
+    @Test
+    fun `a structured body goes out as text`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.sent(CONV, JSONObject(ENVELOPE).put("body", JSONObject().put("id", "w1")).toString(), NOW)
+
+        assertEquals("""{"id":"w1"}""", JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner).get("body"))
+    }
+
+    @Test
+    fun `a removal and a leave go out as the frames a member gets`() = runTest {
+        pairWith(otherIsMain = false)
+
+        outbox.memberRemoved(CONV, "did:peer:carol")
+        outbox.groupLeft(CONV, erase = true)
+
+        val inners = wire.sent.flatMap { it.items }.map { JSONObject((it as SyncItem.Sent).inner) }
+        assertEquals(listOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE), inners.map { it.getString("type") })
+        val bodies = inners.map { JSONObject(it.getString("body")) }
+        assertEquals(CONV to "did:peer:carol", bodies[0].getString("group_id") to bodies[0].getString("did"))
+        assertEquals(CONV to true, bodies[1].getString("group_id") to bodies[1].getBoolean("erase"))
     }
 
     @Test
