@@ -409,6 +409,8 @@ class PayEngine internal constructor(
         val current = PayEpoch.of(now)
         val next = PayEpoch.next(current)
         if (next !in PayEpoch.wanted(now) || wallet.tokenCount(next) == 0) return
+        // A phone restored from a backup has none of this month's marks to renew until its chats are asked for
+        markChats()
         val due = wallet.funded(current).filter { it.via == null }.filterNot { wallet.isFunded(it.did, it.kind, next) }
         if (due.isEmpty()) return
         val wait = notBeforeOf("fund-$next", now) - now

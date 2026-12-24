@@ -105,4 +105,19 @@ class PayEngineCatchUpTest {
         assertEquals(listOf<String?>("mailbox"), funds.vias)
         assertTrue(pauses.taken.single() in 1..PayEngine.MAILBOX_SPREAD_MS)
     }
+
+    @Test
+    fun `a phone restored in the last week of a month marks its chats for both months, though the backup carries no marks`() = runTest {
+        wallet.give("2026-12", 100)
+        wallet.give(january, 100)
+        val december = ScriptedFunds(epoch = "2026-12", word = "already")
+
+        engineOf(wallet = wallet, state = state, funds = december, now = LATE_DECEMBER, chats = { listOf(ActiveChat("own-1", emptyList()), ActiveChat("own-group", emptyList())) }).run()
+
+        assertEquals(
+            setOf("2026-12", january).flatMap { epoch -> listOf("own-1", "own-group").map { Triple(it, MarkKind.IN, epoch) } }.toSet(),
+            wallet.fundedMarks,
+        )
+        assertEquals("a mark the mediator holds costs nothing", 100, wallet.freshCount("2026-12"))
+    }
 }
