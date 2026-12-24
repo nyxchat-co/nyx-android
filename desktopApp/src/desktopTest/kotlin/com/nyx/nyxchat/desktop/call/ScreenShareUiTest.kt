@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallVideo
 import com.nyx.nyxchat.domain.pay.PaywallRequests
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.ui.call.CallDeviceSelector
 import com.nyx.nyxchat.ui.call.DeviceKind
 import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
@@ -123,7 +124,9 @@ class ScreenShareUiTest {
         whenever(controller.video).thenReturn(video)
         val auth = mock<AuthenticationStateManager>()
         whenever(auth.isLocked).thenReturn(MutableStateFlow(locked))
-        val viewModel = GroupCallViewModel({ controller }, PaywallRequests(), auth)
+        val pictures = mock<ProfilePictureRepository>()
+        whenever(pictures.observeOwn()).thenReturn(MutableStateFlow(null))
+        val viewModel = GroupCallViewModel({ controller }, PaywallRequests(), auth, pictures)
         androidx.compose.runtime.CompositionLocalProvider(
             LocalCallDeviceSelector provides NoDevices,
             LocalScreenShare provides NoScreens,

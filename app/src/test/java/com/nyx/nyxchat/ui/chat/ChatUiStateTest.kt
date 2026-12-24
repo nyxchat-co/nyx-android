@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -382,6 +383,26 @@ class ChatUiStateTest {
 
         assertEquals("Carol", state.senderNameFor("did:peer:2.carol"))
         assertEquals(listOf("did:peer:2.self", "did:peer:2.alice"), state.members.map { it.groupDid })
+    }
+
+    @Test
+    fun `a nickname names the person in a direct chat and in a group, and our row has our picture`() {
+        val direct = direct()
+        val peer = direct.participants.first { !it.isCurrentUser }.userId
+        val own = direct.participants.first { it.isCurrentUser }.userId
+        assertEquals("Mum", ChatUiState(conversation = direct.copy(nickname = "Mum")).senderNameFor(peer))
+        assertEquals("Current User", ChatUiState(conversation = direct.copy(nickname = "Mum")).senderNameFor(own))
+
+        val state = ChatUiState(
+            conversation = group().copy(memberNicknames = mapOf("did:peer:2.alice" to "Mum")),
+            groupMembers = listOf(
+                GroupMember("Current User", "did:peer:2.self"),
+                GroupMember("Alice", "did:peer:2.alice", picture = AvatarRef("chat-1", 2), chatId = "chat-1", nickname = "Mum"),
+            ),
+            ownPicture = AvatarRef(null, 7),
+        )
+        assertEquals("Mum", state.senderNameFor("did:peer:2.alice"))
+        assertEquals(listOf("Current User" to AvatarRef(null, 7), "Mum" to AvatarRef("chat-1", 2)), state.members.map { it.name to it.picture })
     }
 
     @Test

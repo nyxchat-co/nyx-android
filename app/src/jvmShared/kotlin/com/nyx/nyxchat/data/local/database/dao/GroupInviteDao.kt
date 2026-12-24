@@ -104,18 +104,6 @@ interface GroupInviteDao {
     suspend fun isLinkContradicted(groupId: String, pairwiseDid: String, groupDid: String): Boolean
 
     /**
-     * The group DIDs of [groupId] that an invite tied to a contact's pairwise DID, from the invites
-     * we sent and the ones we accepted.
-     */
-    @Query(
-        "SELECT accepter_group_did AS groupDid, invitee_pairwise_did AS pairwiseDid FROM group_invites " +
-            "WHERE group_id = :groupId AND accepter_group_did IS NOT NULL AND invitee_pairwise_did != '' " +
-            "UNION SELECT inviter_group_did AS groupDid, inviter_pairwise_did AS pairwiseDid FROM incoming_group_invites " +
-            "WHERE group_id = :groupId AND status = 'ACCEPTED' AND inviter_pairwise_did != ''",
-    )
-    suspend fun linksForGroup(groupId: String): List<GroupDidLink>
-
-    /**
      * Follows a contact whose chat moved to [to]: the accepted invites that tie a group member to the contact by [from] tie them
      * by [to] instead, so the member keeps the chat, the picture and the colour of the contact.
      */

@@ -8,5 +8,7 @@ data class Contact(
     val id: String,
     val displayName: String,
     val avatarUrl: String?,
+    /** The picture of the direct chat with this contact. */
+    val avatar: AvatarRef? = null,
     val isSelected: Boolean = false,
 )

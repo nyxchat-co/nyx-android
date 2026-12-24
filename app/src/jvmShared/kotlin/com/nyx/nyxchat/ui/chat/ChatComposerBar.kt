@@ -284,7 +284,11 @@ internal fun MessageInputSection(
     } else {
         null
     }
-    val mentionMatches = mentionQuery?.let { query -> mentionCandidates.filter { MentionDraft.matches(it.name, query.text) } }
+    val mentionMatches = mentionQuery?.let { query ->
+        mentionCandidates.filter { member ->
+            MentionDraft.matches(member.name, query.text) || member.nickname?.let { MentionDraft.matches(it, query.text) } == true
+        }
+    }
     // With nothing typed after the `@` every member fits; with a word typed and nobody fitting, the list says so.
     // Past a space the text is most likely a sentence, so the list shows only while somebody still fits.
     val hasMentionList = mentionQuery != null &&

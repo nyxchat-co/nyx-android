@@ -57,8 +57,8 @@ internal suspend fun GroupRepositoryImpl.keepIncomingInvite(invite: IncomingGrou
 
         // Prefer the name we already know the inviter by over the one they put in the body:
         // the local DIRECT conversation is the name the user recognises, and it is not
-        // attacker-controlled.
-        val knownName = directConversation.peerName(invite.inviterPairwiseDid)
+        // attacker-controlled. A hidden chat gives no name to anything outside it.
+        val knownName = if (directConversation.isHidden) null else directConversation.peerName(invite.inviterPairwiseDid)
         val resolved = invite.copy(
             inviterName = knownName?.takeIf { it.isNotBlank() } ?: invite.inviterName,
         )
