@@ -14,7 +14,7 @@ enum class InvitationRejectionReason {
     /** The nonce is ours, but the invitation names a different pairwise DID than we published. */
     DID_MISMATCH,
 
-    /** The pending connection is older than the invite TTL. */
+    /** The INVITE was sent after the code ran out, or the pending connection is past its time. */
     EXPIRED,
 
     /**

@@ -195,6 +195,23 @@ class ProcessIncomingInvitationUseCaseTest {
     }
 
     @Test
+    fun `should judge a link by when its INVITE was sent, not by when this device sees it`() = runTest {
+        // Given - a link made 30 hours ago, on a device that is back only now
+        val hour = 60 * 60 * 1_000L
+        val made = System.currentTimeMillis() - 30 * hour
+        whenever(inviteRepository.findPendingConnection(nonce)).thenReturn(pendingConnection(createdAt = made))
+        val sentAt = { at: Long -> inviteJson().put("received_at", at).toString() }
+
+        // When - one INVITE reached the mediator in time, one after the link had run out
+        val inTime = useCase(sentAt(made + 20 * hour))
+        val late = useCase(sentAt(made + 25 * hour))
+
+        // Then
+        assertTrue("Expected Success but was $inTime", inTime is ProcessIncomingInvitationUseCase.Result.Success)
+        assertEquals(ProcessIncomingInvitationUseCase.Result.Rejected(InvitationRejectionReason.EXPIRED), late)
+    }
+
+    @Test
     fun `should accept an INVITE against a pending connection just inside the TTL`() = runTest {
         // Given
         val nearlyExpired = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS + 60_000L

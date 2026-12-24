@@ -51,8 +51,8 @@ internal fun InviteRepositoryImpl.acceptRefusal(request: AcceptInvitationRequest
         Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - invitation addressed to an unexpected DID")
         return AcceptInvitationResult.Rejected(InvitationRejectionReason.DID_MISMATCH)
     }
-    // The QR code's TTL, or, once an accept of this sender is recorded, the time that
-    // accept has to be finished: the scanner may be live on it past the QR code's TTL.
+    // The record's own time, or, once an accept of this sender is recorded, the time that
+    // accept has to be finished: the scanner may be live on it past the record's time.
     if (pending.isExpiredFor(request.senderDid, System.currentTimeMillis())) {
         Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - pending connection expired")
         return AcceptInvitationResult.Rejected(InvitationRejectionReason.EXPIRED)

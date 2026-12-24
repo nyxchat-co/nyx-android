@@ -146,7 +146,7 @@ interface InviteRepository {
      */
     suspend fun fetchKnownTags(codeDid: String, nonce: String, via: String): KnownTags?
 
-    /** The QR codes this device still shows and never exported: a `contact-confirm` proves that its sender read one of them off this screen. */
+    /** The QR codes still in their 24 hours, or with an accept still to be finished, that were never exported: a `contact-confirm` proves that its sender read one of them off this screen. */
     suspend fun shownCodes(): List<ShownCode>
 
     /**
@@ -212,9 +212,9 @@ interface InviteRepository {
     suspend fun expiredInviteDidsStrict(): List<String>
 
     /**
-     * Removes every pending connection past the invite TTL, except one whose recorded accept can
-     * still be finished, and asks for each removed offer's pairwise DID to be advertised again as
-     * it now stands: with no conversation on it, the closing advertise of an expired invite
+     * Removes every pending connection past its time, except one whose recorded accept can
+     * still be finished, with the invitations stored for it, and asks for each removed offer's
+     * pairwise DID to be advertised again as it now stands: with no conversation on it, the closing advertise of an expired invite
      * (`docs/protocols/push.md`, "Advertise attributes and hints"). That advertise goes out on the advertise writer's own scope,
      * best effort, and only on a connection whose session lists `push/1`.
      *
@@ -235,8 +235,8 @@ interface InviteRepository {
 
     /**
      * The invitations waiting for the user's answer, oldest first, re-emitted on each change. Rows
-     * older than `AppConstants.Invite.PENDING_CONNECTION_TTL_MS`, past the pending connection they
-     * matched, are removed when the flow starts.
+     * whose pending connection is gone or expired can no longer be accepted, and are removed when the
+     * flow starts.
      */
     fun observePendingInvitations(): Flow<List<ConnectionInvitation>>
 
