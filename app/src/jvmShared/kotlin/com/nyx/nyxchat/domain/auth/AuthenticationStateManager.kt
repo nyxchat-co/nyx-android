@@ -525,8 +525,8 @@ constructor(
      * still be waiting to run, opens the [KeyGate] and turns `isAuthenticated` true. Called under
      * [sessionMutex]. The gate opens first because WebSocketInitializer dials as soon as
      * `isAuthenticated` turns true, and the dial packs its AUTH frame with a lazy Navia open.
-     * A database that does not open closes the gate again and gives its passphrase back, and the
-     * session stays unauthenticated.
+     * A database that does not open closes the gate again and gives its passphrase back. The
+     * session stays unauthenticated, and one that a call had kept open past the lock ends.
      *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess].
@@ -539,9 +539,14 @@ constructor(
         try {
             databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
         } catch (e: Throwable) {
-            keyGate.close()
-            // The open that failed left the passphrase with the database
-            closeDatabase(event = "refused start")
+            if (_isAuthenticated.value) {
+                // The session a call, a backup or a transfer had kept: the PIN cancelled its close
+                endSession(event = "refused start")
+            } else {
+                keyGate.close()
+                // The open that failed left the passphrase with the database
+                closeDatabase(event = "refused start")
+            }
             throw e
         }
         _isAuthenticated.value = true
