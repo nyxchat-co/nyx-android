@@ -16,6 +16,8 @@ import com.nyx.nyxchat.data.prekey.InviteKeyDirectory
 import com.nyx.nyxchat.data.prekey.InviteSlotDirectory
 import com.nyx.nyxchat.data.prekey.KeyResult
 import com.nyx.nyxchat.data.prekey.SlotResult
+import com.nyx.nyxchat.data.websocket.WebSocketManager
+import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
 import com.nyx.nyxchat.domain.invite.InviteCodeLimitException
 import com.nyx.nyxchat.domain.invite.InviteKeyUnavailableException
@@ -205,6 +207,7 @@ class InviteRepositoryImplTest {
         mediatorAuthAdvertiser: MediatorAuthAdvertiser = advertiser,
         mediatorOrigin: MediatorOriginConfig = MediatorOriginConfig("https://mediator.example.org"),
         pay: com.nyx.nyxchat.domain.pay.PayFunding = com.nyx.nyxchat.domain.pay.PayFunding.None,
+        webSocketRepository: WebSocketRepository = this.webSocketRepository,
     ) = InviteRepositoryImpl(
         keyDirectory = keyDirectory,
         webSocketRepository = webSocketRepository,
@@ -1966,6 +1969,27 @@ class InviteRepositoryImplTest {
         val result = accept.await()
         assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
         verify(webSocketRepository).sendRoutedAndConfirm(any(), any())
+    }
+
+    @Test
+    fun `should send the accept of a mailbox invite on the mailbox's own link, with the main socket down and left down`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        whenever(naviaRepository.packRouted(any(), any(), any())).thenReturn(Result.Success(routed("packed-jwe").copy(via = myDid)))
+        val mainSocket: WebSocketManager = mock()
+        whenever(mainSocket.isConnected).thenReturn(MutableStateFlow(false))
+        val links: MailboxLinks = mock()
+        whenever(links.owns(myDid)).thenReturn(true)
+        whenever(links.sendVia(eq(myDid), any(), any())).thenReturn(AckResult.Acked)
+
+        // When
+        val result = repository(webSocketRepository = WebSocketRepositoryImpl(mainSocket) { links }).acceptInvitation(acceptRequest())
+
+        // Then
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        verify(links).sendVia(eq(myDid), any(), any())
+        verify(mainSocket, never()).connect()
+        verify(mainSocket, never()).sendRouted(any(), any())
     }
 
     @Test

@@ -779,8 +779,10 @@ class InviteRepositoryImpl @Inject constructor(
             }
 
             // The accept cannot go without the mediator: with no connection it says so now, before
-            // anything is packed, instead of after the wait a send gets
-            if (!webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
+            // anything is packed, instead of after the wait a send gets. A mailbox DID answers on its own
+            // link, which dials for it, so it does not wait for the main socket
+            val onMailbox = webSocketRepository.hasMailboxRoute(myPairwiseDid)
+            if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.NeedsConnection
             }
@@ -794,7 +796,7 @@ class InviteRepositoryImpl @Inject constructor(
             }
 
             // A send inside a reconnect window waits for the socket, like every other user-driven send.
-            if (!webSocketRepository.awaitConnected(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS)) {
+            if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.Failed("WebSocket not connected")
             }
