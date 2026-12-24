@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.HeardAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -690,12 +691,12 @@ class IncomingGroupMessageHandlerTest {
 
     @Test
     fun `should leave the group here too when our other device left it, and let our other device's invite or roster change nothing`() = runTest {
-        whenever(groupRepository.leaveGroup(any(), any())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
+        whenever(groupRepository.leaveGroup(any(), any(), any())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
 
-        handler.handleMessage(JSONObject(groupLeaveMessage(from = "did:key:zOurGroup0000000", erase = true)).put("sync_conv", GROUP_ID).toString())
+        handler.handleMessage(JSONObject(groupLeaveMessage(from = "did:key:zOurGroup0000000", erase = true)).put("sync_conv", GROUP_ID).put("id", "l1").put("received_at", 1_800_000_000_000L).toString())
         handler.handleMessage(JSONObject(groupMembersMessage(GROUP_ID, listOf("did:key:zOurGroup0000000" to "Me"))).put("sync_conv", GROUP_ID).toString())
 
-        verify(groupRepository).leaveGroup(GROUP_ID, true)
+        verify(groupRepository).leaveGroup(GROUP_ID, true, HeardAction("l1", 1_800_000_000_000L))
         verify(groupRepository, never()).recordMemberLeft(any(), any(), any())
         verify(groupRepository, never()).updateGroupMembers(any(), any(), any(), any())
     }

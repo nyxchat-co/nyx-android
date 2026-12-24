@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
+import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -28,6 +29,8 @@ import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +55,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -105,6 +109,7 @@ class GroupRepositoryImplOwnLeaveTest {
     private val webSocketRepository: WebSocketRepository = mock()
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser = mock()
     private val connected = MutableStateFlow(true)
+    private val sync: SentSync = mock()
     private var moves: com.nyx.nyxchat.domain.rebind.GroupMoveLeave = com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None
 
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
@@ -139,6 +144,7 @@ class GroupRepositoryImplOwnLeaveTest {
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
             groupMoves = dagger.Lazy { moves },
+            sync = dagger.Lazy { sync },
         )
 
         whenever(webSocketRepository.isConnected).thenReturn(connected)
@@ -259,17 +265,33 @@ class GroupRepositoryImplOwnLeaveTest {
         }
 
         // When the chat screen goes away while the first frame is being packed
-        val caller = launch { repository.leaveGroup(GROUP_ID) }
+        val caller = launch { repository.leaveGroup(GROUP_ID, eraseMine = true) }
         packing.await()
+        verify(sync).groupLeft(GROUP_ID, true, null)
+        verify(sync, never()).flushChat(any())
         caller.cancel()
         release.complete(Unit)
         caller.join()
 
-        // Then the closing advertise was handed over, and both frames still went out
+        // Then our other devices are told, the closing advertise was handed over, and both frames still went out
+        verify(sync).flushChat(GROUP_ID)
         verify(mediatorAuthAdvertiser).advertiseLater(OUR_GROUP_DID)
         verify(webSocketRepository).sendRouted(routed(packedFor(BOB_GROUP_DID)))
         verify(webSocketRepository).sendRouted(routed(packedFor(CAROL_GROUP_DID)))
         assertTrue(database.groupLeaveOutboxDao().getQueued(GROUP_ID).isEmpty())
+    }
+
+    @Test
+    fun `should ignore a leave another device made before we joined, and carry out one made since`() = runTest {
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+
+        assertTrue(repository.leaveGroup(GROUP_ID, heard = HeardAction("old", joinedAt - 1)).exceptionOrNull() is GroupFailure)
+        assertEquals("ACTIVE", database.conversationDao().getConversationById(GROUP_ID)?.status)
+        verifyNoInteractions(sync)
+
+        val heard = HeardAction("new", joinedAt)
+        repository.leaveGroup(GROUP_ID, heard = heard).getOrThrow()
+        verify(sync).groupLeft(GROUP_ID, false, heard)
     }
 
     @Test

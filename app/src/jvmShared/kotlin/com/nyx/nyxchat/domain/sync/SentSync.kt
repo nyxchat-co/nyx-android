@@ -34,11 +34,18 @@ interface SentSync {
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
 
-    /** We removed [memberDid] from our group [groupId] on this device: the other devices remove the member too. */
-    suspend fun memberRemoved(groupId: String, memberDid: String)
+    /**
+     * We removed [memberDid] from our group [groupId]: the other devices remove the member too. Called in the transaction of the removal,
+     * which fails with this, and sends nothing: [flushChat] does. [heard] is the removal of another device this one carried out; only the
+     * main device passes it on, since the linked ones have a pair with nobody else.
+     */
+    suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction? = null)
 
-    /** We left [groupId] on this device, asking the members to [erase] what we wrote or not: the other devices leave it too. */
-    suspend fun groupLeft(groupId: String, erase: Boolean)
+    /** We left [groupId], asking the members to [erase] what we wrote or not: the other devices leave it too. Called as [memberRemoved] is. */
+    suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction? = null)
+
+    /** Sends what [memberRemoved] and [groupLeft] queued in [conversationId]. */
+    suspend fun flushChat(conversationId: String)
 
     object None : SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
@@ -50,7 +57,11 @@ interface SentSync {
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?) = Unit
         override suspend fun chatDeleted(conversationId: String) = Unit
-        override suspend fun memberRemoved(groupId: String, memberDid: String) = Unit
-        override suspend fun groupLeft(groupId: String, erase: Boolean) = Unit
+        override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
+        override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
+        override suspend fun flushChat(conversationId: String) = Unit
     }
 }
+
+/** What another device of ours did, as its `sent` item carries it: the [id] of the frame and when it was [at]. */
+data class HeardAction(val id: String, val at: Long)

@@ -9,20 +9,15 @@ import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
-import com.nyx.nyxchat.domain.group.GroupFailure
-import com.nyx.nyxchat.domain.group.usecase.LeaveGroupUseCase
-import com.nyx.nyxchat.domain.group.usecase.RemoveGroupMemberUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
-import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
-import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
@@ -43,7 +38,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 /** The use cases tell the sync outbox what changed, after the local change and not before. */
@@ -129,35 +123,6 @@ class SyncHooksTest {
 
         verify(sync).chatDeleted("d1")
         verify(sync, never()).chatDeleted("d2")
-    }
-
-    @Test
-    fun `a removal and each way of leaving a group report it, and one the repository refused does not`() = runTest {
-        val groups: GroupRepository = mock()
-        whenever(groups.removeMember("g1", "did:peer:carol")).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
-        whenever(groups.removeMember("g1", "did:peer:gone")).thenReturn(Result.failure(GroupFailure.MemberNotRemovable()))
-        whenever(groups.leaveGroup(any(), any())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
-        whenever(groups.getOurGroupDid(any())).thenReturn("did:peer:ours")
-        val group = Conversation("g2", null, emptyList(), null, 0, false, 0L, 0L, ConversationType.GROUP, ConversationStatus.ACTIVE, null)
-        whenever(messages.getConversationById("g2")).thenReturn(group)
-        whenever(messages.getConversationById("g3")).thenReturn(group.copy(id = "g3"))
-        val deletions: MessageDeletionRepository = mock()
-        whenever(deletions.leftoversOf(any())).thenReturn(ConversationLeftovers(emptyList(), false))
-        val flush = FlushControlOutboxUseCase(mock())
-        val remove = RemoveGroupMemberUseCase(groups, dagger.Lazy { sync })
-        val delete = DeleteConversationUseCase(messages, groups, mock(), deletions, flush, CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { sync })
-
-        remove("g1", "did:peer:carol")
-        remove("g1", "did:peer:gone")
-        LeaveGroupUseCase(groups, flush, dagger.Lazy { sync })("g1")
-        delete("g2")
-        delete("g3", forEveryone = true)
-
-        verify(sync).memberRemoved("g1", "did:peer:carol")
-        verify(sync).groupLeft("g1", false)
-        verify(sync).groupLeft("g2", false)
-        verify(sync).groupLeft("g3", true)
-        verifyNoMoreInteractions(sync)
     }
 
     @Test

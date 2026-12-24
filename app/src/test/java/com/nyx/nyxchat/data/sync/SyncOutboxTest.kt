@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.test.advanceTimeBy
@@ -313,12 +314,29 @@ class SyncOutboxTest {
 
         outbox.memberRemoved(CONV, "did:peer:carol")
         outbox.groupLeft(CONV, erase = true)
+        assertTrue("called in a transaction", wire.sent.isEmpty())
+        outbox.flushChat(CONV)
 
         val inners = wire.sent.flatMap { it.items }.map { JSONObject((it as SyncItem.Sent).inner) }
         assertEquals(listOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE), inners.map { it.getString("type") })
         val bodies = inners.map { JSONObject(it.getString("body")) }
         assertEquals(CONV to "did:peer:carol", bodies[0].getString("group_id") to bodies[0].getString("did"))
         assertEquals(CONV to true, bodies[1].getString("group_id") to bodies[1].getBoolean("erase"))
+    }
+
+    @Test
+    fun `the main device alone passes on what another device did, with the id and time it came with`() = runTest {
+        val heard = HeardAction("5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11", NOW - 5)
+        pairWith(otherIsMain = false)
+        outbox.groupLeft(CONV, erase = false, heard)
+        outbox.flushChat(CONV)
+        val inner = JSONObject((wire.sent.single().items.single() as SyncItem.Sent).inner)
+        assertEquals(heard, HeardAction(inner.getString("id"), inner.getLong("created_time")))
+
+        pairWith(otherIsMain = true)
+        outbox.memberRemoved(CONV, "did:peer:carol", heard)
+        outbox.groupLeft(CONV, erase = false, heard)
+        assertTrue(owed().isEmpty())
     }
 
     @Test

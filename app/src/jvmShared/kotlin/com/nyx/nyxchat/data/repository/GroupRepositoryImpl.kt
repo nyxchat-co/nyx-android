@@ -46,6 +46,8 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
@@ -110,6 +112,7 @@ class GroupRepositoryImpl @Inject constructor(
     rosterGate: RosterLock = RosterLock(),
     internal val devices: PeerDevices = PeerDevices.None,
     private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
+    internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
 ) : GroupRepository {
 
     companion object {
@@ -356,10 +359,10 @@ class GroupRepositoryImpl @Inject constructor(
         Result.failure(e)
     }
 
-    override suspend fun removeMember(groupId: String, memberGroupDid: String): Result<GroupFanOutResult> = try {
+    override suspend fun removeMember(groupId: String, memberGroupDid: String, heard: HeardAction?): Result<GroupFanOutResult> = try {
         // NonCancellable for the reason leaveGroup gives: once the removal commits, its first
         // delivery has to follow, and the caller is a screen's scope.
-        withContext(NonCancellable) { removeAndTell(groupId, memberGroupDid) }
+        withContext(NonCancellable) { removeAndTell(groupId, memberGroupDid, heard) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -369,10 +372,10 @@ class GroupRepositoryImpl @Inject constructor(
     }
 
     /** The body of [removeMember]: the removal's transaction, then its first delivery. */
-    private suspend fun removeAndTell(groupId: String, memberGroupDid: String): Result<GroupFanOutResult> {
+    private suspend fun removeAndTell(groupId: String, memberGroupDid: String, heard: HeardAction?): Result<GroupFanOutResult> {
         val removedAt = System.currentTimeMillis()
         val recipients = rosterLock.withLock {
-            transaction { applyRemovalAsCreator(groupId, memberGroupDid, removedAt) }
+            transaction { applyRemovalAsCreator(groupId, memberGroupDid, removedAt)?.also { sync.get().memberRemoved(groupId, memberGroupDid, heard) } }
         }
 
         if (recipients == null) {
@@ -384,6 +387,7 @@ class GroupRepositoryImpl @Inject constructor(
         // The removal has committed whatever this delivery does: a failure leaves the rows queued
         // for the reconnect sweep
         val delivered = deliverRemove(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = recipients) }
+        sync.get().flushChat(groupId)
         return Result.success(delivered)
     }
 
@@ -468,14 +472,14 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> = purgeEndedKeys(endedBefore)
 
-    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean): Result<GroupFanOutResult> = try {
+    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean, heard: HeardAction?): Result<GroupFanOutResult> = try {
         // NonCancellable: the user confirmed the leave, and once it commits, its closing advertise
         // and first delivery have to follow. The caller is the chat screen's scope, and the
         // delivery can wait on rosterLock behind a reconnect sweep; a screen closed in that wait
         // would otherwise cancel both, and nothing sends that advertise later: the re-advertise
         // pass lists the DIDs of our member rows, and this one is gone. Everything in here is
         // local work (Room, packing, handing frames to OkHttp), never a network round trip.
-        withContext(NonCancellable) { leaveAndTell(groupId, eraseMine) }
+        withContext(NonCancellable) { leaveAndTell(groupId, eraseMine, heard) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

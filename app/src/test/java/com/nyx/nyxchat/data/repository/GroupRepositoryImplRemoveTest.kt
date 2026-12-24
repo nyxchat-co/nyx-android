@@ -29,10 +29,13 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.routed
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -48,7 +51,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNotNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -111,6 +116,7 @@ class GroupRepositoryImplRemoveTest {
     private val connected = MutableStateFlow(true)
 
     private var justBack = false
+    private val sync: SentSync = mock()
 
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
     private val packed = mutableListOf<Triple<String, String, String>>()
@@ -146,6 +152,7 @@ class GroupRepositoryImplRemoveTest {
 
                 override fun isJustBack() = justBack
             },
+            sync = dagger.Lazy { sync },
         )
         handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
 
@@ -928,6 +935,7 @@ class GroupRepositoryImplRemoveTest {
 
         assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, CAROL_NEW_GROUP_DID)?.leftReason)
         assertEquals(setOf(BOB_GROUP_DID, DAVE_GROUP_DID), repository.getOtherMemberDids(GROUP_ID).toSet())
+        verify(sync).memberRemoved(eq(GROUP_ID), eq(CAROL_GROUP_DID), isNotNull())
     }
 
     @Test
@@ -937,6 +945,39 @@ class GroupRepositoryImplRemoveTest {
         handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = CAROL_GROUP_DID)))
 
         assertNothingChanged()
+    }
+
+    @Test
+    fun `should owe the removal to our other devices before the first frame goes, and send it when the screen is gone`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        val packing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        whenever(naviaManager.packRouted(any(), any(), any())).doSuspendableAnswer { invocation ->
+            packing.complete(Unit)
+            release.await()
+            routed(packedFor(invocation.getArgument(2)))
+        }
+
+        val caller = launch { repository.removeMember(GROUP_ID, CAROL_GROUP_DID) }
+        packing.await()
+        verify(sync).memberRemoved(GROUP_ID, CAROL_GROUP_DID, null)
+        verify(sync, never()).flushChat(any())
+        caller.cancel()
+        release.complete(Unit)
+        caller.join()
+
+        verify(sync).flushChat(GROUP_ID)
+    }
+
+    @Test
+    fun `should not remove a member our other devices cannot be told of`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        whenever(sync.memberRemoved(any(), any(), anyOrNull())).thenThrow(IllegalStateException("disk"))
+
+        assertTrue(repository.removeMember(GROUP_ID, CAROL_GROUP_DID).isFailure)
+
+        assertNothingChanged()
+        assertTrue(database.groupRemoveOutboxDao().getQueued(GROUP_ID).isEmpty())
     }
 
     @Test
