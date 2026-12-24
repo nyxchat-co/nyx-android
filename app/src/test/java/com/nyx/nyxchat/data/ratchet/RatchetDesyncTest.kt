@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.ratchet
 
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -31,6 +32,7 @@ class RatchetDesyncTest {
         const val GAP_EXPIRED = 1_100
         const val RESEND_CAP = 500
         const val CAROL = "did:peer:2.EzCarol"
+        const val MOVED = "did:peer:2.EzAliceMailbox"
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
         const val DAY_MS = 24 * HOUR_MS
@@ -124,6 +126,27 @@ class RatchetDesyncTest {
         assertTrue(alice2.allMessages().filter { it.senderId == ALICE }.all { it.status == "DELIVERED" })
         assertEquals(0, chat.bob.journalRows("PENDING"))
         assertEquals(0, alice2.journalRows("PENDING"))
+    }
+
+    @Test
+    fun `a device restored from before its chat moved to another DID cannot reach the contact that applied the move`() = runTest {
+        val net = network()
+        val chat = net.chatting()
+        val archive = net.backupOf(chat.alice)
+        chat.bob.service.rebindPeer(BOB, ALICE, MOVED, chat.alice.service.mintBundle(MOVED)) {
+            chat.bob.database.conversationDao().updateParticipants(chat.chatB, ConversationMapper.serializeParticipants(listOf(chat.bob.participant(BOB, true), chat.bob.participant(MOVED, false))))
+        }
+        chat.alice.online = false
+        chat.alice.disconnect()
+
+        val alice2 = net.restoredFrom(archive, "alice2", ALICE)
+        alice2.connect()
+        alice2.send(chat.chatA, ALICE, "after the restore")
+        net.settle()
+
+        assertEquals(0, alice2.sessionCount(ALICE, BOB))
+        assertEquals(0, chat.bob.sessionCount(BOB, ALICE))
+        assertEquals(listOf("hi"), chat.bob.textsFrom(chat.chatB, ALICE))
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -30,7 +31,7 @@ class LeaveGroupUseCaseTest {
         val result = useCase("  ")
 
         assertTrue(result.isFailure)
-        verify(groupRepository, never()).leaveGroup(any(), any())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
         verify(flush, never()).invoke()
     }
 

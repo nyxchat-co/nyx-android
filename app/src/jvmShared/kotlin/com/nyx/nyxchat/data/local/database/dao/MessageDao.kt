@@ -171,6 +171,10 @@ interface MessageDao :
     @Query("SELECT * FROM messages WHERE id = :messageId")
     suspend fun getMessageById(messageId: String): MessageEntity?
 
+    /** When the newest message of [senderDid] that [conversationId] still holds was sent. */
+    @Query("SELECT MAX(timestamp) FROM messages WHERE conversation_id = :conversationId AND sender_id = :senderDid")
+    suspend fun lastMessageAt(conversationId: String, senderDid: String): Long?
+
     /**
      * The message that travelled under [senderDid] with [wireId], the identity a frame's id names;
      * null when there is none. Matches `wire_sender_id`, which [reassignSender] never moves, so a

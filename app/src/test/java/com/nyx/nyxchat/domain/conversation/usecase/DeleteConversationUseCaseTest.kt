@@ -23,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -166,7 +167,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 
@@ -181,7 +182,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 

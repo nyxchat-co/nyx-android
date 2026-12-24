@@ -16,7 +16,9 @@ import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
@@ -107,18 +109,34 @@ class SyncOutbox internal constructor(
         val conv = if (note) Conversation.NOTE_TO_SELF_SYNC_ID else conversationId
         // A chat the other device does not know yet goes ahead of its first message; the note is every device's own
         if (!note) announceContacts(conversationId)
-        if (enqueue(SyncItem.Sent(conv, inner))) flushChat(conv)
+        if (enqueue(SyncItem.Sent(conv, inner))) passChat(conv)
     }
 
     /** The chat [conversationId] was deleted for everyone here: the other devices delete it as the peer's own `chat-delete` would. */
     override suspend fun chatDeleted(conversationId: String) = guarded {
+        if (enqueue(act(conversationId, ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject()))) passChat(conversationId)
+    }
+
+    override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) {
+        if (heard != null && !directory.isMain()) return
+        enqueue(act(groupId, DidCommTypes.GROUP_REMOVE, JSONObject().put("group_id", groupId).put("did", memberDid), heard))
+    }
+
+    override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) {
+        if (heard != null && !directory.isMain()) return
+        enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard))
+    }
+
+    override suspend fun flushChat(conversationId: String) = guarded { passChat(conversationId) }
+
+    /** A frame of [type] in [conversationId] that no peer got in this form; [heard] keeps its id and time, by which a device tells an old leave. */
+    private fun act(conversationId: String, type: String, body: JSONObject, heard: HeardAction? = null): SyncItem.Sent {
         val inner = JSONObject()
-            .put("id", UUID.randomUUID().toString())
-            .put("type", ChatDeleteCodec.TYPE_CHAT_DELETE)
-            .put("body", JSONObject())
-            .put("created_time", clock())
-            .toString()
-        if (enqueue(SyncItem.Sent(conversationId, inner))) flushChat(conversationId)
+            .put("id", heard?.id ?: UUID.randomUUID().toString())
+            .put("type", type)
+            .put("body", body.toString())
+            .put("created_time", heard?.at ?: clock())
+        return SyncItem.Sent(conversationId, inner.toString())
     }
 
     /** A message a stale sender missed us with, relayed to the linked devices by the main device ([StaleListRelay]). */
@@ -231,7 +249,7 @@ class SyncOutbox internal constructor(
     }
 
     /** A user frame of [conversationId] went out: at Maximum only the items of that chat leave with it. */
-    private suspend fun flushChat(conversationId: String) {
+    private suspend fun passChat(conversationId: String) {
         if (routes.perConversation()) pass(conversationId) else pass(null)
     }
 
@@ -401,7 +419,7 @@ class SyncOutbox internal constructor(
         JSONObject()
             .put("id", json.getString("id"))
             .put("type", json.getString("type"))
-            .put("body", json.get("body"))
+            .put("body", json.get("body").toString())
             .put("created_time", if (json.has("created_time")) json.getLong("created_time") else createdAt)
             .toString()
     } catch (e: JSONException) {

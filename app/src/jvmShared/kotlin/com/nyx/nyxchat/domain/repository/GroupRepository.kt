@@ -9,6 +9,8 @@ import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.GroupRemoveOutcome
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
+import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -42,9 +44,6 @@ interface GroupRepository {
      * Gets our group DID for a specific group.
      */
     suspend fun getOurGroupDid(groupId: String): String?
-
-    /** The group DID of [groupId]'s creator as our own row records it; null when we are not in the group or it records none. */
-    suspend fun getCreatorDid(groupId: String): String?
 
     /**
      * Gets the current members of a group; members who left are not listed.
@@ -419,6 +418,9 @@ interface GroupRepository {
      *   owed only to the members who joined through our invites; the membership is recorded as
      *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
      *
+     * With [left] the creator tells us of a member who left while we were away: the same checks and
+     * writes, with reason `LEFT`. On a device that was not away it is a removal like any other.
+     *
      * @return success with what happened; failure only when a read or write throws.
      */
     suspend fun recordMemberRemoved(
@@ -426,6 +428,7 @@ interface GroupRepository {
         senderGroupDid: String,
         removedGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
+        left: Boolean = false,
     ): Result<GroupRemoveOutcome>
 
     /**
@@ -447,8 +450,11 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the removal has committed;
      *   failure when we did not create [groupId], the group is not ACTIVE, [memberGroupDid] is not
      *   a current member other than us, or the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the removal to our other devices ([SentSync]). [heard] is the removal of
+     * one of them, which this device carries out as its own.
      */
-    suspend fun removeMember(groupId: String, memberGroupDid: String): Result<GroupFanOutResult>
+    suspend fun removeMember(groupId: String, memberGroupDid: String, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
      * Groups whose `group-remove` is still owed to at least one member, oldest queue first.
@@ -503,8 +509,11 @@ interface GroupRepository {
      * @return success with the counts of this first delivery once the leave has committed, also
      *   when nothing went out yet; failure when [groupId] is not an ACTIVE group of ours, or when
      *   the transaction failed, in which case nothing changed.
+     *
+     * The transaction also owes the leave to our other devices ([SentSync]). [heard] is the leave of one
+     * of them; one from before we joined is refused, since it meant a membership that is over.
      */
-    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false): Result<GroupFanOutResult>
+    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.

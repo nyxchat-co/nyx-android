@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.pay
 
+import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.tor.OnionHosts
 import com.nyx.nyxchat.data.tor.TorBridgeSetting
 import com.nyx.nyxchat.data.tor.TorBridgeStore
@@ -65,8 +67,17 @@ class PayHttp internal constructor(private val plan: () -> List<PayRoute>) {
         bridges: TorBridgeStore,
         onionHosts: OnionHosts,
         client: OkHttpClient,
+        mediatorRoute: MediatorRouteStore,
+        preferences: AutoDownloadPreferences,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(fixed(listOf(TorPayRoute(tor, torHttp, bridges, onionHosts, scope, System::currentTimeMillis), ClearnetPayRoute(client))))
+    ) : this(
+        fixed(
+            listOf(
+                TorPayRoute(tor, torHttp, bridges, onionHosts, scope, System::currentTimeMillis, TorFailureMemory(preferences) { !mediatorRoute.isTor }),
+                ClearnetPayRoute(client),
+            ),
+        ),
+    )
 
     internal suspend fun send(request: PayRequest): PayResponse? {
         for (route in plan()) route.send(request)?.let { return it }
@@ -100,6 +111,27 @@ class PayHttp internal constructor(private val plan: () -> List<PayRoute>) {
 }
 
 /**
+ * Remembers that Tor did not come up for a payment request, so that somebody on a network that blocks
+ * Tor, who opens the app for less than the full wait, still gets a token. Nothing is remembered or used
+ * while [plainAllowed] says that all chats go through Tor: there is no other route to hurry to.
+ */
+internal class TorFailureMemory(private val preferences: AutoDownloadPreferences, val plainAllowed: () -> Boolean) {
+    /** Whether Tor failed in the last [KEEP_MS]. The mark is not renewed by a later failure, so Tor gets its full wait again after that. */
+    fun isFresh(now: Long): Boolean = preferences.getString(KEY)?.toLongOrNull()?.let { now - it in 0 until KEEP_MS } ?: false
+
+    fun failed(now: Long) = preferences.putString(KEY, now.toString())
+
+    fun cameUp() {
+        if (!preferences.getString(KEY).isNullOrEmpty()) preferences.putString(KEY, "")
+    }
+
+    companion object {
+        const val KEY = "pay_tor_failed_at"
+        const val KEEP_MS = 24L * 60 * 60 * 1000
+    }
+}
+
+/**
  * Tor to the mediator's onion service, on an isolation key of its own that nothing else shares.
  *
  * Starts Tor with the person's choice, with a hold of its own, and waits for it to be ready. The
@@ -108,6 +140,10 @@ class PayHttp internal constructor(private val plan: () -> List<PayRoute>) {
  * was needed the hold is kept for [WINDOW_MS], so the retries of a rate limit or a lost answer do
  * not start Tor again. A request that went through a ready Tor and failed is not a bootstrap
  * failure: it goes to the plain network.
+ *
+ * A Tor that is not ready after [FIRST_WAIT_MS] is noted in [memory] at once, not after the full wait,
+ * which a short session never sees the end of. With a fresh note the request goes on to the plain
+ * network there and then.
  */
 internal class TorPayRoute(
     private val tor: TorController,
@@ -116,6 +152,7 @@ internal class TorPayRoute(
     private val onionHosts: OnionHosts,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    private val memory: TorFailureMemory,
     private val readyWaitMs: Long = READY_WAIT_MS,
 ) : PayRoute {
     @Volatile
@@ -125,7 +162,7 @@ internal class TorPayRoute(
         val hosts = request.onionHosts.filter { it in onionHosts }
         if (hosts.isEmpty()) return null
         return try {
-            if (ready()) dial(request, hosts) else null
+            if (ready(request)) dial(request, hosts) else null
         } catch (e: TorNotRunningException) {
             null
         } catch (e: TorEngineException) {
@@ -138,12 +175,24 @@ internal class TorPayRoute(
         }
     }
 
-    private suspend fun ready(): Boolean {
+    private suspend fun ready(request: PayRequest): Boolean {
         tor.start(bridges::choice, TorHold.PAY)
-        if (withTimeoutOrNull(readyWaitMs) { tor.status.first { it == TorStatus.Ready } } == null) return false
+        val firstWait = minOf(FIRST_WAIT_MS, readyWaitMs)
+        if (!isReadyWithin(firstWait)) {
+            // The keys document is raced over both routes and its Tor request is cancelled early, which says nothing about Tor
+            if (request.body != null && request.clearnetUrl != null && memory.plainAllowed()) {
+                val now = clock()
+                if (memory.isFresh(now)) return false
+                memory.failed(now)
+            }
+            if (!isReadyWithin(readyWaitMs - firstWait)) return false
+        }
+        memory.cameUp()
         if (tor.runningBridges != TorBridgeSetting.None) keepWindow()
         return true
     }
+
+    private suspend fun isReadyWithin(waitMs: Long): Boolean = withTimeoutOrNull(waitMs) { tor.status.first { it == TorStatus.Ready } } != null
 
     private fun keepWindow() {
         val until = clock() + WINDOW_MS
@@ -176,6 +225,7 @@ internal class TorPayRoute(
     companion object {
         const val ISOLATION_KEY = "nyx-pay"
         const val READY_WAIT_MS = 150_000L
+        const val FIRST_WAIT_MS = 30_000L
         const val WINDOW_MS = 15L * 60 * 1000
         private const val TAG = "PayHttp"
     }

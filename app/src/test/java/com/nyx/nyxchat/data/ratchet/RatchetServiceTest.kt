@@ -112,6 +112,9 @@ class RatchetServiceTest {
         var pairedAt = 0L
         var main = true
 
+        /** The last frame before each long silence the directory was told of. */
+        val returns = mutableListOf<Long>()
+
         init {
             val direct = Executor { it.run() }
             database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
@@ -132,6 +135,10 @@ class RatchetServiceTest {
                 override suspend fun ownList(ourDid: String): ByteArray? = ownList
 
                 override suspend fun isMainLinkPeer(ourDid: String, peerDid: String) = peerDid == mainLinkPeer
+
+                override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) {
+                    returns += previousAt
+                }
             }
             val provider = object : RatchetCryptoProvider {
                 override fun get(): RatchetCrypto = crypto
@@ -367,6 +374,28 @@ class RatchetServiceTest {
     private fun init(reason: String, bundle: com.nyx.nyxchat.domain.model.PeerBundle, haveUntil: Long? = null) = bundle.encoded()
         .put("reason", reason)
         .apply { if (haveUntil != null) put("have_until", haveUntil) }
+
+    @Test
+    fun `the first frame after a silence longer than the mediator keeps one is reported once, an init's too`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        pair(a, b)
+        admitted(b.receive(a.send(A, B, "11111111-1111-4111-8111-111111111111", "hello")))
+        val day = 24L * 60 * 60 * 1000
+
+        b.clock = NOW + 28 * day
+        admitted(b.receive(a.send(A, B, "22222222-2222-4222-8222-222222222222", "still here")))
+        assertEquals(emptyList<Long>(), b.returns)
+
+        b.clock = NOW + 60 * day
+        admitted(b.receive(a.send(A, B, "33333333-3333-4333-8333-333333333333", "back")))
+        admitted(b.receive(a.send(A, B, "44444444-4444-4444-8444-444444444444", "and again")))
+        assertEquals(listOf(NOW + 28 * day), b.returns)
+
+        b.clock = NOW + 95 * day
+        b.service.acceptInit(B, A, b.clock / 1000, init("restored", Device("a2", setOf(A to B)).service.mintBundle(A)))
+        assertEquals(listOf(NOW + 28 * day, NOW + 60 * day), b.returns)
+    }
 
     @Test
     fun `an init from the pinned peer replaces the sessions and is taken silently`() = runTest {

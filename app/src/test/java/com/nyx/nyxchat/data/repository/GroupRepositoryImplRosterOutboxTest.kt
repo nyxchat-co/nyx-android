@@ -676,6 +676,12 @@ class GroupRepositoryImplRosterOutboxTest {
             rows.forEach { queue[it.groupId to it.recipientDid] = it.queuedAt }
         }
 
+        override suspend fun enqueueIfAbsent(row: GroupRosterOutboxEntity) {
+            queue.putIfAbsent(row.groupId to row.recipientDid, row.queuedAt)
+        }
+
+        override suspend fun getAllQueued(): List<GroupRosterOutboxEntity> = queue.map { (key, at) -> GroupRosterOutboxEntity(groupId = key.first, recipientDid = key.second, queuedAt = at) }
+
         override suspend fun getQueuedRecipients(groupId: String): List<String> {
             readFailure?.let { throw it }
             return queue.keys.filter { it.first == groupId }.map { it.second }

@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -75,6 +76,7 @@ class DidRebindReceiver @Inject constructor(
     private val deviceLists: DeviceListsRepository,
     private val chatMoves: dagger.Lazy<ChatMoves>,
     private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+    private val backup: BackupOutdated = BackupOutdated.None,
 ) : DidRebind {
 
     override suspend fun applyReceived(messageJson: String) {
@@ -141,6 +143,7 @@ class DidRebindReceiver @Inject constructor(
         }
         if (moved is Result.Error && moved.exception is AppError.ValidationError) return@holdingMoves drop("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")
+        backup.mark()
         if (crossed) chatMoves.get().giveUp(conversation.id)
         followWithDevices(ourDid, oldDid, newDid, devices)
         // The ring verifier of the pair is derived from both DIDs, so our side advertises again or the contact's first ring is refused
@@ -177,6 +180,7 @@ class DidRebindReceiver @Inject constructor(
         }
         if (moved is Result.Error && moved.exception is AppError.ValidationError) return@withLock drop("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")
+        backup.mark()
         followWithDevices(ourDid, oldDid, newDid, devices)
         Logger.i(TAG, "A group member moved to a new DID")
     }

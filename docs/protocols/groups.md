@@ -78,10 +78,11 @@ deleted, its unanswered invites are cancelled, and the group DID's keys are remo
 nothing is owed from it (after a 60 s grace for the closing advertise). Deleting an active group leaves it first.
 Inviting someone back after a leave makes a new group DID in the same conversation and brings it back to `ACTIVE`.
 
-**`group-remove`**: `group_id` and `did`. Only the creator can remove a member. The creator is the group DID named
+**`group-remove`**: `group_id`, `did`, and `"left": true` when the creator passes on that a member left (below). Only the creator can remove a member. The creator is the group DID named
 in `admin_did` (carried by invites and marked `admin` in a roster, written once and never changed). The receiver
 accepts a removal when the sender is authenticated, is that creator and has not left or been removed, and `did` is
-another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`. A removal
+another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`, or `LEFT`
+with `left`; an app that does not know `left` shows such a member as removed. A removal
 naming us closes the group like a leave and shows "You were removed from this group". Until a member knows the
 creator, removals that pass the other checks are held (up to 64 per member-sender and 16 from everyone else, per
 group) and applied when a roster names the creator.
@@ -98,8 +99,73 @@ members with a new id at each resend. Frames from a group DID that arrive before
 A restored device has its groups and none of their sessions: it sends `init` with reason `restored` to every member
 and each member resends what it had not received.
 
+## Between a person's own devices
+
+A removal or a leave is made on one device and owed to the others in the same transaction, as the frame a member
+gets. Each device carries it out as its own: it changes its rows and tells the members it knows, who ignore the
+second copy. Linked devices have a pair with the main one only, so the main device passes on what it carried out,
+with the id and time it came with; a linked device passes nothing on.
+
+- A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
+  members check it.
+- A leave counts from any device that is still linked. A device linked a moment ago is not in the group's list yet, and
+  a check would lose its leave and keep the account in the group. So a stolen linked device can make the main one leave
+  any group, and ask the members to delete what we wrote there. In a group that lists it, it can send the members both
+  by itself; unlinking ends it, the history stays here, and a new invite brings the account back.
+- A leave made before this device joined is ignored: it waited while the account left, was invited again and accepted,
+  and is of the membership that is over.
+
+## A member who was away
+
+The mediator keeps a frame for 30 days, so a member away for longer has lost the rosters, leaves and removals of
+the meantime. The members notice when it is back: the first frame a session opens (a message, a receipt or an
+`init`) after 29 days without one is the sign. In the transaction that takes that frame, a main device that knows of
+a change the member may have missed queues for it (`GroupCatchUp`):
+
+- the roster, when somebody joined or moved to a new DID, from the creator and from about ten of the other members,
+  drawn at random;
+- from the creator alone, a `group-remove` for each member removed and, with `left`, for each who left. A member who
+  moved and is gone since is named by the DID it moved from, which is the one the returning member knows.
+
+A member who only reads sends nothing, its receipts included, because a receipt travels behind a message of its own.
+Its silence therefore looks the same as an absence, and nothing on the other devices tells the two apart: receipts
+wait in memory only, so a missing one proves nothing, and one for a single message says nothing about the days
+around it. The cost is bounded instead. A change counts as missed only when it is
+
+- later than the member's last message in the group, or, when that is no longer stored, than 31 days before its last
+  frame: the 30 days that frame may have waited, and one more;
+- later than its joining, so nobody is told of a DID that was given up before their time;
+- older than 23 days. A later one still waits for the member at the mediator, also when this device heard of it up to
+  a week late.
+
+So a member is told of a change once, and a leave in a group of 100 where everybody writes once in five weeks costs
+at most one frame to each. The frames go out at one random moment 30 s to 3 min later, so a member who writes to a
+hundred others is not answered by all of them at once. They are sent again only if the mediator did not take them,
+and dropped when the recipient is no longer a member by then. The mediator sees frames between two members, as it
+does for the receipts they send each other.
+
+A roster must not reach a removed member, so a device that may have missed a removal itself gives none: one that
+joined before its own last absence of 29 days or its own restore. Older versions kept no note of an absence, so a
+device that updates counts as away until 29 days before the update, and in a group older than that only the creator
+answers. The creator makes every removal and is exempt, except on a restored device. A device that does not know who
+the creator is stays silent, and so does a linked device: the main one answers for the account. Nobody answers for a
+silence that was the device's own absence.
+
+The receiver takes these frames as any other roster and removal. It honours `left` only within 31 days after an
+absence of its own; at any other time the member is shown as removed, so a creator cannot pass a removal off as a
+leave.
+
 ## Known gaps
+
+- What a member missed while away reaches it only from members whose app does the above. Removals and leaves need
+  the creator: when the creator has left, is away or is the one who is back, the returning member keeps showing and
+  writing to members who are gone. A member who moved to a new DID meanwhile appears as a new member beside the old
+  one. Changes of the group's name and picture are not sent again.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
+- A person's devices do not tell each other of an invite one of them made or of the group's new name or picture: the
+  others keep the old name and do not count the new member until a roster names it. At Maximum a leave stays on the
+  device it was made on, because the group's mailbox, the only way such a message may take there, is gone with the
+  leave.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.
