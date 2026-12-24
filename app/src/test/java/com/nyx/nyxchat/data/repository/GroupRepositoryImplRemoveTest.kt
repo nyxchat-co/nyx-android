@@ -960,10 +960,14 @@ class GroupRepositoryImplRemoveTest {
 
         val caller = launch { repository.removeMember(GROUP_ID, CAROL_GROUP_DID) }
         packing.await()
-        verify(sync).memberRemoved(GROUP_ID, CAROL_GROUP_DID, null)
-        verify(sync, never()).flushChat(any())
-        caller.cancel()
-        release.complete(Unit)
+        try {
+            verify(sync).memberRemoved(GROUP_ID, CAROL_GROUP_DID, null)
+            verify(sync, never()).flushChat(any())
+        } finally {
+            // A failed check must not leave the packing waiting: the removal cannot be cancelled
+            caller.cancel()
+            release.complete(Unit)
+        }
         caller.join()
 
         verify(sync).flushChat(GROUP_ID)
