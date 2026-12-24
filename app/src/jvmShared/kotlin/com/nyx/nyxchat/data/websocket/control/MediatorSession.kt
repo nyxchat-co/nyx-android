@@ -1,12 +1,23 @@
 package com.nyx.nyxchat.data.websocket.control
 
+import com.nyx.nyxchat.domain.pay.PayEpoch
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 
 /**
  * The `pay` member of the session (`docs/protocols/pay.md`, "Refusal"): whether forwards are refused for want of a mark,
- * and the epoch (`YYYY-MM`) that is current by the mediator's clock.
+ * and the epoch (`YYYY-MM`) that was current by the mediator's clock when the connection opened. [aheadMs] is how far this
+ * phone's clock ran ahead of that one then, null when the mediator did not say its time.
  */
-data class MediatorPay(val enforce: Boolean, val epoch: String)
+data class MediatorPay(val enforce: Boolean, val epoch: String, val aheadMs: Long? = null) {
+    /**
+     * The month by the mediator's clock when this phone's says [now]: the one after [epoch] once its time has come, whatever
+     * this phone's own clock says. Any other month is a phone clock that was set meanwhile, and so is one with no [aheadMs].
+     */
+    fun epochAt(now: Long): String {
+        val next = PayEpoch.next(epoch)
+        return if (aheadMs != null && PayEpoch.of(now - aheadMs) == next) next else epoch
+    }
+}
 
 /**
  * The session the mediator hands one connection in the ACK of the AUTH that opened it

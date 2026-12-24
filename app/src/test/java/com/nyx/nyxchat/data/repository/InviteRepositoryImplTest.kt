@@ -34,6 +34,10 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.pay.MemoryWallet
+import com.nyx.nyxchat.domain.pay.PayEpoch
+import com.nyx.nyxchat.domain.pay.ScriptedFunds
+import com.nyx.nyxchat.domain.pay.engineOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -53,6 +57,8 @@ import com.nyx.nyxchat.testUser
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -217,6 +223,7 @@ class InviteRepositoryImplTest {
         slotCodec = InviteSlotCodec(WordCodeTestKit.hashArgon2),
         wordCode = WordCodeTestKit.wordCode,
         pay = pay,
+        scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
     private suspend fun stubConnectedAndPacking() {
@@ -607,6 +614,98 @@ class InviteRepositoryImplTest {
 
         assertTrue(result.exceptionOrNull() is com.nyx.nyxchat.domain.pay.PaymentRequiredException)
         verify(webSocketRepository, times(1)).sendRouted(any())
+    }
+
+    @Test
+    fun `an INVITE refused for payment while the marks cannot be set is an ordinary failure, not a missing subscription`() = runTest {
+        stubConnectedAndPacking()
+        whenever(webSocketRepository.sendRouted(any())).thenThrow(MediatorNackedException(NackCode.PAYMENT_REQUIRED, null))
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        funds.reply = { com.nyx.nyxchat.domain.pay.FundReply.Unavailable }
+
+        val failure = repository(pay = subscriber()).sendInviteMessage(myDid, contactDid, nonce, "Sara", TEST_PEER_BUNDLE.inviteKeys()).exceptionOrNull()
+
+        assertTrue("$failure", failure != null && failure !is com.nyx.nyxchat.domain.pay.PaymentRequiredException)
+    }
+
+    // the marks a subscriber puts on its own invites
+
+    private val wallet = MemoryWallet()
+    private val funds = ScriptedFunds(epoch = PayEpoch.of(System.currentTimeMillis()))
+
+    private fun subscriber() = engineOf(wallet = wallet, funds = funds, clock = System::currentTimeMillis)
+
+    @Test
+    fun `a subscriber's new QR code and word code carry a mark, so a free account can answer them`() = runTest {
+        stubInviteGeneration()
+        AcceptWorld().apply { install() }.store.clear()
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(naviaRepository.generateDID(any(), any())).thenReturn(Result.Success(myDid), Result.Success(contactDid))
+        val repository = repository(pay = subscriber())
+
+        repository.generateInviteLink("Sara").getOrThrow()
+        repository.createInviteCode().getOrThrow()
+
+        assertEquals(setOf(myDid, contactDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an invite made before the tokens came is marked later, an expired one is not`() = runTest {
+        stubInviteGeneration()
+        val world = AcceptWorld().apply { install() }
+        world.store.clear()
+        whenever(naviaRepository.generateDID(any(), any())).thenReturn(Result.Success(myDid), Result.Success(contactDid))
+        val repository = repository(pay = subscriber())
+        repository.generateInviteLink("Sara").getOrThrow()
+        val expired = world.store.keys.single { it != PENDING_INDEX }
+        world.store[expired] = storedRecord(createdAt = 0)
+        repository.generateInviteLink("Sara").getOrThrow()
+        assertTrue(wallet.fundedMarks.isEmpty())
+
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        repository.markInvites()
+
+        assertEquals(setOf(contactDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an invite whose accept is still being finished is marked in a new month`() = runTest {
+        val month = PayEpoch.of(System.currentTimeMillis())
+        val made = PayEpoch.startMillis(month) - 2 * AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        val record = JSONObject(storedRecord(createdAt = made)).put("accepted_sender_did", contactDid).put("accepted_at", System.currentTimeMillis()).toString()
+        AcceptWorld(record).apply { install() }.index(nonce to made)
+        wallet.give(month, 100)
+
+        repository(pay = subscriber()).markInvites()
+
+        assertTrue(wallet.isFunded(myDid, com.nyx.nyxchat.domain.pay.MarkKind.IN, month))
+    }
+
+    @Test
+    fun `an INVITE-ACCEPT refused for payment is funded with one token and sent once more`() = runTest {
+        stubAcceptable(storedRecord())
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null), AckResult.Acked)
+
+        val result = repository(pay = subscriber()).acceptInvitation(acceptRequest())
+
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        assertEquals(setOf(contactDid, myDid), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an INVITE-ACCEPT paid for and then refused because the requester is gone ends the accept`() = runTest {
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld().apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        wallet.give(PayEpoch.of(System.currentTimeMillis()), 100)
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null), AckResult.Nacked(NackCode.GONE, null))
+
+        val result = repository(pay = subscriber()).acceptInvitation(acceptRequest())
+
+        assertEquals(AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE), result)
+        assertNull(world.recorded())
+        assertTrue(world.conversations.isEmpty())
     }
 
     @Test

@@ -29,6 +29,12 @@ interface InviteRepository {
     suspend fun createInviteCode(): Result<InviteCode>
 
     /**
+     * Puts the payment mark on the DID of every invite that can still be answered, when this account has tokens: a free
+     * account that scans one has none to pay with. Nobody waits for it, and what fails is tried again on the next connection.
+     */
+    fun markInvites()
+
+    /**
      * Revokes the word code of [nonce]: its slot is dropped, then its record and DID are withdrawn. A code that is
      * gone already counts as revoked. A slot that could not be reached is remembered and dropped again on the next connect.
      *

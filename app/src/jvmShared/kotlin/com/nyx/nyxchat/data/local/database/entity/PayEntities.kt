@@ -10,9 +10,11 @@ import androidx.room.PrimaryKey
  * [toString] names nothing of it, and the row is never exported: a copy on another device would race
  * this one for the same token.
  *
- * Before a token goes out in a `fund` frame it is reserved for one DID and kind ([reservedDid],
- * [reservedKind]), and the reservation is written first. A reserved token is only ever sent for that
- * DID again, so a `spent` answer to a repeat of the send can be read as "our earlier send got through".
+ * Before a token goes out in a `fund` frame it is reserved for one DID, and for one kind and link ([reservedDid],
+ * [reservedKind] as `kind@link`, the link being `main` or a mailbox DID), and the reservation is written first. A
+ * reserved token is only ever sent for that DID on that link again, so a `spent` answer to a repeat of the send can be
+ * read as "our earlier send got through". One that came back holds an empty [reservedDid] and `@link`: no other link may
+ * show it. A kind with no link is a reservation of 1.0, which did not say where the token was shown: it is never sent again.
  */
 @Entity(tableName = "pay_tokens", indices = [Index(value = ["token"], unique = true), Index(value = ["epoch", "state"])])
 data class PayTokenEntity(
@@ -85,11 +87,16 @@ data class PayFundedEntity(
     @ColumnInfo(name = "epoch")
     val epoch: String,
 
-    /** The mailbox whose link carried the mark, so its renewal goes on that link too; null for the main socket. */
+    /** The mailbox whose link carried the mark, so its renewal goes on that link too; null for the main socket, `invite` for an open invite of ours. */
     @ColumnInfo(name = "via")
     val via: String? = null,
 ) {
     override fun toString(): String = "PayFundedEntity(kind=$kind, epoch=$epoch)"
+
+    companion object {
+        /** The [kind] of a row that is no mark: [via] holds the time, epoch millis, the marks of the mailbox [did] wait for. */
+        const val CATCH_UP = "catchup"
+    }
 }
 
 /** A chat whose last send found no token to pay for it, so its notice survives a restart; never exported. */
