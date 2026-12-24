@@ -119,6 +119,8 @@ constructor(
     // Track the auth state observation job for lifecycle management
     private var authStateCollectionJob: Job? = null
 
+    private var chatsReopenedJob: Job? = null
+
     // Track the outbox replay observation job for lifecycle management
     private var outboxSweepJob: Job? = null
 
@@ -193,6 +195,8 @@ constructor(
     init {
         // Observe authentication state and manage WebSocket connection
         observeAuthenticationState()
+        // Take the frames up again that a damaged database left
+        observeChatsReopened()
         // Replay anything the user wrote while the connection was down
         observeConnectionForOutboxSweep()
         // Put every DID we receive on back in the mediator's routing table
@@ -503,6 +507,11 @@ constructor(
         }
     }
 
+    private fun observeChatsReopened() {
+        chatsReopenedJob?.cancel()
+        chatsReopenedJob = coroutineScope.launch { authStateManager.chatsReopened.collect { webSocketRepository.replayInbox() } }
+    }
+
     /**
      * Cleanup method to cancel auth state observation
      * Should be called when the WebSocket lifecycle ends (e.g., app logout)
@@ -511,6 +520,8 @@ constructor(
         Logger.d(TAG, "Cleaning up WebSocketInitializer")
         authStateCollectionJob?.cancel()
         authStateCollectionJob = null
+        chatsReopenedJob?.cancel()
+        chatsReopenedJob = null
         outboxSweepJob?.cancel()
         outboxSweepJob = null
         readvertiseJob?.cancel()

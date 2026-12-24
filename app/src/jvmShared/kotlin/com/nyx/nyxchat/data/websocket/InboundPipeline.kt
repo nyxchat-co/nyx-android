@@ -16,6 +16,7 @@ import com.nyx.nyxchat.data.websocket.WebSocketManager.Companion.INVITE_FLOW_TAG
 import com.nyx.nyxchat.data.websocket.WebSocketManager.Companion.TAG
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.utils.logging.Logger
@@ -140,6 +141,16 @@ internal class InboundPipeline(
     private val lockDeadlineCheck: LockDeadlineCheck? = null,
     private val devices: dagger.Lazy<InboundDevices>? = null,
 ) {
+    /**
+     * The database refused a query, over damage or because it closed. From then on an attempt could be
+     * spent and not given back, so no frame is taken in until [replayInbox] runs for the next PIN.
+     * Under [dispatchMutex], as [unreleased].
+     */
+    private var databaseRefused = false
+
+    /** The rows whose spent attempt the database did not take back. */
+    private val unreleased = linkedSetOf<String>()
+
     /** Bare peer frames refused for not being in the allow-list ([RatchetWire.BARE_TYPES]), counted and logged by [dispatchLocked]. */
     private val bareRefused = AtomicInteger(0)
 
@@ -463,9 +474,13 @@ internal class InboundPipeline(
      * section of [dispatch].
      */
     private suspend fun dispatchJournaled(message: DecodedMessage, handlers: List<suspend (String) -> Unit>, candidate: InboxJournalEntity) {
+        if (databaseRefused) {
+            Logger.w(TAG, "The database is closed to this session - message left for redelivery")
+            return
+        }
         // The run is counted here, as the row is taken in, so a run that never settles still
         // spends its attempt; a row whose attempts are all spent comes back DEAD.
-        val row = admit(message, candidate) ?: return
+        val row = noticingRefusal { admit(message, candidate) } ?: return
         if (row.state != InboxState.PENDING.name) {
             Logger.w(INVITE_FLOW_TAG, "⚠️ MESSAGE ALREADY PROCESSED - Skipping duplicate")
             // Still ACK it: the mediator holds this delivery until it is ACKed, whatever became
@@ -480,6 +495,13 @@ internal class InboundPipeline(
             // The delivery leaves only once the row is DONE, or DEAD after its last attempt.
             message.ackTarget?.let { ackTarget -> launchAck(message, ackTarget) }
         }
+    }
+
+    private inline fun <T> noticingRefusal(query: () -> T): T = try {
+        query()
+    } catch (e: Exception) {
+        if (e.isLockRefusal()) databaseRefused = true
+        throw e
     }
 
     /**
@@ -545,49 +567,63 @@ internal class InboundPipeline(
      * the process's, so a refusal elsewhere in the meantime warns here too.
      */
     private suspend fun runHandlers(handlers: List<suspend (String) -> Unit>, handlerJson: String, message: DecodedMessage?): HandlerOutcome {
-        if (blocked?.drops(handlerJson) == true) return HandlerOutcome.COMPLETED
-        val refusalsBefore = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN)
-        var failed = false
-        for (handler in handlers) {
-            if (!runHandler(handler, handlerJson)) failed = true
+        try {
+            if (noticingRefusal { blocked?.drops(handlerJson) } == true) return HandlerOutcome.COMPLETED
+        } catch (e: Exception) {
+            if (!e.isLockRefusal()) throw e
+            return HandlerOutcome.INTERRUPTED
         }
+        val refusalsBefore = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN)
+        val failures = handlers.mapNotNull { runHandler(it, handlerJson) }
+        val refused = failures.any { it.isLockRefusal() }
+        if (refused) databaseRefused = true
         val gateRefused = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN) != refusalsBefore
         if (gateRefused) {
             Logger.w(TAG, "Inbound message handlers met the closed key gate - message left incomplete")
         }
         return when {
-            gateRefused || (message != null && connection.isRetired(message)) -> HandlerOutcome.INTERRUPTED
-            failed -> HandlerOutcome.FAILED
+            refused || gateRefused || (message != null && connection.isRetired(message)) -> HandlerOutcome.INTERRUPTED
+            failures.isNotEmpty() -> HandlerOutcome.FAILED
             else -> HandlerOutcome.COMPLETED
         }
     }
 
     /**
-     * Runs one [handler], returning false when it threw. A cancellation is rethrown only when the
+     * Runs one [handler], returning what it threw. A cancellation is rethrown only when the
      * stage's own job is being cancelled; a stray one, such as a
      * [kotlinx.coroutines.TimeoutCancellationException] leaking out of the handler's `withTimeout`,
      * is a failure of the handler, not of the stage. The log names the exception type only: a
      * throwable passed to [Logger] skips its sanitiser.
      */
-    private suspend fun runHandler(handler: suspend (String) -> Unit, handlerJson: String): Boolean = try {
+    private suspend fun runHandler(handler: suspend (String) -> Unit, handlerJson: String): Exception? = try {
         handler(handlerJson)
-        true
+        null
     } catch (e: CancellationException) {
         currentCoroutineContext().ensureActive()
         Logger.e(TAG, "Inbound handler raised a stray ${e.javaClass.simpleName} - continuing")
-        false
+        e
     } catch (e: Exception) {
         Logger.e(TAG, "Inbound handler failed: ${e.javaClass.simpleName}")
-        false
+        e
     }
 
     /**
-     * Settles the PENDING journal [row] after a run of the handlers ended as [outcome].
+     * Settles the PENDING journal [row] after a run of the handlers ended as [outcome]. A database
+     * that refuses leaves the row PENDING, with its attempt owed ([unreleased]).
      *
      * @return true when the delivery may be ACKed: the row is DONE, or the attempt was the last
      *   one and the row is DEAD
      */
-    private suspend fun settle(row: InboxJournalEntity, outcome: HandlerOutcome): Boolean {
+    private suspend fun settle(row: InboxJournalEntity, outcome: HandlerOutcome): Boolean = try {
+        record(row, outcome)
+    } catch (e: Exception) {
+        if (!e.isLockRefusal()) throw e
+        databaseRefused = true
+        unreleased += row.frameDigest
+        false
+    }
+
+    private suspend fun record(row: InboxJournalEntity, outcome: HandlerOutcome): Boolean {
         val journal = inboxJournalDao.get()
         when (outcome) {
             HandlerOutcome.COMPLETED -> {
@@ -624,25 +660,35 @@ internal class InboundPipeline(
      * and the redelivery is ACKed as a duplicate. Each run counts an attempt when it is claimed,
      * before the handlers act, so a row whose handlers never return goes DEAD once its attempts
      * are spent, without running again. Nothing is ACKed here: a replay has no connection.
+     * Attempts a refusing database did not take back are given back first, and one that refuses again
+     * ends the replay, with the rows left as they are.
      * Returns at once when no handler is registered, leaving the rows for the next session.
      */
     suspend fun replayInbox() {
         dispatchMutex.withLock {
             runIsolated("replay") {
+                databaseRefused = false
+                noticingRefusal {
+                    for (digest in unreleased.toList()) {
+                        inboxJournalDao.get().releaseAttempt(digest)
+                        unreleased -= digest
+                    }
+                }
                 val handlers = messageHandlers.values.toList()
                 if (handlers.isEmpty()) {
                     Logger.d(TAG, "No message handler registered - journal replay skipped")
                     return@runIsolated
                 }
-                val pending = inboxJournalDao.get().pending()
+                val pending = noticingRefusal { inboxJournalDao.get().pending() }
                 if (pending.isNotEmpty()) Logger.i(TAG, "Replaying ${pending.size} pending inbound message(s)")
                 for (pendingRow in pending) {
+                    if (databaseRefused) break
                     runIsolated("replay row") {
                         // Counted before the handlers run, like a delivery: a row whose handlers
                         // killed or hung the process last time has spent that attempt, and goes
                         // DEAD here once all of them are spent, instead of running first at every
                         // session start.
-                        val row = inboxJournalDao.get().claim(pendingRow.frameDigest) ?: return@runIsolated
+                        val row = noticingRefusal { inboxJournalDao.get().claim(pendingRow.frameDigest) } ?: return@runIsolated
                         if (row.state != InboxState.PENDING.name) {
                             Logger.e(TAG, "Inbound message given up on after ${row.attempts} attempt(s) - replay skipped")
                             return@runIsolated

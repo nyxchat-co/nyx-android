@@ -23,8 +23,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -172,6 +175,11 @@ constructor(
      * PIN. The session is locked on it, and the login screen says why.
      */
     val chatsDamaged: StateFlow<Boolean> = _chatsDamaged.asStateFlow()
+
+    private val _chatsReopened = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A PIN opened the damaged database again under a session that a call had kept, so `isAuthenticated` did not change. */
+    val chatsReopened: SharedFlow<Unit> = _chatsReopened.asSharedFlow()
 
     /**
      * Called when the user completes the ENTIRE setup flow (after accepting Terms).
@@ -536,6 +544,7 @@ constructor(
      */
     private suspend fun startSession(returning: Boolean) {
         cancelLockTeardown()
+        val reopening = _isAuthenticated.value && _chatsDamaged.value
         _isLocked.value = false
         _chatsDamaged.value = false
         try {
@@ -554,6 +563,7 @@ constructor(
             throw e
         }
         _isAuthenticated.value = true
+        if (reopening) _chatsReopened.tryEmit(Unit)
     }
 
     private fun cancelLockTeardown() {

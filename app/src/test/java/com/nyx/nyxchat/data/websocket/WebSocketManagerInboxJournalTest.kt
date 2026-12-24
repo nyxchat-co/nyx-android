@@ -5,12 +5,14 @@ import androidx.room.Room
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.InboxJournalEntity
 import com.nyx.nyxchat.data.local.database.entity.InboxState
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.repository.MediatorDidRepositoryImpl
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -41,6 +43,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
@@ -67,6 +70,7 @@ import java.util.concurrent.Executor
  *    the row DEAD and ACKs;
  *  - (e) handlers cut off by the session close (a disconnect, or a refusal of the key gate) leave
  *    the row PENDING with no attempt spent and send no ACK, and the replay runs them once;
+ *  - (g) a damaged database spends no attempt and takes in no further frame until the next PIN;
  *  - (f) handlers that never return spend their attempt when the run starts, so the row goes DEAD
  *    after five session starts and is not run a sixth time.
  */
@@ -146,7 +150,7 @@ class WebSocketManagerInboxJournalTest {
         return scope
     }
 
-    private fun manager(scope: CoroutineScope, gate: KeyGate = keyGate) = WebSocketManager(
+    private fun manager(scope: CoroutineScope, gate: KeyGate = keyGate, blocked: BlockedInbound? = null) = WebSocketManager(
         okHttpClient = okHttpClient,
         userPreferences = userPreferences,
         naviaManager = naviaManager,
@@ -159,6 +163,7 @@ class WebSocketManagerInboxJournalTest {
         keyGate = gate,
         isInForeground = { true },
         coroutineScope = scope,
+        blocked = blocked,
     )
 
     private fun idOf(json: String): String = JSONObject(json).optString("id")
@@ -506,6 +511,62 @@ class WebSocketManagerInboxJournalTest {
         // Then - still PENDING, no attempt spent
         assertEquals(InboxState.PENDING.name, row("m-1")?.state)
         assertEquals(0, row("m-1")?.attempts)
+    }
+
+    // (g) a damaged database
+
+    @Test
+    fun `a message that meets the damaged database is not given up on however many PINs meet it, and no frame is ACKed unstored`() = runTest {
+        stubInbound()
+        var damaged = true
+        fun readDamagedPage() {
+            if (!damaged) return
+            throw ChatsDamagedException(IllegalStateException()).also { journal.refusal = it }
+        }
+        // What meets the damage: a handler, or the check for a blocked sender ahead of the handlers
+        val conversations: ConversationDao = mock { onBlocking { findDirectConversationCandidates(any()) } doReturn emptyList() }
+        val blockedReads = BlockedInbound { conversations.also { readDamagedPage() } }
+        for ((id, blocked) in listOf("m-1" to null, "m-2" to blockedReads)) {
+            damaged = true
+            val events = mutableListOf<String>()
+            val manager = manager(processScope(), blocked = blocked)
+            manager.addMessageHandler(HANDLER_ID) { json ->
+                readDamagedPage()
+                events += idOf(json)
+            }
+            val payload = frame("p-$id", message(id))
+            manager.onInboundFrame(delivery("damaged-$id", payload))
+            advanceUntilIdle()
+
+            // Given - more PINs than a message has attempts, each on a connection that reads until the page is met again
+            repeat(AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS + 1) {
+                journal.refusal = null
+                manager.replayInbox()
+            }
+
+            // When - a frame comes in before the next PIN has replayed the journal
+            journal.refusal = null
+            manager.onInboundFrame(delivery("later-$id", frame("p-later-$id", message("later-$id"))))
+            advanceUntilIdle()
+
+            // Then - it is left for the mediator, and the first message still waits for its handlers
+            journal.refusal = null
+            assertEquals(InboxState.PENDING.name, row(id)?.state)
+            assertNull(row("later-$id"))
+            assertEquals(emptyList<String>(), ackedIds().filter { id in it })
+
+            // When - the page reads again
+            damaged = false
+            manager.replayInbox()
+            manager.onInboundFrame(delivery("redelivered-$id", payload))
+            advanceUntilIdle()
+
+            // Then - handled once, on its first counted attempt, and ACKed only now
+            assertEquals(listOf(id), events)
+            assertEquals(InboxState.DONE.name, row(id)?.state)
+            assertEquals(1, row(id)?.attempts)
+            assertEquals(listOf("redelivered-$id"), ackedIds().filter { id in it })
+        }
     }
 
     // (f) handlers that never return

@@ -45,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -1076,6 +1077,27 @@ class AuthenticationStateManagerTest {
         verify(disconnectWebSocketUseCase).invoke()
         verify(databaseLock).closeForLock()
         verify(naviaInitializer).cleanupOnLogout()
+    }
+
+    @Test
+    fun `should say that a PIN opened the damaged database again under a session a call kept, and only then`() = runTest {
+        val reopened = mutableListOf<Unit>()
+        backgroundScope.launch { manager.chatsReopened.collect { reopened += it } }
+        val onDamaged = argumentCaptor<() -> Unit>()
+        signIn()
+        verify(databaseLock).openForSession(onDamaged.capture())
+        engagedCall.engaged.value = true
+
+        manager.onLocked()
+        manager.unlockAndLogin()
+        runCurrent()
+        assertEquals(0, reopened.size)
+
+        onDamaged.lastValue.invoke()
+        manager.onLocked()
+        manager.unlockAndLogin()
+        runCurrent()
+        assertEquals(1, reopened.size)
     }
 
     @Test

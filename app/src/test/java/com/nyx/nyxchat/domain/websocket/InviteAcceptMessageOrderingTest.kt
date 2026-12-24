@@ -57,6 +57,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -323,6 +324,7 @@ class InviteAcceptMessageOrderingTest {
         whenever(incomingGroupMessageHandler.handleMessage(any())).thenReturn(false)
         whenever(authStateManager.isSetupCompleted).thenReturn(MutableStateFlow(true))
         whenever(authStateManager.isAuthenticated).thenReturn(MutableStateFlow(true))
+        whenever(authStateManager.chatsReopened).thenReturn(MutableSharedFlow())
         whenever(connectWebSocketUseCase.invoke()).thenReturn(Result.Success(Unit))
     }
 
