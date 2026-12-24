@@ -91,6 +91,7 @@ class DidRebindSenderTest {
     private val callEngaged = MutableStateFlow(false)
     private var peerDevices = emptyList<String>()
     private var linkDids = emptyList<String>()
+    private var backupMarks = 0
 
     private val sender = DidRebindSender(
         conversationDao,
@@ -135,6 +136,7 @@ class DidRebindSenderTest {
         engagedCall = object : EngagedCallHook {
             override val isCallEngaged = callEngaged
         },
+        backup = { backupMarks++ },
     ).also { it.clock = { now } }
 
     private fun chat(ours: String, hidden: Boolean = false, id: String = CHAT) = ConversationMapper.toEntity(
@@ -197,6 +199,7 @@ class DidRebindSenderTest {
         val frame = argumentCaptor<RoutedFrame>()
         verify(links).sendVia(eq(NEW), frame.capture(), any())
         verify(registry).markRebindSent(NEW, OLD, START)
+        assertEquals("a backup from before the move is out of date", 1, backupMarks)
     }
 
     @Test

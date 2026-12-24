@@ -55,6 +55,7 @@ class DidRebindReceiverTest {
     private var moves: GroupMoveLeave = GroupMoveLeave.None
     private var unanswered: ChatMove? = null
     private val events = mutableListOf<String>()
+    private var backupMarks = 0
     private val chatMoves = object : ChatMoves {
         override suspend fun <T> holdingMoves(block: suspend () -> T): T = block()
 
@@ -64,7 +65,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
+    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, { backupMarks++ })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -131,9 +132,11 @@ class DidRebindReceiverTest {
 
         receiver.applyReceived(frame(classicalOnly))
         verify(advertiser, never()).advertiseLater(any())
+        assertEquals(0, backupMarks)
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
         verify(advertiser).advertiseLater(OURS)
+        assertEquals("a backup from before the move is out of date", 1, backupMarks)
     }
 
     @Test

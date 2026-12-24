@@ -139,6 +139,51 @@ class BackupReminderTest {
     }
 
     @Test
+    fun `a chat that moved after the backup brings the reminder a day after the last move, once per backup`() = runTest {
+        val backup = start + 10 * day
+        val settings = InMemoryStorageSettings().apply { started = start }
+        val clock = FixedClock(start + 5 * day)
+        val notifier = RecordingReminderNotifier()
+        val run = RunBackupReminderUseCase(settings, clock, notifier)
+        val outdated = MarkBackupOutdatedUseCase(settings, clock)
+
+        outdated.mark()
+        assertNull("there is no backup to redo", settings.outdated)
+
+        settings.lastBackup = backup
+        clock.now = backup + day
+        outdated.mark()
+        clock.now = backup + 2 * day - 1
+        outdated.mark()
+        clock.now = backup + 3 * day - 2
+        assertFalse(run())
+        clock.now = backup + 3 * day
+        assertTrue(run())
+        outdated.mark()
+        clock.now += 5 * day
+        assertFalse(run())
+        assertEquals(listOf<ReminderDecision>(ReminderDecision.DaysSinceBackup(3)), notifier.shown)
+
+        settings.reminderInterval = BackupReminderInterval.OFF
+        settings.lastReminded = null
+        assertFalse(run())
+    }
+
+    @Test
+    fun `a new backup settles the moves before it, and not one made while it was written`() = runTest {
+        val settings = InMemoryStorageSettings().apply { outdated = 99L }
+        val clock = FixedClock(100L)
+        val create = CreateBackupUseCase(com.nyx.nyxchat.ui.backup.TestBackupArchive(), settings, clock)
+
+        create(ByteArrayOutputStream(), "correct horse battery".toCharArray(), includeMedia = true)
+        assertNull(settings.outdated)
+
+        settings.outdated = 100L
+        create(ByteArrayOutputStream(), "correct horse battery".toCharArray(), includeMedia = true)
+        assertEquals(100L, settings.outdated)
+    }
+
+    @Test
     fun `last_backup_at is left alone when the backup fails`() = runTest {
         val settings = InMemoryStorageSettings()
         val archive = com.nyx.nyxchat.ui.backup.TestBackupArchive(result = BackupResult.Failed(BackupFailure.Io()))

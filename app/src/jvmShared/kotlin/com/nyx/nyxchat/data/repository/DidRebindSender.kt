@@ -19,6 +19,7 @@ import com.nyx.nyxchat.data.whistle.MailboxRegistry
 import com.nyx.nyxchat.data.whistle.MailboxState
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -104,6 +105,7 @@ class DidRebindSender @Inject constructor(
     private val account: LinkedDevices = LinkedDevices.Single,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
     private val engagedCall: EngagedCallHook = NoEngagedCallHook(),
+    private val backup: BackupOutdated = BackupOutdated.None,
 ) : RebindProgressSource,
     GroupMoveLeave,
     ChatMoves {
@@ -199,6 +201,7 @@ class DidRebindSender @Inject constructor(
      * is tried again every few minutes, spends no token. A failed fund leaves D parked, as for any DID without a token.
      */
     private suspend fun markSent(move: Move, at: Long, group: Boolean) {
+        backup.mark()
         if (!move.back) return registry.markRebindSent(move.new, move.old, at)
         registry.markBackSent(move.link, at)
         try {

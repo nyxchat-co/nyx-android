@@ -12,8 +12,10 @@ import com.nyx.nyxchat.data.storage.StoragePreferences
 import com.nyx.nyxchat.data.storage.StorageRepositoryImpl
 import com.nyx.nyxchat.data.storage.SystemStorageClock
 import com.nyx.nyxchat.data.storage.WorkManagerStorageScheduler
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.backup.BackupReminderNotifier
 import com.nyx.nyxchat.domain.backup.BackupReminderSettings
+import com.nyx.nyxchat.domain.backup.MarkBackupOutdatedUseCase
 import com.nyx.nyxchat.domain.chat.ReactionUsageStore
 import com.nyx.nyxchat.domain.storage.FreeSpaceSource
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -47,6 +49,9 @@ abstract class StorageModule {
 
     @Binds
     abstract fun bindBackupReminderSettings(impl: StoragePreferences): BackupReminderSettings
+
+    @Binds
+    abstract fun bindBackupOutdated(impl: MarkBackupOutdatedUseCase): BackupOutdated
 
     @Binds
     abstract fun bindFreeSpaceSource(impl: DataPartitionSpace): FreeSpaceSource

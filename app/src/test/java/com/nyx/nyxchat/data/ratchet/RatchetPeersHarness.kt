@@ -694,7 +694,7 @@ class RatchetPeer internal constructor(
         database.groupMemberDao().insertMember(GroupMemberEntity(groupId = groupId, groupDid = memberDid, displayName = "Member", addedAt = 1L, addedByDid = addedBy))
     }
 
-    private fun participant(did: String, isCurrentUser: Boolean) = Participant(
+    fun participant(did: String, isCurrentUser: Boolean) = Participant(
         userId = did,
         displayName = if (isCurrentUser) "Me" else "Peer",
         avatarUrl = null,

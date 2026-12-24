@@ -24,8 +24,13 @@ class CreateBackupUseCase @Inject constructor(
         includeMedia: Boolean,
         progress: (BackupProgress) -> Unit = {},
     ): BackupResult<BackupSummary> {
+        val startedAt = clock.nowMillis()
         val result = archive.create(output, BackupKeySource.Passphrase(passphrase), includeMedia, progress)
-        if (result is BackupResult.Success) reminder.setLastBackupAt(clock.nowMillis())
+        if (result is BackupResult.Success) {
+            reminder.setLastBackupAt(clock.nowMillis())
+            // A chat that moved while the archive was being written may be in it on its old DID
+            if (reminder.outdatedAt()?.let { it < startedAt } == true) reminder.setOutdatedAt(null)
+        }
         return result
     }
 }
