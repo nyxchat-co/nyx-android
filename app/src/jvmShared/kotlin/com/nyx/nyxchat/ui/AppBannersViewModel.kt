@@ -14,8 +14,10 @@ import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.inapp.NyxNotice
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -48,6 +50,11 @@ constructor(
         navigationHandler.navigate(Destinations.TOR_SETTINGS) { launchSingleTop = true }
     }
 
+    private val _sessionFailure = MutableStateFlow<NyxNotice?>(null)
+
+    /** A PIN that unlocked but could not open Navia leaves a session that does nothing: the notice stays, with a retry, until Navia opens or the app locks. */
+    val sessionFailure: StateFlow<NyxNotice?> = _sessionFailure.asStateFlow()
+
     init {
         collectNaviaInitFailure()
         collectUnlockNotCounted()
@@ -60,13 +67,9 @@ constructor(
         }
     }
 
-    /**
-     * A PIN that unlocked but could not open Navia leaves a session that does nothing. The notice
-     * says so and stays, with a retry, until Navia opens or the app locks.
-     */
     private fun collectNaviaInitFailure() {
         viewModelScope.launch {
-            authStateManager.naviaInitFailed.collect { failed -> notifier.stand(if (failed) naviaFailure() else null) }
+            authStateManager.naviaInitFailed.collect { failed -> _sessionFailure.value = if (failed) naviaFailure() else null }
         }
     }
 
@@ -74,7 +77,7 @@ constructor(
         NoticeTone.Error,
         NoticeText(R.string.error_session_start_failed),
         action = NoticeAction(R.string.error_action_retry) {
-            notifier.stand(null)
+            _sessionFailure.value = null
             authStateManager.retryNaviaInitialization()
         },
     )

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.inapp
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -7,6 +8,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -32,7 +35,7 @@ class NyxNotificationHostTest {
         val locked = MutableStateFlow(false)
         val named = NyxNotice(NoticeTone.Success, NoticeText(R.string.delete_both_sides_asked_to_erase, listOf("Ana")), isPastPinOnly = true)
         fun isDrawn(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-        setContent { MyApplicationTheme { NyxNotificationHost(notifier, isLocked = locked) } }
+        setContent { MyApplicationTheme { NyxNotificationHost(notifier, controller = rememberNoticeController(locked)) } }
         waitForIdle()
         notifier.show(named)
         waitUntil { isDrawn("Ana") }
@@ -52,19 +55,21 @@ class NyxNotificationHostTest {
     }
 
     @Test
-    fun `a standing notice is back once the event over it has gone, and goes when it is taken away`() = runComposeUiTest {
+    fun `an error on screen outlives a recreated host, as after a rotation`() = runComposeUiTest {
         val notifier = InAppNotifier()
-        fun isDrawn(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-        setContent { MyApplicationTheme { NyxNotificationHost(notifier) } }
-        notifier.stand(NyxNotice(NoticeTone.Error, NoticeText(R.string.error_session_start_failed), action = NoticeAction(R.string.error_action_retry) {}))
-        waitUntil { isDrawn("Retry") }
+        val controller = NoticeController(CoroutineScope(Dispatchers.Default))
+        val composed = mutableStateOf(true)
+        fun isDrawn() = onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty()
+        setContent { MyApplicationTheme { if (composed.value) NyxNotificationHost(notifier, controller = controller) } }
+        waitForIdle()
+        notifier.error(R.string.error_general_something_wrong, action = NoticeAction(R.string.error_action_retry) {})
+        waitUntil { isDrawn() }
 
-        notifier.error(R.string.desktop_capture_not_blocked)
-        waitUntil { isDrawn("Screen capture protection") && !isDrawn("Retry") }
-        waitUntil(timeoutMillis = 2 * NoticeController.NOTICE_MS) { isDrawn("Retry") }
+        composed.value = false
+        waitUntil { !isDrawn() }
+        composed.value = true
 
-        notifier.stand(null)
-        waitUntil { !isDrawn("Retry") }
+        waitUntil { isDrawn() }
     }
 
     @Test

@@ -69,19 +69,16 @@ import kotlin.math.abs
  * The glass banner under the status bar, for whatever [notifier] raises. Place it over the app
  * content inside a [com.nyx.nyxchat.ui.components.GlassScene] whose backdrop is that content, so
  * the glass blurs what it floats over; [onShowingChange] tells when to record that backdrop. It slides and fades in (only fades with
- * animations off), goes after a few seconds and can be swiped up or aside. A [InAppNotifier.standing]
- * notice stays, and is back once an event over it has gone. While [isLocked] says so, a notice for past
- * the PIN is dropped.
+ * animations off), goes after a few seconds and can be swiped up or aside. [controller] holds what
+ * is on screen; one kept outside the composition keeps it over a rotation.
  */
 @Composable
 fun NyxNotificationHost(
     notifier: InAppNotifier,
     modifier: Modifier = Modifier,
-    isLocked: StateFlow<Boolean> = NEVER_LOCKED,
+    controller: NoticeController = rememberNoticeController(),
     onShowingChange: (Boolean) -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
-    val controller = remember { NoticeController(scope) }
     val lifecycleOwner = LocalLifecycleOwner.current
     // RESUMED, as for the toasts before it: a notice that lands while the user is in another app
     // is not announced over that app
@@ -89,15 +86,13 @@ fun NyxNotificationHost(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             notifier.notices
                 .onSubscription { notifier.takeEarly()?.let { emit(it) } }
-                .collect { if (!it.isPastPinOnly || !isLocked.value) controller.post(it) }
+                .collect(controller::post)
         }
     }
 
     LaunchedEffect(notifier) { notifier.withdrawals.collect(controller::withdraw) }
 
-    val event by controller.shown.collectAsState()
-    val standing by notifier.standing.collectAsState()
-    val shown = event ?: remember(standing) { standing?.let { ShownNotice(STANDING_ID, it) } }
+    val shown by controller.shown.collectAsState()
     var rendered by remember { mutableStateOf<ShownNotice?>(null) }
     val visible = remember { MutableTransitionState(false) }
     LaunchedEffect(shown) {
@@ -108,12 +103,9 @@ fun NyxNotificationHost(
         if (visible.isIdle && !visible.currentState) rendered = null
     }
 
-    val locked by isLocked.collectAsState()
+    val locked by controller.isLocked.collectAsState()
     LaunchedEffect(locked) {
-        if (locked && rendered?.notice?.isPastPinOnly == true) {
-            controller.dismiss()
-            rendered = null
-        }
+        if (locked && rendered?.notice?.isPastPinOnly == true) rendered = null
     }
 
     val isShowing = rendered != null
@@ -131,16 +123,19 @@ fun NyxNotificationHost(
             shown = showing,
             onHold = controller::hold,
             onRelease = controller::release,
-            onDismiss = if (showing.id == STANDING_ID) {
-                null
-            } else {
-                {
-                    controller.dismiss()
-                    showing.notice.onDismiss?.invoke()
-                }
+            onDismiss = {
+                controller.dismiss()
+                showing.notice.onDismiss?.invoke()
             },
         )
     }
+}
+
+/** The controller of a host that is composed once and stays, as a window's does. */
+@Composable
+fun rememberNoticeController(isLocked: StateFlow<Boolean> = NEVER_LOCKED): NoticeController {
+    val scope = rememberCoroutineScope()
+    return remember { NoticeController(scope, isLocked) }
 }
 
 @Composable
@@ -148,24 +143,17 @@ private fun NoticeBanner(
     shown: ShownNotice,
     onHold: () -> Unit,
     onRelease: () -> Unit,
-    onDismiss: (() -> Unit)?,
+    onDismiss: () -> Unit,
 ) {
     val notice = shown.notice
-    val context = rememberPlatformContext()
-    val colors = NyxTheme.colors
-    val toneColor = if (notice.tone == NoticeTone.Error) colors.errorText else colors.content
-    val title = context.getString(notice.title.res, *notice.title.args.toTypedArray())
-    val body = notice.body?.let { context.getString(it.res, *it.args.toTypedArray()) }
     val dismissLabel = stringResource(R.string.welcome_restore_notice_dismiss)
     val swipeDistance = with(LocalDensity.current) { SWIPE_DISMISS.toPx() }
     var dragX by remember(shown.id) { mutableFloatStateOf(0f) }
     var dragY by remember(shown.id) { mutableFloatStateOf(0f) }
 
-    Row(
+    NoticeCard(
+        notice = notice,
         modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = Dimensions.contentMaxWidth)
-            .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall)
             .graphicsLayer {
                 translationX = dragX
                 translationY = dragY
@@ -185,7 +173,7 @@ private fun NoticeBanner(
                             }
                         } while (event.changes.any { it.pressed })
                         val tapped = notice.onDismiss != null && maxOf(abs(dragX), -dragY) < viewConfiguration.touchSlop
-                        if (onDismiss != null && (tapped || -dragY > swipeDistance || abs(dragX) > swipeDistance)) {
+                        if (tapped || -dragY > swipeDistance || abs(dragX) > swipeDistance) {
                             onDismiss()
                         } else {
                             dragX = 0f
@@ -196,16 +184,35 @@ private fun NoticeBanner(
                     }
                 }
             }
-            .glassFill(RoundedCornerShape(Dimensions.modalCornerRadius))
-            .semantics(mergeDescendants = true) {
-                liveRegion = LiveRegionMode.Polite
-                if (notice.onDismiss != null && onDismiss != null) {
+            .semantics {
+                if (notice.onDismiss != null) {
                     dismiss(dismissLabel) {
                         onDismiss()
                         true
                     }
                 }
-            }
+            },
+        onActionDone = onDismiss,
+    )
+}
+
+/** The glass card of [notice]: its mark, its text and its action, after which [onActionDone] runs. */
+@Composable
+internal fun NoticeCard(notice: NyxNotice, modifier: Modifier = Modifier, onActionDone: () -> Unit = {}) {
+    val context = rememberPlatformContext()
+    val colors = NyxTheme.colors
+    val toneColor = if (notice.tone == NoticeTone.Error) colors.errorText else colors.content
+    val title = context.getString(notice.title.res, *notice.title.args.toTypedArray())
+    val body = notice.body?.let { context.getString(it.res, *it.args.toTypedArray()) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = Dimensions.contentMaxWidth)
+            .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall)
+            .then(modifier)
+            .glassFill(RoundedCornerShape(Dimensions.modalCornerRadius))
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = Dimensions.spacingMedium, vertical = Dimensions.spacingMedium - 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -241,7 +248,7 @@ private fun NoticeBanner(
                     .defaultMinSize(minHeight = Dimensions.minTouchTarget)
                     .clickable(role = Role.Button) {
                         action.onClick()
-                        onDismiss?.invoke()
+                        onActionDone()
                     }
                     .padding(horizontal = Dimensions.spacingSmall),
                 contentAlignment = Alignment.Center,
@@ -260,9 +267,6 @@ private fun NoticeBanner(
 }
 
 private val SWIPE_DISMISS = 48.dp
-
-/** The id of the standing notice; the controller's ids start at 1. */
-private const val STANDING_ID = 0L
 private val NEVER_LOCKED = MutableStateFlow(false)
 
 /** The mark in the banner's glass ring: a check, an info circle, or an exclamation mark for an error. */

@@ -28,7 +28,7 @@ interface ErrorHandler {
     )
 }
 
-/** Shows each error as a glass notice. One raised while the app is not in front is dropped, as every notice is. */
+/** Shows each error as a glass notice. One raised while the app is not in front shows only if the app is back within a few seconds ([InAppNotifier]). */
 @Singleton
 class ErrorHandlerImpl
 @Inject

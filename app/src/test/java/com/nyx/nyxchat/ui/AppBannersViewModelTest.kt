@@ -69,24 +69,24 @@ class AppBannersViewModelTest {
 
     @Test
     fun `a failed Navia open stands until Navia opens`() = runTest {
-        createViewModel()
+        val viewModel = createViewModel()
 
         naviaInitFailed.value = true
-        assertEquals(R.string.error_session_start_failed, notifier.standing.value?.title?.res)
+        assertEquals(R.string.error_session_start_failed, viewModel.sessionFailure.value?.title?.res)
 
         naviaInitFailed.value = false
-        assertNull(notifier.standing.value)
+        assertNull(viewModel.sessionFailure.value)
     }
 
     @Test
     fun `the retry asks the session to open Navia again and takes the notice down`() = runTest {
-        createViewModel()
+        val viewModel = createViewModel()
         naviaInitFailed.value = true
 
-        notifier.standing.value?.action?.onClick?.invoke()
+        viewModel.sessionFailure.value?.action?.onClick?.invoke()
 
         verify(authStateManager).retryNaviaInitialization()
-        assertNull(notifier.standing.value)
+        assertNull(viewModel.sessionFailure.value)
     }
 
     @Test

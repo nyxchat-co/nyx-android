@@ -49,6 +49,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -478,9 +479,9 @@ class LogInViewModelTest {
     }
 
     @Test
-    fun `should show the PIN pad and no banner when the lock screen profile cannot be read`() = runTest {
+    fun `should show the PIN pad and no banner when the lock screen profile cannot be read in time`() = runTest {
         val profile = mock<GetLockScreenProfileUseCase>()
-        whenever(profile.invoke()).doSuspendableAnswer { throw IllegalStateException("storage") }
+        whenever(profile.invoke()).doSuspendableAnswer { withTimeout(1) { awaitCancellation() } }
         val viewModel = viewModel(profile)
 
         viewModel.loadUserData()

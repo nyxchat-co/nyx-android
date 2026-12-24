@@ -59,7 +59,7 @@ abstract class BaseViewModel : ViewModel() {
      *
      * Any exceptions thrown within the coroutine will be caught and handled
      * by the [exceptionHandler], converting them to [AppError] instances.
-     * CancellationException is re-thrown to properly support coroutine cancellation.
+     * A cancellation is re-thrown, a timeout of the work itself is an error.
      *
      * The banner is on by default, because most work launched here is the user's own action and a
      * failure nobody sees is the worst outcome. A loader that runs without the user asking (a list
@@ -77,10 +77,8 @@ abstract class BaseViewModel : ViewModel() {
     ): Job = viewModelScope.launch {
         try {
             block()
-        } catch (e: CancellationException) {
-            // Expected during navigation - don't show error, just re-throw
-            throw e
         } catch (throwable: Throwable) {
+            if (throwable.isCancellation) throw throwable
             // The hook puts a screen's own flag right; one that throws must not hide the banner
             try {
                 onError(throwable)
@@ -106,7 +104,7 @@ abstract class BaseViewModel : ViewModel() {
      * @param throwable The exception to handle
      */
     protected fun handleError(throwable: Throwable, showGlobalBanner: Boolean = true) {
-        if (throwable is CancellationException && throwable !is TimeoutCancellationException) return
+        if (throwable.isCancellation) return
         val appError = throwable.toAppError()
         _error.value = appError
 
@@ -139,3 +137,7 @@ abstract class BaseViewModel : ViewModel() {
         _error.value = null
     }
 }
+
+/** Whether the coroutine was cancelled, as when its screen has gone. A timeout is a [CancellationException] too, but a failure. */
+internal val Throwable.isCancellation: Boolean
+    get() = this is CancellationException && this !is TimeoutCancellationException

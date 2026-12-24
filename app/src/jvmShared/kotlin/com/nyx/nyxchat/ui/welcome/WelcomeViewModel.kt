@@ -8,9 +8,9 @@ import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,10 +85,9 @@ constructor(
                         shouldNavigateToSetup = true,
                         navigationDestination = destination,
                     )
-            } catch (e: CancellationException) {
-                // A cancelled scope is not a failed setup check; let launchWithErrorHandling rethrow it
-                throw e
             } catch (e: Exception) {
+                // A cancelled scope is not a failed setup check; let launchWithErrorHandling rethrow it
+                if (e.isCancellation) throw e
                 _uiState.value =
                     _uiState.value.copy(
                         isLoading = false,

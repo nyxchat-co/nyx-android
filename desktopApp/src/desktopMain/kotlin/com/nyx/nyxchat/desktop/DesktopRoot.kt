@@ -21,6 +21,7 @@ import com.nyx.nyxchat.ui.devices.MainReplacedScreen
 import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
+import com.nyx.nyxchat.ui.inapp.rememberNoticeController
 import com.nyx.nyxchat.ui.modal.GlobalModalsOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -164,7 +165,7 @@ fun DesktopRoot(component: DesktopComponent, startRoute: String) {
                         CallOverlay(component.calls, component.groupCalls)
                         PaywallNotice(component.paywallRequests)
                         VideoCodecNotice(component.video::recheck)
-                        NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), component.authState.isLocked)
+                        NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), rememberNoticeController(component.authState.isLocked))
                     }
                 }
             }

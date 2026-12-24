@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.contact.usecase.ToggleContactSelectionUseCase
 import com.nyx.nyxchat.domain.model.ContactFilter
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.leaveNewContact
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * ViewModel for NewContactScreen following Clean Architecture + MVVM pattern
@@ -59,9 +59,8 @@ class NewContactViewModel @Inject constructor(
                     contactGroups = contactGroups,
                     currentFilter = if (contactGroups.isEmpty()) ContactFilter.SCAN_CODE else _uiState.value.currentFilter,
                 )
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                if (e.isCancellation) throw e
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message,

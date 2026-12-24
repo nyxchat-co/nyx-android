@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
 import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
 import com.nyx.nyxchat.domain.user.usecase.GetLockScreenProfileUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.crypto.Cipher
 import javax.inject.Inject
-import kotlin.coroutines.cancellation.CancellationException
 
 data class LogInUiState(
     val isLoading: Boolean = true,
@@ -255,11 +255,10 @@ constructor(
                             )
                     }
                 }
-            } catch (e: CancellationException) {
+            } catch (e: Exception) {
                 // The screen was replaced while it loaded, as when the lock's own login screen
                 // lands on the one a new activity opened on
-                throw e
-            } catch (e: Exception) {
+                if (e.isCancellation) throw e
                 _uiState.value =
                     _uiState.value.copy(
                         isLoading = false,

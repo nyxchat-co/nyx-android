@@ -102,16 +102,20 @@ class BaseViewModelTest {
     }
 
     @Test
-    fun `a cancellation a catch-all handed over is no error, a timeout is`() = runTest {
+    fun `a cancellation is no error, a timeout is, handed over or thrown`() = runTest {
+        val timeout = runCatching { withTimeout(1) { awaitCancellation() } }.exceptionOrNull() as Exception
         val handler = RecordingErrorHandler()
-        val viewModel = viewModelWith(handler)
+        val viewModel = viewModelWith(handler, timeout)
 
         viewModel.report(CancellationException("the screen is gone"))
         assertTrue(handler.shown.isEmpty())
         assertNull(viewModel.error.value)
 
-        viewModel.report(runCatching { withTimeout(1) { awaitCancellation() } }.exceptionOrNull()!!)
+        viewModel.report(timeout)
         assertEquals(1, handler.shown.size)
+        viewModel.run()
+        advanceUntilIdle()
+        assertEquals(2, handler.shown.size)
     }
 
     @Test

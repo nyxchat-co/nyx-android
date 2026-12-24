@@ -4,11 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,6 +23,7 @@ class NoticeAction(@StringRes val labelRes: Int, val onClick: () -> Unit)
  * [body] or their arguments, and one that names a person is [isPastPinOnly].
  *
  * @property onDismiss set for a notice that stays until the person puts it away, and called when they do.
+ * @property returns is back once a later notice over it has gone, instead of making way for good.
  * @property isPastPinOnly shows only while the app is unlocked: the banner is above the login screen too.
  */
 class NyxNotice(
@@ -35,6 +33,7 @@ class NyxNotice(
     val action: NoticeAction? = null,
     val isPastPinOnly: Boolean = false,
     val onDismiss: (() -> Unit)? = null,
+    val returns: Boolean = onDismiss != null,
 ) {
     /** Two notices that read the same collapse into one on screen. */
     fun readsAs(other: NyxNotice): Boolean = tone == other.tone &&
@@ -60,16 +59,7 @@ class InAppNotifier @Inject constructor() {
     private val withdrawn = MutableSharedFlow<NyxNotice>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val withdrawals: SharedFlow<NyxNotice> = withdrawn.asSharedFlow()
 
-    private val lasting = MutableStateFlow<NyxNotice?>(null)
-
-    /** A condition that holds rather than an event: shown until [stand] takes it away, under any event in the meantime, and not to be swiped off. */
-    val standing: StateFlow<NyxNotice?> = lasting.asStateFlow()
-
     private var early: Pair<NyxNotice, Long>? = null
-
-    fun stand(notice: NyxNotice?) {
-        lasting.value = notice
-    }
 
     fun show(notice: NyxNotice) {
         synchronized(this) {
