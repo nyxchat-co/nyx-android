@@ -378,8 +378,7 @@ private class RefusingCallback(private val room: Callback, private val migration
     }
 }
 
-private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable(migrations: RoomDatabase.MigrationContainer) =
-    SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback, migrations), useNoBackupDirectory, allowDataLossOnRecovery)
+private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable(migrations: RoomDatabase.MigrationContainer) = SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback, migrations), useNoBackupDirectory, allowDataLossOnRecovery)
 
 /** A page that fails its check or a file cut short; SQLCipher calls a damaged first page "not a database", as it would a wrong key, which the vault rules out. */
 private fun SQLiteException.isDamage() = this is SQLiteDatabaseCorruptException || this is SQLiteNotADatabaseException
