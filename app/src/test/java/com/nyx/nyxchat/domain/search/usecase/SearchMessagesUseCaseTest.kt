@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -42,6 +43,11 @@ class SearchMessagesUseCaseTest {
     private val messageRepository: MessageRepository = mock()
     private val groupRepository: GroupRepository = mock()
     private val useCase = SearchMessagesUseCase(messageRepository, groupRepository)
+
+    @Before
+    fun setUp() = runTest {
+        whenever(groupRepository.getMemberNicknames()).thenReturn(emptyMap())
+    }
 
     @Test
     fun `own message is flagged through the current-user participant`() = runTest {
@@ -99,6 +105,16 @@ class SearchMessagesUseCaseTest {
         // Then
         assertEquals("Carol", results.single().senderName)
         assertFalse(results.single().isFromCurrentUser)
+    }
+
+    @Test
+    fun `a group sender with a nickname is shown by it`() = runTest {
+        whenever(messageRepository.searchMessages(QUERY)).thenReturn(listOf(message(id = "m1", senderId = CAROL_DID, conversationId = GROUP_ID)))
+        whenever(messageRepository.getConversationById(GROUP_ID)).thenReturn(groupConversation())
+        whenever(groupRepository.getLeftMemberNames()).thenReturn(flowOf(mapOf(GROUP_ID to mapOf(CAROL_DID to "Carol"))))
+        whenever(groupRepository.getMemberNicknames()).thenReturn(mapOf(CAROL_DID to "Sis"))
+
+        assertEquals("Sis", useCase(SearchMessagesUseCase.Params(QUERY)).single().single().senderName)
     }
 
     @Test

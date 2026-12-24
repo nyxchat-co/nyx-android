@@ -120,9 +120,9 @@ class NewContactViewModelTest {
     fun `onContactClicked toggles contact selection`() = runTest {
         // Given - Setup view model with contacts
         val contactGroups = listOf(
-            ContactGroup("A", listOf(Contact("1", "Alex", null, false))),
+            ContactGroup("A", listOf(Contact("1", "Alex", null, isSelected = false))),
         )
-        val selectedContact = Contact("1", "Alex", null, true)
+        val selectedContact = Contact("1", "Alex", null, isSelected = true)
         val selectedContacts = listOf(selectedContact)
 
         whenever(getAllContactsGroupedUseCase(Unit)).thenReturn(contactGroups)

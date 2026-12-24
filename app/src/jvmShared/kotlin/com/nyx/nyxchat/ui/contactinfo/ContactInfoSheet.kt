@@ -118,7 +118,7 @@ internal fun ContactInfoContent(
     ) {
         if (security == null) return@BottomSheetModal
         AvatarImage(
-            name = security.theirName,
+            name = security.contactName,
             seed = conversationId,
             avatar = security.picture,
             size = Dimensions.avatarSizeChatHeader,

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.ratchet
 
+import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
@@ -159,6 +160,7 @@ class RatchetDesyncTest {
             chat.aliceMoves(net)
             bobDb.openHelper.writableDatabase.execSQL("UPDATE conversations SET is_hidden = ${if (hidden) 1 else 0}")
             bobDb.groupInviteDao().insertIncomingInvite(IncomingGroupInviteEntity("i-1", "g-1", "did:group:alice", MOVED, "Alice", nonce = "n-1", receivedAt = 1, status = "ACCEPTED"))
+            bobDb.contactDao().insertContact(ContactEntity(id = chat.chatB, displayName = "Alice", did = MOVED))
             chat.bob.send(chat.chatB, BOB, "missed")
             chat.alice.online = false
             chat.alice.disconnect()
@@ -171,6 +173,7 @@ class RatchetDesyncTest {
             assertEquals(net.trace(), listOf("hi", "after the restore"), chat.bob.textsFrom(chat.chatB, ALICE))
             assertEquals(listOf("missed"), alice2.textsFrom(chat.chatA, BOB))
             assertEquals(chat.bob.participant(ALICE, false), chat.bob.contactOf(chat.chatB))
+            assertEquals(ALICE, bobDb.contactDao().getContactById(chat.chatB)?.did)
             assertEquals("the group member stays tied to the contact", ALICE, bobDb.groupInviteDao().getIncomingInviteById("i-1")?.inviterPairwiseDid)
             assertEquals(0, chat.bob.sessionCount(BOB, MOVED))
             verify(chat.bob.chatLines).applyDeviceRestored(chat.chatB)
