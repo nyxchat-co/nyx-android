@@ -89,7 +89,7 @@ class MediatorRoutingRepositoryImplTest {
     fun `should leave out a pending direct conversation older than the invite TTL`() = runTest {
         // Given a scanner-side row whose inviter can no longer accept, next to a fresh one
         val now = System.currentTimeMillis()
-        val tooOld = now - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val tooOld = now - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenReturn(
             listOf(
                 directEntity(id = "stale", ourDid = CLOSED_DID, status = ConversationStatus.PENDING, createdAt = tooOld),
@@ -180,7 +180,7 @@ class MediatorRoutingRepositoryImplTest {
     fun `should list our DID on a pending direct conversation from the moment it ages out`() = runTest {
         // Given a scanner-side row just past the invite TTL, one just inside it, and the other kinds
         val now = System.currentTimeMillis()
-        val ttl = AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        val ttl = AppConstants.Invite.PENDING_REQUEST_TTL_MS
         whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenReturn(
             listOf(
                 directEntity(id = "aged", ourDid = AGED_OUT_DID, status = ConversationStatus.PENDING, createdAt = now - ttl - 60_000L),
@@ -203,7 +203,7 @@ class MediatorRoutingRepositoryImplTest {
     fun `should stop listing an aged-out DID once the mediator no longer holds a wake for it`() = runTest {
         // Given two aged-out rows, one inside the mediator's purge window and one past it
         val now = System.currentTimeMillis()
-        val ttl = AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        val ttl = AppConstants.Invite.PENDING_REQUEST_TTL_MS
         val purge = AppConstants.Mediator.ATTRIBUTE_PURGE_MS
         whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenReturn(
             listOf(
@@ -219,7 +219,7 @@ class MediatorRoutingRepositoryImplTest {
     @Test
     fun `should list each aged-out DID once and skip a row with no DID of ours`() = runTest {
         // Given
-        val old = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val old = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenReturn(
             listOf(
                 directEntity(id = "one", ourDid = AGED_OUT_DID, status = ConversationStatus.PENDING, createdAt = old),

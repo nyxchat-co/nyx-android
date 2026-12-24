@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -667,7 +668,7 @@ class InviteRepositoryImpl @Inject constructor(
      * its own: that conversation has just gone active.
      *
      * A recorded accept is finished for [AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS] from when
-     * it was recorded ([PendingConnection.hasLiveAccept]), past its QR code's TTL: the scanner
+     * it was recorded ([PendingConnection.hasLiveAccept]), past its record's own time: the scanner
      * went live the moment the INVITE-ACCEPT reached it, whatever this device saw of that.
      *
      * This runs in the background, on each authenticated connection, and the app lock closes
@@ -868,7 +869,7 @@ class InviteRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         return possiblyLiveIndexEntries(now, onDemandNavia)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
-            .filter { !it.isCode && !it.exported && it.isLive(now) }
+            .filter { !it.isCode && !it.exported && (now - it.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS || it.hasLiveAccept(now)) }
             .map { ShownCode(it.nonce, it.myPairwiseDid) }
     }
 
@@ -945,7 +946,7 @@ class InviteRepositoryImpl @Inject constructor(
     override suspend fun pendingInviteDidsStrict(): List<String> {
         val now = System.currentTimeMillis()
         return readPendingIndexStrict(onDemandNavia)
-            .filter { (_, createdAt) -> now - createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS }
+            .filter { (_, createdAt) -> now - createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS }
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrThrow() }
             .filter { it.isLive(now) }
             .map { it.myPairwiseDid }
@@ -977,7 +978,7 @@ class InviteRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Removes every pending connection older than the TTL, along with its index entry, except one
+     * Removes every pending connection past its time, along with its index entry, except one
      * holding an accept that can still be finished ([PendingConnection.hasLiveAccept]): that
      * scanner may already be live, and [resumeUnconfirmedAccepts] still needs the record. A record
      * whose read fails is kept too, since it may hold such an accept; a later sweep judges it.
@@ -987,7 +988,7 @@ class InviteRepositoryImpl @Inject constructor(
      * holding a pairwise DID.
      *
      * Skipped while an accept runs. The sweep reads a record, then deletes it; an accept recorded
-     * on it in between (one that passed its expiry check just before the TTL) would be deleted
+     * on it in between (one that passed its expiry check just in time) would be deleted
      * with it, and never resumed. The next sweep takes it instead.
      *
      * Each removed offer's DID goes to [MediatorAuthAdvertiser.advertiseLater], which sends the
@@ -1004,7 +1005,7 @@ class InviteRepositoryImpl @Inject constructor(
     ) != -1L
 
     override fun observePendingInvitations(): Flow<List<ConnectionInvitation>> = flow {
-        pendingInvitationDao.deleteReceivedBefore(System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS)
+        dropUnanswerableInvitations()
         emitAll(
             pendingInvitationDao.observeAll().endOnLock().map { rows ->
                 rows.map { row ->
@@ -1024,6 +1025,16 @@ class InviteRepositoryImpl @Inject constructor(
         )
     }
 
+    /** Drops each stored invitation whose record is gone or past its time; one whose record could not be read stays. */
+    private suspend fun dropUnanswerableInvitations() {
+        val now = System.currentTimeMillis()
+        for (row in pendingInvitationDao.observeAll().first()) {
+            readPendingConnection(row.inviteId, onDemandNavia).onSuccess { pending ->
+                if (pending == null || pending.isExpiredFor(row.senderDid, now)) pendingInvitationDao.delete(row.inviteId, row.senderDid)
+            }
+        }
+    }
+
     override suspend fun removePendingInvitation(inviteId: String, senderDid: String) {
         pendingInvitationDao.delete(inviteId, senderDid)
     }
@@ -1040,7 +1051,7 @@ class InviteRepositoryImpl @Inject constructor(
                 if (entries.isEmpty()) return
 
                 val (pastTtl, live) = entries.partition { (_, createdAt) ->
-                    now - createdAt > AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+                    now - createdAt > AppConstants.Invite.PENDING_REQUEST_TTL_MS
                 }
                 if (pastTtl.isEmpty()) return
 
@@ -1048,8 +1059,7 @@ class InviteRepositoryImpl @Inject constructor(
                 val (kept, expired) = pastTtl.partition { (entryNonce, _) ->
                     readPendingConnection(entryNonce, onDemandNavia).fold(
                         onSuccess = { pending ->
-                            // A word code lives by its own expiry, past the 24 hours of a QR code
-                            val keep = pending?.hasLiveAccept(now) == true || (pending?.isCode == true && !pending.isExpired(now))
+                            val keep = pending?.isLive(now) == true
                             if (!keep) pending?.myPairwiseDid?.let(expiredDids::add)
                             keep
                         },
@@ -1060,6 +1070,7 @@ class InviteRepositoryImpl @Inject constructor(
 
                 for ((expiredNonce, _) in expired) {
                     onDemandNavia.remove(expiredNonce)
+                    dropAnsweredInvitations(expiredNonce)
                 }
                 writePendingIndex(live + kept, onDemandNavia)
                 Logger.d(TAG, "Swept ${expired.size} expired pending connection(s)")

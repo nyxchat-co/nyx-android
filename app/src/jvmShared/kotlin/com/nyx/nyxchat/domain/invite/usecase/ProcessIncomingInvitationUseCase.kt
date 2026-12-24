@@ -4,6 +4,7 @@ import com.nyx.nyxchat.domain.invite.model.ConnectionInvitation
 import com.nyx.nyxchat.domain.invite.model.InvitationRejectionReason
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
@@ -32,8 +33,13 @@ import javax.inject.Inject
  * A pairwise DID is not a secret: it travels in a QR code and through the mediator. Showing the
  * accept modal for any INVITE addressed to one of our DIDs would let anyone who learned a pairwise
  * DID summon that modal at will. So a parsed INVITE is only surfaced when it can be matched back
- * to a pending connection *this device* created — same nonce, same pairwise DID, still inside its
- * TTL. Everything else is dropped without a modal and without a reply.
+ * to a pending connection *this device* created — same nonce, same pairwise DID, sent while the code
+ * was still valid. Everything else is dropped without a modal and without a reply.
+ *
+ * ## When it was sent
+ * This device may see the INVITE days after it was sent, so the code's lifetime is judged by when the
+ * mediator took the frame ([InboundReceivedAt.of]). The sender cannot set that time. A frame that carries
+ * none counts as sent now.
  *
  * An INVITE that fails any check above is dropped without a word.
  */
@@ -81,7 +87,7 @@ class ProcessIncomingInvitationUseCase @Inject constructor(
 
             // Parse the invitation
             when (val parsed = parseInvitation(messageJson)) {
-                is Result.Success -> validate(parsed.invitation)
+                is Result.Success -> validate(parsed.invitation, InboundReceivedAt.of(messageJson))
                 else -> parsed
             }
         } catch (e: JSONException) {
@@ -97,8 +103,10 @@ class ProcessIncomingInvitationUseCase @Inject constructor(
     /**
      * Match a parsed invitation against the pending connection this device created when it
      * generated the QR code that carries [ConnectionInvitation.inviteId] as its nonce.
+     *
+     * @param receivedAt when the mediator took the INVITE, or null when the frame does not say
      */
-    private suspend fun validate(invitation: ConnectionInvitation): Result {
+    private suspend fun validate(invitation: ConnectionInvitation, receivedAt: Long?): Result {
         val pending = inviteRepository.findPendingConnection(invitation.inviteId)
 
         if (pending == null) {
@@ -115,7 +123,8 @@ class ProcessIncomingInvitationUseCase @Inject constructor(
             return Result.Rejected(InvitationRejectionReason.DID_MISMATCH)
         }
 
-        if (pending.isExpired(System.currentTimeMillis())) {
+        val now = System.currentTimeMillis()
+        if (pending.isExpired(now) || (receivedAt ?: now) > pending.answeredUntil) {
             Logger.w(TAG, "[RECEIVER] 🚫 INVITE dropped - pending connection expired")
             return Result.Rejected(InvitationRejectionReason.EXPIRED)
         }

@@ -74,18 +74,27 @@ data class PendingConnection(
     val isCode: Boolean get() = kind == Kind.CODE
 
     /**
-     * True when no new INVITE is answered against this record: a QR code older than
-     * [AppConstants.Invite.PENDING_CONNECTION_TTL_MS], or a word code more than
-     * [AppConstants.Invite.CODE_REQUEST_WINDOW_MS] past its slot's expiry (a requester that took the slot in time
-     * may be offline). A recorded accept outlives this ([isExpiredFor]).
+     * True when no request is accepted against this record any more: a QR code older than
+     * [AppConstants.Invite.PENDING_REQUEST_TTL_MS], or a word code more than
+     * [AppConstants.Invite.CODE_REQUEST_WINDOW_MS] past its slot's expiry. The time past the 24 hours is for a
+     * request made in time ([answeredUntil]) that the owner sees late. A recorded accept outlives this
+     * ([isExpiredFor]).
      *
      * @param now current time in epoch millis
      */
-    fun isExpired(now: Long): Boolean = now > answeredUntil
+    fun isExpired(now: Long): Boolean = if (isCode) {
+        now - expiresAt > AppConstants.Invite.CODE_REQUEST_WINDOW_MS
+    } else {
+        now - createdAt > AppConstants.Invite.PENDING_REQUEST_TTL_MS
+    }
 
-    /** The last instant an INVITE is answered against this record ([isExpired]), in epoch millis. */
+    /**
+     * The last instant an INVITE may reach the mediator and still be answered, in epoch millis. For a QR code or
+     * link this is when the mediator drops its ML-KEM key ([AppConstants.Invite.INVITE_KEY_TTL_MS]). The missing key
+     * alone does not enforce that: a scanner that fetched it can hold on to it.
+     */
     val answeredUntil: Long
-        get() = if (isCode) expiresAt + AppConstants.Invite.CODE_REQUEST_WINDOW_MS else createdAt + AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+        get() = if (isCode) expiresAt + AppConstants.Invite.CODE_REQUEST_WINDOW_MS else createdAt + AppConstants.Invite.INVITE_KEY_TTL_MS
 
     /**
      * True when an accept is recorded and still has time to be finished: less than
@@ -100,11 +109,11 @@ data class PendingConnection(
     /**
      * True when an accept of [senderDid]'s INVITE can no longer be made against this record.
      *
-     * Until an accept is recorded, this is the QR code's TTL ([isExpired]). Once one is, the nonce
-     * is bound to [acceptedSenderDid] alone ([isAcceptedForAnotherSender]), so the TTL is no longer
+     * Until an accept is recorded, this is the record's own time ([isExpired]). Once one is, the nonce
+     * is bound to [acceptedSenderDid] alone ([isAcceptedForAnotherSender]), so that time is no longer
      * needed to stop a replay. That sender may already show the chat as live, and its accept has
      * [AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS] from [acceptedAt] to be finished
-     * ([hasLiveAccept]), even past the QR code's TTL.
+     * ([hasLiveAccept]), even past the record's own time.
      *
      * @param now current time in epoch millis
      */
@@ -115,7 +124,7 @@ data class PendingConnection(
     }
 
     /**
-     * True while this record still matters: its QR code can still be answered, or an accept
+     * True while this record still matters: a request for it can still be accepted, or an accept
      * recorded on it can still be finished.
      *
      * @param now current time in epoch millis
