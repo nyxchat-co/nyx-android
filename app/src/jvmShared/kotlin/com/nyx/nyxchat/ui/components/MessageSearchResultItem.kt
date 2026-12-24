@@ -75,8 +75,10 @@ fun MessageSearchResultItem(
             NoteToSelfAvatar(size = 48.dp, cornerRadius = 16.dp)
         } else {
             AvatarImage(
-                seed = result.conversationName,
+                name = result.conversationName,
+                seed = result.conversationId,
                 imageUrl = result.conversationAvatarUrl,
+                avatar = result.conversationAvatar,
                 size = 48.dp,
                 cornerRadius = 16.dp,
             )

@@ -232,9 +232,9 @@ internal class FrameDecoder(
                 // The handlers read the body as the value it encodes (`docs/protocols/whistles.md`, "Messages, receipts and the ratchet");
                 // InboundMessageJson owns decoding it from the FFI's body text. `from` is the
                 // sender Navia proved: unpack returns nothing for a frame whose sender it did not.
-                // A whistle link's frames do not feed the main connection's clock estimate
+                // A link's frames are read by its own clock estimate and do not feed the main connection's
                 val receivedAt = envelope.receivedAt?.let {
-                    if (frame.origin == null) mediatorClockOffset.adjust(it, wallClockMs()) else minOf(it, wallClockMs())
+                    frame.origin?.onDeviceClock(it, wallClockMs()) ?: mediatorClockOffset.adjust(it, wallClockMs())
                 }
                 val frameDigest = FrameDigest.of(envelope.redeliveryKey)
 

@@ -38,10 +38,11 @@ fun PeopleSearchResult(
         horizontalArrangement = Arrangement.spacedBy(16.dp), // 4 spacing units = 16dp
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Contact avatar - use displayName as seed for consistent avatar colors
         AvatarImage(
-            seed = contact.displayName,
+            name = contact.displayName,
+            seed = contact.avatarSeed,
             imageUrl = contact.avatarUrl,
+            avatar = contact.avatar,
             size = 48.dp,
             cornerRadius = 16.dp,
         )

@@ -38,13 +38,13 @@ internal val AvatarSize = 96.dp
 internal val HaloRadius = AvatarSize / 2 + RippleReach
 
 @Composable
-internal fun AvatarHalo(title: String, avatar: AvatarRef?, ripples: Boolean, reducedMotion: Boolean) {
+internal fun AvatarHalo(title: String, seed: String, avatar: AvatarRef?, ripples: Boolean, reducedMotion: Boolean) {
     val fade by animateFloatAsState(if (ripples) 1f else 0f, tween(RIPPLE_FADE_MS, easing = LinearEasing), label = "ripples")
     Box(modifier = Modifier.size(HaloRadius * 2), contentAlignment = Alignment.Center) {
         if (fade > 0f) {
             if (reducedMotion) StaticRings(fade) else Ripples(fade)
         }
-        AvatarImage(seed = title, avatar = avatar, size = AvatarSize, cornerRadius = AvatarSize / 2, contentDescription = null)
+        AvatarImage(name = title, seed = seed, avatar = avatar, size = AvatarSize, cornerRadius = AvatarSize / 2, contentDescription = null)
     }
 }
 

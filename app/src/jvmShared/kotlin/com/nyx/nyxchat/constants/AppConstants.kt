@@ -656,10 +656,18 @@ object AppConstants {
      */
     object Invite {
         /**
-         * How long a pending connection record (written when a QR code is generated) stays
-         * valid. An INVITE quoting a nonce older than this is rejected without a modal.
+         * How long a QR code or link works, as the app says it, counted from when it was generated.
+         * An INVITE is judged by [INVITE_KEY_TTL_MS].
          */
         const val PENDING_CONNECTION_TTL_MS = 86_400_000L // 24 hours
+
+        /**
+         * How long the mediator keeps the ML-KEM key of a QR code or link (`PREKEY_TTL` in navia-server). An INVITE that
+         * reached the mediator later than this is rejected without a modal. It is two hours longer than the 24 hours the
+         * app shows: until the key is gone the other person's app still opens the code, and refusing it then would leave
+         * them waiting for an accept that cannot come.
+         */
+        const val INVITE_KEY_TTL_MS = 26L * 60 * 60 * 1_000 // 26 hours
 
         /** How long a one-time word code lives: its slot at the mediator and the offer behind it. Fixed, the same as a QR code. */
         const val CODE_TTL_MS = 86_400_000L // 24 hours
@@ -668,10 +676,23 @@ object AppConstants {
         const val MAX_LIVE_CODES = 16
 
         /**
-         * How long after its slot expired this device still answers an INVITE for a code: a requester that took the slot
-         * in time may be offline, and its INVITE waits in the mediator's queue.
+         * How long after a code, QR code or link ran out this device still answers a request for it: one side or the
+         * other may be offline, and the INVITE waits in the mediator's queue or for the owner's answer.
          */
         const val CODE_REQUEST_WINDOW_MS = 7L * 24 * 60 * 60 * 1_000 // 7 days
+
+        /**
+         * How long an invite can still be accepted, counted from when it was generated. The side that
+         * opened it waits as long, counted from when it did, so it never gives up before the owner must.
+         */
+        const val PENDING_REQUEST_TTL_MS = PENDING_CONNECTION_TTL_MS + CODE_REQUEST_WINDOW_MS // 8 days
+
+        /**
+         * How long a main connection has to hold before all that waited at the mediator when it came up is taken as
+         * received, so that an invite with no request can go: twice the 60 s after which the mediator sends an unACKed
+         * delivery again.
+         */
+        const val DRAIN_SETTLE_MS = 120_000L
 
         /**
          * How long this device keeps trying to finish an accept whose INVITE-ACCEPT the mediator

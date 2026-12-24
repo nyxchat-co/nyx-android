@@ -184,7 +184,7 @@ class ReadvertiseClosingAndWakeTest {
     @Test
     fun `an aged-out PENDING DIRECT DID gets its closing advertise from the pass`() = runTest {
         // Given an ACTIVE chat and a scanner-side row past the invite TTL, on a push-1 connection
-        val agedOutAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val agedOutAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         rows(direct(ACTIVE_DID, ConversationStatus.ACTIVE), direct(AGED_OUT_DID, ConversationStatus.PENDING, createdAt = agedOutAt))
         connected(MediatorFeature.PUSH)
         val (pass, _) = world()
@@ -203,7 +203,7 @@ class ReadvertiseClosingAndWakeTest {
     @Test
     fun `without push-1 the pass leaves an aged-out PENDING DIRECT DID alone`() = runTest {
         // Given the same rows on a connection whose session lists no feature
-        val agedOutAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 60_000L
+        val agedOutAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L
         rows(direct(ACTIVE_DID, ConversationStatus.ACTIVE), direct(AGED_OUT_DID, ConversationStatus.PENDING, createdAt = agedOutAt))
         connected()
         val (pass, _) = world()
@@ -293,6 +293,7 @@ class ReadvertiseClosingAndWakeTest {
             webSocketRepository = webSocketRepository,
             backgroundDeliverySetting = switch,
             mailboxDids = NoMailboxDids,
+            settleMainSocket = { mock() },
         )
         return pass to registrar
     }

@@ -33,6 +33,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Base64
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -613,6 +614,23 @@ class WhistleLinkTest {
         val (frame, origin) = deliveries.offered.single()
         assertTrue(frame.contains("d-1"))
         assertEquals(WHISTLE_DID, origin.whistleDid)
+    }
+
+    @Test
+    fun `a delivery's time is moved onto the device clock by the Date of its own link`() = runTest {
+        // Given a device that runs two hours ahead of the mediator
+        val now = System.currentTimeMillis()
+        val hour = 3_600_000L
+        sockets.serverTimeMs = now - 2 * hour
+        stubNavia()
+        authenticate(link())
+        sockets.listeners[0].onMessage(sockets.sockets[0], queued("d-1"))
+        runCurrent()
+
+        // When a delivery waited an hour at the mediator; the Date is whole seconds and the test takes a moment
+        val stamp = deliveries.offered.single().second.onDeviceClock(now - 3 * hour, now)
+
+        assertTrue("off by ${stamp - (now - hour)} ms", abs(stamp - (now - hour)) < 10_000L)
     }
 
     @Test

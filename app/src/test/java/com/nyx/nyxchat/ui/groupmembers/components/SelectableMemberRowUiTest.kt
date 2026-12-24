@@ -28,7 +28,7 @@ class SelectableMemberRowUiTest {
     fun `should explain that only the creator can invite back a member they removed, and stay inert`() {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                SelectableMemberRow(name = "Bob", isSelected = false, onToggle = {}, removedByCreator = true)
+                SelectableMemberRow(name = "Bob", seed = "chat-1", isSelected = false, onToggle = {}, removedByCreator = true)
             }
         }.use { host ->
             val row = host.nodeWithText("Bob")
@@ -43,7 +43,7 @@ class SelectableMemberRowUiTest {
     fun `should label a current member as in the group, ahead of the removal`() {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                SelectableMemberRow(name = "Bob", isSelected = false, onToggle = {}, alreadyInGroup = true, removedByCreator = true)
+                SelectableMemberRow(name = "Bob", seed = "chat-1", isSelected = false, onToggle = {}, alreadyInGroup = true, removedByCreator = true)
             }
         }.use { host ->
             assertTrue(host.hasText("Already in the group"))
@@ -56,7 +56,7 @@ class SelectableMemberRowUiTest {
     fun `should show a removed contact with a pending invite as inert, as the removal`() {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                SelectableMemberRow(name = "Bob", isSelected = false, onToggle = {}, alreadyInvited = true, removedByCreator = true)
+                SelectableMemberRow(name = "Bob", seed = "chat-1", isSelected = false, onToggle = {}, alreadyInvited = true, removedByCreator = true)
             }
         }.use { host ->
             assertTrue(host.hasText("Only the group's creator can invite them back"))
@@ -69,7 +69,7 @@ class SelectableMemberRowUiTest {
     fun `should keep a pending invite labelled and selectable`() {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                SelectableMemberRow(name = "Bob", isSelected = false, onToggle = {}, alreadyInvited = true)
+                SelectableMemberRow(name = "Bob", seed = "chat-1", isSelected = false, onToggle = {}, alreadyInvited = true)
             }
         }.use { host ->
             assertTrue(host.hasText("Already invited"))
@@ -82,7 +82,7 @@ class SelectableMemberRowUiTest {
         val toggles = mutableListOf<Unit>()
         ComposeSemanticsHost {
             MyApplicationTheme {
-                SelectableMemberRow(name = "Bob", isSelected = false, onToggle = { toggles += Unit })
+                SelectableMemberRow(name = "Bob", seed = "chat-1", isSelected = false, onToggle = { toggles += Unit })
             }
         }.use { host ->
             val row = host.nodeWithText("Bob")

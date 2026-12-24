@@ -11,6 +11,8 @@ data class MessageSearchResult(
     val conversationId: String,
     val conversationName: String,
     val conversationAvatarUrl: String?,
+    /** The picture the chat list draws for the conversation. */
+    val conversationAvatar: AvatarRef? = null,
     val conversationType: ConversationType,
     val senderName: String,
     val senderId: String,
