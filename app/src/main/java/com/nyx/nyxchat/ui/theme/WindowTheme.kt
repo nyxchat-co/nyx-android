@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.ui.theme
 
+import android.app.ActivityManager
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -43,6 +45,22 @@ fun ComponentActivity.applyWindowTheme(colors: NyxColors) {
     window.statusBarColor = AndroidColor.TRANSPARENT
     window.navigationBarColor = AndroidColor.TRANSPARENT
     window.setSystemBarAppearance(lightIcons = !colors.isDark)
+    paintRecentsCover(colors.background.toArgb())
+}
+
+/**
+ * With FLAG_SECURE the recents card is a blank page the system draws from the task's colours, and
+ * its bars keep the theme's: where edge to edge is enforced, `window.statusBarColor` is ignored.
+ */
+private fun ComponentActivity.paintRecentsCover(background: Int) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    setTaskDescription(
+        ActivityManager.TaskDescription.Builder()
+            .setBackgroundColor(background)
+            .setStatusBarColor(background)
+            .setNavigationBarColor(background)
+            .build(),
+    )
 }
 
 /**

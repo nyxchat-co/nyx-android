@@ -22,6 +22,9 @@
     <style name="Theme.NyxKotlin" parent="Theme.MaterialComponents.Light.NoActionBar">
         <!-- Shown before the first frame and behind the app switcher's cover -->
         <item name="android:windowBackground">@color/nyx_window_background</item>
+        <!-- The bars of the blank recents card; the app itself draws under transparent ones -->
+        <item name="android:statusBarColor">@color/nyx_window_background</item>
+        <item name="android:navigationBarColor">@color/nyx_window_background</item>
         <!-- MaterialComponents' own purple and teal never reach a view -->
         <item name="colorPrimary">@color/nyx_accent</item>
         <item name="colorPrimaryVariant">@color/nyx_accent</item>
