@@ -324,6 +324,17 @@ class GroupRepositoryImplRosterOutboxTest {
         verify(webSocketRepository, never()).sendRouted(any())
     }
 
+    @Test
+    fun `should replay for a mailbox only the rosters owed from it`() = runTest {
+        givenGroupWith(BOB_GROUP_DID to "Bob")
+        givenQueued(BOB_GROUP_DID)
+
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRoster(GROUP_ID, from = "did:peer:2.EzOtherMailbox").getOrThrow())
+        verify(webSocketRepository, never()).sendRouted(any())
+
+        assertEquals(GroupFanOutResult(sent = 1, queued = 0), repository.resendPendingRoster(GROUP_ID, from = OUR_GROUP_DID).getOrThrow())
+    }
+
     // membership changes
 
     @Test

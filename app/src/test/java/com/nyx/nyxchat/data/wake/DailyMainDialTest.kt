@@ -33,6 +33,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
@@ -47,6 +48,7 @@ class DailyMainDialTest {
     private val routing: MediatorRoutingRepository = mock {
         onBlocking { conversationReceiveDids() }.thenReturn(emptyList())
         onBlocking { waitingReceiveDids(any()) }.thenReturn(emptyList())
+        onBlocking { scansEndAt() }.thenReturn(emptyList())
     }
 
     /** The demand of a phone on which a DID only waits: wanted while draining, never otherwise. */
@@ -69,15 +71,21 @@ class DailyMainDialTest {
     private val dials = mutableListOf<Long>()
     private val drops = mutableListOf<Long>()
     private var reachable = true
+    private var maximum = true
 
-    private fun TestScope.open(seed: Int): Job {
+    private fun TestScope.store(folderName: String = "app") = WakeTagStore(keystore, { START + testScheduler.currentTime }, FolderAppDirs { File(folder.root, folderName) }, ::AndroidAtomicBytes)
+
+    private fun TestScope.open(seed: Int, folderName: String = "app"): Job {
         val connect: ConnectWebSocketUseCase = mock { onBlocking { invoke(any()) }.doSuspendableAnswer { Result.Success(Unit).also { dials += testScheduler.currentTime } } }
         val disconnect: DisconnectWebSocketUseCase = mock { onBlocking { invoke() }.doSuspendableAnswer { Result.Success(Unit).also { drops += testScheduler.currentTime } } }
         val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) }.doSuspendableAnswer { call -> reachable.also { if (!it) delay(call.getArgument<Long>(0)) } } }
         val settle = SettleMainSocketUseCase(demand, connect, disconnect, mock(), socket)
-        val clock = { START + testScheduler.currentTime }
-        val store = WakeTagStore(keystore, clock, FolderAppDirs { folder.root }, ::AndroidAtomicBytes)
-        val dial = DailyMainDial(store, Maximum, { settle }, socket, { routing }, StandardTestDispatcher(testScheduler), clock, Random(seed))
+        val level = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+
+            override val isLevelChosen = true
+        }
+        val dial = DailyMainDial(store(folderName), level, { settle }, socket, { routing }, StandardTestDispatcher(testScheduler), { START + testScheduler.currentTime }, Random(seed))
         return backgroundScope.launch { dial.run() }
     }
 
@@ -99,7 +107,7 @@ class DailyMainDialTest {
 
     @Test
     fun `an overdue one comes sooner when a scan is near its end`() {
-        runBlocking { whenever(routing.waitingReceiveDids(any())).thenReturn(listOf(MAIN)) }
+        runBlocking { whenever(routing.scansEndAt()).thenReturn(listOf(START + 3 * DAY + HOUR)) }
         overdueOnce(AppConstants.Mailbox.MAIN_DIAL_APART_LATE_MS)
     }
 
@@ -139,6 +147,62 @@ class DailyMainDialTest {
         assertEquals(2, dials.size)
     }
 
+    @Test
+    fun `a visit too short to connect leaves it due, and one that cuts the connection short has it again after an hour`() = runTest {
+        val first = open(seed = 1)
+        advanceTimeBy(1)
+        first.cancel()
+        advanceTimeBy(3 * DAY)
+
+        val glance = open(seed = 2)
+        advanceTimeBy(AppConstants.Mailbox.MAIN_DIAL_APART_MIN_MS - 1)
+        glance.cancel()
+        advanceTimeBy(1)
+        assertEquals(emptyList<Long>(), dials)
+
+        val cut = open(seed = 3)
+        while (dials.isEmpty()) advanceTimeBy(1_000L)
+        cut.cancel()
+        advanceTimeBy(1_000L)
+        assertEquals("let go when the visit ends", 1, drops.size)
+
+        val session = open(seed = 4)
+        advanceTimeBy(AppConstants.Mailbox.MAIN_DIAL_RETRY_MS - 60_000L)
+        assertEquals(1, dials.size)
+        advanceTimeBy(10 * 60_000L)
+        session.cancel()
+        assertEquals(2, dials.size)
+    }
+
+    @Test
+    fun `a scan has a connection in the last hours of its life`() = runTest {
+        repeat(20) { seed ->
+            val end = testScheduler.currentTime + 5 * DAY
+            whenever(routing.scansEndAt()).thenReturn(listOf(START + end))
+            dials.clear()
+
+            val session = open(seed, folderName = "$seed")
+            advanceTimeBy(5 * DAY)
+            session.cancel()
+
+            assertTrue("seed $seed", dials.any { it in end - AppConstants.Mailbox.MAIN_DIAL_GAP_MIN_MS - HOUR..end })
+            assertTrue("seed $seed", dials.zipWithNext { a, b -> b - a }.all { it >= AppConstants.Mailbox.MAIN_DIAL_GAP_MIN_MS })
+        }
+    }
+
+    @Test
+    fun `below Maximum the file keeps no time`() = runTest {
+        val session = open(seed = 1)
+        advanceTimeBy(1)
+        assertTrue(store().read().mainDialAt > 0)
+
+        maximum = false
+        advanceTimeBy(HOUR)
+        session.cancel()
+
+        assertEquals(0L, store().read().mainDialAt)
+    }
+
     private object Maximum : MaxAnonymityMode {
         override fun isOn() = true
 
@@ -148,6 +212,7 @@ class DailyMainDialTest {
     private companion object {
         const val MAIN = "did:peer:2.EzMain"
         const val START = 1_700_000_000_000L
-        const val DAY = 86_400_000L
+        const val HOUR = 3_600_000L
+        const val DAY = 24 * HOUR
     }
 }

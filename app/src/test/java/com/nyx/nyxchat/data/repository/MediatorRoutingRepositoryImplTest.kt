@@ -214,6 +214,8 @@ class MediatorRoutingRepositoryImplTest {
 
         // When / Then
         assertEquals(listOf(PENDING_DID), repository.waitingReceiveDids(AppConstants.Invite.INVITE_KEY_TTL_MS))
+        val life = AppConstants.Invite.PENDING_REQUEST_TTL_MS - AppConstants.Invite.INVITE_KEY_TTL_MS
+        assertEquals(listOf(now + life + 60_000L, now + life - 60_000L), repository.scansEndAt())
     }
 
     @Test

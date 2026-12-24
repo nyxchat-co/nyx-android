@@ -187,6 +187,12 @@ interface ControlOutboxRepository : PeerFrameFollower {
      */
     suspend fun flush(): ControlFlushSummary
 
+    /**
+     * Sends what the chat [conversationId] owes from the mailbox [ourDid], whose link has just come up, and
+     * nothing of another chat. Nothing when the chat speaks from another DID by now.
+     */
+    suspend fun flushMailbox(conversationId: String, ourDid: String): ControlFlushSummary
+
     /** The `devices` row owed to [recipient] in [conversationId] is sent at once, not behind the next frame to it. */
     suspend fun releaseDevices(conversationId: String, recipient: String)
 }

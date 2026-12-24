@@ -577,7 +577,7 @@ class RetryPendingGroupFramesUseCaseTest {
 
         override suspend fun getGroupsWithPendingRoster(): List<String> = pendingGroups()
 
-        override suspend fun resendPendingRoster(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingRoster(groupId: String, from: String?): Result<GroupFanOutResult> {
             replayed += groupId
             calls += "roster:$groupId"
             return replay(groupId)
@@ -585,21 +585,21 @@ class RetryPendingGroupFramesUseCaseTest {
 
         override suspend fun getGroupsWithPendingLeave(): List<String> = pendingLeaveGroups()
 
-        override suspend fun resendPendingLeave(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "leave:$groupId"
             return replayLeave(groupId)
         }
 
         override suspend fun getGroupsWithPendingRemove(): List<String> = pendingRemoveGroups()
 
-        override suspend fun resendPendingRemove(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingRemove(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "remove:$groupId"
             return replayRemove(groupId)
         }
 
         override suspend fun getGroupsWithPendingInviteAnswer(): List<String> = pendingAnswerGroups()
 
-        override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> {
+        override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "answer:$groupId"
             return replayAnswer(groupId)
         }

@@ -76,6 +76,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -571,6 +572,18 @@ class ControlOutboxRepositoryImpl internal constructor(
         return drain()
     }
 
+    override suspend fun flushMailbox(conversationId: String, ourDid: String): ControlFlushSummary {
+        val summary = passLock.withLock {
+            val chat = conversationDao.getConversationById(conversationId)?.let { ConversationMapper.toDomainModel(it) }
+            val speaks = chat != null && ControlParty.of(chat, groupMemberDao, devices)?.ourDid == ourDid
+            val rows = if (speaks) outboxDao.getAll().filter { it.conversationId == conversationId } else emptyList()
+            runPass(clock(), rows, released.keys.toSet(), chatDeletes.getAll().filter { it.ourDid == ourDid })
+        }
+        // The quiet rows behind what just went, and a request that found this pass running
+        drain()
+        return summary
+    }
+
     override suspend fun releaseDevices(conversationId: String, recipient: String) {
         immediate += keyOf(ControlOutboxKind.DEVICES.name, conversationId, "", "", recipient)
         flush()
@@ -609,7 +622,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         val open = released.toMap()
         val rows = outboxDao.getAll()
         try {
-            return if (full) runPass(now, rows, open.keys) else runReleasePass(now, rows, open.keys)
+            return if (full) runPass(now, rows, open.keys, chatDeletes.getAll()) else runReleasePass(now, rows, open.keys)
         } finally {
             for ((did, gen) in open) released.remove(did, gen)
         }
@@ -629,8 +642,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         return ControlFlushSummary(sent = tally.sent, dropped = tally.dropped, owed = tally.owed.coerceAtLeast(0))
     }
 
-    private suspend fun runPass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>): ControlFlushSummary {
-        val chatDeleteRows = chatDeletes.getAll()
+    private suspend fun runPass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>, chatDeleteRows: List<ChatDeleteOutboxEntity>): ControlFlushSummary {
         val tally = Tally(owed = rows.count { it.kind in OWED_KINDS } + chatDeleteRows.size, quiet = rows.filter { it.kind in QUIET_KINDS }.map { it.recipientDid }.toSet())
 
         // A deleted chat's request first: nothing else for that chat is owed once it is gone

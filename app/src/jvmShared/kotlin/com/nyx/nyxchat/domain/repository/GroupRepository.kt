@@ -268,7 +268,8 @@ interface GroupRepository {
 
     /**
      * Replays the invite answer outbox of [groupId]: the `group-invite-accept` each queued invite
-     * is owed, from our group DID there, with the name our member row holds now. A row goes once
+     * is owed, from our group DID there, with the name our member row holds now. With [from], only what is
+     * owed from that group DID of ours, as in every replay below. A row goes once
      * its frame has been ACKed by the mediator, and unsent once the answer is no longer owed: the
      * group is not ACTIVE for us, we are in it under another group DID, or the inviter is no longer
      * a current member.
@@ -276,7 +277,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingInviteAnswer(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Gets all pending incoming invites.
@@ -462,7 +463,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingRemove(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingRemove(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Deletes from Navia the keys of the group DIDs whose membership ended before [endedBefore]
@@ -518,7 +519,7 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingLeave(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingLeave(groupId: String, from: String? = null): Result<GroupFanOutResult>
 
     /**
      * Sends the group's current roster to every member the roster outbox holds for [groupId].
@@ -551,5 +552,5 @@ interface GroupRepository {
      * @return success with the counts of this attempt; failure only when the queue could not be
      *   read or written.
      */
-    suspend fun resendPendingRoster(groupId: String): Result<GroupFanOutResult>
+    suspend fun resendPendingRoster(groupId: String, from: String? = null): Result<GroupFanOutResult>
 }

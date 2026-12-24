@@ -89,14 +89,23 @@ class MainSocketDemandTest {
         val demand = demand(HeldMailboxes(setOf(BOX)))
 
         assertEquals(false, demand())
-        demand.draining = true
+        demand.hold()
         assertEquals(true, demand())
-        demand.draining = false
+        demand.release()
         maximum = false
         assertEquals(true, demand())
         maximum = true
         whenever(invites.waitingInviteDids()).thenReturn(emptyList())
         assertEquals("an invite in its first 26 hours", true, demand())
+    }
+
+    @Test
+    fun `at Maximum an accept nobody confirmed keeps the socket, though its chat is an old PENDING row`() = runTest {
+        whenever(routing.conversationReceiveDids()).thenReturn(listOf(BOX, MAIN))
+        whenever(routing.waitingReceiveDids(any())).thenReturn(listOf(MAIN))
+        whenever(invites.pendingInviteDids()).thenReturn(listOf(MAIN))
+
+        assertEquals(true, demand(HeldMailboxes(setOf(BOX)))())
     }
 
     private var maximum = true

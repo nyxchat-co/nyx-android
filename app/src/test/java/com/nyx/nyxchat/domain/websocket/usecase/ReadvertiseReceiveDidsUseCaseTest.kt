@@ -735,6 +735,8 @@ class ReadvertiseReceiveDidsUseCaseTest {
 
         override suspend fun waitingReceiveDids(ageMs: Long): List<String> = emptyList()
 
+        override suspend fun scansEndAt(): List<Long> = emptyList()
+
         override suspend fun agedOutPendingDids(): List<String> {
             agedOutReads++
             return agedOutDids

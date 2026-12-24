@@ -251,10 +251,12 @@ import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.usecase.SettleMainSocketUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxChatPin
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.repository.OrgDirectoryRepository
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
+import com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.notification.NotificationPermissionRequester
@@ -450,6 +452,8 @@ interface SharedBindingsModule {
     @Binds fun maxAnonymityMode(impl: MediatorRouteStore): MaxAnonymityMode
 
     @Binds fun mainSocketSettler(impl: SettleMainSocketUseCase): MainSocketSettler
+
+    @Binds fun mailboxOutbox(impl: FlushMailboxOutboxUseCase): MailboxOutbox
 
     @Binds fun linkFrameHandler(impl: LinkFrameTaker): LinkFrameHandler
 

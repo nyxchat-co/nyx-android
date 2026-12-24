@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
+import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -60,6 +61,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private val messages: dagger.Lazy<MessageRepository>,
     private val unlinks: dagger.Lazy<UnlinkRetry>,
     private val invites: dagger.Lazy<InviteRepository>,
+    private val outbox: dagger.Lazy<MailboxOutbox>,
     private val mainDial: DailyMainDial,
     @WebSocketScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -70,6 +72,7 @@ class MailboxSessionWiring @Inject internal constructor(
         if (jobs.any { it.isActive }) return
         jobs = listOf(
             scope.launch { links.authentications.collect { did -> flushQueue(did) } },
+            scope.launch { links.authentications.collect { did -> launch { flushOutbox(did) } } },
             scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
@@ -127,6 +130,16 @@ class MailboxSessionWiring @Inject internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A mailbox link could not send what it owed (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun flushOutbox(did: String) {
+        try {
+            outbox.get().flush(did, registry.conversationOf(did))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The outbox of a mailbox was not replayed (${e.javaClass.simpleName})")
         }
     }
 

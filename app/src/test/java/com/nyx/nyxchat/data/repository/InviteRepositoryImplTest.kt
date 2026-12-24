@@ -2009,6 +2009,33 @@ class InviteRepositoryImplTest {
 
         // Then
         assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
+        verify(settler).stopDraining()
+    }
+
+    @Test
+    fun `should finish the accept sent from the mailbox whose link came up, and leave another mailbox's alone`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        val now = System.currentTimeMillis()
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.store[secondNonce] = JSONObject(recordWithAccept(recordNonce = secondNonce)).put("my_pairwise_did", secondPairwiseDid).toString()
+        world.index(nonce to now, secondNonce to now)
+        whenever(naviaRepository.packRouted(any(), any(), any())).thenAnswer { Result.Success(routed("packed-jwe").copy(via = it.getArgument(1))) }
+        val mainSocket: WebSocketManager = mock()
+        whenever(mainSocket.isConnected).thenReturn(MutableStateFlow(false))
+        val links: MailboxLinks = mock()
+        whenever(links.owns(any())).thenReturn(true)
+        whenever(links.sendVia(any(), any(), any())).thenReturn(AckResult.Acked)
+
+        // When
+        val committed = repository(webSocketRepository = WebSocketRepositoryImpl(mainSocket) { links }).resumeUnconfirmedAcceptsFrom(myDid) { activated += it }
+
+        // Then
+        assertEquals(1, committed)
+        verify(links).sendVia(eq(myDid), any(), any())
+        verify(links, never()).sendVia(eq(secondPairwiseDid), any(), any())
+        verify(mainSocket, never()).sendRouted(any(), any())
+        assertTrue(world.store.containsKey(secondNonce))
     }
 
     @Test
@@ -2600,19 +2627,21 @@ class InviteRepositoryImplTest {
         world.store["requested"] = JSONObject(storedRecord(createdAt = tooOld)).put("nonce", "requested").toString()
         world.store["accepted"] = recordWithAccept(createdAt = tooOld, recordNonce = "accepted")
         world.store["elsewhere"] = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "elsewhere").toString()
+        val code = JSONObject(storedRecord(pairwiseDid = secondPairwiseDid, createdAt = tooOld)).put("nonce", "code")
+        world.store["code"] = code.put("kind", "code").put("expires_at", since).toString()
         world.store["open"] = JSONObject(storedRecord(createdAt = tooOld + 60_000)).put("nonce", "open").toString()
-        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
+        world.index(*listOf("unanswered", "requested", "accepted", "elsewhere", "code").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
         repository.storePendingInvitation(invitation(inviteId = "requested"))
 
         // Then only those that have had their time and hold no accept wait
-        assertEquals(listOf(myDid, myDid, secondPairwiseDid), repository.waitingInviteDids())
+        assertEquals(listOf(myDid, myDid, secondPairwiseDid, secondPairwiseDid), repository.waitingInviteDids())
 
         // When
         val dropped = repository.dropUnansweredInvites(since) { it == myDid }
 
         // Then
         assertEquals(listOf(myDid), dropped)
-        assertEquals(listOf("requested", "accepted", "elsewhere", "open"), world.indexedNonces())
+        assertEquals(listOf("requested", "accepted", "elsewhere", "code", "open"), world.indexedNonces())
         assertFalse("unanswered" in world.store)
     }
 
