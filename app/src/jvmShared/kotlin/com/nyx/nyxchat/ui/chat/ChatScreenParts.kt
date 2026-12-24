@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 
 /** The image beside the title; the title names the conversation, so no image carries a spoken label. */
 @Composable
-internal fun ChatHeaderAvatar(uiState: ChatUiState, title: String) {
+internal fun ChatHeaderAvatar(uiState: ChatUiState, title: String, conversationId: String) {
     if (uiState.isWhistle) {
         // OrgLogo rather than AvatarImage: it keeps the organisation's logo out of Coil's disk cache
         // and refuses anything but https.
@@ -45,7 +45,8 @@ internal fun ChatHeaderAvatar(uiState: ChatUiState, title: String) {
         )
     } else {
         AvatarImage(
-            seed = title,
+            name = title,
+            seed = conversationId,
             imageUrl = null,
             avatar = uiState.conversation?.avatarRef,
             size = Dimensions.avatarSizeChatHeader,

@@ -11,7 +11,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
 
 /**
  * The tile of the note-to-self conversation, where another conversation shows a person's or a
- * group's avatar: the placeholder tile of a direct chat with no avatar, holding a bookmark.
+ * group's avatar: the gradient of the own seed, the one our own avatar has, holding a bookmark.
  *
  * The title next to it names the conversation, so the icon carries no spoken label.
  */
@@ -21,12 +21,14 @@ fun NoteToSelfAvatar(
     cornerRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
-    GlassAvatarFrame(size = size, cornerRadius = cornerRadius, modifier = modifier) {
+    AvatarTile(size = size, cornerRadius = cornerRadius, modifier = modifier, gradient = NoteToSelfGradient) {
         NyxIcon(
             glyph = NyxIcons.Bookmark,
             contentDescription = null,
             modifier = Modifier.size(Dimensions.iconSizeMedium),
-            tint = NyxTheme.colors.onContent,
+            tint = NyxTheme.colors.onAvatar,
         )
     }
 }
+
+internal val NoteToSelfGradient = AvatarGradient.of(AvatarGradient.OWN_SEED)
