@@ -27,6 +27,7 @@ import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
 import com.nyx.nyxchat.data.repository.RosterLock
 import com.nyx.nyxchat.data.repository.WhistleRepositoryImpl
 import com.nyx.nyxchat.data.websocket.AckTracker
+import com.nyx.nyxchat.data.websocket.BlockedInbound
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
 import com.nyx.nyxchat.data.whistle.WhistleWire
@@ -536,6 +537,7 @@ class RatchetPeer internal constructor(
             coroutineScope = scope,
             ratchet = dagger.Lazy { service },
             wallClockMs = { clock.nowMs },
+            blocked = BlockedInbound(dagger.Lazy { database.conversationDao() }),
         )
         val notifier: IncomingNotifier = mock()
         val chat = IncomingChatMessageHandler(messages, groups, notifier, receiptBatcher, mock()) { clock.nowMs }

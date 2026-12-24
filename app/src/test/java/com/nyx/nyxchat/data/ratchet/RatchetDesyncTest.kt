@@ -276,6 +276,29 @@ class RatchetDesyncTest {
     }
 
     @Test
+    fun `a blocked contact that comes back on its former DID stays blocked`() = runTest {
+        val net = network()
+        val chat = net.chatting()
+        val archive = net.backupOf(chat.alice)
+        chat.bob.handleMoves()
+        aliceMoves(net, chat.alice)
+        net.settle()
+        chat.bob.database.conversationDao().setBlocked(chat.chatB, true)
+        chat.alice.online = false
+        chat.alice.disconnect()
+
+        val alice2 = net.restoredFrom(archive, "alice2", ALICE)
+        alice2.connect()
+        net.settle()
+        alice2.send(chat.chatA, ALICE, "after the restore")
+        net.settle()
+
+        assertEquals(ALICE, chat.bob.contactOf(chat.chatB).userId)
+        assertTrue(chat.bob.database.conversationDao().getConversationById(chat.chatB)!!.blocked)
+        assertEquals(net.trace(), listOf("hi"), chat.bob.textsFrom(chat.chatB, ALICE))
+    }
+
+    @Test
     fun `a restored device whose peer is away for a week keeps its new message waiting, and the week-old init brings both back`() = runTest {
         val net = network()
         val chat = net.chatting()
