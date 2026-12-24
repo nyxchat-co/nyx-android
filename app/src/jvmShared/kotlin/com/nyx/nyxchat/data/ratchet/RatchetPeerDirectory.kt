@@ -20,6 +20,15 @@ interface RatchetPeerDirectory {
      */
     suspend fun isKnownPeer(ourDid: String, peerDid: String): Boolean
 
+    /** The direct chat [conversationId] whose contact is at [peerDid] now and moved away from another DID at [until] (epoch ms). */
+    data class MovedPeer(val conversationId: String, val peerDid: String, val until: Long)
+
+    /** The ACTIVE direct chat of [ourDid] whose contact was at [formerDid] before its last move, or null. */
+    suspend fun movedFrom(ourDid: String, formerDid: String): MovedPeer? = null
+
+    /** The contact of [moved] is at [formerDid] again: its messages, its devices and the participant follow, and the former DID is forgotten. */
+    suspend fun moveBack(moved: MovedPeer, formerDid: String) = Unit
+
     /** Whether [did] is a group DID of ours, the only kind whose peers a roster can still name later. */
     suspend fun isOurGroupDid(did: String): Boolean
 

@@ -58,7 +58,7 @@ class RoomRatchetPeerDirectoryTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, groupCatchUp)
+        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.groupInviteDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, groupCatchUp)
     }
 
     @After

@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
@@ -14,6 +15,7 @@ import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.repository.GroupCatchUp
+import com.nyx.nyxchat.data.repository.rebindSender
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.SpareFrame
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -30,6 +32,7 @@ import javax.inject.Singleton
 class RoomRatchetPeerDirectory @Inject constructor(
     private val conversationDao: ConversationDao,
     private val groupMemberDao: GroupMemberDao,
+    private val groupInviteDao: GroupInviteDao,
     private val messageDao: MessageDao,
     private val history: RestoredHistory,
     private val devices: DeviceDirectory,
@@ -64,6 +67,31 @@ class RoomRatchetPeerDirectory @Inject constructor(
         if (inConversation) return true
         val member = groupMemberDao.findAllRowsByGroupDid(peerDid).firstOrNull { it.leftAt == null && !it.isSelf } ?: return false
         return groupMemberDao.getOurGroupDid(member.groupId) == ourDid
+    }
+
+    override suspend fun movedFrom(ourDid: String, formerDid: String): RatchetPeerDirectory.MovedPeer? {
+        val ourRoot = devices.rootOf(ourDid)
+        for (entity in conversationDao.findAnyConversationCandidates(formerDid)) {
+            if (entity.type != ConversationType.DIRECT.name || entity.status != ConversationStatus.ACTIVE.name) continue
+            val participants = ConversationMapper.toDomainModel(entity).participants
+            val peer = participants.firstOrNull { !it.isCurrentUser && it.formerDid == formerDid } ?: continue
+            if (participants.none { it.isCurrentUser && it.userId == ourRoot }) continue
+            return RatchetPeerDirectory.MovedPeer(entity.id, peer.userId, peer.formerUntil ?: continue)
+        }
+        return null
+    }
+
+    override suspend fun moveBack(moved: RatchetPeerDirectory.MovedPeer, formerDid: String) {
+        val chat = conversationDao.getConversationById(moved.conversationId) ?: return
+        val participants = ConversationMapper.toDomainModel(chat).participants.map {
+            if (it.isCurrentUser) it else it.copy(userId = formerDid, formerDid = null, formerUntil = null)
+        }
+        messageDao.rebindSender(chat.id, moved.peerDid, formerDid)
+        groupInviteDao.repointInviteePairwise(moved.peerDid, formerDid)
+        groupInviteDao.repointInviterPairwise(moved.peerDid, formerDid)
+        conversationDao.updateParticipants(chat.id, ConversationMapper.serializeParticipants(participants))
+        deviceDao.deleteList(moved.peerDid)
+        deviceDao.moveDevices(moved.peerDid, formerDid)
     }
 
     override suspend fun isOurGroupDid(did: String): Boolean = devices.rootOf(did) in groupMemberDao.getAllOurGroupDids()

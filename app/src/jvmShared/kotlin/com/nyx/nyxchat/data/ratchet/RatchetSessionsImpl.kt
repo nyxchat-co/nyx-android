@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -47,6 +49,8 @@ class RatchetSessionsImpl internal constructor(
     private val lists: dagger.Lazy<DeviceListsRepository>,
     private val mainReplaced: MainReplacedGuard,
     private val devices: LinkedDevices,
+    private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+    private val backup: BackupOutdated,
     private val now: () -> Long,
 ) : RatchetSessions {
 
@@ -62,7 +66,9 @@ class RatchetSessionsImpl internal constructor(
         lists: dagger.Lazy<DeviceListsRepository>,
         mainReplaced: MainReplacedGuard,
         devices: LinkedDevices,
-    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, { System.currentTimeMillis() })
+        advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+        backup: BackupOutdated,
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, { System.currentTimeMillis() })
 
     /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
     private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
@@ -87,6 +93,11 @@ class RatchetSessionsImpl internal constructor(
                 }
                 val chat = messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }
                 if (chat != null) chatLines.get().applyDeviceRestored(chat.id)
+            }
+            if (outcome == InitOutcome.ACCEPTED_FORMER_DID) {
+                backup.mark()
+                // The ring verifier of the pair is derived from both DIDs
+                advertiser.get().advertiseLater(ourDid)
             }
             Logger.d(TAG, "Init settled: ${outcome.name}")
         } catch (e: JSONException) {

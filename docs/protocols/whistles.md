@@ -163,6 +163,14 @@ another DID since the backup. Such a chat is neither tagged nor recognised, so a
 own; the old one stays as it is, and no verification mark is carried over. A code scanned after a restore while the contact
 has yet to answer therefore makes a second chat beside one that would have come back by itself.
 
+A chat whose restored side is the one that had moved comes back without a new code. A device that applies a contact's
+`did-rebind` keeps the DID the contact left and the time of the move with the participant, one per chat, and takes an
+`init` with reason `restored` from that DID when it was made after the move. The frame is authcrypted with the key of that
+DID, which only the contact's phone and its backups from before the move hold. The chat goes back to that DID as after any
+restore: the "restored on a new phone" line is always written and the verification mark always cleared, the contact's devices
+follow, and what was sent meanwhile goes out again. Every other frame from that DID is dropped. It takes a contact that
+applied the move on a version that keeps the DID.
+
 - Tag: `HMAC-SHA256(pair, "nyx-known/3" 0 code_did 0 nonce)[0..6]`. A set is always 512 tags of 6 bytes (3072 bytes):
   the real tags shuffled in with random ones, so it tells neither how many chats the owner has nor whether it has any.
 - QR and link codes: beside the KEM key the owner publishes the set as an open slot (`slot-put` with `open`, the code's

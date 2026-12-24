@@ -146,6 +146,16 @@ class ConversationMapperTest {
     }
 
     @Test
+    fun `the DID a contact had before its last move is kept, and a blob from before it was stored still reads`() {
+        val before = Participant("did:peer:2.EzNow", "Peer", null, ParticipantRole.MEMBER, 5L, false)
+        val moved = before.copy(formerDid = "did:peer:2.EzFormer", formerUntil = 7_000L)
+        val old = """[{"userId":"did:peer:2.EzNow","displayName":"Peer","role":"MEMBER","joinedAt":5,"isCurrentUser":false}]"""
+
+        assertEquals(listOf(moved), ConversationMapper.deserializeParticipants(ConversationMapper.serializeParticipants(listOf(moved))))
+        assertEquals(listOf(before), ConversationMapper.deserializeParticipants(old))
+    }
+
+    @Test
     fun `should serialize participants to the same blob the entity carries`() {
         // Given the rebind path, which rewrites only this column
         val conversation = whistle()

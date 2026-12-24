@@ -124,6 +124,9 @@ enum class InitOutcome {
     /** As [ACCEPTED], and a `restored` `init` pinned another identity key than the one held. */
     ACCEPTED_NEW_DEVICE,
 
+    /** As [ACCEPTED_NEW_DEVICE], and the contact of a direct chat is back on the DID it had before its last move. */
+    ACCEPTED_FORMER_DID,
+
     /** The sender is not a peer of the receiving DID. */
     REFUSED_UNKNOWN_PEER,
 
@@ -710,6 +713,11 @@ class RatchetService internal constructor(
      * its next undecryptable frame.
      *
      * An `init` from a group DID no roster lists yet is held ([recheckHeldInits]).
+     *
+     * One sender that is not a peer is let in: the DID the contact of a direct chat had before its last move, with reason
+     * `restored` and a `created_time` after that move. Its device came back from a backup older than the move. The pair
+     * and the chat go back to that DID in the same transaction ([InitOutcome.ACCEPTED_FORMER_DID]), and it counts as a new
+     * device whatever its key.
      */
     suspend fun acceptInit(
         ourDid: String,
@@ -724,13 +732,16 @@ class RatchetService internal constructor(
         val t = now()
         if (createdTimeSeconds * MILLIS < t - AppConstants.Ratchet.INIT_MAX_AGE_MS) return InitOutcome.REFUSED_STALE
 
-        if (!isKnownPeer(ourDid, peerDid)) {
+        val known = isKnownPeer(ourDid, peerDid)
+        val moved = if (known || reason != InitReason.RESTORED) null else directory.movedFrom(ourDid, peerDid)
+        if (!known && moved == null) {
             if (directory.isOurGroupDid(ourDid)) {
                 hold(HeldInit(ourDid, peerDid, createdTimeSeconds, body, t))
                 return InitOutcome.HELD
             }
             return InitOutcome.REFUSED_UNKNOWN_PEER
         }
+        if (moved != null && createdTimeSeconds * MILLIS <= moved.until) return InitOutcome.REFUSED_STALE
 
         var newDevice = false
         var limited = false
@@ -738,13 +749,19 @@ class RatchetService internal constructor(
             transaction {
                 val peer = dao.getPeer(ourDid, peerDid)
                 if (peer != null && createdTimeSeconds <= peer.lastInitTime) return@transaction false
-                val taken = initTakenAt[ourDid to peerDid]
+                if (moved != null && directory.movedFrom(ourDid, peerDid) != moved) return@transaction false
+                val taken = listOfNotNull(peerDid, moved?.peerDid).mapNotNull { initTakenAt[ourDid to it] }.maxOrNull()
                 if (taken != null && t - taken < AppConstants.Ratchet.INIT_FAILED_MIN_INTERVAL_MS) {
                     limited = true
                     return@transaction false
                 }
                 // Whatever the reason: a key that differs from the pinned one is another device
-                newDevice = peer?.peerIk?.contentEquals(bundle.ik) == false
+                newDevice = moved != null || peer?.peerIk?.contentEquals(bundle.ik) == false
+                if (moved != null) {
+                    dao.deleteSessionsOf(ourDid, moved.peerDid)
+                    dao.deletePeer(ourDid, moved.peerDid)
+                    directory.moveBack(moved, peerDid)
+                }
                 noteReturn(ourDid, peerDid, dao.sessionsOf(ourDid, peerDid))
                 // Owed from the moment the session exists: a first frame, so the sender of the init has a
                 // session even when we have nothing to send it. The resend, and the cut-off the sender names,
@@ -767,7 +784,11 @@ class RatchetService internal constructor(
         if (!accepted) return if (limited) InitOutcome.REFUSED_RATE_LIMITED else InitOutcome.REFUSED_STALE
         initTakenAt[ourDid to peerDid] = t
         ready.tryEmit(SessionReady(ourDid, peerDid))
-        return if (newDevice) InitOutcome.ACCEPTED_NEW_DEVICE else InitOutcome.ACCEPTED
+        return when {
+            moved != null -> InitOutcome.ACCEPTED_FORMER_DID
+            newDevice -> InitOutcome.ACCEPTED_NEW_DEVICE
+            else -> InitOutcome.ACCEPTED
+        }
     }
 
     private suspend fun isKnownPeer(ourDid: String, peerDid: String): Boolean = dao.getPeer(ourDid, peerDid) != null || directory.isKnownPeer(ourDid, peerDid)

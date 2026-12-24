@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -114,6 +115,23 @@ class DidRebindReceiverTest {
         val bundle = argumentCaptor<PeerBundle>()
         verify(naviaRepository, times(1)).rebindRatchetPeer(eq(OURS), eq(OLD), eq(NEW), bundle.capture(), any())
         assertEquals(PeerBundle.KEM_BYTES, bundle.firstValue.kem.size)
+    }
+
+    @Test
+    fun `the contact's participant keeps the DID it moved away from and the time of its move`() = runTest {
+        givenChat()
+        whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
+        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
+            it.getArgument<suspend () -> Unit>(4)()
+            Result.Success(Unit)
+        }
+
+        receiver.applyReceived(JSONObject(frame(TEST_PEER_BUNDLE.encoded())).put("created_time", 1_700_000_000L).toString())
+
+        val stored = argumentCaptor<String>()
+        verify(conversationDao).updateParticipants(eq(CHAT), stored.capture())
+        val contact = ConversationMapper.deserializeParticipants(stored.firstValue).single { !it.isCurrentUser }
+        assertEquals(listOf(NEW, OLD, 1_700_000_000_000L), listOf(contact.userId, contact.formerDid, contact.formerUntil))
     }
 
     @Test
