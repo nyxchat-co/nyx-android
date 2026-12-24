@@ -49,6 +49,7 @@ class MediatorFundTransportTest {
     @Test
     fun `a fund from a mailbox goes on its own link and carries only the dids given for that chat`() = runTest {
         whenever(dids.isMailboxOrUnknown(MAILBOX)).thenReturn(true)
+        whenever(links.isUp(MAILBOX)).thenReturn(true)
         whenever(links.request(eq(MAILBOX), any(), any(), any(), any())).thenReturn(funded(2))
 
         val reply = transport.fund(listOf(item(MAILBOX), item(PEER)), via = MAILBOX)
@@ -59,6 +60,16 @@ class MediatorFundTransportTest {
         val sent = members.firstValue.getJSONArray("items")
         assertEquals(setOf(MAILBOX, PEER), (0 until sent.length()).map { sent.getJSONObject(it).getString("did") }.toSet())
         verify(control, never()).request(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `a mailbox whose link is down is not dialled for a fund`() = runTest {
+        whenever(links.isUp(MAILBOX)).thenReturn(false)
+
+        assertEquals(FundReply.NotSent, transport.fund(listOf(item(PEER)), via = MAILBOX))
+
+        // A request for a link that is down wakes it
+        verify(links, never()).request(any(), any(), any(), any(), any())
     }
 
     @Test
