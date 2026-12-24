@@ -52,6 +52,7 @@ import com.nyx.nyxchat.ui.call.ScreenShareControl
 import com.nyx.nyxchat.ui.call.SpeakerControl
 import com.nyx.nyxchat.ui.call.controlLook
 import com.nyx.nyxchat.ui.call.rememberCameraToggle
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -189,7 +190,7 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
     var focusedKey by remember { mutableStateOf<String?>(null) }
     var showingPeople by remember { mutableStateOf(false) }
     val you = stringResource(R.string.gcall_you)
-    val self = TileModel("self", null, you, null, state.self.muted, state.self.cameraOn, speaking = false)
+    val self = TileModel("self", null, you, AvatarGradient.OWN_SEED, null, state.self.muted, state.self.cameraOn, speaking = false)
     val tiles = listOf(self) + state.participants.map(::TileModel)
     val pages = tiles.chunked(TILES_PER_PAGE)
     val pager = rememberPagerState { pages.size.coerceAtLeast(1) }
@@ -349,7 +350,7 @@ private fun PeopleSheet(tiles: List<TileModel>, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
             ) {
-                AvatarImage(seed = tile.name, avatar = tile.avatar, size = 40.dp, cornerRadius = 20.dp, contentDescription = null)
+                AvatarImage(name = tile.name, seed = tile.seed, avatar = tile.avatar, size = 40.dp, cornerRadius = 20.dp, contentDescription = null)
                 Text(text = tile.name, style = MaterialTheme.typography.bodyLarge, color = NyxTheme.colors.content, modifier = Modifier.weight(1f), maxLines = 1)
                 if (tile.muted) NyxIcon(glyph = NyxIcons.MicrophoneOffFilled, contentDescription = stringResource(R.string.gcall_muted), modifier = Modifier.size(20.dp), tint = NyxTheme.colors.content)
             }

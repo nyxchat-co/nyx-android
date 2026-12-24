@@ -210,7 +210,8 @@ private fun CallRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         AvatarImage(
-            seed = title,
+            name = title,
+            seed = row.conversationId,
             imageUrl = null,
             avatar = row.avatar,
             size = Dimensions.avatarSizeChatHeader,

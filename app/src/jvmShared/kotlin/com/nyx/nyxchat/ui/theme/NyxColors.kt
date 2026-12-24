@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.compositeOver
  *  - [content] is whatever reads on [background]: text, icons, and, at a low alpha, the faint fills
  *    and hairlines of the glass surfaces. [onContent] reads on a [content]-coloured fill (the white
  *    pill of a glass button), so the pair swaps with the palette.
- *  - the tokens named for a fixed fill ([onPastel], [onSolid], [onMedia]) stay one
+ *  - the tokens named for a fixed fill ([onPastel], [onSolid], [onMedia], [onAvatar]) stay one
  *    colour in both palettes, because the fill they sit on does.
  */
 @Immutable
@@ -57,6 +57,8 @@ class NyxColors(
     val actionBar: Color,
     /** The fill of an avatar that has no picture. */
     val placeholder: Color,
+    /** The thin line inside the edge of a picture, so a picture close to the background keeps its shape. */
+    val photoHairline: Color,
     /** Inline form errors and destructive glyphs. */
     val errorText: Color,
     /** The destructive action and the warning of a device that cannot be trusted. */
@@ -81,8 +83,14 @@ class NyxColors(
     val mist: Color,
     /** The three stops of the glow round a confirmation check; the last is its lightest blue. */
     val glowStops: List<Color>,
-    /** The fills an avatar takes from a name, the same in both palettes; its initials are a darker shade of the fill. */
+    /**
+     * The eight gradients an avatar without a picture picks from, the same in both palettes: the
+     * colours of a pair follow each other, start then end, so pair `i` is entries `2i` and `2i + 1`.
+     * [onAvatar] reads on the whole of every pair.
+     */
     val avatarPalette: List<Color>,
+    /** The initials on an avatar's gradient: white, whatever the palette. */
+    val onAvatar: Color,
     /** Under the time on a picture, and the text on it: fixed, whatever the palette, since a photo is. */
     val mediaScrim: Color,
     val onMedia: Color,
@@ -114,18 +122,22 @@ class NyxColors(
 
 internal val Ink = Color(0xFF090C10)
 private val AvatarFills = listOf(
-    Color(0xFF3D5C93),
+    Color(0xFF4A6FB0),
     Color(0xFF2F4087),
-    Color(0xFF802F45),
-    Color(0xFF34594D),
-    Color(0xFF5E4A2A),
-    Color(0xFF41522E),
+    Color(0xFF536AC2),
     Color(0xFF522E41),
-    Color(0xFF2E4152),
-    Color(0xFF553D2F),
-    Color(0xFF3D552F),
-    Color(0xFF2F3D55),
+    Color(0xFFB24F68),
     Color(0xFF552F3D),
+    Color(0xFF4D796B),
+    Color(0xFF2E4152),
+    Color(0xFF846C45),
+    Color(0xFF553D2F),
+    Color(0xFF62774B),
+    Color(0xFF34594D),
+    Color(0xFF91637A),
+    Color(0xFF2F3D55),
+    Color(0xFF5B7389),
+    Color(0xFF3D5C93),
 )
 private val GlowStops = listOf(Color(0xFF80AAFF), Color(0xFF85A5FF), Color(0xFF80B4FF))
 
@@ -149,6 +161,7 @@ val NyxDarkColors = NyxColors(
     sheetGlassStrong = Color(0x801C2531),
     actionBar = Color(0xF2121821),
     placeholder = Color(0xFF2A2D3A),
+    photoHairline = Color(0xFFFFFFFF).copy(alpha = 0.25f),
     errorText = Color(0xFFEF4444),
     danger = Color(0xFFE22B1F),
     errorTextSoft = Color(0xFFFF8A80),
@@ -164,6 +177,7 @@ val NyxDarkColors = NyxColors(
     mist = Color(0xFF80AAFF),
     glowStops = GlowStops,
     avatarPalette = AvatarFills,
+    onAvatar = Color(0xFFFFFFFF),
     mediaScrim = Color(0xFF000000),
     onMedia = Color(0xFFFFFFFF),
     shadow = Color(0xFF000000),
@@ -190,6 +204,7 @@ val NyxLightColors = NyxColors(
     sheetGlassStrong = Color(0xB3FFFFFF),
     actionBar = Color(0xF2FFFFFF),
     placeholder = Color(0xFFDDE2EE),
+    photoHairline = Ink.copy(alpha = 0.18f),
     errorText = Color(0xFFC62828),
     danger = Color(0xFFC62828),
     errorTextSoft = Color(0xFFC62828),
@@ -205,6 +220,7 @@ val NyxLightColors = NyxColors(
     mist = Color(0xFF80AAFF),
     glowStops = GlowStops,
     avatarPalette = AvatarFills,
+    onAvatar = Color(0xFFFFFFFF),
     mediaScrim = Color(0xFF000000),
     onMedia = Color(0xFFFFFFFF),
     shadow = Color.Transparent,

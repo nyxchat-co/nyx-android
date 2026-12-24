@@ -111,6 +111,7 @@ internal fun ChatSheets(
             // Only a member the creator can remove carries the action (`docs/protocols/groups.md`, "Leaving and removal")
             onRemoveMemberClick = viewModel::onRemoveMemberClicked,
             groupName = uiState.conversation?.name.orEmpty(),
+            groupId = uiState.conversation?.id.orEmpty(),
             // Only the creator renames the group
             onRenameGroup = if (uiState.canRenameGroup) viewModel::onRenameGroup else null,
             groupPicture = uiState.conversation?.avatarRef,
