@@ -4,13 +4,15 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.model.AvatarRef
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-/** What a direct chat says about its contact outside the chat itself: its id, its picture and what the user calls the contact. */
-internal data class KnownContact(val chatId: String, val picture: AvatarRef?, val nickname: String?) {
+/** What a direct chat says about its contact outside the chat itself: its id, the DID they have in it, their picture and what the user calls them. */
+internal data class KnownContact(val chatId: String, val pairwiseDid: String, val picture: AvatarRef?, val nickname: String?) {
     // The nickname is the user's word for a person
     override fun toString(): String = "KnownContact"
 }
@@ -22,11 +24,10 @@ internal data class KnownContact(val chatId: String, val picture: AvatarRef?, va
 internal fun ConversationDao.observeKnownContacts(): Flow<Map<String, KnownContact>> = observeVisibleContactFaces().endOnLock().distinctUntilChanged().map { faces ->
     val contacts = mutableMapOf<String, KnownContact>()
     for (face in faces) {
-        val contact = KnownContact(face.id, face.picture, face.nickname)
-        ConversationMapper.participantIds(face.participants).forEach { contacts.putIfAbsent(it, contact) }
+        ConversationMapper.participantIds(face.participants).forEach { contacts.putIfAbsent(it, KnownContact(face.id, it, face.picture, face.nickname)) }
     }
     contacts
-}
+}.flowOn(Dispatchers.Default)
 
 /** The contact behind each group DID that an invite tied to one. */
 internal fun ConversationDao.observeMemberContacts(): Flow<Map<String, KnownContact>> = combine(

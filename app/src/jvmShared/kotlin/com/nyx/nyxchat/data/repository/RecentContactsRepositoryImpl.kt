@@ -100,7 +100,8 @@ class RecentContactsRepositoryImpl @Inject constructor(
                             }
                             matchingContacts.add(
                                 RecentContact(
-                                    userId = participant.userId,
+                                    // A contact found in a group opens their own chat
+                                    userId = look?.contact?.pairwiseDid ?: participant.userId,
                                     displayName = nickname ?: look?.contact?.nickname ?: participant.displayName,
                                     avatarUrl = null,
                                     lastContactedAt = conversation.timestamp,

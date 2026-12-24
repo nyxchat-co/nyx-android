@@ -647,10 +647,10 @@ data class ChatUiState(
     /**
      * Resolves a message sender to a display name.
      *
-     * A nickname the user gave the sender comes first. Then it falls back through the member table (members who left included, so their old messages keep
-     * the name), then the conversation participants, then a short tail of the sender DID — enough
-     * to tell two unnamed senders apart without inventing a name. Returns null when there is
-     * nothing at all to show.
+     * A nickname the user gave the sender comes first. Then it falls back through the member table
+     * (members who left included, so their old messages keep the name), then the conversation
+     * participants, then a short tail of the sender DID — enough to tell two unnamed senders apart
+     * without inventing a name. Returns null when there is nothing at all to show.
      */
     fun senderNameFor(senderId: String): String? {
         if (senderId.isBlank()) return null

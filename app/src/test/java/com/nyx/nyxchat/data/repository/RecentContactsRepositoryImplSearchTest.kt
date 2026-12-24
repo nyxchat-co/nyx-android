@@ -95,6 +95,7 @@ class RecentContactsRepositoryImplSearchTest {
         assertEquals(AvatarRef(CHAT, 5), found.avatar)
         assertEquals(CHAT, found.avatarSeed)
         assertEquals("Mum", found.displayName)
+        assertEquals(ANA_PAIRWISE, found.userId)
     }
 
     @Test

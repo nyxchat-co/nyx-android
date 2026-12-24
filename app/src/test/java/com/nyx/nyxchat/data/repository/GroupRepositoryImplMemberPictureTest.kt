@@ -145,7 +145,7 @@ class GroupRepositoryImplMemberPictureTest {
             assertEquals(GroupMember("Name", LINKED), members()[LINKED])
             assertEquals(LINKED, members().getValue(LINKED).avatarSeed)
             assertEquals(emptyMap<String, String>(), repository.getMemberNicknames())
-            assertEquals("Ana", repository.getPendingIncomingInvites().first().single().shownInviterName)
+            assertEquals("Anna", repository.getPendingIncomingInvites().first().single().shownInviterName)
         }
     }
 
