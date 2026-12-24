@@ -654,6 +654,7 @@
     <string name="family_remove">Remove</string>
     <string name="family_remove_title">Remove this code?</string>
     <string name="family_remove_body">The person who has it loses access.</string>
+    <string name="family_remove_body_others">The person who has it loses access. Codes made on another phone, or before reinstalling, stop working too.</string>
     <string name="family_cancel">Cancel</string>
     <string name="family_full">All codes are made.</string>
     <string name="family_no_purchase">A family subscription is needed.</string>

@@ -1,9 +1,12 @@
 package com.nyx.nyxchat.domain.pay
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +22,7 @@ class FamilySlotsTest {
         override suspend fun clear() {
             codes.clear()
         }
+        override var acceptedMark: String? = null
     }
 
     private class Transport(var reply: SlotsReply = SlotsReply.OK) : SlotsTransport {
@@ -59,6 +63,40 @@ class FamilySlotsTest {
         assertEquals("the codes were lost here", SlotsResult.Unconfirmed, slots.add())
         slots.reset()
         assertEquals("the empty set was sent from here", SlotsResult.Done(listOf("code-2")), slots.add())
+    }
+
+    @Test
+    fun `a restored list is not known to be whole until the issuer took a set from here`() = runTest {
+        store.codes += "restored"
+        play.boughtFirstFamily = true
+
+        assertFalse(slots.knowsAll())
+        assertEquals(SlotsResult.Unconfirmed, slots.add())
+        assertTrue(transport.sent.isEmpty())
+
+        slots.remove("restored")
+        assertTrue(slots.knowsAll())
+        assertEquals(SlotsResult.Done(listOf("code-0")), slots.add())
+
+        store.codes[0] = "from an older backup"
+        assertFalse("a restore over a list the issuer took", slots.knowsAll())
+    }
+
+    @Test
+    fun `two adds at once keep both codes`() = runTest {
+        val sizes = mutableListOf<Int>()
+        val slow = SlotsTransport { _, hashes ->
+            delay(100)
+            sizes += hashes.size
+            SlotsReply.OK
+        }
+        val slots = FamilySlots(store, slow, play) { "code-${next++}" }
+
+        repeat(2) { launch { slots.add(confirmed = true) } }
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2), sizes)
+        assertEquals(listOf("code-0", "code-1"), store.codes)
     }
 
     @Test

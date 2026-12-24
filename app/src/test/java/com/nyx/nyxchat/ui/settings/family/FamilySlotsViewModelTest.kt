@@ -41,4 +41,21 @@ class FamilySlotsViewModelTest {
         advanceUntilIdle()
         assertEquals(FamilyUiState(codes = listOf("code")), viewModel.state.value)
     }
+
+    @Test
+    fun `a removal says that it may cancel other codes only while this phone may not know them all`() = runTest(main.testDispatcher) {
+        for (knowsAll in listOf(false, true)) {
+            val viewModel = FamilySlotsViewModel(
+                mock {
+                    onBlocking { list() } doReturn listOf("code")
+                    onBlocking { knowsAll() } doReturn knowsAll
+                },
+            )
+
+            viewModel.askRemove("code")
+            advanceUntilIdle()
+
+            assertEquals(FamilyUiState(codes = listOf("code"), removing = "code", removingCancelsOthers = !knowsAll), viewModel.state.value)
+        }
+    }
 }

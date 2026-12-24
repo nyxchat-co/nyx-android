@@ -50,6 +50,7 @@ data class FamilyUiState(
     val busy: Boolean = false,
     val error: Int? = null,
     val removing: String? = null,
+    val removingCancelsOthers: Boolean = false,
     val rejected: Boolean = false,
     val resetting: Boolean = false,
     val adding: Boolean = false,
@@ -76,11 +77,18 @@ class FamilySlotsViewModel @Inject constructor(private val slots: FamilySlots) :
         run { slots.add(confirmed = true) }
     }
 
-    fun askRemove(code: String?) = _state.update { it.copy(removing = code) }
+    fun askRemove(code: String) {
+        viewModelScope.launch {
+            val knowsAll = unlessLocked(false) { slots.knowsAll() }
+            _state.update { it.copy(removing = code, removingCancelsOthers = !knowsAll) }
+        }
+    }
+
+    fun dismissRemove() = _state.update { it.copy(removing = null) }
 
     fun confirmRemove() {
         val code = _state.value.removing ?: return
-        askRemove(null)
+        dismissRemove()
         run { slots.remove(code) }
     }
 
@@ -177,10 +185,10 @@ fun FamilySlotsScreen(navigationHandler: NavigationHandler, modifier: Modifier =
         }
     }
     state.removing?.let {
-        BottomSheetModal(title = stringResource(R.string.family_remove_title), onDismiss = { viewModel.askRemove(null) }) {
-            Text(text = stringResource(R.string.family_remove_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+        BottomSheetModal(title = stringResource(R.string.family_remove_title), onDismiss = viewModel::dismissRemove) {
+            Text(text = stringResource(if (state.removingCancelsOthers) R.string.family_remove_body_others else R.string.family_remove_body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             GlassButton(text = stringResource(R.string.family_remove), onClick = viewModel::confirmRemove, size = ButtonSize.Medium, fillMaxWidth = true, icon = null)
-            FlatButton(text = stringResource(R.string.family_cancel), onClick = { viewModel.askRemove(null) }, size = ButtonSize.Medium, fillMaxWidth = true)
+            FlatButton(text = stringResource(R.string.family_cancel), onClick = viewModel::dismissRemove, size = ButtonSize.Medium, fillMaxWidth = true)
         }
     }
 }

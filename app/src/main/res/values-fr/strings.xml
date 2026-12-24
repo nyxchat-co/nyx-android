@@ -620,6 +620,7 @@
     <string name="family_remove">Retirer</string>
     <string name="family_remove_title">Retirer ce code ?</string>
     <string name="family_remove_body">La personne qui l’a perd l’accès.</string>
+    <string name="family_remove_body_others">La personne qui l’a perd l’accès. Les codes créés sur un autre téléphone ou avant une réinstallation cessent aussi de fonctionner.</string>
     <string name="family_cancel">Annuler</string>
     <string name="family_full">Tous les codes sont créés.</string>
     <string name="family_no_purchase">Un abonnement famille est nécessaire.</string>

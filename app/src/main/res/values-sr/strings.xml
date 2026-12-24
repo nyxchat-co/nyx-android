@@ -619,6 +619,7 @@
     <string name="family_remove">Ukloni</string>
     <string name="family_remove_title">Ukloniti ovaj kod?</string>
     <string name="family_remove_body">Osoba koja ga ima gubi pristup.</string>
+    <string name="family_remove_body_others">Osoba koja ga ima gubi pristup. Prestaju da važe i kodovi napravljeni na drugom telefonu ili pre ponovne instalacije.</string>
     <string name="family_cancel">Otkaži</string>
     <string name="family_full">Svi kodovi su napravljeni.</string>
     <string name="family_no_purchase">Potrebna je porodična pretplata.</string>

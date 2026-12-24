@@ -619,6 +619,7 @@
     <string name="family_remove">移除</string>
     <string name="family_remove_title">移除此代码？</string>
     <string name="family_remove_body">持有该代码的人将失去访问权限。</string>
+    <string name="family_remove_body_others">持有该代码的人将失去访问权限。在其他手机上或重新安装之前创建的代码也会失效。</string>
     <string name="family_cancel">取消</string>
     <string name="family_full">所有代码已生成。</string>
     <string name="family_no_purchase">需要家庭订阅。</string>

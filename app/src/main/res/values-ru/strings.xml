@@ -620,6 +620,7 @@
     <string name="family_remove">Удалить</string>
     <string name="family_remove_title">Удалить этот код?</string>
     <string name="family_remove_body">Человек, у которого он есть, потеряет доступ.</string>
+    <string name="family_remove_body_others">Человек, у которого он есть, потеряет доступ. Коды, созданные на другом телефоне или до переустановки, тоже перестанут действовать.</string>
     <string name="family_cancel">Отмена</string>
     <string name="family_full">Все коды созданы.</string>
     <string name="family_no_purchase">Нужна семейная подписка.</string>

@@ -636,6 +636,7 @@
     <string name="family_remove">حذف</string>
     <string name="family_remove_title">این کد حذف شود؟</string>
     <string name="family_remove_body">کسی که این کد را دارد دسترسی‌اش را از دست می‌دهد.</string>
+    <string name="family_remove_body_others">کسی که این کد را دارد دسترسی‌اش را از دست می‌دهد. کدهایی که روی گوشی دیگری یا پیش از نصب دوباره ساخته شده‌اند نیز از کار می‌افتند.</string>
     <string name="family_cancel">لغو</string>
     <string name="family_full">همه کدها ساخته شده‌اند.</string>
     <string name="family_no_purchase">اشتراک خانواده لازم است.</string>

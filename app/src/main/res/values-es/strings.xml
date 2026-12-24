@@ -619,6 +619,7 @@
     <string name="family_remove">Quitar</string>
     <string name="family_remove_title">¿Quitar este código?</string>
     <string name="family_remove_body">La persona que lo tiene pierde el acceso.</string>
+    <string name="family_remove_body_others">La persona que lo tiene pierde el acceso. Los códigos creados en otro teléfono o antes de reinstalar la app también dejan de funcionar.</string>
     <string name="family_cancel">Cancelar</string>
     <string name="family_full">Todos los códigos están creados.</string>
     <string name="family_no_purchase">Se necesita una suscripción familiar.</string>

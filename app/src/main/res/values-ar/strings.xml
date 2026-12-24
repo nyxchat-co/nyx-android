@@ -636,6 +636,7 @@
     <string name="family_remove">إزالة</string>
     <string name="family_remove_title">إزالة هذا الرمز؟</string>
     <string name="family_remove_body">سيفقد الشخص الذي يملكه الوصول.</string>
+    <string name="family_remove_body_others">سيفقد الشخص الذي يملكه الوصول. وستتوقف أيضًا عن العمل الرموز التي أُنشئت على هاتف آخر أو قبل إعادة تثبيت التطبيق.</string>
     <string name="family_cancel">إلغاء</string>
     <string name="family_full">تم إنشاء كل الرموز.</string>
     <string name="family_no_purchase">يلزم اشتراك عائلي.</string>

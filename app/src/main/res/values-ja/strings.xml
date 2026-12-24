@@ -619,6 +619,7 @@
     <string name="family_remove">削除</string>
     <string name="family_remove_title">このコードを削除しますか？</string>
     <string name="family_remove_body">コードを持つ人はアクセスできなくなります。</string>
+    <string name="family_remove_body_others">コードを持つ人はアクセスできなくなります。別のスマートフォンや再インストール前に作成したコードも使えなくなります。</string>
     <string name="family_cancel">キャンセル</string>
     <string name="family_full">すべてのコードを作成しました。</string>
     <string name="family_no_purchase">ファミリーのサブスクリプションが必要です。</string>
