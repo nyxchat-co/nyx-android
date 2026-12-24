@@ -441,6 +441,10 @@ class RatchetPeer internal constructor(
     val sealer = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(database.deviceDao()))
     val chatLines: MessageControlRepository = mock()
     val advertiser: MediatorAuthAdvertiser = mock()
+
+    /** For each time the backup was marked as out of date, whether that was inside a database transaction. */
+    val backupMarkedInTransaction = mutableListOf<Boolean>()
+    private val backup = BackupOutdated { backupMarkedInTransaction += database.openHelper.writableDatabase.inTransaction() }
     val sessions = RatchetSessionsImpl(
         dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { chatLines }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
         object : com.nyx.nyxchat.domain.devices.LinkedDevices {
@@ -449,7 +453,7 @@ class RatchetPeer internal constructor(
             override suspend fun isMain() = true
         },
         dagger.Lazy { advertiser },
-        BackupOutdated.None,
+        backup,
         { clock.nowMs },
     )
 

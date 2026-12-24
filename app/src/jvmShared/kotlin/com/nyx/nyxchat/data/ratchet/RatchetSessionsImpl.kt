@@ -84,7 +84,7 @@ class RatchetSessionsImpl internal constructor(
             if (InboundChannel.isRatchet(json)) return
             val from = json.optString("from").takeIf { it.isNotEmpty() } ?: return
             val ourDid = json.optJSONArray("to")?.optString(0)?.takeIf { it.isNotEmpty() } ?: return
-            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body")) { devices ->
+            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body"), onMovedBack = backup::mark) { devices ->
                 when {
                     // Our main device with another key on the link pair: the old phone holds the link keys too, so the pair is shut until the user confirms
                     directory.isMainLinkPeer(ourDid, from) -> mainReplaced.markReplaced()
@@ -94,11 +94,8 @@ class RatchetSessionsImpl internal constructor(
                 val chat = messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }
                 if (chat != null) chatLines.get().applyDeviceRestored(chat.id)
             }
-            if (outcome == InitOutcome.ACCEPTED_FORMER_DID) {
-                backup.mark()
-                // The ring verifier of the pair is derived from both DIDs
-                advertiser.get().advertiseLater(ourDid)
-            }
+            // The ring verifier of the pair is derived from both DIDs
+            if (outcome == InitOutcome.ACCEPTED_FORMER_DID) advertiser.get().advertiseLater(ourDid)
             Logger.d(TAG, "Init settled: ${outcome.name}")
         } catch (e: JSONException) {
             Logger.d(TAG, "Unreadable init ignored")
