@@ -120,6 +120,16 @@ class RetryPendingGroupFramesUseCaseTest {
     )
 
     @Test
+    fun `should finish a leave the app died in before anything is replayed`() = runTest {
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        useCase()
+
+        assertEquals(0, groupRepository.replaysBeforeLeaves)
+        assertEquals(listOf("roster:$OLDEST_GROUP"), groupRepository.calls)
+    }
+
+    @Test
     fun `should replay each group with a queued roster in the order the repository hands them over`() = runTest {
         // Given - the repository contract is oldest queue first
         groupRepository.pendingGroups = { listOf(OLDEST_GROUP, NEWEST_GROUP) }
@@ -616,6 +626,7 @@ class RetryPendingGroupFramesUseCaseTest {
 
         /** How many replays [calls] held when each deletion of ended memberships' keys ran. */
         val replaysBeforeKeys = mutableListOf<Int>()
+        var replaysBeforeLeaves: Int? = null
 
         /** Every group whose roster was replayed, in call order. */
         val replayed = mutableListOf<String>()
@@ -650,6 +661,10 @@ class RetryPendingGroupFramesUseCaseTest {
         override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> {
             calls += "answer:$groupId"
             return replayAnswer(groupId)
+        }
+
+        override suspend fun finishLeaves() {
+            replaysBeforeLeaves = calls.size
         }
 
         override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> {

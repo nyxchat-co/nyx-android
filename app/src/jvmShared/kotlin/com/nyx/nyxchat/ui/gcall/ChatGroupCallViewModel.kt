@@ -288,6 +288,8 @@ class ChatGroupCallViewModel @Inject constructor(
     /** The group's calls as the call rows of the chat. */
     fun rows(groupId: String): Flow<List<CallLogRow>> = controller.get().callsOf(groupId).map { all -> all.map(::rowOf) }
 
+    suspend fun worksHere(): Boolean = unlessLocked(false) { controller.get().worksHere() }
+
     suspend fun canCall(groupId: String): Boolean = unlessLocked(false) { controller.get().canCall(groupId) }
 
     suspend fun needsWarning(groupId: String): Boolean = unlessLocked(true) { controller.get().needsWarning(groupId) }

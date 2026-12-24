@@ -4,10 +4,14 @@ import com.nyx.nyxchat.data.backup.BackupDatabase
 import com.nyx.nyxchat.data.backup.RawSql
 import com.nyx.nyxchat.data.backup.RowCodec
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.ContactSource
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -16,8 +20,8 @@ import javax.inject.Singleton
 
 /**
  * The `contact` item of protocol 7.7: a chat made after linking, as the rows of the tables it lives in. [rows] reads them on the
- * device that made the chat, [file] writes them on the other. A row that is already there is left as it is, so an item that comes twice
- * or after the snapshot changes nothing, and no secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
+ * device that made the chat, [file] writes them on the other. A chat that is already there is left as it is, so an item that comes twice
+ * or after the snapshot changes nothing; only a group we left and joined again is taken over ([rejoin]). No secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
  */
 @Singleton
 class ContactRows @Inject constructor(
@@ -68,7 +72,7 @@ class ContactRows @Inject constructor(
     override suspend fun file(items: List<ContactRow>): List<String> {
         val filed = ArrayList<String>()
         for (item in items) {
-            if (conversations.getConversationById(item.conv) != null) continue
+            val known = conversations.getConversationById(item.conv)
             val decoded = try {
                 item.data.map { RowCodec.decodeRecord(it.toByteArray(Charsets.UTF_8)) }
             } catch (e: Exception) {
@@ -85,6 +89,10 @@ class ContactRows @Inject constructor(
                 continue
             }
             try {
+                if (known != null) {
+                    if (rejoin(known, byTable)) filed += item.conv
+                    continue
+                }
                 database.transaction {
                     for (table in ALLOWED) byTable[table]?.rows?.forEach { insert(table, it) }
                 }
@@ -100,6 +108,44 @@ class ContactRows @Inject constructor(
         return filed
     }
 
+    /**
+     * Takes the newer membership of the group [known] that [byTable] carries: we left the group and joined it again. Its members come in
+     * and our old messages are ours under the new group DID, as where the group was joined. The leave itself may still be on its way, by
+     * another mailbox, and is then of the earlier membership. An item of the membership we have, or of one before it, changes nothing: a
+     * late one does not bring back a group we left.
+     *
+     * @return whether the chat is that of the new membership now
+     */
+    private suspend fun rejoin(known: ConversationEntity, byTable: Map<String, RowCodec.Decoded>): Boolean {
+        val members = byTable[MEMBERS]?.rows ?: return false
+        val self = members.singleOrNull { it["is_self"] == 1L && it["left_at"] == null } ?: return false
+        val ours = self["group_did"] as? String ?: return false
+        val joinedAt = self["added_at"] as? Long ?: return false
+        val before = ConversationMapper.toDomainModel(known).participants.filter { it.isCurrentUser }
+        if (known.type != ConversationType.GROUP.name || joinedAt <= (before.maxOfOrNull { it.joinedAt } ?: return false)) return false
+        val participants = byTable[CONVERSATIONS]?.rows?.single()?.get("participants") as? String ?: return false
+        database.transaction {
+            execute("DELETE FROM group_members WHERE group_id = ? AND left_at IS NULL", listOf(known.id))
+            for (row in members) {
+                execute("DELETE FROM group_members WHERE group_id = ? AND group_did = ?", listOf(known.id, row["group_did"]))
+                insert(MEMBERS, row)
+            }
+            execute("UPDATE conversations SET status = ?, participants = ? WHERE id = ?", listOf(ConversationStatus.ACTIVE.name, participants, known.id))
+            for (old in before.map { it.userId } - ours) {
+                execute(
+                    "INSERT OR IGNORE INTO ended_group_memberships (our_group_did, group_id, reason, ended_at) VALUES (?, ?, ?, ?)",
+                    listOf(old, known.id, GroupMemberLeftReason.LEFT.name, joinedAt),
+                )
+                execute("UPDATE messages SET sender_id = ? WHERE conversation_id = ? AND sender_id = ?", listOf(ours, known.id, old))
+                execute(
+                    "UPDATE OR IGNORE message_reactions SET reactor_did = ? WHERE reactor_did = ? AND message_id IN (SELECT id FROM messages WHERE conversation_id = ?)",
+                    listOf(ours, old, known.id),
+                )
+            }
+        }
+        return true
+    }
+
     private fun fits(item: ContactRow, conversation: RowCodec.Decoded?): Boolean {
         val row = conversation?.rows?.singleOrNull() ?: return false
         val type = row["type"] as? String
@@ -109,7 +155,7 @@ class ContactRows @Inject constructor(
 
     private fun belongs(item: ContactRow, record: RowCodec.Decoded): Boolean = when (record.table) {
         "conversation_avatars" -> record.rows.all { it["conversation_id"] == item.conv }
-        "group_members" -> item.kind == LinkItems.KIND_GROUP && record.rows.all { it["group_id"] == item.conv }
+        MEMBERS -> item.kind == LinkItems.KIND_GROUP && record.rows.all { it["group_id"] == item.conv }
         "contacts" -> item.kind == LinkItems.KIND_DIRECT
         else -> true
     }
@@ -123,7 +169,8 @@ class ContactRows @Inject constructor(
     private companion object {
         const val TAG = "DEVICE_LINK"
         const val CONVERSATIONS = "conversations"
+        const val MEMBERS = "group_members"
         val COLUMN = Regex("[a-z][a-z0-9_]*")
-        val ALLOWED = listOf(CONVERSATIONS, "contacts", "group_members", "conversation_avatars")
+        val ALLOWED = listOf(CONVERSATIONS, "contacts", MEMBERS, "conversation_avatars")
     }
 }

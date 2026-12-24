@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -11,6 +12,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /** What a linked device may ask the main device to do with a root (protocol 7.7, `ask`). Each answers null when it did not work. */
 interface RootOps {
@@ -23,6 +25,9 @@ interface RootOps {
 
     /** A new group called [name] with the contacts [members] (their roots) invited; its id. */
     suspend fun createGroup(name: String, members: List<String>): String?
+
+    /** Invites the contacts [members] (their DIDs in our chats with them) into the group [groupId]; false when one of the invites did not go. */
+    suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean
 
     /** Accepts the invite of the group [groupId]. */
     suspend fun acceptGroup(groupId: String): Boolean
@@ -41,6 +46,7 @@ class RootRequests @Inject constructor(
     private val devices: DeviceBook,
     private val outbox: SyncQueue,
     private val ops: RootOps,
+    private val maximum: MaxAnonymityMode,
 ) {
 
     sealed interface Reply {
@@ -83,10 +89,10 @@ class RootRequests @Inject constructor(
     }
 
     /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
-    suspend fun take(from: OwnDevice, ask: Ask) {
+    suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
         val answer = try {
-            run(ask)
+            run(ask, nowMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -96,7 +102,7 @@ class RootRequests @Inject constructor(
         outbox.queueFor(from.id, listOf(LinkItems.answer(answer)))
     }
 
-    private suspend fun run(ask: Ask): Answer = when (ask.op) {
+    private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {
         LinkItems.OP_SHOW_CODE -> ops.showCode()?.let { done(ask.id, JSONObject().put("code", it)) } ?: failed(ask.id, ERROR_FAILED)
         LinkItems.OP_TAKE_CODE -> {
             val code = ask.args.optString("code").takeIf { it.isNotBlank() }
@@ -115,6 +121,18 @@ class RootRequests @Inject constructor(
             val name = ask.args.optString("name").takeIf { it.isNotBlank() }
             val members = ask.args.optJSONArray("members")?.let(::strings) ?: emptyList()
             name?.let { ops.createGroup(it, members) }?.let { done(ask.id, JSONObject().put("group_id", it)) } ?: failed(ask.id, ERROR_FAILED)
+        }
+        LinkItems.OP_INVITE_GROUP -> {
+            val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
+            val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
+            when {
+                // The request on the link pair and the invite on the contact's mailbox would tie the two for the mediator
+                maximum.isLevelChosen && maximum.isOn() -> failed(ask.id, ERROR_MAIN_ONLY)
+                // An ask can wait hours for this device, and the person has long given up on it by then
+                abs(nowMs - ask.args.optLong("at", 0)) > INVITE_MAX_AGE_MS -> failed(ask.id, ERROR_STALE)
+                id != null && members.isNotEmpty() && ops.inviteToGroup(id, members) -> done(ask.id, JSONObject())
+                else -> failed(ask.id, ERROR_FAILED)
+            }
         }
         LinkItems.OP_ACCEPT_GROUP -> {
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
@@ -136,7 +154,14 @@ class RootRequests @Inject constructor(
         const val ERROR_UNSUPPORTED = "unsupported"
         const val ERROR_INVALID = "invalid"
         const val ERROR_KNOWN = "known"
+
+        /** The main device does this only when the person asks it there. */
+        const val ERROR_MAIN_ONLY = "main-only"
+
+        /** The request was made too long ago by the clock of the main device, or ahead of it. */
+        const val ERROR_STALE = "stale"
         private const val MAX_MEMBERS = 100
+        private const val INVITE_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
     }
 }

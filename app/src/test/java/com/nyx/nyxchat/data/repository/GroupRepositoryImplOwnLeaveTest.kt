@@ -30,6 +30,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CompletableDeferred
@@ -286,6 +287,16 @@ class GroupRepositoryImplOwnLeaveTest {
     }
 
     @Test
+    fun `should tell our other devices while the group's DID is still ours, and not of a leave that is refused`() = runTest {
+        whenever(sync.leaving(any(), any(), anyOrNull())).doSuspendableAnswer { assertNotNull(database.groupMemberDao().getOurGroupDid(GROUP_ID)) }
+
+        repository.leaveGroup(GROUP_ID, eraseMine = true)
+        repository.leaveGroup(GROUP_ID, eraseMine = true)
+
+        verify(sync, times(1)).leaving(GROUP_ID, true, null)
+    }
+
+    @Test
     fun `should ignore a leave another device made before we joined, and carry out one made since`() = runTest {
         val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
 
@@ -296,6 +307,32 @@ class GroupRepositoryImplOwnLeaveTest {
         val heard = HeardAction("new", joinedAt)
         repository.leaveGroup(GROUP_ID, heard = heard).getOrThrow()
         verify(sync).groupLeft(GROUP_ID, false, heard)
+    }
+
+    @Test
+    fun `should finish a leave the app died in, and none of an earlier membership`() = runTest {
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+        whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = true, at = joinedAt - 1), QueuedLeave("not-ours", erase = false, at = joinedAt)))
+        repository.finishLeaves()
+        assertEquals(ConversationStatus.ACTIVE, conversation().status)
+
+        whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = true, at = joinedAt)))
+        repository.finishLeaves()
+
+        assertEquals(ConversationStatus.CLOSED, conversation().status)
+        verify(sync).leaving(GROUP_ID, true, null)
+        verify(sync).groupLeft(GROUP_ID, true, null)
+    }
+
+    @Test
+    fun `should not start a second leave of a group that is being left`() = runTest {
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+        whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = false, at = joinedAt)))
+        whenever(sync.leaving(any(), any(), anyOrNull())).doSuspendableAnswer { repository.finishLeaves() }
+
+        repository.leaveGroup(GROUP_ID).getOrThrow()
+
+        verify(sync, times(1)).leaving(any(), any(), anyOrNull())
     }
 
     @Test
@@ -571,6 +608,7 @@ class GroupRepositoryImplOwnLeaveTest {
 
         // Then the same conversation is ACTIVE again, under a new group DID of ours
         assertEquals(GROUP_ID, joined.getOrThrow())
+        verify(sync).joined(GROUP_ID)
         assertEquals(ConversationStatus.ACTIVE, conversation().status)
         assertEquals(OUR_NEW_GROUP_DID, database.groupMemberDao().getOurGroupDid(GROUP_ID))
         assertEquals(GROUP_ID, repository.findGroupIdByMemberDid(BOB_GROUP_DID))

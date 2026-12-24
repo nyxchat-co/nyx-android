@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Za pokretanje grupnog poziva potrebna je pretplata</string>
     <string name="gcall_error_unavailable">Grupni poziv trenutno nije dostupan</string>
     <string name="gcall_error_gone">Ovaj grupni poziv je završen</string>
+    <string name="gcall_main_device_only">Grupni pozivi rade na glavnom uređaju</string>
     <string name="gcall_muted">Isključen zvuk</string>
     <string name="gcall_view_grid">Prikaz u mreži</string>
     <string name="gcall_view_speaker">Prikaz govornika</string>

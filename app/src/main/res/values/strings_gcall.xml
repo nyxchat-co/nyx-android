@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Starting a group call needs a subscription</string>
     <string name="gcall_error_unavailable">The group call is not available right now</string>
     <string name="gcall_error_gone">This group call has ended</string>
+    <string name="gcall_main_device_only">Group calls work on your main device</string>
     <string name="gcall_muted">Muted</string>
     <string name="gcall_view_grid">Grid view</string>
     <string name="gcall_view_speaker">Speaker view</string>

@@ -125,10 +125,11 @@ class GroupCallManagerTest {
     @Test
     fun `should tell the group the call ended only when nobody is left`() {
         // Given
-        val cases = listOf(true to false, false to true)
+        // Someone we have no proof of is in the call as well: a linked device proves nobody, and its hang-up must not end their call
+        val cases = listOf("a proven member" to false, "a member with no proof" to false, "nobody" to true)
 
         // When / Then
-        cases.forEach { (someoneProven, announced) ->
+        cases.forEach { (left, announced) ->
             effects.clear()
             val m = GroupCallManager { now }
             fun h(e: GroupCallEvent) = m.handle(e)
@@ -136,15 +137,13 @@ class GroupCallManagerTest {
             h(GroupCallEvent.Opened(1))
             h(GroupCallEvent.Granted(2))
             h(GroupCallEvent.MediaConnected)
-            if (someoneProven) {
-                h(GroupCallEvent.RemoteJoined("pid-bob"))
-                h(GroupCallEvent.Proven("pid-bob", bob))
-            }
+            if (left != "nobody") h(GroupCallEvent.RemoteJoined("pid-bob"))
+            if (left == "a proven member") h(GroupCallEvent.Proven("pid-bob", bob))
 
             h(GroupCallEvent.HangUp)
 
             val all = takeEffects(m)
-            assertEquals("someoneProven=$someoneProven", announced, all.any { it is GroupCallEffect.AnnounceEnd })
+            assertEquals(left, announced, all.any { it is GroupCallEffect.AnnounceEnd })
             assertTrue(all.contains(GroupCallEffect.Disconnect))
         }
     }

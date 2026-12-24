@@ -939,6 +939,36 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
+    fun `should keep out a member only our other device knew, unless their DID is somebody's here or there are too many of them`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = ERIN_GROUP_DID)))
+        handler.handleMessage(fromOurOtherDevice(roster(from = OUR_GROUP_DID, "Alice" to OUR_GROUP_DID, "Erin" to ERIN_GROUP_DID)))
+
+        assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, ERIN_GROUP_DID)?.leftReason)
+        assertTrue("nobody is told: the other device did", packed.isEmpty())
+        verify(sync).memberRemoved(eq(GROUP_ID), eq(ERIN_GROUP_DID), isNotNull())
+
+        database.groupMemberDao().insertMember(member(FRANK_GROUP_DID, "Frank", addedAt = 1).copy(groupId = OTHER_GROUP_ID))
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = FRANK_GROUP_DID)))
+        assertNull(database.groupMemberDao().getMember(GROUP_ID, FRANK_GROUP_DID))
+
+        repeat(120) { handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = "did:key:zUnknown$it"))) }
+        assertEquals(100, database.groupMemberDao().getRemovedMemberDids(GROUP_ID).size)
+    }
+
+    @Test
+    fun `should add the members our main device lists, and never bring back one who was removed`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        repository.removeMember(GROUP_ID, CAROL_GROUP_DID)
+
+        handler.handleMessage(fromOurOtherDevice(roster(from = OUR_GROUP_DID, "Alice" to OUR_GROUP_DID, "Caty" to CAROL_GROUP_DID, "Erin" to ERIN_GROUP_DID)))
+
+        assertEquals(setOf(BOB_GROUP_DID, DAVE_GROUP_DID, ERIN_GROUP_DID), repository.getOtherMemberDids(GROUP_ID).toSet())
+        assertTrue(ERIN_GROUP_DID in participants().map { it.userId })
+    }
+
+    @Test
     fun `should not carry out our other device's removal in a group somebody else created`() = runTest {
         givenGroup(creator = BOB_GROUP_DID)
 

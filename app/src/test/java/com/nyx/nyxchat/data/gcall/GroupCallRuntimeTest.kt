@@ -6,6 +6,8 @@ import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.domain.devices.rootAccess
+import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
@@ -19,6 +21,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
@@ -45,6 +48,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -160,6 +164,7 @@ class GroupCallRuntimeTest {
         media: GroupCallMediaPort = mock(),
         system: CallSystem = mock { on { audio } doReturn emptyFlow() },
         engagement: CallEngagement = CallEngagement(),
+        main: Boolean = true,
     ): GroupCallRuntime {
         val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
         return GroupCallRuntime(
@@ -178,6 +183,7 @@ class GroupCallRuntimeTest {
             routeStore = mock<MediatorRouteStore>(),
             conversations = { mock() },
             sightings = sightings,
+            roots = { rootAccess(main) },
             control = control,
             scope = backgroundScope,
         ).also { runCurrent() }
@@ -192,6 +198,25 @@ class GroupCallRuntimeTest {
         runCurrent()
 
         assertEquals(listOf("start", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `a linked device starts and joins no call, and names no room to the mediator`() = runTest {
+        val gate: GroupCallGatePort = mock()
+        val open: GroupCall = mock {
+            on { status } doReturn GroupCallStatus.LIVE
+            on { secret } doReturn ByteArray(32)
+            on { groupId } doReturn GROUP_ID
+        }
+        whenever(calls.get("call-1")).thenReturn(open)
+        val runtime = runtime(RecordingOutbox(), gate, Room(), main = false)
+
+        assertFalse(runtime.start(GROUP_ID, video = false, warned = true))
+        assertFalse(runtime.join("call-1", fromRing = false, warned = true))
+        runCurrent()
+
+        verifyNoInteractions(gate)
+        assertEquals(GroupCallPhase.IDLE, runtime.state.value.phase)
     }
 
     @Test

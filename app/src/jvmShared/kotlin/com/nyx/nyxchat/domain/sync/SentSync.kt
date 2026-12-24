@@ -44,7 +44,22 @@ interface SentSync {
     /** We left [groupId], asking the members to [erase] what we wrote or not: the other devices leave it too. Called as [memberRemoved] is. */
     suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction? = null)
 
-    /** Sends what [memberRemoved] and [groupLeft] queued in [conversationId]. */
+    /**
+     * We are about to leave [groupId]. Where the items of a chat travel on the chat's own mailbox, the leave closes it: the other devices
+     * are told now, and [groupLeft] then only drops what did not go. Does nothing at the other levels.
+     */
+    suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction? = null)
+
+    /** The leaves the other devices are still to be told of. One of a group we are still in was cut off between [leaving] and the leave itself. */
+    suspend fun queuedLeaves(): List<QueuedLeave>
+
+    /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
+    suspend fun joined(groupId: String)
+
+    /** Our member list [envelope] of [groupId] reached a member. Queues it for the linked devices, which are no members to be sent one; only the main device does. */
+    suspend fun rosterSent(groupId: String, envelope: String)
+
+    /** Sends what [memberRemoved], [groupLeft] and [rosterSent] queued in [conversationId]. */
     suspend fun flushChat(conversationId: String)
 
     object None : SentSync {
@@ -59,9 +74,16 @@ interface SentSync {
         override suspend fun chatDeleted(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
+        override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
+        override suspend fun queuedLeaves(): List<QueuedLeave> = emptyList()
+        override suspend fun joined(groupId: String) = Unit
+        override suspend fun rosterSent(groupId: String, envelope: String) = Unit
         override suspend fun flushChat(conversationId: String) = Unit
     }
 }
 
 /** What another device of ours did, as its `sent` item carries it: the [id] of the frame and when it was [at]. */
 data class HeardAction(val id: String, val at: Long)
+
+/** A leave of [groupId] made here [at] that is queued for the other devices; [erase] is what it asks the members. */
+data class QueuedLeave(val groupId: String, val erase: Boolean, val at: Long)

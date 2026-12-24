@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.gcall
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.ControlReply
 import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
 import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
@@ -18,6 +19,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -62,5 +64,19 @@ class GroupCallGateTest {
         // Then
         assertEquals(GroupCallOpenResult.Opened, result)
         verify(pay).fund(eq(listOf(did)), eq(MarkKind.ROOM), eq(null), eq(false))
+    }
+
+    @Test
+    fun `a room on the root's DID is refused to a linked device before anything is funded`() = runTest {
+        // Given the root's queue belongs to the main device's account, so the mediator answers `forbidden`
+        whenever(mailbox.owns(did)).thenReturn(false)
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Nacked(NackCode.FORBIDDEN, null))
+
+        // When
+        val result = gate.open(did, "room", "auth")
+
+        // Then
+        assertEquals(GroupCallOpenResult.Failed(GroupCallFailure.REFUSED), result)
+        verifyNoInteractions(pay)
     }
 }

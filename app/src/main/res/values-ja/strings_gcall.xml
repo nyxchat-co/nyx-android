@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">グループ通話を始めるにはサブスクリプションが必要です</string>
     <string name="gcall_error_unavailable">グループ通話は現在利用できません</string>
     <string name="gcall_error_gone">このグループ通話は終了しました</string>
+    <string name="gcall_main_device_only">グループ通話はメインデバイスで利用できます</string>
     <string name="gcall_muted">ミュート中</string>
     <string name="gcall_view_grid">グリッド表示</string>
     <string name="gcall_view_speaker">話者表示</string>

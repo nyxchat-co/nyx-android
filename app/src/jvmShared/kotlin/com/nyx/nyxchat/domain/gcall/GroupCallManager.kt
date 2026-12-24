@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   is ignored for good.
  * - **Microphone and camera.** The starter and a person who joined from the in-app ring are heard at once;
  *   anyone else joins muted. The camera is on only for a starter of a video call, and never by an event from outside.
- * - **Hang up** leaves; when no proven participant is left it tells the group the call ended.
+ * - **Hang up** leaves; when no member is left in the room, proven or not, it tells the group the call ended.
  * - **Two starts at once.** A start of the same group with a lower call id that reaches a starter whose own call is younger than
  *   [OWN_START_MOVE_MS] and has no one else in it makes the starter leave its call and join that one. The end is announced only when
  *   our start already went out.
@@ -320,7 +320,8 @@ class GroupCallManager(private val clock: () -> Long) {
         emit(GroupCallEffect.Disconnect)
         // Only someone who was in the call can say it is over
         if (tell && s.connectedAt != null) {
-            if (s.remotes.values.none { it.proven }) {
+            // Someone who never proved themself to us still counts: they may be in a call with the others
+            if (s.remotes.isEmpty()) {
                 emit(GroupCallEffect.AnnounceEnd(s.groupId, s.callId))
                 Logger.i(TAG, "group call: ended, last one out")
             } else {

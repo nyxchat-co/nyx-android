@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Iniciar uma chamada em grupo requer uma assinatura</string>
     <string name="gcall_error_unavailable">A chamada em grupo não está disponível agora</string>
     <string name="gcall_error_gone">Esta chamada em grupo terminou</string>
+    <string name="gcall_main_device_only">As chamadas em grupo funcionam no teu dispositivo principal</string>
     <string name="gcall_muted">Silenciado</string>
     <string name="gcall_view_grid">Visualização em grade</string>
     <string name="gcall_view_speaker">Visualização de orador</string>

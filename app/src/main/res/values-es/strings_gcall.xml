@@ -12,6 +12,7 @@
     <string name="gcall_error_needs_subscription">Iniciar una llamada grupal requiere una suscripción</string>
     <string name="gcall_error_unavailable">La llamada grupal no está disponible ahora</string>
     <string name="gcall_error_gone">Esta llamada grupal ha terminado</string>
+    <string name="gcall_main_device_only">Las llamadas grupales funcionan en tu dispositivo principal</string>
     <string name="gcall_muted">Silenciado</string>
     <string name="gcall_view_grid">Vista de cuadrícula</string>
     <string name="gcall_view_speaker">Vista de orador</string>

@@ -135,9 +135,9 @@ class IncomingGroupMessageHandler @Inject constructor(
      * A group frame our own other device sent (`sync`, protocol 7.7). A leave makes this device
      * leave the group too, which tells the members from its own group DID. A removal is made here as
      * well, which the repository does only in a group this account created: this device may know
-     * members the other one does not, and tells them too. An invite, an accept or a roster changes
-     * what the members know, not what this device holds, and reaches it through the roster and the
-     * `contact` items.
+     * members the other one does not, and tells them too. A roster is the main device's, which alone
+     * learns who took its invites (any other is dropped before it gets here), and adds the members it names. An
+     * invite or an accept changes nothing here.
      */
     private suspend fun handleOwn(messageType: String, conversationId: String, messageJson: JSONObject) {
         val body = messageJson.optJSONObject("body")
@@ -152,6 +152,7 @@ class IncomingGroupMessageHandler @Inject constructor(
                 if (removed.isBlank()) return
                 groupRepository.removeMember(conversationId, removed, heard).onFailure { retryUnlessRefused(it) }
             }
+            DidCommTypes.GROUP_MEMBERS -> handleGroupMembers(messageJson)
             else -> Logger.d(TAG, "Group frame of our other device needs no change here")
         }
     }
@@ -323,6 +324,7 @@ class IncomingGroupMessageHandler @Inject constructor(
         val body = messageJson.optJSONObject("body") ?: return
         val groupId = body.optString("group_id", "")
         val membersArray = body.optJSONArray("members") ?: return
+        val own = InboundSync.conversationOf(messageJson) != null
 
         if (groupId.isBlank() || from.isBlank()) {
             Logger.e(TAG, "Invalid group-members: missing group_id or sender")
@@ -359,7 +361,7 @@ class IncomingGroupMessageHandler @Inject constructor(
 
         // The repository decides whether this sender is allowed to rewrite the roster; the
         // sender's DID has to travel with the list for it to make that call.
-        val result = groupRepository.updateGroupMembers(groupId, from, members, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()))
+        val result = groupRepository.updateGroupMembers(groupId, from, members, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()), own)
         if (result.isSuccess) {
             Logger.i(TAG, "✅ Group members updated")
             // Messages of members this roster just added, which arrived ahead of it

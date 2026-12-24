@@ -125,6 +125,19 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `a member list is taken from the main device only`() = runTest {
+        val roster = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_MEMBERS))
+
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, body(roster))
+        assertTrue(store.sentStored.isEmpty())
+
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, body(roster))
+        assertEquals(listOf("g1"), store.sentStored.map { it.first })
+    }
+
+    @Test
     fun `while the main device is replaced and unconfirmed every item of the link pair is dropped, unlink and account-delete included`() = runTest {
         pairWith(otherIsMain = true)
         val recv = JSONObject().put("t", "recv").put("conv", "c1").put("from", "did:peer:p").put("received_at", 5).put("inner", JSONObject(INNER))

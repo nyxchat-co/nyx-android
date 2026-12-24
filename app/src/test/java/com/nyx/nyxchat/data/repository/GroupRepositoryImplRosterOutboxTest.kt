@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.websocket.model.FrameTooLargeException
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CancellationException
@@ -40,11 +41,13 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -94,6 +97,7 @@ class GroupRepositoryImplRosterOutboxTest {
     private val naviaRepository: NaviaRepository = mock()
     private val webSocketRepository: WebSocketRepository = mock()
     private val connected = MutableStateFlow(true)
+    private val sync: SentSync = mock()
 
     private lateinit var repository: GroupRepositoryImpl
 
@@ -135,6 +139,7 @@ class GroupRepositoryImplRosterOutboxTest {
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
+            sync = dagger.Lazy { sync },
         )
     }
 
@@ -207,6 +212,26 @@ class GroupRepositoryImplRosterOutboxTest {
         verify(webSocketRepository).sendRouted(routed(packedFor(BOB_GROUP_DID)))
         verify(webSocketRepository).sendRouted(routed(packedFor(CAROL_GROUP_DID)))
         assertEquals(emptySet<String>(), outbox.queued(GROUP_ID))
+    }
+
+    @Test
+    fun `should tell our linked devices of a roster once, when a member got it, and never of one that went to nobody`() = runTest {
+        givenGroupWith(BOB_GROUP_DID to "Bob", CAROL_GROUP_DID to "Carol")
+        givenQueued(BOB_GROUP_DID, CAROL_GROUP_DID)
+        connected.value = false
+        repository.broadcastMemberList(GROUP_ID)
+        verifyNoInteractions(sync)
+
+        connected.value = true
+        var owedThen = emptySet<String>()
+        whenever(sync.rosterSent(any(), any())).doSuspendableAnswer { owedThen = outbox.queued(GROUP_ID) }
+        repository.broadcastMemberList(GROUP_ID)
+
+        assertEquals("queued before a member is struck off", setOf(BOB_GROUP_DID, CAROL_GROUP_DID), owedThen)
+        inOrder(sync) {
+            verify(sync).rosterSent(eq(GROUP_ID), any())
+            verify(sync).flushChat(GROUP_ID)
+        }
     }
 
     @Test
