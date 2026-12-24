@@ -69,8 +69,9 @@ import kotlin.math.abs
  * The glass banner under the status bar, for whatever [notifier] raises. Place it over the app
  * content inside a [com.nyx.nyxchat.ui.components.GlassScene] whose backdrop is that content, so
  * the glass blurs what it floats over; [onShowingChange] tells when to record that backdrop. It slides and fades in (only fades with
- * animations off), goes after a few seconds and can be swiped up or aside. While [isLocked] says so, a
- * notice for past the PIN is dropped.
+ * animations off), goes after a few seconds and can be swiped up or aside. A [InAppNotifier.standing]
+ * notice stays, and is back once an event over it has gone. While [isLocked] says so, a notice for past
+ * the PIN is dropped.
  */
 @Composable
 fun NyxNotificationHost(
@@ -94,7 +95,9 @@ fun NyxNotificationHost(
 
     LaunchedEffect(notifier) { notifier.withdrawals.collect(controller::withdraw) }
 
-    val shown by controller.shown.collectAsState()
+    val event by controller.shown.collectAsState()
+    val standing by notifier.standing.collectAsState()
+    val shown = event ?: remember(standing) { standing?.let { ShownNotice(STANDING_ID, it) } }
     var rendered by remember { mutableStateOf<ShownNotice?>(null) }
     val visible = remember { MutableTransitionState(false) }
     LaunchedEffect(shown) {
@@ -128,9 +131,13 @@ fun NyxNotificationHost(
             shown = showing,
             onHold = controller::hold,
             onRelease = controller::release,
-            onDismiss = {
-                controller.dismiss()
-                showing.notice.onDismiss?.invoke()
+            onDismiss = if (showing.id == STANDING_ID) {
+                null
+            } else {
+                {
+                    controller.dismiss()
+                    showing.notice.onDismiss?.invoke()
+                }
             },
         )
     }
@@ -141,7 +148,7 @@ private fun NoticeBanner(
     shown: ShownNotice,
     onHold: () -> Unit,
     onRelease: () -> Unit,
-    onDismiss: () -> Unit,
+    onDismiss: (() -> Unit)?,
 ) {
     val notice = shown.notice
     val context = rememberPlatformContext()
@@ -178,7 +185,7 @@ private fun NoticeBanner(
                             }
                         } while (event.changes.any { it.pressed })
                         val tapped = notice.onDismiss != null && maxOf(abs(dragX), -dragY) < viewConfiguration.touchSlop
-                        if (tapped || -dragY > swipeDistance || abs(dragX) > swipeDistance) {
+                        if (onDismiss != null && (tapped || -dragY > swipeDistance || abs(dragX) > swipeDistance)) {
                             onDismiss()
                         } else {
                             dragX = 0f
@@ -192,7 +199,7 @@ private fun NoticeBanner(
             .glassFill(RoundedCornerShape(Dimensions.modalCornerRadius))
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
-                if (notice.onDismiss != null) {
+                if (notice.onDismiss != null && onDismiss != null) {
                     dismiss(dismissLabel) {
                         onDismiss()
                         true
@@ -205,6 +212,7 @@ private fun NoticeBanner(
     ) {
         GlowCheckmark(
             icon = notice.tone.glowGlyph(),
+            contentDescription = if (notice.tone == NoticeTone.Error) stringResource(R.string.content_desc_error) else null,
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -213,7 +221,7 @@ private fun NoticeBanner(
                 fontFamily = BricolageGrotesque,
                 fontWeight = FontWeight.SemiBold,
                 color = toneColor,
-                maxLines = if (notice.onDismiss != null) Int.MAX_VALUE else 2,
+                maxLines = if (notice.onDismiss != null || notice.tone == NoticeTone.Error) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (body != null) {
@@ -233,7 +241,7 @@ private fun NoticeBanner(
                     .defaultMinSize(minHeight = Dimensions.minTouchTarget)
                     .clickable(role = Role.Button) {
                         action.onClick()
-                        onDismiss()
+                        onDismiss?.invoke()
                     }
                     .padding(horizontal = Dimensions.spacingSmall),
                 contentAlignment = Alignment.Center,
@@ -252,11 +260,14 @@ private fun NoticeBanner(
 }
 
 private val SWIPE_DISMISS = 48.dp
+
+/** The id of the standing notice; the controller's ids start at 1. */
+private const val STANDING_ID = 0L
 private val NEVER_LOCKED = MutableStateFlow(false)
 
-/** The mark in the banner's glass ring: a check, an info circle, or a cross for an error. */
+/** The mark in the banner's glass ring: a check, an info circle, or an exclamation mark for an error. */
 internal fun NoticeTone.glowGlyph(): NyxGlyph = when (this) {
     NoticeTone.Success -> NyxIcons.Check
     NoticeTone.Info -> NyxIcons.InfoCircle
-    NoticeTone.Error -> NyxIcons.X
+    NoticeTone.Error -> NyxIcons.ExclamationMark
 }

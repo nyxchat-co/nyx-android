@@ -1,19 +1,16 @@
 package com.nyx.nyxchat.ui.error
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.res.stringResource
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.constants.ErrorMessages
 import com.nyx.nyxchat.domain.model.AppError
+import com.nyx.nyxchat.ui.inapp.NoticeAction
+import com.nyx.nyxchat.ui.inapp.NoticeText
+import com.nyx.nyxchat.ui.inapp.NoticeTone
+import com.nyx.nyxchat.ui.inapp.NyxNotice
 
-/**
- * Text for the global error banner, held by the ViewModel and resolved in the Composable.
- *
- * The ViewModel keeps a resource id rather than a String so the banner follows the app language,
- * and stays free of a `Context`.
- */
+/** Text of an error notice, as a resource id: the notice's host resolves it in the app language. */
 @Immutable
 sealed interface BannerMessage {
     /**
@@ -27,10 +24,8 @@ sealed interface BannerMessage {
     ) : BannerMessage
 }
 
-/** Resolves the banner text in the current app language. */
-@Composable
-fun BannerMessage.resolve(): String = when (this) {
-    is BannerMessage.Resource -> stringResource(resId, *formatArgs.toTypedArray())
+fun BannerMessage.toNotice(action: NoticeAction? = null): NyxNotice = when (this) {
+    is BannerMessage.Resource -> NyxNotice(NoticeTone.Error, NoticeText(resId, formatArgs), action = action)
 }
 
 /**

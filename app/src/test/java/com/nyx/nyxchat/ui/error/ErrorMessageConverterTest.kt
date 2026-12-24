@@ -1,10 +1,6 @@
 package com.nyx.nyxchat.ui.error
 
-import android.os.Looper
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.biometric.BiometricPrompt
-import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.constants.ErrorMessages
 import com.nyx.nyxchat.domain.model.AppError
@@ -16,11 +12,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 
 /**
  * Tests for the global error banner mapping: every [AppError] lands on a localized key from
@@ -190,44 +181,4 @@ class ErrorMessageConverterTest {
     private fun biometric(code: Int) = AppError.BiometricError(errorCode = code)
 
     private fun ValidationResult.error(): AppError.ValidationError = (this as ValidationResult.Invalid).error
-}
-
-/**
- * Pins [BannerMessage.resolve] handing [BannerMessage.Resource.formatArgs] to `stringResource`, so
- * a `%d` key renders with its number filled in.
- *
- * `ui-test-junit4` sits on the instrumented classpath only, so this composes straight into a
- * Robolectric `ComponentActivity` (declared by the debug `ui-test-manifest`) and reads the resolved
- * String back out of the composition.
- */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = TestNyxChatApplication::class)
-class BannerMessageResolveTest {
-
-    @Test
-    fun `should fill the format args into the resolved string`() {
-        // Given a message whose key quotes the PIN length
-        val message = BannerMessage.Resource(
-            ErrorMessages.Auth.PIN_INVALID_LENGTH,
-            listOf(AppConstants.Security.PIN_LENGTH),
-        )
-
-        // When it resolves inside a composition
-        val resolved = resolveInComposition(message)
-
-        // Then the English copy carries the number in place of %d
-        assertEquals("PIN must be ${AppConstants.Security.PIN_LENGTH} digits", resolved)
-    }
-
-    private fun resolveInComposition(message: BannerMessage): String? {
-        var resolved: String? = null
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        try {
-            controller.get().setContent { resolved = message.resolve() }
-            shadowOf(Looper.getMainLooper()).idle()
-        } finally {
-            controller.pause().stop().destroy()
-        }
-        return resolved
-    }
 }

@@ -218,8 +218,8 @@ class DesignExportTest {
                 }
             }
         }
-        capture(Shot("components", "error-banner", "with-action", "com.nyx.nyxchat.ui.components.ErrorBanner", "A full-width banner that reports a problem and offers one action.")) { mode ->
-            Stage(component, mode) { ErrorBanner("Could not reach the server", actionLabel = "Retry", onAction = {}) }
+        capture(Shot("components", "error-banner", "default", "com.nyx.nyxchat.ui.components.ErrorBanner", "A full-width card that reports a problem on the page it is part of.")) { mode ->
+            Stage(component, mode) { ErrorBanner("Could not delete the account") }
         }
     }
 

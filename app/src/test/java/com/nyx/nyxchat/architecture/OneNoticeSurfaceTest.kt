@@ -22,6 +22,13 @@ class OneNoticeSurfaceTest {
     }
 
     @Test
+    fun `an error card stands on no page but the account delete`() {
+        val found = LayerSources.scanMainLayer("", ERROR_CARD).filter { it.kind != "import" }.map { it.path }.distinct()
+
+        assertEquals("an error that comes and goes is a notice; use InAppNotifier", listOf("ui/account/DeleteAccountScreen.kt", "ui/components/ErrorBanner.kt"), found.sorted())
+    }
+
+    @Test
     fun `the scan sees what it forbids`() {
         val source = """
             package com.nyx.nyxchat.ui.sample
@@ -40,5 +47,6 @@ class OneNoticeSurfaceTest {
 
     private companion object {
         val FORBIDDEN = Regex("""Toast\.makeText|\bSnackbar\w*|\bshowSnackbar\b""")
+        val ERROR_CARD = Regex("""\bErrorBanner\(""")
     }
 }

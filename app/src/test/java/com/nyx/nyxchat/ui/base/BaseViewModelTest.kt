@@ -3,7 +3,6 @@ package com.nyx.nyxchat.ui.base
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.model.AppError
-import com.nyx.nyxchat.ui.error.ErrorEvent
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.error.toAppError
 import com.nyx.nyxchat.util.LogCapture
@@ -13,8 +12,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -65,13 +62,12 @@ class BaseViewModelTest {
     /** The banner's feed: what the screen sees is what the view model hands it. */
     private class RecordingErrorHandler : ErrorHandler {
         val shown = mutableListOf<AppError>()
-        override val errorEvents: Flow<ErrorEvent> = emptyFlow()
 
-        override fun handleError(error: AppError, actionLabel: String?, action: (() -> Unit)?) {
+        override fun handleError(error: AppError, actionLabel: Int?, action: (() -> Unit)?) {
             shown += error
         }
 
-        override fun handleError(throwable: Throwable, actionLabel: String?, action: (() -> Unit)?) {
+        override fun handleError(throwable: Throwable, actionLabel: Int?, action: (() -> Unit)?) {
             handleError(throwable.toAppError(), actionLabel, action)
         }
     }
@@ -133,7 +129,7 @@ class BaseViewModelTest {
     fun `the error hook runs on a failure before the banner, so a stuck flag is put right`() = runTest {
         val order = mutableListOf<String>()
         val handler = object : ErrorHandler by RecordingErrorHandler() {
-            override fun handleError(error: AppError, actionLabel: String?, action: (() -> Unit)?) {
+            override fun handleError(error: AppError, actionLabel: Int?, action: (() -> Unit)?) {
                 order += "banner"
             }
         }

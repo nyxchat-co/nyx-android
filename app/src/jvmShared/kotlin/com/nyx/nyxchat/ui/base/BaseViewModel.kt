@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.base
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.model.AppError
@@ -123,7 +124,7 @@ abstract class BaseViewModel : ViewModel() {
      * ([AppError.ActionFailed]) and, if the failure can be tried again, an [action] the banner
      * offers as its retry (its [actionLabel] defaults to the standard one).
      */
-    protected fun showBanner(error: AppError, actionLabel: String? = null, action: (() -> Unit)? = null) {
+    protected fun showBanner(error: AppError, @StringRes actionLabel: Int? = null, action: (() -> Unit)? = null) {
         _error.value = error
         if (::globalErrorHandler.isInitialized) globalErrorHandler.handleError(error, actionLabel, action)
     }

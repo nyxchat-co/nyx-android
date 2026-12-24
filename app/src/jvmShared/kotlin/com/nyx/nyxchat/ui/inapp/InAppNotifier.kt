@@ -4,8 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -57,7 +60,16 @@ class InAppNotifier @Inject constructor() {
     private val withdrawn = MutableSharedFlow<NyxNotice>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val withdrawals: SharedFlow<NyxNotice> = withdrawn.asSharedFlow()
 
+    private val lasting = MutableStateFlow<NyxNotice?>(null)
+
+    /** A condition that holds rather than an event: shown until [stand] takes it away, under any event in the meantime, and not to be swiped off. */
+    val standing: StateFlow<NyxNotice?> = lasting.asStateFlow()
+
     private var early: Pair<NyxNotice, Long>? = null
+
+    fun stand(notice: NyxNotice?) {
+        lasting.value = notice
+    }
 
     fun show(notice: NyxNotice) {
         synchronized(this) {

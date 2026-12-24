@@ -52,8 +52,24 @@ class NyxNotificationHostTest {
     }
 
     @Test
-    fun `an error notice shows the cross in the glass ring`() {
-        assertSame(NyxIcons.X, NoticeTone.Error.glowGlyph())
+    fun `a standing notice is back once the event over it has gone, and goes when it is taken away`() = runComposeUiTest {
+        val notifier = InAppNotifier()
+        fun isDrawn(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        setContent { MyApplicationTheme { NyxNotificationHost(notifier) } }
+        notifier.stand(NyxNotice(NoticeTone.Error, NoticeText(R.string.error_session_start_failed), action = NoticeAction(R.string.error_action_retry) {}))
+        waitUntil { isDrawn("Retry") }
+
+        notifier.error(R.string.desktop_capture_not_blocked)
+        waitUntil { isDrawn("Screen capture protection") && !isDrawn("Retry") }
+        waitUntil(timeoutMillis = 2 * NoticeController.NOTICE_MS) { isDrawn("Retry") }
+
+        notifier.stand(null)
+        waitUntil { !isDrawn("Retry") }
+    }
+
+    @Test
+    fun `an error notice shows the exclamation mark in the glass ring`() {
+        assertSame(NyxIcons.ExclamationMark, NoticeTone.Error.glowGlyph())
         assertSame(NyxIcons.Check, NoticeTone.Success.glowGlyph())
     }
 }
