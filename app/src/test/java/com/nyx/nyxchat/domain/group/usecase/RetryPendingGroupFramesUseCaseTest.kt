@@ -125,7 +125,8 @@ class RetryPendingGroupFramesUseCaseTest {
 
         useCase()
 
-        assertEquals(listOf("finish-leaves", "roster:$OLDEST_GROUP"), groupRepository.calls)
+        assertEquals(0, groupRepository.replaysBeforeLeaves)
+        assertEquals(listOf("roster:$OLDEST_GROUP"), groupRepository.calls)
     }
 
     @Test
@@ -625,6 +626,7 @@ class RetryPendingGroupFramesUseCaseTest {
 
         /** How many replays [calls] held when each deletion of ended memberships' keys ran. */
         val replaysBeforeKeys = mutableListOf<Int>()
+        var replaysBeforeLeaves: Int? = null
 
         /** Every group whose roster was replayed, in call order. */
         val replayed = mutableListOf<String>()
@@ -662,7 +664,7 @@ class RetryPendingGroupFramesUseCaseTest {
         }
 
         override suspend fun finishLeaves() {
-            calls += "finish-leaves"
+            replaysBeforeLeaves = calls.size
         }
 
         override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> {

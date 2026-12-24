@@ -70,7 +70,8 @@ class AccountRootOpsTest {
 
     @Test
     fun `a group invite is done when it went or was not needed, and not for someone we have no chat with`() = runTest {
-        whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(chat())
+        val ana = chat()
+        whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(ana)
         val outcomes = listOf(Result.success(mock<GroupInvite>()) to true, Result.failure<GroupInvite>(GroupFailure.AlreadyMember()) to true, Result.failure<GroupInvite>(GroupFailure.GroupFull()) to false)
         for ((outcome, done) in outcomes) {
             whenever(sendInvite("g1", "did:peer:ana", "Ana")).thenReturn(outcome)
