@@ -168,9 +168,9 @@ class SessionOpenHelperDeviceTest {
         context.deleteDatabase(name)
         keyGate.load(keys())
         keyGate.open()
-        val lock = SessionOpenHelperFactory(keyGate, { damagedDatabase })
-        damagedDatabase = DatabaseEncryptionHelper(keyGate, lock).createEncryptedDatabase(context, AppDatabase::class.java, name).build()
         val path = context.getDatabasePath(name)
+        val lock = SessionOpenHelperFactory(keyGate, { damagedDatabase }, file = { path })
+        damagedDatabase = DatabaseEncryptionHelper(keyGate, lock).createEncryptedDatabase(context, AppDatabase::class.java, name).build()
         try {
             assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.requireFile() } }
             path.createNewFile()

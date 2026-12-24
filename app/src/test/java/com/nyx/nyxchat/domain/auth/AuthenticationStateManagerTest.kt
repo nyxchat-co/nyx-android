@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.auth
 
-import android.content.Context
 import android.util.Log
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.nyx.nyxchat.constants.AppConstants
@@ -47,7 +46,6 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.inOrder
@@ -63,7 +61,6 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
-import java.io.File
 import javax.inject.Provider
 
 /**
@@ -1226,8 +1223,7 @@ class AuthenticationStateManagerTest {
                 passphrases += passphrase
                 SupportSQLiteOpenHelper.Factory { mock { on { writableDatabase } doThrow failure } }
             }
-            val context: Context = mock { on { getDatabasePath("chats.db") } doReturn File.createTempFile("chats", ".db").apply { writeText("rows") } }
-            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(context).name("chats.db").callback(mock()).build()) as SessionOpenHelper
+            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(mock()).name("chats.db").callback(mock()).build()) as SessionOpenHelper
             whenever(database.openHelper).thenReturn(helper)
 
             val thrown = assertThrows(Throwable::class.java) { runBlocking { manager(database = lock).unlockAndLogin() } }

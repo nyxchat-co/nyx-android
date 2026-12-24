@@ -60,7 +60,7 @@ class SessionOpenHelperRoomTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val keyGate = KeyGate()
     private val migrations = RoomDatabase.MigrationContainer()
-    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations) { FrameworkSQLiteOpenHelperFactory() }
+    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations, { context.getDatabasePath(FILE) }) { FrameworkSQLiteOpenHelperFactory() }
     private val encryption = DatabaseEncryptionHelper(keyGate, factory)
     private lateinit var database: AppDatabase
     private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
@@ -183,6 +183,26 @@ class SessionOpenHelperRoomTest {
         factory.requireFile()
 
         assertEquals(0, database.contactDao().getContactCount())
+    }
+
+    @Test
+    fun `a login of a new process finds its file before the gate opens and the database can be built`() = runBlocking {
+        factory.openForSession()
+        database.contactDao().insertContact(contact("kept"))
+        database.close()
+        keyGate.close()
+        lateinit var cold: SessionOpenHelperFactory
+        val built by lazy {
+            DatabaseEncryptionHelper(keyGate, cold).let { it.createEncryptedDatabase(context, AppDatabase::class.java, FILE).build().also(it::attachToLock) }
+        }
+        cold = SessionOpenHelperFactory(keyGate, { built }, migrations, { context.getDatabasePath(FILE) }) { FrameworkSQLiteOpenHelperFactory() }
+
+        cold.requireFile()
+        keyGate.openWithTestKeys()
+        cold.openForSession()
+
+        assertEquals("name kept", built.contactDao().getContactById("kept")?.displayName)
+        built.close()
     }
 
     @Test

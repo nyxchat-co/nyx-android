@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.crypto
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.database.Cursor
 import android.database.CursorWrapper
 import android.database.sqlite.SQLiteDatabaseCorruptException
@@ -14,12 +15,14 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteOpenHelper.Callback
 import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteStatement
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.MIGRATIONS
 import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -102,8 +105,6 @@ internal class SessionOpenHelper(
             delegate?.setWriteAheadLoggingEnabled(enabled)
         }
     }
-
-    val file: File? get() = configuration.name?.let(configuration.context::getDatabasePath)
 
     /** Whether the delegate, and with it the passphrase, is held. */
     val isOpen: Boolean get() = synchronized(lock) { delegate != null }
@@ -263,11 +264,13 @@ class SessionOpenHelperFactory internal constructor(
     private val keyGate: KeyGate,
     private val built: Provider<AppDatabase>? = null,
     private val migrations: RoomDatabase.MigrationContainer = RoomDatabase.MigrationContainer().apply { addMigrations(*MIGRATIONS) },
+    private val file: () -> File? = { null },
     private val delegateFactory: (ByteArray) -> SupportSQLiteOpenHelper.Factory = { SupportOpenHelperFactory(it) },
 ) : SupportSQLiteOpenHelper.Factory,
     com.nyx.nyxchat.domain.auth.DatabaseLock {
     @Inject
-    constructor(keyGate: KeyGate, database: Provider<AppDatabase>) : this(keyGate, built = database)
+    constructor(keyGate: KeyGate, database: Provider<AppDatabase>, @ApplicationContext context: Context) :
+        this(keyGate, built = database, file = { context.getDatabasePath(AppConstants.Database.ROOM_FILE) })
 
     private val lock = Any()
     private var helper: SessionOpenHelper? = null
@@ -284,12 +287,8 @@ class SessionOpenHelperFactory internal constructor(
     }
 
     override suspend fun requireFile() {
-        val database = built ?: return
-        withContext(Dispatchers.IO) {
-            // Builds the helper; the file is made only when it opens
-            database.get().openHelper
-            if (synchronized(lock) { helper }?.file?.length() == 0L) throw ChatsDamagedException(FileNotFoundException("The database file is missing or empty"))
-        }
+        // Asked by its path: the gate is closed yet, and the database cannot be built before it opens
+        if (withContext(Dispatchers.IO) { file()?.length() } == 0L) throw ChatsDamagedException(FileNotFoundException("The database file is missing or empty"))
     }
 
     override suspend fun openForSession(onDamaged: () -> Unit) {
