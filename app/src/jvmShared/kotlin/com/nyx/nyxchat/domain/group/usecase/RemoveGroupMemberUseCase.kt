@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.group.usecase
 
 import com.nyx.nyxchat.domain.repository.GroupRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import javax.inject.Inject
 
 /**
@@ -14,11 +15,12 @@ import javax.inject.Inject
  */
 class RemoveGroupMemberUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
+    private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
 ) {
     suspend operator fun invoke(groupId: String, memberGroupDid: String): Result<Unit> {
         if (groupId.isBlank() || memberGroupDid.isBlank()) {
             return Result.failure(IllegalArgumentException("Group ID and member cannot be empty"))
         }
-        return groupRepository.removeMember(groupId, memberGroupDid).map { }
+        return groupRepository.removeMember(groupId, memberGroupDid).onSuccess { sync.get().memberRemoved(groupId, memberGroupDid) }.map { }
     }
 }

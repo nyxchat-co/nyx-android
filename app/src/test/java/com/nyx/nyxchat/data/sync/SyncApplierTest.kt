@@ -3,6 +3,8 @@ package com.nyx.nyxchat.data.sync
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -12,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,6 +31,8 @@ class SyncApplierTest {
     private companion object {
         const val PEER_LINK = "did:peer:link-theirs"
         const val OUR_LINK = "did:peer:link-ours"
+        const val ROOT = "did:peer:our-group-root"
+        const val LISTED = "did:peer:d1-in-the-group"
         const val INNER = """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}"""
     }
 
@@ -94,17 +99,29 @@ class SyncApplierTest {
     }
 
     @Test
-    fun `a group removal the main device sent is applied, and one a linked device sent is dropped`() = runTest {
+    fun `a group removal is applied from the main device, and from a linked one only while it is in the signed list of our DID in that group`() = runTest {
         val removal = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_REMOVE))
+        suspend fun applied(): Boolean {
+            store.sentStored.clear()
+            applier.apply(PEER_LINK, OUR_LINK, body(removal))
+            return store.sentStored.isNotEmpty()
+        }
+        database.groupMemberDao().insertMember(GroupMemberEntity("g1", ROOT, "Me", isSelf = true, addedAt = 1, adminDid = ROOT))
 
         pairWith(otherIsMain = false)
-        applier.apply(PEER_LINK, OUR_LINK, body(removal, conv(1)))
-        assertEquals(emptyList<Pair<String, String>>(), store.sentStored)
-        assertEquals(1, store.appliedConvs.size)
+        assertFalse("never listed", applied())
+        database.deviceDao().putDevice(DeviceEntity("did:peer:d1-elsewhere", "did:peer:other-root", ik = null, ownerDeviceId = "d1"))
+        assertFalse("listed in another chat only", applied())
+        database.deviceDao().putDevice(DeviceEntity(LISTED, ROOT, ik = null, ownerDeviceId = "d1"))
+        assertTrue("listed", applied())
+        database.deviceDao().retireDevice(LISTED, 5)
+        assertFalse("taken off the list", applied())
+        database.deviceDao().putDevice(DeviceEntity(LISTED, ROOT, ik = null, ownerDeviceId = "d1"))
+        database.deviceDao().deleteOwnDevice("d1")
+        assertFalse("unlinked", applied())
 
         pairWith(otherIsMain = true)
-        applier.apply(PEER_LINK, OUR_LINK, body(removal))
-        assertEquals(listOf("g1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.sentStored)
+        assertTrue("the main device", applied())
     }
 
     @Test

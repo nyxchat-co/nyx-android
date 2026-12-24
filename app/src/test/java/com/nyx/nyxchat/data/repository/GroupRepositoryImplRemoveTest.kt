@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
@@ -919,6 +920,26 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
+    fun `should carry out a removal our other device made as our own, under the DID the member is on now`() = runTest {
+        givenGroup(creator = OUR_GROUP_DID)
+        database.groupMemberDao().moveDid(GROUP_ID, CAROL_GROUP_DID, CAROL_NEW_GROUP_DID, at = 5_000L)
+
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = CAROL_GROUP_DID)))
+
+        assertEquals("REMOVED", database.groupMemberDao().getMember(GROUP_ID, CAROL_NEW_GROUP_DID)?.leftReason)
+        assertEquals(setOf(BOB_GROUP_DID, DAVE_GROUP_DID), repository.getOtherMemberDids(GROUP_ID).toSet())
+    }
+
+    @Test
+    fun `should not carry out our other device's removal in a group somebody else created`() = runTest {
+        givenGroup(creator = BOB_GROUP_DID)
+
+        handler.handleMessage(fromOurOtherDevice(remove(from = OUR_GROUP_DID, did = CAROL_GROUP_DID)))
+
+        assertNothingChanged()
+    }
+
+    @Test
     fun `should keep the removal queued while offline and deliver it, to the removed member too, on the next connection`() = runTest {
         // Given we removed Carol while offline
         givenGroup(creator = OUR_GROUP_DID)
@@ -1333,6 +1354,9 @@ class GroupRepositoryImplRemoveTest {
             },
         )
     }.toString()
+
+    /** [frame] as the sync applier hands it over: a frame of ours in the group. */
+    private fun fromOurOtherDevice(frame: String) = InboundSync.mark(JSONObject(frame), GROUP_ID).toString()
 
     /** A roster frame; the entry whose DID is [admin] is marked `"admin": true`. */
     private fun roster(from: String, vararg members: Pair<String, String>, admin: String? = null) = JSONObject().apply {

@@ -132,11 +132,11 @@ class IncomingGroupMessageHandler @Inject constructor(
 
     /**
      * A group frame our own other device sent (`sync`, protocol 7.7). A leave makes this device
-     * leave the group too, which tells the members from its own group DID. A removal, which only the
-     * main device's creator sends ([com.nyx.nyxchat.data.sync.SyncApplier] drops the one a linked
-     * device sends), is recorded as the creator's own, so this device drops the member as well. An
-     * invite, an accept or a roster changes what the members know, not what this device holds, and
-     * reaches it through the roster and the `contact` items.
+     * leave the group too, which tells the members from its own group DID. A removal is made here as
+     * well, which the repository does only in a group this account created: this device may know
+     * members the other one does not, and tells them too. An invite, an accept or a roster changes
+     * what the members know, not what this device holds, and reaches it through the roster and the
+     * `contact` items.
      */
     private suspend fun handleOwn(messageType: String, conversationId: String, messageJson: JSONObject) {
         val body = messageJson.optJSONObject("body")
@@ -146,11 +146,9 @@ class IncomingGroupMessageHandler @Inject constructor(
                 groupRepository.leaveGroup(conversationId, eraseMine = body.opt("erase") == true)
                     .onFailure { retryUnlessRefused(it) }
             DidCommTypes.GROUP_REMOVE -> {
-                val creator = groupRepository.getCreatorDid(conversationId)
                 val removed = body.optString("did", "")
-                if (creator == null || removed.isBlank()) return
-                groupRepository.recordMemberRemoved(conversationId, creator, removed, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()))
-                    .onFailure { retryUnlessRefused(it) }
+                if (removed.isBlank()) return
+                groupRepository.removeMember(conversationId, removed).onFailure { retryUnlessRefused(it) }
             }
             else -> Logger.d(TAG, "Group frame of our other device needs no change here")
         }
