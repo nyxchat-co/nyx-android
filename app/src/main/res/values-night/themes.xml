@@ -3,6 +3,9 @@
     <!-- Dark theme -->
     <style name="Theme.NyxKotlin" parent="Theme.MaterialComponents.NoActionBar">
         <item name="android:windowBackground">@color/nyx_window_background</item>
+        <!-- The bars of the blank recents card; the app itself draws under transparent ones -->
+        <item name="android:statusBarColor">@color/nyx_window_background</item>
+        <item name="android:navigationBarColor">@color/nyx_window_background</item>
     </style>
 
     <!-- Splash Screen Theme -->

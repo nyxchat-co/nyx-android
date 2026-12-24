@@ -95,7 +95,7 @@ fun AppContent(appViewModel: AppViewModel = hiltViewModel()) {
                             NyxNotificationHost(
                                 LocalInAppNotifier.current,
                                 modifier = Modifier.align(Alignment.TopCenter),
-                                isLocked = hiltViewModel<InAppNotifierViewModel>().isLocked,
+                                controller = hiltViewModel<InAppNotifierViewModel>().controller,
                                 onShowingChange = { noticeShowing = it },
                             )
                         }

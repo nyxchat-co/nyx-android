@@ -1,68 +1,53 @@
 package com.nyx.nyxchat.ui.error
 
+import androidx.annotation.StringRes
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.ErrorMessages
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.websocket.model.FrameTooLargeException
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.NoticeAction
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Error event that represents an error to be shown to the user
- */
-data class ErrorEvent(
-    val error: AppError,
-    val actionLabel: String? = null,
-    val action: (() -> Unit)? = null,
-)
-
-/**
- * Global error handler that manages application-wide errors
+ * Tells the person about an error raised anywhere in the app. [action] adds a button, named by
+ * [actionLabel] or "Retry".
  */
 interface ErrorHandler {
-    val errorEvents: Flow<ErrorEvent>
-
     fun handleError(
         error: AppError,
-        actionLabel: String? = null,
+        @StringRes actionLabel: Int? = null,
         action: (() -> Unit)? = null,
     )
 
     fun handleError(
         throwable: Throwable,
-        actionLabel: String? = null,
+        @StringRes actionLabel: Int? = null,
         action: (() -> Unit)? = null,
     )
 }
 
-/**
- * Implementation of ErrorHandler that uses channels to emit error events
- */
+/** Shows each error as a glass notice. One raised while the app is not in front shows only if the app is back within a few seconds ([InAppNotifier]). */
 @Singleton
 class ErrorHandlerImpl
 @Inject
-constructor() : ErrorHandler {
-    private val _errorEvents = Channel<ErrorEvent>(Channel.BUFFERED)
-    override val errorEvents: Flow<ErrorEvent> = _errorEvents.receiveAsFlow()
-
+constructor(
+    private val notifier: InAppNotifier,
+) : ErrorHandler {
     override fun handleError(
         error: AppError,
-        actionLabel: String?,
+        actionLabel: Int?,
         action: (() -> Unit)?,
     ) {
-        _errorEvents.trySend(ErrorEvent(error, actionLabel, action))
+        notifier.show(error.toBannerMessage().toNotice(action?.let { NoticeAction(actionLabel ?: R.string.error_action_retry, it) }))
     }
 
     override fun handleError(
         throwable: Throwable,
-        actionLabel: String?,
+        actionLabel: Int?,
         action: (() -> Unit)?,
-    ) {
-        val appError = throwable.toAppError()
-        handleError(appError, actionLabel, action)
-    }
+    ) = handleError(throwable.toAppError(), actionLabel, action)
 }
 
 /**

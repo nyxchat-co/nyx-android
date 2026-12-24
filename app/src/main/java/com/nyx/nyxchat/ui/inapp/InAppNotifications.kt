@@ -4,15 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
-/** Gives the root of the app the singleton notifier and the lock its banner follows. */
+/** Gives the root of the app the singleton notifier, and keeps what its banner shows while the activity is recreated. */
 @HiltViewModel
 class InAppNotifierViewModel @Inject constructor(val notifier: InAppNotifier, auth: AuthenticationStateManager) : ViewModel() {
-    val isLocked: StateFlow<Boolean> = auth.isLocked
+    val controller = NoticeController(viewModelScope, auth.isLocked)
 }
 
 /**

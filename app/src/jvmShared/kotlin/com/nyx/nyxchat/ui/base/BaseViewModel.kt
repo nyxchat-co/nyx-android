@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.base
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.model.AppError
@@ -9,6 +10,7 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +59,7 @@ abstract class BaseViewModel : ViewModel() {
      *
      * Any exceptions thrown within the coroutine will be caught and handled
      * by the [exceptionHandler], converting them to [AppError] instances.
-     * CancellationException is re-thrown to properly support coroutine cancellation.
+     * A cancellation is re-thrown, a timeout of the work itself is an error.
      *
      * The banner is on by default, because most work launched here is the user's own action and a
      * failure nobody sees is the worst outcome. A loader that runs without the user asking (a list
@@ -75,10 +77,8 @@ abstract class BaseViewModel : ViewModel() {
     ): Job = viewModelScope.launch {
         try {
             block()
-        } catch (e: CancellationException) {
-            // Expected during navigation - don't show error, just re-throw
-            throw e
         } catch (throwable: Throwable) {
+            if (throwable.isCancellation) throw throwable
             // The hook puts a screen's own flag right; one that throws must not hide the banner
             try {
                 onError(throwable)
@@ -98,9 +98,13 @@ abstract class BaseViewModel : ViewModel() {
      * 3. Forwards the error to the global error handler, whose banner the app shows at the top,
      *    unless [showGlobalBanner] is off
      *
+     * A cancellation is no failure, only a screen that has gone, so one a `catch (e: Exception)`
+     * hands over is dropped here. A timeout is a failure.
+     *
      * @param throwable The exception to handle
      */
     protected fun handleError(throwable: Throwable, showGlobalBanner: Boolean = true) {
+        if (throwable.isCancellation) return
         val appError = throwable.toAppError()
         _error.value = appError
 
@@ -118,7 +122,7 @@ abstract class BaseViewModel : ViewModel() {
      * ([AppError.ActionFailed]) and, if the failure can be tried again, an [action] the banner
      * offers as its retry (its [actionLabel] defaults to the standard one).
      */
-    protected fun showBanner(error: AppError, actionLabel: String? = null, action: (() -> Unit)? = null) {
+    protected fun showBanner(error: AppError, @StringRes actionLabel: Int? = null, action: (() -> Unit)? = null) {
         _error.value = error
         if (::globalErrorHandler.isInitialized) globalErrorHandler.handleError(error, actionLabel, action)
     }
@@ -133,3 +137,7 @@ abstract class BaseViewModel : ViewModel() {
         _error.value = null
     }
 }
+
+/** Whether the coroutine was cancelled, as when its screen has gone. A timeout is a [CancellationException] too, but a failure. */
+internal val Throwable.isCancellation: Boolean
+    get() = this is CancellationException && this !is TimeoutCancellationException

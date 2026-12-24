@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
 import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
 import com.nyx.nyxchat.domain.user.usecase.GetLockScreenProfileUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -208,7 +209,7 @@ constructor(
             if (biometricWaitsOnLockout && !_uiState.value.isLockedOut) {
                 biometricWaitsOnLockout = false
                 biometricPromptOffered = true
-                launchWithErrorHandling { preparePrompt(promptNow = false) }
+                launchWithErrorHandling(showGlobalBanner = false) { preparePrompt(promptNow = false) }
             }
         }
     }
@@ -216,10 +217,11 @@ constructor(
     /**
      * Loads whether biometrics unlock the app, which picks the layout. Only the lock screen's
      * profile is read: the display name and avatar are in the database, which the PIN opens, so
-     * the greeting has no name.
+     * the greeting has no name. A failure shows the PIN pad, which works without any of it, so it
+     * raises no banner.
      */
     fun loadUserData() {
-        launchWithErrorHandling {
+        launchWithErrorHandling(showGlobalBanner = false) {
             try {
                 when (val result = getLockScreenProfileUseCase()) {
                     is GetLockScreenProfileUseCase.Result.Success -> {
@@ -254,14 +256,16 @@ constructor(
                     }
                 }
             } catch (e: Exception) {
-                // If there's an error loading preferences, show the PIN pad
+                // The screen was replaced while it loaded, as when the lock's own login screen
+                // lands on the one a new activity opened on
+                if (e.isCancellation) throw e
                 _uiState.value =
                     _uiState.value.copy(
                         isLoading = false,
                         biometricsEnabled = false,
                         showPinInput = true,
                     )
-                handleError(e)
+                handleError(e, showGlobalBanner = false)
             }
         }
     }

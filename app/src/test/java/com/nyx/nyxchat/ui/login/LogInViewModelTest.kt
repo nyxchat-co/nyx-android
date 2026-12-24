@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.login
 
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
@@ -37,6 +38,8 @@ import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +49,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -456,6 +460,36 @@ class LogInViewModelTest {
         assertEquals(0, state.pinLength)
         assertTrue(state.shouldResetPin)
         verify(errorHandler).handleError(any<com.nyx.nyxchat.domain.model.AppError>(), anyOrNull(), anyOrNull())
+    }
+
+    // A new activity over a locked session opens on the login screen, and the lock's own login screen,
+    // queued while no activity was there, replaces it at once
+    @Test
+    fun `should raise no banner when the screen is replaced while it still loads`() = runTest {
+        val profile = mock<GetLockScreenProfileUseCase>()
+        whenever(profile.invoke()).doSuspendableAnswer { awaitCancellation() }
+        val viewModel = viewModel(profile)
+        viewModel.loadUserData()
+        runCurrent()
+
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        verifyNoInteractions(errorHandler)
+    }
+
+    @Test
+    fun `should show the PIN pad and no banner when the lock screen profile cannot be read in time`() = runTest {
+        val profile = mock<GetLockScreenProfileUseCase>()
+        whenever(profile.invoke()).doSuspendableAnswer { withTimeout(1) { awaitCancellation() } }
+        val viewModel = viewModel(profile)
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showPinInput)
+        assertFalse(viewModel.uiState.value.isLoading)
+        verifyNoInteractions(errorHandler)
     }
 
     // a lost setup flag
