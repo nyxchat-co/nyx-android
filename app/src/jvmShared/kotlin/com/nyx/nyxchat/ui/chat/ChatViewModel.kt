@@ -54,6 +54,7 @@ import com.nyx.nyxchat.domain.model.MessageWindow
 import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.share.model.SharedContent
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
@@ -111,6 +112,7 @@ class ChatViewModel @Inject constructor(
     removeGroupMemberUseCase: RemoveGroupMemberUseCase,
     renameGroupUseCase: RenameGroupUseCase,
     setGroupPictureUseCase: SetGroupPictureUseCase,
+    profilePictures: ProfilePictureRepository,
     observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
     sendAttachmentsUseCase: SendAttachmentsUseCase,
@@ -270,6 +272,7 @@ class ChatViewModel @Inject constructor(
         removeGroupMemberUseCase = removeGroupMemberUseCase,
         renameGroupUseCase = renameGroupUseCase,
         setGroupPictureUseCase = setGroupPictureUseCase,
+        profilePictures = profilePictures,
         getGroupMembersUseCase = getGroupMembersUseCase,
         getGroupSendersUseCase = getGroupSendersUseCase,
         observeIsGroupCreatorUseCase = observeIsGroupCreatorUseCase,

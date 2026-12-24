@@ -380,14 +380,14 @@ private fun ChatAvatar(
             val participant = conversation.getOtherParticipant()
             if (participant != null) {
                 AvatarImage(
-                    name = participant.displayName,
+                    name = conversation.displayName,
                     seed = conversation.id,
                     modifier = modifier,
                     imageUrl = participant.avatarUrl,
                     avatar = conversation.avatarRef,
                     size = Dimensions.avatarSizeListItem,
                     cornerRadius = Dimensions.avatarCornerRadiusListItem,
-                    contentDescription = stringResource(R.string.content_desc_user_avatar, participant.displayName),
+                    contentDescription = stringResource(R.string.content_desc_user_avatar, conversation.displayName),
                 )
             } else {
                 AvatarTile(
