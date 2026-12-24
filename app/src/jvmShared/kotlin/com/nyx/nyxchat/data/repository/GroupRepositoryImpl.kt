@@ -24,7 +24,6 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupFailure
-import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -153,19 +152,12 @@ class GroupRepositoryImpl @Inject constructor(
     override suspend fun getCreatorDid(groupId: String): String? = groupMemberDao.getAdminDid(groupId)
 
     override fun getGroupMembers(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersForGroup(groupId).endOnLock().map { entities ->
-        val pictures = contactPictures(groupId)
-        GroupMapper.toMemberDomainModels(entities).map { member -> pictures[member.groupDid]?.let { member.copy(picture = it) } ?: member }
-    }.endOnLock()
-
-    /** The picture of each member who is a contact whose pairwise DID an invite of this group tied to the member's group DID. */
-    private suspend fun contactPictures(groupId: String): Map<String, AvatarRef> {
-        val pictures = mutableMapOf<String, AvatarRef>()
-        for (link in groupInviteDao.linksForGroup(groupId)) {
-            val chat = ConversationMapper.firstWithParticipant(conversationDao.findDirectConversationCandidates(link.pairwiseDid), link.pairwiseDid) ?: continue
-            if (chat.hasAvatar) pictures[link.groupDid] = AvatarRef(chat.id, chat.avatarRev)
+        val looks = memberLooks(conversationDao, groupInviteDao, groupMemberDao, groupId)
+        GroupMapper.toMemberDomainModels(entities).map { member ->
+            val look = looks[member.groupDid] ?: return@map member.copy(firstDid = member.groupDid)
+            member.copy(firstDid = look.firstDid, picture = look.picture, chatId = look.chatId)
         }
-        return pictures
-    }
+    }.endOnLock()
 
     override fun getGroupSenders(groupId: String): Flow<List<GroupMember>> = groupMemberDao.getMembersIncludingLeft(groupId).endOnLock().map { entities ->
         GroupMapper.toMemberDomainModels(entities)

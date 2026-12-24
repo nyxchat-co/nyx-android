@@ -101,7 +101,7 @@ internal fun surfaceShots(component: DesktopComponent) {
         CreateGroupModal("Design team", "D", null, false, null, {}, {}, {}, {})
     }
     over("groups", "group-invite", "default", "com.nyx.nyxchat.ui.components.GroupInviteModal", "An invitation to join a group.") {
-        GroupInviteModal("Sam", "Design team", false, null, {}, {}, {})
+        GroupInviteModal("Sam", "Design team", "group-1", false, null, {}, {}, {})
     }
     over("home", "chat-menu", "default", "com.nyx.nyxchat.ui.components.ChatMenuModal", "The actions of one chat: mute, pin, archive, search, media, delete.") {
         ChatMenuModal(conversation = chat, onDismiss = {})

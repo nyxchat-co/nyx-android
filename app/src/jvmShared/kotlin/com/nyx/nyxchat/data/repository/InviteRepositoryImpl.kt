@@ -48,6 +48,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
+import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -660,7 +662,7 @@ class InviteRepositoryImpl @Inject constructor(
      * its own: that conversation has just gone active.
      *
      * A recorded accept is finished for [AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS] from when
-     * it was recorded ([PendingConnection.hasLiveAccept]), past its QR code's TTL: the scanner
+     * it was recorded ([PendingConnection.hasLiveAccept]), past its record's own time: the scanner
      * went live the moment the INVITE-ACCEPT reached it, whatever this device saw of that.
      *
      * This runs in the background, on each authenticated connection, and the app lock closes
@@ -671,7 +673,8 @@ class InviteRepositoryImpl @Inject constructor(
      * closed stops there. It writes nothing more and sends no retry cue ([unconfirmedAccepts]);
      * every accept it had not finished stays recorded as it was, for the next authenticated
      * connection. An accept the mediator does not ACK ([WebSocketRepository.sendRoutedAndConfirm]),
-     * a NACK included, reads as an unconfirmed send and cues one more pass.
+     * a NACK included, reads as an unconfirmed send and cues one more pass; only `gone` ends it
+     * ([endAcceptToNobody]).
      * One that Navia closed on after its conversation went ACTIVE is finished then without a
      * second send.
      */
@@ -803,7 +806,14 @@ class InviteRepositoryImpl @Inject constructor(
             // changes nothing.
             Logger.i(INVITE_FLOW_TAG, "📡 SENDING INVITE-ACCEPT, AWAITING THE MEDIATOR...")
             mayBeOut = true
-            val unconfirmed = sendAcceptForConfirmation(packed.frame)
+            val answer = webSocketRepository.sendRoutedAndConfirm(packed.frame, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
+            val requesterGone = answer is AckResult.Nacked && answer.code == NackCode.GONE
+            if (requesterGone && endAcceptToNobody(request, conversationId, navia)) {
+                Logger.w(INVITE_FLOW_TAG, "⚠️ Refusing accept - nothing receives on the requester's DID any more")
+                return AcceptInvitationResult.Rejected(InvitationRejectionReason.REQUESTER_GONE)
+            }
+            // A requester that is gone but was reached before has the chat, so it is ours too
+            val unconfirmed = if (requesterGone) null else unconfirmedReason(answer)
             if (unconfirmed != null) {
                 Logger.w(INVITE_FLOW_TAG, "INVITE-ACCEPT not confirmed by the mediator ($unconfirmed) - kept for a retry")
                 unconfirmedAcceptSignals.tryEmit(Unit)
@@ -848,6 +858,29 @@ class InviteRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Ends the accept of [request], whose sender's DID the mediator does not know: no retry can
+     * reach it. The code is spent with it, unless another scan of the code still waits for an answer.
+     *
+     * @return false when an earlier send of this accept did reach the sender, which wrote back or
+     *   asked to merge the chat before it left; nothing is ended then
+     */
+    private suspend fun endAcceptToNobody(request: AcceptInvitationRequest, conversationId: String, navia: AcceptNavia): Boolean {
+        val pending = readPendingConnection(request.inviteId, navia).getOrNull() ?: return false
+        if (pending.mergeInto != null || !messageRepository.removeEmptyPendingDirect(conversationId)) return false
+
+        pendingInvitationDao.delete(request.inviteId, request.senderDid)
+        if (pendingInvitationDao.observeAll().first().any { it.inviteId == request.inviteId }) {
+            val unanswered = pending.copy(acceptedSenderDid = null, acceptedSenderName = null, acceptedAt = null)
+            navia.update(key = request.inviteId, value = serializePendingConnection(unanswered))
+            return true
+        }
+        removePendingConnection(request.inviteId, navia)
+        if (!pending.isCode) dropKnownTags(pending.myPairwiseDid, request.inviteId)
+        withdraw(pending.myPairwiseDid)
+        return true
+    }
+
     override suspend fun markExported(nonce: String): Boolean = acceptMutex.withLock {
         val pending = readPendingConnection(nonce, onDemandNavia).fold(onSuccess = { it }, onFailure = { return@withLock false })
             ?: return@withLock true
@@ -859,7 +892,7 @@ class InviteRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         return possiblyLiveIndexEntries(now, onDemandNavia)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
-            .filter { !it.isCode && !it.exported && it.isLive(now) }
+            .filter { !it.isCode && !it.exported && (now - it.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS || it.hasLiveAccept(now)) }
             .map { ShownCode(it.nonce, it.myPairwiseDid) }
     }
 
@@ -903,7 +936,7 @@ class InviteRepositoryImpl @Inject constructor(
     override suspend fun pendingInviteDidsStrict(): List<String> {
         val now = System.currentTimeMillis()
         return readPendingIndexStrict(onDemandNavia)
-            .filter { (_, createdAt) -> now - createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS }
+            .filter { (_, createdAt) -> now - createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS + AppConstants.Invite.UNCONFIRMED_ACCEPT_TTL_MS }
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrThrow() }
             .filter { it.isLive(now) }
             .map { it.myPairwiseDid }
@@ -935,7 +968,7 @@ class InviteRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Removes every pending connection older than the TTL, along with its index entry, except one
+     * Removes every pending connection past its time, along with its index entry, except one
      * holding an accept that can still be finished ([PendingConnection.hasLiveAccept]): that
      * scanner may already be live, and [resumeUnconfirmedAccepts] still needs the record. A record
      * whose read fails is kept too, since it may hold such an accept; a later sweep judges it.
@@ -945,7 +978,7 @@ class InviteRepositoryImpl @Inject constructor(
      * holding a pairwise DID.
      *
      * Skipped while an accept runs. The sweep reads a record, then deletes it; an accept recorded
-     * on it in between (one that passed its expiry check just before the TTL) would be deleted
+     * on it in between (one that passed its expiry check just in time) would be deleted
      * with it, and never resumed. The next sweep takes it instead.
      *
      * Each removed offer's DID goes to [MediatorAuthAdvertiser.advertiseLater], which sends the
@@ -962,7 +995,7 @@ class InviteRepositoryImpl @Inject constructor(
     ) != -1L
 
     override fun observePendingInvitations(): Flow<List<ConnectionInvitation>> = flow {
-        pendingInvitationDao.deleteReceivedBefore(System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS)
+        dropUnanswerableInvitations()
         emitAll(
             pendingInvitationDao.observeAll().endOnLock().map { rows ->
                 rows.map { row ->
@@ -982,6 +1015,16 @@ class InviteRepositoryImpl @Inject constructor(
         )
     }
 
+    /** Drops each stored invitation whose record is gone or past its time; one whose record could not be read stays. */
+    private suspend fun dropUnanswerableInvitations() {
+        val now = System.currentTimeMillis()
+        for (row in pendingInvitationDao.observeAll().first()) {
+            readPendingConnection(row.inviteId, onDemandNavia).onSuccess { pending ->
+                if (pending == null || pending.isExpiredFor(row.senderDid, now)) pendingInvitationDao.delete(row.inviteId, row.senderDid)
+            }
+        }
+    }
+
     override suspend fun removePendingInvitation(inviteId: String, senderDid: String) {
         pendingInvitationDao.delete(inviteId, senderDid)
     }
@@ -998,7 +1041,7 @@ class InviteRepositoryImpl @Inject constructor(
                 if (entries.isEmpty()) return
 
                 val (pastTtl, live) = entries.partition { (_, createdAt) ->
-                    now - createdAt > AppConstants.Invite.PENDING_CONNECTION_TTL_MS
+                    now - createdAt > AppConstants.Invite.PENDING_REQUEST_TTL_MS
                 }
                 if (pastTtl.isEmpty()) return
 
@@ -1006,8 +1049,7 @@ class InviteRepositoryImpl @Inject constructor(
                 val (kept, expired) = pastTtl.partition { (entryNonce, _) ->
                     readPendingConnection(entryNonce, onDemandNavia).fold(
                         onSuccess = { pending ->
-                            // A word code lives by its own expiry, past the 24 hours of a QR code
-                            val keep = pending?.hasLiveAccept(now) == true || (pending?.isCode == true && !pending.isExpired(now))
+                            val keep = pending?.isLive(now) == true
                             if (!keep) pending?.myPairwiseDid?.let(expiredDids::add)
                             keep
                         },
@@ -1018,12 +1060,29 @@ class InviteRepositoryImpl @Inject constructor(
 
                 for ((expiredNonce, _) in expired) {
                     onDemandNavia.remove(expiredNonce)
+                    dropAnsweredInvitations(expiredNonce)
                 }
                 writePendingIndex(live + kept, onDemandNavia)
                 Logger.d(TAG, "Swept ${expired.size} expired pending connection(s)")
                 // An expired invite counts as deleted: its DID is advertised as it now stands, the
                 // closing advertise when nothing receives on it (docs/protocols/push.md, "Advertise attributes and hints")
                 expiredDids.forEach { withdraw(it) }
+            }
+        } finally {
+            acceptMutex.unlock()
+        }
+    }
+
+    override suspend fun dropUnansweredInvites(since: Long, receivedOn: suspend (did: String) -> Boolean): List<String> {
+        if (!acceptMutex.tryLock()) return emptyList()
+        try {
+            val requested = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
+            val unanswered = possiblyLiveIndexEntries(System.currentTimeMillis(), onDemandNavia)
+                .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
+                .filter { it.answeredUntil < since && it.acceptedSenderDid == null && it.nonce !in requested && receivedOn(it.myPairwiseDid) }
+            return unanswered.filter { removePendingConnection(it.nonce, onDemandNavia).isSuccess }.map {
+                receiveDids.discard(it.myPairwiseDid)
+                it.myPairwiseDid
             }
         } finally {
             acceptMutex.unlock()

@@ -32,9 +32,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
+import com.nyx.nyxchat.ui.components.AvatarGradient
 import com.nyx.nyxchat.ui.components.AvatarImage
+import com.nyx.nyxchat.ui.components.AvatarTile
 import com.nyx.nyxchat.ui.components.FloatingBottomAction
-import com.nyx.nyxchat.ui.components.GlassAvatarFrame
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
 import com.nyx.nyxchat.ui.components.InfoModal
@@ -175,7 +176,7 @@ internal fun AboutYouContent(
                     .clip(RoundedCornerShape(Dimensions.avatarCornerRadiusListItem))
                     .clickable(onClickLabel = pickLabel, role = Role.Button, onClick = onChangePicture)
                 if (pictureUri == null) {
-                    GlassAvatarFrame(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
+                    AvatarTile(size = Dimensions.avatarSizeLarge, cornerRadius = Dimensions.avatarCornerRadiusListItem, modifier = tile) {
                         NyxIcon(
                             glyph = NyxIcons.MaskFilled,
                             contentDescription = pickLabel,
@@ -185,7 +186,8 @@ internal fun AboutYouContent(
                     }
                 } else {
                     AvatarImage(
-                        seed = displayName,
+                        name = displayName,
+                        seed = AvatarGradient.OWN_SEED,
                         imageUrl = pictureUri,
                         size = Dimensions.avatarSizeLarge,
                         cornerRadius = Dimensions.avatarCornerRadiusListItem,
