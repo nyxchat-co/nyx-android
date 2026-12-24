@@ -121,7 +121,7 @@ internal fun CodeEntrySheet(
                         enabled = !state.isSending,
                         isError = problem != null,
                         supportingText = problem?.let { problemText(it) },
-                        keyboardOptions = ComposerKeyboard.keyboardOptions(asksIncognito = true),
+                        keyboardOptions = ComposerKeyboard.codeKeyboardOptions(),
                         minLines = 2,
                         maxLines = 4,
                     )
