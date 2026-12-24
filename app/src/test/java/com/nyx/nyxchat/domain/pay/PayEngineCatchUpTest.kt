@@ -68,6 +68,20 @@ class PayEngineCatchUpTest {
     }
 
     @Test
+    fun `after a batch only an invite made just now is marked at once`() = runTest {
+        wallet.give(january, 100)
+        state.setNotBefore("marks-held", secondOfJanuary + PayEngine.MONTH_CHECK_MS)
+        val engine = engine(secondOfJanuary)
+        val old = OpenInvite("old", Long.MAX_VALUE, made = secondOfJanuary - PayEngine.INVITE_SHOWN_MS)
+
+        engine.fundInvites(listOf(old))
+        assertTrue(funds.frames.isEmpty())
+        engine.fundInvites(listOf(old, OpenInvite("shown", Long.MAX_VALUE, made = secondOfJanuary)))
+
+        assertEquals(listOf(listOf("shown")), named())
+    }
+
+    @Test
     fun `tokens are left for new contacts, and the most recent chats go first`() = runTest {
         wallet.give(january, PayEngine.CHAT_RESERVE + 2)
 
