@@ -27,7 +27,6 @@ import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -119,19 +118,6 @@ class DidRebindReceiverTest {
     }
 
     @Test
-    fun `the contact follows the chat to its new did`() = runTest {
-        givenChat()
-        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
-            runBlocking { call.getArgument<suspend () -> Unit>(4)() }
-            Result.Success(Unit)
-        }
-
-        receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
-
-        verify(contactDao).setDid(CHAT, NEW)
-    }
-
-    @Test
     fun `the list that comes with a rebind is handed to the device lists once the chat moved`() = runTest {
         givenChat()
         val list = byteArrayOf(5, 6, 7)
@@ -143,7 +129,7 @@ class DidRebindReceiverTest {
     }
 
     @Test
-    fun `a contact's move keeps the group members they are tied to by the new did`() = runTest {
+    fun `a contact's move takes the contact row and the group members they are tied to along to the new did`() = runTest {
         givenChat()
         whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
         whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
@@ -154,6 +140,7 @@ class DidRebindReceiverTest {
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
 
+        verify(contactDao).setDid(CHAT, NEW)
         verify(groupInviteDao).repointInviteePairwise(OLD, NEW)
         verify(groupInviteDao).repointInviterPairwise(OLD, NEW)
     }
