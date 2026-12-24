@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.LinkedPairSecrets
 import com.nyx.nyxchat.data.repository.DidRebindScheduler
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.di.WebSocketScope
@@ -23,6 +24,7 @@ class AccountSession @Inject internal constructor(
     private val renewals: dagger.Lazy<MailboxFundRenewal>,
     private val wiring: dagger.Lazy<MailboxSessionWiring>,
     private val pay: dagger.Lazy<PaySession>,
+    private val pairSecrets: dagger.Lazy<LinkedPairSecrets>,
     @WebSocketScope private val scope: CoroutineScope,
 ) : WhistleSession {
 
@@ -39,6 +41,7 @@ class AccountSession @Inject internal constructor(
         renewals.get().start()
         wiring.get().start()
         rebindsStarted = true
+        scope.launch { pairSecrets.get().forget() }
         startPay()
     }
 

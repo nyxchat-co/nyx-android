@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -75,7 +76,10 @@ class ContactVerificationRepositoryImplTest {
         database.conversationDao().insertConversation(row(CHAT, OUR, PEER, PAIR))
         whenever(invites.shownCodes()).thenReturn(listOf(ShownCode(NONCE, CODE_DID)))
         whenever(invites.parkMerge(any(), any(), any())).thenReturn(false)
+        givenSession(PEER)
     }
+
+    private suspend fun givenSession(peer: String) = database.ratchetDao().putSession(RatchetSessionEntity("$OUR-$peer", OUR, peer, ByteArray(1), 1L, 1L))
 
     @After
     fun tearDown() {
@@ -86,6 +90,7 @@ class ContactVerificationRepositoryImplTest {
         database.conversationDao(),
         database.contactDao(),
         database.messageControlOutboxDao(),
+        database.ratchetDao(),
         InlineTransactionRunner,
         advertiser,
         navia,
@@ -162,7 +167,7 @@ class ContactVerificationRepositoryImplTest {
     // tags and recognition
 
     @Test
-    fun `should tag only kept chats that hold a pair secret`() = runTest {
+    fun `should tag only kept chats that hold a pair secret and have a session`() = runTest {
         database.conversationDao().insertConversation(row("hidden", OUR, "did:key:zHidden", PAIR).copy(isHidden = true))
         database.conversationDao().insertConversation(row("blocked", OUR, "did:key:zBlocked", PAIR).copy(blocked = true))
         database.conversationDao().insertConversation(row("old", OUR, "did:key:zOld", null))
@@ -172,10 +177,12 @@ class ContactVerificationRepositoryImplTest {
 
         assertEquals(1, tags.size)
         assertArrayEqualsTag(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE), tags.single())
+        database.ratchetDao().deleteSessionsOf(OUR, PEER)
+        assertTrue("a restored chat whose contact has not answered", repository().knownTags(CODE_DID, NONCE).isEmpty())
     }
 
     @Test
-    fun `should recognise a chat in the set, a blocked one included, and not the chat excluded`() = runTest {
+    fun `should recognise a chat in the set, a blocked one included, and neither the chat excluded nor one without a session`() = runTest {
         val other = ByteArray(32) { (100 + it).toByte() }
         database.conversationDao().insertConversation(row(OTHER_CHAT, OUR, "did:key:zBlocked", other).copy(blocked = true))
         val set = KnownTags.of(KnownTags.build(listOf(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE), ContactFingerprint.knownTag(other, CODE_DID, NONCE))))!!
@@ -185,6 +192,8 @@ class ContactVerificationRepositoryImplTest {
         assertNull(repository().recognise(set, CODE_DID, "another-nonce", null, includingBlocked = true))
         assertNull(repository().recognise(KnownTags.of(KnownTags.build(emptyList()))!!, CODE_DID, NONCE, null, includingBlocked = true))
         assertNull("a merge never recognises a blocked chat", repository().recognise(set, CODE_DID, NONCE, CHAT, includingBlocked = false))
+        database.ratchetDao().deleteSessionsOf(OUR, PEER)
+        assertEquals("only the blocked one is named", OTHER_CHAT, repository().recognise(set, CODE_DID, NONCE, null, includingBlocked = true)?.conversationId)
     }
 
     @Test

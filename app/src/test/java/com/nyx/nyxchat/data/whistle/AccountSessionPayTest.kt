@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.LinkedPairSecrets
 import com.nyx.nyxchat.data.repository.DidRebindScheduler
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.domain.pay.PayFunding
@@ -35,6 +36,7 @@ class AccountSessionPayTest {
             renewals = dagger.Lazy { mock<MailboxFundRenewal>() },
             wiring = dagger.Lazy { mock<MailboxSessionWiring>() },
             pay = dagger.Lazy { PaySession { passes++ } },
+            pairSecrets = dagger.Lazy { mock<LinkedPairSecrets>() },
             scope = backgroundScope,
         )
 

@@ -522,6 +522,9 @@ interface ConversationDao {
     @Query("SELECT * FROM conversations WHERE type = 'DIRECT' AND status = 'ACTIVE' ORDER BY timestamp DESC")
     suspend fun getActiveDirectConversations(): List<ConversationEntity>
 
+    @Query("UPDATE conversations SET pair_secret = NULL WHERE pair_secret IS NOT NULL")
+    suspend fun clearPairSecrets(): Int
+
     /**
      * The chats a code's recognition tags are made of and matched against: ACTIVE direct, not hidden,
      * holding a pair secret, the most recently active first. A hidden chat stays out, so a scanned

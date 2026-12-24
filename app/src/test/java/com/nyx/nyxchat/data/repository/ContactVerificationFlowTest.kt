@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -89,6 +90,7 @@ class ContactVerificationFlowTest {
             database.conversationDao(),
             database.contactDao(),
             database.messageControlOutboxDao(),
+            database.ratchetDao(),
             InlineTransactionRunner,
             advertiser,
             navia,
@@ -214,6 +216,8 @@ class ContactVerificationFlowTest {
         alice.put("chat", A_IN_CHAT, B_IN_CHAT, ConversationStatus.ACTIVE, pair = pair)
         bob.put("chat", B_IN_CHAT, A_IN_CHAT, ConversationStatus.ACTIVE, pair = pair)
         bob.put("scan", B_SCAN_DID, A_INVITE_DID, ConversationStatus.PENDING)
+        alice.database.ratchetDao().putSession(RatchetSessionEntity("a", A_IN_CHAT, B_IN_CHAT, ByteArray(1), 1L, 1L))
+        bob.database.ratchetDao().putSession(RatchetSessionEntity("b", B_IN_CHAT, A_IN_CHAT, ByteArray(1), 1L, 1L))
         assertTrue(bob.repository.recordScan("scan", ScanIntake.CAMERA, NONCE))
         return alice to bob
     }

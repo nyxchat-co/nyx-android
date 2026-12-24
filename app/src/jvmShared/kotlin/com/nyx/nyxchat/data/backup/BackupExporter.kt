@@ -181,8 +181,9 @@ internal class BackupExporter(
         }
         sql.query(select) { cursor ->
             while (cursor.next()) {
-                val row = RowCodec.readRow(cursor)
-                if (!scope.keepRow(table, row)) continue
+                val read = RowCodec.readRow(cursor)
+                if (!scope.keepRow(table, read)) continue
+                val row = if (table.blanked.isEmpty()) read else read.mapValues { (column, value) -> value.takeIf { column !in table.blanked } }
                 chunk.put(RowCodec.encodeRow(row))
                 chunkBytes += estimate(row)
                 written++

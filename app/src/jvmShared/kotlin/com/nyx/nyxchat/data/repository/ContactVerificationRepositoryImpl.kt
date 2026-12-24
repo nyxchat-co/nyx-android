@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
+import com.nyx.nyxchat.data.local.database.dao.RatchetDao
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
@@ -53,6 +54,11 @@ import javax.inject.Singleton
  * failure in between leaves the peer's fold to be asked again and never a chat that only this side
  * lost. The peer's side is [applyContactMerge].
  *
+ * ## Silent chats
+ * After a restore a chat has no session until the contact answers, and one whose contact has moved since the backup
+ * never gets one. No code ends at such a chat ([knownTags], [recognise]): it is answered like a stranger's and makes a
+ * chat of its own. Nothing the two sides hold proves that the person with the code is the contact of the old chat.
+ *
  * ## One write per activation
  * [activateScan] and [activateShownInvite] turn a PENDING row ACTIVE and verify it in a single
  * statement, so a process that dies in between leaves either both or neither, and a redelivered
@@ -63,6 +69,7 @@ class ContactVerificationRepositoryImpl internal constructor(
     private val conversationDao: ConversationDao,
     private val contactDao: ContactDao,
     private val outboxDao: MessageControlOutboxDao,
+    private val ratchetDao: RatchetDao,
     private val transaction: DatabaseTransactionRunner,
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser,
     private val naviaManager: NaviaManager,
@@ -76,12 +83,13 @@ class ContactVerificationRepositoryImpl internal constructor(
         conversationDao: ConversationDao,
         contactDao: ContactDao,
         outboxDao: MessageControlOutboxDao,
+        ratchetDao: RatchetDao,
         transaction: DatabaseTransactionRunner,
         mediatorAuthAdvertiser: MediatorAuthAdvertiser,
         naviaManager: NaviaManager,
         messageRepository: MessageRepository,
         inviteRepository: Lazy<InviteRepository>,
-    ) : this(conversationDao, contactDao, outboxDao, transaction, mediatorAuthAdvertiser, naviaManager, messageRepository, inviteRepository, System::currentTimeMillis)
+    ) : this(conversationDao, contactDao, outboxDao, ratchetDao, transaction, mediatorAuthAdvertiser, naviaManager, messageRepository, inviteRepository, System::currentTimeMillis)
 
     override suspend fun applyContactConfirm(conversationId: String, peerDid: String, ourDid: String, proof: ByteArray): Boolean {
         val chat = conversationDao.getConversationById(conversationId)?.takeIf(::isActiveDirect) ?: return false
@@ -155,7 +163,7 @@ class ContactVerificationRepositoryImpl internal constructor(
     }
 
     override suspend fun knownTags(codeDid: String, nonce: String): List<ByteArray> = conversationDao.getKeptDirectConversations(includingBlocked = false).mapNotNull { chat ->
-        pairSecretOf(chat)?.let { ContactFingerprint.knownTag(it, codeDid, nonce) }
+        pairSecretOf(chat)?.takeUnless { isSilent(chat) }?.let { ContactFingerprint.knownTag(it, codeDid, nonce) }
     }
 
     override suspend fun recognise(known: KnownTags, codeDid: String, nonce: String, excluding: String?, includingBlocked: Boolean): KnownChat? {
@@ -163,10 +171,14 @@ class ContactVerificationRepositoryImpl internal constructor(
             val pair = pairSecretOf(chat)
             if (chat.id == excluding || pair == null || !known.contains(ContactFingerprint.knownTag(pair, codeDid, nonce))) continue
             val sides = pairOf(chat) ?: continue
+            if (!chat.blocked && isSilent(chat)) continue
             return KnownChat(chat.id, sides.peerName)
         }
         return null
     }
+
+    /** Whether this device has no session with the chat's peer. */
+    private suspend fun isSilent(chat: ConversationEntity): Boolean = pairOf(chat)?.let { ratchetDao.sessionCount(it.ours, it.peer) == 0 } ?: true
 
     override suspend fun activateScan(conversationId: String, shown: Boolean, pair: ByteArray?): Boolean {
         val activated = conversationDao.activateScan(conversationId, shown, VerifiedVia.INVITE, clock(), pair?.let(Base64Url::encode)) > 0

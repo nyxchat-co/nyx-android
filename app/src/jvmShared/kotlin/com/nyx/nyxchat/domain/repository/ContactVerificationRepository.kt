@@ -86,15 +86,15 @@ interface ContactVerificationRepository {
     /**
      * The recognition tags of the kept chats of this device for the code of [codeDid] and [nonce], the
      * most recently active first: one for each ACTIVE direct chat that is not hidden, not blocked and
-     * holds a pair secret. The caller seals them with random ones up to the set's size.
+     * holds a pair secret, and that this device has a session for. The caller seals them with random ones up to the set's size.
      */
     suspend fun knownTags(codeDid: String, nonce: String): List<ByteArray>
 
     /**
-     * The kept chat of this device, hidden ones excluded, that holds a pair secret and whose tag for
+     * The kept chat of this device, hidden ones and those without a session excluded, that holds a pair secret and whose tag for
      * the code of [codeDid] and [nonce] is in [known]; null when none does. The chat [excluding] is
      * never the answer. A blocked chat is an answer only with [includingBlocked]: the scanner still tells the
-     * person a code is a blocked contact's, but nothing is ever folded into one.
+     * person a code is a blocked contact's, but nothing is ever folded into one; one without a session is named too.
      */
     suspend fun recognise(known: KnownTags, codeDid: String, nonce: String, excluding: String?, includingBlocked: Boolean): KnownChat?
 

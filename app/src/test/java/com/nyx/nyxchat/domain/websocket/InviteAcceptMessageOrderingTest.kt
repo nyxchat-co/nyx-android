@@ -362,6 +362,7 @@ class InviteAcceptMessageOrderingTest {
                 conversationDao,
                 database.contactDao(),
                 database.messageControlOutboxDao(),
+                database.ratchetDao(),
                 object : DatabaseTransactionRunner {
                     override suspend fun <R> invoke(block: suspend () -> R): R = block()
                 },
