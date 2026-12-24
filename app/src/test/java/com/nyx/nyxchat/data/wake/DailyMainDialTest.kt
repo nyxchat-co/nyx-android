@@ -4,11 +4,14 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.push.JcaPushKeystore
 import com.nyx.nyxchat.data.storage.AndroidAtomicBytes
 import com.nyx.nyxchat.data.storage.FolderAppDirs
+import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
-import com.nyx.nyxchat.domain.websocket.MainSocketSettler
+import com.nyx.nyxchat.domain.websocket.usecase.ConnectWebSocketUseCase
+import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.MainSocketDemand
+import com.nyx.nyxchat.domain.websocket.usecase.SettleMainSocketUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,19 +71,13 @@ class DailyMainDialTest {
     private var reachable = true
 
     private fun TestScope.open(seed: Int): Job {
-        val settler = object : MainSocketSettler {
-            override suspend fun invoke() {
-                (if (demand()) dials else drops).add(testScheduler.currentTime)
-            }
-
-            override suspend fun bringUp() = Unit
-
-            override suspend fun bringUpIfUnwanted() = Unit
-        }
+        val connect: ConnectWebSocketUseCase = mock { onBlocking { invoke(any()) }.doSuspendableAnswer { Result.Success(Unit).also { dials += testScheduler.currentTime } } }
+        val disconnect: DisconnectWebSocketUseCase = mock { onBlocking { invoke() }.doSuspendableAnswer { Result.Success(Unit).also { drops += testScheduler.currentTime } } }
         val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) }.doSuspendableAnswer { call -> reachable.also { if (!it) delay(call.getArgument<Long>(0)) } } }
+        val settle = SettleMainSocketUseCase(demand, connect, disconnect, mock(), socket)
         val clock = { START + testScheduler.currentTime }
         val store = WakeTagStore(keystore, clock, FolderAppDirs { folder.root }, ::AndroidAtomicBytes)
-        val dial = DailyMainDial(store, Maximum, { demand }, { settler }, socket, { routing }, StandardTestDispatcher(testScheduler), clock, Random(seed))
+        val dial = DailyMainDial(store, Maximum, { settle }, socket, { routing }, StandardTestDispatcher(testScheduler), clock, Random(seed))
         return backgroundScope.launch { dial.run() }
     }
 

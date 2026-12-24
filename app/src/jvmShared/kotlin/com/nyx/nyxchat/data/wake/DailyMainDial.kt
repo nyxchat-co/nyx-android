@@ -6,7 +6,6 @@ import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
-import com.nyx.nyxchat.domain.websocket.usecase.MainSocketDemand
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -15,14 +14,13 @@ import kotlin.random.Random
 
 /**
  * The one main connection a day that a phone at Maximum makes for what only waits on it
- * ([MainSocketDemand.draining]). Its time is drawn at random and kept in the [WakeTagStore], so a
+ * ([MainSocketSettler.startDraining]). Its time is drawn at random and kept in the [WakeTagStore], so a
  * restart neither forgets nor repeats it. One that came due while the app was closed is made once
  * the app is open, a random while after that and so apart from the mailbox links.
  */
 class DailyMainDial(
     private val store: WakeTagStore,
     private val maxAnonymity: MaxAnonymityMode,
-    private val demand: dagger.Lazy<MainSocketDemand>,
     private val settle: dagger.Lazy<MainSocketSettler>,
     private val webSocket: WebSocketRepository,
     private val routing: dagger.Lazy<MediatorRoutingRepository>,
@@ -34,12 +32,11 @@ class DailyMainDial(
     constructor(
         store: WakeTagStore,
         maxAnonymity: MaxAnonymityMode,
-        demand: dagger.Lazy<MainSocketDemand>,
         settle: dagger.Lazy<MainSocketSettler>,
         webSocket: WebSocketRepository,
         routing: dagger.Lazy<MediatorRoutingRepository>,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(store, maxAnonymity, demand, settle, webSocket, routing, io, System::currentTimeMillis, Random.Default)
+    ) : this(store, maxAnonymity, settle, webSocket, routing, io, System::currentTimeMillis, Random.Default)
 
     /** Runs until the caller cancels it. */
     suspend fun run() {
@@ -65,21 +62,16 @@ class DailyMainDial(
     private suspend fun connectOnce() {
         // Before the dial, so an app that dies in the middle of it does not dial at every start
         dueIn(AppConstants.Mailbox.MAIN_DIAL_RETRY_MS)
-        demand.get().draining = true
         try {
-            if (!demand.get()()) {
+            if (!settle.get().startDraining()) {
                 dueIn(gap())
-                return
-            }
-            settle.get()()
-            if (webSocket.awaitConnected(AppConstants.Mailbox.MAIN_DIAL_WAIT_MS)) {
+            } else if (webSocket.awaitConnected(AppConstants.Mailbox.MAIN_DIAL_WAIT_MS)) {
                 dueIn(gap())
                 delay(AppConstants.Mailbox.MAIN_DIAL_HOLD_MS)
             }
         } finally {
-            demand.get().draining = false
+            settle.get().stopDraining()
         }
-        settle.get()()
     }
 
     private suspend fun dueIn(ms: Long): Long = withContext(io) { store.update { it.copy(mainDialAt = clock() + ms) }.mainDialAt }

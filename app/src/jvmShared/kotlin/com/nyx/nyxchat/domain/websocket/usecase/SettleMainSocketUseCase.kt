@@ -41,6 +41,16 @@ class SettleMainSocketUseCase @Inject constructor(
         if (!demand()) bringUp()
     }
 
+    override suspend fun startDraining(): Boolean {
+        demand.draining = true
+        return demand().also { if (it) connect() }
+    }
+
+    override suspend fun stopDraining() {
+        demand.draining = false
+        invoke()
+    }
+
     private companion object {
         const val TAG = "SettleMainSocket"
         const val CONNECT_WAIT_MS = 60_000L
