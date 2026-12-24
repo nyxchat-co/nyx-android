@@ -39,6 +39,6 @@ class TrackingTest {
     }
 
     private companion object {
-        val RAW_NEGATIVE_SPACING = Regex("""letterSpacing\s*=\s*(if\b.*)?\(?-|letterSpacing\s*=\s*[A-Z_]*LETTER_SPACING\b""")
+        val RAW_NEGATIVE_SPACING = Regex("""letterSpacing\s*=\s*(if\b.*)?\(?-|letterSpacing\s*=\s*[A-Z_]*LETTER_SPACING\b|style\s*=\s*size\.textStyle\b(?!\.)""")
     }
 }
