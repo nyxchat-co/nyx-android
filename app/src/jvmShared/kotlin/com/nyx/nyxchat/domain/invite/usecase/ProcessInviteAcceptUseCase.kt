@@ -190,8 +190,6 @@ class ProcessInviteAcceptUseCase @Inject constructor(
 
         receiveDids.bind(myDid, conversation.id)
         newContactRings.contactActive(conversation.id)
-        owePeerProfile(conversation.id, handshake = true)
-        applyDefaultChatTimer(conversation.id)
 
         removeSiblingPendingConversations(
             siblings = candidates.filter { it.id != conversation.id },
@@ -202,7 +200,10 @@ class ProcessInviteAcceptUseCase @Inject constructor(
 
         Logger.i(TAG, "[SENDER] ✅ INVITE-ACCEPT PROCESSED")
 
+        // A chat that is folded keeps its own timer
         val kept = mergeIntoKnownChat(conversation.id, body, from, nonce)
+        owePeerProfile(kept ?: conversation.id, handshake = true)
+        if (kept == null) applyDefaultChatTimer(conversation.id)
         return Result.Success(kept ?: conversation.id, senderName)
     }
 
@@ -213,10 +214,9 @@ class ProcessInviteAcceptUseCase @Inject constructor(
      */
     private suspend fun mergeIntoKnownChat(conversationId: String, body: JSONObject, from: String, nonce: String): String? {
         val known = InviteVerificationCodec.parseKnown(body) ?: return null
-        val chat = contactVerification.recognise(known, from, nonce, excluding = conversationId, includingBlocked = false) ?: return null
-        if (!contactVerification.mergeChats(keeping = chat.conversationId, folding = conversationId)) return null
+        val kept = contactVerification.foldIntoKnown(conversationId, known, from, nonce) ?: return null
         Logger.i(TAG, "[SENDER] The new chat is a contact's - folded into the old one")
-        return chat.conversationId
+        return kept
     }
 
     /**

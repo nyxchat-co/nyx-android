@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -29,6 +30,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.times
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -74,8 +77,12 @@ class ContactVerificationRepositoryImplTest {
             .build()
         database.conversationDao().insertConversation(row(CHAT, OUR, PEER, PAIR))
         whenever(invites.shownCodes()).thenReturn(listOf(ShownCode(NONCE, CODE_DID)))
-        whenever(invites.parkMerge(any(), any(), any())).thenReturn(false)
+        whenever(invites.parkMerge(any(), any(), any(), any())).thenReturn(false)
+        givenSession(OUR, PEER)
     }
+
+    /** We have heard from [peer] on this device, so the chat is not a silent one. */
+    private suspend fun givenSession(ours: String, peer: String) = database.ratchetDao().putSession(RatchetSessionEntity("$ours-$peer", ours, peer, ByteArray(1), 1L, 1L))
 
     @After
     fun tearDown() {
@@ -86,6 +93,7 @@ class ContactVerificationRepositoryImplTest {
         database.conversationDao(),
         database.contactDao(),
         database.messageControlOutboxDao(),
+        database.ratchetDao(),
         InlineTransactionRunner,
         advertiser,
         navia,
@@ -146,7 +154,7 @@ class ContactVerificationRepositoryImplTest {
 
     @Test
     fun `should queue a confirm only on the tap of verified in person`() = runTest {
-        repository().recognise(KnownTags.of(KnownTags.build(emptyList()))!!, CODE_DID, NONCE, null, includingBlocked = true)
+        repository().recognise(KnownTags.of(KnownTags.build(emptyList()))!!, CODE_DID, NONCE)
         assertTrue("a match alone queues nothing", database.messageControlOutboxDao().getAll().isEmpty())
         assertNull(verifiedVia())
 
@@ -162,7 +170,7 @@ class ContactVerificationRepositoryImplTest {
     // tags and recognition
 
     @Test
-    fun `should tag only kept chats that hold a pair secret`() = runTest {
+    fun `should tag only kept chats that hold a pair secret, each as one that works and one that can be brought back`() = runTest {
         database.conversationDao().insertConversation(row("hidden", OUR, "did:key:zHidden", PAIR).copy(isHidden = true))
         database.conversationDao().insertConversation(row("blocked", OUR, "did:key:zBlocked", PAIR).copy(blocked = true))
         database.conversationDao().insertConversation(row("old", OUR, "did:key:zOld", null))
@@ -170,21 +178,27 @@ class ContactVerificationRepositoryImplTest {
 
         val tags = repository().knownTags(CODE_DID, NONCE)
 
-        assertEquals(1, tags.size)
-        assertArrayEqualsTag(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE), tags.single())
+        assertEquals(2, tags.size)
+        assertArrayEqualsTag(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE), tags.first())
+        assertArrayEqualsTag(ContactFingerprint.mendTag(PAIR, CODE_DID, NONCE), tags.last())
+        assertArrayEqualsTag(ContactFingerprint.mendTag(PAIR, CODE_DID, NONCE), repository().mendTags(CODE_DID, NONCE).single())
     }
 
     @Test
-    fun `should recognise a chat in the set, a blocked one included, and not the chat excluded`() = runTest {
+    fun `should recognise a chat in the set, and a blocked one however its tag reads, but not a silent one`() = runTest {
         val other = ByteArray(32) { (100 + it).toByte() }
         database.conversationDao().insertConversation(row(OTHER_CHAT, OUR, "did:key:zBlocked", other).copy(blocked = true))
-        val set = KnownTags.of(KnownTags.build(listOf(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE), ContactFingerprint.knownTag(other, CODE_DID, NONCE))))!!
+        fun setOf(vararg tags: ByteArray) = KnownTags.of(KnownTags.build(tags.toList()))!!
+        val set = setOf(ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE))
 
-        assertEquals(CHAT, repository().recognise(set, CODE_DID, NONCE, OTHER_CHAT, includingBlocked = true)?.conversationId)
-        assertEquals(OTHER_CHAT, repository().recognise(set, CODE_DID, NONCE, CHAT, includingBlocked = true)?.conversationId)
-        assertNull(repository().recognise(set, CODE_DID, "another-nonce", null, includingBlocked = true))
-        assertNull(repository().recognise(KnownTags.of(KnownTags.build(emptyList()))!!, CODE_DID, NONCE, null, includingBlocked = true))
-        assertNull("a merge never recognises a blocked chat", repository().recognise(set, CODE_DID, NONCE, CHAT, includingBlocked = false))
+        assertEquals(CHAT, repository().recognise(set, CODE_DID, NONCE)?.conversationId)
+        assertEquals(OTHER_CHAT, repository().recognise(setOf(ContactFingerprint.knownTag(other, CODE_DID, NONCE)), CODE_DID, NONCE)?.conversationId)
+        assertEquals(OTHER_CHAT, repository().recognise(setOf(ContactFingerprint.mendTag(other, CODE_DID, NONCE)), CODE_DID, NONCE)?.conversationId)
+        assertNull("the owner's side is silent", repository().recognise(setOf(ContactFingerprint.mendTag(PAIR, CODE_DID, NONCE)), CODE_DID, NONCE))
+        assertNull(repository().recognise(set, CODE_DID, "another-nonce"))
+        assertNull(repository().recognise(KnownTags.of(KnownTags.build(emptyList()))!!, CODE_DID, NONCE))
+        database.ratchetDao().deleteSessionsOf(OUR, PEER)
+        assertNull("our side is silent", repository().recognise(set, CODE_DID, NONCE))
     }
 
     @Test
@@ -246,28 +260,28 @@ class ContactVerificationRepositoryImplTest {
     @Test
     fun `should keep a merge that arrives before the new chat is active, and fold it once it is`() = runTest {
         database.conversationDao().insertConversation(row(OTHER_CHAT, newSelf, newPeer, null, ConversationStatus.PENDING))
-        whenever(invites.parkMerge(newSelf, newPeer, CHAT)).thenReturn(true)
+        whenever(invites.parkMerge(newSelf, newPeer, CHAT, false)).thenReturn(true)
         whenever(messages.foldDirectConversation(any(), any())).thenReturn(true)
 
         assertTrue(repository().applyContactMerge(CHAT, PEER, OUR, goodMerge()))
         verify(messages, never()).foldDirectConversation(any(), any())
 
         database.conversationDao().activateScan(OTHER_CHAT, shown = false, via = VerifiedVia.INVITE, at = NOW, pair = null)
-        assertEquals(CHAT, repository().foldInto(OTHER_CHAT, CHAT))
+        assertEquals(CHAT, repository().foldInto(OTHER_CHAT, CHAT, mends = false))
         verify(messages).foldDirectConversation(OTHER_CHAT, CHAT)
     }
 
     @Test
     fun `should fold at once when the chat went active while the merge was being kept, and keep nothing for a merge no accept waits for`() = runTest {
         givenFreshChat()
-        whenever(invites.parkMerge(newSelf, newPeer, CHAT)).thenReturn(true)
+        whenever(invites.parkMerge(newSelf, newPeer, CHAT, false)).thenReturn(true)
         whenever(messages.foldDirectConversation(any(), any())).thenReturn(true)
         assertTrue(repository().applyContactMerge(CHAT, PEER, OUR, goodMerge()))
         verify(messages).foldDirectConversation(OTHER_CHAT, CHAT)
 
-        whenever(invites.parkMerge(any(), any(), any())).thenReturn(false)
+        whenever(invites.parkMerge(any(), any(), any(), any())).thenReturn(false)
         assertFalse(repository().applyContactMerge(CHAT, PEER, OUR, ContactMerge("did:key:zNowhere", newSelf, ContactFingerprint.mergeProof(PAIR, "did:key:zNowhere", newSelf))))
-        assertNull("a chat that is not an active direct one is never folded", repository().foldInto("missing", CHAT))
+        assertNull("a chat that is not an active direct one is never folded", repository().foldInto("missing", CHAT, mends = false))
     }
 
     @Test
@@ -296,6 +310,51 @@ class ContactVerificationRepositoryImplTest {
         assertTrue(repository().mergeChats(keeping = CHAT, folding = "chat-m"))
 
         assertEquals(2, database.messageControlOutboxDao().getAll().count { it.kind == "MERGE" })
+    }
+
+    // a chat brought back
+
+    private fun known(vararg tags: ByteArray) = KnownTags.of(KnownTags.build(tags.toList()))!!
+
+    @Test
+    fun `should bring a chat back when it is silent on either end, and leave the new one alone when the owner's app cannot`() = runTest {
+        givenFreshChat()
+        whenever(messages.foldDirectConversation(any(), any())).thenReturn(true)
+        whenever(messages.mendDirectConversation(any(), any(), any(), any())).thenReturn(true)
+        val works = ContactFingerprint.knownTag(PAIR, CODE_DID, NONCE)
+        val mends = ContactFingerprint.mendTag(PAIR, CODE_DID, NONCE)
+        val foreign = ContactFingerprint.mendTag(ByteArray(32) { 7 }, CODE_DID, NONCE)
+
+        assertEquals("the owner is silent", CHAT, repository().foldIntoKnown(OTHER_CHAT, known(mends), CODE_DID, NONCE))
+        verify(messages).mendDirectConversation(eq(OTHER_CHAT), eq(CHAT), eq(true), any())
+        assertNull("somebody else's code", repository().foldIntoKnown(OTHER_CHAT, known(foreign), CODE_DID, NONCE))
+
+        database.ratchetDao().deleteSessionsOf(OUR, PEER)
+        assertEquals("we are silent", CHAT, repository().foldIntoKnown(OTHER_CHAT, known(works, mends), CODE_DID, NONCE))
+        verify(messages).mendDirectConversation(eq(OTHER_CHAT), eq(CHAT), eq(false), any())
+        assertNull("an owner on an older app", repository().foldIntoKnown(OTHER_CHAT, known(works), CODE_DID, NONCE))
+        verify(messages, never()).foldDirectConversation(any(), any())
+    }
+
+    @Test
+    fun `should bring back the chat whose proof a merge in the new chat itself carries, now or when the new chat goes active`() = runTest {
+        whenever(messages.mendDirectConversation(any(), any(), any(), any())).thenReturn(true)
+        whenever(invites.parkMerge(newSelf, newPeer, CHAT, true)).thenReturn(true)
+        val forged = ContactMerge(newPeer, newSelf, ContactFingerprint.mergeProof(ByteArray(32) { 7 }, newPeer, newSelf))
+        database.conversationDao().insertConversation(row(OTHER_CHAT, newSelf, newPeer, null, ConversationStatus.PENDING))
+
+        assertFalse(repository().applyContactMerge(OTHER_CHAT, newPeer, newSelf, forged))
+        assertTrue("kept for the accept", repository().applyContactMerge(OTHER_CHAT, newPeer, newSelf, goodMerge()))
+        verify(messages, never()).mendDirectConversation(any(), any(), any(), any())
+
+        givenFreshChat()
+        assertEquals(CHAT, repository().foldInto(OTHER_CHAT, CHAT, mends = true))
+        assertTrue(repository().applyContactMerge(OTHER_CHAT, newPeer, newSelf, goodMerge()))
+        verify(messages, times(2)).mendDirectConversation(eq(OTHER_CHAT), eq(CHAT), eq(true), any())
+        for (shut in listOf(row(CHAT, OUR, PEER, PAIR).copy(blocked = true), row(CHAT, OUR, PEER, PAIR).copy(isHidden = true))) {
+            database.conversationDao().insertConversation(shut)
+            assertFalse(repository().applyContactMerge(OTHER_CHAT, newPeer, newSelf, goodMerge()))
+        }
     }
 
     // verification state

@@ -34,6 +34,9 @@ interface SentSync {
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
 
+    /** [conversationId] goes on with two new DIDs after a new invite: the other devices are told of the chat again. */
+    suspend fun chatMended(conversationId: String)
+
     object None : SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
         override suspend fun flush() = Unit
@@ -44,5 +47,6 @@ interface SentSync {
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?) = Unit
         override suspend fun chatDeleted(conversationId: String) = Unit
+        override suspend fun chatMended(conversationId: String) = Unit
     }
 }

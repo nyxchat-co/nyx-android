@@ -873,6 +873,8 @@ class MessageRepositoryImpl internal constructor(
 
     override suspend fun foldDirectConversation(conversationId: String, keptId: String): Boolean = foldDirect(conversationId, keptId)
 
+    override suspend fun mendDirectConversation(conversationId: String, keptId: String, contactRestored: Boolean, alongside: suspend () -> Unit): Boolean = mendDirect(conversationId, keptId, contactRestored, alongside)
+
     override suspend fun setConversationMuted(
         conversationId: String,
         mutedUntil: Long?,

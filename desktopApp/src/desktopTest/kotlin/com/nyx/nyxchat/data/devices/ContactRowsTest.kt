@@ -15,11 +15,18 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -32,6 +39,7 @@ class ContactRowsTest {
     private lateinit var dir: File
     private lateinit var db: AppDatabase
     private lateinit var contacts: ContactRows
+    private val messages = mock<MessageRepository>()
     private val gate = KeyGate()
 
     @BeforeTest
@@ -42,7 +50,7 @@ class ContactRowsTest {
         val passphrase = gate.dbPassphrase()
         db = openDesktopDatabase(File(dir, "nyx_encrypted.db"), passphrase)
         passphrase.fill(0)
-        contacts = ContactRows(DesktopBackupDatabase(db), OwnRoots(db.conversationDao(), db.groupMemberDao()), db.conversationDao())
+        contacts = ContactRows(DesktopBackupDatabase(db), OwnRoots(db.conversationDao(), db.groupMemberDao()), db.conversationDao()) { messages }
     }
 
     @AfterTest
@@ -175,6 +183,26 @@ class ContactRowsTest {
     }
 
     @Test
+    fun `a chat that is here already is brought back only when it is named with two other DIDs`() = runBlocking {
+        directChat("c1", "did:ana", "Ana", at = 100)
+        val before = readAll()
+        whenever(messages.mendDirectConversation(any(), any(), any(), any())).thenReturn(true)
+
+        assertEquals(emptyList(), contacts.file(before))
+        val new = listOf(Participant("me-new", "Me", null, ParticipantRole.OWNER, 100, true), Participant("did:ana-new", "Ana", null, ParticipantRole.MEMBER, 100, false))
+        db.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(new))
+        val after = readAll()
+        db.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(ConversationMapper.deserializeParticipants(before.participants())))
+
+        assertEquals(listOf("c1"), contacts.file(after))
+        val fresh = argumentCaptor<String>()
+        verify(messages).mendDirectConversation(fresh.capture(), eq("c1"), eq(false), any())
+        assertEquals(new.map { it.userId }, ConversationMapper.deserializeParticipants(db.conversationDao().getConversationById(fresh.firstValue)!!.participants).map { it.userId })
+    }
+
+    private fun List<ContactRow>.participants(): String = tables(single()).getValue("conversations").getString("participants")
+
+    @Test
     fun `the rows of a chat are filed on another device, which then holds the chat`() = runBlocking {
         directChat("c1", "did:ana", "Ana", at = 100)
         val read = readAll()
@@ -185,7 +213,7 @@ class ContactRowsTest {
         }
         val otherDb = openDesktopDatabase(File(other, "nyx_encrypted.db"), otherGate.dbPassphrase())
         try {
-            val filed = ContactRows(DesktopBackupDatabase(otherDb), OwnRoots(otherDb.conversationDao(), otherDb.groupMemberDao()), otherDb.conversationDao()).file(read)
+            val filed = ContactRows(DesktopBackupDatabase(otherDb), OwnRoots(otherDb.conversationDao(), otherDb.groupMemberDao()), otherDb.conversationDao()) { messages }.file(read)
 
             assertEquals(listOf("c1"), filed)
             assertTrue(otherDb.contactDao().getContactByDid("did:ana") != null)

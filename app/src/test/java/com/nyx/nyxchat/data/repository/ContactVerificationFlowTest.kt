@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -89,6 +90,7 @@ class ContactVerificationFlowTest {
             database.conversationDao(),
             database.contactDao(),
             database.messageControlOutboxDao(),
+            database.ratchetDao(),
             InlineTransactionRunner,
             advertiser,
             navia,
@@ -214,6 +216,8 @@ class ContactVerificationFlowTest {
         alice.put("chat", A_IN_CHAT, B_IN_CHAT, ConversationStatus.ACTIVE, pair = pair)
         bob.put("chat", B_IN_CHAT, A_IN_CHAT, ConversationStatus.ACTIVE, pair = pair)
         bob.put("scan", B_SCAN_DID, A_INVITE_DID, ConversationStatus.PENDING)
+        alice.database.ratchetDao().putSession(RatchetSessionEntity("a", A_IN_CHAT, B_IN_CHAT, ByteArray(1), 1L, 1L))
+        bob.database.ratchetDao().putSession(RatchetSessionEntity("b", B_IN_CHAT, A_IN_CHAT, ByteArray(1), 1L, 1L))
         assertTrue(bob.repository.recordScan("scan", ScanIntake.CAMERA, NONCE))
         return alice to bob
     }
@@ -238,7 +242,7 @@ class ContactVerificationFlowTest {
         whenever(alice.invites.shownCodes()).thenReturn(listOf(ShownCode(NONCE, A_INVITE_DID)))
         val known = KnownTags.of(KnownTags.build(alice.repository.knownTags(A_INVITE_DID, NONCE)))!!
 
-        val matched = bob.repository.recognise(known, A_INVITE_DID, NONCE, excluding = "scan", includingBlocked = true)!!
+        val matched = bob.repository.recognise(known, A_INVITE_DID, NONCE)!!
 
         assertEquals("chat", matched.conversationId)
         assertTrue("a match queues nothing", bob.outbox().isEmpty())
@@ -262,15 +266,15 @@ class ContactVerificationFlowTest {
         bob.database.conversationDao().insertConversation(bob.row("chat")!!.copy(isHidden = true))
 
         assertTrue(alice.repository.knownTags(A_INVITE_DID, NONCE).isEmpty())
-        assertNull(bob.repository.recognise(known, A_INVITE_DID, NONCE, excluding = null, includingBlocked = true))
+        assertNull(bob.repository.recognise(known, A_INVITE_DID, NONCE))
     }
 
     @Test
     fun `the tags differ per code, so two codes of one owner cannot be linked`() = runTest {
         val (alice, _) = chatOnBothPhones(pair = PAIR)
 
-        val first = alice.repository.knownTags(A_INVITE_DID, NONCE).single()
-        val second = alice.repository.knownTags(A_INVITE_DID, "another-nonce-of-another-code").single()
+        val first = alice.repository.knownTags(A_INVITE_DID, NONCE).first()
+        val second = alice.repository.knownTags(A_INVITE_DID, "another-nonce-of-another-code").first()
 
         assertFalse(first.contentEquals(second))
     }
@@ -281,7 +285,8 @@ class ContactVerificationFlowTest {
         bob.put("new", B_SCAN_DID, A_INVITE_DID, ConversationStatus.ACTIVE)
         alice.put("new", A_INVITE_DID, B_SCAN_DID, ConversationStatus.ACTIVE)
 
-        assertTrue(bob.repository.mergeChats(keeping = "chat", folding = "new"))
+        val known = KnownTags.of(KnownTags.build(alice.repository.knownTags(A_INVITE_DID, NONCE)))!!
+        assertEquals("chat", bob.repository.foldIntoKnown("new", known, A_INVITE_DID, NONCE))
 
         verify(bob.messages).foldDirectConversation("new", "chat")
         val queued = bob.outbox().single()

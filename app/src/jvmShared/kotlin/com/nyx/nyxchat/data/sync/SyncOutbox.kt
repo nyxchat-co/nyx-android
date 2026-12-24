@@ -262,6 +262,11 @@ class SyncOutbox internal constructor(
         if (!seeded) dao.putRev(SyncRevEntity(CONTACT_SEEDED, 1))
     }
 
+    override suspend fun chatMended(conversationId: String) = guarded {
+        dao.dropRev("$CONTACT_SCOPE$conversationId")
+        announceContacts(conversationId)
+    }
+
     /** A failure here costs the sync, never the send or the pass that called: it is logged and the items stay queued. */
     private suspend fun guarded(block: suspend () -> Unit) {
         try {

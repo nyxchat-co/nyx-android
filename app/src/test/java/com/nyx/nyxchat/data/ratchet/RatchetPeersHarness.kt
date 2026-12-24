@@ -239,7 +239,7 @@ class RatchetNetwork(private val scope: TestScope) {
     internal val packed = ConcurrentHashMap<String, WireFrame>()
     internal val unpackable = ConcurrentHashMap<String, UnpackedMessage>()
 
-    fun peer(name: String, vararg dids: String, pickleKey: String = "", database: TestAppDatabase? = null): RatchetPeer = RatchetPeer(this, name, dids.toSet(), pickleKey, database).also { peers += it }
+    fun peer(name: String, vararg dids: String, pickleKey: String = "", database: TestAppDatabase? = null): RatchetPeer = RatchetPeer(this, name, dids.toMutableSet(), pickleKey, database).also { peers += it }
 
     /** Moves the clock by a second, so messages written in a row have distinct times. */
     fun tick(seconds: Long = 1) = clock.advance(seconds * 1_000)
@@ -323,7 +323,7 @@ data class StoredMessage(val conversationId: String, val senderId: String, val w
 class RatchetPeer internal constructor(
     private val network: RatchetNetwork,
     val name: String,
-    val ownDids: Set<String>,
+    val ownDids: MutableSet<String>,
     pickleKey: String,
     existingDatabase: TestAppDatabase?,
 ) {
@@ -356,7 +356,7 @@ class RatchetPeer internal constructor(
     private var deliveries = 0
     private var lastStamp = 0L
 
-    private val transaction = object : DatabaseTransactionRunner {
+    internal val transaction = object : DatabaseTransactionRunner {
         override suspend fun <R> invoke(block: suspend () -> R): R = database.withTransaction { block() }
     }
     private val provider = object : RatchetCryptoProvider {
@@ -416,7 +416,8 @@ class RatchetPeer internal constructor(
     }
 
     private lateinit var initSender: RatchetInitSender
-    private lateinit var messages: MessageRepositoryImpl
+    internal lateinit var messages: MessageRepositoryImpl
+        private set
     private lateinit var receiptBatcher: DeliveredReceiptBatcher
     private val controlOutbox: ControlOutboxRepository = mock()
 
@@ -442,7 +443,7 @@ class RatchetPeer internal constructor(
 
     private val navia: NaviaManager = mock()
     private val socket: WebSocketRepository = mock()
-    private val groups: GroupRepository = mock {
+    internal val groups: GroupRepository = mock {
         // Every member a test lists was in the group when its messages were written
         onBlocking { getMembersJoinedAfter(any(), any()) } doReturn emptyList()
     }

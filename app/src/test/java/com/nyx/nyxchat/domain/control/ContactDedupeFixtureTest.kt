@@ -31,6 +31,7 @@ class ContactDedupeFixtureTest {
         val nonce = fixture.getString("nonce")
 
         assertArrayEquals(bytes("tag"), ContactFingerprint.knownTag(bytes("pair"), did, nonce))
+        assertArrayEquals(bytes("mend_tag"), ContactFingerprint.mendTag(bytes("pair"), did, nonce))
         assertArrayEquals(bytes("other_pair_tag"), ContactFingerprint.knownTag(bytes("other_pair"), did, nonce))
         assertArrayEquals(bytes("other_nonce_tag"), ContactFingerprint.knownTag(bytes("pair"), did, fixture.getString("other_nonce")))
     }

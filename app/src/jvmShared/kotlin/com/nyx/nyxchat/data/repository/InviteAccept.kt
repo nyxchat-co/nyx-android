@@ -93,11 +93,10 @@ internal suspend fun InviteRepositoryImpl.packAccept(
                 // The code never left the screen it was shown on, so whoever scanned it with a camera was in front of it
                 if (shown) put(InviteVerificationCodec.FIELD_SHOWN, true)
                 pending.pairSecret?.let { put(InviteVerificationCodec.FIELD_PAIR, it) }
-                // A word code's owner names its contacts here, as a QR code's owner does in a blob beside the code
-                if (pending.isCode) {
-                    val real = contactVerification.knownTags(request.receiverDid, request.inviteId)
-                    put(InviteVerificationCodec.FIELD_KNOWN, Base64Url.encode(KnownTags.build(real)))
-                }
+                // A word code's owner names its contacts here, as a QR code's owner does in a blob beside the code. The scanner of a
+                // QR code that answers it all the same has a chat to bring back, if any
+                val real = with(contactVerification) { if (pending.isCode) knownTags(request.receiverDid, request.inviteId) else mendTags(request.receiverDid, request.inviteId) }
+                put(InviteVerificationCodec.FIELD_KNOWN, Base64Url.encode(KnownTags.build(real)))
             },
         )
     }

@@ -216,7 +216,7 @@ object ConversationMapper {
     /**
      * Deserialize JSON string to participants list.
      */
-    private fun deserializeParticipants(json: String): List<Participant> = try {
+    internal fun deserializeParticipants(json: String): List<Participant> = try {
         val type = object : TypeToken<List<ParticipantData>>() {}.type
         val participantData = gson.fromJson<List<ParticipantData>>(json, type)
 

@@ -132,6 +132,7 @@ class InviteRepositoryImpl @Inject constructor(
         internal const val FIELD_DECLINED = "declined"
         internal const val FIELD_PAIR_SECRET = "pair"
         internal const val FIELD_MERGE_INTO = "merge_into"
+        internal const val FIELD_MERGE_MENDS = "merge_mends"
 
         /**
          * Key of the index record inside [PENDING_CONNECTIONS_CATEGORY]. Cannot collide with a
@@ -884,20 +885,21 @@ class InviteRepositoryImpl @Inject constructor(
             .distinct()
     }
 
-    override suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String): Boolean {
+    override suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String, mends: Boolean): Boolean {
         val now = System.currentTimeMillis()
         for ((entryNonce, _) in possiblyLiveIndexEntries(now, onDemandNavia)) {
             val pending = readPendingConnection(entryNonce, onDemandNavia).getOrNull() ?: continue
             if (pending.myPairwiseDid != ourDid || pending.acceptedSenderDid != peerDid) continue
-            return onDemandNavia.update(key = entryNonce, value = serializePendingConnection(pending.copy(mergeInto = oldChatId))) is com.nyx.nyxchat.domain.model.Result.Success
+            return onDemandNavia.update(key = entryNonce, value = serializePendingConnection(pending.copy(mergeInto = oldChatId, mergeMends = mends))) is com.nyx.nyxchat.domain.model.Result.Success
         }
         return false
     }
 
     /** The chat the accept of [nonce] was told to fold into, read before its record is burned, and done now that the chat is active; the chat that stays, or [conversationId]. */
     private suspend fun foldParkedMerge(nonce: String, conversationId: String, navia: AcceptNavia): String {
-        val oldChatId = readPendingConnection(nonce, navia).getOrNull()?.mergeInto ?: return conversationId
-        return contactVerification.foldInto(conversationId, oldChatId) ?: conversationId
+        val pending = readPendingConnection(nonce, navia).getOrNull() ?: return conversationId
+        val oldChatId = pending.mergeInto ?: return conversationId
+        return contactVerification.foldInto(conversationId, oldChatId, pending.mergeMends) ?: conversationId
     }
 
     override suspend fun pendingInviteDidsStrict(): List<String> {

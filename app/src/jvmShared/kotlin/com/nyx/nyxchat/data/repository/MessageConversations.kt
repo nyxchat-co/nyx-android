@@ -182,18 +182,61 @@ internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, ke
         val entity = conversationDao.getConversationById(conversationId)?.takeIf(::isActiveDirect) ?: return@transaction null
         conversationDao.getConversationById(keptId)?.takeIf(::isActiveDirect) ?: return@transaction null
 
-        messageDao.moveAttachmentsToConversation(conversationId, keptId)
-        val moved = messageDao.moveMessagesToConversation(conversationId, keptId)
-        if (moved > 0) {
-            conversationDao.addMovedMessageActivity(keptId, entity.unreadCount, entity.timestamp)
-        }
-        contactDao.deleteContactById(conversationId)
-        conversationDao.deleteConversationById(conversationId)
+        moveInto(entity, keptId)
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()
     } ?: return false
     pay.forget(listOf(removedDid))
     if (closeMailbox(removedDid)) advertiseChanged(removedDid, endsWhistleLink = true)
     return true
+}
+
+/** The messages of [entity] go to [keptId], and the row and its contact are deleted. */
+private suspend fun MessageRepositoryImpl.moveInto(entity: ConversationEntity, keptId: String) {
+    messageDao.moveAttachmentsToConversation(entity.id, keptId)
+    val moved = messageDao.moveMessagesToConversation(entity.id, keptId)
+    if (moved > 0) {
+        conversationDao.addMovedMessageActivity(keptId, entity.unreadCount, entity.timestamp)
+    }
+    contactDao.deleteContactById(entity.id)
+    conversationDao.deleteConversationById(entity.id)
+}
+
+internal suspend fun MessageRepositoryImpl.mendDirect(conversationId: String, keptId: String, contactRestored: Boolean, alongside: suspend () -> Unit): Boolean {
+    if (conversationId == keptId) return false
+
+    val (old, new) = transaction {
+        val fresh = conversationDao.getConversationById(conversationId)?.takeIf(::isActiveDirect) ?: return@transaction null
+        val kept = conversationDao.getConversationById(keptId)?.takeIf(::isActiveDirect) ?: return@transaction null
+        val old = ConversationMapper.toDomainModel(kept).didPair() ?: return@transaction null
+        val new = ConversationMapper.toDomainModel(fresh).didPair() ?: return@transaction null
+
+        messageDao.rebindSender(keptId, old.ours, new.ours)
+        messageDao.rebindSender(keptId, old.peer, new.peer)
+        val participants = ConversationMapper.toDomainModel(kept).participants.map { it.copy(userId = if (it.isCurrentUser) new.ours else new.peer) }
+        conversationDao.updateParticipants(keptId, ConversationMapper.serializeParticipants(participants))
+        conversationDao.setPairing(keptId, fresh.pairSecret, fresh.verifiedVia, fresh.verifiedAt)
+        alongside()
+        moveInto(fresh, keptId)
+        contactDao.setDid(keptId, new.peer)
+        if (contactRestored && fresh.verifiedVia == null) {
+            messageDao.insertNewMessage(MessageControlOps.systemLine(keptId, SystemLineCodec.restoredContent(), clock()))
+        }
+        old to new
+    } ?: return false
+    receiveDids.bind(new.ours, keptId)
+    pay.forget(listOf(old.ours, old.peer))
+    if (closeMailbox(old.ours)) advertiseChanged(old.ours, endsWhistleLink = true)
+    advertiseChanged(new.ours, endsWhistleLink = false)
+    sync.get().chatMended(keptId)
+    return true
+}
+
+private class DidPair(val ours: String, val peer: String)
+
+private fun Conversation.didPair(): DidPair? {
+    val ours = participants.firstOrNull { it.isCurrentUser }?.userId
+    val peer = participants.firstOrNull { !it.isCurrentUser }?.userId
+    return if (ours.isNullOrBlank() || peer.isNullOrBlank() || ours == peer) null else DidPair(ours, peer)
 }
 
 private fun isActiveDirect(entity: ConversationEntity): Boolean = entity.type == ConversationType.DIRECT.name && entity.status == ConversationStatus.ACTIVE.name

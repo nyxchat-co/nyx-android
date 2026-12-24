@@ -32,8 +32,8 @@ did_new_self = "did:peer:2.Ez6LSnewself.Vz6MkNewSelf"
 did_new_peer = "did:peer:2.Ez6LSnewpeer.Vz6MkNewPeer"
 
 
-def tag(secret: bytes, did: str, n: str) -> bytes:
-    return mac(secret, b"nyx-known/3", b"\0", did.encode(), b"\0", n.encode())[:6]
+def tag(secret: bytes, did: str, n: str, context: bytes = b"nyx-known/3") -> bytes:
+    return mac(secret, context, b"\0", did.encode(), b"\0", n.encode())[:6]
 
 
 
@@ -73,6 +73,7 @@ doc = {
     "nonce": nonce,
     "other_nonce": other_nonce,
     "tag": b64(real),
+    "mend_tag": b64(tag(pair, code_did, nonce, b"nyx-known/4")),
     "other_pair_tag": b64(tag(other_pair, code_did, nonce)),
     "other_nonce_tag": b64(tag(pair, code_did, other_nonce)),
     "known_position": position,

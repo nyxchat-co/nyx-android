@@ -16,6 +16,7 @@ import com.nyx.nyxchat.data.prekey.InviteKeyDirectory
 import com.nyx.nyxchat.data.prekey.InviteSlotDirectory
 import com.nyx.nyxchat.data.prekey.KeyResult
 import com.nyx.nyxchat.data.prekey.SlotResult
+import com.nyx.nyxchat.domain.control.InviteVerificationCodec
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
 import com.nyx.nyxchat.domain.invite.InviteCodeLimitException
 import com.nyx.nyxchat.domain.invite.InviteKeyUnavailableException
@@ -1392,19 +1393,21 @@ class InviteRepositoryImplTest {
         val world = AcceptWorld(accepted).apply { install() }
         world.index(nonce to System.currentTimeMillis())
 
-        assertFalse(repository().parkMerge(myDid, "did:peer:2.EzSomeoneElse", "old-chat"))
-        assertFalse(repository().parkMerge("did:peer:2.EzOtherDid", contactDid, "old-chat"))
-        assertTrue(repository().parkMerge(myDid, contactDid, "old-chat"))
+        assertFalse(repository().parkMerge(myDid, "did:peer:2.EzSomeoneElse", "old-chat", mends = false))
+        assertFalse(repository().parkMerge("did:peer:2.EzOtherDid", contactDid, "old-chat", mends = false))
+        assertTrue(repository().parkMerge(myDid, contactDid, "old-chat", mends = true))
 
-        assertEquals("old-chat", JSONObject(world.store.getValue(nonce)).getString("merge_into"))
+        val kept = JSONObject(world.store.getValue(nonce))
+        assertEquals("old-chat", kept.getString("merge_into"))
+        assertTrue(kept.getBoolean("merge_mends"))
     }
 
     @Test
     fun `should fold the chat into the one a merge named before it was active, and answer with the chat that stays`() = runTest {
         stubAcceptable(storedRecord())
-        val parked = JSONObject(storedRecord()).put("merge_into", "old-chat").toString()
+        val parked = JSONObject(storedRecord()).put("merge_into", "old-chat").put("merge_mends", true).toString()
         AcceptWorld(parked).apply { install() }
-        whenever(contactVerification.foldInto(any(), eq("old-chat"))).thenReturn("old-chat")
+        whenever(contactVerification.foldInto(any(), eq("old-chat"), eq(true))).thenReturn("old-chat")
 
         val result = repository().acceptInvitation(acceptRequest())
 
@@ -1539,9 +1542,10 @@ class InviteRepositoryImplTest {
     }
 
     @Test
-    fun `should put the pair secret in the INVITE-ACCEPT, and the known set only for a word code`() = runTest {
+    fun `should put the pair secret in the INVITE-ACCEPT, and for a QR code only the tags of chats that can be brought back`() = runTest {
         stubAcceptable(JSONObject(storedRecord()).put("pair", Base64Url.encode(ByteArray(32) { 3 })).toString())
         AcceptWorld(JSONObject(storedRecord()).put("pair", Base64Url.encode(ByteArray(32) { 3 })).toString()).apply { install() }
+        whenever(contactVerification.mendTags(myDid, nonce)).thenReturn(listOf(ByteArray(6) { 4 }))
         val packedPlaintext = argumentCaptor<String>()
 
         repository().acceptInvitation(acceptRequest())
@@ -1549,7 +1553,8 @@ class InviteRepositoryImplTest {
         verify(naviaRepository).packRouted(packedPlaintext.capture(), eq(myDid), eq(contactDid))
         val body = JSONObject(packedPlaintext.firstValue).getJSONObject("body")
         assertEquals(Base64Url.encode(ByteArray(32) { 3 }), body.getString("pair"))
-        assertFalse("a QR or link accept carries no known set", body.has("known"))
+        assertTrue(InviteVerificationCodec.parseKnown(body)!!.contains(ByteArray(6) { 4 }))
+        verify(contactVerification, never()).knownTags(any(), any())
     }
 
     @Test

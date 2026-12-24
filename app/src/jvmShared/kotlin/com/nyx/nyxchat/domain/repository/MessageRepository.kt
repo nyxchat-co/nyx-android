@@ -493,6 +493,18 @@ interface MessageRepository {
     suspend fun foldDirectConversation(conversationId: String, keptId: String): Boolean
 
     /**
+     * Folds the ACTIVE DIRECT conversation [conversationId] into [keptId] the other way round: [keptId] keeps its id, name,
+     * messages and settings, and goes on with the two DIDs, the pair secret and the verification of [conversationId]. Its own old
+     * DID gets the closing advertise. A new invite does this to a chat that a restore left with a DID nobody reads.
+     *
+     * With [contactRestored] the chat says that the contact restored their device, unless the new pairing was verified in person.
+     * [alongside] runs in the same transaction, after the DIDs changed and before [conversationId] goes.
+     *
+     * @return true when it was done; false, with nothing changed, when either is gone or is not an ACTIVE DIRECT conversation.
+     */
+    suspend fun mendDirectConversation(conversationId: String, keptId: String, contactRestored: Boolean, alongside: suspend () -> Unit): Boolean
+
+    /**
      * Mute a conversation until [mutedUntil] (`Conversation.MUTED_ALWAYS` for no end), or unmute it
      * for null. A muted conversation still receives messages; it is only left out of the unread
      * badge. A mute with no end also re-advertises our DID without the `message` wake type, on a

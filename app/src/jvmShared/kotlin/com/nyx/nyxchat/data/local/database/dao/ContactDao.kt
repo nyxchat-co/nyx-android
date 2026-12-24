@@ -81,6 +81,10 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE did IN (:dids) ORDER BY display_name ASC")
     suspend fun getContactsByDids(dids: List<String>): List<ContactEntity>
 
+    /** The contact [id] is reached at [did] now. */
+    @Query("UPDATE contacts SET did = :did WHERE id = :id")
+    suspend fun setDid(id: String, did: String)
+
     /** Sets the nickname of the contact [id], or clears it with null. */
     @Query("UPDATE contacts SET nickname = :nickname WHERE id = :id")
     suspend fun setNickname(id: String, nickname: String?)

@@ -198,12 +198,12 @@ interface InviteRepository {
 
     /**
      * Keeps on the pending record of the accept that made the chat of [ourDid] and [peerDid] that this chat folds into
-     * [oldChatId], for a `contact-merge` that came before the chat was ACTIVE. The accept does the fold once the chat is
+     * [oldChatId], or with [mends] that the old chat goes on with its DIDs, for a `contact-merge` that came before the chat was ACTIVE. The accept does the fold once the chat is
      * active. Not taken under the accept's lock: the frame is handled while the accept waits for the mediator.
      *
      * @return whether an accept of that peer on that DID is recorded and the merge was kept on it.
      */
-    suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String): Boolean
+    suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String, mends: Boolean): Boolean
 
     /** [pendingInviteDids], but any failure to read the index or a record throws: for a caller that closes what no invite holds. */
     suspend fun pendingInviteDidsStrict(): List<String>

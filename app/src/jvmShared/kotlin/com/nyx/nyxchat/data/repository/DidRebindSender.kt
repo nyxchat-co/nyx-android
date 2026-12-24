@@ -546,7 +546,9 @@ class DidRebindSender @Inject constructor(
                 continue
             }
             val peer = conversation?.peerDid()
-            if (conversation == null || peer == null) {
+            // A chat brought back by a new invite went on with other DIDs, and the move is over as if the chat were gone
+            val own = conversation?.participants?.firstOrNull { it.isCurrentUser }?.userId
+            if (conversation == null || peer == null || (own != move.old && own != move.new)) {
                 // A confirmed move back lives on its main DID, which the delete of the chat owns: only the mailbox goes to the closer
                 if (move.back && row.confirmedAt != 0L) closeOld(move) else undo(move)
                 continue
