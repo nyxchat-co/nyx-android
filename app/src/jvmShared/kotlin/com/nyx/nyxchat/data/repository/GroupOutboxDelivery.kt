@@ -29,9 +29,9 @@ import java.util.UUID
 // The sending side of the group outboxes (invite answers, removals, leaves and rosters), run
 // under the repository's rosterLock.
 
-/** Works through [groupId]'s invite answer outbox under [rosterLock]. */
-internal suspend fun GroupRepositoryImpl.deliverInviteAnswers(groupId: String): Result<GroupFanOutResult> = try {
-    withRosterLock { Result.success(deliverQueuedInviteAnswers(groupId)) }
+/** Works through [groupId]'s invite answer outbox under [rosterLock]; with [from], through what is owed from that group DID of ours alone. */
+internal suspend fun GroupRepositoryImpl.deliverInviteAnswers(groupId: String, from: String? = null): Result<GroupFanOutResult> = try {
+    withRosterLock { Result.success(deliverQueuedInviteAnswers(groupId, from)) }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
@@ -52,8 +52,8 @@ internal suspend fun GroupRepositoryImpl.deliverInviteAnswers(groupId: String): 
  * - A row is removed only after its frame has been ACKed by the mediator. A failed pack or a
  *   refused frame keeps it queued; a connection lost mid-pass keeps the rest.
  */
-internal suspend fun GroupRepositoryImpl.deliverQueuedInviteAnswers(groupId: String): GroupFanOutResult {
-    val queued = groupInviteAnswerOutboxDao.getQueued(groupId)
+internal suspend fun GroupRepositoryImpl.deliverQueuedInviteAnswers(groupId: String, from: String?): GroupFanOutResult {
+    val queued = groupInviteAnswerOutboxDao.getQueued(groupId).filter { from == null || it.ourGroupDid == from }
     if (queued.isEmpty()) {
         return GroupFanOutResult(sent = 0, queued = 0)
     }
@@ -231,8 +231,8 @@ internal fun GroupRepositoryImpl.inviteAcceptEnvelope(
 }.toString()
 
 /** Works through [groupId]'s remove outbox under [rosterLock]. */
-internal suspend fun GroupRepositoryImpl.deliverRemove(groupId: String): Result<GroupFanOutResult> = try {
-    withRosterLock { Result.success(deliverQueuedRemove(groupId)) }
+internal suspend fun GroupRepositoryImpl.deliverRemove(groupId: String, from: String? = null): Result<GroupFanOutResult> = try {
+    withRosterLock { Result.success(deliverQueuedRemove(groupId, from)) }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
@@ -251,9 +251,10 @@ internal suspend fun GroupRepositoryImpl.deliverRemove(groupId: String): Result<
  * one changes nothing there. A row a [GroupCatchUp] queued for later waits for its time, and one whose
  * recipient is no longer a member goes unsent, unless it is the removed member's own.
  */
-internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String): GroupFanOutResult {
+internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String, from: String?): GroupFanOutResult {
     val now = System.currentTimeMillis()
     val (departed, pending) = groupRemoveOutboxDao.getQueued(groupId)
+        .filter { from == null || it.ourGroupDid == from }
         .filterNot { GroupCatchUp.isForLater(it.queuedAt, now) }
         .partition { it.recipientDid != it.removedDid && groupMemberDao.getMember(groupId, it.recipientDid)?.leftAt != null }
     departed.forEach { groupRemoveOutboxDao.remove(groupId, it.removedDid, it.recipientDid) }
@@ -344,8 +345,8 @@ internal fun GroupRepositoryImpl.removeEnvelope(
 }.toString()
 
 /** Works through [groupId]'s leave outbox under [rosterLock]. */
-internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String): Result<GroupFanOutResult> = try {
-    withRosterLock { Result.success(deliverQueuedLeave(groupId)) }
+internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String, from: String? = null): Result<GroupFanOutResult> = try {
+    withRosterLock { Result.success(deliverQueuedLeave(groupId, from)) }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
@@ -366,8 +367,8 @@ internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String): Result<G
  *
  * "Sent" means the mediator ACKed the frame, as for the roster. The receiver does not confirm a leave.
  */
-internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String): GroupFanOutResult {
-    val all = groupLeaveOutboxDao.getQueued(groupId)
+internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, from: String?): GroupFanOutResult {
+    val all = groupLeaveOutboxDao.getQueued(groupId).filter { from == null || it.ourGroupDid == from }
     val now = System.currentTimeMillis()
     // A leave of a moving group's second DID waits minutes behind the first, so the two never leave together
     val pending = all.filter { it.notBefore <= now }
@@ -468,6 +469,7 @@ internal fun GroupRepositoryImpl.leaveEnvelope(
  */
 internal suspend fun GroupRepositoryImpl.deliverRoster(
     groupId: String,
+    from: String? = null,
     whenNotMember: () -> Result<GroupFanOutResult>,
 ): Result<GroupFanOutResult> = try {
     val delivered = withRosterLock {
@@ -478,6 +480,8 @@ internal suspend fun GroupRepositoryImpl.deliverRoster(
                 Logger.i(GROUP_FLOW_TAG, "Dropped $dropped queued roster frame(s) for a group we are no longer in")
             }
             whenNotMember()
+        } else if (from != null && from != ourGroupDid) {
+            Result.success(GroupFanOutResult(sent = 0, queued = 0))
         } else {
             Result.success(deliverQueuedRoster(groupId, ourGroupDid))
         }

@@ -102,6 +102,9 @@ interface InviteRepository {
      */
     suspend fun resumeUnconfirmedAccepts(onCommitted: (conversationId: String) -> Unit): Int
 
+    /** [resumeUnconfirmedAccepts] for the accepts sent from [mailboxDid] alone, whose own link has just come up. Nothing of another mailbox is sent. */
+    suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int
+
     /**
      * Emits each time an accept ends unfinished with its INVITE-ACCEPT possibly out: not confirmed
      * by the mediator, or confirmed but not committed here. A cue to run [resumeUnconfirmedAccepts]
@@ -204,8 +207,8 @@ interface InviteRepository {
 
     /**
      * Those of [pendingInviteDids] that have had [com.nyx.nyxchat.constants.AppConstants.Invite.INVITE_KEY_TTL_MS]
-     * and only wait: for our answer to a stored request, or to be dropped because no request can come any more. One
-     * with a recorded accept is not among them, since that accept is still to be finished. Read-only.
+     * and only wait: for our answer to a stored request, or to be dropped. One with a recorded accept is not among
+     * them, since that accept is still to be finished. Read-only.
      */
     suspend fun waitingInviteDids(): List<String>
 

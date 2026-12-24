@@ -39,16 +39,21 @@ class ResumeUnconfirmedInviteAcceptsUseCase @Inject constructor(
 ) {
 
     /** One pass over every recorded accept. */
-    suspend operator fun invoke() {
+    suspend operator fun invoke() = pass { inviteRepository.resumeUnconfirmedAccepts(::committed) }
+
+    /** One pass over the accepts sent from [mailboxDid], whose link has just come up. */
+    suspend fun fromMailbox(mailboxDid: String) = pass { inviteRepository.resumeUnconfirmedAcceptsFrom(mailboxDid, ::committed) }
+
+    private fun committed(conversationId: String) {
+        scope.launch {
+            owePeerProfile(conversationId, handshake = true)
+            applyDefaultChatTimer(conversationId)
+        }
+    }
+
+    private suspend fun pass(resume: suspend () -> Unit) {
         try {
-            inviteRepository.resumeUnconfirmedAccepts(
-                onCommitted = { conversationId ->
-                    scope.launch {
-                        owePeerProfile(conversationId, handshake = true)
-                        applyDefaultChatTimer(conversationId)
-                    }
-                },
-            )
+            resume()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

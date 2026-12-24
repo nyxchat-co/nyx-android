@@ -38,16 +38,17 @@ class SettleMainSocketUseCase @Inject constructor(
     }
 
     override suspend fun bringUpIfUnwanted() {
-        if (!demand()) bringUp()
+        demand.hold()
+        if (!demand.isWanted(countWaiting = false)) bringUp()
     }
 
     override suspend fun startDraining(): Boolean {
-        demand.draining = true
+        demand.hold()
         return demand().also { if (it) connect() }
     }
 
     override suspend fun stopDraining() {
-        demand.draining = false
+        demand.release()
         invoke()
     }
 

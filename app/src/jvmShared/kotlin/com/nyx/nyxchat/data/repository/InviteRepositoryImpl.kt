@@ -688,18 +688,24 @@ class InviteRepositoryImpl @Inject constructor(
      * second send.
      */
     override suspend fun resumeUnconfirmedAccepts(onCommitted: (conversationId: String) -> Unit): Int {
-        var committed = 0
         // Nothing to confirm on a dead socket and no mailbox link; the store stays unread
         if (!webSocketRepository.canSendFrom(null)) return 0
         // Rides on the same connect: the slots a revoke could not drop are dropped again
         retrySlotDrops()
+        return resumeAccepts(onCommitted) { webSocketRepository.canSendFrom(it) }
+    }
+
+    override suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int = resumeAccepts(onCommitted) { it == mailboxDid }
+
+    private suspend fun resumeAccepts(onCommitted: (conversationId: String) -> Unit, sendsFrom: suspend (did: String) -> Boolean): Int {
+        var committed = 0
         try {
             val now = System.currentTimeMillis()
             val unconfirmed = possiblyLiveIndexEntries(now, openNaviaOnly)
                 .mapNotNull { (entryNonce, _) ->
                     readPendingConnection(entryNonce, openNaviaOnly).getOrNull()?.let { entryNonce to it }
                 }
-                .filter { (_, pending) -> pending.hasLiveAccept(now) && webSocketRepository.canSendFrom(pending.myPairwiseDid) }
+                .filter { (_, pending) -> pending.hasLiveAccept(now) && sendsFrom(pending.myPairwiseDid) }
             if (unconfirmed.isEmpty()) return 0
 
             for ((entryNonce, pending) in unconfirmed) {
@@ -740,6 +746,7 @@ class InviteRepositoryImpl @Inject constructor(
         // every way this accept ends unfinished asks for a retry (unconfirmedAcceptSignals): on a
         // socket that stays up, the next connect can be hours away.
         var mayBeOut = false
+        var holdsMainSocket = false
         return try {
             Logger.i(INVITE_FLOW_TAG, "🎯 ACCEPTING INVITATION")
 
@@ -784,7 +791,10 @@ class InviteRepositoryImpl @Inject constructor(
             // anything is packed, instead of after the wait a send gets. A mailbox DID answers on its own
             // link, which dials for it, so it does not wait for the main socket
             val onMailbox = webSocketRepository.hasMailboxRoute(myPairwiseDid)
-            if (!onMailbox) mainSocket.get().bringUpIfUnwanted()
+            if (!onMailbox) {
+                holdsMainSocket = true
+                mainSocket.get().bringUpIfUnwanted()
+            }
             if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.NeedsConnection
@@ -869,6 +879,19 @@ class InviteRepositoryImpl @Inject constructor(
             Logger.e(INVITE_FLOW_TAG, "❌ Failed to accept invitation: ${e.javaClass.simpleName}")
             if (mayBeOut) unconfirmedAcceptSignals.tryEmit(Unit)
             AcceptInvitationResult.Failed("Failed to accept the invitation: ${e.javaClass.simpleName}")
+        } finally {
+            if (holdsMainSocket) releaseMainSocket()
+        }
+    }
+
+    /** The accept has ended whichever way it did, and a failure here does not change that. */
+    private suspend fun releaseMainSocket() {
+        try {
+            mainSocket.get().stopDraining()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The main socket was not settled after an accept: ${e.javaClass.simpleName}")
         }
     }
 
@@ -933,11 +956,9 @@ class InviteRepositoryImpl @Inject constructor(
 
     override suspend fun waitingInviteDids(): List<String> {
         val now = System.currentTimeMillis()
-        val requested = requestedNonces()
         return possiblyLiveIndexEntries(now, onDemandNavia)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
             .filter { now - it.createdAt > AppConstants.Invite.INVITE_KEY_TTL_MS && it.acceptedSenderDid == null }
-            .filter { now > it.answeredUntil || it.nonce in requested }
             .map { it.myPairwiseDid }
     }
 

@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
+import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -75,6 +76,7 @@ class MailboxSessionWiringTest {
     private val messages: MessageRepository = mock()
     private val unlinks: UnlinkRetry = mock()
     private val invites: InviteRepository = mock()
+    private val outbox: MailboxOutbox = mock()
     private var maximum = false
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
@@ -94,7 +96,7 @@ class MailboxSessionWiringTest {
 
                 override val isLevelChosen = true
             },
-            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, mock(), backgroundScope, StandardTestDispatcher(testScheduler),
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler),
         )
             .also { it.start() }
     }
@@ -109,6 +111,7 @@ class MailboxSessionWiringTest {
         runCurrent()
 
         verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
+        verify(outbox).flush(BOX_A)
     }
 
     @Test

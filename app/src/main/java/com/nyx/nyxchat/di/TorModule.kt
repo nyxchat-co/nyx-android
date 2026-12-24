@@ -56,6 +56,9 @@ abstract class TorModule {
     abstract fun bindMainSocketSettler(useCase: com.nyx.nyxchat.domain.websocket.usecase.SettleMainSocketUseCase): com.nyx.nyxchat.domain.websocket.MainSocketSettler
 
     @Binds
+    abstract fun bindMailboxOutbox(useCase: com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase): com.nyx.nyxchat.domain.whistle.MailboxOutbox
+
+    @Binds
     abstract fun bindPowSolver(solver: UniffiPowSolver): PowSolver
 
     companion object {

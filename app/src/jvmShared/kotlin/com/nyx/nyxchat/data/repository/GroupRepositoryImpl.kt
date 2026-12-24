@@ -244,7 +244,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingInviteAnswer(): List<String> = groupInviteAnswerOutboxDao.getGroupsWithQueuedAnswer()
 
-    override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> = deliverInviteAnswers(groupId)
+    override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> = deliverInviteAnswers(groupId, from)
 
     override fun getPendingIncomingInvites(): Flow<List<IncomingGroupInvite>> = combine(groupInviteDao.getPendingIncomingInvites().endOnLock(), conversationDao.observeKnownContacts()) { entities, contacts ->
         GroupMapper.toIncomingDomainModels(entities).map { it.copy(inviterNickname = contacts[it.inviterPairwiseDid]?.nickname) }
@@ -490,7 +490,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingRemove(): List<String> = groupRemoveOutboxDao.getGroupsWithQueuedRemove()
 
-    override suspend fun resendPendingRemove(groupId: String): Result<GroupFanOutResult> = deliverRemove(groupId)
+    override suspend fun resendPendingRemove(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRemove(groupId, from)
 
     // Keys of Ended Memberships
 
@@ -535,7 +535,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingLeave(): List<String> = groupLeaveOutboxDao.getGroupsWithQueuedLeave()
 
-    override suspend fun resendPendingLeave(groupId: String): Result<GroupFanOutResult> = deliverLeave(groupId)
+    override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> = deliverLeave(groupId, from)
 
     // Roster Outbox
 
@@ -545,7 +545,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingRoster(): List<String> = groupRosterOutboxDao.getGroupsWithQueuedRoster()
 
-    override suspend fun resendPendingRoster(groupId: String): Result<GroupFanOutResult> = deliverRoster(groupId) {
+    override suspend fun resendPendingRoster(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRoster(groupId, from) {
         Result.success(GroupFanOutResult(sent = 0, queued = 0))
     }
 

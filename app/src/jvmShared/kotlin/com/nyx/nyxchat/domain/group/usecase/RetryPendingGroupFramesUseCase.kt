@@ -190,6 +190,17 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
             .onFailure { Logger.w(TAG, "Deleting the keys of ended memberships failed: ${it.javaClass.simpleName}") }
     }
 
+    /**
+     * Replays once what is owed from the mailbox [did], whose link has just come up, and nothing owed from
+     * another DID of ours. It charges no budget: a mailbox link comes up a few times a day.
+     */
+    suspend fun fromMailbox(did: String) {
+        groupRepository.getGroupsWithPendingRoster().forEach { groupRepository.resendPendingRoster(it, did) }
+        groupRepository.getGroupsWithPendingInviteAnswer().forEach { groupRepository.resendPendingInviteAnswer(it, did) }
+        groupRepository.getGroupsWithPendingRemove().forEach { groupRepository.resendPendingRemove(it, did) }
+        groupRepository.getGroupsWithPendingLeave().forEach { groupRepository.resendPendingLeave(it, did) }
+    }
+
     /** The counts of one sweep, over the four queues. */
     private class Tally {
         var attempted = 0

@@ -35,6 +35,9 @@ interface MediatorRoutingRepository {
      */
     suspend fun waitingReceiveDids(ageMs: Long): List<String>
 
+    /** When each PENDING conversation of [conversationReceiveDids] leaves it unless the inviter accepts, epoch millis. */
+    suspend fun scansEndAt(): List<Long>
+
     /**
      * Our DID on every PENDING DIRECT conversation that [conversationReceiveDids] left out for its
      * age, from the moment it passes the invite TTL until
