@@ -73,6 +73,7 @@ class AccountSessionPayTest {
             renewals = dagger.Lazy { renewals },
             wiring = dagger.Lazy { mock<MailboxSessionWiring>() },
             pay = dagger.Lazy { pay },
+            pairSecrets = dagger.Lazy { mock<LinkedPairSecrets>() },
             scope = backgroundScope,
         )
 
