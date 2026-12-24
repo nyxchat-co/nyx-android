@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.PendingUnlinkEntity
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.domain.devices.DeviceBook
@@ -28,7 +29,10 @@ private fun OwnDevice.toEntity() = OwnDeviceEntity(id, name, platform, main, lin
 
 /** The [DeviceBook] over the device tables. */
 @Singleton
-class RoomDeviceBook @Inject constructor(private val dao: DeviceDao) : DeviceBook {
+class RoomDeviceBook @Inject constructor(
+    private val dao: DeviceDao,
+    private val transaction: DatabaseTransactionRunner,
+) : DeviceBook {
 
     override suspend fun ownDevices() = dao.ownDevices().map { it.toDomain() }
 
@@ -63,7 +67,10 @@ class RoomDeviceBook @Inject constructor(private val dao: DeviceDao) : DeviceBoo
 
     override suspend fun thisDeviceDid(root: String): String? = dao.thisDeviceOf(root)
 
-    override suspend fun putThisDevice(did: String, root: String, ik: ByteArray?) = dao.putDevice(DeviceEntity(did, root, ik, thisDevice = true))
+    override suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit) = transaction {
+        dao.putDevice(DeviceEntity(did, root, ik, thisDevice = true))
+        report()
+    }
 
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
 }
@@ -73,6 +80,10 @@ class RoomDeviceBook @Inject constructor(private val dao: DeviceDao) : DeviceBoo
 class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : SyncQueue {
 
     override suspend fun queue(item: SyncItem) = outbox.queue(item)
+
+    override suspend fun queueQuiet(item: SyncItem) = outbox.queueQuiet(item)
+
+    override suspend fun flush() = outbox.flush()
 
     override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = outbox.queueFor(ownDeviceId, items)
 

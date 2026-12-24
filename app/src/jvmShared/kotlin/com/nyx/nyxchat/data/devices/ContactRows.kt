@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.sync.ContactSource
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -91,6 +92,7 @@ class ContactRows @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e.isStoreFailure()) throw e
                 Logger.w(TAG, "A contact item could not be filed: ${e.javaClass.simpleName}")
                 continue
             }

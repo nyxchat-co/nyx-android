@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -105,6 +106,26 @@ class SyncApplierTest {
         pairWith(otherIsMain = true)
         applier.apply(PEER_LINK, OUR_LINK, body(removal))
         assertEquals(listOf("g1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.sentStored)
+    }
+
+    @Test
+    fun `a state whose apply failed is applied by the next run of the frame`() = runTest {
+        pairWith(otherIsMain = true)
+        var full = true
+        val failing = object : SyncStore by store {
+            override suspend fun applyConv(item: SyncItem.Conv) = if (full) throw IllegalStateException("full") else store.applyConv(item)
+
+            override suspend fun applySettings(item: SyncItem.Settings) = if (full) throw IllegalStateException("full") else store.applySettings(item)
+        }
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), failing, mainReplaced = guard) { _, _ -> }
+        val settings = item("settings").put("rev", 1).put("name", "Ana")
+
+        for (item in listOf(conv(1), settings)) assertTrue(runCatching { applier.apply(PEER_LINK, OUR_LINK, body(item)) }.isFailure)
+        full = false
+        for (item in listOf(conv(1), settings)) applier.apply(PEER_LINK, OUR_LINK, body(item))
+
+        assertEquals(1, store.appliedConvs.size)
+        assertEquals(1, store.settings.size)
     }
 
     @Test

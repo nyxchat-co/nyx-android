@@ -55,8 +55,8 @@ interface DeviceBook {
     /** The DID this device speaks as under [root], or null when it has none. */
     suspend fun thisDeviceDid(root: String): String?
 
-    /** Records the DID [did] this device made under [root], with its identity key. */
-    suspend fun putThisDevice(did: String, root: String, ik: ByteArray?)
+    /** Records the DID [did] this device made under [root], with its identity key, in one write with [report], which tells the main device of it. */
+    suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit = {})
 
     /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
     suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
@@ -67,6 +67,12 @@ interface SyncQueue {
 
     /** [item], owed to every device that may take it. */
     suspend fun queue(item: SyncItem)
+
+    /** [queue] without sending, for an item that is written together with more; it fails when the item cannot be kept. */
+    suspend fun queueQuiet(item: SyncItem)
+
+    /** Sends what is queued. */
+    suspend fun flush()
 
     /** [items], in order, owed to the one device [ownDeviceId] only. */
     suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>)

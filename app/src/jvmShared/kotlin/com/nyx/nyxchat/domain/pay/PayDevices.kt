@@ -16,8 +16,8 @@ interface PayDevices {
     /** The ids of the linked devices of the account. Only the main device has any. */
     suspend fun linked(): List<String>
 
-    /** Queues [items] for the linked device [deviceId] and sends them. */
-    suspend fun send(deviceId: String, items: List<SyncItem.Other>)
+    /** Sends the linked device [deviceId] what [take] hands over; taking it and queueing it are one write, so nothing is lost between the two. */
+    suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>)
 
     companion object {
         /** An account of one device. */
@@ -26,7 +26,7 @@ interface PayDevices {
 
             override suspend fun linked(): List<String> = emptyList()
 
-            override suspend fun send(deviceId: String, items: List<SyncItem.Other>) = Unit
+            override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) = Unit
         }
     }
 }

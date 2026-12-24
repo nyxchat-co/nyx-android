@@ -23,8 +23,8 @@ class PayEngineDevicesTest {
 
         override suspend fun linked() = linked
 
-        override suspend fun send(deviceId: String, items: List<SyncItem.Other>) {
-            sent.getOrPut(deviceId) { mutableListOf() } += items
+        override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) {
+            sent.getOrPut(deviceId) { mutableListOf() } += take()
         }
 
         fun tokensTo(deviceId: String) = sent[deviceId].orEmpty().mapNotNull { TokenItems.parse(it.json) }.sumOf { it.tokens.size }

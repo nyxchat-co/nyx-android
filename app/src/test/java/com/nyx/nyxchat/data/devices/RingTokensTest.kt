@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.devices
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.RingToken
 import com.nyx.nyxchat.domain.sync.SyncItem
@@ -11,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +83,13 @@ class RingTokensTest {
         assertEquals(listOf("own-1"), queuedFor.map { it.first })
         assertEquals(listOf("did:peer:2.EzA"), calleesOf(queuedFor.single().second))
         assertEquals(emptyList<SyncItem>(), queued)
+    }
+
+    @Test
+    fun `tokens a closing Navia cannot derive are not passed over`() = runTest {
+        val closing = RingTokens(store, directory, { _, _ -> throw NaviaClosedException() }, { queued += it }, { id, items -> queuedFor += id to items })
+
+        assertTrue(runCatching { closing.give("did:peer:2.EzRoot", listOf("did:peer:2.EzA")) }.exceptionOrNull() is NaviaClosedException)
     }
 
     @Test

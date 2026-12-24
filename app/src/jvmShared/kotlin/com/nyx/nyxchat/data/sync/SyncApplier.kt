@@ -106,18 +106,18 @@ class SyncApplier internal constructor(
             is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
             is SyncItem.Recv -> store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
             is SyncItem.Read -> store.markRead(item.conv, item.until)
-            is SyncItem.Conv -> if (newer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev)) store.applyConv(item)
+            is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> if (newer(SyncOutbox.SETTINGS_SCOPE, item.rev)) store.applySettings(item)
+            is SyncItem.Settings -> applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
             is SyncItem.Other -> device?.let { others(it, item) }
         }
     }
 
-    /** Whether [rev] is above the one held for [scope]; if so it is kept. */
-    private suspend fun newer(scope: String, rev: Long): Boolean {
-        if (rev <= (dao.revOf(scope) ?: 0L)) return false
-        dao.putRev(SyncRevEntity(scope, rev))
-        return true
+    /** Runs [apply] when [rev] is above the one held for [scope]. The rev is kept after it, so an apply that failed runs again with the frame. */
+    private suspend fun applyNewer(scope: String, rev: Long, apply: suspend () -> Unit) {
+        if (rev <= (dao.revOf(scope) ?: 0L)) return
+        apply()
+        if (rev > (dao.revOf(scope) ?: 0L)) dao.putRev(SyncRevEntity(scope, rev))
     }
 
     private companion object {

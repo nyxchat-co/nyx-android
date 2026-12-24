@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
@@ -66,7 +67,7 @@ class RootRequestsTest {
             .setTransactionExecutor(direct)
             .build()
         val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao()), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops)
+        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops)
     }
 
     @After

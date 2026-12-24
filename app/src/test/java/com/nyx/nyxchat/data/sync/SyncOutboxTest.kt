@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.sync
 
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -21,6 +22,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -76,6 +81,24 @@ class SyncOutboxTest {
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `what is queued behind an acknowledged message or with other rows fails when it cannot be stored, and the rest stays quiet`() = runTest {
+        pairWith(otherIsMain = false)
+        val dao = spy(database.deviceDao())
+        doAnswer { throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") }.whenever(dao).enqueueSync(any())
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { NOW }
+        val item = SyncItem.LocalDelete(CONV, listOf("w1"))
+        val calls = listOf<Pair<Boolean, suspend () -> Unit>>(
+            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString()) },
+            true to { outbox.queueQuiet(item) },
+            true to { outbox.queueQuietFor("d1", listOf(item)) },
+            false to { outbox.queue(item) },
+            false to { outbox.queueFor("d1", listOf(item)) },
+        )
+
+        for ((index, call) in calls.withIndex()) assertEquals("call $index", call.first, runCatching { call.second() }.isFailure)
     }
 
     @Test

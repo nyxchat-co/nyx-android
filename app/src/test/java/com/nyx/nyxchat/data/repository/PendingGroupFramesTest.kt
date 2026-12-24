@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -17,11 +18,13 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -209,6 +212,11 @@ class PendingGroupFramesTest {
         assertTrue(failure is IllegalStateException)
         verify(attachment).handleMessage(good.toString())
         assertEquals(listOf("id-1"), database.groupPendingFrameDao().getReleasable(GROUP_ID).map { it.wireId })
+
+        // Damage keeps its name, which sets the frame that released them aside
+        val damage = ChatsDamagedException(IllegalStateException())
+        doAnswer { throw damage }.whenever(chat).handleMessage(bad.toString())
+        assertSame(damage, runCatching { pending.release(GROUP_ID) }.exceptionOrNull())
     }
 
     @Test

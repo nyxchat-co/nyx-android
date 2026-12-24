@@ -121,23 +121,18 @@ class DeviceLists internal constructor(
      * [list], or one that does not verify, the root has no linked device.
      */
     override suspend fun startGeneration(ourDid: String, root: String, list: ByteArray?) {
-        val fresh = transaction {
+        transaction {
             dao.deleteList(root)
             dao.deleteSpareIn(ourDid, root)
             peers.dropSpare(ourDid, root)
             val verifiedList = list?.let { verified(ourDid, root, it, vouchedBy = null, generation = true) }
             commit(ourDid, root, verifiedList, list, vouchedBy = null)
-            verifiedList
         }
-        // Our linked devices ring the peer's devices with tokens only the main device can derive
-        peerDevicesChanged(devices.rootOf(ourDid), fresh?.devices?.map { it.did }.orEmpty())
     }
 
     private suspend fun apply(ourDid: String, root: String, blob: ByteArray, vouchedBy: String?): VerifiedDeviceList? {
         val list = verified(ourDid, root, blob, vouchedBy, generation = false) ?: return null
         transaction { commit(ourDid, root, list, blob, vouchedBy) }
-        // Our linked devices ring the peer's devices with tokens only the main device can derive
-        peerDevicesChanged(devices.rootOf(ourDid), list.devices.map { it.did })
         return list
     }
 
@@ -163,7 +158,11 @@ class DeviceLists internal constructor(
         return list
     }
 
-    /** Stores [list], and retires every linked device of [root] that it does not name, dropping its sessions; with no list the root has no linked device. */
+    /**
+     * Stores [list] and retires every linked device of [root] that it does not name, dropping its sessions; with no list the
+     * root has no linked device. The ring tokens the list calls for, which only the main device can derive for our linked
+     * devices, are queued in the caller's transaction too, since a list that is stored is not taken again.
+     */
     private suspend fun commit(ourDid: String, root: String, list: VerifiedDeviceList?, blob: ByteArray?, vouchedBy: String?) {
         val kept = list?.devices?.map { it.did }?.toSet().orEmpty()
         for (gone in dao.linkedDevicesOf(root).filter { it.deviceDid !in kept }) {
@@ -178,6 +177,7 @@ class DeviceLists internal constructor(
             ratchet.get().pinPeerKey(ourDid, device.did, device.ik)
         }
         dao.putList(DeviceListEntity(root, own = false, version = list.version.toLong(), tag = list.tag, blob = blob))
+        peerDevicesChanged(devices.rootOf(ourDid), list.devices.map { it.did })
     }
 
     private suspend fun usedLocally(did: String): Boolean = conversationDao.findAnyConversationCandidates(did).isNotEmpty() || groupMemberDao.findAllRowsByGroupDid(did).isNotEmpty()
