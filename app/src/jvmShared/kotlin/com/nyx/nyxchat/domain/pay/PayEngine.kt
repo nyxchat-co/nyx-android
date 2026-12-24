@@ -541,9 +541,10 @@ class PayEngine internal constructor(
      * under a key of its own ([PayWallet.catchUpAt]). When the link is down at that time nothing is dialled: the first link up
      * after it marks at once.
      *
-     * The time is within [MAILBOX_SPREAD_MS] in the first week of a month, when the mailboxes of everybody catch up. After it,
-     * or once a batch has arrived in the month, only this person's do, so theirs are spread over a week, and from the end of
-     * [holdMarks] on.
+     * The time is within [MAILBOX_SPREAD_MS] in the first week of a month, when the mailboxes of everybody catch up. Once a
+     * batch has arrived in the month only this person's do, and from the end of [holdMarks] on: spread over a day in that week,
+     * when a contact without a subscription is refused until the mark stands, and over a week after it. A time that falls in a
+     * hold is left to the first link up after the hold.
      */
     private suspend fun markMailboxChat(mailbox: String) {
         val epoch = funds.sessionEpoch(mailbox) ?: return
@@ -558,7 +559,7 @@ class PayEngine internal constructor(
         } finally {
             waitingMailboxes.remove(mailbox)
         }
-        if (funds.sessionEpoch(mailbox) != epoch) return
+        if (funds.sessionEpoch(mailbox) != epoch || heldFor(clock()) > 0) return
         fundLock.withLock {
             fundIn(epoch, chat.peers.filterNot { wallet.isFunded(it, MarkKind.IN, epoch) }, MarkKind.IN, ownDid = mailbox, group = null)
         }
@@ -566,9 +567,12 @@ class PayEngine internal constructor(
 
     private fun drawCatchUp(epoch: String, now: Long): Long {
         val start = PayEpoch.startMillis(epoch)
-        val alone = now - start > PayEpoch.EARLY_MS || (state.notBefore(HELD) ?: 0L) >= start
         val from = now + heldFor(now)
-        val spread = if (alone) minOf(PayEpoch.EARLY_MS, PayEpoch.startMillis(PayEpoch.next(epoch)) - from) else MAILBOX_SPREAD_MS
+        val spread = when {
+            now - start > PayEpoch.EARLY_MS -> minOf(PayEpoch.EARLY_MS, PayEpoch.startMillis(PayEpoch.next(epoch)) - from)
+            (state.notBefore(HELD) ?: 0L) >= start -> DAY_MS
+            else -> MAILBOX_SPREAD_MS
+        }
         return from + random.nextLong(spread.coerceAtLeast(1))
     }
 
