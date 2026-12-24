@@ -29,6 +29,9 @@ interface RatchetPeerDirectory {
     /** The contact of [moved] is at [formerDid] again: its messages, its devices and the participant follow, and the former DID is forgotten. */
     suspend fun moveBack(moved: MovedPeer, formerDid: String) = Unit
 
+    /** The contact that has just moved away from [formerDid] had sent an `init` from it at [at] (epoch ms): the move counts as no earlier than that. */
+    suspend fun movedAfterInit(formerDid: String, at: Long) = Unit
+
     /** Whether [did] is a group DID of ours, the only kind whose peers a roster can still name later. */
     suspend fun isOurGroupDid(did: String): Boolean
 

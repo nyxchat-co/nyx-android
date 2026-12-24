@@ -22,7 +22,9 @@ import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
 import com.nyx.nyxchat.data.receipts.testReceiptBatcher
+import com.nyx.nyxchat.data.repository.DidRebindReceiver
 import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
+import com.nyx.nyxchat.data.repository.RosterLock
 import com.nyx.nyxchat.data.repository.WhistleRepositoryImpl
 import com.nyx.nyxchat.data.websocket.AckTracker
 import com.nyx.nyxchat.data.websocket.WebSocketManager
@@ -40,6 +42,7 @@ import com.nyx.nyxchat.domain.message.usecase.RetryFailedMessagesUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
@@ -49,6 +52,8 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.rebind.ChatMoves
+import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -626,13 +631,7 @@ class RatchetPeer internal constructor(
      * a DAO whose write fails, and it is returned for a test that wants to call it directly.
      */
     fun handleWhistles(directoryDid: String, conversationDao: ConversationDao = database.conversationDao()): WhistleRepositoryImpl {
-        val navia: NaviaRepository = mock()
-        runBlocking {
-            whenever(navia.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
-                sealer.rebindPeer(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument<PeerBundle>(3), it.getArgument<suspend () -> Unit>(4))
-                Result.Success(Unit)
-            }
-        }
+        val navia = rebindingNavia()
         val directory: OrgDirectoryRepository = mock()
         whenever(directory.observeDirectory()).thenReturn(flowOf(OrgDirectory(1L, "2026-11-26T00:00:00Z", 1_798_243_200_000L, listOf(whistleOrganisation(directoryDid)), "key-1")))
         val repository = WhistleRepositoryImpl(
@@ -652,6 +651,31 @@ class RatchetPeer internal constructor(
         val handler = IncomingWhistleMessageHandler(repository, whistleHandlerParts.receipts, whistleHandlerParts.notifier, mock())
         manager.addMessageHandler("whistle") { handler.handleMessage(it) }
         return repository
+    }
+
+    private fun rebindingNavia(): NaviaRepository = mock<NaviaRepository>().also { navia ->
+        runBlocking {
+            whenever(navia.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
+                sealer.rebindPeer(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument<PeerBundle>(3), it.getArgument<suspend () -> Unit>(4))
+                Result.Success(Unit)
+            }
+        }
+    }
+
+    /** Registers the real receiver of a `did-rebind`: a contact of this device can move its chat to another DID. */
+    fun handleMoves() {
+        val receiver = DidRebindReceiver(
+            database.conversationDao(), database.contactDao(), database.messageDao(), database.groupMemberDao(), database.groupInviteDao(),
+            database.groupRosterOutboxDao(), database.groupLeaveOutboxDao(), database.groupRemoveOutboxDao(),
+            dagger.Lazy { GroupMoveLeave.None }, mock(), RosterLock(), rebindingNavia(), whistleHandlerParts.mediatorDids, mock(), dagger.Lazy { ChatMoves.None }, dagger.Lazy { advertiser },
+        )
+        manager.addMessageHandler("rebind") { if (JSONObject(it).optString("type") == DidCommTypes.DID_REBIND) receiver.applyReceived(it) }
+    }
+
+    /** Tells [peerDid] that the chat held under [oldDid] goes on under [newDid], inside the session of [oldDid]. */
+    suspend fun sendMove(oldDid: String, peerDid: String, newDid: String) {
+        val body = JSONObject().put("did", newDid).put("rk", service.mintBundle(newDid).encoded())
+        post(pack(JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("type", DidCommTypes.DID_REBIND).put("body", body).toString(), oldDid, peerDid))
     }
 
     private fun whistleOrganisation(did: String) = Organization(
