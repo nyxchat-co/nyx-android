@@ -188,8 +188,6 @@ fun SettingsScreen(
                 bottomContentPadding = bottomContentPadding,
                 onBack = onBack,
                 onEditDisplayName = viewModel::onEditDisplayNameClicked,
-                onChangePicture = viewModel::onChangePictureClicked,
-                onRemovePicture = viewModel::onRemovePictureClicked,
                 onChangePin = viewModel::onChangePinClicked,
                 onDuressPin = viewModel::onDuressPinClicked,
                 onPresenceCheck = viewModel::onPresenceCheckClicked,
@@ -234,6 +232,11 @@ fun SettingsScreen(
             onDraftChange = viewModel::onDisplayNameDraftChanged,
             onSave = viewModel::onDisplayNameSaveClicked,
             onCancel = viewModel::onDisplayNameEditCancelled,
+            avatarUrl = uiState.avatarUrl,
+            picture = uiState.ownPicture,
+            pictureDraft = uiState.pictureDraft,
+            onChangePicture = viewModel::onChangePictureClicked,
+            onRemovePicture = viewModel::onRemovePictureClicked,
             hazeState = modalHazeState,
         )
     }
@@ -360,8 +363,6 @@ internal fun SettingsContent(
     state: SettingsUiState,
     bottomContentPadding: Dp,
     onEditDisplayName: () -> Unit,
-    onChangePicture: () -> Unit,
-    onRemovePicture: () -> Unit,
     onChangePin: () -> Unit,
     onDuressPin: () -> Unit,
     onPresenceCheck: () -> Unit,
@@ -448,8 +449,6 @@ internal fun SettingsContent(
                 ProfileSection(
                     state = state,
                     onEditDisplayName = onEditDisplayName,
-                    onChangePicture = onChangePicture,
-                    onRemovePicture = onRemovePicture,
                 )
 
                 subscriptionSection()

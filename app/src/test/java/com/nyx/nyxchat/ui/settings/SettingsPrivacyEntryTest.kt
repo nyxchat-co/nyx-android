@@ -53,8 +53,6 @@ class SettingsPrivacyEntryTest {
                     onTermsClick = {},
                     onLicencesClick = {},
                     onDeleteAccountClick = {},
-                    onChangePicture = {},
-                    onRemovePicture = {},
                     capabilities = capabilities,
                 )
             }

@@ -31,6 +31,7 @@ data class SettingsUiState(
     val isEditingDisplayName: Boolean = false,
     val displayNameDraft: String = "",
     val isSavingDisplayName: Boolean = false,
+    val pictureDraft: PictureDraft? = null,
     val displayNameError: DisplayNameError? = null,
     // Our profile picture while we have one, and the one-time notice shown before the first is picked
     val ownPicture: AvatarRef? = null,
@@ -128,4 +129,11 @@ enum class DisplayNameError {
     EMPTY,
     TOO_LONG,
     SAVE_FAILED,
+}
+
+/** What saving the profile does to our picture; null in the state leaves it as it is. */
+sealed interface PictureDraft {
+    data class Chosen(val uri: String) : PictureDraft
+
+    data object Removed : PictureDraft
 }

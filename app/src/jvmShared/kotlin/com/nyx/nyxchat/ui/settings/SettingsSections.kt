@@ -30,8 +30,6 @@ import com.nyx.nyxchat.ui.presence.labelRes as presenceLabelRes
 internal fun ProfileSection(
     state: SettingsUiState,
     onEditDisplayName: () -> Unit,
-    onChangePicture: () -> Unit,
-    onRemovePicture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsSection(
@@ -47,22 +45,6 @@ internal fun ProfileSection(
             editActionLabel = stringResource(R.string.settings_profile_edit),
             onEditClick = onEditDisplayName,
         )
-        SettingsSectionDivider()
-        SettingsRow(
-            label = stringResource(R.string.settings_profile_change_picture),
-            onClick = onChangePicture,
-            onClickLabel = stringResource(R.string.settings_profile_change_picture),
-            showChevron = false,
-        )
-        if (state.ownPicture != null) {
-            SettingsSectionDivider()
-            SettingsRow(
-                label = stringResource(R.string.settings_profile_remove_picture),
-                onClick = onRemovePicture,
-                onClickLabel = stringResource(R.string.settings_profile_remove_picture),
-                showChevron = false,
-            )
-        }
     }
 }
 
