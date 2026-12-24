@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.wake.DailyMainDial
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.data.wake.WakeKey
 import com.nyx.nyxchat.data.wake.WakeLogFollower
@@ -40,6 +41,7 @@ import javax.inject.Singleton
  * - a link that ends quiet drops the invite of its mailbox once nobody can answer it any more;
  * - a send, a frame and a wake-log hit tell the [MailboxScheduler], which decides which links are up;
  * - the wake stream is followed while the app is open, and the slots that hit dial their mailboxes;
+ * - what only waits on the main socket gets its one connection a day ([DailyMainDial]);
  * - the stay-connected service runs exactly while the level is Maximum, whatever an earlier run left;
  * - the closed app's wake store is kept equal to the `mailboxes` table and the chats' mutes, from the
  *   session's start on and after every change, so a restore or a mute reaches it.
@@ -58,6 +60,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private val messages: dagger.Lazy<MessageRepository>,
     private val unlinks: dagger.Lazy<UnlinkRetry>,
     private val invites: dagger.Lazy<InviteRepository>,
+    private val mainDial: DailyMainDial,
     @WebSocketScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
@@ -72,6 +75,7 @@ class MailboxSessionWiring @Inject internal constructor(
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
             scope.launch { registry.observeWake().collect { rows -> syncWake(rows) } },
             scope.launch { follower.hits.collect { keys -> dialHits(keys) } },
+            scope.launch { runMainDial() },
             scope.launch {
                 keepServiceToLevel()
                 dialHits(emptySet())
@@ -133,6 +137,16 @@ class MailboxSessionWiring @Inject internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "The invite of a mailbox was not checked (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun runMainDial() {
+        try {
+            mainDial.run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The daily main connection stopped for this session (${e.javaClass.simpleName})")
         }
     }
 

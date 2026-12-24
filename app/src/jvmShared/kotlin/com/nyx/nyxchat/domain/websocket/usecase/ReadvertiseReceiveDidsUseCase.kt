@@ -219,11 +219,9 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
             val dropped = source(SOURCE_UNANSWERED) {
                 inviteRepository.dropUnansweredInvites(since) { did -> mailboxDids.withoutMailboxes(listOf(did)).isNotEmpty() }
             }
-            if (dropped.isNotEmpty()) {
-                dropped.forEach { advertise(it, AdvertiseRequest.Changed) }
-                // The disconnect cancels this pass, and must not be cut short by that
-                withContext(NonCancellable) { settleMainSocket.get()() }
-            }
+            dropped.forEach { advertise(it, AdvertiseRequest.Changed) }
+            // Every time: a DID that is left may have come to only wait. The disconnect cancels this pass, and must not be cut short by that
+            withContext(NonCancellable) { settleMainSocket.get()() }
             delay(UNANSWERED_INTERVAL_MS)
         }
     }

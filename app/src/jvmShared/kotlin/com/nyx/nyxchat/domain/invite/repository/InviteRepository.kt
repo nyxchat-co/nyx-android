@@ -203,6 +203,13 @@ interface InviteRepository {
     suspend fun pendingInviteDids(): List<String>
 
     /**
+     * Those of [pendingInviteDids] that have had [com.nyx.nyxchat.constants.AppConstants.Invite.INVITE_KEY_TTL_MS]
+     * and only wait: for our answer to a stored request, or to be dropped because no request can come any more. One
+     * with a recorded accept is not among them, since that accept is still to be finished. Read-only.
+     */
+    suspend fun waitingInviteDids(): List<String>
+
+    /**
      * Keeps on the pending record of the accept that made the chat of [ourDid] and [peerDid] that this chat folds into
      * [oldChatId], for a `contact-merge` that came before the chat was ACTIVE. The accept does the fold once the chat is
      * active. Not taken under the accept's lock: the frame is handled while the accept waits for the mediator.

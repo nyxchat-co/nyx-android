@@ -1,13 +1,16 @@
 package com.nyx.nyxchat.domain.websocket.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Whether the main socket has a reason to be up. A mailbox has its own socket, so once a device
@@ -19,25 +22,39 @@ import javax.inject.Inject
  *
  * A linked device receives on the DIDs it minted under our roots, so the roots are mapped to those first ([DeviceReceiveDids.speakingAs]).
  *
+ * At Maximum a DID that has only waited, for the other side or for our answer, for 26 hours counts only
+ * while [draining]: it is no reason to keep the main socket beside the mailboxes.
+ *
  * A source that cannot be read counts as demand: the main socket is never dropped on a guess.
  */
+@Singleton
 class MainSocketDemand @Inject constructor(
     private val invites: InviteRepository,
     private val routing: MediatorRoutingRepository,
     private val mailboxDids: MailboxDids,
     private val push: PushRegistrationRepository,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
+    private val maxAnonymity: MaxAnonymityMode,
 ) {
+    /** The daily main connection is being made or is up, for the DIDs that only wait. */
+    @Volatile var draining = false
+
     suspend operator fun invoke(): Boolean = try {
         !mailboxDids.hasAny() ||
             push.isUnregisterOwed() ||
             mailboxDids.anyRebinding() ||
-            mailboxDids.withoutMailboxes(deviceDids.speakingAs(routing.conversationReceiveDids()) + invites.pendingInviteDids()).isNotEmpty()
+            mailboxDids.withoutMailboxes(deviceDids.speakingAs(routing.conversationReceiveDids()) + invites.pendingInviteDids() - waiting()).isNotEmpty()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Logger.w(TAG, "The main-bound receive DIDs could not be read (${e.javaClass.simpleName})")
         true
+    }
+
+    private suspend fun waiting(): Set<String> = if (draining || !maxAnonymity.isOn()) {
+        emptySet()
+    } else {
+        deviceDids.speakingAs(routing.waitingReceiveDids(AppConstants.Invite.INVITE_KEY_TTL_MS)).toSet() + invites.waitingInviteDids()
     }
 
     private companion object {

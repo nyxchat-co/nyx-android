@@ -50,6 +50,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
@@ -112,6 +113,7 @@ class InviteRepositoryImpl @Inject constructor(
     internal val pay: PayFunding,
     @WebSocketScope private val scope: CoroutineScope,
     internal val newContactRings: com.nyx.nyxchat.domain.devices.NewContactRings = com.nyx.nyxchat.domain.devices.NewContactRings.None,
+    private val mainSocket: dagger.Lazy<MainSocketSettler>,
 ) : InviteRepository {
 
     companion object {
@@ -782,6 +784,7 @@ class InviteRepositoryImpl @Inject constructor(
             // anything is packed, instead of after the wait a send gets. A mailbox DID answers on its own
             // link, which dials for it, so it does not wait for the main socket
             val onMailbox = webSocketRepository.hasMailboxRoute(myPairwiseDid)
+            if (!onMailbox) mainSocket.get().bringUpIfUnwanted()
             if (!onMailbox && !webSocketRepository.awaitConnected(AppConstants.WebSocket.NETWORK_ACTION_GRACE_MS)) {
                 Logger.e(INVITE_FLOW_TAG, "❌ WebSocket not connected - invitation left acceptable")
                 return AcceptInvitationResult.NeedsConnection
@@ -927,6 +930,19 @@ class InviteRepositoryImpl @Inject constructor(
             .map { it.myPairwiseDid }
             .distinct()
     }
+
+    override suspend fun waitingInviteDids(): List<String> {
+        val now = System.currentTimeMillis()
+        val requested = requestedNonces()
+        return possiblyLiveIndexEntries(now, onDemandNavia)
+            .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
+            .filter { now - it.createdAt > AppConstants.Invite.INVITE_KEY_TTL_MS && it.acceptedSenderDid == null }
+            .filter { now > it.answeredUntil || it.nonce in requested }
+            .map { it.myPairwiseDid }
+    }
+
+    /** The nonces whose request is stored and waits for our answer. */
+    private suspend fun requestedNonces(): Set<String> = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
 
     override fun markInvites() {
         scope.launch {
@@ -1120,7 +1136,7 @@ class InviteRepositoryImpl @Inject constructor(
     override suspend fun dropUnansweredInvites(since: Long, receivedOn: suspend (did: String) -> Boolean): List<String> {
         if (!acceptMutex.tryLock()) return emptyList()
         try {
-            val requested = pendingInvitationDao.observeAll().first().map { it.inviteId }.toSet()
+            val requested = requestedNonces()
             val unanswered = possiblyLiveIndexEntries(System.currentTimeMillis(), onDemandNavia)
                 .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, onDemandNavia).getOrNull() }
                 .filter { it.answeredUntil < since && it.acceptedSenderDid == null && it.nonce !in requested && receivedOn(it.myPairwiseDid) }

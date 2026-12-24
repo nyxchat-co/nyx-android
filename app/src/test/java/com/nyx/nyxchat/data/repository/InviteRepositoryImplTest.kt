@@ -47,6 +47,7 @@ import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
@@ -122,6 +123,7 @@ import uniffi.navia_core.DidCommException
 class InviteRepositoryImplTest {
 
     private val webSocketRepository: WebSocketRepository = mock()
+    private val settler: MainSocketSettler = mock()
     private val naviaRepository: NaviaRepository = mock()
 
     /** Only its `IfOpen` operations are stubbed: the resume of unconfirmed accepts uses nothing else. */
@@ -226,6 +228,7 @@ class InviteRepositoryImplTest {
         slotCodec = InviteSlotCodec(WordCodeTestKit.hashArgon2),
         wordCode = WordCodeTestKit.wordCode,
         pay = pay,
+        mainSocket = { settler },
         scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
@@ -1990,6 +1993,22 @@ class InviteRepositoryImplTest {
         verify(links).sendVia(eq(myDid), any(), any())
         verify(mainSocket, never()).connect()
         verify(mainSocket, never()).sendRouted(any(), any())
+        verify(settler, never()).bringUpIfUnwanted()
+    }
+
+    @Test
+    fun `should dial the main socket for an answer that waited while the socket was let go`() = runTest {
+        // Given
+        stubAcceptable(storedRecord())
+        var up = false
+        whenever(webSocketRepository.awaitConnected(any())).thenAnswer { up }
+        whenever(settler.bringUpIfUnwanted()).thenAnswer { up = true }
+
+        // When
+        val result = repository().acceptInvitation(acceptRequest())
+
+        // Then
+        assertTrue("Expected Success but was $result", result is AcceptInvitationResult.Success)
     }
 
     @Test
@@ -2584,6 +2603,9 @@ class InviteRepositoryImplTest {
         world.store["open"] = JSONObject(storedRecord(createdAt = tooOld + 60_000)).put("nonce", "open").toString()
         world.index(*listOf("unanswered", "requested", "accepted", "elsewhere").map { it to tooOld }.toTypedArray(), "open" to tooOld + 60_000)
         repository.storePendingInvitation(invitation(inviteId = "requested"))
+
+        // Then only those that have had their time and hold no accept wait
+        assertEquals(listOf(myDid, myDid, secondPairwiseDid), repository.waitingInviteDids())
 
         // When
         val dropped = repository.dropUnansweredInvites(since) { it == myDid }
