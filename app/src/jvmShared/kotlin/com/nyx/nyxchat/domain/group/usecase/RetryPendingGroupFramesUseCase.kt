@@ -22,9 +22,10 @@ import javax.inject.Singleton
  * (E4.1a). Last, it deletes the Navia keys of the group DIDs whose membership ended and from which
  * nothing is owed any more.
  *
- * Runs when the socket comes back authenticated, next to the message outbox. It walks the groups
- * with a queued roster oldest queue first, each replay sending the group's current roster to every
- * member still waiting for it, then the groups with an invite answer still owed, each replay
+ * Runs when the socket comes back authenticated, next to the message outbox. First it finishes a
+ * leave the app died in ([GroupRepository.finishLeaves]), before the sync items that tell of it go
+ * out. Then it walks the groups with a queued roster oldest queue first, each replay sending the
+ * group's current roster to every member still waiting for it, then the groups with an invite answer still owed, each replay
  * answering every inviter still waiting, then the groups with a removal still owed, each replay
  * sending it to every member still waiting for it, and then the groups we left whose leave is
  * still owed, the same way. A removal goes before a leave because a member who has applied our
@@ -138,6 +139,7 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
     }
 
     private suspend fun sweep(): Summary {
+        groupRepository.finishLeaves()
         val summary = replayQueues()
         deleteKeysOfEndedMemberships()
         return summary

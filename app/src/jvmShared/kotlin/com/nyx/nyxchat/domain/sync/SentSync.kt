@@ -50,6 +50,12 @@ interface SentSync {
      */
     suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction? = null)
 
+    /** The leaves the other devices are still to be told of. One of a group we are still in was cut off between [leaving] and the leave itself. */
+    suspend fun queuedLeaves(): List<QueuedLeave>
+
+    /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
+    suspend fun joined(groupId: String)
+
     /** Our member list [envelope] of [groupId] reached a member. Queues it for the linked devices, which are no members to be sent one; only the main device does. */
     suspend fun rosterSent(groupId: String, envelope: String)
 
@@ -69,6 +75,8 @@ interface SentSync {
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
         override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
+        override suspend fun queuedLeaves(): List<QueuedLeave> = emptyList()
+        override suspend fun joined(groupId: String) = Unit
         override suspend fun rosterSent(groupId: String, envelope: String) = Unit
         override suspend fun flushChat(conversationId: String) = Unit
     }
@@ -76,3 +84,6 @@ interface SentSync {
 
 /** What another device of ours did, as its `sent` item carries it: the [id] of the frame and when it was [at]. */
 data class HeardAction(val id: String, val at: Long)
+
+/** A leave of [groupId] made here [at] that is queued for the other devices; [erase] is what it asks the members. */
+data class QueuedLeave(val groupId: String, val erase: Boolean, val at: Long)

@@ -54,7 +54,7 @@ class GroupCallViewModel @Inject constructor(
         viewModelScope.launch { mutableTitle.value = unlessLocked(null) { controller.get().groupName(groupId) } }
     }
 
-    suspend fun worksHere(): Boolean = unlessLocked(false) { controller.get().worksHere() }
+    suspend fun worksHere(): Boolean = unlessLocked(true) { controller.get().worksHere() }
 
     /** Whether joining [callId] shows the phone's IP address to the call server, so the person is asked first; null when the call is gone. */
     suspend fun needsWarning(callId: String): Boolean? = unlessLocked(null) { controller.get().callOf(callId)?.let { controller.get().needsWarning(it.groupId) } }

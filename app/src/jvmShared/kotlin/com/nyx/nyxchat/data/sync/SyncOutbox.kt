@@ -19,6 +19,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
@@ -129,8 +130,10 @@ class SyncOutbox internal constructor(
     }
 
     override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = guarded {
-        if (!routes.perConversation() || !queueLeave(groupId, erase, heard)) return@guarded
-        withTimeoutOrNull(LEAVE_WAIT_MS) { pass(groupId) }
+        if (!routes.perConversation()) return@guarded
+        // One queued by a leave that was cut off is replaced
+        dropLeavesOf(groupId)
+        if (queueLeave(groupId, erase, heard)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass { it == groupId } }
     }
 
     private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?): Boolean {
@@ -140,11 +143,20 @@ class SyncOutbox internal constructor(
 
     /** The leaves of [groupId] that did not go: the mailbox they would have gone on closes with the group. */
     private suspend fun dropLeavesOf(groupId: String) {
-        for (row in dao.ownDevices().flatMap { dao.syncItemsOf(it.id) }) {
-            val item = SyncWire.parseItem(row.item)
-            if (item is SyncItem.Sent && item.conv == groupId && SyncWire.typeOf(item) == DidCommTypes.GROUP_LEAVE) dao.removeSyncItem(row.id)
-        }
+        for ((row, item) in leaveRows()) if (item.conv == groupId) dao.removeSyncItem(row.id)
     }
+
+    override suspend fun queuedLeaves(): List<QueuedLeave> = leaveRows().map { (_, item) ->
+        val inner = JSONObject(item.inner)
+        val body = JSONObject(inner.getString("body"))
+        QueuedLeave(item.conv, erase = body.optBoolean("erase"), at = inner.getLong("created_time"))
+    }.distinct()
+
+    private suspend fun leaveRows(): List<Pair<SyncOutboxEntity, SyncItem.Sent>> = dao.ownDevices().flatMap { dao.syncItemsOf(it.id) }.mapNotNull { row ->
+        (SyncWire.parseItem(row.item) as? SyncItem.Sent)?.takeIf { SyncWire.typeOf(it) == DidCommTypes.GROUP_LEAVE }?.let { row to it }
+    }
+
+    override suspend fun joined(groupId: String) = dao.dropRev("$CONTACT_SCOPE$groupId")
 
     override suspend fun rosterSent(groupId: String, envelope: String) = guarded {
         if (directory.isMain()) innerOf(envelope, clock())?.let { enqueue(SyncItem.Sent(groupId, it)) }
@@ -201,7 +213,7 @@ class SyncOutbox internal constructor(
     suspend fun queue(item: SyncItem) = guarded {
         var queued = false
         for (piece in pieces(item)) if (enqueue(piece)) queued = true
-        if (queued) flush()
+        if (queued) flushLinking()
     }
 
     /** [items], in order, owed to the one device [ownDeviceId] only, and sent now: the snapshot of a new device is for it alone. */
@@ -213,7 +225,7 @@ class SyncOutbox internal constructor(
             val json = SyncWire.encode(item).toString()
             if (dao.countSyncItem(device.id, json) == 0) dao.enqueueSync(SyncOutboxEntity(ownDeviceId = device.id, item = json, queuedAt = clock()))
         }
-        flush()
+        flushLinking()
     }
 
     /** Whether every item owed to [ownDeviceId] over the link pair has been taken by the mediator. */
@@ -255,7 +267,13 @@ class SyncOutbox internal constructor(
     override suspend fun flush() = guarded {
         if (dao.ownDevices().isEmpty()) return@guarded
         announceContacts(null)
-        pass(null)
+        pass { true }
+    }
+
+    /** Sends the items of linking; those of the chats go with them only where all share the link pair. A request at Maximum would otherwise write to the mailbox of every chat at once. */
+    private suspend fun flushLinking() {
+        announceContacts(null)
+        pass { it == null }
     }
 
     /**
@@ -273,15 +291,15 @@ class SyncOutbox internal constructor(
 
     /** A user frame of [conversationId] went out: at Maximum only the items of that chat leave with it. */
     private suspend fun passChat(conversationId: String) {
-        if (routes.perConversation()) pass(conversationId) else pass(null)
+        pass { it == conversationId }
     }
 
-    /** One pass over the devices; [only] limits it to the items of one chat. Nothing leaves while the main device is thought replaced. */
-    private suspend fun pass(only: String?) {
+    /** One pass over the devices. At Maximum it sends the items of the chats [admits] takes, null for those of no chat. Nothing leaves while the main device is thought replaced. */
+    private suspend fun pass(admits: (String?) -> Boolean) {
         if (mainReplaced.isReplaced.value) return
         passLock.withLock {
             for (device in dao.ownDevices()) {
-                if (!deliver(device, only)) return
+                if (!deliver(device, admits)) return
             }
         }
     }
@@ -318,11 +336,11 @@ class SyncOutbox internal constructor(
      * False when the pass is to end: nothing can be sent now. At Maximum the rows of each chat go between that chat's mailboxes
      * of the two devices, one chat to a frame; the rest goes on the link pair, one root to a frame.
      */
-    private suspend fun deliver(device: OwnDeviceEntity, only: String?): Boolean {
+    private suspend fun deliver(device: OwnDeviceEntity, admits: (String?) -> Boolean): Boolean {
         val rows = dao.syncItemsOf(device.id)
         if (!routes.perConversation()) return sendRows(rows, device.linkOurDid, device.linkPeerDid)
         for ((scope, group) in rows.groupBy(::scopeOf)) {
-            if (only != null && scope.conversation != only) continue
+            if (!admits(scope.conversation)) continue
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
             val pair = if (scope.conversation == null || scope.conversation == Conversation.NOTE_TO_SELF_SYNC_ID) device.linkOurDid to device.linkPeerDid else routes.pairOf(device, scope.conversation)
             if (pair == null) {

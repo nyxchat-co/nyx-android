@@ -40,6 +40,8 @@
     <string name="word_code_error_main_device">Your main device did not answer. Open Nyx on it and try again.</string>
     <string name="main_device_outdated">Update Nyx on your main device, then try again.</string>
     <string name="group_invite_sent_by_main_device">Sent from your main device</string>
+    <string name="group_invite_from_main_device">At Maximum, invite people to a group from your main device.</string>
+    <string name="device_clocks_differ">The time on your two devices differs. Set both to automatic, then try again.</string>
     <string name="qr_scan_error_already_contact">You already have a chat with this contact.</string>
     <string name="linked_devices_history_note">This device has your contacts but no message history yet.</string>
     <string name="linked_devices_history_hint">To get it, put this device and your main device on the same Wi-Fi network. Elsewhere, this device starts with no history.</string>

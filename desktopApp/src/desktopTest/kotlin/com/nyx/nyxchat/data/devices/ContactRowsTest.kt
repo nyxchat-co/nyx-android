@@ -2,12 +2,13 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.backup.DesktopBackupDatabase
 import com.nyx.nyxchat.data.local.database.AppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.openDesktopDatabase
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.UnwrappedKeys
-import com.nyx.nyxchat.data.local.database.entity.ContactEntity
-import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
-import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.model.Conversation
@@ -172,6 +173,54 @@ class ContactRowsTest {
         assertEquals(LinkItems.KIND_GROUP, row.kind)
         assertEquals("Team", row.name)
         assertEquals(setOf("conversations", "group_members"), tables(row).keys)
+    }
+
+    /** The group g1 as its item carries it: joined at [joinedAt] under [did], with Bob in it. */
+    private fun membership(did: String, joinedAt: Long): ContactRow {
+        val participants = """[{\"userId\":\"$did\",\"displayName\":\"Me\",\"role\":\"MEMBER\",\"joinedAt\":$joinedAt,\"isCurrentUser\":true}]"""
+        val member = """"display_name":"M","is_self":%d,"added_at":$joinedAt,"name_rev":0"""
+        return ContactRow(
+            "g1",
+            LinkItems.KIND_GROUP,
+            "Team",
+            listOf(
+                """{"t":"conversations","rows":[{"id":"g1","display_name":"Team","participants":"$participants","unread_count":0,"is_pinned":0,"timestamp":1,"status":"ACTIVE","type":"GROUP"}]}""",
+                """{"t":"group_members","rows":[{"group_id":"g1","group_did":"$did",${member.format(1)}},{"group_id":"g1","group_did":"did:bob",${member.format(0)}}]}""",
+            ),
+        )
+    }
+
+    private suspend fun status() = db.conversationDao().getConversationById("g1")?.status
+
+    @Test
+    fun `a group left and joined again opens again with our old messages, and a late item of the first membership does not open it`() = runBlocking {
+        val first = membership("did:me-1", joinedAt = 100)
+        assertEquals(listOf("g1"), contacts.file(listOf(first)))
+        db.messageDao().insertMessage(MessageEntity(id = "m1", wireId = "m1", conversationId = "g1", senderId = "did:me-1", content = "hi", timestamp = 110, status = "SENT", type = "TEXT"))
+        db.groupMemberDao().deleteCurrentMembersForGroup("g1")
+        db.conversationDao().updateStatus("g1", "CLOSED")
+
+        assertEquals(emptyList(), contacts.file(listOf(first)))
+        assertEquals("CLOSED", status())
+        assertNull(db.groupMemberDao().getSelfMember("g1"))
+
+        assertEquals(listOf("g1"), contacts.file(listOf(membership("did:me-2", joinedAt = 200))))
+        assertEquals("ACTIVE", status())
+        assertEquals("did:me-2", db.groupMemberDao().getSelfMember("g1")?.groupDid)
+        assertEquals("did:me-2", db.messageDao().getMessageById("m1")?.senderId)
+
+        assertEquals(emptyList(), contacts.file(listOf(first)))
+        assertEquals("did:me-2", db.groupMemberDao().getSelfMember("g1")?.groupDid)
+    }
+
+    @Test
+    fun `a new membership that comes ahead of the leave of the old one takes its place`() = runBlocking {
+        contacts.file(listOf(membership("did:me-1", joinedAt = 100)))
+
+        assertEquals(listOf("g1"), contacts.file(listOf(membership("did:me-2", joinedAt = 200))))
+
+        assertEquals("did:me-2", db.groupMemberDao().getSelfMember("g1")?.groupDid)
+        assertEquals(listOf("did:me-1"), db.endedGroupMembershipDao().getWithKeysEndedBefore(201).map { it.ourGroupDid })
     }
 
     @Test

@@ -107,15 +107,25 @@ second copy. Linked devices have a pair with the main one only, so the main devi
 with the id and time it came with; a linked device passes nothing on.
 
 - An invite names the root's group DID, and only the main device can open an answer to it. A linked device therefore
-  asks the main one to send the invite (`ask`, op `invite-group`, `{group_id, members, at}`), which refuses a request
-  older than 10 minutes. A main device on an older app answers `unsupported`, and the person is told to update it.
+  asks the main one to send the invite (`ask`, op `invite-group`, `{group_id, members, at}`). The main device answers `stale` when `at` is
+  more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
+  told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
+  active yet, is answered like a contact it does not have.
+- At Maximum only the main device invites. The request would go on the link pair and the invite right after it on the
+  contact's mailbox, and the mediator could tie the account's devices to that contact. A linked device refuses before
+  it sends anything, and a main device at Maximum answers `main-only`.
 - The main device sends the others its member list once a member got it, and they add the members it names under the
   rules above. A list from a linked device is dropped: it decides who may write in the group.
 - A new name or picture of a group we created goes to the others behind the first member's copy; the higher revision wins.
 - A removal naming a member this device never met leaves a tombstone, so no later roster adds them; at most 100 in a
   group, and none for a DID in use here.
 - At Maximum the items of a group travel on the group's own mailbox, which closes with a leave. The other devices are
-  told first, for up to 5 seconds; what has not gone by then is dropped.
+  told first, for up to 5 seconds; what has not gone by then is dropped. An app that died in between finishes the leave
+  at the next connection.
+- An item of linking (a request, an answer, a device list) sends nothing that waits for a chat's mailbox at Maximum.
+- A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
+  than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
+  brings nothing back.
 - A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
@@ -181,7 +191,8 @@ leave.
   stays on its device until somebody does. One given on a linked device reaches the main device and no other linked one.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
-- At Maximum a request to the main device goes on the link pair and the invite right after it on a chat's mailbox, so
-  the mediator can tie the two together in time.
+- At Maximum a linked device still asks the main one to take a contact's code, to create a group and to accept a group
+  invite. The request goes on the link pair and what the main device does with it follows on another mailbox, so the
+  mediator can tie the two together in time.
 - Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

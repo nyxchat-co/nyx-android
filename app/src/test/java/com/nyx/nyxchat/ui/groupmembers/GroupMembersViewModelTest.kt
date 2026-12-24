@@ -339,8 +339,13 @@ class GroupMembersViewModelTest {
     }
 
     @Test
-    fun `a main device that is away or too old stops the fan-out, and the banner says which`() {
-        listOf(GroupFailure.MainDeviceAway() to R.string.word_code_error_main_device, GroupFailure.MainDeviceOutdated() to R.string.main_device_outdated).forEach { (failure, text) ->
+    fun `an invite only the main device could have sent stops the fan-out, and the banner says why`() {
+        listOf(
+            GroupFailure.MainDeviceAway() to R.string.word_code_error_main_device,
+            GroupFailure.MainDeviceOutdated() to R.string.main_device_outdated,
+            GroupFailure.InviteOnMainDevice() to R.string.group_invite_from_main_device,
+            GroupFailure.DeviceClocksDiffer() to R.string.device_clocks_differ,
+        ).forEach { (failure, text) ->
             runTest {
                 whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(directConversation("c1", ALICE_DID, "Alice"), directConversation("c2", BOB_DID, "Bob"))))
                 whenever(sendGroupInviteUseCase(eq(GROUP_ID), any(), any())).thenReturn(Result.failure(failure))

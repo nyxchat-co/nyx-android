@@ -40,6 +40,8 @@
     <string name="word_code_error_main_device">Ton appareil principal n\'a pas répondu. Ouvre Nyx dessus et réessaie.</string>
     <string name="main_device_outdated">Mets à jour Nyx sur ton appareil principal, puis réessaie.</string>
     <string name="group_invite_sent_by_main_device">Envoyé depuis ton appareil principal</string>
+    <string name="group_invite_from_main_device">Au niveau Maximum, invite des personnes dans un groupe depuis ton appareil principal.</string>
+    <string name="device_clocks_differ">L\'heure de tes deux appareils est différente. Règle-la en automatique sur les deux, puis réessaie.</string>
     <string name="qr_scan_error_already_contact">Tu as déjà une conversation avec ce contact.</string>
     <string name="linked_devices_history_note">Cet appareil a tes contacts, mais pas encore l\'historique des messages.</string>
     <string name="linked_devices_history_hint">Pour l\'obtenir, mets cet appareil et ton appareil principal sur le même réseau Wi-Fi. Sur un autre réseau, cet appareil démarre sans historique.</string>

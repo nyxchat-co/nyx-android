@@ -31,6 +31,12 @@ sealed class GroupFailure(message: String) : IllegalStateException(message) {
     /** This is a linked device and the app on the main device is too old to do what it was asked. */
     class MainDeviceOutdated : GroupFailure("The main device does not know this request")
 
+    /** This is a linked device at Maximum, where only the main device invites into a group: asking it would tie the account's devices to the contact. */
+    class InviteOnMainDevice : GroupFailure("Only the main device invites at this level")
+
+    /** This is a linked device and its clock and the main device's are too far apart to tell a new request from an old one. */
+    class DeviceClocksDiffer : GroupFailure("The clocks of the two devices differ")
+
     /** This is a linked device and the main device did it: the group reaches this device by sync, so there is no result to hand back. */
     class DoneOnMainDevice : GroupFailure("Done on the main device")
 

@@ -587,11 +587,12 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRoster(groupId: String, ou
         }
 
         copyToDevices(envelope, ourGroupDid, recipientDid)
+        // Queued before the first row goes: a pass that is cut off after it would owe the linked devices nothing
+        if (sent == 0) sync.get().rosterSent(groupId, envelope)
         groupRosterOutboxDao.remove(groupId, recipientDid)
         sent++
     }
 
-    if (sent > 0) sync.get().rosterSent(groupId, envelope)
     if (sent < pending.size) {
         Logger.w(GROUP_FLOW_TAG, "Roster reached $sent of ${pending.size} queued member(s)")
     }

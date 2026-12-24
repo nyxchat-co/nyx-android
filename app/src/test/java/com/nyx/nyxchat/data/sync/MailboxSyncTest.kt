@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -157,6 +158,36 @@ class MailboxSyncTest {
 
         assertEquals(listOf("c1" to 9L), store.reads)
         assertTrue(store.settings.isEmpty())
+    }
+
+    @Test
+    fun `at Maximum an item of linking leaves the waiting items of the chats where they are`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
+        outbox.read("c1", 5L)
+
+        outbox.queueFor("d1", listOf(LinkItems.bare(LinkItems.UNLINK)))
+        outbox.queue(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
+
+        assertEquals(listOf(OUR_LINK to PEER_LINK, OUR_LINK to PEER_LINK), wire.sent.map { it.from to it.to })
+        assertEquals(listOf("read"), database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") })
+    }
+
+    @Test
+    fun `a leave that was cut off is known by its queued item, and leaving again sends one`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
+        outbox.read("c1", 5L)
+        wire.result = WireResult.HELD
+        outbox.leaving("c1", erase = true)
+
+        assertEquals(listOf(QueuedLeave("c1", erase = true, at = 1L)), outbox.queuedLeaves())
+
+        wire.result = WireResult.ACKED
+        wire.sent.clear()
+        outbox.leaving("c1", erase = true)
+        assertEquals(listOf("read", "sent"), wire.sent.single().items.map { it.t })
+        assertTrue(outbox.queuedLeaves().isEmpty())
     }
 
     @Test

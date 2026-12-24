@@ -92,6 +92,13 @@ class GroupCallJoinTest {
         on { this.state } doReturn MutableStateFlow(state)
     }
 
+    @Test
+    fun `a lock while a ring is answered does not say the call works on the main device only`() = runTest {
+        val locked = GroupCallViewModel({ throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) }, mock(), mock(), mock())
+
+        assertTrue(locked.worksHere())
+    }
+
     private fun viewModel(controller: GroupCallController, sightings: GroupCallSightings = GroupCallSightings()) = ChatGroupCallViewModel(dagger.Lazy { controller }, ObserveTorForAllUseCase(FakeMediatorRouteRepository()), mock(), sightings)
 
     @Test

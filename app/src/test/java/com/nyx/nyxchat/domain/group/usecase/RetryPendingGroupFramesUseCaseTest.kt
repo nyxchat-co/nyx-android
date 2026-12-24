@@ -120,6 +120,15 @@ class RetryPendingGroupFramesUseCaseTest {
     )
 
     @Test
+    fun `should finish a leave the app died in before anything is replayed`() = runTest {
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        useCase()
+
+        assertEquals(listOf("finish-leaves", "roster:$OLDEST_GROUP"), groupRepository.calls)
+    }
+
+    @Test
     fun `should replay each group with a queued roster in the order the repository hands them over`() = runTest {
         // Given - the repository contract is oldest queue first
         groupRepository.pendingGroups = { listOf(OLDEST_GROUP, NEWEST_GROUP) }
@@ -650,6 +659,10 @@ class RetryPendingGroupFramesUseCaseTest {
         override suspend fun resendPendingInviteAnswer(groupId: String): Result<GroupFanOutResult> {
             calls += "answer:$groupId"
             return replayAnswer(groupId)
+        }
+
+        override suspend fun finishLeaves() {
+            calls += "finish-leaves"
         }
 
         override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> {

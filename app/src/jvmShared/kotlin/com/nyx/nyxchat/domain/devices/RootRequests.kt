@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -11,6 +12,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /** What a linked device may ask the main device to do with a root (protocol 7.7, `ask`). Each answers null when it did not work. */
 interface RootOps {
@@ -44,6 +46,7 @@ class RootRequests @Inject constructor(
     private val devices: DeviceBook,
     private val outbox: SyncQueue,
     private val ops: RootOps,
+    private val maximum: MaxAnonymityMode,
 ) {
 
     sealed interface Reply {
@@ -122,9 +125,14 @@ class RootRequests @Inject constructor(
         LinkItems.OP_INVITE_GROUP -> {
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
             val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
-            // An ask can wait hours for this device, and the person has long given up on it by then
-            val fresh = nowMs - ask.args.optLong("at", 0) <= INVITE_MAX_AGE_MS
-            if (id != null && members.isNotEmpty() && fresh && ops.inviteToGroup(id, members)) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
+            when {
+                // The request on the link pair and the invite on the contact's mailbox would tie the two for the mediator
+                maximum.isLevelChosen && maximum.isOn() -> failed(ask.id, ERROR_MAIN_ONLY)
+                // An ask can wait hours for this device, and the person has long given up on it by then
+                abs(nowMs - ask.args.optLong("at", 0)) > INVITE_MAX_AGE_MS -> failed(ask.id, ERROR_STALE)
+                id != null && members.isNotEmpty() && ops.inviteToGroup(id, members) -> done(ask.id, JSONObject())
+                else -> failed(ask.id, ERROR_FAILED)
+            }
         }
         LinkItems.OP_ACCEPT_GROUP -> {
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
@@ -146,6 +154,12 @@ class RootRequests @Inject constructor(
         const val ERROR_UNSUPPORTED = "unsupported"
         const val ERROR_INVALID = "invalid"
         const val ERROR_KNOWN = "known"
+
+        /** The main device does this only when the person asks it there. */
+        const val ERROR_MAIN_ONLY = "main-only"
+
+        /** The request was made too long ago by the clock of the main device, or ahead of it. */
+        const val ERROR_STALE = "stale"
         private const val MAX_MEMBERS = 100
         private const val INVITE_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"

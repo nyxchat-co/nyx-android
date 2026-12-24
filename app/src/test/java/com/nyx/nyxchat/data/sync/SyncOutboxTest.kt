@@ -432,6 +432,10 @@ class SyncOutboxTest {
 
         announcing.sent("fresh", ENVELOPE.replace("5f0b1c52", "6a0b1c52"), NOW)
         assertEquals(listOf("sent"), wire.sent.last().items.map { it.t })
+
+        announcing.joined("fresh")
+        announcing.flush()
+        assertEquals("a group joined again is told of again", listOf("contact"), wire.sent.last().items.map { it.t })
     }
 
     @Test

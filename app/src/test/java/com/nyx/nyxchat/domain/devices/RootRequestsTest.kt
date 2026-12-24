@@ -39,6 +39,7 @@ class RootRequestsTest {
     private val wire = RecordingWire()
     private val taken = mutableListOf<String>()
     private val invited = mutableListOf<Pair<String, List<String>>>()
+    private var maximum = false
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
     private val ops = object : RootOps {
@@ -73,7 +74,7 @@ class RootRequestsTest {
             .setTransactionExecutor(direct)
             .build()
         val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao()), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops)
+        requests = RootRequests(RoomDeviceBook(database.deviceDao()), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum })
     }
 
     @After
@@ -134,19 +135,33 @@ class RootRequestsTest {
     }
 
     @Test
-    fun `the main device sends the group invites a linked device just asked for, and none of an old request`() = runTest {
+    fun `the main device sends the group invites a linked device just asked for, and answers an old or a future request as stale`() = runTest {
         asMain()
         val now = 100 * 60_000L
         fun askAt(at: Long?) = Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", at))
 
-        requests.take(linkedDevice.toDomain(), askAt(now - 10 * 60_000L), now)
-        assertTrue(sentAnswer().ok)
-        for (at in listOf(now - 10 * 60_000L - 1, null)) {
+        for (at in listOf(now - 10 * 60_000L, now + 10 * 60_000L)) {
             requests.take(linkedDevice.toDomain(), askAt(at), now)
-            assertFalse(sentAnswer().ok)
+            assertTrue(sentAnswer().ok)
+        }
+        invited.clear()
+        for (at in listOf(now - 10 * 60_000L - 1, now + 10 * 60_000L + 1, null)) {
+            requests.take(linkedDevice.toDomain(), askAt(at), now)
+            assertEquals(RootRequests.ERROR_STALE, sentAnswer().result.getString("error"))
         }
 
-        assertEquals(listOf("g1" to listOf("did:peer:ana")), invited)
+        assertTrue(invited.isEmpty())
+    }
+
+    @Test
+    fun `a main device at Maximum sends no invite for a linked one`() = runTest {
+        asMain()
+        maximum = true
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", 0)), 0)
+
+        assertEquals(RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
+        assertTrue(invited.isEmpty())
     }
 
     @Test

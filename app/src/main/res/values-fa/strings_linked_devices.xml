@@ -40,6 +40,8 @@
     <string name="word_code_error_main_device">دستگاه اصلی شما پاسخ نداد. Nyx را روی آن باز کنید و دوباره تلاش کنید.</string>
     <string name="main_device_outdated">Nyx را روی دستگاه اصلی خود به‌روز کنید و دوباره تلاش کنید.</string>
     <string name="group_invite_sent_by_main_device">از دستگاه اصلی شما فرستاده شد</string>
+    <string name="group_invite_from_main_device">در سطح بیشینه، افراد را از دستگاه اصلی خود به گروه دعوت کنید.</string>
+    <string name="device_clocks_differ">ساعت دو دستگاه شما با هم فرق دارد. آن را روی هر دو خودکار کنید و دوباره تلاش کنید.</string>
     <string name="qr_scan_error_already_contact">شما از قبل با این مخاطب گفتگو دارید.</string>
     <string name="linked_devices_history_note">این دستگاه مخاطبان شما را دارد اما هنوز تاریخچهٔ پیام‌ها را ندارد.</string>
     <string name="linked_devices_history_hint">برای دریافت آن، این دستگاه و دستگاه اصلی را به یک شبکهٔ Wi-Fi وصل کنید. در شبکهٔ دیگر، این دستگاه بدون تاریخچه شروع می‌کند.</string>

@@ -40,6 +40,8 @@
     <string name="word_code_error_main_device">Glavni uređaj nije odgovorio. Otvori Nyx na njemu i pokušaj ponovo.</string>
     <string name="main_device_outdated">Ažuriraj Nyx na glavnom uređaju, pa pokušaj ponovo.</string>
     <string name="group_invite_sent_by_main_device">Poslato sa glavnog uređaja</string>
+    <string name="group_invite_from_main_device">Na maksimalnom nivou pozivaj ljude u grupu sa glavnog uređaja.</string>
+    <string name="device_clocks_differ">Vreme na tvoja dva uređaja se razlikuje. Podesi ga na automatsko na oba, pa pokušaj ponovo.</string>
     <string name="qr_scan_error_already_contact">Već imaš razgovor sa ovim kontaktom.</string>
     <string name="linked_devices_history_note">Ovaj uređaj ima tvoje kontakte, ali još nema istoriju poruka.</string>
     <string name="linked_devices_history_hint">Da je dobiješ, stavi ovaj i glavni uređaj na istu Wi-Fi mrežu. Na drugoj mreži ovaj uređaj počinje bez istorije.</string>

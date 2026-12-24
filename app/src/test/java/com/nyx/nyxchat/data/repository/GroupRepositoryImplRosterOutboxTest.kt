@@ -223,8 +223,11 @@ class GroupRepositoryImplRosterOutboxTest {
         verifyNoInteractions(sync)
 
         connected.value = true
+        var owedThen = emptySet<String>()
+        whenever(sync.rosterSent(any(), any())).doSuspendableAnswer { owedThen = outbox.queued(GROUP_ID) }
         repository.broadcastMemberList(GROUP_ID)
 
+        assertEquals("queued before a member is struck off", setOf(BOB_GROUP_DID, CAROL_GROUP_DID), owedThen)
         inOrder(sync) {
             verify(sync).rosterSent(eq(GROUP_ID), any())
             verify(sync).flushChat(GROUP_ID)

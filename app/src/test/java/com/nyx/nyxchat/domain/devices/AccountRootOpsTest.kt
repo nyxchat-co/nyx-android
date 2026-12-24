@@ -6,6 +6,8 @@ import com.nyx.nyxchat.domain.invite.InviteLinkCodec
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.User
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -20,6 +22,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -67,8 +70,7 @@ class AccountRootOpsTest {
 
     @Test
     fun `a group invite is done when it went or was not needed, and not for someone we have no chat with`() = runTest {
-        val chat: Conversation = mock { on { name } doReturn "Ana" }
-        whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(chat)
+        whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(chat())
         val outcomes = listOf(Result.success(mock<GroupInvite>()) to true, Result.failure<GroupInvite>(GroupFailure.AlreadyMember()) to true, Result.failure<GroupInvite>(GroupFailure.GroupFull()) to false)
         for ((outcome, done) in outcomes) {
             whenever(sendInvite("g1", "did:peer:ana", "Ana")).thenReturn(outcome)
@@ -77,6 +79,24 @@ class AccountRootOpsTest {
         }
 
         assertFalse(ops.inviteToGroup("g1", listOf("did:peer:stranger")))
+    }
+
+    @Test
+    fun `whom the picker of the main device does not list is answered as someone we have no chat with`() = runTest {
+        for (chat in listOf(chat(hidden = true), chat(status = ConversationStatus.PENDING), chat(type = ConversationType.WHISTLE))) {
+            whenever(messages.findConversationByParticipantDid("did:peer:ana")).thenReturn(chat)
+
+            assertFalse(ops.inviteToGroup("g1", listOf("did:peer:ana")))
+        }
+
+        verifyNoInteractions(sendInvite)
+    }
+
+    private fun chat(type: ConversationType = ConversationType.DIRECT, status: ConversationStatus = ConversationStatus.ACTIVE, hidden: Boolean = false): Conversation = mock {
+        on { name } doReturn "Ana"
+        on { this.type } doReturn type
+        on { this.status } doReturn status
+        on { isHidden } doReturn hidden
     }
 
     @Test

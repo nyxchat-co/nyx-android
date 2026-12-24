@@ -283,6 +283,8 @@ class GroupMembersViewModel @Inject constructor(
         is GroupFailure.SocketNotConnected -> RequireConnectionUseCase.needsConnection()
         is GroupFailure.MainDeviceAway -> AppError.ActionFailed(message = "The main device did not answer", messageResId = R.string.word_code_error_main_device)
         is GroupFailure.MainDeviceOutdated -> AppError.ActionFailed(message = "The main device is too old", messageResId = R.string.main_device_outdated)
+        is GroupFailure.InviteOnMainDevice -> AppError.ActionFailed(message = "Only the main device invites at Maximum", messageResId = R.string.group_invite_from_main_device)
+        is GroupFailure.DeviceClocksDiffer -> AppError.ActionFailed(message = "The clocks of the devices differ", messageResId = R.string.device_clocks_differ)
         else -> null
     }
 

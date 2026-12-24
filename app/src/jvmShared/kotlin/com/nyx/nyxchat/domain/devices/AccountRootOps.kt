@@ -8,6 +8,8 @@ import com.nyx.nyxchat.domain.invite.InviteLinkCodec
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.utils.logging.Logger
@@ -56,7 +58,8 @@ class AccountRootOps @Inject constructor(
         var all = true
         for (member in members) {
             val failure = try {
-                val chat = messages.findConversationByParticipantDid(member)
+                // Whom the picker does not list here is answered as a stranger, so a request finds out no hidden chat
+                val chat = messages.findConversationByParticipantDid(member)?.takeIf { it.type == ConversationType.DIRECT && it.status == ConversationStatus.ACTIVE && !it.isHidden }
                 if (chat == null) GroupFailure.NoDirectChat() else sendInviteUseCase(groupId, member, chat.name.orEmpty()).exceptionOrNull()
             } catch (e: CancellationException) {
                 throw e

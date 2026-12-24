@@ -524,6 +524,13 @@ interface GroupRepository {
     suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
 
     /**
+     * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group
+     * is left, one of them may have left it on this device's word, or will. A leave that is running is not touched, nor is a group we
+     * joined after the leave.
+     */
+    suspend fun finishLeaves()
+
+    /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.
      */
     suspend fun getGroupsWithPendingLeave(): List<String>

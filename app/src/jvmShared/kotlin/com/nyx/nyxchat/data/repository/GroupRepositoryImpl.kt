@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -147,6 +148,9 @@ class GroupRepositoryImpl @Inject constructor(
      * handing frames to OkHttp), never a network round trip.
      */
     private val rosterLock = rosterGate.mutex
+
+    /** The groups [leaveGroup] is leaving now: their queued leave is no cut-off one. */
+    private val leavesUnderWay = ConcurrentHashMap.newKeySet<String>()
 
     internal val inviteResends = GroupInviteResendLimiter()
 
@@ -500,13 +504,33 @@ class GroupRepositoryImpl @Inject constructor(
         // pass lists the DIDs of our member rows, and this one is gone. Everything in here is
         // local work (Room, packing, handing frames to OkHttp), but for the few seconds a leave at
         // Maximum waits for the other devices of the account to be told first.
-        withContext(NonCancellable) { leaveAndTell(groupId, eraseMine, heard) }
+        withContext(NonCancellable) {
+            leavesUnderWay += groupId
+            try {
+                leaveAndTell(groupId, eraseMine, heard)
+            } finally {
+                leavesUnderWay -= groupId
+            }
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
         Logger.e(GROUP_FLOW_TAG, "Leaving a group failed: ${e.javaClass.simpleName}")
         Result.failure(e)
+    }
+
+    override suspend fun finishLeaves() {
+        try {
+            for (leave in sync.get().queuedLeaves()) {
+                val joinedAt = groupMemberDao.getSelfMember(leave.groupId)?.addedAt ?: continue
+                if (joinedAt <= leave.at && leave.groupId !in leavesUnderWay) leaveGroup(leave.groupId, leave.erase)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(GROUP_FLOW_TAG, "A leave that was cut off could not be finished: ${e.javaClass.simpleName}")
+        }
     }
 
     override suspend fun getGroupsWithPendingLeave(): List<String> = groupLeaveOutboxDao.getGroupsWithQueuedLeave()
