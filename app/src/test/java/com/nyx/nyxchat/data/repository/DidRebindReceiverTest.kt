@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupLeaveOutboxDao
@@ -47,6 +48,7 @@ import org.robolectric.annotation.Config
 class DidRebindReceiverTest {
 
     private val conversationDao: ConversationDao = mock()
+    private val contactDao: ContactDao = mock()
     private val messageDao: MessageDao = mock()
     private val groupMemberDao: GroupMemberDao = mock()
     private val groupInviteDao: GroupInviteDao = mock()
@@ -66,7 +68,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
+    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -127,7 +129,7 @@ class DidRebindReceiverTest {
     }
 
     @Test
-    fun `a contact's move keeps the group members they are tied to by the new did`() = runTest {
+    fun `a contact's move takes the contact row and the group members they are tied to along to the new did`() = runTest {
         givenChat()
         whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
         whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).thenAnswer { call ->
@@ -138,6 +140,7 @@ class DidRebindReceiverTest {
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
 
+        verify(contactDao).setDid(CHAT, NEW)
         verify(groupInviteDao).repointInviteePairwise(OLD, NEW)
         verify(groupInviteDao).repointInviterPairwise(OLD, NEW)
     }

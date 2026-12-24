@@ -3,7 +3,6 @@ package com.nyx.nyxchat.data.repository
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
-import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
@@ -26,7 +25,6 @@ import javax.inject.Singleton
 @Singleton
 class RecentContactsRepositoryImpl @Inject constructor(
     private val conversationDao: ConversationDao,
-    private val groupInviteDao: GroupInviteDao,
     private val groupMemberDao: GroupMemberDao,
 ) : RecentContactsRepository {
 
@@ -77,7 +75,7 @@ class RecentContactsRepositoryImpl @Inject constructor(
         // Search from conversation participants (people the user has actually interacted with)
         // This is consistent with how recent contacts works
         val matches = SearchText.matcherFor(query)
-        return conversationDao.getVisibleConversations().endOnLock().combine(nicknames()) { conversations, nicknames ->
+        return combine(conversationDao.getVisibleConversations().endOnLock(), nicknames(), conversationDao.observeMemberContacts()) { conversations, nicknames, contacts ->
             val matchingContacts = mutableListOf<RecentContact>()
             for (conversation in conversations) {
                 // Once per group that has a match: how its members look in the group, so a person looks as in its member list
@@ -98,16 +96,17 @@ class RecentContactsRepositoryImpl @Inject constructor(
                             val look = if (isDirect) {
                                 null
                             } else {
-                                (looks ?: memberLooks(conversationDao, groupInviteDao, groupMemberDao, conversation.id).also { looks = it })[participant.userId]
+                                (looks ?: groupMemberDao.memberLooks(conversation.id, contacts).also { looks = it })[participant.userId]
                             }
                             matchingContacts.add(
                                 RecentContact(
-                                    userId = participant.userId,
-                                    displayName = nickname ?: participant.displayName,
+                                    // A contact found in a group opens their own chat
+                                    userId = look?.contact?.pairwiseDid ?: participant.userId,
+                                    displayName = nickname ?: look?.contact?.nickname ?: participant.displayName,
                                     avatarUrl = null,
                                     lastContactedAt = conversation.timestamp,
                                     avatarSeed = if (isDirect) conversation.id else look?.seed ?: participant.userId,
-                                    avatar = if (isDirect) conversation.picture() else look?.picture,
+                                    avatar = if (isDirect) conversation.picture() else look?.contact?.picture,
                                 ),
                             )
                         }

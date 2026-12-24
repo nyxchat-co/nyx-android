@@ -88,6 +88,17 @@ class ChatListPreviewTest {
         assertEquals(GroupPreviewSender.Named("Carol"), reactionPreviewSender(group(), CAROL_DID, mapOf(CAROL_DID to "Carol")))
     }
 
+    @Test
+    fun `a nickname replaces the name of a contact, in a direct chat and in a group, and never ours`() {
+        val direct = group().copy(type = ConversationType.DIRECT, nickname = "Mum")
+        val group = group().copy(memberNicknames = mapOf(BOB_DID to "Bobby", CAROL_DID to "Sis"))
+
+        assertEquals(GroupPreviewSender.Named("Mum"), reactionPreviewSender(direct, BOB_DID, emptyMap()))
+        assertEquals(GroupPreviewSender.You, reactionPreviewSender(direct, ALICE_DID, emptyMap()))
+        assertEquals(GroupPreviewSender.Named("Bobby"), groupPreviewSender(group, BOB_DID, emptyMap()))
+        assertEquals(GroupPreviewSender.Named("Sis"), groupPreviewSender(group, CAROL_DID, mapOf(CAROL_DID to "Carol")))
+    }
+
     private fun group() = Conversation(
         id = "group-1",
         name = "Projekat",

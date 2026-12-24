@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.SelectionMark
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -38,6 +39,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param inviteFailed marks someone whose invite failed on the last attempt.
  * @param alreadyInvited marks someone who already has a pending invite for this group. The row
  *   stays labelled and selectable: confirming sends the same invite again.
+ * @param avatar the picture of the person's chat, or null for the seeded gradient.
  * @param seed colours the avatar: the id of the person's chat, never the name.
  * @param alreadyInGroup marks a current member of this group. Inert the same way, labelled as
  *   already in the group; it wins over [alreadyInvited].
@@ -55,6 +57,7 @@ fun SelectableMemberRow(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     avatarUrl: String? = null,
+    avatar: AvatarRef? = null,
     leading: (@Composable () -> Unit)? = null,
     inviteFailed: Boolean = false,
     alreadyInvited: Boolean = false,
@@ -125,6 +128,7 @@ fun SelectableMemberRow(
                 name = name,
                 seed = seed,
                 imageUrl = avatarUrl,
+                avatar = avatar,
                 size = Dimensions.avatarSizeListItem,
                 // The row already announces the person's name.
                 contentDescription = null,

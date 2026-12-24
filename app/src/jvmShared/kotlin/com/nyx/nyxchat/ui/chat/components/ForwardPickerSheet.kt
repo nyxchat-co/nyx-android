@@ -187,6 +187,7 @@ private fun PickerRow(chat: Conversation, noteTitle: String, selected: Boolean, 
         onToggle = onToggle,
         modifier = Modifier.padding(horizontal = INSET - Dimensions.contentPaddingHorizontal),
         avatarUrl = chat.avatarUrl,
+        avatar = chat.avatarRef,
         leading = if (chat.isNoteToSelf) {
             { NoteToSelfAvatar(size = Dimensions.avatarSizeListItem, cornerRadius = Dimensions.avatarCornerRadiusListItem) }
         } else {

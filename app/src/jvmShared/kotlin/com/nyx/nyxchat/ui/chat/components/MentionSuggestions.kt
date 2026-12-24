@@ -17,7 +17,7 @@ import com.nyx.nyxchat.ui.theme.Dimensions
 
 /**
  * The members an `@` in the composer offers: [members] already filtered by what was typed, a few
- * at a time, one tap inserts the pick. With none left it says so, in place of the list.
+ * at a time, one tap inserts the pick. A row shows the nickname; the pick inserts the group name, which is what is sent. With none left it says so, in place of the list.
  */
 @Composable
 internal fun MentionSuggestions(
@@ -36,7 +36,7 @@ internal fun MentionSuggestions(
             )
         }
         members.take(MAX_ROWS).forEach { member ->
-            SelectableMemberRow(name = member.name, seed = member.avatarSeed, isSelected = false, onToggle = { onPick(member) }, showsSelection = false)
+            SelectableMemberRow(name = member.shownName, seed = member.avatarSeed, avatar = member.picture, isSelected = false, onToggle = { onPick(member) }, showsSelection = false)
         }
     }
 }

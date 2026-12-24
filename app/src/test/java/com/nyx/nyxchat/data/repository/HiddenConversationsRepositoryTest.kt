@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -95,6 +96,19 @@ class HiddenConversationsRepositoryTest {
                 markedUnread = markedUnread,
             ),
         )
+    }
+
+    @Test
+    fun `a group names its members by nickname, except the contact of a hidden chat`() = runTest {
+        insert("open", 2_000L)
+        insert("secret", 1_000L, hidden = true)
+        insert("group", 3_000L, type = "GROUP")
+        for (chat in listOf("open", "secret")) {
+            database.contactDao().insertContact(ContactEntity(chat, "Peer", "peer-$chat", nickname = "Nick $chat"))
+            database.groupInviteDao().insertGroupInvite(GroupInviteEntity("invite-$chat", "group", "peer-$chat", "us", "nonce-$chat", "Peer", 0L, "ACCEPTED", accepterGroupDid = "member-$chat"))
+        }
+
+        assertEquals(mapOf("member-open" to "Nick open"), repository.getConversations().first().single { it.id == "group" }.memberNicknames)
     }
 
     private suspend fun listed() = repository.getConversations().first().map { it.id }

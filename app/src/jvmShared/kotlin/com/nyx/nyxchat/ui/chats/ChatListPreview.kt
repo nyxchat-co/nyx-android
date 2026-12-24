@@ -46,8 +46,8 @@ internal sealed interface GroupPreviewSender {
 /**
  * Who to credit a group message to in the list preview.
  *
- * Reads the conversation's participants first, then [leftMemberNames], the names of the members who
- * left by group DID: a member who left is no longer a participant, and their old messages keep
+ * Reads what the user calls the member first, then the conversation's participants, then
+ * [leftMemberNames], the names of the members who left by group DID: a member who left is no longer a participant, and their old messages keep
  * their name. Falls back to a short DID tail rather than a placeholder name, so two unnamed senders
  * still read as different people.
  */
@@ -58,7 +58,7 @@ internal fun groupPreviewSender(
 ): GroupPreviewSender {
     val participant = conversation.participants.firstOrNull { it.userId == senderId }
     if (participant?.isCurrentUser == true) return GroupPreviewSender.You
-    val name = participant?.displayName?.ifBlank { null } ?: leftMemberNames[senderId]?.ifBlank { null }
+    val name = conversation.nicknameOf(senderId) ?: participant?.displayName?.ifBlank { null } ?: leftMemberNames[senderId]?.ifBlank { null }
     return when {
         name != null -> GroupPreviewSender.Named(name)
         senderId.isNotBlank() -> GroupPreviewSender.Named("\u2026" + senderId.takeLast(GROUP_SENDER_DID_TAIL))
@@ -77,7 +77,7 @@ internal fun reactionPreviewSender(
 ): GroupPreviewSender {
     if (conversation.type == ConversationType.GROUP) return groupPreviewSender(conversation, reactorDid, leftMemberNames)
     if (conversation.participants.any { it.isCurrentUser && it.userId == reactorDid }) return GroupPreviewSender.You
-    val name = conversation.participants.firstOrNull { !it.isCurrentUser }?.displayName?.ifBlank { null }
+    val name = conversation.nickname ?: conversation.participants.firstOrNull { !it.isCurrentUser }?.displayName?.ifBlank { null }
     return if (name != null) GroupPreviewSender.Named(name) else GroupPreviewSender.Unknown
 }
 

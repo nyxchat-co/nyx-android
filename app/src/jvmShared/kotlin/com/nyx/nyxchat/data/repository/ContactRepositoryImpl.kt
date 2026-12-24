@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactFace
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.mapper.ContactMapper
@@ -41,7 +42,7 @@ class ContactRepositoryImpl @Inject constructor(
     private val selectedContactIds = mutableSetOf<String>()
 
     override suspend fun getAllContactsGrouped(): List<ContactGroup> {
-        val nicknames = nicknamesById()
+        val faces = facesById()
         val contactEntities = contactDao.getAllContacts().first()
 
         // Convert to domain models and apply selection state
@@ -49,7 +50,7 @@ class ContactRepositoryImpl @Inject constructor(
             ContactMapper.toDomainModelWithSelection(
                 entity = entity,
                 isSelected = selectedContactIds.contains(entity.id),
-                nickname = nicknames[entity.id],
+                face = faces[entity.id],
             )
         }
 
@@ -68,16 +69,16 @@ class ContactRepositoryImpl @Inject constructor(
         // Matched here, not in SQL: SQLite folds the case of ASCII letters only, so "šta" would
         // never find "Šta"; People search matches names the same way
         val matches = SearchText.matcherFor(query)
-        val nicknames = nicknamesById()
+        val faces = facesById()
         val contactEntities = contactDao.getAllContacts().first()
-            .filter { query.isBlank() || matches(it.displayName) || nicknames[it.id]?.let(matches) == true }
+            .filter { query.isBlank() || matches(it.displayName) || faces[it.id]?.nickname?.let(matches) == true }
 
         // Convert to domain models and apply selection state
         return contactEntities.map { entity ->
             ContactMapper.toDomainModelWithSelection(
                 entity = entity,
                 isSelected = selectedContactIds.contains(entity.id),
-                nickname = nicknames[entity.id],
+                face = faces[entity.id],
             )
         }
     }
@@ -95,7 +96,7 @@ class ContactRepositoryImpl @Inject constructor(
         return ContactMapper.toDomainModelWithSelection(
             entity = contactEntity,
             isSelected = selectedContactIds.contains(contactId),
-            nickname = nicknamesById()[contactId],
+            face = facesById()[contactId],
         )
     }
 
@@ -104,14 +105,14 @@ class ContactRepositoryImpl @Inject constructor(
             return emptyList()
         }
 
-        val nicknames = nicknamesById()
+        val faces = facesById()
         val contactEntities = contactDao.getContactsByIds(selectedContactIds.toList())
 
         return contactEntities.map { entity ->
             ContactMapper.toDomainModelWithSelection(
                 entity = entity,
                 isSelected = true,
-                nickname = nicknames[entity.id],
+                face = faces[entity.id],
             )
         }
     }
@@ -168,7 +169,8 @@ class ContactRepositoryImpl @Inject constructor(
         contactDao.setNickname(conversationId, nickname.trim().take(AppConstants.Validation.MAX_NICKNAME_LENGTH).ifEmpty { null })
     }
 
-    private suspend fun nicknamesById(): Map<String, String> = contactDao.getNicknames().associate { it.id to it.nickname }
+    /** What the chat of each contact shows of them: the picture and the nickname. */
+    private suspend fun facesById(): Map<String, ContactFace> = conversationDao.observeVisibleContactFaces().first().associateBy { it.id }
 
     /**
      * Peer-supplied text on its way into storage: trimmed and bounded to the same length the QR

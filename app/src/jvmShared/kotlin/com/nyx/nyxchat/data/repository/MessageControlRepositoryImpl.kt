@@ -65,7 +65,7 @@ class MessageControlRepositoryImpl internal constructor(
         if (!ProfileCodec.supersedes(name.rev, conversation.nameRev)) return@transaction false
 
         conversationDao.setNameRev(conversationId, name.rev)
-        contactDao.setDisplayNameByDid(peerDid, name.value)
+        contactDao.setDisplayName(conversationId, name.value)
         if (was != name.value) {
             MessageControlOps.renameParticipant(conversationDao, conversation, peerDid, name.value)
             messageDao.insertNewMessage(MessageControlOps.systemLine(conversationId, SystemLineCodec.nameContent(peerDid, was, name.value), receivedAt ?: clock()))
