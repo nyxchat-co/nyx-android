@@ -26,16 +26,15 @@ class QrDecodeDegradedTest {
     private fun scan(pixelsPerModule: Int, blurRadius: Int, dark: Int, light: Int): String? {
         val generator = QrCodeGenerator()
         val modules = generator.encode(contact, 0).width
-        val code = generator.generateQrCode(contact, sizePixels = modules * pixelsPerModule)
+        val code = generator.encode(contact, sizePixels = modules * pixelsPerModule)
         val width = 640
         val height = 480
         val luma = IntArray(width * height) { (dark + light) / 2 }
         val left = (width - code.width) / 2
         val top = (height - code.height) / 2
-        val pixels = IntArray(code.width * code.height).also { code.getPixels(it, 0, code.width, 0, 0, code.width, code.height) }
         for (y in 0 until code.height) {
             for (x in 0 until code.width) {
-                luma[(top + y) * width + left + x] = if ((pixels[y * code.width + x] and 0xFF) < 0x80) dark else light
+                luma[(top + y) * width + left + x] = if (code.get(x, y)) dark else light
             }
         }
         val frame = Bitmap.createBitmap(blur(luma, width, height, blurRadius), width, height, Bitmap.Config.ARGB_8888)
