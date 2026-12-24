@@ -911,7 +911,7 @@ class InviteRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         return possiblyLiveIndexEntries(now, openNaviaOnly)
             .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, openNaviaOnly).getOrNull() }
-            .filter { it.isLive(now) && !it.declined }
+            .filter { (now <= it.answeredUntil || it.hasLiveAccept(now)) && !it.declined }
             .map { OpenInvite(it.myPairwiseDid, it.answeredUntil) }
     }
 
