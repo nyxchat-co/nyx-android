@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.auth
 
+import android.content.Context
 import android.util.Log
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.nyx.nyxchat.constants.AppConstants
@@ -45,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.inOrder
@@ -60,6 +62,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import java.io.File
 import javax.inject.Provider
 
 /**
@@ -1171,6 +1174,28 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
+    fun `a login stops before the gate opens when the database file is gone, and a setup does not ask for one`() = runTest {
+        val gateAtCheck = mutableListOf<Boolean>()
+        databaseLock.stub {
+            onBlocking { requireFile() } doSuspendableAnswer {
+                gateAtCheck += keyGate.isOpen
+                throw ChatsDamagedException(IllegalStateException())
+            }
+        }
+
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndLogin() } }
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { manager.unlockAndStartSession({ keyGate.load(testKeys()) }, { true }) } }
+
+        assertEquals(listOf(false, false), gateAtCheck)
+        assertFalse(keyGate.isOpen)
+        assertFalse(manager.isAuthenticated.value)
+        verify(databaseLock, never()).openForSession(any())
+
+        manager.unlockAndCompleteSetup()
+        assertTrue(manager.isAuthenticated.value)
+    }
+
+    @Test
     fun `a start the database refuses leaves neither the gate nor the database with a key`() = runTest {
         for (failure in listOf(ChatsUnreadableException(IllegalStateException()), OutOfMemoryError())) {
             val database: AppDatabase = mock()
@@ -1179,7 +1204,8 @@ class AuthenticationStateManagerTest {
                 passphrases += passphrase
                 SupportSQLiteOpenHelper.Factory { mock { on { writableDatabase } doThrow failure } }
             }
-            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(mock()).name("chats.db").callback(mock()).build()) as SessionOpenHelper
+            val context: Context = mock { on { getDatabasePath("chats.db") } doReturn File.createTempFile("chats", ".db").apply { writeText("rows") } }
+            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(context).name("chats.db").callback(mock()).build()) as SessionOpenHelper
             whenever(database.openHelper).thenReturn(helper)
 
             val thrown = assertThrows(Throwable::class.java) { runBlocking { manager(database = lock).unlockAndLogin() } }

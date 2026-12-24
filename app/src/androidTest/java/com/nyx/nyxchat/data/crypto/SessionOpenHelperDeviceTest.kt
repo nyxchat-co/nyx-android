@@ -162,6 +162,31 @@ class SessionOpenHelperDeviceTest {
     }
 
     @Test
+    fun a_login_finds_a_missing_or_empty_file_damaged_and_a_new_database_passes_before_its_first_close() = runBlocking {
+        System.loadLibrary("sqlcipher")
+        val name = "session-helper-missing-test.db"
+        context.deleteDatabase(name)
+        keyGate.load(keys())
+        keyGate.open()
+        val lock = SessionOpenHelperFactory(keyGate, { damagedDatabase })
+        damagedDatabase = DatabaseEncryptionHelper(keyGate, lock).createEncryptedDatabase(context, AppDatabase::class.java, name).build()
+        val path = context.getDatabasePath(name)
+        try {
+            assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.requireFile() } }
+            path.createNewFile()
+            assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.requireFile() } }
+            assertEquals(0L, path.length())
+
+            path.delete()
+            lock.openForSession()
+            lock.requireFile()
+        } finally {
+            damagedDatabase.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun a_file_whose_start_or_end_is_damaged_is_refused_at_the_pin_and_never_deleted() = onADamagedFile(
         { it.also { bytes -> bytes.fill(0x5a, 0, 16) } },
         { it.also { bytes -> bytes.fill(0x5a, 200, 264) } },

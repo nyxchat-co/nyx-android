@@ -188,7 +188,7 @@ constructor(
         withContext(NonCancellable) {
             sessionMutex.withLock {
                 check(chooseInitialLevel.get().ensureChosen()) { "No privacy level could be stored" }
-                startSession()
+                startSession(returning = false)
                 _isSetupCompleted.value = true
             }
 
@@ -210,7 +210,7 @@ constructor(
     suspend fun onLoginSuccess() {
         Logger.d(TAG, "Login successful")
         withContext(NonCancellable) {
-            sessionMutex.withLock { startSession() }
+            sessionMutex.withLock { startSession(returning = true) }
 
             initializeNaviaIfNeeded()
         }
@@ -239,7 +239,7 @@ constructor(
     ): T = withContext(NonCancellable) {
         val outcome = sessionMutex.withLock {
             val result = unlock()
-            if (opened(result)) startSession()
+            if (opened(result)) startSession(returning = true)
             result
         }
         if (opened(outcome)) {
@@ -530,13 +530,17 @@ constructor(
      *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess].
+     *
+     * @param returning a login, whose database must be there already. It is looked for before the gate
+     *   opens, as the first query past the gate would make an empty one.
      */
-    private suspend fun startSession() {
+    private suspend fun startSession(returning: Boolean) {
         cancelLockTeardown()
         _isLocked.value = false
         _chatsDamaged.value = false
-        keyGate.open()
         try {
+            if (returning) databaseLock.requireFile()
+            keyGate.open()
             databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
         } catch (e: Throwable) {
             if (_isAuthenticated.value) {

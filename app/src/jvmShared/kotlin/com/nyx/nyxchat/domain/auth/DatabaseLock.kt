@@ -8,6 +8,14 @@ package com.nyx.nyxchat.domain.auth
  */
 interface DatabaseLock {
     /**
+     * For a login. Setup never ends without a database, so one that is gone or empty was lost, and an
+     * open would put a new one in its place.
+     *
+     * @throws ChatsDamagedException for a missing or an empty file
+     */
+    suspend fun requireFile() = Unit
+
+    /**
      * Opens the database at a PIN, so one that cannot be read stops the unlock instead of failing every query after it.
      *
      * @param onDamaged called once, on any thread, when a later query finds the open database

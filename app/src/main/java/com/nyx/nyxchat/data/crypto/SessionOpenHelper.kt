@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
+import java.io.FileNotFoundException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
@@ -100,6 +102,8 @@ internal class SessionOpenHelper(
             delegate?.setWriteAheadLoggingEnabled(enabled)
         }
     }
+
+    val file: File? get() = configuration.name?.let(configuration.context::getDatabasePath)
 
     /** Whether the delegate, and with it the passphrase, is held. */
     val isOpen: Boolean get() = synchronized(lock) { delegate != null }
@@ -277,6 +281,15 @@ class SessionOpenHelperFactory internal constructor(
         // The previous helper is closed, so its passphrase copy does not outlive the replacement
         helper?.closeForLock()
         SessionOpenHelper(configuration.refusingUnreadable(migrations), keyGate, { onDamaged.getAndSet(null)?.invoke() }, delegateFactory).also { helper = it }
+    }
+
+    override suspend fun requireFile() {
+        val database = built ?: return
+        withContext(Dispatchers.IO) {
+            // Builds the helper; the file is made only when it opens
+            database.get().openHelper
+            if (synchronized(lock) { helper }?.file?.length() == 0L) throw ChatsDamagedException(FileNotFoundException("The database file is missing or empty"))
+        }
     }
 
     override suspend fun openForSession(onDamaged: () -> Unit) {

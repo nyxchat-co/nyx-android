@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -165,6 +166,23 @@ class SessionOpenHelperRoomTest {
             assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
             database.contactDao().deleteContactById("kept")
         }
+    }
+
+    @Test
+    fun `a missing or empty file is damage to a login, which leaves no new one in its place, and a new installation makes its own`() = runBlocking {
+        val file = context.getDatabasePath(FILE)
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { factory.requireFile() } }
+        assertFalse(file.exists())
+        file.parentFile?.mkdirs()
+        file.createNewFile()
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { factory.requireFile() } }
+        assertEquals(0L, file.length())
+        file.delete()
+
+        factory.openForSession()
+        factory.requireFile()
+
+        assertEquals(0, database.contactDao().getContactCount())
     }
 
     @Test
