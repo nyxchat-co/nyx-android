@@ -28,8 +28,8 @@ class FamilySlotsTest {
 
     private class Transport(var reply: SlotsReply = SlotsReply.OK) : SlotsTransport {
         val sent = mutableListOf<Pair<Credential, List<String>>>()
-        var held: Int? = null
-        override suspend fun count(purchase: Credential) = held
+        var held: List<String>? = null
+        override suspend fun others(purchase: Credential, hashes: List<String>) = held?.count { FamilySlots.hashHex(it) !in hashes }
         override suspend fun replace(purchase: Credential, hashes: List<String>): SlotsReply {
             sent += purchase to hashes
             return reply
@@ -69,24 +69,27 @@ class FamilySlotsTest {
     }
 
     @Test
-    fun `the issuer's count decides over what this phone remembers`() = runTest {
+    fun `the codes the issuer holds decide over what this phone remembers`() = runTest {
         slots.add(confirmed = true)
-        transport.held = 2
+        transport.held = listOf("code-0", "of another phone")
         assertFalse("an old phone, and another one made a code since", slots.knowsAll())
         assertEquals(SlotsResult.Unconfirmed, slots.add())
 
-        transport.held = 1
+        transport.held = listOf("of another phone")
+        assertEquals("the same number, but not the same code", SlotsResult.Unconfirmed, slots.add())
+
+        transport.held = listOf("code-0")
         assertEquals(SlotsResult.Done(listOf("code-0", "code-1")), slots.add())
 
         store.clear()
-        transport.held = 0
+        transport.held = emptyList()
         assertEquals("nothing to cancel", SlotsResult.Done(listOf("code-2")), slots.add())
     }
 
     @Test
     fun `a count that does not come leaves the decision to what this phone remembers`() = runTest {
         val silent = object : SlotsTransport by transport {
-            override suspend fun count(purchase: Credential): Int? = awaitCancellation()
+            override suspend fun others(purchase: Credential, hashes: List<String>): Int? = awaitCancellation()
         }
         val slots = FamilySlots(store, silent, play) { "code" }
         assertFalse(slots.knowsAll())
