@@ -491,6 +491,10 @@ interface ConversationDao {
     @Query("UPDATE conversations SET scan_intake = :intake, scan_nonce = :nonce WHERE id = :conversationId AND status = 'PENDING'")
     suspend fun setScan(conversationId: String, intake: String, nonce: String?): Int
 
+    /** The ACTIVE chats and groups with traffic since [since], blocked contacts left out, the most recently active first. */
+    @Query("SELECT * FROM conversations WHERE type IN ('DIRECT', 'GROUP') AND status = 'ACTIVE' AND blocked = 0 AND timestamp >= :since ORDER BY timestamp DESC")
+    suspend fun activeSince(since: Long): List<ConversationEntity>
+
     /** Every ACTIVE direct chat, the most recently active first. */
     @Query("SELECT * FROM conversations WHERE type = 'DIRECT' AND status = 'ACTIVE' ORDER BY timestamp DESC")
     suspend fun getActiveDirectConversations(): List<ConversationEntity>

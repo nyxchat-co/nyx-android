@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.pay
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -261,7 +262,9 @@ fun engineOf(
     devices: PayDevices = PayDevices.Alone,
     tokensChanged: () -> Unit = {},
     markInvites: () -> Unit = {},
+    chats: ActiveChats = ActiveChats { emptyList() },
+    background: CoroutineScope? = null,
 ): PayEngine {
     val keys = PayKeys(crypto, AnyDirectoryKey, source, state, clock)
-    return PayEngine(wallet, keys, crypto, issuer, funds, entitlements, state, parking, clock, pauses.pause, Random(7), devices, tokensChanged, markInvites)
+    return PayEngine(wallet, keys, crypto, issuer, funds, entitlements, state, parking, clock, pauses.pause, Random(7), devices, tokensChanged, markInvites, chats, background)
 }

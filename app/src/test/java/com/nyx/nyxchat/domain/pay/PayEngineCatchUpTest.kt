@@ -1,0 +1,108 @@
+package com.nyx.nyxchat.domain.pay
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The marks of the chats that nothing else would ask for: a new month, a restore, a first batch. */
+class PayEngineCatchUpTest {
+    private val january = "2027-01"
+    private val secondOfJanuary = PayEpoch.startMillis(january) + 30L * 60 * 60 * 1000
+    private val wallet = MemoryWallet()
+    private val state = MemoryState()
+    private val funds = ScriptedFunds(epoch = january, mailboxes = setOf("mailbox"))
+    private val pauses = Pauses()
+    private val background = CoroutineScope(Dispatchers.Unconfined)
+
+    private fun engine(now: Long, vararg chats: ActiveChat) = engineOf(
+        wallet = wallet,
+        state = state,
+        funds = funds,
+        now = now,
+        pauses = pauses,
+        chats = { since -> chats.toList().also { assertEquals(PayEpoch.startMillis("2026-12"), since) } },
+        background = background,
+    )
+
+    private fun named() = funds.frames.map { frame -> frame.map { it.did } }
+
+    @Test
+    fun `a session in a new month marks both sides of each active chat, once, though the marks of last month are gone`() = runTest {
+        wallet.give(january, 100)
+        val engine = engine(secondOfJanuary, ActiveChat("own-1", listOf("peer-1")), ActiveChat("own-2", emptyList()))
+
+        engine.run()
+        engine.run()
+
+        assertEquals(listOf(listOf("own-1", "peer-1", "own-2")), named())
+        assertEquals(emptyList<Long>(), pauses.taken)
+    }
+
+    @Test
+    fun `a mark that stands already costs no token and is not asked for again`() = runTest {
+        wallet.give(january, 100)
+        funds.word = "already"
+        val engine = engine(secondOfJanuary, ActiveChat("own", listOf("peer")))
+
+        engine.markChats()
+        engine.markChats()
+
+        assertEquals(1, funds.frames.size)
+        assertEquals(100, wallet.freshCount(january))
+    }
+
+    @Test
+    fun `the first batch of a month marks the chats when it arrives`() = runTest {
+        val engine = engineOf(wallet = wallet, state = state, crypto = ContractCrypto(batch = 40), funds = ScriptedFunds(), chats = { listOf(ActiveChat("own", listOf("peer"))) }, background = background)
+
+        engine.resume()
+
+        assertEquals(setOf("own", "peer"), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `tokens are left for new contacts, and the most recent chats go first`() = runTest {
+        wallet.give(january, PayEngine.CHAT_RESERVE + 2)
+
+        engine(secondOfJanuary, ActiveChat("new", listOf("new-peer")), ActiveChat("old", listOf("old-peer"))).markChats()
+
+        assertEquals(listOf(listOf("new", "new-peer")), named())
+    }
+
+    @Test
+    fun `on the first day of a month the marks wait up to ten minutes, drawn once`() = runTest {
+        wallet.give(january, 100)
+
+        engine(PayEpoch.startMillis(january) + 1, ActiveChat("own", listOf("peer"))).markChats()
+
+        assertTrue(pauses.taken.single() in 1..PayEngine.CATCH_UP_SPREAD_MS)
+        assertEquals(1, state.notBefores.size)
+    }
+
+    @Test
+    fun `more DIDs than one frame holds are spread over the minute`() = runTest {
+        wallet.give(january, 200)
+
+        engine(secondOfJanuary, ActiveChat("own", List(70) { "peer-$it" })).markChats()
+
+        assertEquals(listOf(64, 7), funds.frames.map { it.size })
+        assertEquals(listOf(PayEngine.FRAME_GAP_MS), pauses.taken)
+    }
+
+    @Test
+    fun `a mailbox chat is marked on its own link alone, at a time of its own`() = runTest {
+        wallet.give(january, 100)
+        val engine = engine(secondOfJanuary, ActiveChat("mailbox", listOf("peer")))
+
+        engine.markChats()
+        assertTrue(funds.frames.isEmpty())
+
+        engine.renewVia("mailbox")
+        assertEquals(listOf(listOf("peer", "mailbox")), named())
+        assertEquals(listOf<String?>("mailbox"), funds.vias)
+        assertTrue(pauses.taken.single() in 1..PayEngine.MAILBOX_SPREAD_MS)
+    }
+}

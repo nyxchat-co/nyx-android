@@ -2,8 +2,11 @@ package com.nyx.nyxchat.domain.pay
 
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -49,6 +52,8 @@ class PayEngine internal constructor(
     private val devices: PayDevices = PayDevices.Alone,
     private val tokensChanged: () -> Unit = {},
     private val markInvites: () -> Unit = {},
+    private val chats: ActiveChats = ActiveChats { emptyList() },
+    private val background: CoroutineScope? = null,
 ) : PayFunding,
     PaySession {
 
@@ -65,14 +70,17 @@ class PayEngine internal constructor(
         devices: PayDevices,
         status: dagger.Lazy<ObserveSubscriptionUseCase>,
         invites: dagger.Lazy<InviteRepository>,
+        chats: ActiveChats,
+        @com.nyx.nyxchat.di.WebSocketScope background: CoroutineScope,
     ) : this(
         wallet, keys, crypto, issuer, funds, entitlements, state, parking, System::currentTimeMillis, { delay(it) }, Random.Default, devices,
-        { status.get().refresh() }, { invites.get().markInvites() },
+        { status.get().refresh() }, { invites.get().markInvites() }, chats, background,
     )
 
     private val issueLock = Mutex()
     private val fundLock = Mutex()
     private val giveLock = Mutex()
+    private val catchUpLock = Mutex()
     private val abandoned = HashSet<String>()
 
     /** Months not started yet that no credential is paid into. */
@@ -85,7 +93,7 @@ class PayEngine internal constructor(
     override suspend fun run() {
         parking.restore()
         // With the tokens the wallet holds already, before any wait; a batch that arrives asks again
-        markInvites()
+        catchUp()
         var hold = issueAll(immediate = false, sleepHolds = false)
         renewFunding()
         giveToDevices()
@@ -103,6 +111,7 @@ class PayEngine internal constructor(
         issueLock.withLock { unpaidAhead.clear() }
         PayEpoch.wanted(clock()).forEach { state.setNotBefore("$WAIT$it", 0) }
         ensureIssued(immediate = true)
+        catchUp()
     }
 
     /**
@@ -248,7 +257,7 @@ class PayEngine internal constructor(
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
     /** The time a renewal under [key] may start, drawn the first time it is asked and kept after. */
-    private fun notBeforeOf(key: String, now: Long): Long = state.notBefore(key) ?: (now + random.nextLong(RENEWAL_SPREAD_MS)).also { state.setNotBefore(key, it) }
+    private fun notBeforeOf(key: String, now: Long, spread: Long = RENEWAL_SPREAD_MS): Long = state.notBefore(key) ?: (now + random.nextLong(spread)).also { state.setNotBefore(key, it) }
 
     private suspend fun issue(epoch: String, credentials: List<Credential>, lapseOnRefusal: Boolean = true): Step {
         var alreadyIssued = false
@@ -344,7 +353,7 @@ class PayEngine internal constructor(
         }
         state.lapsed = false
         tokensChanged()
-        markInvites()
+        catchUp()
         return true
     }
 
@@ -384,6 +393,63 @@ class PayEngine internal constructor(
         }
     }
 
+    /** The marks the wallet can pay for and that nothing has asked for yet: a new month, a restore, a first batch. Nobody waits for them. */
+    private fun catchUp() {
+        markInvites()
+        background?.launch {
+            try {
+                markChats()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "The marks of the chats were not caught up: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /**
+     * Marks for this month our own DID and the peers' of every chat with traffic in this month or the last, most recent first,
+     * when they have no mark yet, and leaves [CHAT_RESERVE] tokens for new contacts. The chats come from the chat tables, so
+     * it works when the marks of last month are gone. On the first day of a month it waits a random time of up to
+     * [CATCH_UP_SPREAD_MS], drawn once; on any other day it starts at once. Chats on a mailbox are left to [renewVia].
+     */
+    suspend fun markChats() = catchUpLock.withLock {
+        val epoch = funds.sessionEpoch() ?: return@withLock
+        val missing = chats.since(PayEpoch.startMillis(PayEpoch.previous(epoch))).filterNot { funds.isMailbox(it.own) }
+            .flatMap { listOf(it.own) + it.peers }.distinct().filterNot { wallet.isFunded(it, MarkKind.IN, epoch) }
+        val due = missing.take((wallet.freeCount(epoch) - CHAT_RESERVE).coerceAtLeast(0))
+        if (due.isEmpty()) return@withLock
+        val now = clock()
+        if (now - PayEpoch.startMillis(epoch) < DAY_MS) {
+            val wait = notBeforeOf("chats-$epoch", now, CATCH_UP_SPREAD_MS) - now
+            if (wait > 0) pause(wait)
+        }
+        due.chunked(MAX_ITEMS).forEachIndexed { i, dids ->
+            if (i > 0) pause(FRAME_GAP_MS)
+            if (funds.sessionEpoch() != epoch) return@withLock
+            fundLock.withLock {
+                fundIn(epoch, dids.filterNot { wallet.isFunded(it, MarkKind.IN, epoch) }, MarkKind.IN, ownDid = null, group = null)
+            }
+        }
+    }
+
+    /** [markChats] for the one chat of [mailbox], on its own link: at a random time of its own within [MAILBOX_SPREAD_MS], so two mailboxes are not marked together. */
+    private suspend fun markMailboxChat(mailbox: String) {
+        val now = clock()
+        val epoch = PayEpoch.of(now)
+        if (wallet.freeCount(epoch) <= CHAT_RESERVE) return
+        val chat = chats.since(PayEpoch.startMillis(PayEpoch.previous(epoch))).firstOrNull { it.own == mailbox } ?: return
+        if ((chat.peers + mailbox).all { wallet.isFunded(it, MarkKind.IN, epoch) }) return
+        // The row keeps one time, and in the last week of a month it is the one of the renewal
+        val renewing = PayEpoch.next(epoch) in PayEpoch.wanted(now)
+        val notBefore = state.mailboxNotBefore(mailbox, epoch)
+            ?: (now + random.nextLong(MAILBOX_SPREAD_MS)).also { if (!renewing) state.setMailboxNotBefore(mailbox, epoch, it) }
+        if (notBefore > now) pause(notBefore - now)
+        fundLock.withLock {
+            fundIn(epoch, chat.peers.filterNot { wallet.isFunded(it, MarkKind.IN, epoch) }, MarkKind.IN, ownDid = mailbox, group = null)
+        }
+    }
+
     /**
      * The renewal of the marks that went out on the link of [mailbox], called when that link has just
      * authenticated: they are marked again for the next epoch, on that link and no other, once a due time has
@@ -398,6 +464,7 @@ class PayEngine internal constructor(
     override suspend fun forgetMailbox(mailbox: String) = wallet.forgetMarksVia(mailbox)
 
     override suspend fun renewVia(mailbox: String) {
+        markMailboxChat(mailbox)
         val now = clock()
         val current = PayEpoch.of(now)
         val next = PayEpoch.next(current)
@@ -523,7 +590,7 @@ class PayEngine internal constructor(
         wallet.addTokens(given.epoch, given.tokens)
         // The status reads the wallet, so a notice that said the tokens ran out is taken back
         tokensChanged()
-        markInvites()
+        catchUp()
         parking.tokensArrived()
     }
 
@@ -534,6 +601,15 @@ class PayEngine internal constructor(
         const val RATE_LIMIT_WAIT_MS = 60_000L
         const val RATE_LIMIT_RETRIES = 3
         const val MAX_ITEMS = 64
+        const val CATCH_UP_SPREAD_MS = 10L * 60 * 1000
+        const val MAILBOX_SPREAD_MS = 60L * 60 * 1000
+
+        /** The mediator takes 10 `fund` frames a minute; the rest are left to the messages of that minute. */
+        const val FRAME_GAP_MS = 10_000L
+
+        /** The tokens the catch-up of the chats leaves for new contacts. */
+        const val CHAT_RESERVE = 32
+        private const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** The part of a month's tokens that invites never take, one in this many: a person who opens the QR screen all day must still be able to write. */
         const val INVITE_RESERVE = 4

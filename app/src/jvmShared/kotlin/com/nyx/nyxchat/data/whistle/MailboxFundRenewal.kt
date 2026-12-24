@@ -25,15 +25,18 @@ class MailboxFundRenewal @Inject internal constructor(
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
-            links.authentications.collect { did ->
-                try {
-                    pay.renewVia(did)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Logger.w(TAG, "A mailbox renewal failed (${e.javaClass.simpleName})")
-                }
-            }
+            // Each on its own: a mailbox may wait for its due time, and the others do not wait with it
+            links.authentications.collect { did -> launch { renew(did) } }
+        }
+    }
+
+    private suspend fun renew(did: String) {
+        try {
+            pay.renewVia(did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A mailbox renewal failed (${e.javaClass.simpleName})")
         }
     }
 

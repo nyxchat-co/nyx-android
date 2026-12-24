@@ -637,6 +637,10 @@ interface MessageDao :
             "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status <> 'READ' AND messages.wire_id <> messages.id))",
     )
     suspend fun clampUnreadCounts(): Int
+
+    /** When we last wrote in [conversationId] from [ownDid], since [since], counting only what the mediator took; null for never. */
+    @Query("SELECT MAX(timestamp) FROM messages WHERE conversation_id = :conversationId AND wire_sender_id = :ownDid AND status IN ('SENT', 'DELIVERED', 'READ') AND timestamp >= :since")
+    suspend fun lastSentFrom(conversationId: String, ownDid: String, since: Long): Long?
 }
 
 /** A message's local id with its identity, `senderId` being the wire sender; see [MessageDao.resolveWireIds]. */
