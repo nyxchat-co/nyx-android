@@ -179,6 +179,7 @@ class SessionOpenHelperRoomTest {
 
     @Test
     fun `damage a query meets is told to the session once, reads as the lock's refusal and deletes nothing`() = runBlocking {
+        database.contactDao().insertContact(contact("a"))
         val damaged = damage(page = contactsPage())
         val told = AtomicInteger()
         factory.openForSession(onDamaged = { told.incrementAndGet() })
