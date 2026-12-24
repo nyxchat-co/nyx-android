@@ -29,7 +29,7 @@ internal sealed interface DecodeOutcome {
  *
  * 1. the request: a target inside the caps, and a thumbnail only as JPEG;
  * 2. the input, read up to the kind's byte cap and refused one byte past it;
- * 3. the first bytes, which must be the JPEG or PNG the request names;
+ * 3. the first bytes, which must be the format the request names;
  * 4. the header: its media type is that same format, it is not animated, and its dimensions are
  *    within the kind's side cap and 50 MP. API 28+ reads it in `ImageDecoder`'s
  *    `OnHeaderDecodedListener`, which runs before any pixel memory exists; below that
@@ -38,7 +38,7 @@ internal sealed interface DecodeOutcome {
  * Only then does it decode, straight to the request's output size (`setTargetSize`, or an
  * `inSampleSize` and a final scale below API 28), with the software allocator, into sRGB
  * ARGB_8888. It never asks for a drawable, so no animated path runs, and the format checks keep
- * HEIF, WebP and GIF away from every decoder.
+ * HEIF away from every decoder.
  *
  * [sdkInt] picks the path; it is the device's own outside tests, which use it to run the API 26
  * path on a newer runtime.

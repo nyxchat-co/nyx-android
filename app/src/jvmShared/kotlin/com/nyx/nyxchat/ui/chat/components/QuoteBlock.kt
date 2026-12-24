@@ -59,7 +59,8 @@ internal fun QuoteBlock(
     modifier: Modifier = Modifier,
     bubbleFill: Color = Color.Unspecified,
 ) {
-    val shape = RoundedCornerShape(Dimensions.cornerRadiusMedium)
+    // Square where the bar is, so the fill runs straight into it
+    val shape = RoundedCornerShape(topEnd = Dimensions.cornerRadiusMedium, bottomEnd = Dimensions.cornerRadiusMedium)
     val textColor = MessageItemDefaults.dimmedText(onBubble, quoteFill(onBubble, bubbleFill))
     Row(
         modifier = modifier

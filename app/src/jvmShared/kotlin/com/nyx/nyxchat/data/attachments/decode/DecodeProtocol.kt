@@ -65,7 +65,8 @@ enum class DecodeKind(internal val code: Int, internal val maxInputBytes: Int, i
 /**
  * The formats the isolated decoder takes. A peer's still image renders as [JPEG] or [PNG]; [GIF] and
  * [WEBP] are the sanitized animations whose first frame is decoded, for a person who has turned
- * animations off, and the stills their frames are split into. HEIF is not among them.
+ * animations off, and the stills their frames are split into. [WEBP] is also the picture of a page this
+ * phone previews itself. HEIF is not among them.
  */
 enum class ImageFormat(
     internal val code: Int,

@@ -24,6 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerState
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerViewModel
 import com.nyx.nyxchat.ui.components.BottomSheetModal
@@ -158,6 +159,7 @@ internal fun ColumnScope.ForwardPickerContent(
                     value = state.comment,
                     onValueChange = onCommentChange,
                     label = stringResource(R.string.forward_comment_hint),
+                    keyboardOptions = ComposerKeyboard.keyboardOptions(asksIncognito = true),
                     maxLines = COMMENT_MAX_LINES,
                 )
             }
