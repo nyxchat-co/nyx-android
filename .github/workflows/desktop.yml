@@ -24,18 +24,18 @@ env:
 jobs:
   desktop:
     name: Desktop ${{ matrix.system }}
-    runs-on: ${{ vars[matrix.runner] || matrix.hosted }}
+    runs-on: ${{ matrix.hosted }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # The Linux leg runs FFmpeg in bubblewrap, whose user namespace AppArmor refuses on our own runners
+        # The Linux leg runs FFmpeg in bubblewrap
         include: >-
           ${{ fromJSON(inputs.all_platforms && '[
-          {"system":"linux-x64","runner":"RUNNER_LINUX_BWRAP","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"},
-          {"system":"macos-arm64","runner":"RUNNER_MAC","hosted":"macos-26","package":"packageDmg","installers":"desktopApp/build/compose/binaries/main/dmg/*.dmg"},
-          {"system":"windows-x64","runner":"RUNNER_WINDOWS","hosted":"windows-2025","package":"packageMsi","installers":"desktopApp/build/compose/binaries/main/msi/*.msi"}]' || '[
-          {"system":"linux-x64","runner":"RUNNER_LINUX_BWRAP","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"}]') }}
+          {"system":"linux-x64","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"},
+          {"system":"macos-arm64","hosted":"macos-26","package":"packageDmg","installers":"desktopApp/build/compose/binaries/main/dmg/*.dmg"},
+          {"system":"windows-x64","hosted":"windows-2025","package":"packageMsi","installers":"desktopApp/build/compose/binaries/main/msi/*.msi"}]' || '[
+          {"system":"linux-x64","hosted":"ubuntu-24.04","package":"packageDeb","installers":"desktopApp/build/compose/binaries/main/deb/*.deb"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
