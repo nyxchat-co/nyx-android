@@ -34,7 +34,7 @@ class AvatarGradient internal constructor(val pair: Int, val angle: Double) {
     }
 
     companion object {
-        const val PAIRS = 8
+        const val PAIRS = 16
 
         /**
          * The seed of your own avatar. A chat id differs on every device, so it cannot match across linked devices; the id that
