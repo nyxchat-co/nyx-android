@@ -5,6 +5,8 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
+import com.nyx.nyxchat.domain.auth.ChatsRefusedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
 import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
@@ -56,6 +58,8 @@ data class LogInUiState(
     val biometricEnrolCipher: Cipher? = null,
     /** This build cannot read the chats on the phone, and the person is asked to update. */
     val chatsUnreadable: Boolean = false,
+    /** The database with the chats is damaged, found at this PIN or in the session it opened. */
+    val chatsDamaged: Boolean = false,
 )
 
 @HiltViewModel
@@ -136,6 +140,9 @@ constructor(
 
     init {
         observePinAttempts()
+        viewModelScope.launch {
+            authStateManager.chatsDamaged.collect { if (it) showChatsDamaged() }
+        }
     }
 
     private fun observePinAttempts() {
@@ -290,7 +297,8 @@ constructor(
             return
         }
         biometricPromptOffered = true
-        preparePrompt(promptNow = true)
+        // The notice about damaged chats is read first; the fingerprint button opens the prompt
+        preparePrompt(promptNow = !_uiState.value.chatsDamaged)
     }
 
     /** Prepares a decrypt cipher and shows the fingerprint screen, with the prompt when [promptNow]. */
@@ -357,8 +365,8 @@ constructor(
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
                 checkPin(enteredPin)
-            } catch (e: ChatsUnreadableException) {
-                showChatsUnreadable()
+            } catch (e: ChatsRefusedException) {
+                showChatsRefused(e)
             } finally {
                 isValidating = false
             }
@@ -385,7 +393,7 @@ constructor(
                 }
 
                 // The keys are in the gate: a biometric block is wrapped before HOME shows
-                if (biometricEnrolDue) startBiometricEnrol() else _uiState.value = _uiState.value.copy(loginSuccess = true)
+                if (biometricEnrolDue) startBiometricEnrol() else finishLogin()
             }
             is ValidatePinUseCase.Result.InvalidPin -> {
                 val attemptInfo = getPinAttemptInfoUseCase().first()
@@ -440,21 +448,42 @@ constructor(
         }
     }
 
+    /** On to HOME, unless the session it opened is already locked over its damaged database. */
+    private fun finishLogin() {
+        if (!authStateManager.chatsDamaged.value) _uiState.value = _uiState.value.copy(loginSuccess = true)
+    }
+
+    private fun showChatsRefused(refusal: ChatsRefusedException) = when (refusal) {
+        is ChatsUnreadableException -> {
+            showOnPinPad(R.string.chats_unreadable)
+            _uiState.value = _uiState.value.copy(chatsUnreadable = true)
+        }
+        is ChatsDamagedException -> showChatsDamaged()
+    }
+
+    private fun showChatsDamaged() {
+        showOnPinPad(R.string.chats_damaged_title)
+        _uiState.value = _uiState.value.copy(chatsDamaged = true, loginSuccess = false)
+    }
+
     /** The PIN was right and the database stays closed. The pad says it too, for the call's PIN step, which has no modal. */
-    private fun showChatsUnreadable() {
+    private fun showOnPinPad(message: Int) {
         typedPin = ""
         _uiState.value = _uiState.value.copy(
             showPinInput = true,
             pinLength = 0,
             shouldResetPin = true,
             showError = true,
-            errorMessage = strings.getString(R.string.chats_unreadable),
-            chatsUnreadable = true,
+            errorMessage = strings.getString(message),
         )
     }
 
     fun onChatsUnreadableDismissed() {
         _uiState.value = _uiState.value.copy(chatsUnreadable = false)
+    }
+
+    fun onChatsDamagedDismissed() {
+        _uiState.value = _uiState.value.copy(chatsDamaged = false)
     }
 
     /** Empties the PIN pad after a check that ended without an answer. */
@@ -492,8 +521,8 @@ constructor(
             isBiometricUnlocking = true
             try {
                 unlockWithFingerprint(cipher)
-            } catch (e: ChatsUnreadableException) {
-                showChatsUnreadable()
+            } catch (e: ChatsRefusedException) {
+                showChatsRefused(e)
             } finally {
                 isBiometricUnlocking = false
             }
@@ -509,8 +538,7 @@ constructor(
         when (unlocked) {
             UnlockWithBiometricUseCase.Result.Success -> {
                 recoverInterruptedRestore()
-
-                _uiState.value = _uiState.value.copy(loginSuccess = true)
+                finishLogin()
             }
             UnlockWithBiometricUseCase.Result.Invalidated -> onBiometricInvalidated()
             UnlockWithBiometricUseCase.Result.Expired -> retryBiometricOrFallBack()
@@ -579,7 +607,7 @@ constructor(
         launchWithErrorHandling {
             _uiState.value = _uiState.value.copy(biometricEnrolCipher = null)
             if (cipher != null && enrollBiometricWrap(EnrollBiometricWrapUseCase.Params(cipher)) == EnrollBiometricWrapUseCase.Result.Success) {
-                _uiState.value = _uiState.value.copy(loginSuccess = true)
+                finishLogin()
             } else {
                 declineBiometricEnrol()
             }
@@ -597,7 +625,8 @@ constructor(
     private suspend fun declineBiometricEnrol() {
         setBiometricsEnabled(SetBiometricsEnabledUseCase.Params(false))
         removeBiometricBlock()
-        _uiState.value = _uiState.value.copy(biometricsEnabled = false, biometricEnrolCipher = null, loginSuccess = true)
+        _uiState.value = _uiState.value.copy(biometricsEnabled = false, biometricEnrolCipher = null)
+        finishLogin()
     }
 
     fun onWrongPinModalDismissed() {

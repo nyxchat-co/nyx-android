@@ -3,6 +3,8 @@ package com.nyx.nyxchat.data.crypto
 import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -11,21 +13,27 @@ import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.openWithTestKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -33,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Real Room, built as the app builds it, over [SessionOpenHelper]: what Room's cached database
@@ -49,7 +58,8 @@ import org.robolectric.annotation.Config
 class SessionOpenHelperRoomTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val keyGate = KeyGate()
-    private val factory = SessionOpenHelperFactory(keyGate, { database }) { FrameworkSQLiteOpenHelperFactory() }
+    private val migrations = RoomDatabase.MigrationContainer()
+    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations) { FrameworkSQLiteOpenHelperFactory() }
     private val encryption = DatabaseEncryptionHelper(keyGate, factory)
     private lateinit var database: AppDatabase
     private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
@@ -80,7 +90,12 @@ class SessionOpenHelperRoomTest {
     private fun reopenAfter(vararg migrations: Migration, change: (SQLiteDatabase) -> Unit) {
         database.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use(change)
-        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).addMigrations(*migrations).build()
+        reopen(*migrations)
+    }
+
+    private fun reopen(vararg steps: Migration) {
+        migrations.addMigrations(*steps)
+        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).addMigrations(*steps).build()
         encryption.attachToLock(database)
     }
 
@@ -117,6 +132,79 @@ class SessionOpenHelperRoomTest {
 
         assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
         assertEquals(35, database.openHelper.writableDatabase.version)
+    }
+
+    @Test
+    fun `a failed step or an altered schema is not a file of another version, and the file stays as it was`() = runBlocking {
+        val throwing = object : Migration(33, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) = error("step")
+        }
+        val incomplete = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE contacts")
+        }
+        val alterations = listOf<(SQLiteDatabase) -> Unit>(
+            { it.version = 33 },
+            { it.version = 34 },
+            { it.execSQL("UPDATE room_master_table SET identity_hash = 'other'") },
+        )
+        for (alter in alterations) {
+            factory.openForSession()
+            database.contactDao().insertContact(contact("kept"))
+            val hash = database.openHelper.writableDatabase.query("SELECT identity_hash FROM room_master_table").use {
+                it.moveToFirst()
+                it.getString(0)
+            }
+            reopenAfter(throwing, incomplete, change = alter)
+
+            assertThrows(IllegalStateException::class.java) { runBlocking { factory.openForSession() } }
+
+            reopenAfter {
+                it.version = 35
+                it.execSQL("UPDATE room_master_table SET identity_hash = '$hash'")
+            }
+            assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
+            database.contactDao().deleteContactById("kept")
+        }
+    }
+
+    @Test
+    fun `a file damaged on its first page is refused at the PIN and never deleted`() = runBlocking {
+        val damaged = damage(page = 0)
+
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { factory.openForSession() } }
+
+        database.close()
+        assertArrayEquals(damaged, context.getDatabasePath(FILE).readBytes())
+    }
+
+    @Test
+    fun `damage a query meets is told to the session once, reads as the lock's refusal and deletes nothing`() = runBlocking {
+        val damaged = damage(page = contactsPage())
+        val told = AtomicInteger()
+        factory.openForSession(onDamaged = { told.incrementAndGet() })
+
+        repeat(2) {
+            val failure = runCatching { database.contactDao().getContactCount() }.exceptionOrNull()
+            assertTrue("failed with $failure", failure is SQLiteDatabaseCorruptException && failure.isLockRefusal())
+        }
+        val first = runCatching { database.contactDao().getAllContacts().firstOrRefusal() }.exceptionOrNull()
+        assertTrue("failed with $first", first?.isLockRefusal() == true)
+        assertEquals(1, told.get())
+
+        // A PIN that finds the database still open, as during a call: the connection is a new one
+        val underTheLastSession = database.openHelper.writableDatabase.query("SELECT * FROM account")
+        factory.openForSession(onDamaged = { told.incrementAndGet() })
+        assertTrue(runCatching { underTheLastSession.moveToFirst() }.exceptionOrNull()?.isLockRefusal() == true)
+        assertNull(database.accountDao().observeAvatarRev().first())
+        assertEquals(1, told.get())
+
+        // The lock and the next PIN: what is not damaged still reads
+        lock()
+        keyGate.openWithTestKeys()
+        factory.openForSession()
+        assertNull(database.accountDao().observeAvatarRev().first())
+        database.close()
+        assertArrayEquals(damaged, context.getDatabasePath(FILE).readBytes())
     }
 
     @Test
@@ -267,11 +355,29 @@ class SessionOpenHelperRoomTest {
         assertEquals(null, failure.rootOf(KeyGateClosedException::class.java))
     }
 
+    /** Overwrites a part of [page] in the closed file and opens it again; returns what the file then holds. */
+    private fun damage(page: Int): ByteArray {
+        database.openHelper.writableDatabase
+        database.close()
+        val file = context.getDatabasePath(FILE)
+        val damaged = file.readBytes().also { it.fill(0x5a, page * PAGE_BYTES, page * PAGE_BYTES + 100) }
+        file.writeBytes(damaged)
+        reopen()
+        return damaged
+    }
+
+    /** The first page of the contacts table, counted from 0. */
+    private fun contactsPage(): Int = database.openHelper.writableDatabase.query("SELECT rootpage FROM sqlite_master WHERE name = 'contacts'").use {
+        it.moveToFirst()
+        it.getInt(0) - 1
+    }
+
     private suspend fun next(channel: Channel<List<String>>): List<String> = withTimeout(10_000) { channel.receive() }
 
     private fun <T : Throwable> Throwable.rootOf(type: Class<T>): Throwable? = generateSequence(this) { it.cause }.firstOrNull { type.isInstance(it) }
 
     private companion object {
         const val FILE = "session-helper-room-test.db"
+        const val PAGE_BYTES = 4096
     }
 }

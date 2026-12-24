@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.gcall.GroupCall
@@ -49,7 +50,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -385,7 +385,7 @@ class GroupCallRuntime @Inject constructor(
     private fun rosterDids(current: Live): Collection<String> = roster.keys
 
     private suspend fun rosterOf(groupId: String, ourDid: String): Map<String, RosterEntry> {
-        val members = groups.get().getGroupMembers(groupId).first()
+        val members = groups.get().getGroupMembers(groupId).firstOrRefusal()
         roster = members.filter { it.groupDid != ourDid }.associate { it.groupDid to it.entry() }
         return roster
     }

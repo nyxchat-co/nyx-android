@@ -14,6 +14,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -61,6 +62,23 @@ class DesktopDatabaseTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun aDamagedFileFailsItsQueriesAndIsNotDeleted() = runBlocking {
+        val db = open()
+        db.accountDao().setAvatarRev(1)
+        db.close()
+        val damaged = file.readBytes().also { it.fill(0x5a, 200, 300) }
+        file.writeBytes(damaged)
+
+        val reopened = open()
+        try {
+            assertFailsWith<SQLiteException> { reopened.accountDao().observeAvatarRev().first() }
+        } finally {
+            reopened.close()
+        }
+        assertContentEquals(damaged, file.readBytes())
     }
 
     @Test

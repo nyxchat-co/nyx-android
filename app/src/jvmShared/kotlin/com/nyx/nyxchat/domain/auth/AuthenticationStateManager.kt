@@ -165,6 +165,14 @@ constructor(
     private val _isLocked = MutableStateFlow(false)
     val isLocked: StateFlow<Boolean> = _isLocked.asStateFlow()
 
+    private val _chatsDamaged = MutableStateFlow(false)
+
+    /**
+     * True from the moment a query of the open session finds the database damaged until the next
+     * PIN. The session is locked on it, and the login screen says why.
+     */
+    val chatsDamaged: StateFlow<Boolean> = _chatsDamaged.asStateFlow()
+
     /**
      * Called when the user completes the ENTIRE setup flow (after accepting Terms).
      * This happens after: Welcome → PIN Setup → Privacy level → Appearance → Biometrics → About You → Terms & Conditions
@@ -180,8 +188,8 @@ constructor(
         withContext(NonCancellable) {
             sessionMutex.withLock {
                 check(chooseInitialLevel.get().ensureChosen()) { "No privacy level could be stored" }
-                _isSetupCompleted.value = true
                 startSession()
+                _isSetupCompleted.value = true
             }
 
             initializeNaviaIfNeeded()
@@ -489,13 +497,7 @@ constructor(
 
         // After the handlers, which write to the database, and before Navia closes: the database
         // drops its passphrase, and the next query waits for a PIN
-        try {
-            databaseLock.closeForLock()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.e(TAG, "❌ Error closing the database for $event: ${e.javaClass.simpleName}")
-        }
+        closeDatabase(event)
 
         try {
             naviaInitializer.cleanupOnLogout()
@@ -508,12 +510,23 @@ constructor(
         }
     }
 
+    private suspend fun closeDatabase(event: String) {
+        try {
+            databaseLock.closeForLock()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "❌ Error closing the database for $event: ${e.javaClass.simpleName}")
+        }
+    }
+
     /**
      * Opens the session at a PIN: drops the lock of the previous session, with a close it may
      * still be waiting to run, opens the [KeyGate] and turns `isAuthenticated` true. Called under
      * [sessionMutex]. The gate opens first because WebSocketInitializer dials as soon as
      * `isAuthenticated` turns true, and the dial packs its AUTH frame with a lazy Navia open.
-     * A database that does not open closes the gate again, and the session stays unauthenticated.
+     * A database that does not open closes the gate again and gives its passphrase back, and the
+     * session stays unauthenticated.
      *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess].
@@ -521,11 +534,14 @@ constructor(
     private suspend fun startSession() {
         cancelLockTeardown()
         _isLocked.value = false
+        _chatsDamaged.value = false
         keyGate.open()
         try {
-            databaseLock.openForSession()
-        } catch (e: Exception) {
+            databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
+        } catch (e: Throwable) {
             keyGate.close()
+            // The open that failed left the passphrase with the database
+            closeDatabase(event = "refused start")
             throw e
         }
         _isAuthenticated.value = true

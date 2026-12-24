@@ -469,6 +469,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Обновить</string>
     <string name="chats_unreadable">Эта версия Nyx не может открыть ваши чаты. Обновите Nyx в том магазине, откуда вы его установили.</string>
+    <string name="chats_damaged_title">Не удалось прочитать ваши чаты</string>
+    <string name="chats_damaged">Файл с вашими чатами на этом телефоне повреждён. Nyx ничего не удалил. Перезапустите телефон и снова введите PIN. Если это не поможет и у вас есть файл резервной копии, переустановите Nyx и восстановите её. Переустановка сотрёт чаты на этом телефоне.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Продолжить чтение</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

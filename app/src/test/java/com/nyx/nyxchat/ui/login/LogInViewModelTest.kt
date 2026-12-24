@@ -7,6 +7,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.DatabaseLock
 import com.nyx.nyxchat.domain.auth.KeyGate
@@ -157,7 +158,7 @@ class LogInViewModelTest {
 
     @Test
     fun `chats this build cannot read ask for an update, with no session and the gate closed`() = runTest {
-        whenever(databaseLock.openForSession()).thenThrow(ChatsUnreadableException(IllegalStateException()))
+        whenever(databaseLock.openForSession(any())).thenThrow(ChatsUnreadableException(IllegalStateException()))
         val viewModel = viewModel()
 
         viewModel.onPinChange(PIN)
@@ -170,6 +171,44 @@ class LogInViewModelTest {
 
         viewModel.onChatsUnreadableDismissed()
         assertFalse(viewModel.uiState.value.chatsUnreadable)
+    }
+
+    @Test
+    fun `damaged chats are named at the PIN that finds them, and a dismissed notice does not stop the next PIN`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenThrow(ChatsDamagedException(IllegalStateException())).thenReturn(Unit)
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.chatsDamaged)
+        assertFalse(viewModel.uiState.value.chatsUnreadable)
+        assertFalse(manager.isAuthenticated.value)
+        assertFalse(keyGate.isOpen)
+
+        viewModel.onChatsDamagedDismissed()
+        assertFalse(viewModel.uiState.value.chatsDamaged)
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+    }
+
+    @Test
+    fun `chats found damaged while the login finishes keep it from HOME, and the next login screen says why`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenAnswer { it.getArgument<() -> Unit>(0)() }
+        val viewModel = viewModel()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertTrue(viewModel.uiState.value.chatsDamaged)
+
+        val afterTheLock = viewModel(getLockScreenProfileUseCase = profileWithBiometrics(enabled = true))
+        afterTheLock.loadUserData()
+        advanceUntilIdle()
+        assertTrue(afterTheLock.uiState.value.chatsDamaged)
+        assertFalse(afterTheLock.uiState.value.showBiometricPrompt)
     }
 
     @Test

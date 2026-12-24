@@ -468,6 +468,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">更新</string>
     <string name="chats_unreadable">此版本的 Nyx 无法打开你的聊天记录。请从你获取 Nyx 的应用商店更新。</string>
+    <string name="chats_damaged_title">无法读取你的聊天记录</string>
+    <string name="chats_damaged">这台手机上保存聊天记录的文件已损坏。Nyx 没有删除任何内容。请重启手机，然后再次输入 PIN。如果仍然无效且你有备份文件，请重新安装 Nyx 并恢复备份。重新安装会清除这台手机上的聊天记录。</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">继续阅读</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

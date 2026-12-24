@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.data.wake.WakeTags
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -24,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,7 +110,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private suspend fun dialHits(hit: Set<String>) {
         val ids = hit + withContext(io) { store.takePending() }
         if (ids.isEmpty()) return
-        val keys = registry.observeWake().first().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
+        val keys = registry.observeWake().firstOrRefusal().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
         if (keys.isNotEmpty()) scheduler.onHits(keys)
     }
 

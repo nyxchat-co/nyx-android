@@ -221,6 +221,17 @@ fun LogInScreen(
         onDismiss = viewModel::onChatsUnreadableDismissed,
         isError = true,
     )
+
+    InfoModal(
+        isVisible = uiState.chatsDamaged,
+        blursOwnContent = true,
+        title = stringResource(R.string.chats_damaged_title),
+        message = stringResource(R.string.chats_damaged),
+        primaryButtonText = stringResource(R.string.modal_i_understand),
+        onPrimaryClick = viewModel::onChatsDamagedDismissed,
+        onDismiss = viewModel::onChatsDamagedDismissed,
+        isError = true,
+    )
 }
 
 /** The fingerprint unlock page: the greeting, the way to the PIN pad and the sensor button. */

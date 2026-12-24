@@ -1,7 +1,11 @@
 package com.nyx.nyxchat.domain.auth
 
 import android.util.Log
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.crypto.SessionOpenHelper
+import com.nyx.nyxchat.data.crypto.SessionOpenHelperFactory
+import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.model.AppError
@@ -1136,6 +1140,39 @@ class AuthenticationStateManagerTest {
         assertFalse(refusing.isSetupCompleted.value)
     }
 
+    @Test
+    fun `setup is not complete when its session does not start`() = runTest {
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow ChatsUnreadableException(IllegalStateException()) }
+
+        assertThrows(ChatsUnreadableException::class.java) { runBlocking { manager.unlockAndCompleteSetup() } }
+
+        assertFalse(manager.isSetupCompleted.value)
+        assertFalse(manager.isAuthenticated.value)
+    }
+
+    @Test
+    fun `a start the database refuses leaves neither the gate nor the database with a key`() = runTest {
+        for (failure in listOf(ChatsUnreadableException(IllegalStateException()), OutOfMemoryError())) {
+            val database: AppDatabase = mock()
+            val passphrases = mutableListOf<ByteArray>()
+            val lock = SessionOpenHelperFactory(keyGate, { database }) { passphrase ->
+                passphrases += passphrase
+                SupportSQLiteOpenHelper.Factory { mock { on { writableDatabase } doThrow failure } }
+            }
+            val helper = lock.create(SupportSQLiteOpenHelper.Configuration.builder(mock()).name("chats.db").callback(mock()).build()) as SessionOpenHelper
+            whenever(database.openHelper).thenReturn(helper)
+
+            val thrown = assertThrows(Throwable::class.java) { runBlocking { manager(database = lock).unlockAndLogin() } }
+
+            // Coroutines hand a copy out of withContext, with the original as its cause
+            assertTrue("thrown $thrown", generateSequence(thrown) { it.cause }.any { it === failure })
+            assertFalse(keyGate.isOpen)
+            assertFalse(helper.isOpen)
+            assertTrue(passphrases.single().all { it == 0.toByte() })
+            assertThrows(KeyGateClosedException::class.java) { helper.writableDatabase }
+        }
+    }
+
     // the notification permission
 
     @Test
@@ -1681,6 +1718,7 @@ class AuthenticationStateManagerTest {
         cleanups: Provider<Set<AppLockCleanup>> = Provider { setOf(cleanup) },
         pushRemoval: Provider<RemovePushRegistrationUseCase> = Provider { removePushRegistration },
         chooseLevel: Provider<ChooseInitialPrivacyLevelUseCase> = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
+        database: DatabaseLock = databaseLock,
     ) = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
         disconnectWebSocketUseCase = disconnect,
@@ -1691,7 +1729,7 @@ class AuthenticationStateManagerTest {
         appLockCleanups = cleanups,
         attachmentTransfers = Provider { attachmentTransfers },
         keyGate = keyGate,
-        databaseLock = databaseLock,
+        databaseLock = database,
         workHold = workHold,
         stayConnected = stayConnected,
         chooseInitialLevel = chooseLevel,

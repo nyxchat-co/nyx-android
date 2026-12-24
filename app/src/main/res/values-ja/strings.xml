@@ -468,6 +468,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">更新</string>
     <string name="chats_unreadable">このバージョンの Nyx ではチャットを開けません。Nyx を入手したストアから更新してください。</string>
+    <string name="chats_damaged_title">チャットを読み取れませんでした</string>
+    <string name="chats_damaged">このスマートフォンにあるチャットのファイルが破損しています。Nyx は何も削除していません。スマートフォンを再起動し、もう一度 PIN を入力してください。それでも解決せず、バックアップファイルがある場合は、Nyx を再インストールして復元してください。再インストールすると、このスマートフォンのチャットは消去されます。</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">閲覧のみ続ける</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
