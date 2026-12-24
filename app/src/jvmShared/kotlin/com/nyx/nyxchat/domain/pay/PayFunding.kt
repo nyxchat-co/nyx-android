@@ -24,6 +24,11 @@ class FundResult(
 /** The mediator asked for a subscription and no token paid for it: "One of you needs a subscription". */
 class PaymentRequiredException : Exception("payment_required")
 
+/** An invite of ours that can still be answered: its DID, and the last instant somebody may write to it, in epoch millis. */
+class OpenInvite(val did: String, val until: Long) {
+    override fun toString(): String = "OpenInvite()"
+}
+
 /** What the send paths use of the payment engine when the mediator answers `payment_required`. */
 interface PayFunding {
     /**
@@ -33,6 +38,17 @@ interface PayFunding {
      * when its peer writes.
      */
     suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult
+
+    /**
+     * Puts an `in` mark on the DID of each of [invites], oldest first, so that a free account can answer them, for every
+     * month they are open in. Costs one token for a DID and month, none for one that is marked, and leaves the last quarter
+     * of the month's tokens to the chats. No failure is told: the next call tries again. No renewal takes these marks over
+     * until [keepInviteMark] says the invite became a chat.
+     */
+    suspend fun fundInvites(invites: List<OpenInvite>) = Unit
+
+    /** The invite of [did] became a chat: its mark renews with the others from now on. */
+    suspend fun keepInviteMark(did: String) = Unit
 
     /** Renews, on the link of [mailbox] that has just authenticated, the marks that went out on it; see [PayEngine.renewVia]. */
     suspend fun renewVia(mailbox: String)
@@ -62,6 +78,10 @@ interface PayFunding {
 @Singleton
 class DeferredPayFunding @Inject constructor(private val engine: dagger.Lazy<PayEngine>) : PayFunding {
     override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean) = engine.get().fund(dids, kind, ownDid, group)
+
+    override suspend fun fundInvites(invites: List<OpenInvite>) = engine.get().fundInvites(invites)
+
+    override suspend fun keepInviteMark(did: String) = engine.get().keepInviteMark(did)
 
     override suspend fun renewVia(mailbox: String) = engine.get().renewVia(mailbox)
 

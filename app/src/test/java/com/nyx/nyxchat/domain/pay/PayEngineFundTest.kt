@@ -170,4 +170,46 @@ class PayEngineFundTest {
         assertEquals(listOf(64, 6), funds.frames.map { it.size })
         assertEquals(70, result.funded.size)
     }
+
+    @Test
+    fun `an open invite costs one token a month, and its mark renews only once it is a chat`() = runTest {
+        val next = "2027-01"
+        val newYear = PayEpoch.startMillis(next)
+        val wallet = MemoryWallet().apply {
+            give(epoch, 10)
+            give(next, 10)
+        }
+        val engine = engineOf(wallet = wallet, now = LATE_DECEMBER)
+        val invites = listOf(OpenInvite("did:qr", until = newYear - 1), OpenInvite("did:code", until = newYear))
+
+        engine.fundInvites(invites)
+        engine.fundInvites(invites)
+
+        assertEquals(2 to 1, wallet.spentCount(epoch) to wallet.spentCount(next))
+        engine.run()
+        assertEquals(1, wallet.spentCount(next))
+
+        engine.keepInviteMark("did:qr")
+        engine.run()
+        assertTrue(wallet.isFunded("did:qr", MarkKind.IN, next))
+    }
+
+    @Test
+    fun `invites leave the last quarter of the tokens to the chats, the newest invite first`() = runTest {
+        val wallet = MemoryWallet().apply { give(epoch, 8) }
+
+        engineOf(wallet = wallet).fundInvites((1..9).map { OpenInvite("did:$it", Long.MAX_VALUE) })
+
+        assertEquals((4..9).map { "did:$it" }.toSet(), wallet.fundedMarks.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `the open invites are marked when a connection opens and again when a batch arrives`() = runTest {
+        val wallet = MemoryWallet()
+        val held = mutableListOf<Int>()
+
+        engineOf(wallet = wallet, markInvites = { held += wallet.freshCount(epoch) }).run()
+
+        assertEquals(listOf(0, 4), held)
+    }
 }

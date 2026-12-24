@@ -52,6 +52,8 @@ class RoomPayWallet @Inject constructor(private val dao: PayDao) : PayWallet {
         dao.dropFundedOf(oldOwn)
     }
 
+    override suspend fun keepInviteMark(did: String) = dao.keepInviteMark(did)
+
     override suspend fun forgetMarks(dids: Collection<String>) {
         dids.distinct().chunked(DIDS_PER_STATEMENT).forEach {
             dao.dropFundedOfAll(it)

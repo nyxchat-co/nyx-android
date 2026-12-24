@@ -85,7 +85,7 @@ data class PayFundedEntity(
     @ColumnInfo(name = "epoch")
     val epoch: String,
 
-    /** The mailbox whose link carried the mark, so its renewal goes on that link too; null for the main socket. */
+    /** The mailbox whose link carried the mark, so its renewal goes on that link too; null for the main socket, `invite` for an open invite of ours. */
     @ColumnInfo(name = "via")
     val via: String? = null,
 ) {

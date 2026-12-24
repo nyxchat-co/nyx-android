@@ -12,9 +12,14 @@ class PendingBatch(val state: ByteArray, val request: ByteArray) {
     override fun toString(): String = "PendingBatch()"
 }
 
-/** A DID this device marked for an epoch, and the kind of the mark. */
+/** A DID this device marked for an epoch, the kind of the mark, and the mailbox whose link carried it; [INVITE] for an open invite of ours. */
 class FundedMark(val did: String, val kind: MarkKind, val via: String? = null) {
     override fun toString(): String = "FundedMark(kind=$kind)"
+
+    companion object {
+        /** Stands for a mailbox in [via] on the mark of an invite: it went out on the main socket, and no renewal takes it over. */
+        const val INVITE = "invite"
+    }
 }
 
 /** The subscription wallet in the encrypted database. */
@@ -63,6 +68,9 @@ interface PayWallet {
 
     /** A chat moved to the mailbox [via], or to the main socket when [via] is null: the marks on [peer] renew there from now on, and those on [oldOwn] are dropped with it. */
     suspend fun moveMarks(peer: String, oldOwn: String, via: String?)
+
+    /** The invite of [did] became a chat: its marks are like those of any chat on the main socket. */
+    suspend fun keepInviteMark(did: String)
 
     /** Forgets the marks on [dids], and the waits for a token of their chats: nothing renews them any more. */
     suspend fun forgetMarks(dids: Collection<String>)

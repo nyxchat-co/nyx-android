@@ -81,11 +81,11 @@ data class PendingConnection(
      *
      * @param now current time in epoch millis
      */
-    fun isExpired(now: Long): Boolean = if (isCode) {
-        now - expiresAt > AppConstants.Invite.CODE_REQUEST_WINDOW_MS
-    } else {
-        now - createdAt > AppConstants.Invite.PENDING_CONNECTION_TTL_MS
-    }
+    fun isExpired(now: Long): Boolean = now > answeredUntil
+
+    /** The last instant an INVITE is answered against this record ([isExpired]), in epoch millis. */
+    val answeredUntil: Long
+        get() = if (isCode) expiresAt + AppConstants.Invite.CODE_REQUEST_WINDOW_MS else createdAt + AppConstants.Invite.PENDING_CONNECTION_TTL_MS
 
     /**
      * True when an accept is recorded and still has time to be finished: less than

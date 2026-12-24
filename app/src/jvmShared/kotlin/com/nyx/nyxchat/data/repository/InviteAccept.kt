@@ -16,7 +16,9 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.RoutedFrame
+import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.websocket.model.AckResult
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -125,13 +127,21 @@ internal suspend fun InviteRepositoryImpl.packAccept(
 }
 
 /** Sends the packed INVITE-ACCEPT and waits for the mediator; why it was not confirmed, or null when it was. */
-internal suspend fun InviteRepositoryImpl.sendAcceptForConfirmation(routedAccept: RoutedFrame): String? = when (webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)) {
+internal suspend fun InviteRepositoryImpl.sendAcceptForConfirmation(routedAccept: RoutedFrame, request: AcceptInvitationRequest): String? = when (sendPaidAccept(routedAccept, request)) {
     AckResult.Acked -> null
     // update_required included: the accept stays recorded and goes again once the app is current
     is AckResult.Nacked -> "refused by the mediator"
     AckResult.TimedOut -> "no answer in time"
     AckResult.NotConnected -> "socket not ready"
     is AckResult.Failed -> "connection lost"
+}
+
+/** A free scanner's DID carries no mark: ours pays for it, and the frame goes once more. */
+private suspend fun InviteRepositoryImpl.sendPaidAccept(routedAccept: RoutedFrame, request: AcceptInvitationRequest): AckResult {
+    val sent = webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
+    if ((sent as? AckResult.Nacked)?.code != NackCode.PAYMENT_REQUIRED) return sent
+    if (request.senderDid !in pay.fund(listOf(request.senderDid), MarkKind.IN, request.receiverDid, group = false).funded) return sent
+    return webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
 }
 
 /** Makes the accepted conversation visible, once; a row already ACTIVE counts. */

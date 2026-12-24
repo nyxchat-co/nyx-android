@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.domain.pay.ContractCrypto
 import com.nyx.nyxchat.domain.pay.FundReply
+import com.nyx.nyxchat.domain.pay.FundedMark
 import com.nyx.nyxchat.domain.pay.IssueReply
 import com.nyx.nyxchat.domain.pay.LATE_DECEMBER
 import com.nyx.nyxchat.domain.pay.MarkKind
@@ -93,6 +94,19 @@ class PayEngineWalletTest {
 
         wallet.forgetMarksVia("box")
         assertEquals(setOf("peer-kept"), wallet.funded("2026-12").map { it.did }.toSet())
+    }
+
+    @Test
+    fun `the mark of an invite is a chat's once it is kept, and a mailbox's is left alone`() = runTest {
+        val wallet = newWallet()
+        wallet.give("2026-12", 2)
+        wallet.reserve("2026-12", MarkKind.IN, listOf("invite", "peer")).forEach {
+            wallet.settleFund(it.id, it.did, MarkKind.IN, "2026-12", spent = true, via = if (it.did == "invite") FundedMark.INVITE else "box")
+        }
+
+        listOf("invite", "peer").forEach { wallet.keepInviteMark(it) }
+
+        assertEquals(mapOf("invite" to null, "peer" to "box"), wallet.funded("2026-12").associate { it.did to it.via })
     }
 
     @Test

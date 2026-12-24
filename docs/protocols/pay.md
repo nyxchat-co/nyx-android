@@ -129,6 +129,10 @@ The reply is **`funded`**, body `{results: [...]}`, one word for each item, in o
   answer, a roster, a removal and a leave alike. A frame that goes to several members of a group funds all of those
   still waiting in one `fund`. The mark on a person who was removed, or on the members of a group that was left, is
   forgotten once that last frame is out, so it is not renewed.
+- An invite DID is the exception, marked before anyone is refused: who answers it may have no token. A device with
+  tokens marks the DIDs of its open invites when it makes one, when a session starts and when a batch arrives, for every
+  month an answer may still come in. Invites never take the last quarter of a month's tokens. The mark is not renewed,
+  unless the invite became a chat. The acceptor funds a refused answer like any other frame.
 
 ## Refusal
 

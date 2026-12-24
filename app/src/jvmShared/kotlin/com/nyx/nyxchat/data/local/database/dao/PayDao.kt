@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.entity.PayFundedEntity
 import com.nyx.nyxchat.data.local.database.entity.PayParkedEntity
 import com.nyx.nyxchat.data.local.database.entity.PayPendingIssueEntity
 import com.nyx.nyxchat.data.local.database.entity.PayTokenEntity
+import com.nyx.nyxchat.domain.pay.FundedMark
 import kotlinx.coroutines.flow.Flow
 
 /** A token held for [did]; [retried] says the reservation was there before this call, so an earlier send of the token may have got through. */
@@ -111,6 +112,9 @@ interface PayDao {
 
     @Query("UPDATE pay_funded SET via = :via WHERE did = :did")
     suspend fun retagFunded(did: String, via: String?)
+
+    @Query("UPDATE pay_funded SET via = NULL WHERE did = :did AND via = '${FundedMark.INVITE}'")
+    suspend fun keepInviteMark(did: String)
 
     @Query("DELETE FROM pay_funded WHERE did = :did")
     suspend fun dropFundedOf(did: String)

@@ -78,6 +78,9 @@ class MemoryWallet : PayWallet {
         funded.filter { it.first == peer }.forEach { if (via == null) vias.remove(it) else vias[it] = via }
         funded.removeAll { it.first == oldOwn }
     }
+    override suspend fun keepInviteMark(did: String) {
+        vias.entries.removeAll { (mark, via) -> mark.first == did && via == FundedMark.INVITE }
+    }
     override suspend fun forgetMarks(dids: Collection<String>) {
         funded.removeAll { it.first in dids }
         parked.removeAll(dids.toSet())
@@ -257,7 +260,8 @@ fun engineOf(
     pauses: Pauses = Pauses(),
     devices: PayDevices = PayDevices.Alone,
     tokensChanged: () -> Unit = {},
+    markInvites: () -> Unit = {},
 ): PayEngine {
     val keys = PayKeys(crypto, AnyDirectoryKey, source, state, clock)
-    return PayEngine(wallet, keys, crypto, issuer, funds, entitlements, state, parking, clock, pauses.pause, Random(7), devices, tokensChanged)
+    return PayEngine(wallet, keys, crypto, issuer, funds, entitlements, state, parking, clock, pauses.pause, Random(7), devices, tokensChanged, markInvites)
 }

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.pay
 
+import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -47,6 +48,7 @@ class PayEngine internal constructor(
     private val random: Random,
     private val devices: PayDevices = PayDevices.Alone,
     private val tokensChanged: () -> Unit = {},
+    private val markInvites: () -> Unit = {},
 ) : PayFunding,
     PaySession {
 
@@ -62,7 +64,11 @@ class PayEngine internal constructor(
         parking: PayParking,
         devices: PayDevices,
         status: dagger.Lazy<ObserveSubscriptionUseCase>,
-    ) : this(wallet, keys, crypto, issuer, funds, entitlements, state, parking, System::currentTimeMillis, { delay(it) }, Random.Default, devices, { status.get().refresh() })
+        invites: dagger.Lazy<InviteRepository>,
+    ) : this(
+        wallet, keys, crypto, issuer, funds, entitlements, state, parking, System::currentTimeMillis, { delay(it) }, Random.Default, devices,
+        { status.get().refresh() }, { invites.get().markInvites() },
+    )
 
     private val issueLock = Mutex()
     private val fundLock = Mutex()
@@ -78,6 +84,8 @@ class PayEngine internal constructor(
 
     override suspend fun run() {
         parking.restore()
+        // With the tokens the wallet holds already, before any wait; a batch that arrives asks again
+        markInvites()
         var hold = issueAll(immediate = false, sleepHolds = false)
         renewFunding()
         giveToDevices()
@@ -336,6 +344,7 @@ class PayEngine internal constructor(
         }
         state.lapsed = false
         tokensChanged()
+        markInvites()
         return true
     }
 
@@ -407,6 +416,18 @@ class PayEngine internal constructor(
         fundIn(funds.sessionEpoch() ?: PayEpoch.of(clock()), dids, kind, ownDid, group)
     }
 
+    /** The newest invites go first when the wallet is short. One made while a connection is down waits for the next. */
+    override suspend fun fundInvites(invites: List<OpenInvite>) = fundLock.withLock {
+        val current = funds.sessionEpoch() ?: return@withLock
+        for (epoch in setOf(current) + PayEpoch.wanted(clock())) {
+            val missing = invites.filter { it.until >= PayEpoch.startMillis(epoch) && !wallet.isFunded(it.did, MarkKind.IN, epoch) }.map { it.did }
+            val spare = wallet.freeCount(epoch) - wallet.tokenCount(epoch) / INVITE_RESERVE
+            if (missing.isNotEmpty() && spare > 0) fundIn(epoch, missing.takeLast(spare), MarkKind.IN, ownDid = null, group = null, via = FundedMark.INVITE)
+        }
+    }
+
+    override suspend fun keepInviteMark(did: String) = fundLock.withLock { wallet.keepInviteMark(did) }
+
     /**
      * Marks [dids] for [kind], each with a token reserved for it first ([PayWallet.reserve]), so a
      * token is only ever sent for one DID. What the mediator says of an item:
@@ -419,7 +440,7 @@ class PayEngine internal constructor(
      *  - anything else (`gone`): the token goes back, the DID is not marked.
      * [group] says how a DID left without a token is parked, or null to leave it alone.
      */
-    private suspend fun fundIn(epoch: String, dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean?): FundResult {
+    private suspend fun fundIn(epoch: String, dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean?, via: String? = null): FundResult {
         val wanted = dids.distinct()
         // The own DID rides on a token left over: it is asked for last, so no peer goes without for it
         val mailbox = ownDid?.takeIf { funds.isMailbox(it) }
@@ -437,11 +458,11 @@ class PayEngine internal constructor(
                     withContext(NonCancellable) {
                         when {
                             word == "ok" || (word == "spent" && token.retried) -> {
-                                wallet.settleFund(token.id, token.did, kind, epoch, spent = true, via = mailbox)
+                                wallet.settleFund(token.id, token.did, kind, epoch, spent = true, via = via ?: mailbox)
                                 funded += token.did
                             }
                             word == "already" -> {
-                                wallet.settleFund(token.id, token.did, kind, epoch, spent = false, via = mailbox)
+                                wallet.settleFund(token.id, token.did, kind, epoch, spent = false, via = via ?: mailbox)
                                 funded += token.did
                             }
                             word == "spent" -> {
@@ -479,7 +500,7 @@ class PayEngine internal constructor(
         if (linked.isEmpty()) return@withLock
         val now = clock()
         for (epoch in PayEpoch.wanted(now)) {
-            val need = TokenShares.need(wallet.funded(epoch).map { it.did }.distinct().size)
+            val need = TokenShares.need(wallet.funded(epoch).filter { it.via != FundedMark.INVITE }.map { it.did }.distinct().size)
             val pool = wallet.freeCount(epoch) + linked.sumOf { state.given(it, epoch) }
             val targets = TokenShares.targets(pool, need, linked.associateWith { need })
             for (device in linked) {
@@ -502,6 +523,7 @@ class PayEngine internal constructor(
         wallet.addTokens(given.epoch, given.tokens)
         // The status reads the wallet, so a notice that said the tokens ran out is taken back
         tokensChanged()
+        markInvites()
         parking.tokensArrived()
     }
 
@@ -512,6 +534,9 @@ class PayEngine internal constructor(
         const val RATE_LIMIT_WAIT_MS = 60_000L
         const val RATE_LIMIT_RETRIES = 3
         const val MAX_ITEMS = 64
+
+        /** The part of a month's tokens that invites never take, one in this many: a person who opens the QR screen all day must still be able to write. */
+        const val INVITE_RESERVE = 4
         private const val FUND_ROUNDS = 2
         private const val TAG = "PayEngine"
         private const val NOT_ENTITLED = "not_entitled"

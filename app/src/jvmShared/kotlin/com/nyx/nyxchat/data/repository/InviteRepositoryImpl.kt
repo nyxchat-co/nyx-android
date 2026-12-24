@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.prekey.InviteKeyDirectory
 import com.nyx.nyxchat.data.prekey.InviteSlotDirectory
 import com.nyx.nyxchat.data.prekey.KeyResult
 import com.nyx.nyxchat.data.prekey.SlotResult
+import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.control.ContactFingerprint
 import com.nyx.nyxchat.domain.control.KnownTags
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
@@ -38,6 +39,7 @@ import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.pay.MarkKind
+import com.nyx.nyxchat.domain.pay.OpenInvite
 import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.pay.PaymentRequiredException
 import com.nyx.nyxchat.domain.repository.ContactRepository
@@ -58,6 +60,7 @@ import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +69,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -103,7 +107,8 @@ class InviteRepositoryImpl @Inject constructor(
     private val slotDirectory: InviteSlotDirectory,
     private val slotCodec: InviteSlotCodec,
     private val wordCode: WordCode,
-    private val pay: PayFunding,
+    internal val pay: PayFunding,
+    @WebSocketScope private val scope: CoroutineScope,
     internal val newContactRings: com.nyx.nyxchat.domain.devices.NewContactRings = com.nyx.nyxchat.domain.devices.NewContactRings.None,
 ) : InviteRepository {
 
@@ -352,6 +357,7 @@ class InviteRepositoryImpl @Inject constructor(
             ) {
                 is com.nyx.nyxchat.domain.model.Result.Success -> {
                     indexPendingConnection(nonce, System.currentTimeMillis())
+                    markInvites()
 
                     // Generate QR code data (contains pairwise DID, NOT server DID!)
                     // Cap the name to the same bound validateConnectionCode
@@ -488,6 +494,7 @@ class InviteRepositoryImpl @Inject constructor(
             }
             recorded = true
             indexPendingConnection(nonce, now)
+            markInvites()
             if (!putLedgerKey(LAST_CODE_KEY, nonce)) Logger.w(TAG, "The code made could not be remembered for a refresh")
             return Result.success(InviteCode(nonce, wordCode.words(sealed.code)))
         } catch (e: Exception) {
@@ -754,6 +761,7 @@ class InviteRepositoryImpl @Inject constructor(
                 Logger.i(INVITE_FLOW_TAG, "Invitation already accepted - burning its nonce")
                 storeContact(conversationId, request)
                 val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+                keepInviteMark(request.receiverDid)
                 removePendingConnection(request.inviteId, navia)
                 return AcceptInvitationResult.Success(kept, alreadyAccepted = true)
             }
@@ -803,7 +811,7 @@ class InviteRepositoryImpl @Inject constructor(
             // changes nothing.
             Logger.i(INVITE_FLOW_TAG, "📡 SENDING INVITE-ACCEPT, AWAITING THE MEDIATOR...")
             mayBeOut = true
-            val unconfirmed = sendAcceptForConfirmation(packed.frame)
+            val unconfirmed = sendAcceptForConfirmation(packed.frame, request)
             if (unconfirmed != null) {
                 Logger.w(INVITE_FLOW_TAG, "INVITE-ACCEPT not confirmed by the mediator ($unconfirmed) - kept for a retry")
                 unconfirmedAcceptSignals.tryEmit(Unit)
@@ -830,6 +838,7 @@ class InviteRepositoryImpl @Inject constructor(
             // be replayed against us.
             // A contact-merge that came before the row was ACTIVE is done now, before the record that holds it is burned
             val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+            keepInviteMark(request.receiverDid)
             removePendingConnection(request.inviteId, navia)
             if (!pending.isCode) dropKnownTags(myPairwiseDid, request.inviteId)
 
@@ -882,6 +891,39 @@ class InviteRepositoryImpl @Inject constructor(
             .filter { it.isLive(now) }
             .map { it.myPairwiseDid }
             .distinct()
+    }
+
+    override fun markInvites() {
+        scope.launch {
+            try {
+                val open = openInvites()
+                if (open.isNotEmpty()) pay.fundInvites(open)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "The open invites were not marked: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Read on an open Navia only: a lock ends it, and never opens it again. */
+    private suspend fun openInvites(): List<OpenInvite> {
+        val now = System.currentTimeMillis()
+        return possiblyLiveIndexEntries(now, openNaviaOnly)
+            .mapNotNull { (entryNonce, _) -> readPendingConnection(entryNonce, openNaviaOnly).getOrNull() }
+            .filter { it.isLive(now) && !it.declined }
+            .map { OpenInvite(it.myPairwiseDid, it.answeredUntil) }
+    }
+
+    /** Best effort: the accept has committed, and a mark that is not kept is paid for again next month. */
+    private suspend fun keepInviteMark(did: String) {
+        try {
+            pay.keepInviteMark(did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The mark of an accepted invite was not kept: ${e.javaClass.simpleName}")
+        }
     }
 
     override suspend fun parkMerge(ourDid: String, peerDid: String, oldChatId: String): Boolean {
