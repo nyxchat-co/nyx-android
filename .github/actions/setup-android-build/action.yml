@@ -10,6 +10,10 @@ inputs:
     description: 'Prefix for Gradle cache key'
     required: false
     default: 'gradle'
+  cache-mode:
+    description: 'legacy keeps one cache per caller; restore reads the cache main saved; write also saves it (main only)'
+    required: false
+    default: 'legacy'
   websocket-url:
     description: 'WebSocket URL for .env file'
     required: false
@@ -62,6 +66,7 @@ runs:
       uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
     
     - name: Cache Gradle dependencies
+      if: inputs.cache-mode == 'legacy'
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |
@@ -78,6 +83,32 @@ runs:
           gradle-build-${{ runner.os }}-${{ runner.arch }}-
           gradle-security-${{ runner.os }}-${{ runner.arch }}-
     
+    - name: Restore the Gradle cache that main saved
+      if: inputs.cache-mode == 'restore'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: gradle-main-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}-${{ github.sha }}
+        restore-keys: |
+          gradle-main-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}-
+          gradle-main-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore the Gradle cache of main and save it again
+      if: inputs.cache-mode == 'write'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: gradle-main-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}-${{ github.sha }}
+        restore-keys: |
+          gradle-main-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}-
+          gradle-main-${{ runner.os }}-${{ runner.arch }}-
+
     - name: Create local.properties
       shell: bash
       run: |

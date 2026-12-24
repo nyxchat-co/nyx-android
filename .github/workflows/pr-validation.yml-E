@@ -1,0 +1,388 @@
+name: PR Validation
+
+# A pull request runs on Linux. The macOS and Windows legs run only in a run started by hand with all_platforms.
+# A push to main only refills the Gradle cache that the pull requests read.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['**', '!**.md', '!docs/**', '!LICENSE', '!NOTICE', '!.github/**', '.github/actions/**', '.github/workflows/pr-validation.yml']
+  workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: Also test the desktop vault on macOS and Windows (needs a Mac runner; Windows costs 2 minutes each)
+        type: boolean
+        default: false
+
+# A new push to a pull request cancels the run it replaces; runs on main finish
+concurrency:
+  group: pr-validation-${{ github.event.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  # The required check must report on every pull request, so the path filter lives here and not in `on`
+  changes:
+    name: Detect Changes
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find out whether anything but documents changed
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=false
+          if [ "$EVENT" != pull_request ]; then
+            code=true
+          else
+            # On its own line: when git fails the step fails, and the gate with it
+            changed="$(git diff --name-only "$BASE...$HEAD")"
+            while IFS= read -r file; do
+              case "$file" in
+                .github/actions/*|.github/workflows/pr-validation.yml) code=true ;;
+                *.md|docs/*|LICENSE|NOTICE|.github/*) ;;
+                ?*) code=true ;;
+              esac
+            done <<< "$changed"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  # Formatting first: it fails in a minute or two. Lint has the Gradle heap to itself here; in one
+  # build with the desktop KSP it ran the 4 GB heap out (pull request 14).
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: restore
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
+      - name: Check formatting
+        timeout-minutes: 10
+        run: ./gradlew spotlessCheck --no-daemon
+
+      - name: Run Android Lint
+        timeout-minutes: 25
+        run: ./gradlew lintPlayDebug --no-daemon
+
+      - name: Build the play debug APK
+        timeout-minutes: 15
+        run: ./gradlew assemblePlayDebug --no-daemon
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: apk-artifacts-${{ github.event.number || 'main' }}
+          path: androidApp/build/outputs/apk/play/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # Everything `check` runs except lint and formatting, which the Lint job has
+  unit-tests:
+    name: Unit Tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: restore
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
+      # The release and foss variants have their own job. The desktop tests of :app start decode
+      # children in bubblewrap, so the Desktop workflow runs them.
+      - name: Run all checks but lint and formatting
+        timeout-minutes: 40
+        run: ./gradlew check -x lint -x lintPlayDebug -x spotlessCheck -x testPlayReleaseUnitTest -x testFossReleaseUnitTest -x testFossDebugUnitTest -x :app:desktopTest --no-daemon --parallel
+
+      - name: Upload test results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: test-results-unit-${{ github.event.number || 'main' }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          retention-days: 7
+
+  # The foss flavour: its Hilt graph is complete when the APK builds, and the tests that differ
+  # from play are its own, its manifest and the architecture ratchets
+  foss:
+    name: Foss Flavour
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: restore
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
+      - name: Build the foss debug APK
+        timeout-minutes: 20
+        run: ./gradlew assembleFossDebug --no-daemon
+
+      - name: Run the foss flavour tests
+        timeout-minutes: 20
+        run: ./gradlew :app:testFossDebugUnitTest --tests '*Foss*' --tests '*MergedManifestTest' --tests 'com.nyx.nyxchat.architecture.*' --no-daemon
+
+      - name: Upload test results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: test-results-foss-${{ github.event.number || 'main' }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          retention-days: 7
+
+  release:
+    name: Release Build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: restore
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
+      # R8 minifies the foss release on a classpath without the Google libraries, so a missing class fails here and not at release time; unsigned without a key.
+      # A release build refuses a mediator URL that no pin names, and the placeholder URL of the setup step is not one.
+      - name: Build the foss release APK
+        timeout-minutes: 25
+        run: ./gradlew :androidApp:assembleFossRelease -PBASE_URL_WEBSOCKET=wss://mediator.nyxchat.co/ws --no-daemon
+
+      # The one release-only assertion: the anchors a release build ships. The other release tests
+      # verify the dev-signed directory fixture and only pass in debug.
+      - name: Check release trust anchors
+        timeout-minutes: 15
+        run: ./gradlew :app:testPlayReleaseUnitTest --tests '*DirectoryTrustAnchorsTest' --no-daemon
+
+      - name: Upload test results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: test-results-release-${{ github.event.number || 'main' }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          retention-days: 7
+
+  # The required check. It passes when every job above passed, or was skipped because only documents changed.
+  android-build-test:
+    name: Android Build & Test
+    needs: [changes, lint, unit-tests, foss, release]
+    if: always() && github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+
+  # On main: the same tasks in one job, in the order that is known to fit the runner, so that one
+  # cache holds what every pull request job needs
+  warm-cache:
+    name: Warm the Gradle cache
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: write
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
+      - run: ./gradlew spotlessCheck --no-daemon
+      - run: ./gradlew compilePlayDebugKotlin compileFossDebugKotlin --no-daemon
+      - run: ./gradlew lintPlayDebug --no-daemon
+      - run: ./gradlew assembleDebug --no-daemon --parallel
+      - run: ./gradlew :androidApp:assembleFossRelease -PBASE_URL_WEBSOCKET=wss://mediator.nyxchat.co/ws --no-daemon
+      - run: ./gradlew check -x testPlayReleaseUnitTest -x testFossReleaseUnitTest -x testFossDebugUnitTest -x :app:desktopTest --no-daemon --parallel
+      - run: ./gradlew :app:testFossDebugUnitTest --tests '*Foss*' --tests '*MergedManifestTest' --tests 'com.nyx.nyxchat.architecture.*' --no-daemon
+      - run: ./gradlew :app:testPlayReleaseUnitTest --tests '*DirectoryTrustAnchorsTest' --no-daemon
+      - name: Show where Robolectric put its runtime jars
+        if: always()
+        run: ls -la ~/.m2/repository/org/robolectric 2>/dev/null || echo 'nothing under ~/.m2/repository/org/robolectric'
+
+  # The vault's OS stores can only be tried on their own OS: Keychain, DPAPI, Secret Service
+  desktop-vault:
+    name: Desktop Vault (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.hosted }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.all_platforms && '[{"os":"linux","runner":"RUNNER_LINUX_X64","hosted":"ubuntu-24.04"},{"os":"macos","hosted":"macos-26"},{"os":"windows","hosted":"windows-2025"}]' || '[{"os":"linux","runner":"RUNNER_LINUX_X64","hosted":"ubuntu-24.04"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-mode: restore
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Test the vault on desktop
+        shell: bash
+        run: ./gradlew :app:desktopTest --tests "*KeyVault*" --tests "*PinKek*" :desktopApp:desktopTest --tests "*security*" --no-daemon
+
+  security-checks:
+    name: Security Checks
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      HAS_NVD_API_KEY: ${{ secrets.NVD_API_KEY != '' }}
+    steps:
+      # Without a key the NVD answers so slowly that the download never ends
+      - name: Say that the vulnerability scan is skipped
+        if: env.HAS_NVD_API_KEY != 'true'
+        run: |
+          echo "::warning title=Vulnerability scan SKIPPED::The secret NVD_API_KEY is not set, so the dependencies were NOT checked for known vulnerabilities."
+          echo "**Vulnerability scan skipped:** the secret \`NVD_API_KEY\` is not set, so the dependencies were not checked." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Android Build Environment
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: ./.github/actions/setup-android-build
+        with:
+          cache-key-prefix: 'gradle-security'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Cache OWASP Dependency Check data
+        if: env.HAS_NVD_API_KEY == 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/dependency-check-data
+            androidApp/build/reports/dependency-check-*
+          key: dependency-check-${{ runner.os }}-${{ hashFiles('**/build.gradle.kts', '**/gradle.properties') }}
+          restore-keys: |
+            dependency-check-${{ runner.os }}-
+
+      - name: Run dependency vulnerability check
+        if: env.HAS_NVD_API_KEY == 'true'
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          # Tolerate only a genuine timeout (exit 124): the CVE download can
+          # exceed 15 minutes on a cold cache. Any other failure is a broken
+          # scan and must fail the job - an earlier catch-all here hid a
+          # classpath crash for weeks while this check reported green.
+          rc=0
+          timeout 15m ./gradlew dependencyCheckAnalyze --no-daemon --no-configuration-cache || rc=$?
+          if [ "$rc" -eq 124 ]; then
+            echo "Dependency check timed out after 15 minutes - CVE database download is large on a cold cache"
+            exit 0
+          fi
+          exit "$rc"
+
+      - name: Upload security results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && env.HAS_NVD_API_KEY == 'true'
+        with:
+          name: security-results-${{ github.event.number || 'main' }}
+          path: |
+            androidApp/build/reports/dependency-check-report.html
+            androidApp/build/reports/dependency-check-vulnerability.html
+          retention-days: 7
