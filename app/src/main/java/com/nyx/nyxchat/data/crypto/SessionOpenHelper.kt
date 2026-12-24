@@ -12,6 +12,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper.Callback
 import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteStatement
 import com.nyx.nyxchat.data.local.database.AppDatabase
+import com.nyx.nyxchat.data.local.database.MIGRATIONS
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
@@ -219,6 +220,7 @@ private class CountingDatabase(
 class SessionOpenHelperFactory internal constructor(
     private val keyGate: KeyGate,
     private val built: Provider<AppDatabase>? = null,
+    private val migrations: RoomDatabase.MigrationContainer = RoomDatabase.MigrationContainer().apply { addMigrations(*MIGRATIONS) },
     private val delegateFactory: (ByteArray) -> SupportSQLiteOpenHelper.Factory = { SupportOpenHelperFactory(it) },
 ) : SupportSQLiteOpenHelper.Factory,
     com.nyx.nyxchat.domain.auth.DatabaseLock {
@@ -233,7 +235,7 @@ class SessionOpenHelperFactory internal constructor(
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper = synchronized(lock) {
         // The previous helper is closed, so its passphrase copy does not outlive the replacement
         helper?.closeForLock()
-        SessionOpenHelper(configuration.refusingUnreadable(), keyGate, delegateFactory).also { helper = it }
+        SessionOpenHelper(configuration.refusingUnreadable(migrations), keyGate, delegateFactory).also { helper = it }
     }
 
     override suspend fun openForSession() {
@@ -293,28 +295,32 @@ class SessionOpenHelperFactory internal constructor(
     }
 }
 
-/** Room's callback, with its refusal of a file it has no migration for, or whose schema is not the one its version names, told apart. */
-private class RefusingCallback(private val room: Callback) : Callback(room.version) {
+/**
+ * Room's callback, with its refusal of a file of another version, which no step of [migrations]
+ * leads from, told apart from a step that failed and from a schema that is not its version's.
+ */
+private class RefusingCallback(private val room: Callback, private val migrations: RoomDatabase.MigrationContainer) : Callback(room.version) {
     override fun onConfigure(db: SupportSQLiteDatabase) = room.onConfigure(db)
 
     override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
 
-    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing { room.onUpgrade(db, oldVersion, newVersion) }
+    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing(oldVersion, newVersion) { room.onUpgrade(db, oldVersion, newVersion) }
 
-    override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing { room.onDowngrade(db, oldVersion, newVersion) }
+    override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = refusing(oldVersion, newVersion) { room.onDowngrade(db, oldVersion, newVersion) }
 
-    override fun onOpen(db: SupportSQLiteDatabase) = refusing { room.onOpen(db) }
+    override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
 
     override fun onCorruption(db: SupportSQLiteDatabase) = room.onCorruption(db)
 
-    private inline fun refusing(step: () -> Unit) = try {
+    private inline fun refusing(oldVersion: Int, newVersion: Int, step: () -> Unit) = try {
         step()
     } catch (e: IllegalStateException) {
-        throw ChatsUnreadableException(e)
+        throw if (migrations.findMigrationPath(oldVersion, newVersion) == null) ChatsUnreadableException(e) else e
     }
 }
 
-private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable() = SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback), useNoBackupDirectory, allowDataLossOnRecovery)
+private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable(migrations: RoomDatabase.MigrationContainer) =
+    SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback, migrations), useNoBackupDirectory, allowDataLossOnRecovery)
 
 private const val RAW_KEY_BYTES = 32
 private const val HEX_DIGITS = "0123456789abcdef"

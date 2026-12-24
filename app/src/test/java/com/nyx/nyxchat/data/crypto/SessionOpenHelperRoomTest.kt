@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.crypto
 import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -49,7 +50,8 @@ import org.robolectric.annotation.Config
 class SessionOpenHelperRoomTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val keyGate = KeyGate()
-    private val factory = SessionOpenHelperFactory(keyGate, { database }) { FrameworkSQLiteOpenHelperFactory() }
+    private val migrations = RoomDatabase.MigrationContainer()
+    private val factory = SessionOpenHelperFactory(keyGate, { database }, migrations) { FrameworkSQLiteOpenHelperFactory() }
     private val encryption = DatabaseEncryptionHelper(keyGate, factory)
     private lateinit var database: AppDatabase
     private val collectorFailures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
@@ -80,7 +82,12 @@ class SessionOpenHelperRoomTest {
     private fun reopenAfter(vararg migrations: Migration, change: (SQLiteDatabase) -> Unit) {
         database.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use(change)
-        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).addMigrations(*migrations).build()
+        reopen(*migrations)
+    }
+
+    private fun reopen(vararg steps: Migration) {
+        migrations.addMigrations(*steps)
+        database = encryption.createEncryptedDatabase(context, AppDatabase::class.java, FILE).addMigrations(*steps).build()
         encryption.attachToLock(database)
     }
 
@@ -117,6 +124,39 @@ class SessionOpenHelperRoomTest {
 
         assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
         assertEquals(35, database.openHelper.writableDatabase.version)
+    }
+
+    @Test
+    fun `a failed step or an altered schema is not a file of another version, and the file stays as it was`() = runBlocking {
+        val throwing = object : Migration(33, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) = error("step")
+        }
+        val incomplete = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE contacts")
+        }
+        val alterations = listOf<(SQLiteDatabase) -> Unit>(
+            { it.version = 33 },
+            { it.version = 34 },
+            { it.execSQL("UPDATE room_master_table SET identity_hash = 'other'") },
+        )
+        for (alter in alterations) {
+            factory.openForSession()
+            database.contactDao().insertContact(contact("kept"))
+            val hash = database.openHelper.writableDatabase.query("SELECT identity_hash FROM room_master_table").use {
+                it.moveToFirst()
+                it.getString(0)
+            }
+            reopenAfter(throwing, incomplete, change = alter)
+
+            assertThrows(IllegalStateException::class.java) { runBlocking { factory.openForSession() } }
+
+            reopenAfter {
+                it.version = 35
+                it.execSQL("UPDATE room_master_table SET identity_hash = '$hash'")
+            }
+            assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
+            database.contactDao().deleteContactById("kept")
+        }
     }
 
     @Test
