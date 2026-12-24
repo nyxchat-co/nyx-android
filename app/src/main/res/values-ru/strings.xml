@@ -456,9 +456,9 @@
     <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
     <string name="chat_encryption_notice">Сообщения защищены сквозным шифрованием. Никто за пределами этого чата, даже Nyx, не может их прочитать.</string>
     <string name="chat_needs_subscription">Вы сможете ответить, когда %1$s вам напишет</string>
-    <string name="chat_timer_set_you">Вы настроили исчезновение сообщений через %1$s.</string>
-    <string name="chat_timer_set_other">%1$s настроил(а) исчезновение сообщений через %2$s.</string>
-    <string name="chat_timer_set_unknown">Теперь сообщения исчезают через %1$s.</string>
+    <string name="chat_timer_set_you">Вы настроили исчезновение сообщений: %1$s.</string>
+    <string name="chat_timer_set_other">%1$s настроил(а) исчезновение сообщений: %2$s.</string>
+    <string name="chat_timer_set_unknown">Исчезновение сообщений теперь настроено: %1$s.</string>
     <string name="chat_timer_off_you">Вы отключили исчезающие сообщения.</string>
     <string name="chat_timer_off_other">%1$s отключил(а) исчезающие сообщения.</string>
     <string name="chat_timer_off_unknown">Исчезающие сообщения отключены.</string>

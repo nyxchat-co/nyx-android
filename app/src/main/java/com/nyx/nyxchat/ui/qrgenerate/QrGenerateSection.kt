@@ -70,6 +70,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.utils.rememberPlatformContext
 
 /**
@@ -115,7 +116,7 @@ fun QrGenerateSection(
                 fontFamily = BricolageGrotesque,
                 fontWeight = FontWeight.Normal,
                 color = NyxTheme.colors.content,
-                letterSpacing = (-1.2).sp,
+                letterSpacing = tracked((-1.2).sp),
                 textAlign = TextAlign.Center,
             )
 

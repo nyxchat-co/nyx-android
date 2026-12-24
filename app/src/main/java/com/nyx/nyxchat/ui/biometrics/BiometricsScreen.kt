@@ -59,6 +59,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.utils.logging.Logger
 
 // Helper function to find FragmentActivity from Context
@@ -272,7 +273,7 @@ fun BiometricsScreen(
                 fontWeight = FontWeight.Normal,
                 color = NyxTheme.colors.content,
                 lineHeight = 40.sp,
-                letterSpacing = (-1.8).sp,
+                letterSpacing = tracked((-1.8).sp),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -329,7 +330,7 @@ fun BiometricsScreen(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Normal,
                     color = NyxTheme.colors.content,
-                    letterSpacing = (-1.0).sp,
+                    letterSpacing = tracked((-1.0).sp),
                 )
             }
         }

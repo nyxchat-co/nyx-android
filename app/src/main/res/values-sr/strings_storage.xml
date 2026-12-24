@@ -26,8 +26,8 @@
     <string name="storage_auto_delete_sheet_title">Automatski obriši starije od</string>
     <string name="storage_auto_delete_off">Isključeno</string>
     <string name="storage_auto_delete_footnote">Automatsko brisanje nikada ne uklanja poruke koje se šalju ili nisu poslate, sistemske poruke ni razgovore koji još čekaju prihvatanje.</string>
-    <string name="storage_auto_delete_confirm_title">Obrisati poruke starije od %1$s?</string>
-    <string name="storage_auto_delete_confirm_body">Poruke i mediji stariji od %1$s biće uklonjeni sa ovog telefona odmah, a zatim otprilike jednom dnevno.</string>
+    <string name="storage_auto_delete_confirm_title">Obrisati poruke starije od izabranog roka (%1$s)?</string>
+    <string name="storage_auto_delete_confirm_body">Poruke i mediji stariji od izabranog roka (%1$s) biće uklonjeni sa ovog telefona odmah, a zatim otprilike jednom dnevno.</string>
     <string name="storage_auto_delete_confirm_action">Obriši</string>
     <string name="storage_chats_title">Razgovori</string>
     <string name="storage_chats_empty">Nijedan razgovor još ne zauzima memoriju.</string>
@@ -36,7 +36,7 @@
     <string name="storage_clear_chat">Isprazni ovaj razgovor na ovom telefonu</string>
     <string name="storage_clear_chat_description">Briše ovde poruke i medije. Razgovor i kontakt ostaju.</string>
     <string name="storage_confirm_media_title">Obrisati medije sa ovog telefona?</string>
-    <string name="storage_confirm_media_body_age">Mediji stariji od %1$s biće obrisani sa ovog telefona. Poruke ostaju. Primljena stavka može se ponovo preuzeti samo dok je još dostupna, manje od 30 dana nakon slanja.</string>
+    <string name="storage_confirm_media_body_age">Mediji stariji od izabranog roka (%1$s) biće obrisani sa ovog telefona. Poruke ostaju. Primljena stavka može se ponovo preuzeti samo dok je još dostupna, manje od 30 dana nakon slanja.</string>
     <string name="storage_confirm_media_body_all">Svi mediji biće obrisani sa ovog telefona. Poruke ostaju. Primljena stavka može se ponovo preuzeti samo dok je još dostupna, manje od 30 dana nakon slanja.</string>
     <string name="storage_confirm_clear_title">Isprazniti ovaj razgovor?</string>
     <string name="storage_confirm_clear_body">Sve poruke i mediji razgovora %1$s biće obrisani sa ovog telefona. Razgovor i kontakt ostaju.</string>

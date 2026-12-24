@@ -455,9 +455,9 @@
     <!-- The centred notice that opens every conversation, one-to-one, group or whistle -->
     <string name="chat_encryption_notice">Poruke su end-to-end šifrovane. Niko izvan ovog ćaskanja, čak ni Nyx, ne može da ih pročita.</string>
     <string name="chat_needs_subscription">Možete da odgovorite kada Vam %1$s napiše</string>
-    <string name="chat_timer_set_you">Podesili ste da poruke nestaju posle %1$s.</string>
-    <string name="chat_timer_set_other">%1$s je podesio/la da poruke nestaju posle %2$s.</string>
-    <string name="chat_timer_set_unknown">Poruke sada nestaju posle %1$s.</string>
+    <string name="chat_timer_set_you">Podesili ste nestajanje poruka: %1$s.</string>
+    <string name="chat_timer_set_other">%1$s je podesio/la nestajanje poruka: %2$s.</string>
+    <string name="chat_timer_set_unknown">Nestajanje poruka je sada podešeno: %1$s.</string>
     <string name="chat_timer_off_you">Isključili ste poruke koje nestaju.</string>
     <string name="chat_timer_off_other">%1$s je isključio/la poruke koje nestaju.</string>
     <string name="chat_timer_off_unknown">Poruke koje nestaju su isključene.</string>

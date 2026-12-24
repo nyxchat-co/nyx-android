@@ -50,6 +50,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 
 @Composable
 fun AboutYouScreen(
@@ -149,7 +150,7 @@ internal fun AboutYouContent(
                     fontWeight = FontWeight.Normal,
                     color = NyxTheme.colors.content,
                     lineHeight = 40.sp,
-                    letterSpacing = (-1.8).sp,
+                    letterSpacing = tracked((-1.8).sp),
                 )
                 Spacer(modifier = Modifier.height(Dimensions.textGapTight))
                 Text(

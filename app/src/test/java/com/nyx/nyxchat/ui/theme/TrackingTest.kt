@@ -1,10 +1,12 @@
 package com.nyx.nyxchat.ui.theme
 
+import com.nyx.nyxchat.architecture.LayerSources
 import com.nyx.nyxchat.ui.platform.inAppScript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.util.Locale
 
 class TrackingTest {
@@ -20,5 +22,23 @@ class TrackingTest {
         assertEquals("sr-Latn", Locale.forLanguageTag("sr").inAppScript().toLanguageTag())
         assertEquals("sr-Cyrl", Locale.forLanguageTag("sr-Cyrl").inAppScript().toLanguageTag())
         assertEquals("de", Locale.GERMAN.inAppScript().toLanguageTag())
+    }
+
+    @Test
+    fun `no screen sets a negative letter spacing that skips tracked`() {
+        val sources = LayerSources.sources("").filter { it.isFile && it.extension == "kt" && !it.path.contains("/ui/theme/") }
+        assertTrue("the source tree was not found from ${File(".").absolutePath}", sources.size > 100)
+
+        val offenders = sources.flatMap { file ->
+            file.readLines().withIndex()
+                .filter { (_, line) -> RAW_NEGATIVE_SPACING.containsMatchIn(line) && !line.contains("tracked(") }
+                .map { (index, _) -> "${file.name}:${index + 1}" }
+        }
+
+        assertTrue("negative letter spacing outside tracked(), which Arabic, Persian, Japanese, Korean and Chinese titles break on:\n" + offenders.joinToString("\n"), offenders.isEmpty())
+    }
+
+    private companion object {
+        val RAW_NEGATIVE_SPACING = Regex("""letterSpacing\s*=\s*(if\b.*)?\(?-|letterSpacing\s*=\s*[A-Z_]*LETTER_SPACING\b""")
     }
 }

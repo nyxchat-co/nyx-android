@@ -50,6 +50,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 
 /**
  * QR Code scanning section component that replaces the "Coming Soon" section
@@ -111,7 +112,7 @@ fun QrScanSection(
                     fontFamily = BricolageGrotesque,
                     fontWeight = FontWeight.Normal,
                     color = NyxTheme.colors.content,
-                    letterSpacing = (-1.2).sp,
+                    letterSpacing = tracked((-1.2).sp),
                     textAlign = TextAlign.Center,
                 )
 

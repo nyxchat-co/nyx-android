@@ -33,6 +33,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 
 /**
  * Onboarding, right after the PIN: how Nyx looks. Dark is selected, so Continue alone keeps what
@@ -86,7 +87,7 @@ fun AppearanceSetupScreen(
                     fontWeight = FontWeight.Normal,
                     color = NyxTheme.colors.content,
                     lineHeight = 40.sp,
-                    letterSpacing = (-1.8).sp,
+                    letterSpacing = tracked((-1.8).sp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { heading() },
