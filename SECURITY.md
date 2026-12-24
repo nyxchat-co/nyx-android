@@ -369,6 +369,10 @@ derivation of our own. The raw-key form `x'<64 hex>'` also skips SQLCipher's PBK
 (256,000 iterations per connection open, which held a JNI critical lock for about 65 ms); the key
 is already 256 random bits, so nothing is lost. It is wrapped in the key vault, and no key exists before a PIN.
 
+**A damaged or foreign file**: a database that this build cannot read, or that is damaged, is never
+deleted or replaced. The PIN is refused a session, the key is zeroed again, and the login says why.
+Damage that a query meets later locks the session at once.
+
 #### SharedPreferences Encryption
 ```kotlin
 val masterKey = MasterKey.Builder(context)

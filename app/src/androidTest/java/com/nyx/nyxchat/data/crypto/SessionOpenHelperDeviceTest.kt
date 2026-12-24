@@ -8,19 +8,23 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.auth.UnwrappedKeys
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -34,6 +38,7 @@ import java.io.File
  * [SessionOpenHelper] on a real SQLCipher file: data written in a session is read after the lock
  * and the next PIN, the file is encrypted (it does not open with another key), is keyed in raw form, and between
  * the lock and the next PIN a query refuses instead of opening the file with a kept passphrase.
+ * A damaged file is refused, and SQLCipher deletes nothing of it.
  */
 @RunWith(AndroidJUnit4::class)
 class SessionOpenHelperDeviceTest {
@@ -156,6 +161,86 @@ class SessionOpenHelperDeviceTest {
         }
     }
 
+    @Test
+    fun a_file_whose_start_or_end_is_damaged_is_refused_at_the_pin_and_never_deleted() = onADamagedFile(
+        { it.also { bytes -> bytes.fill(0x5a, 0, 16) } },
+        { it.also { bytes -> bytes.fill(0x5a, 200, 264) } },
+        { it.copyOf(it.size / 2 / PAGE_BYTES * PAGE_BYTES) },
+    ) { lock, _ ->
+        assertThrows(ChatsDamagedException::class.java) { runBlocking { lock.openForSession() } }
+
+        // As the session does with a refused start
+        keyGate.close()
+        lock.closeForLock()
+        assertThrows(KeyGateClosedException::class.java) { damagedDatabase.openHelper.writableDatabase }
+    }
+
+    @Test
+    fun a_page_damaged_under_a_session_ends_it_and_the_rest_reads_at_the_next_pin() = onADamagedFile(
+        { it.also { bytes -> bytes.fill(0x5a, contactsPage * PAGE_BYTES + 100, contactsPage * PAGE_BYTES + 164) } },
+    ) { lock, database ->
+        var told = 0
+        lock.openForSession(onDamaged = { told++ })
+
+        // The read that meets the page, then a write of the connection SQLCipher has given up
+        val failures = listOf(
+            runCatching { database.contactDao().getContactCount() },
+            runCatching { database.accountDao().setAvatarRev(8) },
+        ).map { it.exceptionOrNull() }
+        assertTrue("failed with $failures", failures.all { it != null && it.isLockRefusal() })
+        assertEquals(1, told)
+
+        // The next PIN, with the database still open, as during a call
+        lock.openForSession()
+        assertEquals(7L, database.accountDao().observeAvatarRev().first())
+
+        // And after the lock has closed it
+        keyGate.close()
+        lock.closeForLock()
+        keyGate.load(keys())
+        keyGate.open()
+        lock.openForSession()
+        assertEquals(7L, database.accountDao().observeAvatarRev().first())
+    }
+
+    private lateinit var damagedDatabase: AppDatabase
+    private var contactsPage = 0
+
+    private fun keys() = UnwrappedKeys(ByteArray(32) { 5 }, ByteArray(32) { 6 })
+
+    /** Runs [check] on the app's database after each of [damages] to its closed file, and holds the file to its damaged bytes. */
+    private fun onADamagedFile(vararg damages: (ByteArray) -> ByteArray, check: suspend (SessionOpenHelperFactory, AppDatabase) -> Unit) = runBlocking {
+        System.loadLibrary("sqlcipher")
+        val name = "session-helper-damage-test.db"
+        for (damage in damages) {
+            context.deleteDatabase(name)
+            keyGate.load(keys())
+            keyGate.open()
+            val lock = SessionOpenHelperFactory(keyGate, { damagedDatabase })
+            val encryption = DatabaseEncryptionHelper(keyGate, lock)
+            fun build() = encryption.createEncryptedDatabase(context, AppDatabase::class.java, name).build().also(encryption::attachToLock)
+            damagedDatabase = build()
+            damagedDatabase.contactDao().insertContact(ContactEntity("a", "A", "did:a"))
+            damagedDatabase.accountDao().setAvatarRev(7)
+            contactsPage = damagedDatabase.openHelper.writableDatabase.query("SELECT rootpage FROM sqlite_master WHERE name = 'contacts'").use {
+                it.moveToFirst()
+                it.getInt(0) - 1
+            }
+            damagedDatabase.close()
+            val path = context.getDatabasePath(name)
+            val damaged = damage(path.readBytes())
+            path.writeBytes(damaged)
+            damagedDatabase = build()
+            try {
+                check(lock, damagedDatabase)
+            } finally {
+                damagedDatabase.close()
+            }
+            assertArrayEquals(damaged, path.readBytes())
+            context.deleteDatabase(name)
+        }
+    }
+
     private fun configuration() = SupportSQLiteOpenHelper.Configuration.builder(context)
         .name(file.absolutePath)
         .callback(
@@ -166,4 +251,8 @@ class SessionOpenHelperDeviceTest {
             },
         )
         .build()
+
+    private companion object {
+        const val PAGE_BYTES = 4096
+    }
 }

@@ -165,6 +165,14 @@ constructor(
     private val _isLocked = MutableStateFlow(false)
     val isLocked: StateFlow<Boolean> = _isLocked.asStateFlow()
 
+    private val _chatsDamaged = MutableStateFlow(false)
+
+    /**
+     * True from the moment a query of the open session finds the database damaged until the next
+     * PIN. The session is locked on it, and the login screen says why.
+     */
+    val chatsDamaged: StateFlow<Boolean> = _chatsDamaged.asStateFlow()
+
     /**
      * Called when the user completes the ENTIRE setup flow (after accepting Terms).
      * This happens after: Welcome → PIN Setup → Privacy level → Appearance → Biometrics → About You → Terms & Conditions
@@ -526,9 +534,10 @@ constructor(
     private suspend fun startSession() {
         cancelLockTeardown()
         _isLocked.value = false
+        _chatsDamaged.value = false
         keyGate.open()
         try {
-            databaseLock.openForSession()
+            databaseLock.openForSession(onDamaged = { _chatsDamaged.value = true })
         } catch (e: Throwable) {
             keyGate.close()
             // The open that failed left the passphrase with the database

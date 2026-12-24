@@ -468,6 +468,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Actualizar</string>
     <string name="chats_unreadable">Esta versión de Nyx no puede abrir tus chats. Actualiza Nyx desde la tienda donde lo obtuviste.</string>
+    <string name="chats_damaged_title">No se pudieron leer tus chats</string>
+    <string name="chats_damaged">El archivo con tus chats en este teléfono está dañado. Nyx no ha borrado nada. Reinicia el teléfono e introduce tu PIN de nuevo. Si no funciona y tienes una copia de seguridad, reinstala Nyx y restáurala. Al reinstalar se borran los chats de este teléfono.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Seguir leyendo</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.di
 
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,13 @@ class BackgroundScopeHandlerTest {
         failIn(WebSocketModule.provideWebSocketCoroutineScope(), IllegalStateException("read failed", lockRefusal()))
 
         assertTrue("A wrapped lock refusal went uncaught: $uncaught", uncaught.isEmpty())
+    }
+
+    @Test
+    fun `the WebSocket scope drops a job that met a database it cannot read`() {
+        failIn(WebSocketModule.provideWebSocketCoroutineScope(), IllegalStateException("read failed", ChatsDamagedException(IllegalStateException())))
+
+        assertTrue("A refused database went uncaught: $uncaught", uncaught.isEmpty())
     }
 
     @Test

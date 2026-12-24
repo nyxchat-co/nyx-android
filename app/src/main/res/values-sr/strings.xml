@@ -468,6 +468,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Ažuriraj</string>
     <string name="chats_unreadable">Ova verzija aplikacije Nyx ne može da otvori tvoje razgovore. Ažuriraj Nyx iz prodavnice iz koje je instaliran.</string>
+    <string name="chats_damaged_title">Tvoji razgovori nisu mogli da se pročitaju</string>
+    <string name="chats_damaged">Fajl sa tvojim razgovorima na ovom telefonu je oštećen. Nyx ništa nije obrisao. Ponovo pokreni telefon i unesi PIN još jednom. Ako to ne pomogne, a imaš fajl rezervne kopije, ponovo instaliraj Nyx i vrati je. Ponovna instalacija briše razgovore na ovom telefonu.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Nastavi sa čitanjem</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

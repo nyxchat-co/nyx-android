@@ -3,6 +3,9 @@ package com.nyx.nyxchat.data.crypto
 import android.annotation.SuppressLint
 import android.database.Cursor
 import android.database.CursorWrapper
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import android.database.sqlite.SQLiteTransactionListener
 import android.os.CancellationSignal
 import androidx.room.RoomDatabase
@@ -13,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteStatement
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.MIGRATIONS
+import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
@@ -20,8 +24,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -42,10 +48,17 @@ import javax.inject.Singleton
  *
  * The delegate is made with its own 67-byte key spec, which this helper zeroes after the delegate
  * is closed (the SQLCipher factory has no option to clear it itself).
+ *
+ * A damaged file is never deleted: SQLCipher's own handler of a corrupt database deletes nothing in
+ * a build with encryption (`DefaultDatabaseErrorHandler`, checked in 4.21.0; the device test holds
+ * a new version to it), and [RefusingCallback] does not pass Room's deletion on. The failure is a
+ * [ChatsDamagedException] in the causes of SQLite's own exception, whose type Room's invalidation
+ * work catches. [onDamaged] is told of one that a query of the open database meets.
  */
 internal class SessionOpenHelper(
     private val configuration: SupportSQLiteOpenHelper.Configuration,
     private val keyGate: KeyGate,
+    private val onDamaged: () -> Unit = {},
     private val delegateFactory: (ByteArray) -> SupportSQLiteOpenHelper.Factory = { SupportOpenHelperFactory(it) },
 ) : SupportSQLiteOpenHelper {
     private val lock = Any()
@@ -58,10 +71,19 @@ internal class SessionOpenHelper(
     override val databaseName: String? get() = configuration.name
 
     override val writableDatabase: SupportSQLiteDatabase
-        get() = synchronized(lock) { counting(openDelegate().writableDatabase) }
+        get() = synchronized(lock) { counting(opening { openDelegate().writableDatabase }) }
 
     override val readableDatabase: SupportSQLiteDatabase
-        get() = synchronized(lock) { counting(openDelegate().readableDatabase) }
+        get() = synchronized(lock) { counting(opening { openDelegate().readableDatabase }) }
+
+    private inline fun opening(open: () -> SupportSQLiteDatabase): SupportSQLiteDatabase = try {
+        open()
+    } catch (e: SQLiteException) {
+        throw if (e.isDamage()) damagedDatabase(e) else e
+    }
+
+    /** Whether SQLCipher has given up on the open connection over a damaged page; only a new one reads what is intact. */
+    val isDamaged: Boolean get() = synchronized(lock) { counted?.damaged == true }
 
     /** Transactions begun on the database and not yet ended, on any thread. */
     val activeTransactions: Int get() = openTransactions.get()
@@ -69,7 +91,7 @@ internal class SessionOpenHelper(
     /** The same wrapper for the same database, so Room's cached object stays one. Under [lock]. */
     private fun counting(database: SupportSQLiteDatabase): SupportSQLiteDatabase {
         counted?.takeIf { it.delegate === database }?.let { return it }
-        return CountingDatabase(database, openTransactions, keyGate).also { counted = it }
+        return CountingDatabase(database, openTransactions, keyGate, onDamaged).also { counted = it }
     }
 
     override fun setWriteAheadLoggingEnabled(enabled: Boolean) {
@@ -125,26 +147,34 @@ internal class SessionOpenHelper(
  *
  * A plain query is not waited for. One the lock closes the database under fails with the
  * [IllegalStateException] of a closed connection pool, which reads as a defect; here it becomes the
- * gate's refusal ([refusedByLock]), as the query after it gets.
+ * gate's refusal ([refusing]), as the query after it gets.
+ *
+ * A query that meets a damaged page takes the connection with it: SQLCipher refuses every read as
+ * corrupt and every write as read-only from then on. Both fail as damage, and [onDamaged] hears of it.
  */
 private class CountingDatabase(
     val delegate: SupportSQLiteDatabase,
     private val open: AtomicInteger,
     private val keyGate: KeyGate,
+    private val onDamaged: () -> Unit,
 ) : SupportSQLiteDatabase by delegate {
-    override fun query(query: String): Cursor = refusedByLock { RefusingCursor(delegate.query(query)) }
+    @Volatile
+    var damaged = false
+        private set
 
-    override fun query(query: String, bindArgs: Array<out Any?>): Cursor = refusedByLock { RefusingCursor(delegate.query(query, bindArgs)) }
+    override fun query(query: String): Cursor = refusing { RefusingCursor(delegate.query(query)) }
 
-    override fun query(query: SupportSQLiteQuery): Cursor = refusedByLock { RefusingCursor(delegate.query(query)) }
+    override fun query(query: String, bindArgs: Array<out Any?>): Cursor = refusing { RefusingCursor(delegate.query(query, bindArgs)) }
 
-    override fun query(query: SupportSQLiteQuery, cancellationSignal: CancellationSignal?): Cursor = refusedByLock { RefusingCursor(delegate.query(query, cancellationSignal)) }
+    override fun query(query: SupportSQLiteQuery): Cursor = refusing { RefusingCursor(delegate.query(query)) }
 
-    override fun compileStatement(sql: String): SupportSQLiteStatement = refusedByLock { RefusingStatement(delegate.compileStatement(sql)) }
+    override fun query(query: SupportSQLiteQuery, cancellationSignal: CancellationSignal?): Cursor = refusing { RefusingCursor(delegate.query(query, cancellationSignal)) }
 
-    override fun execSQL(sql: String) = refusedByLock { delegate.execSQL(sql) }
+    override fun compileStatement(sql: String): SupportSQLiteStatement = refusing { RefusingStatement(delegate.compileStatement(sql)) }
 
-    override fun execSQL(sql: String, bindArgs: Array<out Any?>) = refusedByLock { delegate.execSQL(sql, bindArgs) }
+    override fun execSQL(sql: String) = refusing { delegate.execSQL(sql) }
+
+    override fun execSQL(sql: String, bindArgs: Array<out Any?>) = refusing { delegate.execSQL(sql, bindArgs) }
 
     override fun beginTransaction() = counted { delegate.beginTransaction() }
 
@@ -160,7 +190,7 @@ private class CountingDatabase(
 
     override fun endTransaction() {
         try {
-            refusedByLock { delegate.endTransaction() }
+            refusing { delegate.endTransaction() }
         } finally {
             open.updateAndGet { if (it > 0) it - 1 else 0 }
         }
@@ -168,39 +198,47 @@ private class CountingDatabase(
 
     /** Counts only a transaction that began. */
     private inline fun counted(begin: () -> Unit) {
-        refusedByLock(begin)
+        refusing(begin)
         open.incrementAndGet()
     }
 
-    /** Runs [call]; its failure is the lock's doing only when the database is closed and so is the gate. */
-    private inline fun <T> refusedByLock(call: () -> T): T = try {
+    /** Runs [call]; a failure of a closed database is the lock's doing only when the gate is closed too. */
+    private inline fun <T> refusing(call: () -> T): T = try {
         call()
     } catch (e: IllegalStateException) {
-        if (delegate.isOpen || keyGate.isOpen) throw e
+        if (delegate.isOpen) throw e
+        // Closed for the PIN that opens the damaged file again
+        if (damaged) throw damagedDatabase(e)
+        if (keyGate.isOpen) throw e
         throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE).apply { initCause(e) }
+    } catch (e: SQLiteException) {
+        if (!e.isDamage() && !(damaged && e is SQLiteReadOnlyDatabaseException)) throw e
+        damaged = true
+        onDamaged()
+        throw damagedDatabase(e)
     }
 
     /** SQLite runs a query as its cursor first moves, and again for each further window of rows. */
     private inner class RefusingCursor(cursor: Cursor) : CursorWrapper(cursor) {
-        override fun getCount(): Int = refusedByLock { super.getCount() }
+        override fun getCount(): Int = refusing { super.getCount() }
 
-        override fun moveToFirst(): Boolean = refusedByLock { super.moveToFirst() }
+        override fun moveToFirst(): Boolean = refusing { super.moveToFirst() }
 
-        override fun moveToNext(): Boolean = refusedByLock { super.moveToNext() }
+        override fun moveToNext(): Boolean = refusing { super.moveToNext() }
 
-        override fun moveToPosition(position: Int): Boolean = refusedByLock { super.moveToPosition(position) }
+        override fun moveToPosition(position: Int): Boolean = refusing { super.moveToPosition(position) }
     }
 
     private inner class RefusingStatement(private val statement: SupportSQLiteStatement) : SupportSQLiteStatement by statement {
-        override fun execute() = refusedByLock { statement.execute() }
+        override fun execute() = refusing { statement.execute() }
 
-        override fun executeUpdateDelete(): Int = refusedByLock { statement.executeUpdateDelete() }
+        override fun executeUpdateDelete(): Int = refusing { statement.executeUpdateDelete() }
 
-        override fun executeInsert(): Long = refusedByLock { statement.executeInsert() }
+        override fun executeInsert(): Long = refusing { statement.executeInsert() }
 
-        override fun simpleQueryForLong(): Long = refusedByLock { statement.simpleQueryForLong() }
+        override fun simpleQueryForLong(): Long = refusing { statement.simpleQueryForLong() }
 
-        override fun simpleQueryForString(): String? = refusedByLock { statement.simpleQueryForString() }
+        override fun simpleQueryForString(): String? = refusing { statement.simpleQueryForString() }
     }
 }
 
@@ -232,15 +270,34 @@ class SessionOpenHelperFactory internal constructor(
     private var room: RoomAutoCloseAccess.Handle? = null
     private var database: RoomDatabase? = null
 
+    /** What the open session wants to hear once, and nobody before it is open or after it closes. */
+    private val onDamaged = AtomicReference<(() -> Unit)?>()
+
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper = synchronized(lock) {
         // The previous helper is closed, so its passphrase copy does not outlive the replacement
         helper?.closeForLock()
-        SessionOpenHelper(configuration.refusingUnreadable(migrations), keyGate, delegateFactory).also { helper = it }
+        SessionOpenHelper(configuration.refusingUnreadable(migrations), keyGate, { onDamaged.getAndSet(null)?.invoke() }, delegateFactory).also { helper = it }
     }
 
-    override suspend fun openForSession() {
+    override suspend fun openForSession(onDamaged: () -> Unit) {
         val database = built ?: return
-        withContext(Dispatchers.IO) { database.get().openHelper.writableDatabase }
+        try {
+            withContext(Dispatchers.IO) {
+                closeDamaged()
+                database.get().openHelper.writableDatabase
+            }
+        } catch (e: SQLiteException) {
+            throw generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is ChatsDamagedException } ?: e
+        }
+        this.onDamaged.set(onDamaged)
+    }
+
+    /** A PIN during a call finds the last session's database still open, on a connection that reads nothing more. */
+    private fun closeDamaged() = synchronized(lock) {
+        if (helper?.isDamaged == true) {
+            helper?.closeForLock()
+            room?.resetTracker()
+        }
     }
 
     /**
@@ -259,6 +316,7 @@ class SessionOpenHelperFactory internal constructor(
     // the call that runs a pending refresh to its end
     @SuppressLint("RestrictedApi")
     override suspend fun closeForLock() {
+        onDamaged.set(null)
         // Room's refresh of its invalidation tables may be mid-way, and a close under it leaves its
         // bookkeeping of that refresh undone, so the Flows never fire again. Settle it first, as
         // Room does before it closes an idle database: the refresh runs to its end here. A failure
@@ -310,7 +368,8 @@ private class RefusingCallback(private val room: Callback, private val migration
 
     override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
 
-    override fun onCorruption(db: SupportSQLiteDatabase) = room.onCorruption(db)
+    // Room's own deletes the file
+    override fun onCorruption(db: SupportSQLiteDatabase) = Unit
 
     private inline fun refusing(oldVersion: Int, newVersion: Int, step: () -> Unit) = try {
         step()
@@ -321,6 +380,11 @@ private class RefusingCallback(private val room: Callback, private val migration
 
 private fun SupportSQLiteOpenHelper.Configuration.refusingUnreadable(migrations: RoomDatabase.MigrationContainer) =
     SupportSQLiteOpenHelper.Configuration(context, name, RefusingCallback(callback, migrations), useNoBackupDirectory, allowDataLossOnRecovery)
+
+/** A page that fails its check or a file cut short; SQLCipher calls a damaged first page "not a database", as it would a wrong key, which the vault rules out. */
+private fun SQLiteException.isDamage() = this is SQLiteDatabaseCorruptException || this is SQLiteNotADatabaseException
+
+private fun damagedDatabase(cause: Exception) = SQLiteDatabaseCorruptException(cause.message).apply { initCause(ChatsDamagedException(cause)) }
 
 private const val RAW_KEY_BYTES = 32
 private const val HEX_DIGITS = "0123456789abcdef"

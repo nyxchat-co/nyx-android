@@ -40,10 +40,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -168,6 +170,31 @@ class AppLockDeadlineTest {
 
         // And the message notifications wait in the shade for the PIN
         verifyNoInteractions(clearIncomingNotifications)
+    }
+
+    @Test
+    fun `should lock and show the login when the open database turns out damaged, also before the session is on`() = runTest {
+        var tellDamaged = {}
+        databaseLock.stub { onBlocking { openForSession(any()) } doAnswer { tellDamaged = it.getArgument(0) } }
+        val watching = launch { observer.lockWhenChatsAreDamaged() }
+        signIn()
+        verifyNoInteractions(navigationHandler)
+
+        tellDamaged()
+        runCurrent()
+
+        verify(navigationHandler).navigateAndClearStack(Destinations.LOGIN)
+        assertFalse(manager.isAuthenticated.value)
+
+        // The next PIN starts without the notice, and finds the damage while it opens
+        databaseLock.stub { onBlocking { openForSession(any()) } doAnswer { it.getArgument<() -> Unit>(0)() } }
+        keyGate.load(com.nyx.nyxchat.testKeys())
+        manager.onLoginSuccess()
+        runCurrent()
+
+        verify(navigationHandler, times(2)).navigateAndClearStack(Destinations.LOGIN)
+        assertFalse(manager.isAuthenticated.value)
+        watching.cancel()
     }
 
     @Test

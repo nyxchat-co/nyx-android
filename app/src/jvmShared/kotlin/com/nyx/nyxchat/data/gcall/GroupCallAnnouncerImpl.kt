@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AppLockCleanup
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
@@ -20,7 +21,6 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -69,7 +69,7 @@ class GroupCallAnnouncerImpl internal constructor(
 
     override suspend fun started(call: GroupCall): NotificationKind? {
         val chat = conversations.get().getConversationById(call.groupId)?.let { ConversationMapper.toDomainModel(it) }
-        val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).first().size else 0
+        val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).firstOrRefusal().size else 0
         // A call already on takes no ring over it: the start is the plain chat notification
         val interrupting = interruptions.allowed() && !engagement.isCallEngaged.value
         return announce(call, chat, clock(), interrupting, members)

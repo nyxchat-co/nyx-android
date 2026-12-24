@@ -1,10 +1,10 @@
 package com.nyx.nyxchat.domain.message.schedule
 
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.auth.usableOrFalse
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -91,7 +91,7 @@ class SendDueScheduledMessagesUseCase(
 
     private suspend fun rearm(repository: ScheduledMessageRepository) {
         try {
-            val next = repository.observeNextScheduledAt().first()
+            val next = repository.observeNextScheduledAt().firstOrRefusal()
             if (next == null) alarm.cancel() else alarm.arm(next)
         } catch (e: CancellationException) {
             throw e

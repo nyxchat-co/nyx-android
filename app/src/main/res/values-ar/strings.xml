@@ -479,6 +479,8 @@
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">تحديث</string>
     <string name="chats_unreadable">لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.</string>
+    <string name="chats_damaged_title">تعذّرت قراءة دردشاتك</string>
+    <string name="chats_damaged">الملف الذي يحتوي على دردشاتك على هذا الهاتف تالف. لم يحذف Nyx أي شيء. أعد تشغيل الهاتف وأدخل PIN مرة أخرى. إذا لم ينجح ذلك وكان لديك ملف نسخة احتياطية، فأعد تثبيت Nyx واسترد الملف. إعادة التثبيت تمسح الدردشات على هذا الهاتف.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">متابعة القراءة</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->

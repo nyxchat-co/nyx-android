@@ -8,11 +8,14 @@ package com.nyx.nyxchat.domain.auth
  */
 interface DatabaseLock {
     /**
-     * Opens the database at a PIN, so one this build has no way to read stops the unlock instead of failing every query after it.
+     * Opens the database at a PIN, so one that cannot be read stops the unlock instead of failing every query after it.
      *
-     * @throws ChatsUnreadableException for such a database, which stays as it is
+     * @param onDamaged called once, on any thread, when a later query finds the open database
+     *   damaged. Every query after that fails with a [ChatsDamagedException] in its causes, until
+     *   the database is closed and opened again
+     * @throws ChatsRefusedException for such a database, which stays as it is
      */
-    suspend fun openForSession() = Unit
+    suspend fun openForSession(onDamaged: () -> Unit = {}) = Unit
 
     /**
      * Closes the open SQLCipher connections and drops the passphrase the helper kept, without
@@ -23,5 +26,11 @@ interface DatabaseLock {
     suspend fun closeForLock()
 }
 
-/** The chats on this phone are in a database this build has no way to read, such as a newer build's. They are left as they are, for a build that can. */
-class ChatsUnreadableException(cause: Throwable) : RuntimeException("This build cannot read the database", cause)
+/** The database with the chats on this phone cannot be read. It is left as it is. */
+sealed class ChatsRefusedException(message: String, cause: Throwable) : RuntimeException(message, cause)
+
+/** This build has no way to read the database, such as a newer build's; one that can is an update away. */
+class ChatsUnreadableException(cause: Throwable) : ChatsRefusedException("This build cannot read the database", cause)
+
+/** The database, or a part of it, is damaged. What is intact may still open with the next PIN. */
+class ChatsDamagedException(cause: Throwable) : ChatsRefusedException("The database is damaged", cause)

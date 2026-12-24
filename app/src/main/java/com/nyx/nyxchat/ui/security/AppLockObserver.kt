@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -178,7 +179,8 @@ constructor(
     }
 
     /**
-     * Starts observing the process lifecycle. Idempotent; call once from the Application.
+     * Starts observing the process lifecycle, and locks a session whose database turns out damaged
+     * ([AuthenticationStateManager.chatsDamaged]). Idempotent; call once from the Application.
      *
      * Must be called from the main thread — [ProcessLifecycleOwner] enforces that.
      */
@@ -186,6 +188,18 @@ constructor(
         if (isObserving) return
         isObserving = true
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        scope.launch { lockWhenChatsAreDamaged() }
+    }
+
+    /** Waits for the session too: the damage may show before the PIN's start has turned it on, and there is nothing to lock then. */
+    @VisibleForTesting
+    internal suspend fun lockWhenChatsAreDamaged() {
+        combine(
+            authenticationStateManager.chatsDamaged,
+            authenticationStateManager.isAuthenticated,
+            authenticationStateManager.isSetupCompleted,
+        ) { damaged, authenticated, setUp -> damaged && authenticated && setUp }
+            .collect { if (it) lock() }
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -274,7 +288,7 @@ constructor(
         // another entry point, then finds the session locked and queues no second navigation.
         if (!authenticationStateManager.onLocked()) return
 
-        Logger.i(TAG, "Lock deadline passed - app locked")
+        Logger.i(TAG, "App locked")
         // The lock has run; the alarm that was to cause it has nothing left to do
         lockAlarm.cancel()
 

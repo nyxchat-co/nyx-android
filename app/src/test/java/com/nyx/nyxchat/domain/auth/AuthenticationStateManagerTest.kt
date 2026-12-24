@@ -1142,7 +1142,7 @@ class AuthenticationStateManagerTest {
 
     @Test
     fun `setup is not complete when its session does not start`() = runTest {
-        databaseLock.stub { onBlocking { openForSession() } doThrow ChatsUnreadableException(IllegalStateException()) }
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow ChatsUnreadableException(IllegalStateException()) }
 
         assertThrows(ChatsUnreadableException::class.java) { runBlocking { manager.unlockAndCompleteSetup() } }
 

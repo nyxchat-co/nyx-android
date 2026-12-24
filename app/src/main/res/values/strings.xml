@@ -498,6 +498,9 @@
     <string name="update_required_action">Update</string>
     <!-- At the PIN, when a newer version of the app has written the chats on this phone; with the Update button above -->
     <string name="chats_unreadable">This version of Nyx can\'t open your chats. Update Nyx from the store you got it from.</string>
+    <!-- At the PIN, when the file with the chats is damaged; the button is "I understand" -->
+    <string name="chats_damaged_title">Your chats could not be read</string>
+    <string name="chats_damaged">The file with your chats on this phone is damaged. Nyx has deleted nothing. Restart the phone and enter your PIN again. If that doesn\'t help and you have a backup file, reinstall Nyx and restore it. Reinstalling erases the chats on this phone.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Keep reading</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
