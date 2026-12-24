@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.InboxJournalEntity
 import com.nyx.nyxchat.data.local.database.entity.InboxState
 import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
@@ -167,6 +168,8 @@ class RatchetServiceTest {
 
                     override suspend fun isMain() = main
                 },
+                dagger.Lazy { mock() },
+                BackupOutdated.None,
                 { clock },
             )
         }

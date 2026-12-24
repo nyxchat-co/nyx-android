@@ -18,17 +18,22 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
 import com.nyx.nyxchat.data.receipts.testReceiptBatcher
+import com.nyx.nyxchat.data.repository.DidRebindReceiver
 import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
+import com.nyx.nyxchat.data.repository.RosterLock
 import com.nyx.nyxchat.data.repository.WhistleRepositoryImpl
 import com.nyx.nyxchat.data.websocket.AckTracker
+import com.nyx.nyxchat.data.websocket.BlockedInbound
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
 import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.backup.BackupKeySource
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -38,6 +43,7 @@ import com.nyx.nyxchat.domain.message.usecase.RetryFailedMessagesUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
@@ -47,9 +53,12 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.rebind.ChatMoves
+import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
+import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -364,7 +373,7 @@ class RatchetPeer internal constructor(
 
         override fun release() = Unit
     }
-    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
+    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.contactDao(), database.groupMemberDao(), database.groupInviteDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
 
     /**
      * The DIDs of this device that are whistle accounts: what leaves from one goes on a link of its own
@@ -431,13 +440,21 @@ class RatchetPeer internal constructor(
         { clock.nowMs },
     )
     val sealer = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(database.deviceDao()))
+    val chatLines: MessageControlRepository = mock()
+    val advertiser: MediatorAuthAdvertiser = mock()
+
+    /** For each time the backup was marked as out of date, whether that was inside a database transaction. */
+    val backupMarkedInTransaction = mutableListOf<Boolean>()
+    private val backup = BackupOutdated { backupMarkedInTransaction += database.openHelper.writableDatabase.inTransaction() }
     val sessions = RatchetSessionsImpl(
-        dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { mock() }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
+        dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { chatLines }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
         object : com.nyx.nyxchat.domain.devices.LinkedDevices {
             override fun observe() = kotlinx.coroutines.flow.emptyFlow<List<com.nyx.nyxchat.domain.devices.AccountDevice>>()
 
             override suspend fun isMain() = true
         },
+        dagger.Lazy { advertiser },
+        backup,
         { clock.nowMs },
     )
 
@@ -520,6 +537,7 @@ class RatchetPeer internal constructor(
             coroutineScope = scope,
             ratchet = dagger.Lazy { service },
             wallClockMs = { clock.nowMs },
+            blocked = BlockedInbound(dagger.Lazy { database.conversationDao() }),
         )
         val notifier: IncomingNotifier = mock()
         val chat = IncomingChatMessageHandler(messages, groups, notifier, receiptBatcher, mock()) { clock.nowMs }
@@ -619,13 +637,7 @@ class RatchetPeer internal constructor(
      * a DAO whose write fails, and it is returned for a test that wants to call it directly.
      */
     fun handleWhistles(directoryDid: String, conversationDao: ConversationDao = database.conversationDao()): WhistleRepositoryImpl {
-        val navia: NaviaRepository = mock()
-        runBlocking {
-            whenever(navia.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
-                sealer.rebindPeer(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument<PeerBundle>(3), it.getArgument<suspend () -> Unit>(4))
-                Result.Success(Unit)
-            }
-        }
+        val navia = rebindingNavia()
         val directory: OrgDirectoryRepository = mock()
         whenever(directory.observeDirectory()).thenReturn(flowOf(OrgDirectory(1L, "2026-11-26T00:00:00Z", 1_798_243_200_000L, listOf(whistleOrganisation(directoryDid)), "key-1")))
         val repository = WhistleRepositoryImpl(
@@ -645,6 +657,31 @@ class RatchetPeer internal constructor(
         val handler = IncomingWhistleMessageHandler(repository, whistleHandlerParts.receipts, whistleHandlerParts.notifier, mock())
         manager.addMessageHandler("whistle") { handler.handleMessage(it) }
         return repository
+    }
+
+    private fun rebindingNavia(): NaviaRepository = mock<NaviaRepository>().also { navia ->
+        runBlocking {
+            whenever(navia.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
+                sealer.rebindPeer(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument<PeerBundle>(3), it.getArgument<suspend () -> Unit>(4))
+                Result.Success(Unit)
+            }
+        }
+    }
+
+    /** Registers the real receiver of a `did-rebind`: a contact of this device can move its chat to another DID. */
+    fun handleMoves() {
+        val receiver = DidRebindReceiver(
+            database.conversationDao(), database.contactDao(), database.messageDao(), database.groupMemberDao(), database.groupInviteDao(),
+            database.groupRosterOutboxDao(), database.groupLeaveOutboxDao(), database.groupRemoveOutboxDao(),
+            dagger.Lazy { GroupMoveLeave.None }, mock(), RosterLock(), rebindingNavia(), whistleHandlerParts.mediatorDids, mock(), dagger.Lazy { ChatMoves.None }, dagger.Lazy { advertiser },
+        )
+        manager.addMessageHandler("rebind") { if (JSONObject(it).optString("type") == DidCommTypes.DID_REBIND) receiver.applyReceived(it) }
+    }
+
+    /** Tells [peerDid] that the chat held under [oldDid] goes on under [newDid], inside the session of [oldDid]. */
+    suspend fun sendMove(oldDid: String, peerDid: String, newDid: String) {
+        val body = JSONObject().put("did", newDid).put("rk", service.mintBundle(newDid).encoded())
+        post(pack(JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("type", DidCommTypes.DID_REBIND).put("body", body).toString(), oldDid, peerDid))
     }
 
     private fun whistleOrganisation(did: String) = Organization(

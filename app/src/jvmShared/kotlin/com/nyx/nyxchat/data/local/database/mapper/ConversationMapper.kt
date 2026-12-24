@@ -207,6 +207,8 @@ object ConversationMapper {
                 role = participant.role.name,
                 joinedAt = participant.joinedAt,
                 isCurrentUser = participant.isCurrentUser,
+                formerDid = participant.formerDid,
+                formerUntil = participant.formerUntil,
             )
         }
 
@@ -216,7 +218,7 @@ object ConversationMapper {
     /**
      * Deserialize JSON string to participants list.
      */
-    private fun deserializeParticipants(json: String): List<Participant> = try {
+    internal fun deserializeParticipants(json: String): List<Participant> = try {
         val type = object : TypeToken<List<ParticipantData>>() {}.type
         val participantData = gson.fromJson<List<ParticipantData>>(json, type)
 
@@ -228,6 +230,8 @@ object ConversationMapper {
                 role = ParticipantRole.valueOf(data.role),
                 joinedAt = data.joinedAt,
                 isCurrentUser = data.isCurrentUser,
+                formerDid = data.formerDid,
+                formerUntil = data.formerUntil,
             )
         }
     } catch (e: Exception) {
@@ -244,5 +248,7 @@ object ConversationMapper {
         val role: String,
         val joinedAt: Long,
         val isCurrentUser: Boolean,
+        val formerDid: String?,
+        val formerUntil: Long?,
     )
 }

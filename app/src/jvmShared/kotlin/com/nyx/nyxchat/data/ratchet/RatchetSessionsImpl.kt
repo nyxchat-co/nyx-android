@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -47,6 +49,8 @@ class RatchetSessionsImpl internal constructor(
     private val lists: dagger.Lazy<DeviceListsRepository>,
     private val mainReplaced: MainReplacedGuard,
     private val devices: LinkedDevices,
+    private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+    private val backup: BackupOutdated,
     private val now: () -> Long,
 ) : RatchetSessions {
 
@@ -62,7 +66,9 @@ class RatchetSessionsImpl internal constructor(
         lists: dagger.Lazy<DeviceListsRepository>,
         mainReplaced: MainReplacedGuard,
         devices: LinkedDevices,
-    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, { System.currentTimeMillis() })
+        advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+        backup: BackupOutdated,
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, { System.currentTimeMillis() })
 
     /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
     private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
@@ -78,7 +84,7 @@ class RatchetSessionsImpl internal constructor(
             if (InboundChannel.isRatchet(json)) return
             val from = json.optString("from").takeIf { it.isNotEmpty() } ?: return
             val ourDid = json.optJSONArray("to")?.optString(0)?.takeIf { it.isNotEmpty() } ?: return
-            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body")) { devices ->
+            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body"), onMovedBack = backup::mark) { devices ->
                 when {
                     // Our main device with another key on the link pair: the old phone holds the link keys too, so the pair is shut until the user confirms
                     directory.isMainLinkPeer(ourDid, from) -> mainReplaced.markReplaced()
@@ -88,6 +94,8 @@ class RatchetSessionsImpl internal constructor(
                 val chat = messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }
                 if (chat != null) chatLines.get().applyDeviceRestored(chat.id)
             }
+            // The ring verifier of the pair is derived from both DIDs
+            if (outcome == InitOutcome.ACCEPTED_FORMER_DID) advertiser.get().advertiseLater(ourDid)
             Logger.d(TAG, "Init settled: ${outcome.name}")
         } catch (e: JSONException) {
             Logger.d(TAG, "Unreadable init ignored")

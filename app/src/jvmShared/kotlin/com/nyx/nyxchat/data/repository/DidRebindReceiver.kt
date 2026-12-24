@@ -50,7 +50,9 @@ import javax.inject.Singleton
  * Then, in one transaction, the ratchet pair `(our DID, O)` becomes `(our DID, N)` on a fresh PQXDH session
  * from the bundle, the peer's messages, tombstones, reactions and quotes are filed under `N`, and the
  * participant points at `N`. Nothing is acknowledged: our first frame to `N` is the confirmation. A
- * frame from `O` after that is from an unknown peer and is dropped, so a replay changes nothing.
+ * frame from `O` after that is from an unknown peer and is dropped, so a replay changes nothing. The participant keeps
+ * `O` and the time of the move for the one exception: the `init` of a device restored from a backup older than the move
+ * ([com.nyx.nyxchat.data.ratchet.RatchetService.acceptInit]).
  *
  * While our own move of the chat waits for its answer, `to` may also be our new DID: the contact took our move first. When
  * both ends moved at once, each rebind left on the session the other one drops, and neither answer would ever come. The
@@ -105,7 +107,9 @@ class DidRebindReceiver @Inject constructor(
             val devices = body.optStringOrNull("devices")?.let { Base64Url.decode(it) }
             if (conversation.type == ConversationType.GROUP) return applyGroupMove(conversation, ourDid, oldDid, newDid, bundle, devices)
             if (conversation.type != ConversationType.DIRECT) return drop("unknown chat")
-            applyChatMove(conversation, ourDid, oldDid, newDid, bundle, devices)
+            // Only a row an older version journaled carries no time
+            val movedAt = InboundChannel.createdTimeOf(message)?.times(MILLIS) ?: System.currentTimeMillis()
+            applyChatMove(conversation, ourDid, oldDid, newDid, bundle, devices, movedAt)
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {
@@ -121,7 +125,7 @@ class DidRebindReceiver @Inject constructor(
      * The peer of a direct chat moves to [newDid]. It runs while no move of ours starts, so a crossing it sees is one whose rebind
      * went out, and the decision and the apply cannot be overtaken by a move that starts meanwhile.
      */
-    private suspend fun applyChatMove(conversation: Conversation, ourDid: String, oldDid: String, newDid: String, bundle: PeerBundle, devices: ByteArray?) = chatMoves.get().holdingMoves {
+    private suspend fun applyChatMove(conversation: Conversation, ourDid: String, oldDid: String, newDid: String, bundle: PeerBundle, devices: ByteArray?, movedAt: Long) = chatMoves.get().holdingMoves {
         val own = conversation.participants.firstOrNull { it.isCurrentUser }
         val peer = conversation.participants.firstOrNull { !it.isCurrentUser }
         val ours = chatMoves.get().unanswered(conversation.id)
@@ -138,7 +142,7 @@ class DidRebindReceiver @Inject constructor(
 
         val moved = naviaRepository.rebindRatchetPeer(ourDid, oldDid, newDid, bundle) {
             messageDao.rebindSender(conversation.id, oldDid, newDid)
-            val rebound = conversation.participants.map { if (it.isCurrentUser) it else it.copy(userId = newDid) }
+            val rebound = conversation.participants.map { if (it.isCurrentUser) it else it.copy(userId = newDid, formerDid = oldDid, formerUntil = movedAt) }
             conversationDao.updateParticipants(conversation.id, ConversationMapper.serializeParticipants(rebound))
             contactDao.setDid(conversation.id, newDid)
             groupInviteDao.repointInviteePairwise(oldDid, newDid)
@@ -222,5 +226,6 @@ class DidRebindReceiver @Inject constructor(
 
     private companion object {
         const val TAG = "DidRebind"
+        const val MILLIS = 1_000L
     }
 }
