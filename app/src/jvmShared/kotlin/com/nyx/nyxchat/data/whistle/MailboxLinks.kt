@@ -44,6 +44,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
 
+/** The mailbox [did] has had everything the mediator held for it when its link authenticated, at [since]. */
+data class QuietMailbox(val did: String, val since: Long)
+
 /**
  * The owner of the mailbox links (`docs/protocols/mailboxes.md`): one [WhistleLink] of kind
  * [LinkKind.MAILBOX] per mailbox DID, each on its own socket and its own Tor isolation key, made when
@@ -129,6 +132,11 @@ class MailboxLinks internal constructor(
 
     /** The DID of each mailbox that carried a frame, either way. */
     val traffic: SharedFlow<String> get() = frames
+
+    private val quieted = MutableSharedFlow<QuietMailbox>(extraBufferCapacity = AUTHENTICATIONS_BUFFER)
+
+    /** Each mailbox whose link closed because nothing more came on it. */
+    val quiet: SharedFlow<QuietMailbox> get() = quieted
 
     // the session
 
@@ -247,6 +255,7 @@ class MailboxLinks internal constructor(
                     scope.launch { registry.markTraffic(did, now) }
                 }
             },
+            onQuiet = { did, authenticatedAt -> quieted.tryEmit(QuietMailbox(did, authenticatedAt)) },
             scope = scope,
             clock = clock,
             random = random,

@@ -3189,6 +3189,24 @@ class WebSocketManagerInboundPipelineTest {
     }
 
     @Test
+    fun `a link's delivery is stamped by the clock of its own link`() = runTest {
+        stubInbound()
+        unpacked["payload-w1"] = messageTo("w-1", listOf(WHISTLE_DID))
+        val receivedAt = System.currentTimeMillis() - 60_000L
+        val origin = object : InboundOrigin by FakeOrigin() {
+            override fun onDeviceClock(receivedAt: Long, now: Long) = receivedAt + 5_000L
+        }
+        val manager = testManager()
+        val stamps = mutableListOf<Long>()
+        manager.addMessageHandler(HANDLER_ID) { json -> stamps += JSONObject(json).getLong("received_at") }
+
+        manager.offer("{\"delivery_id\":\"delivery-w1\",\"received_at\":$receivedAt,\"json\":\"payload-w1\"}", origin)
+        advanceUntilIdle()
+
+        assertEquals(listOf(receivedAt + 5_000L), stamps)
+    }
+
+    @Test
     fun `a delivery on a link that is addressed to another DID reaches no handler and is settled on its link`() = runTest {
         stubInbound()
         unpacked["payload-w2"] = messageTo("w-2", listOf(OWN_DID))

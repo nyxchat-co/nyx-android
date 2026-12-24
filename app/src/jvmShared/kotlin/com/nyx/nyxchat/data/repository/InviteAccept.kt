@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.INVITE_FLOW_TAG
 import com.nyx.nyxchat.data.repository.InviteRepositoryImpl.Companion.TAG
 import com.nyx.nyxchat.domain.control.InviteVerificationCodec
@@ -126,8 +125,8 @@ internal suspend fun InviteRepositoryImpl.packAccept(
     return PackedAccept.Ready(routedAccept)
 }
 
-/** Sends the packed INVITE-ACCEPT and waits for the mediator; why it was not confirmed, or null when it was. */
-internal suspend fun InviteRepositoryImpl.sendAcceptForConfirmation(routedAccept: RoutedFrame, request: AcceptInvitationRequest): String? = when (sendPaidAccept(routedAccept, request)) {
+/** Why the mediator's [answer] to an INVITE-ACCEPT does not confirm it, or null when it does. */
+internal fun unconfirmedReason(answer: AckResult): String? = when (answer) {
     AckResult.Acked -> null
     // update_required included: the accept stays recorded and goes again once the app is current
     is AckResult.Nacked -> "refused by the mediator"
@@ -136,8 +135,8 @@ internal suspend fun InviteRepositoryImpl.sendAcceptForConfirmation(routedAccept
     is AckResult.Failed -> "connection lost"
 }
 
-/** A free scanner's DID carries no mark: ours pays for it, and the frame goes once more. */
-private suspend fun InviteRepositoryImpl.sendPaidAccept(routedAccept: RoutedFrame, request: AcceptInvitationRequest): AckResult {
+/** Sends the packed INVITE-ACCEPT. A free scanner's DID carries no mark: ours pays for it, the frame goes once more, and the second answer counts. */
+internal suspend fun InviteRepositoryImpl.sendPaidAccept(routedAccept: RoutedFrame, request: AcceptInvitationRequest): AckResult {
     val sent = webSocketRepository.sendRoutedAndConfirm(routedAccept, AppConstants.WebSocket.SEND_CONFIRM_TIMEOUT_MS)
     if ((sent as? AckResult.Nacked)?.code != NackCode.PAYMENT_REQUIRED) return sent
     if (request.senderDid !in pay.fund(listOf(request.senderDid), MarkKind.IN, request.receiverDid, group = false).funded) return sent
