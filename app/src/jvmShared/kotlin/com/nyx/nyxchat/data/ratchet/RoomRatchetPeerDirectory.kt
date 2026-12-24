@@ -115,7 +115,10 @@ class RoomRatchetPeerDirectory @Inject constructor(
         outbox.removeAll(ControlOutboxKind.SPARE.name, peerRoot)
     }
 
-    override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) = groupCatchUp.heard(ourDid, devices.rootOf(peerDid), previousAt)
+    /** Our main device answers for all of ours: it makes the removals, and a linked device may have missed one. */
+    override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) {
+        if (devices.isMain()) groupCatchUp.heard(ourDid, devices.rootOf(peerDid), previousAt)
+    }
 
     override suspend fun isMainLinkPeer(ourDid: String, peerDid: String): Boolean = deviceDao.ownDevices().any { it.main && it.linkOurDid == ourDid && it.linkPeerDid == peerDid }
 

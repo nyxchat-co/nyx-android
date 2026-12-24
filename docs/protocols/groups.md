@@ -103,22 +103,41 @@ and each member resends what it had not received.
 
 The mediator keeps a frame for 30 days, so a member away for longer has lost the rosters, leaves and removals of
 the meantime. The members notice when it is back: the first frame a session opens (a message, a receipt or an
-`init`) after 29 days without one is the sign. In the transaction that takes that frame, a device that knows of a
-member who joined, left or was removed in that time queues for the one who is back (`GroupCatchUp`):
+`init`) after 29 days without one is the sign. In the transaction that takes that frame, a main device that knows of
+a change the member may have missed queues for it (`GroupCatchUp`):
 
-- the roster, from the creator and from about ten of the other members, drawn at random;
-- from the creator alone, a `group-remove` for each member removed and, with `left`, for each who left.
+- the roster, when somebody joined or moved to a new DID, from the creator and from about ten of the other members,
+  drawn at random;
+- from the creator alone, a `group-remove` for each member removed and, with `left`, for each who left. A member who
+  moved and is gone since is named by the DID it moved from, which is the one the returning member knows.
 
-They go out at one random moment 30 s to 3 min later, so a member who writes to a hundred others is not answered
-by all of them at once. They are queued once per absence, sent again only if the mediator did not take them, and
-dropped when the recipient is no longer a member by then. The mediator sees frames between two members, as it does
-for the receipts they send each other.
+A member who only reads sends nothing, its receipts included, because a receipt travels behind a message of its own.
+Its silence therefore looks the same as an absence, and nothing on the other devices tells the two apart: receipts
+wait in memory only, so a missing one proves nothing, and one for a single message says nothing about the days
+around it. The cost is bounded instead. A change counts as missed only when it is
+
+- later than the member's last message in the group, or, when that is no longer stored, than 31 days before its last
+  frame: the 30 days that frame may have waited, and one more;
+- later than its joining, so nobody is told of a DID that was given up before their time;
+- older than 23 days. A later one still waits for the member at the mediator, also when this device heard of it up to
+  a week late.
+
+So a member is told of a change once, and a leave in a group of 100 where everybody writes once in five weeks costs
+at most one frame to each. The frames go out at one random moment 30 s to 3 min later, so a member who writes to a
+hundred others is not answered by all of them at once. They are sent again only if the mediator did not take them,
+and dropped when the recipient is no longer a member by then. The mediator sees frames between two members, as it
+does for the receipts they send each other.
 
 A roster must not reach a removed member, so a device that may have missed a removal itself gives none: one that
 joined before its own last absence of 29 days or its own restore. Older versions kept no note of an absence, so a
 device that updates counts as away until 29 days before the update, and in a group older than that only the creator
-answers. The creator makes every removal and is exempt, except on a restored device. Nobody answers for a silence that was the device's own absence. The receiver needs
-nothing new: it takes these frames as any other roster and removal.
+answers. The creator makes every removal and is exempt, except on a restored device. A device that does not know who
+the creator is stays silent, and so does a linked device: the main one answers for the account. Nobody answers for a
+silence that was the device's own absence.
+
+The receiver takes these frames as any other roster and removal. It honours `left` only within 31 days after an
+absence of its own; at any other time the member is shown as removed, so a creator cannot pass a removal off as a
+leave.
 
 ## Known gaps
 
@@ -129,4 +148,6 @@ nothing new: it takes these frames as any other roster and removal.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
+- A creator's linked device can remove a member too. The members apply it, but the account's main device does not take
+  a removal from a linked one, so it keeps showing and writing to that member.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

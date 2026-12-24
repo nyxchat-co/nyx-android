@@ -274,7 +274,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String): G
             ourGroupDid = ourGroupDid,
             removedDid = removedDid,
             recipientDids = rows.map { it.recipientDid },
-            left = groupMemberDao.getMember(groupId, removedDid)?.leftReason == GroupMemberLeftReason.LEFT.name,
+            left = groupMemberDao.getMember(groupId, groupMemberDao.currentDidOf(groupId, removedDid))?.leftReason == GroupMemberLeftReason.LEFT.name,
         )
         for (row in rows) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives

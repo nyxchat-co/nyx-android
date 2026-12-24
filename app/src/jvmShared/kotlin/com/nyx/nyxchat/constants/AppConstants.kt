@@ -789,6 +789,12 @@ object AppConstants {
          */
         const val CATCH_UP_ABSENCE_MS = 29L * 24 * 60 * 60 * 1000
 
+        /** How long before we took a frame its sender may have been away already: the 30 days the mediator keeps a frame, and one more. */
+        const val CATCH_UP_LOOK_BACK_MS = 31L * 24 * 60 * 60 * 1000
+
+        /** A change noted more recently than this still waits for every member at the mediator, even when we heard of it a week late. */
+        const val CATCH_UP_KEPT_MS = 23L * 24 * 60 * 60 * 1000
+
         /** How many members of a group answer one who is back, on average, besides the creator. */
         const val CATCH_UP_HELPERS = 10
 

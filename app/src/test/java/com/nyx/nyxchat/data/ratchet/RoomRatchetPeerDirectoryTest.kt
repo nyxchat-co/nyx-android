@@ -8,8 +8,10 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.repository.GroupCatchUp
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -26,6 +28,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -44,6 +48,7 @@ class RoomRatchetPeerDirectoryTest {
 
     private lateinit var database: TestAppDatabase
     private lateinit var directory: RoomRatchetPeerDirectory
+    private val groupCatchUp: GroupCatchUp = mock()
 
     @Before
     fun setUp() {
@@ -53,7 +58,7 @@ class RoomRatchetPeerDirectoryTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
+        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, groupCatchUp)
     }
 
     @After
@@ -137,6 +142,18 @@ class RoomRatchetPeerDirectoryTest {
         directory.spareConsumed(OUR, "did:key:zPeer1", ByteArray(32) { 9 }) { error("no bundle is minted") }
 
         assertEquals(emptyList<Any>(), database.messageControlOutboxDao().getAll())
+    }
+
+    @Test
+    fun `a member who is back is answered by the main device alone, under its root`() = runTest {
+        database.deviceDao().putDevice(DeviceEntity("did:key:zTablet", MEMBER, ByteArray(32)))
+        directory.peerIsBack(OUR_GROUP_DID, "did:key:zTablet", 5L)
+
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2"))
+        directory.peerIsBack(OUR_GROUP_DID, MEMBER, 6L)
+
+        verifyBlocking(groupCatchUp) { heard(OUR_GROUP_DID, MEMBER, 5L) }
+        verifyNoMoreInteractions(groupCatchUp)
     }
 
     @Test
