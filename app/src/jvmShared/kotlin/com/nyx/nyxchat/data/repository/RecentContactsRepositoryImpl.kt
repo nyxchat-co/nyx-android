@@ -77,7 +77,6 @@ class RecentContactsRepositoryImpl @Inject constructor(
         val matches = SearchText.matcherFor(query)
         return combine(conversationDao.getVisibleConversations().endOnLock(), nicknames(), conversationDao.observeMemberContacts()) { conversations, nicknames, contacts ->
             val matchingContacts = mutableListOf<RecentContact>()
-            val directChatIds = conversations.filter { it.type == ConversationType.DIRECT.name }.mapTo(HashSet()) { it.id }
             for (conversation in conversations) {
                 // Once per group that has a match: how its members look in the group, so a person looks as in its member list
                 var looks: Map<String, MemberLook>? = null
@@ -116,9 +115,8 @@ class RecentContactsRepositoryImpl @Inject constructor(
                 }
             }
 
-            // A person met in their own chat and in a group is one person: the chat's id seeds both rows, and the chat's row comes first
+            // A person met in their own chat and in a group is one person: the chat's id seeds both rows, so a seed is shown once
             matchingContacts
-                .sortedByDescending { it.avatarSeed in directChatIds }
                 .distinctBy { it.userId }
                 .distinctBy { it.avatarSeed }
                 .sortedBy { it.displayName.lowercase() }

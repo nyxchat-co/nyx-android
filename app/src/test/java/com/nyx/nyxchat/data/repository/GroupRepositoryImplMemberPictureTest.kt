@@ -135,14 +135,18 @@ class GroupRepositoryImplMemberPictureTest {
     }
 
     @Test
-    fun `the contact of a hidden chat is a member like any other we have no chat with`() = runTest {
+    fun `the contact of a hidden or deleted chat is a member like any other we have no chat with`() = runTest {
         givenContact(hidden = true)
         givenInviteFromContact()
 
-        assertEquals(GroupMember("Name", LINKED), members()[LINKED])
-        assertEquals(LINKED, members().getValue(LINKED).avatarSeed)
-        assertEquals(emptyMap<String, String>(), repository.getMemberNicknames())
-        assertEquals("Ana", repository.getPendingIncomingInvites().first().single().shownInviterName)
+        for (deleted in listOf(false, true)) {
+            if (deleted) database.conversationDao().deleteConversationById(CONTACT_CHAT)
+
+            assertEquals(GroupMember("Name", LINKED), members()[LINKED])
+            assertEquals(LINKED, members().getValue(LINKED).avatarSeed)
+            assertEquals(emptyMap<String, String>(), repository.getMemberNicknames())
+            assertEquals("Ana", repository.getPendingIncomingInvites().first().single().shownInviterName)
+        }
     }
 
     @Test
