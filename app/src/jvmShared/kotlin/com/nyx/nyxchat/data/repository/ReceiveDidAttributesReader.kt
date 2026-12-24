@@ -87,10 +87,10 @@ class ReceiveDidAttributesReader internal constructor(
         return AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
     }
 
-    /** ACTIVE: `chat`; PENDING within the invite TTL: `connection`; anything else receives nothing. */
+    /** ACTIVE: `chat`; PENDING while the inviter can still accept: `connection`; anything else receives nothing. */
     private fun direct(row: Conversation): AdvertiseAttrs? = when (row.status) {
         ConversationStatus.ACTIVE -> callable(row, AdvertiseAttrs.of(DidClass.CHAT, muted = row.mutedUntil == Conversation.MUTED_ALWAYS || row.blocked))
-        ConversationStatus.PENDING -> if (now() - row.createdAt <= AppConstants.Invite.PENDING_CONNECTION_TTL_MS) {
+        ConversationStatus.PENDING -> if (now() - row.createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS) {
             AdvertiseAttrs.of(DidClass.CONNECTION)
         } else {
             null

@@ -177,9 +177,9 @@ class ProcessIncomingInvitationUseCaseTest {
     }
 
     @Test
-    fun `should reject an INVITE against a pending connection older than the TTL`() = runTest {
-        // Given - a QR code generated just over 24 hours ago
-        val expiredAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS - 1_000L
+    fun `should reject an INVITE against a pending connection whose key is gone`() = runTest {
+        // Given - a QR code generated just over 26 hours ago
+        val expiredAt = System.currentTimeMillis() - AppConstants.Invite.INVITE_KEY_TTL_MS - 1_000L
         whenever(inviteRepository.findPendingConnection(nonce))
             .thenReturn(pendingConnection(createdAt = expiredAt))
 
@@ -195,9 +195,26 @@ class ProcessIncomingInvitationUseCaseTest {
     }
 
     @Test
-    fun `should accept an INVITE against a pending connection just inside the TTL`() = runTest {
+    fun `should judge a link by when its INVITE was sent, not by when this device sees it`() = runTest {
+        // Given - a link made 30 hours ago, on a device that is back only now
+        val hour = 60 * 60 * 1_000L
+        val made = System.currentTimeMillis() - 30 * hour
+        whenever(inviteRepository.findPendingConnection(nonce)).thenReturn(pendingConnection(createdAt = made))
+        val sentAt = { at: Long -> inviteJson().put("received_at", at).toString() }
+
+        // When - two INVITEs reached the mediator while it still kept the link's key, one after
+        val inTime = listOf(20, 25).map { useCase(sentAt(made + it * hour)) }
+        val late = useCase(sentAt(made + 27 * hour))
+
+        // Then
+        assertTrue("Expected Success but was $inTime", inTime.all { it is ProcessIncomingInvitationUseCase.Result.Success })
+        assertEquals(ProcessIncomingInvitationUseCase.Result.Rejected(InvitationRejectionReason.EXPIRED), late)
+    }
+
+    @Test
+    fun `should accept an INVITE against a pending connection whose key is about to go`() = runTest {
         // Given
-        val nearlyExpired = System.currentTimeMillis() - AppConstants.Invite.PENDING_CONNECTION_TTL_MS + 60_000L
+        val nearlyExpired = System.currentTimeMillis() - AppConstants.Invite.INVITE_KEY_TTL_MS + 60_000L
         whenever(inviteRepository.findPendingConnection(nonce))
             .thenReturn(pendingConnection(createdAt = nearlyExpired))
 

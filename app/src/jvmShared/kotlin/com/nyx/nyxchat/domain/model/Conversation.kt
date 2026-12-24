@@ -144,14 +144,14 @@ data class Conversation(
      * conversation: a DIRECT conversation that is still PENDING is waiting for the inviter's
      * INVITE-ACCEPT.
      *
-     * [PendingConnectionState.EXPIRED] once [com.nyx.nyxchat.constants.AppConstants.Invite.PENDING_CONNECTION_TTL_MS]
-     * has passed since the row was created: the inviter refuses an INVITE that old, so no accept
+     * [PendingConnectionState.EXPIRED] once [com.nyx.nyxchat.constants.AppConstants.Invite.PENDING_REQUEST_TTL_MS]
+     * has passed since the row was created: the inviter can accept no INVITE that old, so no accept
      * is expected any more. The state is only a label. An accept that does arrive late still turns
      * the row ACTIVE, because the accept handler has no age check on purpose
      * (`ProcessInviteAcceptUseCase`), and the row leaves this state with it.
      */
     fun pendingConnectionState(now: Long): PendingConnectionState? = if (type == ConversationType.DIRECT && status == ConversationStatus.PENDING) {
-        if (now - createdAt > com.nyx.nyxchat.constants.AppConstants.Invite.PENDING_CONNECTION_TTL_MS) PendingConnectionState.EXPIRED else PendingConnectionState.WAITING
+        if (now - createdAt > com.nyx.nyxchat.constants.AppConstants.Invite.PENDING_REQUEST_TTL_MS) PendingConnectionState.EXPIRED else PendingConnectionState.WAITING
     } else {
         null
     }
@@ -211,10 +211,10 @@ data class Conversation(
  * [Conversation.pendingConnectionState].
  */
 enum class PendingConnectionState {
-    /** The invitation is within its lifetime; an accept may still come. */
+    /** The other person can still accept. */
     WAITING,
 
-    /** The invitation outlived its lifetime without an accept. */
+    /** The other person can no longer accept. */
     EXPIRED,
 }
 

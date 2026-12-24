@@ -36,8 +36,4 @@ interface PendingInvitationDao {
     /** Every invitation that named this nonce: once one scan is accepted, the others are moot. */
     @Query("DELETE FROM pending_invitations WHERE invite_id = :inviteId")
     suspend fun deleteByInviteId(inviteId: String): Int
-
-    /** Drops the invitations stored strictly before [cutoff]. @return how many rows went */
-    @Query("DELETE FROM pending_invitations WHERE received_at < :cutoff")
-    suspend fun deleteReceivedBefore(cutoff: Long): Int
 }
