@@ -4,7 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -186,15 +186,14 @@ private fun ProfilePicture(
                 .clip(RoundedCornerShape(Dimensions.avatarCornerRadiusListItem))
                 .clickable(enabled = enabled, onClickLabel = change, role = Role.Button, onClick = onChange),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
-            FlatButton(text = change, onClick = onChange, size = ButtonSize.Small, enabled = enabled, fitOneLine = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall, Alignment.CenterHorizontally)) {
+            FlatButton(text = change, onClick = onChange, size = ButtonSize.Small, enabled = enabled)
             if (if (draft == null) picture != null else draft is PictureDraft.Chosen) {
                 FlatButton(
                     text = stringResource(R.string.settings_profile_remove_picture),
                     onClick = onRemove,
                     size = ButtonSize.Small,
                     enabled = enabled,
-                    fitOneLine = true,
                 )
             }
         }
