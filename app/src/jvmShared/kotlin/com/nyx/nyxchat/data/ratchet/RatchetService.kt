@@ -435,6 +435,7 @@ class RatchetService internal constructor(
         } catch (e: RatchetCryptoException) {
             return failureOf(e.failure, frame, sessions)
         }
+        noteReturn(frame.ourDid, frame.peerDid, sessions)
 
         val inner = RatchetWire.parseInner(opened)
         if (inner == null) {
@@ -514,6 +515,12 @@ class RatchetService internal constructor(
             }
         }
         throw failure ?: RatchetCryptoException(RatchetFailure.BAD_MAC)
+    }
+
+    /** Tells [directory] when [peerDid] was silent on [sessions], as they were before this frame, for longer than the mediator keeps a frame. */
+    private suspend fun noteReturn(ourDid: String, peerDid: String, sessions: List<RatchetSessionEntity>) {
+        val previousAt = sessions.maxOfOrNull { it.lastRxAt } ?: return
+        if (previousAt > 0 && now() - previousAt >= AppConstants.Group.CATCH_UP_ABSENCE_MS) directory.peerIsBack(ourDid, peerDid, previousAt)
     }
 
     /**
@@ -738,6 +745,7 @@ class RatchetService internal constructor(
                 }
                 // Whatever the reason: a key that differs from the pinned one is another device
                 newDevice = peer?.peerIk?.contentEquals(bundle.ik) == false
+                noteReturn(ourDid, peerDid, dao.sessionsOf(ourDid, peerDid))
                 // Owed from the moment the session exists: a first frame, so the sender of the init has a
                 // session even when we have nothing to send it. The resend, and the cut-off the sender names,
                 // only for an init that cannot be a stranger's: `restored`, or `failed` on the key we hold

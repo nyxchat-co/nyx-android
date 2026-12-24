@@ -342,11 +342,12 @@ class GroupRepositoryImpl @Inject constructor(
         senderGroupDid: String,
         removedGroupDid: String,
         receivedAt: Long,
+        left: Boolean,
     ): Result<GroupRemoveOutcome> = try {
         val removedAt = System.currentTimeMillis()
         // The checks share the transaction with the writes they guard, as a leave's do
         val applied = rosterLock.withLock {
-            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt) }
+            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, left) }
         }
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us

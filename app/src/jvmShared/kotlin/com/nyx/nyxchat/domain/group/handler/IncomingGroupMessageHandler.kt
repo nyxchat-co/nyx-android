@@ -444,7 +444,7 @@ class IncomingGroupMessageHandler @Inject constructor(
             return
         }
 
-        groupRepository.recordMemberRemoved(groupId, from, removedDid, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()))
+        groupRepository.recordMemberRemoved(groupId, from, removedDid, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()), left = body?.optBoolean("left") == true)
             .onSuccess { outcome ->
                 when (outcome) {
                     GroupRemoveOutcome.REMOVED -> Logger.i(TAG, "✅ Member removed from the group")

@@ -809,14 +809,14 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should record the removal of a sender for the group and member named in the body`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any())).thenReturn(Result.success(GroupRemoveOutcome.REMOVED))
+        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any())).thenReturn(Result.success(GroupRemoveOutcome.REMOVED))
 
         // When
         val handled = handler.handleMessage(groupRemoveMessage())
 
         // Then the sender is who the repository checks against the creator, the body names the member
         assertTrue(handled)
-        verify(groupRepository).recordMemberRemoved(eq(GROUP_ID), eq(CREATOR_GROUP_DID), eq(LEAVER_GROUP_DID), any())
+        verify(groupRepository).recordMemberRemoved(eq(GROUP_ID), eq(CREATOR_GROUP_DID), eq(LEAVER_GROUP_DID), any(), eq(false))
     }
 
     @Test
@@ -830,7 +830,7 @@ class IncomingGroupMessageHandlerTest {
         assertTrue(noGroup)
         assertTrue(noMember)
         assertTrue(noSender)
-        verify(groupRepository, never()).recordMemberRemoved(any(), any(), any(), any())
+        verify(groupRepository, never()).recordMemberRemoved(any(), any(), any(), any(), any())
     }
 
     @Test
@@ -838,7 +838,7 @@ class IncomingGroupMessageHandlerTest {
         for (outcome in GroupRemoveOutcome.entries) {
             // Given
             ShadowLog.reset()
-            whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any())).thenReturn(Result.success(outcome))
+            whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any())).thenReturn(Result.success(outcome))
 
             // When
             val handled = handler.handleMessage(groupRemoveMessage())
@@ -863,7 +863,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow a group-remove the repository failed to record and log only the error type`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any()))
+        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any()))
             .thenReturn(Result.failure(IllegalStateException("$LEAVER_GROUP_DID in $GROUP_ID")))
 
         // When

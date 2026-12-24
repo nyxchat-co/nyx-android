@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -52,7 +53,7 @@ class RoomRatchetPeerDirectoryTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L })
+        directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), FakeHistory(), DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
     }
 
     @After

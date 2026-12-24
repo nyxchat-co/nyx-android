@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupRosterOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -151,6 +152,48 @@ class GroupRepositoryImplRemoveTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    // a member who was away
+
+    @Test
+    fun `should send what a returning member missed when its time comes, a leave marked as one, and nothing to one removed meanwhile`() = runTest {
+        // Given we created the group, Dave left it, and Bob and Carol, back after a long absence, are owed that leave
+        givenGroup(creator = OUR_GROUP_DID)
+        repository.recordMemberLeft(GROUP_ID, DAVE_GROUP_DID).getOrThrow()
+        val leave = GroupRemoveOutboxEntity(GROUP_ID, removedDid = DAVE_GROUP_DID, recipientDid = BOB_GROUP_DID, ourGroupDid = OUR_GROUP_DID, queuedAt = System.currentTimeMillis() + 60_000L)
+        database.groupRosterOutboxDao().clearGroup(GROUP_ID)
+        database.groupRosterOutboxDao().enqueueIfAbsent(GroupRosterOutboxEntity(GROUP_ID, BOB_GROUP_DID, queuedAt = leave.queuedAt))
+        database.groupRemoveOutboxDao().enqueue(listOf(leave))
+
+        // When a sweep comes before that time
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRemove(GROUP_ID).getOrThrow())
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRoster(GROUP_ID).getOrThrow())
+        assertTrue(packed.isEmpty())
+
+        // And one after it, with Carol removed since
+        database.groupMemberDao().markLeft(GROUP_ID, CAROL_GROUP_DID, 5_000L, "REMOVED")
+        database.groupRemoveOutboxDao().remove(GROUP_ID, DAVE_GROUP_DID, BOB_GROUP_DID)
+        database.groupRemoveOutboxDao().enqueue(listOf(leave.copy(queuedAt = 1_000L), leave.copy(recipientDid = CAROL_GROUP_DID, queuedAt = 1_000L)))
+        repository.resendPendingRemove(GROUP_ID).getOrThrow()
+
+        // Then only Bob hears of it, and nothing stays queued for Carol
+        val (envelope, _, to) = packed.single()
+        assertEquals(BOB_GROUP_DID, to)
+        val body = JSONObject(envelope).getJSONObject("body")
+        assertEquals(DAVE_GROUP_DID, body.getString("did"))
+        assertTrue(body.getBoolean("left"))
+        assertTrue(repository.getGroupsWithPendingRemove().isEmpty())
+    }
+
+    @Test
+    fun `should record a leave the creator passes on as a leave`() = runTest {
+        givenGroup(creator = BOB_GROUP_DID)
+        val frame = JSONObject(remove(from = BOB_GROUP_DID, did = CAROL_GROUP_DID)).apply { getJSONObject("body").put("left", true) }
+
+        handler.handleMessage(frame.toString())
+
+        assertEquals("LEFT", database.groupMemberDao().getMember(GROUP_ID, CAROL_GROUP_DID)?.leftReason)
     }
 
     // receiving: accepted only from the creator

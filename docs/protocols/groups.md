@@ -78,10 +78,11 @@ deleted, its unanswered invites are cancelled, and the group DID's keys are remo
 nothing is owed from it (after a 60 s grace for the closing advertise). Deleting an active group leaves it first.
 Inviting someone back after a leave makes a new group DID in the same conversation and brings it back to `ACTIVE`.
 
-**`group-remove`**: `group_id` and `did`. Only the creator can remove a member. The creator is the group DID named
+**`group-remove`**: `group_id`, `did`, and `"left": true` when the creator passes on that a member left (below). Only the creator can remove a member. The creator is the group DID named
 in `admin_did` (carried by invites and marked `admin` in a roster, written once and never changed). The receiver
 accepts a removal when the sender is authenticated, is that creator and has not left or been removed, and `did` is
-another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`. A removal
+another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`, or `LEFT`
+with `left`; an app that does not know `left` shows such a member as removed. A removal
 naming us closes the group like a leave and shows "You were removed from this group". Until a member knows the
 creator, removals that pass the other checks are held (up to 64 per member-sender and 16 from everyone else, per
 group) and applied when a roster names the creator.
@@ -98,7 +99,33 @@ members with a new id at each resend. Frames from a group DID that arrive before
 A restored device has its groups and none of their sessions: it sends `init` with reason `restored` to every member
 and each member resends what it had not received.
 
+## A member who was away
+
+The mediator keeps a frame for 30 days, so a member away for longer has lost the rosters, leaves and removals of
+the meantime. The members notice when it is back: the first frame a session opens (a message, a receipt or an
+`init`) after 29 days without one is the sign. In the transaction that takes that frame, a device that knows of a
+member who joined, left or was removed in that time queues for the one who is back (`GroupCatchUp`):
+
+- the roster, from the creator and from about ten of the other members, drawn at random;
+- from the creator alone, a `group-remove` for each member removed and, with `left`, for each who left.
+
+They go out at one random moment 30 s to 3 min later, so a member who writes to a hundred others is not answered
+by all of them at once. They are queued once per absence, sent again only if the mediator did not take them, and
+dropped when the recipient is no longer a member by then. The mediator sees frames between two members, as it does
+for the receipts they send each other.
+
+A roster must not reach a removed member, so a device that may have missed a removal itself gives none: one that
+joined before its own last absence of 29 days or its own restore. Older versions kept no note of an absence, so a
+device that updates counts as away until 29 days before the update, and in a group older than that only the creator
+answers. The creator makes every removal and is exempt, except on a restored device. Nobody answers for a silence that was the device's own absence. The receiver needs
+nothing new: it takes these frames as any other roster and removal.
+
 ## Known gaps
+
+- What a member missed while away reaches it only from members whose app does the above. Removals and leaves need
+  the creator: when the creator has left, is away or is the one who is back, the returning member keeps showing and
+  writing to members who are gone. A member who moved to a new DID meanwhile appears as a new member beside the old
+  one. Changes of the group's name and picture are not sent again.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.

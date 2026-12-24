@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.pay.MarkKind
@@ -247,10 +248,15 @@ internal suspend fun GroupRepositoryImpl.deliverRemove(groupId: String): Result<
  * As [deliverQueuedLeave] does: one envelope per removed member and group DID of ours, under a
  * fresh message id, addressed to every member it is still owed to, and a row removed only once
  * its frame has been ACKed by the mediator. A second removal at a member who already applied
- * one changes nothing there.
+ * one changes nothing there. A row a [GroupCatchUp] queued for later waits for its time, and one whose
+ * recipient is no longer a member goes unsent, unless it is the removed member's own.
  */
 internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String): GroupFanOutResult {
-    val pending = groupRemoveOutboxDao.getQueued(groupId)
+    val now = System.currentTimeMillis()
+    val (departed, pending) = groupRemoveOutboxDao.getQueued(groupId)
+        .filterNot { GroupCatchUp.isForLater(it.queuedAt, now) }
+        .partition { it.recipientDid != it.removedDid && groupMemberDao.getMember(groupId, it.recipientDid)?.leftAt != null }
+    departed.forEach { groupRemoveOutboxDao.remove(groupId, it.removedDid, it.recipientDid) }
     if (pending.isEmpty()) {
         return GroupFanOutResult(sent = 0, queued = 0)
     }
@@ -268,6 +274,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String): G
             ourGroupDid = ourGroupDid,
             removedDid = removedDid,
             recipientDids = rows.map { it.recipientDid },
+            left = groupMemberDao.getMember(groupId, removedDid)?.leftReason == GroupMemberLeftReason.LEFT.name,
         )
         for (row in rows) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives
@@ -312,14 +319,15 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String): G
 }
 
 /**
- * The `group-remove` envelope from [ourGroupDid], naming the group and the member removed. Each
- * call mints a fresh message id.
+ * The `group-remove` envelope from [ourGroupDid], naming the group and the member removed, or, with
+ * [left], a member who left, for one who may have missed the leave. Each call mints a fresh message id.
  */
 internal fun GroupRepositoryImpl.removeEnvelope(
     groupId: String,
     ourGroupDid: String,
     removedDid: String,
     recipientDids: List<String>,
+    left: Boolean = false,
 ): String = JSONObject().apply {
     put("id", UUID.randomUUID().toString())
     put("type", DidCommTypes.GROUP_REMOVE)
@@ -330,6 +338,7 @@ internal fun GroupRepositoryImpl.removeEnvelope(
         JSONObject().apply {
             put("group_id", groupId)
             put("did", removedDid)
+            if (left) put("left", true)
         },
     )
 }.toString()
@@ -507,6 +516,7 @@ internal suspend fun GroupRepositoryImpl.queueRoster(groupId: String, queuedAt: 
  * - Every delivery carries a fresh message id. Receivers dedupe on `id`, so a newer roster
  *   under an id they already processed would be dropped as a duplicate.
  * - A queued recipient who is no longer a member leaves the queue unsent.
+ * - A row a [GroupCatchUp] queued for later waits for its time.
  * - A row is removed only after its frame has been ACKed by the mediator. A failed pack or a
  *   refused frame keeps that recipient queued; a connection lost mid-pass keeps the rest.
  *
@@ -518,7 +528,12 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRoster(groupId: String, ou
     val otherMemberDids = members.filterNot { it.isSelf }.map { it.groupDid }
 
     val stillMembers = otherMemberDids.toHashSet()
+    val now = System.currentTimeMillis()
+    val forLater = groupRosterOutboxDao.getAllQueued()
+        .filter { it.groupId == groupId && GroupCatchUp.isForLater(it.queuedAt, now) }
+        .mapTo(HashSet()) { it.recipientDid }
     val (pending, departed) = groupRosterOutboxDao.getQueuedRecipients(groupId)
+        .filterNot { it in forLater }
         .partition { it in stillMembers }
     departed.forEach { groupRosterOutboxDao.remove(groupId, it) }
 

@@ -61,6 +61,12 @@ interface RatchetPeerDirectory {
     /** Whether [peerDid] is the link DID of this account's main device, on the link pair [ourDid] holds with it; only a linked device has one. */
     suspend fun isMainLinkPeer(ourDid: String, peerDid: String): Boolean = false
 
+    /**
+     * A frame of [peerDid] to [ourDid] opened, the first since [previousAt], after a silence longer than the
+     * mediator keeps a frame. Runs in the transaction that took the frame.
+     */
+    suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) = Unit
+
     /** Whether [did] is a root of this account: a device of ours is not a peer whose list generation starts. */
     suspend fun isOwnRoot(did: String): Boolean = false
 }

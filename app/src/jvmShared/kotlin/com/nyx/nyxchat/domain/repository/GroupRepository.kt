@@ -419,6 +419,9 @@ interface GroupRepository {
      *   owed only to the members who joined through our invites; the membership is recorded as
      *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
      *
+     * With [left] the creator tells us of a member who left while we were away: the same checks and
+     * writes, with reason `LEFT`.
+     *
      * @return success with what happened; failure only when a read or write throws.
      */
     suspend fun recordMemberRemoved(
@@ -426,6 +429,7 @@ interface GroupRepository {
         senderGroupDid: String,
         removedGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
+        left: Boolean = false,
     ): Result<GroupRemoveOutcome>
 
     /**

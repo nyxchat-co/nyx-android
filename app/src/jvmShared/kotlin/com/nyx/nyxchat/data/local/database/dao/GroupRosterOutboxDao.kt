@@ -24,6 +24,13 @@ interface GroupRosterOutboxDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueue(rows: List<GroupRosterOutboxEntity>)
 
+    /** Queues the roster for one member, unless it is queued for them already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun enqueueIfAbsent(row: GroupRosterOutboxEntity)
+
+    @Query("SELECT * FROM group_roster_outbox")
+    suspend fun getAllQueued(): List<GroupRosterOutboxEntity>
+
     /**
      * Group DIDs of every member still waiting for [groupId]'s roster.
      */

@@ -10,8 +10,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,6 +71,20 @@ class RetryPendingGroupFramesUseCaseTest {
     fun setup() {
         whenever(webSocketRepository.isConnected).thenReturn(connected)
         runBlocking { whenever(webSocketRepository.hasMailboxRoute(anyOrNull())).thenReturn(false) }
+    }
+
+    @Test
+    fun `should sweep when the time of a frame queued for later comes`() = runTest {
+        val dueAt = System.currentTimeMillis() + 60_000L
+        val swept = RetryPendingGroupFramesUseCase(groupRepository, webSocketRepository) { flowOf(dueAt) }
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        val waiting = launch { swept.sweepWhenDue() }
+        advanceTimeBy(50_000L)
+        assertEquals(emptyList<String>(), groupRepository.replayed)
+
+        waiting.join()
+        assertEquals(listOf(OLDEST_GROUP), groupRepository.replayed)
     }
 
     @Test

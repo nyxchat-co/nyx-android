@@ -364,7 +364,7 @@ class RatchetPeer internal constructor(
 
         override fun release() = Unit
     }
-    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L })
+    private val directory = RoomRatchetPeerDirectory(database.conversationDao(), database.groupMemberDao(), database.messageDao(), history, DeviceDirectory(database.deviceDao()), database.deviceDao(), database.messageControlOutboxDao(), StorageClock { 1_000L }, mock())
 
     /**
      * The DIDs of this device that are whistle accounts: what leaves from one goes on a link of its own

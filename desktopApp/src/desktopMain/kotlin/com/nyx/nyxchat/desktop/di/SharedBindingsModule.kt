@@ -86,6 +86,7 @@ import com.nyx.nyxchat.data.repository.DeviceEpochRepositoryImpl
 import com.nyx.nyxchat.data.repository.DidRebindSender
 import com.nyx.nyxchat.data.repository.DoubleTapRepositoryImpl
 import com.nyx.nyxchat.data.repository.ForwardAttachmentRepositoryImpl
+import com.nyx.nyxchat.data.repository.GroupCatchUp
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl
 import com.nyx.nyxchat.data.repository.IncognitoKeyboardSettingRepositoryImpl
 import com.nyx.nyxchat.data.repository.IncomingAttachmentRepositoryImpl
@@ -179,6 +180,7 @@ import com.nyx.nyxchat.domain.devices.RootOps
 import com.nyx.nyxchat.domain.devices.SpareSessions
 import com.nyx.nyxchat.domain.devices.SyncQueue
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.hidden.HiddenCodeTagger
 import com.nyx.nyxchat.domain.hidden.HiddenReveal
@@ -376,6 +378,8 @@ interface SharedBindingsModule {
     @Binds fun defaultChatTimerRepository(impl: DefaultChatTimerRepositoryImpl): DefaultChatTimerRepository
 
     @Binds fun groupRepository(impl: GroupRepositoryImpl): GroupRepository
+
+    @Binds fun groupCatchUpSchedule(impl: GroupCatchUp): GroupCatchUpSchedule
 
     @Binds fun messageDeletionRepository(impl: MessageDeletionRepositoryImpl): MessageDeletionRepository
 

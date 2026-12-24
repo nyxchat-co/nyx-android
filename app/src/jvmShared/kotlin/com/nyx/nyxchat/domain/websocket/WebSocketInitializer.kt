@@ -254,6 +254,7 @@ constructor(
                         // nowhere, and the frame is ACKed and lost), so each roster that lands ends
                         // that loss.
                         retryPendingGroupFramesUseCase.get()()
+                        launch { sweepGroupCatchUpsUntilCancelled() }
                         // The chat timers owed to peers, small frames that settle what a chat's
                         // next message is stamped with
                         flushControlOutboxUseCase.get().atConnect()
@@ -303,6 +304,17 @@ constructor(
         } catch (e: Exception) {
             // The type only: a throwable passed to Logger skips its sanitiser.
             Logger.e(TAG, "Ratchet pass ended: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** The rosters owed to members who are back after a long absence, each when its random delay is over. */
+    private suspend fun sweepGroupCatchUpsUntilCancelled() {
+        try {
+            retryPendingGroupFramesUseCase.get().sweepWhenDue()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "Group catch-up ended: ${e.javaClass.simpleName}")
         }
     }
 
