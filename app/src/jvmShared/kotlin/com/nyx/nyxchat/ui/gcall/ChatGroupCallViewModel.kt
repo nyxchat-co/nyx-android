@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
@@ -294,9 +295,9 @@ class ChatGroupCallViewModel @Inject constructor(
 
     suspend fun needsWarning(groupId: String): Boolean = unlessLocked(true) { controller.get().needsWarning(groupId) }
 
-    /** Starts the call; [onStarted] opens the call window once the call layer took it. */
-    fun start(groupId: String, video: Boolean, warned: Boolean, onStarted: () -> Unit) {
-        viewModelScope.launch { if (unlessLocked(false) { controller.get().start(groupId, video, warned) }) onStarted() }
+    /** Starts the call; [onResult] hears why the call layer did not take it, or null once it did. A locked app says nothing: the PIN screen is in front. */
+    fun start(groupId: String, video: Boolean, warned: Boolean, onResult: (GroupCallFailure?) -> Unit) {
+        viewModelScope.launch { unlessLocked(Unit) { onResult(controller.get().start(groupId, video, warned)) } }
     }
 
     private fun rowOf(call: GroupCall): CallLogRow {

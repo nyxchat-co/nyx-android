@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -204,7 +205,7 @@ class GroupCallRuntimeTest {
         val outbox = RecordingOutbox()
         val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
 
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
 
         assertEquals(listOf("start", "flush"), outbox.asked)
@@ -215,8 +216,8 @@ class GroupCallRuntimeTest {
         val room = Room()
         val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(true))
 
-        assertFalse(runtime.start(GROUP_ID, video = false, warned = false))
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertEquals(GroupCallFailure.NOT_CONFIRMED, runtime.start(GROUP_ID, video = false, warned = false))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         room.emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
         runCurrent()
@@ -226,7 +227,7 @@ class GroupCallRuntimeTest {
         assertEquals(listOf(false, false), room.confirmations.map { it() })
         runCurrent()
 
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         assertEquals(listOf(false, false, true), room.confirmations.map { it() })
     }
@@ -236,7 +237,7 @@ class GroupCallRuntimeTest {
         val room = Room()
         val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
 
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = false))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = false))
         runCurrent()
 
         assertEquals(listOf(false), room.confirmations.map { it() })
@@ -247,7 +248,7 @@ class GroupCallRuntimeTest {
         for (confirmed in listOf(false, true)) {
             val tor = MutableStateFlow(false)
             val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room(), tor = tor)
-            assertTrue(runtime.start(GROUP_ID, video = false, warned = confirmed))
+            assertNull(runtime.start(GROUP_ID, video = false, warned = confirmed))
             runCurrent()
 
             tor.value = true
@@ -267,7 +268,7 @@ class GroupCallRuntimeTest {
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 whenever(calls.get(lower.callId)).thenReturn(lower)
                 val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(tor))
-                assertTrue(runtime.start(GROUP_ID, video = false, warned = tor))
+                assertNull(runtime.start(GROUP_ID, video = false, warned = tor))
                 runCurrent()
 
                 known.value = listOf(lower)
@@ -290,8 +291,8 @@ class GroupCallRuntimeTest {
         whenever(calls.get("call-1")).thenReturn(open)
         val runtime = runtime(RecordingOutbox(), gate, Room(), main = false)
 
-        assertFalse(runtime.start(GROUP_ID, video = false, warned = true))
-        assertFalse(runtime.join("call-1", fromRing = false, warned = true))
+        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.start(GROUP_ID, video = false, warned = true))
+        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.join("call-1", fromRing = false, warned = true))
         runCurrent()
 
         verifyNoInteractions(gate)
@@ -299,10 +300,48 @@ class GroupCallRuntimeTest {
     }
 
     @Test
+    fun `each thing in the way of a start or a join has a reason of its own`() = runTest {
+        val live = GroupCall("live", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null)
+        val over = GroupCall("over", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.ENDED, null, 0, 0, 1, ownStart = false, joinedAtMs = null)
+        whenever(calls.get("live")).thenReturn(live)
+        whenever(calls.get("over")).thenReturn(over)
+        whenever(groups.getOurGroupDid("left")).thenReturn(null)
+        whenever(groups.getOurGroupDid("alone")).thenReturn(OUR_GROUP_DID)
+        whenever(groups.getOtherMemberDids("alone")).thenReturn(emptyList())
+        val busy = CallEngagement().apply { set(true) }
+        val outbox = RecordingOutbox()
+        listOf<Triple<GroupCallFailure, GroupCallRuntime, suspend GroupCallRuntime.() -> GroupCallFailure?>>(
+            Triple(GroupCallFailure.BUSY, runtime(outbox, engagement = busy)) { start(GROUP_ID, video = false) },
+            Triple(GroupCallFailure.BUSY, runtime(outbox, engagement = busy)) { join("live") },
+            Triple(GroupCallFailure.UNAVAILABLE, runtime(outbox)) { start("left", video = false) },
+            Triple(GroupCallFailure.UNAVAILABLE, runtime(outbox)) { start("alone", video = false) },
+            Triple(GroupCallFailure.NOT_CONFIRMED, runtime(outbox, tor = MutableStateFlow(true))) { start(GROUP_ID, video = false) },
+            Triple(GroupCallFailure.NOT_CONFIRMED, runtime(outbox, tor = MutableStateFlow(true))) { join("live") },
+            Triple(GroupCallFailure.GONE, runtime(outbox)) { join("over") },
+            Triple(GroupCallFailure.GONE, runtime(outbox)) { join("unknown") },
+        ).forEachIndexed { row, (expected, runtime, ask) ->
+            assertEquals("row $row", expected, runtime.ask())
+            assertEquals("row $row", GroupCallPhase.IDLE, runtime.state.value.phase)
+        }
+    }
+
+    @Test
+    fun `a join needs no session with the mediator`() = runTest {
+        whenever(control.connection).thenReturn(MutableStateFlow(null))
+        whenever(calls.get("live")).thenReturn(GroupCall("live", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null))
+        val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
+
+        assertNull(runtime.join("live"))
+        runCurrent()
+
+        assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+    }
+
+    @Test
     fun `the end of a call its starter leaves alone is sent at once, so an online member's ring stops`() = runTest {
         val outbox = RecordingOutbox()
         val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         outbox.asked.clear()
 
@@ -317,7 +356,7 @@ class GroupCallRuntimeTest {
         val outbox = RecordingOutbox()
         val runtime = runtime(outbox)
 
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         runtime.hangUp()
         runCurrent()
@@ -333,7 +372,7 @@ class GroupCallRuntimeTest {
                 val outbox = RecordingOutbox()
                 val room = Room()
                 val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
-                assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+                assertNull(runtime.start(GROUP_ID, video = false, warned = true))
                 runCurrent()
                 val start = outbox.start!!
                 val joiner = GroupCallSecrets.newPid(start.secret, MEMBER_DID)
@@ -365,7 +404,7 @@ class GroupCallRuntimeTest {
         val outbox = RecordingOutbox()
         val room = Room()
         val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         val start = outbox.start!!
 
@@ -383,7 +422,7 @@ class GroupCallRuntimeTest {
         val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(GroupMember("Member", MEMBER_DID), GroupMember("Us", OUR_GROUP_DID))) }
         whenever(groups.getGroupMembers(any())).thenReturn(members)
         val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
 
         members.emit(listOf(GroupMember("Member", MEMBER_DID)))
@@ -402,7 +441,7 @@ class GroupCallRuntimeTest {
                 val system: CallSystem = mock { on { audio } doReturn emptyFlow() }
                 val engagement = CallEngagement()
                 val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, system, engagement)
-                assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+                assertNull(runtime.start(GROUP_ID, video = false, warned = true))
                 runCurrent()
                 assertTrue(edge, engagement.groupEngaged)
 
@@ -475,7 +514,7 @@ class GroupCallRuntimeTest {
         }
         val runtime = runtime(RecordingOutbox(), gate, Room())
 
-        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         runtime.hangUp()
         runCurrent()

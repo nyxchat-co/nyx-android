@@ -12,8 +12,11 @@
     <string name="gcall_error_needs_subscription">그룹 통화를 시작하려면 구독이 필요합니다</string>
     <string name="gcall_error_unavailable">지금은 그룹 통화를 사용할 수 없습니다</string>
     <string name="gcall_error_gone">이 그룹 통화는 종료되었습니다</string>
+    <string name="gcall_error_rate_limited">그룹 통화 시도가 너무 많습니다. 나중에 다시 시도하세요</string>
+    <string name="gcall_error_busy">이미 통화 중입니다</string>
     <string name="gcall_main_device_only">그룹 통화는 주 기기에서 사용할 수 있습니다</string>
     <string name="gcall_muted">음소거됨</string>
+    <string name="gcall_microphone_off">마이크가 꺼져 있습니다</string>
     <string name="gcall_view_grid">격자 보기</string>
     <string name="gcall_view_speaker">발언자 보기</string>
     <string name="gcall_participants_count">참가자: %1$d</string>

@@ -92,7 +92,7 @@ class GroupCallJoinClient internal constructor(
         when {
             answer == null -> GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
             answer.code == 404 -> GroupCallJoinResult.Failed(GroupCallFailure.GONE)
-            answer.code == 429 -> GroupCallJoinResult.Failed(GroupCallFailure.REFUSED)
+            answer.code == 429 -> GroupCallJoinResult.Failed(GroupCallFailure.RATE_LIMITED)
             answer.code !in 200..299 -> GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
             else -> parseGrant(answer.text)?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
         }

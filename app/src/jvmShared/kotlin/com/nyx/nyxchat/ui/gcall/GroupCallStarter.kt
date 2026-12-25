@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.ui.call.CallIpSheet
 import com.nyx.nyxchat.ui.call.callPermissionNotice
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
@@ -20,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Asks for the call permissions, then starts a group call and opens its window. A call that shows the phone's IP address (a
- * mailbox chat, or a device that uses Tor) first asks about it, and a call placed while another is on, or on a linked device, says why it was not.
+ * mailbox chat, or a device that uses Tor) first asks about it, and a call that is not placed says why.
  * A start the mediator refuses for want of a subscription opens the paywall from the call window.
  */
 @Composable
@@ -40,7 +41,14 @@ fun rememberGroupCallStarter(viewModel: ChatGroupCallViewModel): (groupId: Strin
         // A refused camera joins with audio only; the camera control asks again in the call
         val cameraRefused = video && outcome.granted[AppPermission.Camera] == false
         if (cameraRefused) notifier.show(callPermissionNotice(R.string.call_permission_camera, outcome.canAskAgain, context))
-        viewModel.start(groupId, video && !cameraRefused, confirmed) { showGroupCall(context) }
+        viewModel.start(groupId, video && !cameraRefused, confirmed) { why ->
+            when (why) {
+                null -> showGroupCall(context)
+                // Tor came on since the person was asked
+                GroupCallFailure.NOT_CONFIRMED -> warned = groupId to video
+                else -> notifier.show(groupCallFailureText(why), NoticeTone.Info)
+            }
+        }
     }
     val requestPermissions = { groupId: String, video: Boolean, confirmed: Boolean ->
         pending = Triple(groupId, video, confirmed)
@@ -64,8 +72,7 @@ fun rememberGroupCallStarter(viewModel: ChatGroupCallViewModel): (groupId: Strin
     }
     return { groupId, video, entry ->
         when {
-            entry == GroupCallEntry.HIDDEN -> Unit
-            viewModel.isBusy() -> notifier.show(R.string.call_busy, NoticeTone.Info)
+            viewModel.isBusy() -> notifier.show(R.string.gcall_error_busy, NoticeTone.Info)
             else -> scope.launch {
                 if (!viewModel.worksHere()) {
                     notifier.show(R.string.gcall_main_device_only, NoticeTone.Info)

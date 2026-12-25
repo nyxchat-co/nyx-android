@@ -11,7 +11,7 @@ interface GroupCallController {
     /** The pictures of the call. */
     val video: GroupCallVideo
 
-    /** The mediator session lists `gcall/1`: the only case in which a group call can start or be joined. */
+    /** The mediator session lists `gcall/1`: the only case in which a chat offers to start a group call. A join needs no session. */
     val available: StateFlow<Boolean>
 
     /** Whether this device can be in a group call: only the main one can, since the members send the call's keys to its group DID alone. */
@@ -40,11 +40,11 @@ interface GroupCallController {
     /** The group has someone to call and we are in it. */
     suspend fun canCall(groupId: String): Boolean
 
-    /** Starts a call in [groupId]; false when it cannot start. A refused start shows in [state] as an ended call with its failure. */
-    suspend fun start(groupId: String, video: Boolean, warned: Boolean = false): Boolean
+    /** Starts a call in [groupId]; why not, or null once it is on its way. What refuses it from then on shows in [state] as an ended call with its failure. */
+    suspend fun start(groupId: String, video: Boolean, warned: Boolean = false): GroupCallFailure?
 
-    /** Joins [callId]; [fromRing] when the person answered the in-app ring. */
-    suspend fun join(callId: String, fromRing: Boolean = false, warned: Boolean = false): Boolean
+    /** Joins [callId], with the answer of [start]; [fromRing] when the person answered the in-app ring. */
+    suspend fun join(callId: String, fromRing: Boolean = false, warned: Boolean = false): GroupCallFailure?
 
     fun setMuted(muted: Boolean)
 

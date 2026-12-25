@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEffect
 import com.nyx.nyxchat.domain.gcall.GroupCallEvent
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
 import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
@@ -205,32 +206,38 @@ class GroupCallRuntime @Inject constructor(
 
     override suspend fun canCall(groupId: String): Boolean = groups.get().getOurGroupDid(groupId) != null && groups.get().getOtherMemberDids(groupId).isNotEmpty()
 
-    override suspend fun start(groupId: String, video: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
-        if (needsWarning(groupId) && !warned) return false
-        val ourDid = groups.get().getOurGroupDid(groupId) ?: return false
-        if (groups.get().getOtherMemberDids(groupId).isEmpty()) return false
+    override suspend fun start(groupId: String, video: Boolean, warned: Boolean): GroupCallFailure? = lock.withLock {
+        refusal()?.let { return it }
+        val ourDid = groups.get().getOurGroupDid(groupId)
+        if (ourDid == null || groups.get().getOtherMemberDids(groupId).isEmpty()) return GroupCallFailure.UNAVAILABLE
+        if (needsWarning(groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
         val next = Live(record, secret, ourDid, warned)
-        live = next
-        manager.handle(GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid))).also {
-            if (it) {
-                holdRoom(next)
-                watch(next)
-            }
-        }
+        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid))).also { if (it == null) watch(next) }
     }
 
-    override suspend fun join(callId: String, fromRing: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
-        val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return false
-        val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return false
-        if (needsWarning(call.groupId) && !warned) return false
-        val next = Live(call, call.secret!!, ourDid, warned)
+    override suspend fun join(callId: String, fromRing: Boolean, warned: Boolean): GroupCallFailure? = lock.withLock {
+        refusal()?.let { return it }
+        val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
+        val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
+        if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
+        begin(Live(call, call.secret!!, ourDid, warned), GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), fromRing))
+    }
+
+    /** What stands in the way of any group call on this device now, or null. */
+    private suspend fun refusal(): GroupCallFailure? = when {
+        !worksHere() -> GroupCallFailure.MAIN_DEVICE_ONLY
+        manager.state.value.isEngaged || engagement.oneToOneEngaged -> GroupCallFailure.BUSY
+        else -> null
+    }
+
+    private fun begin(next: Live, event: GroupCallEvent): GroupCallFailure? {
         live = next
-        manager.handle(GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), fromRing)).also { if (it) holdRoom(next) }
+        if (!manager.handle(event)) return GroupCallFailure.BUSY
+        holdRoom(next)
+        return null
     }
 
     private fun holdRoom(current: Live) {

@@ -111,6 +111,23 @@ Two members can still start at the same moment. A starter whose own call is youn
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
 lower one. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
 
+### When a call is not started or joined
+
+A start opens the call window at once and waits there for a session with the mediator, 10 s at most. An open whose answer does not
+come (10 s) or whose connection is lost is sent again under the same frame id, three times in all. A join needs no session: it is
+an HTTP request and the SFU. Every refusal is one sentence:
+
+| Reason | The person reads |
+|---|---|
+| The call's end was seen, its row is gone, the join is the mediator's 404, or the room stayed empty (see "An empty room") | This group call has ended |
+| `rate_limited` on the open, or a 429 on the join | Too many group call attempts, try again later |
+| A one-to-one or another group call is on | You are already in a call |
+| Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
+| The media did not connect over a relay | The call could not be connected |
+| No `room` token to spend | Starting a group call needs a subscription, then the paywall |
+| A linked device | Group calls work on your main device |
+| The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
+
 A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
 "Group calls work on your main device" before a room is named or a mark is funded.
 

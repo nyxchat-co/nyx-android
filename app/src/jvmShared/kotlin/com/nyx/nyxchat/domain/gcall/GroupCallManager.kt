@@ -188,7 +188,9 @@ class GroupCallManager(private val clock: () -> Long) {
             s.retryAt = clock() + RETRY_MS
             return true
         }
-        return end(event.failure, tell = false)
+        // A room we have just opened cannot have ended: the mediator does not know it yet, or any more
+        val ownRoom = s.starter && s.connectedAt == null && event.failure == GroupCallFailure.GONE
+        return end(if (ownRoom) GroupCallFailure.UNAVAILABLE else event.failure, tell = false)
     }
 
     private fun connected(): Boolean {

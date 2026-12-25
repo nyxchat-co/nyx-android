@@ -187,7 +187,7 @@ fun ChatScreen(
     val joinGroupCall: (String) -> Unit = { callId ->
         when {
             callId == engagedGroupCall -> showGroupCall(context)
-            groupCallViewModel.isBusy() -> notifier.show(R.string.call_busy, NoticeTone.Info)
+            groupCallViewModel.isBusy() -> notifier.show(R.string.gcall_error_busy, NoticeTone.Info)
             else -> showGroupCall(context, joining = callId)
         }
     }

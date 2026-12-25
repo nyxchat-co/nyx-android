@@ -12,8 +12,11 @@
     <string name="gcall_error_needs_subscription">Lancer un appel de groupe nécessite un abonnement</string>
     <string name="gcall_error_unavailable">L’appel de groupe n’est pas disponible pour le moment</string>
     <string name="gcall_error_gone">Cet appel de groupe est terminé</string>
+    <string name="gcall_error_rate_limited">Trop de tentatives d’appel de groupe, réessayez plus tard</string>
+    <string name="gcall_error_busy">Vous êtes déjà en appel</string>
     <string name="gcall_main_device_only">Les appels de groupe fonctionnent sur ton appareil principal</string>
     <string name="gcall_muted">Muet</string>
+    <string name="gcall_microphone_off">Votre micro est coupé</string>
     <string name="gcall_view_grid">Vue en grille</string>
     <string name="gcall_view_speaker">Vue intervenant</string>
     <string name="gcall_participants_count">Participants : %1$d</string>

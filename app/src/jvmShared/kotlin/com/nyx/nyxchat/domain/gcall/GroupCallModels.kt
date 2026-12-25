@@ -65,22 +65,25 @@ class GroupCallGrant(
     override fun toString(): String = "GroupCallGrant(ice=${iceServers.size})"
 }
 
-/** Why a call did not open or a join did not happen. */
+/** Why a start or a join was not taken, or a call ended by itself. Each has a sentence of its own on screen. */
 enum class GroupCallFailure {
     /** The starter has no `room` token to spend: the paywall of a 1:1 call. */
     NEEDS_SUBSCRIPTION,
 
-    /** The mediator, the SFU or the network did not answer. */
+    /** The mediator, the SFU or the network did not answer, or the mediator refused for a reason that is not the person's. */
     UNAVAILABLE,
 
     /** The room is unknown or has expired: the call is over. */
     GONE,
 
-    /** The mediator refused (rate limit, kill switch, another account's DID). */
-    REFUSED,
+    /** The mediator takes no more starts or joins for now: too many of them in the last hour or day. */
+    RATE_LIMITED,
 
     /** This device is in another call. */
     BUSY,
+
+    /** A linked device is in no group call: the members send the call's keys to the main one alone. */
+    MAIN_DEVICE_ONLY,
 
     /** The chosen path cannot be taken without the IP sheet being confirmed, or it was declined. */
     NOT_CONFIRMED,

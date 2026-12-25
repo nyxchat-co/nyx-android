@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.gcall
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,7 +97,13 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, 
         if (outcome.granted[AppPermission.Microphone] != true) {
             joinFailed = R.string.call_permission_microphone
         } else if (joinCallId != null) {
-            viewModel.join(joinCallId, fromRing, confirmed) { took -> if (!took && !state.isEngaged) joinFailed = R.string.gcall_error_gone }
+            viewModel.join(joinCallId, fromRing, confirmed) { why ->
+                when {
+                    // Tor came on since the person was asked
+                    why == GroupCallFailure.NOT_CONFIRMED -> asking = true
+                    !state.isEngaged -> joinFailed = groupCallFailureText(why)
+                }
+            }
         }
     }
     val askPermissions = { askMicrophone(listOf(AppPermission.Microphone)) }
@@ -155,7 +162,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, 
         val failure = joinFailed
         when {
             failure != null -> Message(stringResource(failure))
-            state.phase == GroupCallPhase.ENDED -> Message(stringResource(endedText(state.failure)))
+            state.phase == GroupCallPhase.ENDED -> Message(stringResource(state.failure?.let(::groupCallFailureText) ?: R.string.call_ended))
             state.phase == GroupCallPhase.IDLE -> Unit
             locked -> LockedCall(state, viewModel)
             else -> CallContent(state, title, viewModel)
@@ -163,12 +170,16 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, 
     }
 }
 
-private fun endedText(failure: GroupCallFailure?): Int = when (failure) {
+/** The one sentence for each reason a group call did not start, was not joined or ended by itself. */
+@StringRes
+internal fun groupCallFailureText(failure: GroupCallFailure): Int = when (failure) {
     GroupCallFailure.NEEDS_SUBSCRIPTION -> R.string.gcall_error_needs_subscription
-    GroupCallFailure.GONE, GroupCallFailure.REFUSED -> R.string.gcall_error_gone
+    GroupCallFailure.GONE -> R.string.gcall_error_gone
+    GroupCallFailure.RATE_LIMITED -> R.string.gcall_error_rate_limited
+    GroupCallFailure.BUSY -> R.string.gcall_error_busy
+    GroupCallFailure.MAIN_DEVICE_ONLY -> R.string.gcall_main_device_only
     GroupCallFailure.MEDIA -> R.string.call_error_media
-    GroupCallFailure.UNAVAILABLE, GroupCallFailure.BUSY, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable
-    null -> R.string.call_ended
+    GroupCallFailure.UNAVAILABLE, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable
 }
 
 @Composable

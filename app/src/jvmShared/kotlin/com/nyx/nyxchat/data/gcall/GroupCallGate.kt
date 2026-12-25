@@ -13,6 +13,8 @@ import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
@@ -30,7 +32,10 @@ internal object GroupCallControlTypes {
  *
  * `payment_required` funds our own DID with a `room` mark and sends once more under a fresh id; with no token
  * to spend the call is [GroupCallFailure.NEEDS_SUBSCRIPTION]. A `replayed` NACK means the first attempt went
- * through. The same room and verifier opened twice is ACKed twice, so a lost reply is safe to send again.
+ * through. The same room and verifier opened twice is ACKed twice, so an open whose answer did not come is sent again under its id.
+ *
+ * An open on the main socket waits [SOCKET_WAIT_MS] for a session that lists group calls, so a call placed right after the app
+ * opened, or while the socket reconnects, goes out once it is there.
  */
 @Singleton
 class GroupCallGate @Inject constructor(
@@ -50,6 +55,7 @@ class GroupCallGate @Inject constructor(
                 mailbox.dial(ourDid)
                 mailbox.request(ourDid, GroupCallControlTypes.GCALL_OPEN, FEATURES, members, AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
             } else {
+                withTimeoutOrNull(SOCKET_WAIT_MS) { control.connection.first { it?.lists(MediatorFeature.GCALL) == true } } ?: return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
                 control.request(GroupCallControlTypes.GCALL_OPEN, FEATURES, members, id = id)
             }
             when (result) {
@@ -57,20 +63,20 @@ class GroupCallGate @Inject constructor(
                 is ControlResult.Nacked -> when (result.code) {
                     NackCode.REPLAYED -> return GroupCallOpenResult.Opened
                     NackCode.PAYMENT_REQUIRED -> {
-                        if (paid) return GroupCallOpenResult.Failed(GroupCallFailure.REFUSED)
+                        if (paid) return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
                         val funded = pay.fund(listOf(ourDid), MarkKind.ROOM, ownDid = ourDid.takeIf { mailbox != null }, group = false)
                         if (ourDid !in funded.funded) {
-                            return GroupCallOpenResult.Failed(if (ourDid in funded.noToken) GroupCallFailure.NEEDS_SUBSCRIPTION else GroupCallFailure.REFUSED)
+                            return GroupCallOpenResult.Failed(if (ourDid in funded.noToken) GroupCallFailure.NEEDS_SUBSCRIPTION else GroupCallFailure.UNAVAILABLE)
                         }
                         paid = true
                         id = UUID.randomUUID().toString()
                     }
                     NackCode.STALE_SESSION -> id = UUID.randomUUID().toString()
-                    NackCode.RATE_LIMITED, NackCode.FORBIDDEN, NackCode.INVALID -> return GroupCallOpenResult.Failed(GroupCallFailure.REFUSED)
+                    NackCode.RATE_LIMITED -> return GroupCallOpenResult.Failed(GroupCallFailure.RATE_LIMITED)
                     else -> return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
                 }
-                is ControlResult.NotSent -> return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
-                is ControlResult.Replied, ControlResult.TimedOut, ControlResult.ConnectionLost -> return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
+                ControlResult.TimedOut, ControlResult.ConnectionLost -> Unit
+                is ControlResult.NotSent, is ControlResult.Replied -> return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
             }
         }
         return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
@@ -87,5 +93,6 @@ class GroupCallGate @Inject constructor(
     private companion object {
         val FEATURES = setOf(MediatorFeature.GCALL)
         const val MAX_ATTEMPTS = 3
+        const val SOCKET_WAIT_MS = 10_000L
     }
 }

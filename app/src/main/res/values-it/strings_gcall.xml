@@ -12,8 +12,11 @@
     <string name="gcall_error_needs_subscription">Avviare una chiamata di gruppo richiede un abbonamento</string>
     <string name="gcall_error_unavailable">La chiamata di gruppo non è disponibile al momento</string>
     <string name="gcall_error_gone">Questa chiamata di gruppo è terminata</string>
+    <string name="gcall_error_rate_limited">Troppi tentativi di chiamata di gruppo, riprova più tardi</string>
+    <string name="gcall_error_busy">Sei già in una chiamata</string>
     <string name="gcall_main_device_only">Le chiamate di gruppo funzionano sul tuo dispositivo principale</string>
     <string name="gcall_muted">Microfono spento</string>
+    <string name="gcall_microphone_off">Il tuo microfono è spento</string>
     <string name="gcall_view_grid">Vista a griglia</string>
     <string name="gcall_view_speaker">Vista relatore</string>
     <string name="gcall_participants_count">Partecipanti: %1$d</string>
