@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Tu teléfono oculta las llamadas de Nyx tras la pantalla de bloqueo. Permite que Nyx se muestre sobre otras aplicaciones para que las llamadas aparezcan a pantalla completa.</string>
     <string name="lock_screen_calls_open">Abrir ajustes</string>
     <string name="lock_screen_calls_not_now">Ahora no</string>
+    <string name="auto_launch_title">Recibe llamadas con Nyx cerrado</string>
+    <string name="auto_launch_message">Tu teléfono detiene Nyx cuando lo deslizas para cerrarlo. En los Ajustes del teléfono, busca “Auto launch” y actívalo para Nyx.</string>
 </resources>

@@ -69,6 +69,7 @@ class NotificationAccessRepositoryImplTest {
 
         // Then
         assertEquals(listOf(true, false, false), offered)
+        assertEquals(listOf(true, false), listOf(repository(colorOs = true), repository(colorOs = false)).map { it.getAccess().onColorOs })
     }
 
     @Test

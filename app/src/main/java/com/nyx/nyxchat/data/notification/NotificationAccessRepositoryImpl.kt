@@ -71,6 +71,7 @@ class NotificationAccessRepositoryImpl internal constructor(
                 declaresFullScreenIntent() &&
                 !canUseFullScreenIntent(),
             lockScreenCallsBlocked = isColorOs() && !canDrawOverlays(),
+            onColorOs = isColorOs(),
         )
     }
 

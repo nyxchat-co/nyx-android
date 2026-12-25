@@ -22,4 +22,6 @@ internal fun PlatformContext.openFullScreenIntentSettings(): Boolean = false
 
 internal fun PlatformContext.openOverlaySettings(): Boolean = false
 
+internal fun PlatformContext.openPhoneSettings(): Boolean = false
+
 internal fun PlatformContext.fullScreenIntentNotice(): NyxNotice? = null

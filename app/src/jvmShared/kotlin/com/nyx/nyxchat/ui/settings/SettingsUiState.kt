@@ -65,6 +65,8 @@ data class SettingsUiState(
     // A ring could not take the full screen (API 34+), so the row that opens Android's setting shows.
     val showFullScreenIntentOffer: Boolean = false,
     val showLockScreenCallsOffer: Boolean = false,
+    // ColorOS stops a swiped-away app unless its "Auto launch" switch is on, and no app can read that switch.
+    val onColorOs: Boolean = false,
     // Neither Android settings screen opened, so the user was sent nowhere and needs telling.
     val systemSettingsLaunchFailed: Boolean = false,
     // Whether this phone loads the pages the user links to build their previews; off by default.
@@ -113,6 +115,10 @@ data class SettingsUiState(
     /** Biometrics has hardware worth surfacing a row for. */
     val showBiometricRow: Boolean
         get() = biometricAvailability != GetBiometricAvailabilityUseCase.Result.UNSUPPORTED
+
+    /** A call can ring by push here, so the "Auto launch" row has something to protect. */
+    val showAutoLaunchOffer: Boolean
+        get() = onColorOs && !isClosedAppDeliveryMissing && privacyLevel != PrivacyLevel.MAXIMUM
 
     /** Any modal is on screen, which the host uses to drive the blur behind it. */
     val isAnyModalVisible: Boolean

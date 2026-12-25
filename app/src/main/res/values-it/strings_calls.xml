@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Il telefono nasconde le chiamate di Nyx dietro la schermata di blocco. Consenti a Nyx di mostrarsi sopra le altre app, così le chiamate appaiono a schermo intero.</string>
     <string name="lock_screen_calls_open">Apri impostazioni</string>
     <string name="lock_screen_calls_not_now">Non ora</string>
+    <string name="auto_launch_title">Ricevi le chiamate quando Nyx è chiuso</string>
+    <string name="auto_launch_message">Il telefono arresta Nyx quando lo fai scorrere via. Nelle Impostazioni del telefono cerca “Auto launch” e attivalo per Nyx.</string>
 </resources>

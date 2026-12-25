@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">お使いのスマートフォンは、Nyx の着信をロック画面の裏に隠します。Nyx に他のアプリの上に重ねて表示することを許可すると、着信が全画面で表示されます。</string>
     <string name="lock_screen_calls_open">設定を開く</string>
     <string name="lock_screen_calls_not_now">今はしない</string>
+    <string name="auto_launch_title">Nyx を閉じていても着信を受ける</string>
+    <string name="auto_launch_message">スマートフォンは、Nyx を最近使ったアプリから消すと停止します。スマートフォンの設定で「Auto launch」を検索し、Nyx で有効にしてください。</string>
 </resources>

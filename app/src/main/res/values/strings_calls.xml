@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Your phone hides Nyx calls behind the lock screen. Allow Nyx to display over other apps so calls show full screen.</string>
     <string name="lock_screen_calls_open">Open settings</string>
     <string name="lock_screen_calls_not_now">Not now</string>
+    <string name="auto_launch_title">Get calls when Nyx is closed</string>
+    <string name="auto_launch_message">Your phone stops Nyx when you swipe it away. In your phone\'s Settings, search for “Auto launch” and turn it on for Nyx.</string>
 </resources>

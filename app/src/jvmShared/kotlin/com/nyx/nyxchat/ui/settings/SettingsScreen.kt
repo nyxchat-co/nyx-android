@@ -162,6 +162,10 @@ fun SettingsScreen(
                     if (!context.openOverlaySettings()) {
                         viewModel.onSystemSettingsLaunchFailed()
                     }
+                SettingsEvent.OpenPhoneSettings ->
+                    if (!context.openPhoneSettings()) {
+                        viewModel.onSystemSettingsLaunchFailed()
+                    }
             }
         }
     }
@@ -205,6 +209,7 @@ fun SettingsScreen(
                 onAllowNotificationsClick = viewModel::onAllowNotificationsClicked,
                 onAllowFullScreenIntentClick = viewModel::onAllowFullScreenIntentClicked,
                 onAllowLockScreenCallsClick = viewModel::onAllowLockScreenCallsClicked,
+                onAutoLaunchClick = viewModel::onAutoLaunchClicked,
                 onCreateBackupClick = { navigationHandler?.navigate(Destinations.BACKUP_CREATE) { launchSingleTop = true } },
                 onTransferClick = { navigationHandler?.navigate(Destinations.TRANSFER_SEND) { launchSingleTop = true } },
                 onLinkedDevicesClick = { navigationHandler?.navigate(Destinations.LINKED_DEVICES) { launchSingleTop = true } },
@@ -380,6 +385,7 @@ internal fun SettingsContent(
     onAllowNotificationsClick: () -> Unit,
     onAllowFullScreenIntentClick: () -> Unit,
     onAllowLockScreenCallsClick: () -> Unit,
+    onAutoLaunchClick: () -> Unit,
     onCreateBackupClick: () -> Unit,
     onTransferClick: () -> Unit,
     onLinkedDevicesClick: () -> Unit,
@@ -486,6 +492,7 @@ internal fun SettingsContent(
                     onAllowNotificationsClick = onAllowNotificationsClick,
                     onAllowFullScreenIntentClick = onAllowFullScreenIntentClick,
                     onAllowLockScreenCallsClick = onAllowLockScreenCallsClick,
+                    onAutoLaunchClick = onAutoLaunchClick,
                     onPrivacyLevelClick = onPrivacyLevelClick,
                     capabilities = capabilities,
                 )

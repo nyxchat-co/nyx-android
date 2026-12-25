@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Ihr Telefon verbirgt Nyx-Anrufe hinter dem Sperrbildschirm. Erlauben Sie Nyx, über anderen Apps anzuzeigen, damit Anrufe im Vollbild erscheinen.</string>
     <string name="lock_screen_calls_open">Einstellungen öffnen</string>
     <string name="lock_screen_calls_not_now">Nicht jetzt</string>
+    <string name="auto_launch_title">Anrufe erhalten, wenn Nyx geschlossen ist</string>
+    <string name="auto_launch_message">Ihr Telefon beendet Nyx, wenn Sie die App wegwischen. Suchen Sie in den Einstellungen Ihres Telefons nach „Auto launch“ und schalten Sie es für Nyx ein.</string>
 </resources>

@@ -189,6 +189,7 @@ constructor(
                     notificationsEnabled = notificationAccess.notificationsEnabled,
                     showFullScreenIntentOffer = notificationAccess.fullScreenIntentBlocked,
                     showLockScreenCallsOffer = notificationAccess.lockScreenCallsBlocked,
+                    onColorOs = notificationAccess.onColorOs,
                     isLinkPreviewEnabled = linkPreviewEnabled,
                     isIncognitoKeyboardEnabled = incognitoKeyboardEnabled,
                     isScreenSecurityEnabled = observeScreenSecurityUseCase().value,
@@ -459,6 +460,11 @@ constructor(
     fun onBiometricEnrollmentAccepted() {
         _uiState.update { it.copy(showBiometricEnrollmentPrompt = false, enrollmentLaunchFailed = false) }
         _events.tryEmit(SettingsEvent.OpenBiometricEnrollmentSettings)
+    }
+
+    fun onAutoLaunchClicked() {
+        _uiState.update { it.copy(systemSettingsLaunchFailed = false) }
+        _events.tryEmit(SettingsEvent.OpenPhoneSettings)
     }
 
     /** No activity on this device could handle either enrolment intent. */

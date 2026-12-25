@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.nyx.nyxchat.data.call.AndroidCallDeviceSignals
 import com.nyx.nyxchat.data.call.AndroidCallEnvironment
 import com.nyx.nyxchat.data.call.AndroidCallSurface
+import com.nyx.nyxchat.data.call.AutoLaunchOffer
 import com.nyx.nyxchat.data.call.CallDeviceSignals
 import com.nyx.nyxchat.data.call.CallFrameHandler
 import com.nyx.nyxchat.data.call.CallRuntime
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.data.call.LockScreenCallsOffer
 import com.nyx.nyxchat.data.call.TelecomCallAdapter
 import com.nyx.nyxchat.data.call.WallClock
 import com.nyx.nyxchat.data.websocket.CallFrameSink
+import com.nyx.nyxchat.domain.call.AutoLaunchPrompt
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.CallEnvironment
@@ -57,6 +59,9 @@ abstract class CallModule {
 
     @Binds
     abstract fun bindLockScreenCallsPrompt(offer: LockScreenCallsOffer): LockScreenCallsPrompt
+
+    @Binds
+    abstract fun bindAutoLaunchPrompt(offer: AutoLaunchOffer): AutoLaunchPrompt
 
     companion object {
         @Provides

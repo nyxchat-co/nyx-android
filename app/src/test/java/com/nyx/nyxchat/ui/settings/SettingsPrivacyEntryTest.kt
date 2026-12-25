@@ -44,6 +44,7 @@ class SettingsPrivacyEntryTest {
                     onAllowNotificationsClick = {},
                     onAllowFullScreenIntentClick = {},
                     onAllowLockScreenCallsClick = {},
+                    onAutoLaunchClick = {},
                     onCreateBackupClick = {},
                     onTransferClick = {},
                     onLinkedDevicesClick = {},
