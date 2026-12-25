@@ -138,6 +138,9 @@ class CallManager(
 
     /** When the latest offer that reached the device over the socket entered the queue, `receipt − age_ms`. */
     private var lastOfferQueuedAtMs: Long? = null
+
+    /** A queued offer that waits for the `end` of its call before it rings, with the signals of that call that arrived meanwhile. */
+    private var heldOffer: HeldOffer? = null
     private val pendingWrites = ArrayDeque<PendingWrite>()
     private var lastToken = 0L
     private var lastOp = 0L
@@ -196,6 +199,7 @@ class CallManager(
     private fun leavesTor(peer: CallPeer): Boolean = peer.mailbox || environment.usesTor()
 
     private suspend fun startCall(peer: CallPeer, media: CallMedia, warned: Boolean): Boolean {
+        releaseHeldOffer()
         if (!phase.isIdle || !environment.keysOpen() || environment.otherCallEngaged()) return false
         // The IP warning is the caller's to show; no TURN request goes out before it for a call that leaves Tor or sits on a mailbox
         if (leavesTor(peer) && !warned) return false
@@ -428,7 +432,8 @@ class CallManager(
 
     // the session and the device
 
-    private fun ringWake(sentTimeMs: Long, networkNowMs: Long?, ringId: Long): Boolean {
+    private suspend fun ringWake(sentTimeMs: Long, networkNowMs: Long?, ringId: Long): Boolean {
+        releaseHeldOffer()
         val now = now()
         pruneSettledRings(now)
         // A cancel that came first, or a replay of a ring that is over, rings nothing
@@ -457,7 +462,12 @@ class CallManager(
      * The caller ended the ring [ringId]. A generic ring that waits for its offer ends once every id it holds is cancelled; one that
      * is fetching, ringing or over is left to the offer and the lane's `end`. An id no ring holds is kept in case its wake comes late.
      */
-    private fun ringCancelled(ringId: Long): Boolean {
+    private suspend fun ringCancelled(ringId: Long): Boolean {
+        heldOffer?.let { held ->
+            heldOffer = null
+            cancel(Timer.OFFER_HOLD)
+            fileOffer(held.peer, held.offer, CallOutcome.MISSED, notify = false)
+        }
         val now = now()
         pruneSettledRings(now)
         settledRings[ringId] = now
@@ -493,6 +503,8 @@ class CallManager(
     }
 
     private suspend fun sessionClosed(): Boolean {
+        val released = heldOffer != null
+        releaseHeldOffer()
         waiting?.pinUnlocked = false
         val record = current
         return when {
@@ -516,7 +528,7 @@ class CallManager(
                 // The close waits for an engaged call; when it runs anyway (a logout), no signal can go out.
                 endCall(record, failedOutcome(record), reason = null, send = null)
             }
-            else -> false
+            else -> released
         }
     }
 
@@ -554,6 +566,7 @@ class CallManager(
     private suspend fun signalReceived(peer: CallPeer, signal: CallSignal, ageMs: Long): Boolean {
         // A signal is decoded with the keys open; one that races the close is dropped.
         if (!environment.keysOpen()) return false
+        heldOffer?.takeIf { it.offer.callId == signal.callId }?.let { return heldOfferSignal(it, peer, signal) }
         val held = listOfNotNull(current, waiting).firstOrNull { it.callId == signal.callId }
         if (held != null) {
             if (held.peer != peer || !held.inboundSeqs.add(signal.seq)) return false
@@ -585,6 +598,7 @@ class CallManager(
         val now = now()
         val queuedAt = CallFreshness.queuedAt(now, ageMs)
         lastOfferQueuedAtMs = maxOf(lastOfferQueuedAtMs ?: queuedAt, queuedAt)
+        releaseHeldOffer()
         val endedFirst = mark == CallSeenMark.ENDED && endedBeforeOffer.remove(offer.callId) != null
         if (mark != null && !endedFirst) return false
 
@@ -592,16 +606,56 @@ class CallManager(
             fileOffer(peer, offer, outcome, notify = false)
             return true
         }
-        if (endedFirst || !CallFreshness.isFresh(ageMs)) {
-            // The generic ring of a push wake has no offer yet: a stale or ended one drained over a live socket ends it at once.
-            // In FETCHING the screen says "Call ended" instead of a notification.
-            val fetching = phase == CallPhase.FETCHING
-            val ringsWithoutOffer = current == null && (fetching || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING)
-            fileOffer(peer, offer, CallOutcome.MISSED, notify = !fetching)
-            if (ringsWithoutOffer) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
+        if (endedFirst || !CallFreshness.isFresh(ageMs)) return fileUnrungOffer(peer, offer)
+        val deadline = CallFreshness.ringDeadline(now, ageMs)
+        if (phase.isIdle && ageMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && !environment.otherCallEngaged()) {
+            holdOffer(peer, offer, deadline, now)
             return true
         }
-        return freshOffer(peer, offer, CallFreshness.ringDeadline(now, ageMs))
+        return freshOffer(peer, offer, deadline)
+    }
+
+    private suspend fun fileUnrungOffer(peer: CallPeer, offer: CallSignal.Offer): Boolean {
+        // The generic ring of a push wake has no offer yet: a stale or ended one drained over a live socket ends it at once.
+        // In FETCHING the screen says "Call ended" instead of a notification.
+        val fetching = phase == CallPhase.FETCHING
+        val ringsWithoutOffer = current == null && (fetching || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING)
+        fileOffer(peer, offer, CallOutcome.MISSED, notify = !fetching)
+        if (ringsWithoutOffer) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
+        return true
+    }
+
+    private suspend fun holdOffer(peer: CallPeer, offer: CallSignal.Offer, deadline: Long, now: Long) {
+        heldOffer = HeldOffer(peer, offer, deadline).apply { seqs.add(offer.seq) }
+        markSeen(offer.callId, ended = false)
+        enqueueOrWrite(PendingWrite.Log(CallLogEntry(offer.callId, peer.conversationId, CallDirection.INCOMING, offer.media, CallOutcome.MISSED, connected = false)))
+        schedule(Timer.OFFER_HOLD, minOf(now + CallConstants.QUEUED_OFFER_HOLD_MS, deadline))
+    }
+
+    private suspend fun heldOfferSignal(held: HeldOffer, peer: CallPeer, signal: CallSignal): Boolean {
+        if (held.peer != peer || !held.seqs.add(signal.seq)) return false
+        if (signal !is CallSignal.End) {
+            held.signals.add(signal)
+            return true
+        }
+        heldOffer = null
+        cancel(Timer.OFFER_HOLD)
+        if (signal.reason == CallEndReason.ELSEWHERE) {
+            markSeen(held.offer.callId, ended = true)
+            dropLog(held.offer.callId)
+        } else {
+            fileUnrungOffer(held.peer, held.offer)
+        }
+        return true
+    }
+
+    /** Rings the held offer as a fresh one would, then lets it take the signals that came while it waited. */
+    private suspend fun releaseHeldOffer() {
+        val held = heldOffer ?: return
+        heldOffer = null
+        cancel(Timer.OFFER_HOLD)
+        freshOffer(held.peer, held.offer, held.deadline)
+        held.signals.forEach { signalReceived(held.peer, it, 0) }
     }
 
     private suspend fun freshOffer(peer: CallPeer, offer: CallSignal.Offer, deadline: Long): Boolean {
@@ -1287,6 +1341,7 @@ class CallManager(
             Timer.ICE_DISCONNECTED -> current?.takeIf { phase == CallPhase.ACTIVE }?.let { restartIce(it) }
             Timer.TURN_REFRESH -> current?.takeIf { phase in RENEGOTIABLE && it.refreshToken == null }?.let(::requestRefresh)
             Timer.FINISH -> owedEffects = 0
+            Timer.OFFER_HOLD -> releaseHeldOffer()
             Timer.FOREGROUND_REDIAL -> if (phase == CallPhase.PENDING_UNLOCK && current == null) emit(CallEffect.FetchCallLane)
         }
     }
@@ -1438,6 +1493,11 @@ class CallManager(
     private val CallPhase.isIdle: Boolean get() = this == CallPhase.IDLE || this == CallPhase.ENDED
 
     /** A push-woken ring that has no offer yet, and its local ring deadline. */
+    private class HeldOffer(val peer: CallPeer, val offer: CallSignal.Offer, val deadline: Long) {
+        val seqs = HashSet<Long>()
+        val signals = ArrayList<CallSignal>()
+    }
+
     private class PushRing(val deadlineMs: Long, val ringIds: MutableSet<Long>) {
         var pinUnlocked: Boolean = false
     }
@@ -1448,7 +1508,7 @@ class CallManager(
         data class DropLog(val callId: CallId) : PendingWrite
     }
 
-    private enum class Timer { PHASE, WAITING, ICE_DISCONNECTED, TURN_REFRESH, FOREGROUND_REDIAL, FINISH }
+    private enum class Timer { PHASE, WAITING, ICE_DISCONNECTED, TURN_REFRESH, FOREGROUND_REDIAL, FINISH, OFFER_HOLD }
 
     private companion object {
         const val TAG = "CallManager"

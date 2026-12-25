@@ -142,10 +142,11 @@ class CallManagerIncomingTest {
         // Given
         val device = CallHarness(this)
         device.receive(offer(callId), ageMs = 20_000)
+        device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
         device.take()
 
         // When
-        device.advance(29_999)
+        device.advance(28_499)
         val stillRinging = device.state.phase
         device.advance(1)
 
@@ -441,7 +442,7 @@ class CallManagerIncomingTest {
     // freshness and dedupe
 
     @Test
-    fun `should file an offer of age 50 000 as missed without a ring and ring one of 49 999 for one millisecond`() = runTest {
+    fun `should file an offer of age 50 000 as missed without a ring and hold one of 49 999 until its deadline`() = runTest {
         // Given
         val stale = CallHarness(this)
         val fresh = CallHarness(this)
@@ -460,9 +461,187 @@ class CallManagerIncomingTest {
             stale.take(),
         )
         assertEquals(CallSeenMark.ENDED, stale.seen.marks[callId])
-        assertEquals(CallPhase.RINGING, fresh.state.phase)
+        assertEquals(CallPhase.IDLE, fresh.state.phase)
         fresh.advance(1)
         assertEquals(CallPhase.ENDED, fresh.state.phase)
+    }
+
+    // a queued offer waits for the end of its call
+
+    @Test
+    fun `should hold a queued offer for 1 500 ms and then ring it with its own deadline, but ring a live one at once`() = runTest {
+        // Given
+        val live = CallHarness(this)
+        val queued = CallHarness(this)
+
+        // When
+        live.receive(offer(callId), ageMs = 1_999)
+        queued.receive(offer(callId), ageMs = 3_000)
+        val held = queued.state.phase
+        val heldEffects = queued.take()
+        val heldMark = queued.seen.marks[callId]
+        queued.advance(1_499)
+        val stillHeld = queued.state.phase
+        queued.advance(1)
+        val ringing = queued.state.phase
+        queued.advance(45_499)
+        val beforeDeadline = queued.state.phase
+        queued.advance(1)
+
+        // Then
+        assertEquals(CallPhase.RINGING, live.state.phase)
+        assertEquals(CallPhase.IDLE, held)
+        assertEquals(
+            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
+            heldEffects,
+        )
+        assertEquals(CallSeenMark.SEEN, heldMark)
+        assertEquals(CallPhase.IDLE, stillHeld)
+        assertEquals(CallPhase.RINGING, ringing)
+        assertEquals(CallPhase.RINGING, beforeDeadline)
+        assertEquals(CallOutcome.MISSED, queued.state.ended?.outcome)
+    }
+
+    @Test
+    fun `should file a held offer as missed without a ring when the end of its call arrives during the hold`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+        device.take()
+
+        // When
+        device.advance(400)
+        val taken = device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED), ageMs = 3_000)
+        device.advance(5_000)
+
+        // Then
+        assertTrue(taken)
+        assertEquals(CallPhase.IDLE, device.state.phase)
+        assertEquals(
+            listOf(
+                CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
+                CallEffect.NotifyMissedCall,
+            ),
+            device.take(),
+        )
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should drop the log row of a held offer when another device of ours took the call`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+        device.take()
+
+        // When
+        device.receive(CallSignal.End(callId, 2, CallEndReason.ELSEWHERE), ageMs = 3_000)
+
+        // Then
+        assertEquals(CallPhase.IDLE, device.state.phase)
+        assertEquals(listOf<CallEffect>(CallEffect.DropCallLog(callId)), device.take())
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should drop a redelivered offer and a signal of another peer during the hold`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+
+        // When
+        val redelivered = device.receive(offer(callId), ageMs = 3_000)
+        val foreignEnd = device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED), from = CAROL, ageMs = 3_000)
+        device.advance(1_500)
+
+        // Then
+        assertFalse(redelivered)
+        assertFalse(foreignEnd)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals("conv-bob", device.state.call?.conversationId)
+    }
+
+    @Test
+    fun `should ring a held offer at once and make a second offer during the hold call waiting`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+
+        // When
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 3_000)
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(callId, device.state.call?.callId)
+        assertEquals(CallIds.OTHER_ID, device.state.waiting?.callId)
+    }
+
+    @Test
+    fun `should replay the signals that arrived during the hold when the offer rings`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+
+        // When
+        val buffered = device.receive(CallSignal.Ice(callId, 2, "peer", listOf(candidate(1)), complete = false), ageMs = 3_000)
+        device.advance(1_500)
+        val duplicate = device.receive(CallSignal.Ice(callId, 2, "peer", listOf(candidate(1)), complete = false), ageMs = 3_000)
+
+        // Then
+        assertTrue(buffered)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertFalse("its seq was taken during the hold", duplicate)
+    }
+
+    @Test
+    fun `should file a held offer as missed without a second notice when its ring is cancelled during the hold`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+        device.take()
+
+        // When
+        device.handle(CallEvent.RingCancelled(ringId = 1))
+        device.advance(5_000)
+
+        // Then
+        assertEquals(CallPhase.IDLE, device.state.phase)
+        assertEquals(
+            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
+            device.take(),
+        )
+        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should hand a held offer to the generic ring when the session closes during the hold`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+
+        // When
+        device.environment.closeKeys()
+        device.handle(CallEvent.SessionClosed)
+
+        // Then
+        assertEquals(CallPhase.PENDING_UNLOCK, device.state.phase)
+        assertEquals(callId, device.state.call?.callId)
+    }
+
+    @Test
+    fun `should answer a held offer as busy when a group call started during the hold`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 3_000)
+        device.take()
+
+        // When
+        device.environment.otherCallEngaged = true
+        device.advance(1_500)
+
+        // Then
+        assertEquals(CallPhase.IDLE, device.state.phase)
+        assertEquals(listOf(CallSignal.End(callId, 2, CallEndReason.BUSY)), device.sent())
     }
 
     @Test
