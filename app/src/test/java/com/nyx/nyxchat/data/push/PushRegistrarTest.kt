@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -1028,6 +1029,76 @@ class PushRegistrarTest {
 
         // Then - no second registration after the logout, only its unregister
         assertEquals(listOf(PUSH_REGISTER, PUSH_UNREGISTER), control.sent.map { it.type })
+        assertEquals(PushState(), store.read())
+    }
+
+    @Test
+    fun `should not let the next account's sync overlap a removal that is still deleting the token`() = test {
+        // Given - a logout held at the deletion of the FCM token
+        registered()
+        val gate = CompletableDeferred<Unit>()
+        tokenClient.deleteGate = gate
+        val registrar = registrar()
+        val logout = launch { registrar.removeRegistration() }
+        runCurrent()
+
+        // When - the next account connects meanwhile, and the deletion then ends
+        val sync = launch { registrar.syncOnConnection() }
+        runCurrent()
+        tokenClient.deleteGate = null
+        gate.complete(Unit)
+        logout.join()
+        sync.join()
+
+        // Then - the unregister of the old account, then exactly one registration of the new one, which stays recorded
+        assertEquals(listOf(PUSH_UNREGISTER, PUSH_REGISTER), control.sent.map { it.type })
+        val state = store.read()
+        assertNotNull(state.registeredDay)
+        assertTrue(state.firebaseContacted)
+    }
+
+    @Test
+    fun `should drop the held registration before the first network call of a logout`() = test {
+        // Given - a logout held at the deletion of the FCM token
+        registered()
+        val gate = CompletableDeferred<Unit>()
+        tokenClient.deleteGate = gate
+        val logout = launch { registrar().removeRegistration() }
+
+        // When - the app is killed there
+        runCurrent()
+        val state = store.read()
+        gate.complete(Unit)
+        logout.join()
+
+        // Then - the state no longer reads as a current registration, and owes the deletion of the token
+        assertNull(state.registeredDay)
+        assertNull(state.currentKey)
+        assertEquals(emptySet<PushWakeType>(), state.registeredWakes)
+        assertTrue(state.pendingLogoutCleanUp)
+        assertTrue(state.firebaseContacted)
+    }
+
+    @Test
+    fun `should not mark the phone registered when the answer to a registration comes after the logout ended`() = test {
+        // Given - a registration whose answer is slow, and a logout that gives up waiting behind it
+        registered()
+        store.update { it.requestingRegister() }
+        val answer = CompletableDeferred<ControlResult>()
+        control.pending = answer
+        val registrar = registrar()
+        val sync = launch { registrar.syncOnConnection() }
+        runCurrent()
+        val logout = launch { registrar.removeRegistration() }
+        testScheduler.advanceTimeBy(PushRegistrar.LOGOUT_UNREGISTER_WAIT_MS + 1)
+        logout.join()
+
+        // When - the answer comes
+        control.pending = null
+        answer.complete(ControlResult.Acked)
+        sync.join()
+
+        // Then
         assertEquals(PushState(), store.read())
     }
 

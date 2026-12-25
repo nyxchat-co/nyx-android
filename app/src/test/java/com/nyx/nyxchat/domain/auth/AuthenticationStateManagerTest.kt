@@ -1841,6 +1841,61 @@ class AuthenticationStateManagerTest {
         assertEquals("Expected no error log, got ${errors.map { it.msg }}", emptyList<String>(), errors.map { it.msg })
     }
 
+    @Test
+    fun `should end the session of an abandoned setup with the setup state already back, without waiting for the push registration`() = runTest {
+        // Given
+        val pushRemoved = CompletableDeferred<Unit>()
+        removePushRegistration.stub { onBlocking { invoke() } doSuspendableAnswer { pushRemoved.await() } }
+        signIn()
+        val setupAtDisconnect = mutableListOf<Boolean>()
+        disconnectWebSocketUseCase.stub {
+            onBlocking { invoke() } doSuspendableAnswer {
+                setupAtDisconnect += manager.isSetupCompleted.value
+                Result.Success(Unit)
+            }
+        }
+
+        // When
+        manager.onSetupAbandoned()
+
+        // Then
+        assertEquals(listOf(false), setupAtDisconnect)
+        assertFalse(manager.isSetupCompleted.value)
+        assertFalse(manager.isAuthenticated.value)
+        verify(removePushRegistration).invoke()
+        verify(naviaInitializer).cleanupOnLogout()
+        pushRemoved.complete(Unit)
+    }
+
+    @Test
+    fun `should not take the setup state from a session that is open`() = runTest {
+        signIn()
+
+        manager.setSetupCompletedState(false)
+
+        assertTrue(manager.isSetupCompleted.value)
+        assertTrue(manager.onLocked())
+    }
+
+    @Test
+    fun `should set the setup state with a session start, so the session can lock`() = runTest {
+        manager.unlockAndLogin()
+        advanceUntilIdle()
+
+        assertTrue(manager.isSetupCompleted.value)
+        assertTrue(manager.onLocked())
+    }
+
+    @Test
+    fun `should put the setup state back when a session start fails`() = runTest {
+        databaseLock.stub { onBlocking { openForSession(any()) } doThrow IllegalStateException("sqlcipher") }
+
+        runCatching { manager.unlockAndLogin() }
+        advanceUntilIdle()
+
+        assertFalse(manager.isSetupCompleted.value)
+    }
+
     /** An [EngagedCallHook] a test can engage and release. */
     private class FakeEngagedCallHook : EngagedCallHook {
         val engaged = MutableStateFlow(false)

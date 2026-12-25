@@ -142,8 +142,12 @@ internal class RecordingTokenClient : PushTokenClient {
     /** Runs when a token is asked for, before it is handed out. */
     var onFetch: () -> Unit = {}
 
+    /** When set, every deleteToken waits for it, as a deletion does without a network. */
+    var deleteGate: CompletableDeferred<Unit>? = null
+
     override suspend fun deleteToken() {
         calls += "delete"
+        deleteGate?.await()
         deleteFailure?.let { throw it }
         current = null
     }

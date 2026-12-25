@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
 import com.nyx.nyxchat.ui.common.QrBitmap
 import com.nyx.nyxchat.ui.common.toBitmap
+import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -57,6 +58,7 @@ class LinkJoinViewModel @Inject constructor(
     val events: Flow<LinkJoinEvent> = _events.receiveAsFlow()
 
     private var sessionOpened = false
+    private var cancelling = false
     private var renewal: Job? = null
 
     init {
@@ -105,17 +107,28 @@ class LinkJoinViewModel @Inject constructor(
     }
 
     fun onCancelClicked() {
+        if (cancelling) return
+        cancelling = true
         renewal?.cancel()
         viewModelScope.launch {
-            join.cancel()
-            authState.setSetupCompletedState(false)
+            try {
+                join.cancel()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The type only: a throwable passed to Logger skips its sanitiser.
+                Logger.w(TAG, "The join was not cancelled cleanly: ${e.javaClass.simpleName}")
+            }
+            authState.onSetupAbandoned()
             sessionOpened = false
             flow.clear()
             _events.trySend(LinkJoinEvent.GoWelcome)
+            cancelling = false
         }
     }
 
     private companion object {
+        const val TAG = "LinkJoin"
         const val QR_PIXELS = 768
         const val RENEW_JITTER_MS = 60_000L
     }
