@@ -199,6 +199,18 @@ class GroupCallJoinTest {
     }
 
     @Test
+    fun `a ring takes the window unless a call is on in it or its own join still waits for the person`() {
+        val asked = GroupCallJoin("asked", GroupCallOrigin.STRIP)
+        listOf(
+            Triple(GroupCallState(), null, true),
+            Triple(GroupCallState(GroupCallPhase.ACTIVE, callId = "asked"), asked, false),
+            Triple(GroupCallState(), asked, false),
+            Triple(GroupCallState(GroupCallPhase.ENDED, callId = "before"), asked, false),
+            Triple(GroupCallState(GroupCallPhase.ENDED, callId = "asked"), asked, true),
+        ).forEach { (state, join, takes) -> assertEquals("$state, $join", takes, ringTakesWindow(state, join)) }
+    }
+
+    @Test
     fun `the row of the call that is on reads as on, not missed`() {
         fun row(id: String) = CallLogRow(id, "g", null, CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, 0, null, canCall = false)
         val rows = listOf(row("a"), row("c"))

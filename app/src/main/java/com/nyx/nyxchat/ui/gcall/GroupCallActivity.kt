@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.ui.gcall
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -23,11 +22,13 @@ import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.call.showOverLockScreen
+import com.nyx.nyxchat.ui.platform.afterUnlock
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
@@ -112,10 +113,10 @@ class GroupCallActivity : ComponentActivity() {
         if (!takeRing(intent) && intent.action != ACTION_RING) takeJoin(intent)
     }
 
-    /** Has the window ring for the call [start] names, unless its ring is over or a call is on in this window. */
+    /** Has the window ring for the call [start] names, where [ringTakesWindow] lets it. */
     private fun takeRing(start: Intent): Boolean {
         val callId = start.takeIf { it.action == ACTION_RING }?.getStringExtra(EXTRA_JOIN) ?: return false
-        if (callId !in ringer.ringing.value || viewModel.state.value.isEngaged) return false
+        if (callId !in ringer.ringing.value || !ringTakesWindow(viewModel.state.value, asked)) return false
         rungFor = callId
         showOverLockScreen()
         return true
@@ -123,19 +124,9 @@ class GroupCallActivity : ComponentActivity() {
 
     /** The call is joined once the phone is unlocked, since its window does not show over the lock screen. */
     private fun answer(callId: String) {
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        if (keyguard?.isKeyguardLocked != true) return joinRung(callId)
-        keyguard.requestDismissKeyguard(
-            this,
-            object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() = joinRung(callId)
-            },
-        )
-    }
-
-    private fun joinRung(callId: String) {
-        if (rungFor != callId) return
-        if (!takeJoin(join(this, GroupCallJoin(callId, GroupCallOrigin.RING)))) finishAndRemoveTask()
+        afterUnlock {
+            if (rungFor == callId && !takeJoin(join(this, GroupCallJoin(callId, GroupCallOrigin.RING)))) finishAndRemoveTask()
+        }
     }
 
     /** Has the window join the call [start] names, if it names one; false when the app is locked, which joins nothing. */
@@ -188,3 +179,6 @@ class GroupCallActivity : ComponentActivity() {
         }
     }
 }
+
+/** A ring takes the window unless a call is on in it or the join it was [asked] for still waits for the person: its sheets are in front then, and the ring stays a notification. */
+internal fun ringTakesWindow(state: GroupCallState, asked: GroupCallJoin?): Boolean = !state.isEngaged && (asked == null || state.callId == asked.callId)

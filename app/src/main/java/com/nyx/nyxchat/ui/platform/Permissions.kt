@@ -1,18 +1,19 @@
 package com.nyx.nyxchat.ui.platform
 
 import android.Manifest
-import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.utils.PlatformContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 private fun AppPermission.manifestName(): String = when (this) {
     AppPermission.Microphone -> Manifest.permission.RECORD_AUDIO
@@ -41,22 +42,20 @@ fun rememberPermissionRequest(onResult: (PermissionOutcome) -> Unit): (List<AppP
         val canAskAgain = activity?.let { host -> canAskAgain(results) { ActivityCompat.shouldShowRequestPermissionRationale(host, it) } } ?: true
         onResult(PermissionOutcome(grantedPermissions(results), canAskAgain))
     }
+    // The unlock can end after the screen is gone, and a launcher that left with it throws
+    val shown = remember { AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { shown.set(false) } }
     return remember(launcher) {
         { permissions ->
             val names = permissions.filter { it != AppPermission.Notifications || Build.VERSION.SDK_INT >= 33 }.map { it.manifestName() }.toTypedArray()
-            val keyguard = activity?.getSystemService(KeyguardManager::class.java)
-            if (activity != null && keyguard?.isKeyguardLocked == true && !permissions.all { hasPermission(activity, it) }) {
-                val refuse = { latest.value(PermissionOutcome(permissions.associateWith { hasPermission(activity, it) }, canAskAgain = true)) }
-                keyguard.requestDismissKeyguard(
-                    activity,
-                    object : KeyguardManager.KeyguardDismissCallback() {
-                        override fun onDismissSucceeded() = launcher.launch(names)
-                        override fun onDismissCancelled() = refuse()
-                        override fun onDismissError() = refuse()
-                    },
-                )
+            val question = { if (shown.get()) launcher.launch(names) }
+            if (activity == null || permissions.all { hasPermission(activity, it) }) {
+                question()
             } else {
-                launcher.launch(names)
+                activity.afterUnlock(
+                    refused = { latest.value(PermissionOutcome(permissions.associateWith { hasPermission(activity, it) }, canAskAgain = true)) },
+                    unlocked = question,
+                )
             }
         }
     }

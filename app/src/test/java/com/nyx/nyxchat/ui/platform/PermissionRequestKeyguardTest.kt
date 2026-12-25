@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.platform
 
 import android.Manifest
+import android.app.Activity
 import android.app.KeyguardManager
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
@@ -8,6 +9,12 @@ import com.nyx.nyxchat.ui.FakePermissionDialog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doReturnConsecutively
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -40,6 +47,34 @@ class PermissionRequestKeyguardTest {
                 assertEquals(mapOf(AppPermission.Microphone to unlocks), outcomes.single().granted)
                 assertEquals(true, outcomes.single().canAskAgain)
             }
+        }
+    }
+
+    @Test
+    fun `an unlock that ends after the screen is gone asks nothing`() {
+        val dialog = FakePermissionDialog(mapOf(Manifest.permission.RECORD_AUDIO to true))
+        var ask: (List<AppPermission>) -> Unit = {}
+        keyguard.setKeyguardLocked(true)
+        ComposeSemanticsHost { dialog.Provide { ask = rememberPermissionRequest {} } }.use { ask(listOf(AppPermission.Microphone)) }
+
+        keyguard.setKeyguardLocked(false)
+
+        assertEquals(emptyList<List<String>>(), dialog.asked)
+    }
+
+    @Test
+    fun `an unlock request that fails counts as refused only while the phone is locked`() {
+        for (stillLocked in listOf(true, false)) {
+            val manager: KeyguardManager = mock { on { isKeyguardLocked } doReturnConsecutively listOf(true, stillLocked) }
+            val activity: Activity = mock { on { getSystemService(KeyguardManager::class.java) } doReturn manager }
+            val ends = mutableListOf<String>()
+            activity.afterUnlock(refused = { ends += "refused" }) { ends += "unlocked" }
+
+            val callback = argumentCaptor<KeyguardManager.KeyguardDismissCallback>()
+            verify(manager).requestDismissKeyguard(eq(activity), callback.capture())
+            callback.firstValue.onDismissError()
+
+            assertEquals(listOf(if (stillLocked) "refused" else "unlocked"), ends)
         }
     }
 }
