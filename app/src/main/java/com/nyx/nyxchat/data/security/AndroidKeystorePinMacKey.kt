@@ -47,6 +47,8 @@ import javax.crypto.SecretKeyFactory
  * for that case so the vault can choose the instance made without the binding (`PinModule`'s
  * `@KekMacUnbound`, under its own alias). A key this instance generates and cannot then use is
  * deleted before the failure is thrown, so the next call starts from no key.
+ *
+ * On Android 12 to 14 the bound key is [retired]: a new vault takes the instance without the binding.
  */
 class AndroidKeystorePinMacKey
 internal constructor(
@@ -54,6 +56,7 @@ internal constructor(
     private val bindToUnlockedDevice: Boolean = true,
     private val deviceUnlocked: () -> Boolean = { false },
     private val settle: () -> Unit = ::settleForKeystore,
+    private val sdk: Int = Build.VERSION.SDK_INT,
 ) : PinMacKey {
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -76,6 +79,8 @@ internal constructor(
     private fun <T> checked(op: () -> T): T = if (bound) withBindingRetry(deviceUnlocked, settle, op) else op()
 
     private val bound: Boolean get() = bindToUnlockedDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
+    override val retired: Boolean get() = bindToUnlockedDevice && sdk in Build.VERSION_CODES.S..Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     /** The MAC under a new PIN key, or under the one another thread generated first. */
     @Synchronized

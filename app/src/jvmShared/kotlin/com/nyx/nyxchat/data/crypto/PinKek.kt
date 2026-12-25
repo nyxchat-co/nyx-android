@@ -59,6 +59,9 @@ constructor(
     /** False when no OS store holds the device key, so a new vault is written without it ([VaultHeader.noDeviceKey]). */
     val deviceBound: Boolean get() = macKey.deviceBound
 
+    /** True when a vault belongs under the `@KekMacUnbound` key on this device ([PinMacKey.retired]). */
+    val boundKeyRetired: Boolean get() = unboundMacKey !== macKey && macKey.retired
+
     /** The Argon2id cost a new vault is written with. */
     fun defaultParams(): Argon2Params = Argon2Params(
         memoryKib = MEMORY_KIB,

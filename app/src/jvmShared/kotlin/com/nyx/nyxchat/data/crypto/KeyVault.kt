@@ -372,7 +372,7 @@ internal constructor(
                 try {
                     val existing = readStrict()
                     check(existing?.header?.committed != true) { "A committed key vault is never replaced" }
-                    // No vault depends on the KEK keys yet: every new vault starts from a fresh bound key
+                    // No vault depends on the KEK keys yet: every new vault starts from a fresh key
                     pinKek.destroyKey()
                     unboundMoveMarker.delete()
                     if (reuse) {
@@ -405,11 +405,18 @@ internal constructor(
         }
     }
 
-    /** A vault being written again keeps the key mode its file records; only a first vault takes it from the device. */
+    /**
+     * A vault being written again keeps the key mode its file records; only a first vault takes it from
+     * the device. Where the bound key is retired, both go under the unbound one.
+     */
     private fun createFlags(existing: VaultFile?, kept: VaultFile?): Int {
         val inherited = (kept?.header?.flags ?: 0) and VaultHeader.FLAG_NO_DEVICE_KEY.inv()
         val noDeviceKey = existing?.header?.noDeviceKey ?: !pinKek.deviceBound
-        return if (noDeviceKey) inherited or VaultHeader.FLAG_NO_DEVICE_KEY else inherited
+        return when {
+            noDeviceKey -> inherited or VaultHeader.FLAG_NO_DEVICE_KEY
+            pinKek.boundKeyRetired -> inherited or VaultHeader.FLAG_KEK_UNBOUND
+            else -> inherited
+        }
     }
 
     override suspend fun commit() {

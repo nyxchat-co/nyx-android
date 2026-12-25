@@ -37,6 +37,8 @@ class JcaPinMacKey : PinMacKey {
     var deletes = 0
         private set
 
+    override var retired = false
+
     private var key: ByteArray? = null
 
     /** Drops the key, as after the Keystore lost it. */

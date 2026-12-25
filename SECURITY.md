@@ -121,7 +121,9 @@ The PIN is never stored, in any form. The key vault (`data/crypto/KeyVault`, the
 at PIN setup and wrapped under a key-encryption key (KEK). The KEK is derived from the PIN with
 Argon2id and an HMAC-SHA256 under `AndroidKeystorePinMacKey`, a non-exportable Keystore key
 (signing only, StrongBox when the device has one, no user authentication, so the PIN screen can
-use it). A PIN is right when its KEK opens the vault's AES-GCM PIN block: the GCM tag is the check.
+use it). On Android 9 to 11 and from Android 15 a new vault's key is also usable only while the
+device is unlocked; on Android 12 to 14 it is made without that restriction. A PIN is right when its
+KEK opens the vault's AES-GCM PIN block: the GCM tag is the check.
 A PIN is exactly six digits and the salt is in the vault header, so the Argon2id output of all 10^6
 PINs can be computed anywhere: neither the PIN's length nor the Argon2id cost protects it. What does
 is that each guess needs one HMAC under this device's Keystore key, which never leaves the hardware
@@ -130,7 +132,8 @@ TEE is used, and a key the Keystore reports as software-only is logged as a secu
 Whoever copies the vault off the device cannot search the PINs offline. Guesses through the app also
 meet its attempt counter and lockout. Code running as the app on an unlocked, compromised phone can
 still drive the Keystore key itself, one guess per Keystore call, and try all 1,000,000 PINs in
-hours; the lockout does not stop it, and the key is not bound to user authentication. Binding it was
+hours, and under a key without the unlocked-device restriction while the phone is locked too; the
+lockout does not stop it, and the key is not bound to user authentication. Binding it was
 weighed and refused: it would put the system credential or a biometric in front of every unlock, do
 nothing on a phone with no secure lock screen, destroy the key (and the vault) when the lock screen
 is removed or a fingerprint is enrolled, and, inside an authentication window, still not slow the

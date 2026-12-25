@@ -96,6 +96,7 @@ class KeyVaultFixture(
     val bioWrap: SoftwareBiometricKeyWrap = SoftwareBiometricKeyWrap(),
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     random: SecureRandom = SecureRandom(),
+    val unboundMac: JcaPinMacKey = kekMac,
 ) {
     /** The stores a `create` without keys deletes. */
     val strayFiles = listOf(File(dir, "nyx_encrypted.db"), File(dir, "nyx_encrypted.db-wal"), File(dir, "navia.db"), File(dir, "navia.db-shm"))
@@ -108,7 +109,7 @@ class KeyVaultFixture(
     /** When set, the next directory syncs throw it, as a file system that fails does. */
     var syncFailure: Exception? = null
 
-    val pinKek = PinKek(argon2, kekMac)
+    val pinKek = PinKek(argon2, kekMac, unboundMac)
 
     var onCreatedCalls = 0
 
