@@ -12,6 +12,7 @@ fun BackupFailure.messageRes(): Int = when (this) {
     BackupFailure.Corrupt -> R.string.backup_error_corrupt
     BackupFailure.NewerSchema -> R.string.backup_error_newer
     BackupFailure.NotFreshInstall -> R.string.backup_error_not_fresh
+    BackupFailure.NoSpace -> R.string.backup_error_no_space
     is BackupFailure.Io -> R.string.backup_error_io
 }
 

@@ -171,6 +171,7 @@ s backup_create_title=Criar arquivo de backup
 s backup_error_corrupt=Este arquivo está danificado ou não é um backup do Nyx.
 s backup_error_io=Não foi possível ler o backup. Tente novamente.
 s backup_error_newer=Este backup é de uma versão mais nova do Nyx. Atualize o Nyx primeiro.
+s backup_error_no_space=Não há espaço livre suficiente neste aparelho. Libere espaço e tente novamente.
 s backup_error_not_fresh=Este celular já tem uma conta. A restauração só funciona em uma instalação nova.
 s backup_error_wrong_passphrase=Essa frase de recuperação não abre este backup.
 s backup_phrase_copied=Copiada. A área de transferência será limpa em um minuto.
