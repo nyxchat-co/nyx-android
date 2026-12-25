@@ -66,6 +66,9 @@ class GroupCallAnnouncerImpl internal constructor(
 
     private val watches = ConcurrentHashMap<String, Job>()
 
+    /** The calls whose room is being looked at before they ring; a stop of one takes it out, and it does not ring then. */
+    private val checking = ConcurrentHashMap.newKeySet<String>()
+
     override suspend fun started(call: GroupCall): NotificationKind? {
         val chat = conversations.get().getConversationById(call.groupId)?.let { ConversationMapper.toDomainModel(it) }
         val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).firstOrRefusal().size else 0
@@ -75,6 +78,7 @@ class GroupCallAnnouncerImpl internal constructor(
     }
 
     override fun stopRing(callId: String) {
+        checking.remove(callId)
         watches.remove(callId)?.cancel()
         ringer.stop(callId)
     }
@@ -95,12 +99,19 @@ class GroupCallAnnouncerImpl internal constructor(
             members <= GroupCallRules.RING_MAX_MEMBERS &&
             now - call.receivedAtMs <= GroupCallRules.RING_MAX_AGE_MS &&
             call.receivedAtMs - call.startedAtMs <= GroupCallRules.RING_MAX_AGE_MS
-        if (rings && !(now - call.receivedAtMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && roomIsEmpty(call))) {
+        if (rings && !(now - call.receivedAtMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && isOverBeforeRing(call))) {
             ringer.ring(call)
             watch(call)
             return null
         }
         return chat?.let { notificationKindOf(it.type, it.isHidden) } ?: NotificationKind.CHAT
+    }
+
+    /** Whether the call ended, was joined or met a call that is on, or its room is empty, while the room was looked at. */
+    private suspend fun isOverBeforeRing(call: GroupCall): Boolean {
+        checking.add(call.callId)
+        val empty = roomIsEmpty(call)
+        return !checking.remove(call.callId) || engagement.isCallEngaged.value || empty
     }
 
     private suspend fun roomIsEmpty(call: GroupCall): Boolean = gate.holding(call) {

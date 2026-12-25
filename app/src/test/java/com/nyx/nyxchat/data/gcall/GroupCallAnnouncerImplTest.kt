@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -103,6 +104,27 @@ class GroupCallAnnouncerImplTest {
                 // Only a ring's watch still holds the room
                 testScheduler.runCurrent()
                 assertEquals(row.case, if (row.rings) 1 else 0, mediator.holders)
+            }
+        }
+    }
+
+    @Test
+    fun `a call that ended, was joined or met a call that is on while its room was looked at does not ring`() {
+        listOf<Pair<String, (GroupCallAnnouncerImpl, CallEngagement) -> Unit>>(
+            "ended or joined here" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "another call is on" to { _, engagement -> engagement.setGroup(true) },
+        ).forEach { (case, event) ->
+            runTest {
+                val ringer: GroupCallRinger = mock()
+                val engagement = CallEngagement()
+                val announcer = announcer(ringer, Mediator(GroupCallPeek(2), takes = 1_000), engagement)
+
+                val shown = async { announcer.announce(call, chat(), now + 5_000, interrupting = true, members = 3) }
+                testScheduler.advanceTimeBy(500)
+                event(announcer, engagement)
+
+                assertEquals(case, NotificationKind.CHAT, shown.await())
+                verify(ringer, never()).ring(any())
             }
         }
     }
