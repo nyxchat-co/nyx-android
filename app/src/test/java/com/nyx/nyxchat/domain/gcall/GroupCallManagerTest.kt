@@ -81,7 +81,7 @@ class GroupCallManagerTest {
 
     @Test
     fun `should end a joined call nobody is in, and start one in its place only for a tap on a call button`() {
-        val ended = listOf(GroupCallEffect.Disconnect, GroupCallEffect.AnnounceEnd("g1", callId))
+        val ended = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId))
         listOf(
             Triple(GroupCallOrigin.CALL_BUTTON, 8_000L, ended + GroupCallEffect.StartInstead("g1", video = false, muted = true)),
             Triple(GroupCallOrigin.STRIP, 20_000L, ended),
@@ -233,7 +233,7 @@ class GroupCallManagerTest {
 
             val all = takeEffects(m)
             assertEquals(left, announced, all.any { it is GroupCallEffect.AnnounceEnd })
-            assertTrue(all.contains(GroupCallEffect.Disconnect))
+            assertTrue(all.contains(GroupCallEffect.Disconnect(callId)))
         }
     }
 
@@ -266,7 +266,7 @@ class GroupCallManagerTest {
         handle(GroupCallEvent.Removed)
 
         // Then
-        assertEquals(listOf(GroupCallEffect.Disconnect), effects)
+        assertEquals(listOf(GroupCallEffect.Disconnect(callId)), effects)
         assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
     }
 

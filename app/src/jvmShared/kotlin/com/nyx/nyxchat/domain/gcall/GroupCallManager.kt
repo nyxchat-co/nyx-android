@@ -369,7 +369,7 @@ class GroupCallManager(private val clock: () -> Long) {
     private fun end(why: GroupCallFailure?, tell: Boolean): Boolean {
         val s = session ?: return false
         if (!phase.isLive()) return false
-        emit(GroupCallEffect.Disconnect)
+        emit(GroupCallEffect.Disconnect(s.callId))
         // Only someone who was in the call can say it is over
         if (tell && s.connectedAt != null) {
             // Someone who never proved themself to us still counts: they may be in a call with the others

@@ -152,7 +152,7 @@ class GroupCallRuntime @Inject constructor(
     )
 
     init {
-        scope.launch { manager.effects.collect { carryOut(it) } }
+        scope.launch { manager.effects.collect { attempt(it) } }
         scope.launch {
             manager.state.map { it.isEngaged }.distinctUntilChanged().collect { engaged ->
                 engagement.setGroup(engaged)
@@ -238,7 +238,9 @@ class GroupCallRuntime @Inject constructor(
         else -> null
     }
 
-    private fun begin(next: Live, event: GroupCallEvent): GroupCallFailure? {
+    private suspend fun begin(next: Live, event: GroupCallEvent): GroupCallFailure? {
+        // The last call's Disconnect may still be on its way: its room closes before this one opens
+        live?.let { disconnect(it) }
         live = next
         if (!manager.handle(event)) return GroupCallFailure.BUSY
         holdRoom(next)
@@ -299,6 +301,19 @@ class GroupCallRuntime @Inject constructor(
         }
     }
 
+    /** One effect that fails, as one that writes does once the lock has closed the database, is not the end of the others: the next call needs them all. */
+    private suspend fun attempt(effect: GroupCallEffect) {
+        try {
+            carryOut(effect)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "Group call ${effect.javaClass.simpleName} not carried out (${e.javaClass.simpleName})")
+            // Nobody was told of the call, so nobody would ever come
+            if (effect is GroupCallEffect.AnnounceStart) hangUp()
+        }
+    }
+
     private suspend fun carryOut(effect: GroupCallEffect) {
         val current = live
         when (effect) {
@@ -335,14 +350,13 @@ class GroupCallRuntime @Inject constructor(
             }
             is GroupCallEffect.RequestJoin -> current?.let { c -> scope.launch { requestJoin(effect, c) } }
             is GroupCallEffect.ConnectMedia -> current?.let { c -> scope.launch { connect(c) } }
-            GroupCallEffect.Disconnect -> disconnect()
+            is GroupCallEffect.Disconnect -> lock.withLock { live?.takeIf { it.call.callId == effect.callId }?.let { disconnect(it) } }
             is GroupCallEffect.SetMicrophone -> media.setMicrophone(enabled = effect.enabled && live?.held != true)
             is GroupCallEffect.SetCamera -> media.setCamera(effect.enabled)
             GroupCallEffect.FlipCamera -> media.flipCamera()
             is GroupCallEffect.SetScreenShare -> screenShares.request(effect.sourceId)
             is GroupCallEffect.MarkJoined -> calls.markJoined(effect.callId, now())
             is GroupCallEffect.JoinLower -> {
-                disconnectIdle()
                 // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
                 val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)
                 if (refused == null && effect.muted) setMuted(true)
@@ -406,6 +420,7 @@ class GroupCallRuntime @Inject constructor(
         planJob?.cancel()
         planJob = scope.launch { runPlan(current, keys) }
         watchRoster(current, keys)
+        if (live !== current) return
         media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8)) { current.confirmed && live === current && manager.state.value.isEngaged }
     }
 
@@ -600,13 +615,9 @@ class GroupCallRuntime @Inject constructor(
         }
     }
 
-    private suspend fun disconnect() {
-        disconnectIdle()
-        leftConfirmed = live?.confirmed == true
-        live = null
-    }
-
-    private suspend fun disconnectIdle() {
+    /** Closes the room of [current] and forgets the call, under [lock]. */
+    private suspend fun disconnect(current: Live) {
+        leftConfirmed = current.confirmed
         screenShares.reset()
         mediaJob?.cancel()
         planJob?.cancel()
@@ -625,14 +636,13 @@ class GroupCallRuntime @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Group call room not closed (${e.javaClass.simpleName})")
         }
-        live?.let {
-            if (it.holdsRoom) {
-                it.holdsRoom = false
-                gate.release(it.call)
-            }
-            it.keys = null
-            it.sends = null
+        if (current.holdsRoom) {
+            current.holdsRoom = false
+            gate.release(current.call)
         }
+        current.keys = null
+        current.sends = null
+        live = null
     }
 
     private fun now(): Long = System.currentTimeMillis()

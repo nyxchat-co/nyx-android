@@ -154,7 +154,7 @@ sealed interface GroupCallEffect {
     /** Connects the media with what the grant of attempt [token] says. */
     data class ConnectMedia(val token: Int, val callId: String) : GroupCallEffect
 
-    data object Disconnect : GroupCallEffect
+    data class Disconnect(val callId: String) : GroupCallEffect
 
     data class SetMicrophone(val enabled: Boolean) : GroupCallEffect
 

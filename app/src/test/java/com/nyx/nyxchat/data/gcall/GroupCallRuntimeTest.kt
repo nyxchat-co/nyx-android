@@ -76,13 +76,18 @@ class GroupCallRuntimeTest {
         val asked = mutableListOf<String>()
         var start: GroupCallStart? = null
 
+        /** The lock has closed the database. */
+        var closed = false
+
         override suspend fun startGroupCall(start: GroupCallStart): Boolean {
+            check(!closed)
             asked += "start"
             this.start = start
             return true
         }
 
         override suspend fun endGroupCall(groupId: String, callId: String) {
+            check(!closed)
             asked += "end"
         }
 
@@ -92,10 +97,22 @@ class GroupCallRuntimeTest {
         }
     }
 
-    private class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
+    private open class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
         override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Opened
 
         override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = grant?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
+    }
+
+    private class HoldingGate(grant: GroupCallGrant?) : Gate(grant) {
+        var held = 0
+
+        override fun hold(room: String) {
+            held++
+        }
+
+        override fun release(room: String) {
+            held--
+        }
     }
 
     /** A room that connects at once, records the data messages it is asked to send and holds the frame keys it is given. */
@@ -104,6 +121,7 @@ class GroupCallRuntimeTest {
         val sent = mutableListOf<Pair<String, ByteArray>>()
         val keys = HashMap<String, ByteArray>()
         var ownPid: String? = null
+        var isOpen = false
 
         /** What each connect was handed to ask whether its call is confirmed and on. */
         val confirmations = mutableListOf<() -> Boolean>()
@@ -122,11 +140,15 @@ class GroupCallRuntimeTest {
 
         override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
             ownPid = pid
+            isOpen = true
             confirmations += confirmed
             emitted.emit(GroupCallMediaEvent.Connected)
         }
 
-        override suspend fun disconnect() = Unit
+        override suspend fun disconnect() {
+            isOpen = false
+        }
+
         override fun setMicrophone(enabled: Boolean) = Unit
         override fun setCamera(enabled: Boolean) = Unit
 
@@ -357,6 +379,43 @@ class GroupCallRuntimeTest {
         assertEquals(outbox.start!!.callId, runtime.state.value.callId)
         assertTrue(runtime.state.value.self.muted)
         assertEquals(listOf(false, true), room.confirmations.map { it() })
+    }
+
+    @Test
+    fun `a call that cannot be written down still closes its room, and the next one works`() = runTest {
+        val outbox = RecordingOutbox()
+        val room = Room()
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
+        outbox.closed = true
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+        assertEquals("nobody was told of it", GroupCallPhase.ENDED, runtime.state.value.phase)
+        assertFalse(room.isOpen)
+
+        outbox.closed = false
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+
+        assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+        assertTrue(room.isOpen)
+    }
+
+    @Test
+    fun `a call that begins before the last one was cleared away keeps its room`() = runTest {
+        val gate = HoldingGate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60))
+        val room = Room()
+        val runtime = runtime(RecordingOutbox(), gate, room)
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+
+        // Nothing of the end runs before the next start
+        runtime.hangUp()
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+
+        assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+        assertTrue(room.isOpen)
+        assertEquals("the first call gave its room back", 1, gate.held)
     }
 
     @Test
