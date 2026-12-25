@@ -46,6 +46,7 @@ class SystemIncomingNotifierTest {
     private val strings = AppLanguageStrings(context)
 
     private var inForeground = false
+    private var onlyCallShows = false
     private var now = 10_000_000L
 
     private val notifier = SystemIncomingNotifier(
@@ -53,6 +54,7 @@ class SystemIncomingNotifierTest {
         intents = intents,
         strings = strings,
         isInForeground = { inForeground },
+        onlyCallShows = { onlyCallShows },
         elapsedRealtime = { now },
     )
 
@@ -168,6 +170,28 @@ class SystemIncomingNotifierTest {
 
         // Then
         assertEquals(0, shadowOf(manager).size())
+    }
+
+    @Test
+    fun `should post one silent notification while only a call window is in front, and alert for the next message after the call`() {
+        // Given
+        inForeground = true
+        onlyCallShows = true
+
+        // When
+        repeat(2) { notifier.notifyChatIncoming("chat-1") }
+
+        // Then
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, posted().groupAlertBehavior)
+
+        // When - the call is over
+        inForeground = false
+        onlyCallShows = false
+        notifier.notifyChatIncoming("chat-1")
+
+        // Then
+        assertEquals(Notification.GROUP_ALERT_ALL, posted().groupAlertBehavior)
+        assertFalse(posted().onlyAlertsOnce())
     }
 
     @Test

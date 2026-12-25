@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.WakeNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -43,7 +44,8 @@ import javax.inject.Singleton
  * they are tapped, the user swipes them away, or [clearIncoming] runs for their kind.
  *
  * A stored arrival posts nothing while the app is in the foreground ([ProcessLifecycleOwner] at
- * least STARTED); a wake posts there too, silently ([notifyWake]). A wake shares each kind's
+ * least STARTED), unless only a call's window is, which shows no messages: then it posts silently. A wake posts silently in the
+ * foreground either way ([notifyWake]). A wake shares each kind's
  * notification with the stored arrivals, and a wake the app cannot read posts
  * [NotificationKind.MESSAGE], the neutral "New message", which opens the chat list. Nothing is
  * posted without the user's permission. Safe from any thread.
@@ -54,6 +56,7 @@ class SystemIncomingNotifier internal constructor(
     private val intents: NotificationIntents,
     private val strings: AppLanguageStrings,
     private val isInForeground: () -> Boolean,
+    private val onlyCallShows: () -> Boolean,
     private val elapsedRealtime: () -> Long,
 ) : IncomingNotifier,
     WakeNotifier,
@@ -68,6 +71,7 @@ class SystemIncomingNotifier internal constructor(
         intents = intents,
         strings = strings,
         isInForeground = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+        onlyCallShows = StartedActivities::onlyCall,
         elapsedRealtime = SystemClock::elapsedRealtime,
     )
 
@@ -91,11 +95,12 @@ class SystemIncomingNotifier internal constructor(
 
     private fun postIncoming(kind: NotificationKind, chat: String?) {
         try {
-            if (isInForeground() || !canPost()) return
+            val inCall = onlyCallShows()
+            if ((isInForeground() && !inCall) || !canPost()) return
             synchronized(lastAlertAt) {
-                val alert = shouldAlert(kind)
+                val alert = !inCall && shouldAlert(kind)
                 trackChat(kind, chat)
-                NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert))
+                NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert, silent = inCall))
                 unseen += kind
             }
         } catch (e: SecurityException) {

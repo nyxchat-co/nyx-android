@@ -115,7 +115,8 @@ has an unknown format or sets an unknown bit posts the neutral "New message" and
 posts the neutral text too. A wake that arrives while background delivery is off posts nothing. The notification
 opens the app, which asks for the PIN, then dials, authenticates and drains; receipts go out as usual. A message
 stored while the app is in the background over a socket that was already open also posts these notifications,
-until the app lock closes the session.
+until the app lock closes the session. One stored while only a call's window is in front posts them silently, as that
+window shows no messages; with the app's own window in front nothing is posted.
 
 ## UnifiedPush
 
