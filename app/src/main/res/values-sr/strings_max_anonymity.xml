@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">Prebačeno razgovora: %1$d od %2$d</string>
     <string name="max_anonymity_progress_waiting">Čeka se da druga osoba otvori Nyx.</string>
     <string name="max_anonymity_progress_next">Ostali se prebacuju jedan po jedan narednih dana.</string>
+    <string name="max_anonymity_progress_quiet">Ostali se prebacuju sami. Ne morate ništa da radite.</string>
     <string name="max_anonymity_progress_back">Vraćeno razgovora: %1$d od %2$d</string>
     <string name="max_anonymity_progress_back_next">Ostali se vraćaju jedan po jedan dok je Nyx otvoren.</string>
     <string name="max_anonymity_list_banner">Razgovori se premeštaju u privatna poštanska sandučad: %1$d od %2$d. Jedan po jedan tokom narednih dana, namerno.</string>

@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -207,6 +208,7 @@ class DidRebindSenderTest {
     @Test
     fun `a chat whose rebind went out and was not answered counts as waiting for the contact`() = runTest {
         data class Case(val sentAt: Long, val confirmedAt: Long, val moved: Int, val waiting: Int)
+        whenever(registry.quietMoves()).thenReturn(emptySet())
         whenever(receiveDids.usesMailboxes()).thenReturn(true)
         whenever(registry.hasAny()).thenReturn(true)
         listOf(
@@ -227,6 +229,7 @@ class DidRebindSenderTest {
 
     @Test
     fun `a hidden chat is left out of the progress the banner and the settings card show`() = runTest {
+        whenever(registry.quietMoves()).thenReturn(emptySet())
         whenever(receiveDids.usesMailboxes()).thenReturn(true)
         whenever(registry.hasAny()).thenReturn(true)
         whenever(conversationDao.getActiveDirectConversations()).thenReturn(
@@ -241,6 +244,53 @@ class DidRebindSenderTest {
         )
 
         assertEquals(RebindProgress(moved = 1, total = 2, waiting = 1), sender.progress())
+    }
+
+    @Test
+    fun `a chat whose contact did not follow is a quiet one and no longer a waiting one, in both directions`() = runTest {
+        whenever(registry.hasAny()).thenReturn(true)
+        whenever(registry.quietMoves()).thenReturn(setOf("moved", "silent", "box-silent"))
+        whenever(registry.isMailbox(any())).thenAnswer { it.arguments[0] != OLD }
+        whenever(conversationDao.getActiveDirectConversations()).thenReturn(listOf(chat(NEW, id = "moved"), chat(OLD, id = "silent"), chat(OLD, id = "asked")))
+        whenever(registry.rebinding()).thenReturn(listOf(forwardRow(sentAt = START).copy(conversation = "silent"), forwardRow(sentAt = START).copy(conversation = "asked")))
+        whenever(receiveDids.usesMailboxes()).thenReturn(true)
+        assertEquals(RebindProgress(moved = 1, total = 3, waiting = 1, quiet = 1), sender.progress())
+
+        whenever(conversationDao.getActiveDirectConversations()).thenReturn(listOf(chat(OLD, id = "moved"), chat(BOX, id = "box-silent")))
+        whenever(registry.rebinding()).thenReturn(listOf(boxRow(sentAt = START, conversation = "box-silent")))
+        whenever(receiveDids.usesMailboxes()).thenReturn(false)
+        assertEquals(RebindProgress(moved = 1, total = 2, back = true, quiet = 1), sender.progress())
+    }
+
+    @Test
+    fun `the answer to a first rebind says whether the chat is a quiet one`() = runTest {
+        givenUnmovedChat()
+        listOf(
+            AckResult.Acked to false,
+            AckResult.TimedOut to false,
+            AckResult.Nacked(NackCode.GONE, null) to true,
+            AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null) to true,
+            AckResult.Nacked(NackCode.RATE_LIMITED, 5) to null,
+            AckResult.NotConnected to null,
+        ).forEach { (answer, quiet) ->
+            clearInvocations(registry)
+            whenever(links.sendVia(eq(NEW), any(), any())).thenReturn(answer)
+
+            sender.moveNext()
+
+            if (quiet == null) verify(registry, never()).setQuietMove(any(), any()) else verify(registry).setQuietMove(CHAT, quiet)
+        }
+    }
+
+    @Test
+    fun `a rebind with no answer for 14 days makes the chat a quiet one, and the answer ends that`() = runTest {
+        givenMovingBack(boxRow(sentAt = START - 15 * DAY))
+        sender.settle()
+        verify(registry).setQuietMove(CHAT, true)
+
+        whenever(naviaManager.awaitsRatchetSession(MAIN, PEER)).thenReturn(false)
+        sender.settle()
+        verify(registry).setQuietMove(CHAT, false)
     }
 
     @Test
@@ -1240,6 +1290,7 @@ class DidRebindSenderTest {
 
     @Test
     fun `below the maximum level the progress counts the chats that are not on a mailbox, and the back moves that wait for the contact`() = runTest {
+        whenever(registry.quietMoves()).thenReturn(emptySet())
         whenever(receiveDids.usesMailboxes()).thenReturn(false)
         whenever(registry.hasAny()).thenReturn(true)
         whenever(conversationDao.getActiveDirectConversations()).thenReturn(listOf(chat(BOX, id = "a"), chat(OLD, id = "b"), chat(BOX_A, id = "c", hidden = true)))

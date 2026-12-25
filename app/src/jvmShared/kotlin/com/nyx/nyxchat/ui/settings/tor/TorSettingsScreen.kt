@@ -157,7 +157,8 @@ private fun PrivacyLevelSection(state: TorSettingsUiState, onSelected: (PrivacyL
 
 /**
  * How far the move of the existing chats has got, onto mailboxes or back to the main account, until every chat moved: the count, a line filled with the
- * share moved, and why the rest has not moved yet, either a contact who has not answered or the moves still to come.
+ * share moved, and why the rest has not moved yet, either a contact who has not answered or the moves still to come. The chats
+ * that are tried on without an answer get a line that says nothing of their contacts.
  */
 @Composable
 private fun MoveProgressCard(state: TorSettingsUiState) {
@@ -192,6 +193,7 @@ private fun MoveProgressCard(state: TorSettingsUiState) {
                 text = stringResource(
                     when {
                         state.chatsWaiting > 0 -> R.string.max_anonymity_progress_waiting
+                        state.chatsQuiet -> R.string.max_anonymity_progress_quiet
                         state.chatsBack -> R.string.max_anonymity_progress_back_next
                         else -> R.string.max_anonymity_progress_next
                     },

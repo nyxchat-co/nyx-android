@@ -881,6 +881,7 @@ s max_anonymity_progress=已迁移 %1$d/%2$d 个聊天
 s max_anonymity_progress_back=已移回 %1$d/%2$d 个聊天
 s max_anonymity_progress_back_next=其余聊天会在 Nyx 保持打开时逐个移回。
 s max_anonymity_progress_next=其余聊天会在接下来几天内逐个迁移。
+s max_anonymity_progress_quiet=其余聊天会自动迁移，你无需任何操作。
 s max_anonymity_progress_waiting=正在等待对方打开 Nyx。
 s max_anonymity_title=最高匿名
 s max_anonymity_turn_on=开启

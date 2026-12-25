@@ -881,6 +881,7 @@ s max_anonymity_progress=تم نقل %1$d من %2$d محادثة
 s max_anonymity_progress_back=أُعيد نقل %1$d من %2$d محادثة
 s max_anonymity_progress_back_next=تُعاد بقية المحادثات واحدة تلو الأخرى ما دام Nyx مفتوحًا.
 s max_anonymity_progress_next=تُنقل بقية المحادثات واحدة تلو الأخرى خلال الأيام القادمة.
+s max_anonymity_progress_quiet=تُنقل بقية المحادثات تلقائيًا. لا يلزمك فعل أي شيء.
 s max_anonymity_progress_waiting=في انتظار أن يفتح الطرف الآخر Nyx.
 s max_anonymity_title=أقصى درجات إخفاء الهوية
 s max_anonymity_turn_on=تفعيل

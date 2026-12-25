@@ -61,6 +61,13 @@ class ChatMoveBannerViewModelTest {
     }
 
     @Test
+    fun `should leave the chats whose contact did not follow out of the count, and end with the others`() {
+        assertEquals(RebindProgress(2, 4), shown(on = true, progress = RebindProgress(2, 5, quiet = 1)))
+        assertEquals(null, shown(on = true, progress = RebindProgress(4, 5, quiet = 1)))
+        assertEquals(null, shown(on = false, progress = RebindProgress(4, 5, back = true, quiet = 1)))
+    }
+
+    @Test
     fun `should wait for the contacts when every chat left to move waits for its contact`() {
         assertEquals(true, RebindProgress(1, 3, waiting = 2).onlyWaiting)
         assertEquals(false, RebindProgress(1, 3, waiting = 1).onlyWaiting)

@@ -881,6 +881,7 @@ s max_anonymity_progress=%1$d de %2$d chats trasladados
 s max_anonymity_progress_back=%1$d de %2$d chats devueltos
 s max_anonymity_progress_back_next=Los demás vuelven de uno en uno mientras Nyx esté abierto.
 s max_anonymity_progress_next=Los demás se trasladan de uno en uno en los próximos días.
+s max_anonymity_progress_quiet=Los demás se trasladan solos. No tienes que hacer nada.
 s max_anonymity_progress_waiting=Esperando a que la otra persona abra Nyx.
 s max_anonymity_title=Máximo anonimato
 s max_anonymity_turn_on=Activar

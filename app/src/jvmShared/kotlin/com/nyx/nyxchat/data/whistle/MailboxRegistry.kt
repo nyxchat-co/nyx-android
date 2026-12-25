@@ -100,6 +100,12 @@ class MailboxRegistry internal constructor(
 
     suspend fun clearRebind(did: String) = dao.get().clearRebind(did)
 
+    /** Whether the contact of [conversation] did not follow its move ([quietMoves]). */
+    suspend fun setQuietMove(conversation: String, quiet: Boolean) = if (quiet) dao.get().markQuietMove(conversation) else dao.get().clearQuietMove(conversation)
+
+    /** The chats whose contact did not follow their move: no answer for two weeks, or a refusal of the last attempt. */
+    suspend fun quietMoves(): Set<String> = dao.get().quietMoves().toSet()
+
     suspend fun setCloseAt(did: String, at: Long) = dao.get().setCloseAt(did, at)
 
     /** Records that [did] moves its chat back to [movesTo]; false when the row is no active mailbox free of a move. */

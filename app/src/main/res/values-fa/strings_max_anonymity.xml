@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%1$d از %2$d گفتگو منتقل شد</string>
     <string name="max_anonymity_progress_waiting">در انتظار باز کردن Nyx توسط طرف مقابل.</string>
     <string name="max_anonymity_progress_next">بقیه گفتگوها در روزهای آینده یکی‌یکی منتقل می‌شوند.</string>
+    <string name="max_anonymity_progress_quiet">بقیه گفتگوها خودبه‌خود منتقل می‌شوند. لازم نیست کاری کنید.</string>
     <string name="max_anonymity_progress_back">%1$d از %2$d گفتگو برگردانده شد</string>
     <string name="max_anonymity_progress_back_next">بقیه گفتگوها تا وقتی Nyx باز است یکی‌یکی برمی‌گردند.</string>
     <string name="max_anonymity_list_banner">انتقال گفتگوها به صندوق‌های خصوصی: %1$d از %2$d. عمداً یکی‌یکی در روزهای آینده.</string>

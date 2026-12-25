@@ -881,6 +881,7 @@ s max_anonymity_progress=%1$d از %2$d گفتگو منتقل شد
 s max_anonymity_progress_back=%1$d از %2$d گفتگو برگردانده شد
 s max_anonymity_progress_back_next=بقیه گفتگوها تا وقتی Nyx باز است یکی‌یکی برمی‌گردند.
 s max_anonymity_progress_next=بقیه گفتگوها در روزهای آینده یکی‌یکی منتقل می‌شوند.
+s max_anonymity_progress_quiet=بقیه گفتگوها خودبه‌خود منتقل می‌شوند. لازم نیست کاری کنید.
 s max_anonymity_progress_waiting=در انتظار باز کردن Nyx توسط طرف مقابل.
 s max_anonymity_title=حداکثر ناشناسی
 s max_anonymity_turn_on=روشن کردن

@@ -881,6 +881,7 @@ s max_anonymity_progress=Prebačeno razgovora: %1$d od %2$d
 s max_anonymity_progress_back=Vraćeno razgovora: %1$d od %2$d
 s max_anonymity_progress_back_next=Ostali se vraćaju jedan po jedan dok je Nyx otvoren.
 s max_anonymity_progress_next=Ostali se prebacuju jedan po jedan narednih dana.
+s max_anonymity_progress_quiet=Ostali se prebacuju sami. Ne morate ništa da radite.
 s max_anonymity_progress_waiting=Čeka se da druga osoba otvori Nyx.
 s max_anonymity_title=Maksimalna anonimnost
 s max_anonymity_turn_on=Uključi
