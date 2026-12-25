@@ -43,6 +43,8 @@ class LockScreenCallsOffer internal constructor(
     private val pendingMarker = File(marker.parentFile, "${marker.name}_pending")
     private val pending = MutableStateFlow(pendingMarker.exists() && !marker.exists())
     private val recheck = MutableStateFlow(0)
+    private val _shownInProcess = MutableStateFlow(false)
+    override val shownInProcess: StateFlow<Boolean> = _shownInProcess
 
     override val visible: Flow<Boolean> = combine(pending, inCall, recheck) { pending, inCall, _ ->
         pending && !inCall && !doNotDisturb() && !canDrawOverlays()
@@ -60,6 +62,7 @@ class LockScreenCallsOffer internal constructor(
     }
 
     override fun shown() {
+        _shownInProcess.value = true
         marker.parentFile?.mkdirs()
         marker.createNewFile()
     }

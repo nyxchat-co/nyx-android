@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">你的手机会把 Nyx 来电隐藏在锁屏后面。允许 Nyx 显示在其他应用的上层，来电即可全屏显示。</string>
     <string name="lock_screen_calls_open">打开设置</string>
     <string name="lock_screen_calls_not_now">以后再说</string>
+    <string name="auto_launch_title">Nyx 关闭时也能收到来电</string>
+    <string name="auto_launch_message">你把 Nyx 从最近任务中划掉后，手机会将其停止。在手机的“设置”中搜索“自启动”，并为 Nyx 打开。</string>
 </resources>

@@ -266,6 +266,7 @@ internal fun PrivacySection(
     onAllowNotificationsClick: () -> Unit,
     onAllowFullScreenIntentClick: () -> Unit,
     onAllowLockScreenCallsClick: () -> Unit,
+    onAutoLaunchClick: () -> Unit,
     onPrivacyLevelClick: () -> Unit,
     capabilities: PlatformCapabilities,
     modifier: Modifier = Modifier,
@@ -384,6 +385,20 @@ internal fun PrivacySection(
                 },
                 onClick = onAllowLockScreenCallsClick,
                 onClickLabel = stringResource(R.string.lock_screen_calls_title),
+            )
+        }
+
+        if (state.showAutoLaunchOffer) {
+            SettingsSectionDivider()
+            SettingsRow(
+                label = stringResource(R.string.auto_launch_title),
+                supportingText = if (state.systemSettingsLaunchFailed) {
+                    stringResource(R.string.error_unable_to_open_settings)
+                } else {
+                    stringResource(R.string.auto_launch_message)
+                },
+                onClick = onAutoLaunchClick,
+                onClickLabel = stringResource(R.string.auto_launch_title),
             )
         }
     }

@@ -185,6 +185,15 @@ internal fun Context.openOverlaySettings(): Boolean = runCatching {
 }.isSuccess
 
 /**
+ * Opens the phone's main Settings, where a ColorOS phone keeps the "Auto launch" switch that no public screen reaches.
+ *
+ * @return false when no activity handles it.
+ */
+internal fun Context.openPhoneSettings(): Boolean = runCatching {
+    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess
+
+/**
  * The notice that a call can ring only as a heads-up, with the way to [openFullScreenIntentSettings];
  * null while full-screen intents are allowed, and always below API 34, where nothing withholds them.
  */

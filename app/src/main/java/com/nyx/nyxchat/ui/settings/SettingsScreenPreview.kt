@@ -58,6 +58,7 @@ private fun PreviewContent(state: SettingsUiState) {
             onAllowNotificationsClick = {},
             onAllowFullScreenIntentClick = {},
             onAllowLockScreenCallsClick = {},
+            onAutoLaunchClick = {},
             onLanguageClick = {},
             onCreateBackupClick = {},
             onTransferClick = {},

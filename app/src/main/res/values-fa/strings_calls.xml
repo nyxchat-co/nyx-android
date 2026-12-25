@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">گوشی شما تماس‌های Nyx را پشت صفحه قفل پنهان می‌کند. به Nyx اجازه دهید روی سایر برنامه‌ها نمایش داده شود تا تماس‌ها تمام‌صفحه نشان داده شوند.</string>
     <string name="lock_screen_calls_open">باز کردن تنظیمات</string>
     <string name="lock_screen_calls_not_now">الان نه</string>
+    <string name="auto_launch_title">دریافت تماس هنگام بسته بودن Nyx</string>
+    <string name="auto_launch_message">گوشی شما با کنار زدن Nyx از برنامه‌های اخیر، آن را متوقف می‌کند. در تنظیمات گوشی «Auto launch» را جست‌وجو کنید و آن را برای Nyx روشن کنید.</string>
 </resources>
