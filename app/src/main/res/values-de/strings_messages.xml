@@ -59,6 +59,7 @@
     <string name="forward_empty">Keine Chats gefunden</string>
     <string name="forward_started">Wird weitergeleitet …</string>
     <string name="forward_refused">Diese Nachrichten können nicht weitergeleitet werden</string>
+    <string name="forward_refused_not_here">Ein Foto oder eine Datei in diesen Nachrichten ist nicht auf diesem Gerät. Zuerst herunterladen.</string>
     <string name="forward_refused_targets">Keiner dieser Chats nimmt Weiterleitungen an</string>
     <plurals name="message_delete_title">
         <item quantity="one">Nachricht löschen?</item>

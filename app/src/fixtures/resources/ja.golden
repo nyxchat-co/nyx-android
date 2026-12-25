@@ -694,6 +694,7 @@ s forward_comment_hint=コメントを追加
 s forward_empty=チャットが見つかりません
 s forward_recent=最近
 s forward_refused=これらのメッセージは転送できません
+s forward_refused_not_here=この端末にない写真またはファイルが含まれています。先にダウンロードしてください。
 s forward_refused_targets=転送できるチャットがありません
 s forward_search_hint=チャットを検索
 s forward_started=転送しています…

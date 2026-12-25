@@ -694,6 +694,7 @@ s forward_comment_hint=Añadir un comentario
 s forward_empty=No se encontraron chats
 s forward_recent=Recientes
 s forward_refused=Estos mensajes no se pueden reenviar
+s forward_refused_not_here=Una foto o un archivo de estos mensajes no está en este dispositivo. Descárgalo primero.
 s forward_refused_targets=Ninguno de estos chats admite reenvíos
 s forward_search_hint=Buscar chats
 s forward_started=Reenviando…

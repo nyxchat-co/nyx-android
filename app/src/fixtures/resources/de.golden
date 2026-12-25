@@ -694,6 +694,7 @@ s forward_comment_hint=Kommentar hinzufügen
 s forward_empty=Keine Chats gefunden
 s forward_recent=Zuletzt
 s forward_refused=Diese Nachrichten können nicht weitergeleitet werden
+s forward_refused_not_here=Ein Foto oder eine Datei in diesen Nachrichten ist nicht auf diesem Gerät. Zuerst herunterladen.
 s forward_refused_targets=Keiner dieser Chats nimmt Weiterleitungen an
 s forward_search_hint=Chats suchen
 s forward_started=Wird weitergeleitet …

@@ -56,6 +56,7 @@
     <string name="forward_empty">未找到聊天</string>
     <string name="forward_started">正在转发…</string>
     <string name="forward_refused">这些消息无法转发</string>
+    <string name="forward_refused_not_here">这些消息中有照片或文件不在此设备上。请先下载。</string>
     <string name="forward_refused_targets">这些聊天都不能接收转发</string>
     <plurals name="message_delete_title">
         <item quantity="other">删除 %d 条消息？</item>

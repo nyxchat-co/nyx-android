@@ -694,6 +694,7 @@ s forward_comment_hint=Adicionar um comentário
 s forward_empty=Nenhuma conversa encontrada
 s forward_recent=Recentes
 s forward_refused=Estas mensagens não podem ser encaminhadas
+s forward_refused_not_here=Uma foto ou um arquivo destas mensagens não está neste aparelho. Baixe primeiro.
 s forward_refused_targets=Nenhuma dessas conversas aceita encaminhamentos
 s forward_search_hint=Pesquisar conversas
 s forward_started=Encaminhando…

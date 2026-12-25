@@ -694,6 +694,7 @@ s forward_comment_hint=افزودن توضیح
 s forward_empty=چتی پیدا نشد
 s forward_recent=اخیر
 s forward_refused=این پیام‌ها را نمی‌توان هدایت کرد
+s forward_refused_not_here=عکس یا فایلی از این پیام‌ها روی این دستگاه نیست. اول آن را بارگیری کنید.
 s forward_refused_targets=هیچ‌کدام از این چت‌ها پیام هدایت‌شده نمی‌پذیرد
 s forward_search_hint=جستجوی چت‌ها
 s forward_started=در حال هدایت…

@@ -694,6 +694,7 @@ s forward_comment_hint=Add a comment
 s forward_empty=No chats found
 s forward_recent=Recent
 s forward_refused=These messages can't be forwarded
+s forward_refused_not_here=A photo or file in these messages isn't on this device. Download it first.
 s forward_refused_targets=None of these chats can take a forward
 s forward_search_hint=Search chats
 s forward_started=Forwarding…

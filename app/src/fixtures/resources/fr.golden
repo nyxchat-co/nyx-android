@@ -694,6 +694,7 @@ s forward_comment_hint=Ajouter un commentaire
 s forward_empty=Aucune discussion trouvée
 s forward_recent=Récentes
 s forward_refused=Ces messages ne peuvent pas être transférés
+s forward_refused_not_here=Une photo ou un fichier de ces messages n’est pas sur cet appareil. Téléchargez-le d’abord.
 s forward_refused_targets=Aucune de ces discussions n’accepte de transfert
 s forward_search_hint=Rechercher des discussions
 s forward_started=Transfert en cours…

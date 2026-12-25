@@ -694,6 +694,7 @@ s forward_comment_hint=أضف تعليقًا
 s forward_empty=لم يتم العثور على محادثات
 s forward_recent=الأخيرة
 s forward_refused=لا يمكن إعادة توجيه هذه الرسائل
+s forward_refused_not_here=توجد في هذه الرسائل صورة أو ملف غير محفوظ على هذا الجهاز. نزّله أولًا.
 s forward_refused_targets=لا تقبل أيٌّ من هذه المحادثات إعادة التوجيه
 s forward_search_hint=البحث في المحادثات
 s forward_started=جارٍ إعادة التوجيه…

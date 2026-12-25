@@ -59,6 +59,7 @@
     <string name="forward_empty">Nessuna chat trovata</string>
     <string name="forward_started">Inoltro in corso…</string>
     <string name="forward_refused">Questi messaggi non possono essere inoltrati</string>
+    <string name="forward_refused_not_here">Una foto o un file di questi messaggi non è su questo dispositivo. Prima scaricalo.</string>
     <string name="forward_refused_targets">Nessuna di queste chat accetta inoltri</string>
     <plurals name="message_delete_title">
         <item quantity="one">Eliminare il messaggio?</item>

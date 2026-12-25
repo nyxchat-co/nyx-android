@@ -694,6 +694,7 @@ s forward_comment_hint=Добавить комментарий
 s forward_empty=Чаты не найдены
 s forward_recent=Недавние
 s forward_refused=Эти сообщения нельзя переслать
+s forward_refused_not_here=Фото или файла из этих сообщений нет на этом устройстве. Сначала скачайте его.
 s forward_refused_targets=Ни один из этих чатов не принимает пересылку
 s forward_search_hint=Поиск чатов
 s forward_started=Пересылаем…

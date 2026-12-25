@@ -694,6 +694,7 @@ s forward_comment_hint=Dodaj komentar
 s forward_empty=Nijedan razgovor nije pronađen
 s forward_recent=Nedavno
 s forward_refused=Ove poruke se ne mogu proslediti
+s forward_refused_not_here=Neka fotografija ili datoteka iz ovih poruka nije na ovom uređaju. Prvo je preuzmi.
 s forward_refused_targets=Nijedan od ovih razgovora ne prima prosleđene poruke
 s forward_search_hint=Pretraži razgovore
 s forward_started=Prosleđivanje…

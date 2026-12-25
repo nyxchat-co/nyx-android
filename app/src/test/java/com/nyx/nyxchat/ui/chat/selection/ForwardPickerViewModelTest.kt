@@ -196,14 +196,21 @@ class ForwardPickerViewModelTest {
     @Test
     fun `should stay open and say why when the forward is refused`() = runTest {
         val vm = viewModel(chat("a", "A", 1))
-        whenever(forward.invoke(any())).thenAnswer { throw AppError.ValidationError(message = "none", field = ForwardMessagesUseCase.FIELD_TARGETS) }
         vm.toggle("a")
 
-        vm.send("source", listOf("m1")) { error("not sent") }
-        main.testDispatcher.scheduler.advanceUntilIdle()
+        mapOf(
+            ForwardMessagesUseCase.FIELD_TARGETS to R.string.forward_refused_targets,
+            ForwardMessagesUseCase.FIELD_ITEMS to R.string.forward_refused_not_here,
+            ForwardMessagesUseCase.FIELD_MESSAGES to R.string.forward_refused,
+        ).forEach { (field, text) ->
+            whenever(forward.invoke(any())).thenAnswer { throw AppError.ValidationError(message = "none", field = field) }
 
-        assertEquals(R.string.forward_refused_targets, vm.state.value.errorRes)
-        assertFalse(vm.state.value.sending)
+            vm.send("source", listOf("m1")) { error("not sent") }
+            main.testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(text, vm.state.value.errorRes)
+            assertFalse(vm.state.value.sending)
+        }
     }
 
     @Test

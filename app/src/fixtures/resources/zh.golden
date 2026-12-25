@@ -694,6 +694,7 @@ s forward_comment_hint=添加留言
 s forward_empty=未找到聊天
 s forward_recent=最近
 s forward_refused=这些消息无法转发
+s forward_refused_not_here=这些消息中有照片或文件不在此设备上。请先下载。
 s forward_refused_targets=这些聊天都不能接收转发
 s forward_search_hint=搜索聊天
 s forward_started=正在转发…
