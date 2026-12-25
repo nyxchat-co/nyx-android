@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.gcall.GroupRingToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.local.database.dao.RingFact
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
@@ -12,11 +15,13 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.websocket.model.WakeType
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +29,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -43,6 +49,7 @@ class ReceiveDidAttributesReaderTest {
         const val OUR_DID = "did:peer:2.Ez6LSourDid"
         const val PEER_DID = "did:peer:2.Ez6LSpeerDid"
         const val MOVING_TO = "did:peer:2.Ez6LSmovingTo"
+        const val OUR_LAPTOP = "did:peer:2.Ez6LSourLaptop"
         const val GROUP_ID = "group-1"
         const val NOW = 10_000_000_000L
     }
@@ -135,7 +142,7 @@ class ReceiveDidAttributesReaderTest {
 
     @Test
     fun `a timed mute is a ring pass change when it runs out, a first look is not one`() {
-        val facts = listOf(RingFact("a", NOW + 1_000, false), RingFact("b", null, true), RingFact("c", null, false))
+        val facts = listOf(RingFact("a", NOW + 1_000, false, 0), RingFact("b", null, true, 0), RingFact("c", null, false, 0), RingFact("g", null, false, 8))
         val first = ringPass(emptyMap(), facts, NOW)
         assertEquals(emptyList<String>(), first.changed)
         assertEquals(NOW + 1_000, first.nextExpiry)
@@ -144,8 +151,10 @@ class ReceiveDidAttributesReaderTest {
         assertEquals(listOf("a"), later.changed)
         assertNull(later.nextExpiry)
 
-        val unhidden = ringPass(later.rings, listOf(RingFact("b", null, false)), NOW + 2_000)
+        val unhidden = ringPass(later.rings, listOf(RingFact("b", null, false, 0)), NOW + 2_000)
         assertEquals(listOf("b"), unhidden.changed)
+
+        assertEquals("a group that passes 8 members", listOf("g"), ringPass(first.rings, listOf(RingFact("g", null, false, 9)), NOW).changed)
     }
 
     @Test
@@ -164,12 +173,48 @@ class ReceiveDidAttributesReaderTest {
     }
 
     @Test
-    fun `our group DID is class chat with no ring wake, a group call ringing from its start, and no wake at all while muted`() = runTest {
+    fun `our group DID without a ring key is class chat, not callable, and takes no wake while muted`() = runTest {
         ourGroup(muted = false)
-        assertEquals(AdvertiseAttrs.of(DidClass.CHAT), listed(ReceiveDidSource.CONVERSATION))
+        assertEquals(AdvertiseAttrs.of(DidClass.CHAT).copy(call = false), listed(ReceiveDidSource.CONVERSATION))
 
         ourGroup(muted = true)
-        assertEquals(AdvertiseAttrs.of(DidClass.CHAT, muted = true), listed(ReceiveDidSource.CONVERSATION))
+        assertEquals(AdvertiseAttrs.of(DidClass.CHAT, muted = true).copy(call = false), listed(ReceiveDidSource.CONVERSATION))
+    }
+
+    @Test
+    fun `our group DID with a ring key is callable with its verifier, and rings while at most 8 are in and it is neither muted nor hidden`() = runTest {
+        val messageAndRing = setOf(WakeType.MESSAGE, WakeType.RING)
+        data class Case(val name: String, val wake: Set<WakeType>, val members: Int = 8, val mutedUntil: Long? = null, val hidden: Boolean = false)
+        val cases = listOf(
+            Case("a group of 8", messageAndRing),
+            Case("a group of 9", setOf(WakeType.MESSAGE), members = 9),
+            Case("muted for an hour", setOf(WakeType.MESSAGE), mutedUntil = NOW + 3_600_000),
+            Case("a mute that has run out", messageAndRing, mutedUntil = NOW),
+            Case("always muted", emptySet(), mutedUntil = Conversation.MUTED_ALWAYS),
+            Case("hidden", setOf(WakeType.MESSAGE), hidden = true),
+        )
+        val key = ByteArray(32) { it.toByte() }
+        val keyed = ReceiveDidAttributesReader(conversationDao, groupMemberDao, ringKeyOf = { group, did -> key.takeIf { group == GROUP_ID && did == OUR_DID } }, now = { NOW })
+        for (case in cases) {
+            ourGroup(muted = false)
+            whenever(groupMemberDao.getMemberCount(GROUP_ID)).thenReturn(case.members)
+            whenever(conversationDao.getConversationById(GROUP_ID)).thenReturn(row(ConversationType.GROUP, ConversationStatus.ACTIVE).copy(id = GROUP_ID, mutedUntil = case.mutedUntil, isHidden = case.hidden))
+            assertEquals(case.name, AdvertiseAttrs(DidClass.CHAT, case.wake, call = true, callAuth = GroupRingToken.verifierOf(key, OUR_DID)), keyed.attributesFor(OUR_DID, AdvertiseRequest.Changed))
+        }
+    }
+
+    @Test
+    fun `at Maximum, on a linked device and under the new DID of an unconfirmed move a group DID is not callable, whatever keys there are`() = runTest {
+        ourGroup(muted = false)
+        whenever(groupMemberDao.getMemberCount(GROUP_ID)).thenReturn(3)
+        val keys: GroupRingKeyDao = mock { onBlocking { keyOf(GROUP_ID, OUR_DID) } doReturn ByteArray(32) }
+        val devices: DeviceDao = mock { onBlocking { thisDeviceRootOf(OUR_LAPTOP) } doReturn OUR_DID }
+        val moves: MailboxDids = mock { onBlocking { pendingOldOf(MOVING_TO) } doReturn OUR_DID }
+        for ((maximum, did, callable) in listOf(Triple(false, OUR_DID, true), Triple(true, OUR_DID, false), Triple(false, OUR_LAPTOP, false), Triple(false, MOVING_TO, false))) {
+            val level: MaxAnonymityMode = mock { on { isOn() } doReturn maximum }
+            val reader = ReceiveDidAttributesReader(conversationDao, groupMemberDao, devices, moves, keys, level)
+            assertEquals("Maximum $maximum, $did", callable, reader.attributesFor(did, AdvertiseRequest.Changed)?.call)
+        }
     }
 
     @Test
@@ -206,7 +251,7 @@ class ReceiveDidAttributesReaderTest {
 
         ourGroup(muted = true)
         stored()
-        assertEquals(AdvertiseAttrs.of(DidClass.CHAT, muted = true), changed())
+        assertEquals(AdvertiseAttrs.of(DidClass.CHAT, muted = true).copy(call = false), changed())
     }
 
     @Test

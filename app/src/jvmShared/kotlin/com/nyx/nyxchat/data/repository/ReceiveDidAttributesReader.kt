@@ -1,13 +1,17 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.gcall.GroupRingToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
@@ -25,6 +29,7 @@ import javax.inject.Inject
  * The attributes are those with background delivery on; the writer applies the switch, and the
  * features of the connection. Per DID:
  * - an ACTIVE DIRECT conversation and our group DID: `chat`, with a message wake unless muted or blocked;
+ * - our group DID with a ring key: callable with the key's verifier, as a direct chat's DID is with its peer's;
  * - a pending invite, and a PENDING DIRECT conversation younger than the invite TTL: `connection`
  *   with a message wake;
  * - a DID nothing receives on any more: the closing advertise, for a change only.
@@ -39,6 +44,8 @@ class ReceiveDidAttributesReader internal constructor(
     private val rootOfThisDevice: suspend (String) -> String? = { null },
     /** The own DID of the chat whose unconfirmed move names the DID as its new one: that new DID is advertised for the chat from its first advertise. */
     private val pendingOldOf: suspend (String) -> String? = { null },
+    /** Our ring key under a DID of ours in a group, null while it has none. */
+    private val ringKeyOf: suspend (groupId: String, did: String) -> ByteArray? = { _, _ -> null },
     private val now: () -> Long,
 ) {
     @Inject
@@ -47,12 +54,21 @@ class ReceiveDidAttributesReader internal constructor(
         groupMemberDao: GroupMemberDao,
         deviceDao: DeviceDao,
         mailboxDids: MailboxDids,
-    ) : this(conversationDao, groupMemberDao, deviceDao::thisDeviceRootOf, mailboxDids::pendingOldOf, System::currentTimeMillis)
+        ringKeys: GroupRingKeyDao,
+        maxAnonymity: MaxAnonymityMode,
+    ) : this(
+        conversationDao,
+        groupMemberDao,
+        deviceDao::thisDeviceRootOf,
+        mailboxDids::pendingOldOf,
+        ringKeyOf = { groupId, did -> if (maxAnonymity.isOn()) null else ringKeys.keyOf(groupId, did) },
+        now = System::currentTimeMillis,
+    )
 
     constructor(
         conversationDao: ConversationDao,
         groupMemberDao: GroupMemberDao,
-    ) : this(conversationDao, groupMemberDao, { null }, { null }, System::currentTimeMillis)
+    ) : this(conversationDao, groupMemberDao, now = System::currentTimeMillis)
 
     /**
      * The attributes of an advertise of [did] for [request], or null when there is nothing to send:
@@ -84,7 +100,12 @@ class ReceiveDidAttributesReader internal constructor(
         ownRow(did, ConversationType.DIRECT)?.let { row -> return direct(row) }
         val groupId = groupMemberDao.findAllRowsByGroupDid(did).firstOrNull { it.isSelf }?.groupId ?: return null
         val group = conversationDao.getConversationById(groupId) ?: return null
-        return AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
+        val attrs = AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
+        // Read under the advertised DID itself: a linked device's and the new DID of an unconfirmed move have no key. Without one the
+        // DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
+        val ringKey = ringKeyOf(groupId, deviceOrRoot) ?: return attrs.copy(call = false)
+        val rings = attrs.wake.isNotEmpty() && rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())
+        return attrs.copy(call = true, callAuth = GroupRingToken.verifierOf(ringKey, deviceOrRoot), wake = if (rings) attrs.wake + WakeType.RING else attrs.wake)
     }
 
     /** ACTIVE: `chat`; PENDING while the inviter can still accept: `connection`; anything else receives nothing. */
@@ -107,7 +128,7 @@ class ReceiveDidAttributesReader internal constructor(
     private fun callable(row: Conversation, attrs: AdvertiseAttrs): AdvertiseAttrs {
         val peer = row.participants.firstOrNull { !it.isCurrentUser }?.userId
         return if (!row.blocked && peer != null) {
-            attrs.copy(call = true, callPeer = peer, wake = if (attrs.wake.isEmpty() || !rings(row.mutedUntil, row.isHidden, now())) attrs.wake else attrs.wake + WakeType.RING)
+            attrs.copy(call = true, callPeer = peer, wake = if (attrs.wake.isEmpty() || !rings(row.mutedUntil, row.isHidden, members = 0, now())) attrs.wake else attrs.wake + WakeType.RING)
         } else {
             attrs.copy(call = false)
         }
@@ -122,7 +143,8 @@ class ReceiveDidAttributesReader internal constructor(
         .firstOrNull()
 
     companion object {
-        /** Whether a chat takes a ring now: not muted at all, a timed mute included, and not hidden. */
-        internal fun rings(mutedUntil: Long?, hidden: Boolean, now: Long): Boolean = !hidden && (mutedUntil == null || mutedUntil <= now)
+        /** Whether a chat takes a ring now: not muted at all, a timed mute included, not hidden, and no group too large to ring ([members], 0 for a direct chat). */
+        internal fun rings(mutedUntil: Long?, hidden: Boolean, members: Int, now: Long): Boolean = !hidden &&
+            members <= GroupCallRules.RING_MAX_MEMBERS && (mutedUntil == null || mutedUntil <= now)
     }
 }
