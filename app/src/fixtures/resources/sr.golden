@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=Biometrija izmenjena. Unesite PIN
 s login_enter_passcode_instruction=Unesite svoju lozinku za prijavu.
 s login_lockout_message=Pokušajte ponovo za %1$s
 s login_pin_check_failed=Provera nije uspela. Ponovite
+s login_pin_first=Unesite PIN da biste završili ažuriranje. Posle toga se vraća biometrijsko otključavanje.
 s login_touch_fingerprint_instruction=Dodirnite senzor za otisak prsta ispod\nda biste verifikovali svoj otisak.
 s login_unlock_phone_first=Otključajte PIN-om/šablonom
 s login_use_pin_instead=Koristi PIN umesto toga

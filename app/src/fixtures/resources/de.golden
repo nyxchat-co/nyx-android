@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=Biometrie geändert. PIN eingeben.
 s login_enter_passcode_instruction=Gib deinen Zugangscode ein, um dich anzumelden.
 s login_lockout_message=Erneut versuchen in %1$s
 s login_pin_check_failed=PIN nicht geprüft. Nochmal.
+s login_pin_first=Gib deine PIN ein, um das Update abzuschließen. Danach ist die biometrische Entsperrung wieder da.
 s login_touch_fingerprint_instruction=Berühre den Fingerabdrucksensor unten,\num deinen Fingerabdruck zu verifizieren.
 s login_unlock_phone_first=Mit PIN/Muster entsperren
 s login_use_pin_instead=Stattdessen PIN verwenden

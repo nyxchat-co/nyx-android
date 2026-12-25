@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=生物识别已变更，请输入PIN
 s login_enter_passcode_instruction=输入您的密码以登录。
 s login_lockout_message=%1$s后重试
 s login_pin_check_failed=无法验证PIN，请重试
+s login_pin_first=请输入 PIN 码以完成更新。之后会恢复生物识别解锁。
 s login_touch_fingerprint_instruction=请触摸下方的指纹传感器\n来验证您的指纹。
 s login_unlock_phone_first=请用PIN码或图案解锁手机
 s login_use_pin_instead=改用PIN码

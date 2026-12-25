@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=تغيّرت البيانات البيوم�
 s login_enter_passcode_instruction=أدخل رمز المرور لتسجيل الدخول.
 s login_lockout_message=حاول مرة أخرى بعد %1$s
 s login_pin_check_failed=تعذّر التحقق من PIN. حاول مرة أخرى.
+s login_pin_first=أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود الفتح بالبصمة الحيوية.
 s login_touch_fingerprint_instruction=المس مستشعر البصمة أدناه\nللتحقق من بصمتك.
 s login_unlock_phone_first=افتح قفل الهاتف باستخدام PIN أو النمط
 s login_use_pin_instead=استخدم رمز PIN بدلًا من ذلك

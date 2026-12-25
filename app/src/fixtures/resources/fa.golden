@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=اطلاعات زیستی تغییر کرد
 s login_enter_passcode_instruction=برای ورود، رمز عبور را وارد کنید.
 s login_lockout_message=%1$s دیگر دوباره تلاش کنید
 s login_pin_check_failed=PIN بررسی نشد. دوباره تلاش کنید.
+s login_pin_first=برای تکمیل به‌روزرسانی، PIN را وارد کنید. پس از آن قفل‌گشایی زیستی برمی‌گردد.
 s login_touch_fingerprint_instruction=برای تأیید اثر انگشت،\nحسگر زیر را لمس کنید.
 s login_unlock_phone_first=قفل گوشی را با PIN یا الگو باز کنید
 s login_use_pin_instead=استفاده از PIN

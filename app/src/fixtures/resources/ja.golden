@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=生体情報が変更されました。PIN�
 s login_enter_passcode_instruction=ログインするためにパスコードを入力してください。
 s login_lockout_message=%1$s後に再試行
 s login_pin_check_failed=PINを確認できません。再試行を
+s login_pin_first=更新を完了するには PIN を入力してください。その後、生体認証でのロック解除に戻ります。
 s login_touch_fingerprint_instruction=下の指紋センサーにタッチして\n指紋を認証してください。
 s login_unlock_phone_first=端末をPIN/パターンで解除して
 s login_use_pin_instead=代わりにPINを使用

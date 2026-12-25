@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=생체 정보 변경. PIN을 입력하세�
 s login_enter_passcode_instruction=로그인하려면 암호를 입력하세요.
 s login_lockout_message=%1$s 후에 다시 시도
 s login_pin_check_failed=PIN 확인 실패. 다시 시도하세요
+s login_pin_first=업데이트를 완료하려면 PIN을 입력하세요. 그 후에는 생체 인증 잠금 해제로 돌아갑니다.
 s login_touch_fingerprint_instruction=아래 지문 센서에 터치하여\n지문을 인증해 주세요.
 s login_unlock_phone_first=PIN/패턴으로 휴대전화 잠금 해제
 s login_use_pin_instead=대신 PIN 사용

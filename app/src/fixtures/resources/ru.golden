@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=Биометрия изменена. Вве
 s login_enter_passcode_instruction=Введите ваш код доступа для входа.
 s login_lockout_message=Повторите через %1$s
 s login_pin_check_failed=PIN не проверен. Ещё раз.
+s login_pin_first=Введите PIN-код, чтобы завершить обновление. После этого биометрическая разблокировка вернётся.
 s login_touch_fingerprint_instruction=Коснитесь датчика отпечатков пальцев ниже,\nчтобы подтвердить ваш отпечаток.
 s login_unlock_phone_first=Разблокируйте PIN или ключом
 s login_use_pin_instead=Использовать PIN вместо этого

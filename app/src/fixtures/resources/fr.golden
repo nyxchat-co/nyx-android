@@ -854,6 +854,7 @@ s login_biometric_invalidated_notice=Biométrie modifiée. Entrez le PIN
 s login_enter_passcode_instruction=Entrez votre code d'accès pour vous connecter.
 s login_lockout_message=Réessayez dans %1$s
 s login_pin_check_failed=PIN non vérifié. Réessayez.
+s login_pin_first=Entrez votre code PIN pour terminer la mise à jour. Le déverrouillage biométrique revient ensuite.
 s login_touch_fingerprint_instruction=Touchez le capteur d'empreintes digitales ci-dessous\npour vérifier votre empreinte.
 s login_unlock_phone_first=Déverrouillez avec PIN/schéma
 s login_use_pin_instead=Utiliser le PIN à la place
