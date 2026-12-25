@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallVideo
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,7 +83,7 @@ class GroupCallRootTest {
                 on { video } doReturn pictures
             }
             val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
-            ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock()), null, fromRing = false, onClose = {}) } }.use { host ->
+            ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock { on { observeOwn() } doReturn flowOf(null) }), null, onClose = {}) } }.use { host ->
                 assertEquals(name, staysOn, host.keepsScreenOn)
             }
         }

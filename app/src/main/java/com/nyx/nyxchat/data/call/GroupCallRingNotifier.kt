@@ -34,8 +34,7 @@ class GroupCallRingNotifier @Inject constructor(
 ) : GroupCallRinger {
     private val rings = MutableStateFlow(emptySet<String>())
 
-    /** The calls that ring now; the ring screen closes when its own is not among them. */
-    val ringing: StateFlow<Set<String>> = rings.asStateFlow()
+    override val ringing: StateFlow<Set<String>> = rings.asStateFlow()
 
     override fun ring(call: GroupCall) {
         val left = GroupCallRules.RING_MAX_AGE_MS - (System.currentTimeMillis() - call.receivedAtMs)

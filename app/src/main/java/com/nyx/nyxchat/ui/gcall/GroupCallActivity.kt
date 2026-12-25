@@ -17,12 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
+import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
@@ -58,7 +58,7 @@ class GroupCallActivity : ComponentActivity() {
     lateinit var announcer: GroupCallAnnouncer
 
     @Inject
-    lateinit var ringNotifier: GroupCallRingNotifier
+    lateinit var ringer: GroupCallRinger
 
     @Inject
     lateinit var lockObserver: AppLockObserver
@@ -83,7 +83,7 @@ class GroupCallActivity : ComponentActivity() {
             finish()
             return
         }
-        lifecycleScope.launch { ringNotifier.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
+        lifecycleScope.launch { ringer.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
         // As the 1:1 call's: the paywall is asked for by the ended screen
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
             viewModel.dismiss()
@@ -115,7 +115,7 @@ class GroupCallActivity : ComponentActivity() {
     /** Has the window ring for the call [start] names, unless its ring is over or a call is on in this window. */
     private fun takeRing(start: Intent): Boolean {
         val callId = start.takeIf { it.action == ACTION_RING }?.getStringExtra(EXTRA_JOIN) ?: return false
-        if (callId !in ringNotifier.ringing.value || viewModel.state.value.isEngaged) return false
+        if (callId !in ringer.ringing.value || viewModel.state.value.isEngaged) return false
         rungFor = callId
         showOverLockScreen()
         return true
