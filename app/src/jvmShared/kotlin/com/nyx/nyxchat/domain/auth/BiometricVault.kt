@@ -35,7 +35,9 @@ interface BiometricVault {
     /**
      * True when the login puts the PIN before the fingerprint: the vault's move to another Keystore key
      * goes on only at an unlock with the PIN. False again once a few such unlocks have not ended the
-     * move ([onPinCameFirst]), so a move that keeps failing does not ask for ever.
+     * move ([onPinCameFirst]), so a move that keeps failing does not ask for ever. An unlock with the
+     * fingerprint, which stays one tap away, does not count: the vault has not moved, and to stop
+     * asking then would leave it for good under the key it has to leave.
      */
     suspend fun pinComesFirst(): Boolean
 
