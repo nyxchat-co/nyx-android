@@ -216,6 +216,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** [keyOf] the quiet rows owed at once (a handshake profile, a new member's group-info, a session reset's profile): they stay here until ACKed, refused or moot. */
     private val immediate: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** When the mediator took the start of a call, by call and recipient ([startKey]), for [GroupCallRules.END_AT_ONCE_MS]. */
+    private val startsTaken = ConcurrentHashMap<String, Long>()
+
     /** Sends spent per row in this process, keyed by [keyOf]. */
     private val attempts = ConcurrentHashMap<String, Int>()
 
@@ -665,7 +668,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         if (!tally.held) {
             // An edit before a reaction before a lifetime: what a person wrote matters more than what they added to it
-            val (due, held) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate }
+            val (due, held) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || endsFreshStart(it, now) }
             for (row in due.sortedBy { SINGLE_FRAME_KINDS.indexOf(it.kind) }) {
                 if (!flushRow(row, now, tally)) break
             }
@@ -776,7 +779,11 @@ class ControlOutboxRepositoryImpl internal constructor(
                 tally.sent++
                 if (row.kind !in QUIET_KINDS) frameWent(row.conversationId, row.recipientDid, tally)
                 if (row.kind in SYNCED_KINDS && isNews(row, frame)) sync.get().sent(row.conversationId, frame.envelope, now)
-                if (row.kind == ControlOutboxKind.GCALL_START.name) rings.get().started(row.conversationId, row.targetWireId, frame.from, row.recipientDid, row.queuedAt)
+                if (row.kind == ControlOutboxKind.GCALL_START.name) {
+                    startsTaken.values.removeIf { now - it >= GroupCallRules.END_AT_ONCE_MS }
+                    startsTaken[startKey(row)] = clock()
+                    rings.get().started(row.conversationId, row.targetWireId, frame.from, row.recipientDid, row.queuedAt)
+                }
             }
             WireResult.REFUSED -> {
                 attempts.remove(key)
@@ -793,6 +800,14 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         return true
     }
+
+    /**
+     * Whether [row] ends a call whose start its recipient's queue took less than [GroupCallRules.END_AT_ONCE_MS] ago. It leaves by itself
+     * then, to stop the ring: the start has just woken that member, so the end brings no wake of its own.
+     */
+    private fun endsFreshStart(row: MessageControlOutboxEntity, now: Long): Boolean = row.kind == ControlOutboxKind.GCALL_END.name && startsTaken[startKey(row)]?.let { now - it < GroupCallRules.END_AT_ONCE_MS } == true
+
+    private fun startKey(row: MessageControlOutboxEntity) = "${row.targetWireId}|${row.recipientDid}"
 
     /** False for a name or picture of the group our other devices were told of already, behind another member's frame. */
     private fun isNews(row: MessageControlOutboxEntity, frame: Frame): Boolean = frame.rev == null || told.put("${row.kind}|${row.conversationId}", frame.rev) != frame.rev

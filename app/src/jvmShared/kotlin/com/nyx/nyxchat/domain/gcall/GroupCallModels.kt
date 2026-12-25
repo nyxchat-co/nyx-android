@@ -114,6 +114,9 @@ object GroupCallRules {
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
 
+    /** How long after a member's start was taken the end of the call leaves by itself; a later one goes behind another frame. */
+    const val END_AT_ONCE_MS = 60_000L
+
     /** The SFU's room limit. */
     const val MAX_PARTICIPANTS = 50
 

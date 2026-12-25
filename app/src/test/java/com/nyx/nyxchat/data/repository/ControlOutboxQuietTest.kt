@@ -384,6 +384,24 @@ class ControlOutboxQuietTest {
     }
 
     @Test
+    fun `an end leaves by itself only within a minute of its own start being taken`() = runTest {
+        listOf(20_000L to true, 59_999L to true, 60_000L to false, 300_000L to false).forEachIndexed { index, (age, leaves) ->
+            val callId = "3f2b8c1e-5a7d-4c9e-9b1a-0d4e6f8a2c2$index"
+            repo.startGroupCall(GroupCallStart(OWN_GROUP, callId, ByteArray(32), GroupCallMedia.AUDIO))
+            repo.flush()
+            sent.clear()
+
+            now += age
+            repo.endGroupCall(OWN_GROUP, callId)
+            repo.flush()
+
+            assertEquals("$age ms after the start", if (leaves) listOf(DidCommTypes.GCALL_END to MEMBER_A) else emptyList(), sent)
+            // What stays owed goes behind the next frame, so it is not in the way of the next case
+            repo.releaseBehind(MEMBER_A)
+        }
+    }
+
+    @Test
     fun `a call that ends before its start left tells nobody anything`() = runTest {
         repo.startGroupCall(call)
 

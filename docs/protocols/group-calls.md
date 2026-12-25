@@ -72,11 +72,15 @@ to the group the frame names as a member that has not left.
 | Type | Body | Sent |
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
-| `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, never alone |
+| `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
 | `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By an iPhone, for the DID it sends from, to each DID a start fans out to. Quiet |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.
+
+The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
+online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
+wake of its own, and stays quiet. The minute is kept in memory, per call and member: after a restart of the app every end is quiet.
 
 A `call_id` seen before is ignored. A start makes one row of `group_calls`; the banner of the chat follows the lowest `call_id`
 of the open ones that no banner has hidden since the app started, and shows only while someone is in its room. A call the

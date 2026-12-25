@@ -310,7 +310,7 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.AnnounceEnd -> {
                 outbox.get().endGroupCall(effect.groupId, effect.callId)
                 calls.end(effect.callId, now())
-                // The end stops the ring of every member online now; left for the next flush, it rang on to its timeout
+                // Right after the start this stops the ring of every member; later the end waits for another frame to each of them
                 scope.launch {
                     try {
                         outbox.get().flush()
