@@ -74,6 +74,20 @@ class LinkJoinViewModelTest {
     }
 
     @Test
+    fun `Cancel ends the session even when the join cannot be cancelled, and a second tap does nothing`() = runTest(dispatcher) {
+        whenever(join.showCode()).thenReturn(null)
+        whenever(join.cancel()).thenThrow(IllegalStateException("closed"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onCancelClicked()
+        viewModel.onCancelClicked()
+        advanceUntilIdle()
+
+        verify(authState, times(1)).onSetupAbandoned()
+    }
+
+    @Test
     fun `a code after Cancel opens the session again`() = runTest(dispatcher) {
         whenever(join.showCode()).thenReturn(null)
         val viewModel = viewModel()
