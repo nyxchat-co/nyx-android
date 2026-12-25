@@ -12,7 +12,8 @@ import javax.crypto.spec.SecretKeySpec
  *
  * [keyLost] drops the key, as a Keystore that lost it would; [keystoreFails] makes every call
  * throw, as a Keystore daemon that fails does. [inputs] holds every array a call was handed, by
- * reference, so a test can check the caller zeroed it afterwards. [macCalls] counts the MACs
+ * reference, so a test can check the caller zeroed it afterwards. [readsMissing] hides a key that is
+ * there, as a lookup up to Android 11 does when the daemon fails. [macCalls] counts the MACs
  * taken, and [deletes] the [delete] calls that found a key; [deleteFails] makes [delete] throw.
  */
 class JcaPinMacKey : PinMacKey {
@@ -29,6 +30,9 @@ class JcaPinMacKey : PinMacKey {
     /** When true, [delete] throws a [KeyStoreException] and keeps the key. */
     var deleteFails = false
 
+    /** When true, a lookup finds no key although there is one, so [macCreatingKey] generates over it. */
+    var readsMissing = false
+
     /** How many MACs were taken, with or without a key to take them. */
     var macCalls = 0
         private set
@@ -38,6 +42,9 @@ class JcaPinMacKey : PinMacKey {
         private set
 
     override var retired = false
+
+    /** Runs before each MAC, so a test can fail one of them or change the key between two. */
+    var onMac: () -> Unit = {}
 
     private var key: ByteArray? = null
 
@@ -51,8 +58,9 @@ class JcaPinMacKey : PinMacKey {
     override fun macCreatingKey(data: ByteArray): ByteArray {
         inputs += data
         macCalls++
+        onMac()
         if (keystoreFails) throw KeyStoreException("keystore down")
-        val current = key ?: ByteArray(32).also(SecureRandom()::nextBytes).also {
+        val current = key.takeUnless { readsMissing } ?: ByteArray(32).also(SecureRandom()::nextBytes).also {
             key = it
             keysGenerated++
         }
@@ -62,8 +70,9 @@ class JcaPinMacKey : PinMacKey {
     override fun macWithExistingKey(data: ByteArray): ByteArray? {
         inputs += data
         macCalls++
+        onMac()
         if (keystoreFails) throw KeyStoreException("keystore down")
-        return key?.let { mac(it, data) }
+        return key.takeUnless { readsMissing }?.let { mac(it, data) }
     }
 
     override fun delete() {

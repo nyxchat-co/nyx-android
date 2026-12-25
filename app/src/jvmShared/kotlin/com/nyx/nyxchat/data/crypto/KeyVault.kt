@@ -462,7 +462,7 @@ internal constructor(
                 val duressWasSet = markMatches(current, keys)
                 val params = pinKek.defaultParams()
                 val header = VaultHeader(current.header.flags, params.memoryKib, params.iterations, params.parallelism, randomBytes(VaultHeader.SALT_BYTES))
-                write(wrapPin(newPin, header, keys, bio = current))
+                write(wrapPin(newPin, header, keys, bio = current, createKey = false))
                 logger.d("Vault re-wrapped under the new PIN with a fresh salt")
                 Rewrap.Done(duressCleared = duressWasSet)
             } finally {
@@ -676,21 +676,22 @@ internal constructor(
 
     /**
      * The PIN block of [keys] under [pin] and [header], with the biometric block of [bio] carried
-     * over when it has one.
+     * over when it has one. Only a vault that no key exists for yet may take [createKey]: where the
+     * Keystore reads a key it holds as missing, creating one replaces it.
      */
-    private suspend fun wrapPin(pin: String, initialHeader: VaultHeader, keys: UnwrappedKeys, bio: VaultFile?): VaultFile {
+    private suspend fun wrapPin(pin: String, initialHeader: VaultHeader, keys: UnwrappedKeys, bio: VaultFile?, createKey: Boolean = true): VaultFile {
         var header = initialHeader
         var keks: VaultKeks? = null
         var block: ByteArray? = null
         try {
             keks = try {
-                pinKek.derive(pin, header, createKey = true)
+                pinKek.derive(pin, header, createKey)
             } catch (e: UnlockedDeviceBindingRefusedException) {
                 // Only a vault being created, which nothing depends on yet, moves to the unbound key here
                 if (header.committed || header.kekUnbound) throw e
                 logger.security("Keystore refuses the KEK key's unlocked-device binding; the new vault uses the unbound key")
                 header = header.withFlags(header.flags or VaultHeader.FLAG_KEK_UNBOUND)
-                pinKek.derive(pin, header, createKey = true)
+                pinKek.derive(pin, header, createKey)
             } ?: throw GeneralSecurityException("KEK MAC key unavailable")
             block = keys.toBlock()
             val nonce = randomBytes(KeyVaultFile.NONCE_BYTES)
