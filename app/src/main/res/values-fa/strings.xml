@@ -512,7 +512,7 @@
     <string name="chat_menu_unblock">رفع مسدودی</string>
     <string name="chat_menu_report">گزارش</string>
     <string name="chat_block_title">%1$s مسدود شود؟</string>
-    <string name="chat_block_message">او نمی‌تواند به شما پیام بدهد یا تماس بگیرد و از این موضوع باخبر نمی‌شود.</string>
+    <string name="chat_block_message">او نمی‌تواند به شما پیام بدهد یا تماس بگیرد و از این موضوع باخبر نمی‌شود. در گروه‌های مشترک همچنان پیام‌های یکدیگر را می‌بینید.</string>
     <string name="chat_blocked_bar">شما %1$s را مسدود کرده‌اید.</string>
     <string name="chat_blocked_subtitle">مسدود</string>
     <string name="chat_report_title">گزارش %1$s</string>

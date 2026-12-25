@@ -495,7 +495,7 @@
     <string name="chat_menu_unblock">차단 해제</string>
     <string name="chat_menu_report">신고</string>
     <string name="chat_block_title">%1$s님을 차단할까요?</string>
-    <string name="chat_block_message">상대방은 메시지를 보내거나 전화를 걸 수 없게 되며, 차단된 사실은 알려지지 않습니다.</string>
+    <string name="chat_block_message">상대방은 메시지를 보내거나 전화를 걸 수 없게 되며, 차단된 사실은 알려지지 않습니다. 함께 있는 그룹에서는 서로의 메시지가 계속 보입니다.</string>
     <string name="chat_blocked_bar">%1$s님을 차단했습니다.</string>
     <string name="chat_blocked_subtitle">차단됨</string>
     <string name="chat_report_title">%1$s님 신고</string>

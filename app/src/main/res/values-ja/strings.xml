@@ -495,7 +495,7 @@
     <string name="chat_menu_unblock">ブロックを解除</string>
     <string name="chat_menu_report">報告</string>
     <string name="chat_block_title">%1$sをブロックしますか？</string>
-    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。</string>
+    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。共通のグループでは、引き続きお互いのメッセージが表示されます。</string>
     <string name="chat_blocked_bar">%1$sをブロックしました。</string>
     <string name="chat_blocked_subtitle">ブロック中</string>
     <string name="chat_report_title">%1$sを報告</string>

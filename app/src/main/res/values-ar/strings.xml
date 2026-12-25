@@ -512,7 +512,7 @@
     <string name="chat_menu_unblock">إلغاء الحظر</string>
     <string name="chat_menu_report">إبلاغ</string>
     <string name="chat_block_title">حظر %1$s؟</string>
-    <string name="chat_block_message">لن يتمكنوا من مراسلتك أو الاتصال بك، ولن يتم إبلاغهم.</string>
+    <string name="chat_block_message">لن يتمكنوا من مراسلتك أو الاتصال بك، ولن يتم إبلاغهم. وفي المجموعات المشتركة بينكما، يظل كل منكما يرى رسائل الآخر.</string>
     <string name="chat_blocked_bar">لقد حظرت %1$s.</string>
     <string name="chat_blocked_subtitle">محظور</string>
     <string name="chat_report_title">إبلاغ عن %1$s</string>

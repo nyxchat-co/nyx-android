@@ -532,7 +532,7 @@
     <string name="chat_menu_unblock">Unblock</string>
     <string name="chat_menu_report">Report</string>
     <string name="chat_block_title">Block %1$s?</string>
-    <string name="chat_block_message">They won\'t be able to message or call you, and they won\'t be told.</string>
+    <string name="chat_block_message">They won\'t be able to message or call you, and they won\'t be told. In groups you share, you still see each other\'s messages.</string>
     <string name="chat_blocked_bar">You blocked %1$s.</string>
     <string name="chat_blocked_subtitle">Blocked</string>
     <string name="chat_report_title">Report %1$s</string>

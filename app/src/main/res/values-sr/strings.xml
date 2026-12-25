@@ -495,7 +495,7 @@
     <string name="chat_menu_unblock">Odblokiraj</string>
     <string name="chat_menu_report">Prijavi</string>
     <string name="chat_block_title">Blokirati kontakt %1$s?</string>
-    <string name="chat_block_message">Neće moći da ti šalje poruke ni da te zove, niti će saznati za blokadu.</string>
+    <string name="chat_block_message">Neće moći da ti šalje poruke ni da te zove, niti će saznati za blokadu. U zajedničkim grupama i dalje vidite poruke jedno drugog.</string>
     <string name="chat_blocked_bar">Kontakt %1$s je blokiran.</string>
     <string name="chat_blocked_subtitle">Blokiran</string>
     <string name="chat_report_title">Prijavi %1$s</string>

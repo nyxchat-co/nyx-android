@@ -495,7 +495,7 @@
     <string name="chat_menu_unblock">Desbloquear</string>
     <string name="chat_menu_report">Denunciar</string>
     <string name="chat_block_title">¿Bloquear a %1$s?</string>
-    <string name="chat_block_message">No podrá enviarte mensajes ni llamarte, y no se le avisará.</string>
+    <string name="chat_block_message">No podrá enviarte mensajes ni llamarte, y no se le avisará. En los grupos en común seguirán viéndose los mensajes de ambos.</string>
     <string name="chat_blocked_bar">Has bloqueado a %1$s.</string>
     <string name="chat_blocked_subtitle">Bloqueado</string>
     <string name="chat_report_title">Denunciar a %1$s</string>

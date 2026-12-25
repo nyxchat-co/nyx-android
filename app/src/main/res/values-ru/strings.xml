@@ -496,7 +496,7 @@
     <string name="chat_menu_unblock">Разблокировать</string>
     <string name="chat_menu_report">Пожаловаться</string>
     <string name="chat_block_title">Заблокировать %1$s?</string>
-    <string name="chat_block_message">Контакт не сможет писать вам и звонить, и не узнает о блокировке.</string>
+    <string name="chat_block_message">Контакт не сможет писать вам и звонить, и не узнает о блокировке. В общих группах вы по-прежнему видите сообщения друг друга.</string>
     <string name="chat_blocked_bar">Вы заблокировали %1$s.</string>
     <string name="chat_blocked_subtitle">Заблокирован</string>
     <string name="chat_report_title">Пожаловаться на %1$s</string>

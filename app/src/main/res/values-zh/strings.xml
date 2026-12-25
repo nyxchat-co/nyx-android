@@ -495,7 +495,7 @@
     <string name="chat_menu_unblock">取消屏蔽</string>
     <string name="chat_menu_report">举报</string>
     <string name="chat_block_title">要屏蔽%1$s吗？</string>
-    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。</string>
+    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。在你们共同的群组中，仍会看到彼此的消息。</string>
     <string name="chat_blocked_bar">你已屏蔽%1$s。</string>
     <string name="chat_blocked_subtitle">已屏蔽</string>
     <string name="chat_report_title">举报%1$s</string>

@@ -496,7 +496,7 @@
     <string name="chat_menu_unblock">Blockierung aufheben</string>
     <string name="chat_menu_report">Melden</string>
     <string name="chat_block_title">%1$s blockieren?</string>
-    <string name="chat_block_message">Die Person kann dir keine Nachrichten schicken und dich nicht anrufen. Sie erfährt nicht, dass du sie blockiert hast.</string>
+    <string name="chat_block_message">Die Person kann dir keine Nachrichten schicken und dich nicht anrufen. Sie erfährt nicht, dass du sie blockiert hast. In gemeinsamen Gruppen seht ihr weiterhin die Nachrichten des anderen.</string>
     <string name="chat_blocked_bar">Du hast %1$s blockiert.</string>
     <string name="chat_blocked_subtitle">Blockiert</string>
     <string name="chat_report_title">%1$s melden</string>
