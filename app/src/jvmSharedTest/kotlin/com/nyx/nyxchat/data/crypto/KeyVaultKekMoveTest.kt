@@ -1,56 +1,376 @@
 package com.nyx.nyxchat.data.crypto
 
+import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.JcaPinMacKey
+import com.nyx.nyxchat.domain.auth.UnwrappedKeys
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.security.KeyStoreException
 
-/** Which of the two KEK keys a vault is under. */
+/**
+ * Which of the two KEK keys a vault is under, and its move from the bound key to the unbound one: two
+ * steps, each at a PIN unlock, and after any failure a vault that still opens. Every [process] is a new
+ * [KeyVault] over the same directory and the same two keys, as after the app was killed.
+ */
 class KeyVaultKekMoveTest {
 
     private val dir: File = Files.createTempDirectory("keyvault-move").toFile()
-    private val bound = JcaPinMacKey().apply { retired = true }
-    private val unbound = JcaPinMacKey()
+    private val vaultFile = File(dir, KeyVault.FILE_NAME)
+    private val marker = File(dir, "nyx_keyvault.unbound-due")
+    private var bound = JcaPinMacKey()
+    private var unbound = JcaPinMacKey()
+    private var now = 0L
 
     @After
     fun tearDown() {
+        dir.setWritable(true)
         dir.deleteRecursively()
     }
 
-    private fun fixture() = KeyVaultFixture(dir, kekMac = bound, unboundMac = unbound)
+    private fun process() = KeyVaultFixture(dir, kekMac = bound, unboundMac = unbound, clockMs = { now })
 
-    private fun header() = KeyVaultFile.decode(File(dir, KeyVault.FILE_NAME).readBytes()).header
+    private fun KeyVaultFixture.unlock(pin: String = PIN): KeyVault.Unlock = runBlocking { vault.unlockWithPin(pin) }
+
+    private fun header() = KeyVaultFile.decode(vaultFile.readBytes()).header
+
+    /** A committed vault under the bound key, which is retired afterwards; returns its 64 key bytes. */
+    private fun boundVault(): ByteArray {
+        dir.listFiles()!!.forEach { it.deleteRecursively() }
+        bound = JcaPinMacKey()
+        unbound = JcaPinMacKey()
+        val fx = process()
+        runBlocking {
+            fx.vault.create(PIN)
+            fx.vault.commit()
+        }
+        assertFalse(header().kekUnbound)
+        bound.retired = true
+        return fx.heldKeys()
+    }
+
+    /** A vault whose next unlock, in a new process, writes it under the unbound key. */
+    private fun preparedVault(): ByteArray = boundVault().also {
+        process().unlock()
+        assertTrue(unbound.hasKey)
+    }
+
+    private fun assertOpens(why: String, keys: ByteArray) {
+        assertTrue("$why: the key the file names exists", if (header().kekUnbound) unbound.hasKey else bound.hasKey)
+        val fx = process()
+        assertEquals(why, KeyVault.Unlock.Opened, fx.unlock())
+        assertArrayEquals(why, keys, fx.heldKeys())
+    }
 
     @Test
     fun `a new vault goes under the unbound key where the bound one is retired`() {
-        val fx = fixture()
+        bound.retired = true
+        val fx = process()
 
         runBlocking { fx.vault.create(PIN) }
-        val keys = fx.heldKeys()
-        fx.gate.close()
 
         assertTrue(header().kekUnbound)
         assertEquals(0, bound.keysGenerated)
-        assertEquals(KeyVault.Unlock.Opened, runBlocking { fx.vault.unlockWithPin(PIN) })
-        assertTrue(keys.contentEquals(fx.heldKeys()))
+        assertOpens("a new vault", fx.heldKeys())
     }
 
     @Test
     fun `a new vault goes under the bound key where it is not retired`() {
-        bound.retired = false
-
-        runBlocking { fixture().vault.create(PIN) }
+        runBlocking { process().vault.create(PIN) }
 
         assertFalse(header().kekUnbound)
         assertEquals(0, unbound.keysGenerated)
     }
 
+    @Test
+    fun `the key is made at one unlock and the vault written at a later one, ten minutes on in the same process`() {
+        val keys = boundVault()
+        val before = vaultFile.readBytes()
+        val fx = process()
+
+        fx.unlock()
+        now += WAIT_MS - 1
+        fx.unlock()
+        assertEquals("generated once", 1, unbound.keysGenerated)
+        assertArrayEquals("not written yet", before, vaultFile.readBytes())
+
+        now += 1
+        fx.unlock()
+        assertTrue("moved", header().kekUnbound)
+        assertTrue(header().committed)
+        assertOpens("after the move", keys)
+    }
+
+    @Test
+    fun `quick restarts move the vault, keep the bound key and leave nothing more to do`() {
+        val keys = boundVault()
+        repeat(2) { assertEquals(KeyVault.Unlock.Opened, process().unlock()) }
+        assertTrue(header().kekUnbound)
+        val moved = vaultFile.readBytes()
+        val boundMacs = bound.macCalls
+
+        repeat(3) { assertOpens("after the move", keys) }
+
+        assertArrayEquals(moved, vaultFile.readBytes())
+        assertEquals(boundMacs, bound.macCalls)
+        assertEquals(1, unbound.keysGenerated)
+        assertTrue(bound.hasKey)
+        assertEquals(0, bound.deletes)
+    }
+
+    @Test
+    fun `an old file that a power cut brings back opens, however many unlocks came after the move`() {
+        (0..3).forEach { later ->
+            val keys = boundVault()
+            val old = vaultFile.readBytes()
+            process().unlock()
+            process().apply { syncFails = true }.unlock()
+            assertTrue(header().kekUnbound)
+            repeat(later) { process().unlock() }
+
+            vaultFile.writeBytes(old)
+
+            assertOpens("$later unlocks after the move", keys)
+        }
+    }
+
+    @Test
+    fun `a wipe after the move deletes both keys and every file`() {
+        boundVault()
+        bound.retired = false
+        marker.createNewFile()
+        repeat(2) { process().unlock() }
+        assertTrue(header().kekUnbound && bound.hasKey && unbound.hasKey)
+
+        runBlocking { process().vault.destroy() }
+
+        assertFalse(bound.hasKey)
+        assertFalse(unbound.hasKey)
+        assertEquals(emptyList<String>(), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `a PIN changed between the two steps is the one the vault moves under`() {
+        val keys = preparedVault()
+        assertEquals(KeyVault.Rewrap.Done(duressCleared = false), runBlocking { process().vault.rewrapPin(PIN, NEW_PIN) })
+        assertFalse(header().kekUnbound)
+
+        assertEquals(KeyVault.Unlock.Opened, process().unlock(NEW_PIN))
+
+        assertTrue(header().kekUnbound)
+        assertEquals(KeyVault.Unlock.Mismatch, process().unlock(PIN))
+        val fx = process()
+        assertEquals(KeyVault.Unlock.Opened, fx.unlock(NEW_PIN))
+        assertArrayEquals(keys, fx.heldKeys())
+    }
+
+    @Test
+    fun `a PIN change after the move stays under the unbound key`() {
+        val keys = preparedVault()
+        process().unlock()
+
+        runBlocking { process().vault.rewrapPin(PIN, NEW_PIN) }
+
+        assertTrue(header().kekUnbound)
+        val fx = process()
+        assertEquals(KeyVault.Unlock.Opened, fx.unlock(NEW_PIN))
+        assertArrayEquals(keys, fx.heldKeys())
+    }
+
+    @Test
+    fun `a caller that is cancelled does not stop a move that has begun`() = runBlocking {
+        val keys = preparedVault()
+        val fx = process()
+        val caller = launch(start = CoroutineStart.LAZY) { fx.vault.unlockWithPin(PIN) }
+        atUnboundMac(1) { caller.cancel() }
+
+        caller.join()
+
+        assertTrue(caller.isCancelled)
+        assertTrue(header().kekUnbound)
+        assertOpens("after the cancel", keys)
+    }
+
+    @Test
+    fun `an unbound key left by an earlier version is taken as it is`() {
+        val keys = boundVault()
+        unbound.macCreatingKey(ByteArray(32))
+
+        process().unlock()
+
+        assertEquals(1, unbound.keysGenerated)
+        assertTrue(header().kekUnbound)
+        assertOpens("under the key found", keys)
+    }
+
+    @Test
+    fun `a vault whose bound key was refused moves although the key is not retired`() {
+        val keys = boundVault()
+        bound.retired = false
+        marker.createNewFile()
+
+        repeat(2) { process().unlock() }
+
+        assertTrue(header().kekUnbound)
+        assertOpens("after the move", keys)
+    }
+
+    @Test
+    fun `an unlock with nothing to move takes one MAC and leaves the file alone`() {
+        boundVault()
+        bound.retired = false
+        val before = vaultFile.readBytes()
+        val macs = bound.macCalls
+
+        process().unlock()
+
+        assertEquals(macs + 1, bound.macCalls)
+        assertEquals(0, unbound.macCalls)
+        assertArrayEquals(before, vaultFile.readBytes())
+    }
+
+    @Test
+    fun `the biometric block survives the move`() {
+        val keys = preparedVault()
+        val fx = process()
+        runBlocking {
+            fx.gate.load(UnwrappedKeys.fromBlock(keys))
+            fx.vault.addBiometricBlock(fx.bioWrap.encryptCipher(preferStrongBox = false))
+        }
+
+        fx.unlock()
+        fx.gate.close()
+
+        assertTrue(header().kekUnbound)
+        val cipher = fx.bioWrap.decryptCipher(runBlocking { fx.vault.biometricIv()!! }) as BiometricCipher.Ready
+        assertEquals(KeyVault.Unlock.Opened, runBlocking { fx.vault.unlockWithBiometric(cipher.cipher) })
+        assertArrayEquals(keys, fx.heldKeys())
+    }
+
+    /** One place the move can fail in: [arm] sets the failure up on the process whose unlock hits it. */
+    private class Fault(val name: String, val vault: KeyVaultKekMoveTest.() -> ByteArray, val moved: Boolean, val arm: KeyVaultKekMoveTest.(KeyVaultFixture) -> Unit)
+
+    /** Runs [action] before the [n]th MAC under the unbound key: in the move the first asks whether the key is there, the second wraps, the third proves. */
+    private fun atUnboundMac(n: Int, action: () -> Unit) {
+        var calls = 0
+        unbound.onMac = {
+            if (++calls == n) {
+                unbound.onMac = {}
+                action()
+            }
+        }
+    }
+
+    private val faults = listOf(
+        Fault("the unbound key is not generated", { boundVault() }, moved = false) { atUnboundMac(2) { throw KeyStoreException("down") } },
+        Fault("the lookup misses the key that is there", { preparedVault() }, moved = false) { atUnboundMac(1) { unbound.readsMissing = true } },
+        Fault("the key throws when asked for", { preparedVault() }, moved = false) { atUnboundMac(1) { throw KeyStoreException("down") } },
+        Fault("the MAC of the wrap fails", { preparedVault() }, moved = false) { atUnboundMac(2) { throw KeyStoreException("down") } },
+        Fault("the wrap misses the key that is there", { preparedVault() }, moved = false) { atUnboundMac(2) { unbound.readsMissing = true } },
+        Fault("the key is lost before the wrap", { preparedVault() }, moved = false) { atUnboundMac(2) { unbound.loseKey() } },
+        Fault("the MAC of the proof fails", { preparedVault() }, moved = false) { atUnboundMac(3) { throw KeyStoreException("down") } },
+        Fault("the proof misses the key that is there", { preparedVault() }, moved = false) { atUnboundMac(3) { unbound.readsMissing = true } },
+        Fault("the key is lost before the proof", { preparedVault() }, moved = false) { atUnboundMac(3) { unbound.loseKey() } },
+        Fault("the key is another one at the proof", { preparedVault() }, moved = false) {
+            atUnboundMac(3) {
+                unbound.loseKey()
+                unbound.macCreatingKey(ByteArray(32))
+            }
+        },
+        Fault("the temp file cannot be written", { preparedVault() }, moved = false) { File(dir, "${KeyVault.FILE_NAME}.tmp").mkdir() },
+        Fault("the rename fails", { preparedVault() }, moved = false) {
+            File(dir, "${KeyVault.FILE_NAME}.tmp").createNewFile()
+            dir.setWritable(false)
+        },
+        Fault("the directory sync fails", { preparedVault() }, moved = true) { fx -> fx.syncFails = true },
+        Fault("the vault reads back differently", { preparedVault() }, moved = false) { fx ->
+            fx.onSync = {
+                fx.onSync = {}
+                vaultFile.writeBytes(ByteArray(KeyVaultFile.FILE_BYTES))
+            }
+        },
+    )
+
+    @Test
+    fun `after a failure at any step the vault opens with the same keys, now and once the move is done`() {
+        faults.forEach { fault ->
+            val keys = fault.vault(this)
+            val fx = process()
+            fault.arm(this, fx)
+
+            assertEquals(fault.name, KeyVault.Unlock.Opened, fx.unlock())
+            dir.setWritable(true)
+            unbound.onMac = {}
+            unbound.readsMissing = false
+
+            assertEquals(fault.name, fault.moved, header().kekUnbound)
+            File(dir, "${KeyVault.FILE_NAME}.tmp").takeIf { it.isDirectory }?.delete()
+            repeat(3) { assertOpens(fault.name, keys) }
+            assertTrue("${fault.name}: the move ends", header().kekUnbound)
+            assertEquals("${fault.name}: the bound key is never deleted", 0, bound.deletes)
+        }
+    }
+
+    @Test
+    fun `a vault that did not open under the new key drops that key and is not written`() {
+        preparedVault()
+        val before = vaultFile.readBytes()
+        atUnboundMac(3) {
+            unbound.loseKey()
+            unbound.macCreatingKey(ByteArray(32))
+        }
+
+        process().unlock()
+
+        assertFalse(unbound.hasKey)
+        assertArrayEquals(before, vaultFile.readBytes())
+    }
+
+    @Test
+    fun `an unbound key lost between the steps is made again, and the file waits`() {
+        val keys = preparedVault()
+        val before = vaultFile.readBytes()
+        unbound.loseKey()
+
+        process().unlock()
+
+        assertEquals(2, unbound.keysGenerated)
+        assertArrayEquals(before, vaultFile.readBytes())
+        assertOpens("under the bound key", keys)
+    }
+
+    @Test
+    fun `a step that throws leaves the unlock opened and is tried again after ten minutes`() {
+        boundVault()
+        var tries = 0
+        unbound.onMac = {
+            tries++
+            throw OutOfMemoryError()
+        }
+        val fx = process()
+
+        fx.unlock()
+        now += WAIT_MS - 1
+        assertEquals(KeyVault.Unlock.Opened, fx.unlock())
+        assertEquals(1, tries)
+
+        unbound.onMac = {}
+        now += 1
+        fx.unlock()
+        assertTrue(unbound.hasKey)
+    }
+
     private companion object {
         const val PIN = "123456"
+        const val NEW_PIN = "246810"
+        const val WAIT_MS = 10 * 60_000L
     }
 }

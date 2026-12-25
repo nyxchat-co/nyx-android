@@ -122,8 +122,11 @@ at PIN setup and wrapped under a key-encryption key (KEK). The KEK is derived fr
 Argon2id and an HMAC-SHA256 under `AndroidKeystorePinMacKey`, a non-exportable Keystore key
 (signing only, StrongBox when the device has one, no user authentication, so the PIN screen can
 use it). On Android 9 to 11 and from Android 15 a new vault's key is also usable only while the
-device is unlocked; on Android 12 to 14 it is made without that restriction. A PIN is right when its
-KEK opens the vault's AES-GCM PIN block: the GCM tag is the check.
+device is unlocked; on Android 12 to 14 it is made without that restriction. A vault whose key has the
+restriction moves to a key without it on Android 12 to 14, and on other versions once the Keystore
+refused its key on an unlocked phone; the move runs at unlocks with the PIN, not with a fingerprint,
+and the old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
+AES-GCM PIN block: the GCM tag is the check.
 A PIN is exactly six digits and the salt is in the vault header, so the Argon2id output of all 10^6
 PINs can be computed anywhere: neither the PIN's length nor the Argon2id cost protects it. What does
 is that each guess needs one HMAC under this device's Keystore key, which never leaves the hardware

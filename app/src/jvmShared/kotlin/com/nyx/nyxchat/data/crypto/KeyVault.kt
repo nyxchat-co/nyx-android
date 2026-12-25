@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.security.VaultDestroyer
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -73,6 +74,7 @@ internal constructor(
     private val keyGate: KeyGate,
     private val ioDispatcher: CoroutineDispatcher,
     private val syncDirectory: (File) -> Unit = ::fsyncDirectory,
+    private val clockMs: () -> Long = ::nowMs,
     private val random: SecureRandom = SecureRandom(),
     private val onCreated: () -> Unit = {},
 ) : PinProtector,
@@ -127,7 +129,7 @@ internal constructor(
          * The Keystore refuses the KEK key's unlocked-device binding while the phone is unlocked:
          * the phone was unlocked in a way that left the Keystore locked (a fingerprint, on some
          * phones). Says nothing about the PIN; an unlock of the phone with its PIN or pattern lets
-         * the next try through, and that try moves the vault to the unbound key.
+         * the next try through, and the vault then moves to the unbound key ([moveToUnboundKeyIfDue]).
          */
         data object DeviceUnlockNeeded : Unlock
 
@@ -171,6 +173,8 @@ internal constructor(
         /** The stored PIN record once the vault is the PIN's verifier. */
         const val RECORD_MARKER = "v3:vault"
 
+        private const val MOVE_WAIT_MS = 10 * 60_000L
+
         private const val GCM_TAG_BITS = 128
         private const val MARK_KEY_BYTES = 32
         private val MARK_INFO = "nyx-duress-mark-v1".toByteArray(Charsets.US_ASCII)
@@ -199,47 +203,102 @@ internal constructor(
      * open it.
      */
     suspend fun unlockWithPin(pin: String): Unlock = withContext(ioDispatcher) {
-        fileMutex.withLock { unlockLocked(pin).also { if (it == Unlock.Opened) moveToUnboundKeyIfDue(pin) } }
+        fileMutex.withLock {
+            unlockLocked(pin).also { if (it == Unlock.Opened) withContext(NonCancellable) { moveToUnboundKeyIfDue(pin) } }
+        }
     }
 
-    /** Marks that the KEK key's binding was refused, so the next PIN unlock moves the vault off it. */
+    /** Marks that the KEK key's binding was refused, so the vault moves off it. */
     private val unboundMoveMarker: File get() = File(vaultFile.parentFile, UNBOUND_MOVE_MARKER)
 
+    /** When this process generated the unbound key, and when a step of the move last failed in it; null when neither happened. */
+    private var unboundKeyMadeAt: Long? = null
+    private var moveFailedAt: Long? = null
+
     /**
-     * After an unlock that the KEK key's unlocked-device binding refused ([Unlock.DeviceUnlockNeeded]),
-     * the first PIN unlock that opens re-wraps the vault under the key made without the binding, so
-     * the next fingerprint unlock of the phone does not lock the vault again. In order: a fresh
-     * unbound key, the vault written with [VaultHeader.FLAG_KEK_UNBOUND], then the bound key deleted;
-     * a crash in between leaves a vault whose flag names the key it was written under. A vault with a
-     * duress PIN is left as it is, since its duress slot cannot be re-wrapped without that PIN. Never
-     * fails the unlock.
+     * Moves the vault to the key made without the unlocked-device binding, where the bound key is
+     * retired ([PinKek.boundKeyRetired]) or was refused ([Unlock.DeviceUnlockNeeded]). Each PIN unlock
+     * that opens takes one step:
+     * 1. the unbound key is generated;
+     * 2. the vault is written under it with [VaultHeader.FLAG_KEK_UNBOUND], after the new bytes opened
+     *    with the PIN. This waits for a later process or for [MOVE_WAIT_MS], so that the key is on the
+     *    disk before a file names it.
+     *
+     * Nothing here is irreversible: the bound key stays, so the old file still opens if a power cut
+     * brings it back, and it goes with the vault ([PinKek.destroyKey]). Never fails the unlock; a step
+     * that failed is tried again after [MOVE_WAIT_MS] or in the next process.
      */
     private suspend fun moveToUnboundKeyIfDue(pin: String) {
-        if (!unboundMoveMarker.exists()) return
-        var keys: UnwrappedKeys? = null
+        if (!waitedSince(moveFailedAt)) return
         try {
             val current = readStrict() ?: return
-            if (current.header.kekUnbound) {
-                unboundMoveMarker.delete()
-                return
+            if (current.header.noDeviceKey || current.header.kekUnbound) return
+            if (!pinKek.boundKeyRetired && !unboundMoveMarker.exists()) return
+            if (!unboundKeyUsable()) {
+                pinKek.prepareUnboundKey()
+                unboundKeyMadeAt = clockMs()
+            } else if (waitedSince(unboundKeyMadeAt)) {
+                moveToUnboundKey(pin, current)
             }
+        } catch (e: Throwable) {
+            moveFailedAt = clockMs()
+            logger.security("Vault KEK could not be moved to the unbound key: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Asked only while the file is under the bound key: an unbound key that throws opens nothing, so it goes and a new one is made. */
+    private fun unboundKeyUsable(): Boolean = try {
+        pinKek.unboundKeyReady()
+    } catch (e: Exception) {
+        pinKek.destroyUnboundKey()
+        false
+    }
+
+    private fun waitedSince(step: Long?): Boolean = step == null || clockMs() - step >= MOVE_WAIT_MS
+
+    private suspend fun moveToUnboundKey(pin: String, current: VaultFile) {
+        var keys: UnwrappedKeys? = null
+        try {
             keys = keyGate.snapshot()
             if (markMatches(current, keys)) {
                 logger.security("Vault KEK stays on the bound key: a duress PIN is set")
                 return
             }
-            pinKek.destroyUnboundKey()
             val header = VaultHeader(current.header.flags or VaultHeader.FLAG_KEK_UNBOUND, current.header.memoryKib, current.header.iterations, current.header.parallelism, randomBytes(VaultHeader.SALT_BYTES))
-            write(wrapPin(pin, header, keys, bio = current))
-            pinKek.destroyBoundKey()
-            unboundMoveMarker.delete()
+            val moved = wrapPin(pin, header, keys, bio = current, createKey = false)
+            val bytes = KeyVaultFile.encode(moved)
+            if (!holds(bytes, pin, keys)) {
+                pinKek.destroyUnboundKey()
+                throw GeneralSecurityException("The moved vault does not open")
+            }
+            write(moved)
+            if (!vaultFile.readBytes().contentEquals(bytes)) {
+                write(current)
+                throw IOException("The moved vault reads back differently")
+            }
             logger.security("Vault KEK moved to the key without the unlocked-device binding")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.security("Vault KEK could not be moved to the unbound key: ${e.javaClass.simpleName}")
         } finally {
             keys?.zero()
+        }
+    }
+
+    /** True when [bytes] are a vault that [pin] opens and that holds [keys]. */
+    private suspend fun holds(bytes: ByteArray, pin: String, keys: UnwrappedKeys): Boolean {
+        val file = KeyVaultFile.decode(bytes)
+        var keks: VaultKeks? = null
+        var block: ByteArray? = null
+        var expected: ByteArray? = null
+        try {
+            keks = pinKek.derive(pin, file.header, createKey = false) ?: return false
+            block = open(keks.pin, file.pinNonce, file.header.aad(), file.pinCt)
+            expected = keys.toBlock()
+            return MessageDigest.isEqual(expected, block)
+        } catch (e: BadPaddingException) {
+            return false
+        } finally {
+            keks?.zero()
+            block?.fill(0)
+            expected?.fill(0)
         }
     }
 

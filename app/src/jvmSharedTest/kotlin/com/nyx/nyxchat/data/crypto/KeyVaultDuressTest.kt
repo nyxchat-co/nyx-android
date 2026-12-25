@@ -259,9 +259,9 @@ class KeyVaultDuressTest {
     }
 
     @Test
-    fun `a directory sync that fails does not stop the erase or leak out of it`() {
+    fun `a directory sync that throws does not stop the erase or leak out of it`() {
         vaultWithDuressPin()
-        fx.syncFailure = java.io.IOException("no sync")
+        fx.onSync = { throw java.io.IOException("no sync") }
 
         val result = run { vault.unlockWithPin(DURESS) }
 
