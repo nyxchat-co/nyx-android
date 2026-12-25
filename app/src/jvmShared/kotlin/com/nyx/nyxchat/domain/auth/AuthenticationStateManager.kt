@@ -287,7 +287,7 @@ constructor(
 
     /**
      * Called when the join of a linked device is given up after [onSetupCompleted] opened its session: the session ends as at a
-     * logout, and the setup state goes back last, since a session that is open without it cannot lock. The push registration is
+     * logout, and the setup state goes back just before the session turns unauthenticated, since a session that is open without it cannot lock. The push registration is
      * taken away on [lockScope] and not waited for, so neither the way back to the start screen nor the wipe of the keys depends on
      * the network. A registration the network let stand is left to the cleanup the push state owes ([PushRegistrar.removeRegistration]).
      */
@@ -301,11 +301,12 @@ constructor(
                     stopRunningWork()
                     stopAttachmentTransfersAtLogout()
                     forgetWakeStreamAtLogout()
+                    // Directly before the session turns unauthenticated, with no suspension between: no start check can read it set after that
+                    _isSetupCompleted.value = false
                     endSession(event = "abandoned setup")
                 } finally {
                     clearIncomingNotifications(NotificationKind.entries.toSet())
                 }
-                _isSetupCompleted.value = false
             }
         }
     }
@@ -824,6 +825,8 @@ constructor(
      * This should be called on app startup if the user has previously completed setup.
      */
     fun setSetupCompletedState(completed: Boolean) {
+        // A start check that answers late must not take it from a session that is open: that one could not lock
+        if (!completed && _isAuthenticated.value) return
         _isSetupCompleted.value = completed
     }
 }
