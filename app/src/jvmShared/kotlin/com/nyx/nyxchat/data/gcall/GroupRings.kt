@@ -9,10 +9,12 @@ import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,8 +25,13 @@ import javax.inject.Singleton
  */
 internal object GroupRingToken {
     private const val INFO = "navia/gcall-ring/2"
+    private const val INFO_VERIFIER = "navia/call-verifier/1"
 
     fun of(ringKey: ByteArray, did: String): ByteArray = Hkdf.expand(Hkdf.extract(ByteArray(0), ringKey), (INFO + did).toByteArray(Charsets.UTF_8), 32)
+
+    /** What [did] advertises as its `call_auth`, so the mediator takes a ring that carries the token and no other. */
+    fun verifierOf(ringKey: ByteArray, did: String): String =
+        Base64Url.encode(MessageDigest.getInstance("SHA-256").digest(INFO_VERIFIER.toByteArray(Charsets.UTF_8) + of(ringKey, did)))
 }
 
 /** What the control outbox tells once a member's `gcall-start` was taken by the mediator. */

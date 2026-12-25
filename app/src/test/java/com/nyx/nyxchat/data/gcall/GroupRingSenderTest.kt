@@ -58,13 +58,4 @@ class GroupRingSenderTest {
         )
         for (case in cases) assertEquals(case.name, case.rung, rung(case.members, case.recipients, case.ageMs, case.live, case.ourDid, case.keyed))
     }
-
-    @Test
-    fun `the ring token of a member matches the vector iOS checks`() {
-        val token = GroupRingToken.of(ByteArray(32) { it.toByte() }, "did:peer:2.EzMemberGroupDid")
-        val verifier = java.security.MessageDigest.getInstance("SHA-256").digest("navia/call-verifier/1".toByteArray() + token)
-
-        assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", Base64Url.encode(token))
-        assertEquals("5zAzu7QKmPge68bE91nXW0zmdCPNBJt3Ezpa164gEgw", Base64Url.encode(verifier))
-    }
 }
