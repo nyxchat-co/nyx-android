@@ -44,7 +44,8 @@ import java.util.Locale
 
 /**
  * System message component for encryption notice and the call rows; a row that can be acted on, such as a group call that is
- * on, passes [onClick] and says what it does in [onClickLabel].
+ * on, passes [onClick] and says what it does in [onClickLabel]. A [strong] row is drawn at full strength, as the
+ * missed call is.
  */
 @Composable
 fun SystemMessageItem(
@@ -52,8 +53,10 @@ fun SystemMessageItem(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
+    strong: Boolean = false,
 ) {
     val shape = RoundedCornerShape(Dimensions.cornerRadiusXLarge)
+    val textAlpha = if (strong) 1f else MessageItemDefaults.META_ALPHA
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -82,9 +85,7 @@ fun SystemMessageItem(
                     NyxIcon(
                         glyph = NyxIcons.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(
-                            alpha = MessageItemDefaults.META_ALPHA,
-                        ),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
                         modifier = Modifier.size(Dimensions.iconSizeInline),
                     )
                 },
@@ -95,7 +96,7 @@ fun SystemMessageItem(
             text = annotatedText,
             inlineContent = inlineContent,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = MessageItemDefaults.META_ALPHA),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 // A screen reader speaks the text the inline lock stands for, "[lock]", ahead of
