@@ -116,7 +116,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, 
     }
     if (asking && !state.isEngaged) {
         CallIpSheet(
-            confirmLabel = stringResource(R.string.call_ip_anyway),
+            confirmLabel = stringResource(R.string.call_ip_answer),
             onConfirm = {
                 asking = false
                 confirmed = true
