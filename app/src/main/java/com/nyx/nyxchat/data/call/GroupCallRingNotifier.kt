@@ -38,7 +38,8 @@ class GroupCallRingNotifier @Inject constructor(
 
     override fun ring(call: GroupCall) {
         val left = GroupCallRules.RING_MAX_AGE_MS - (System.currentTimeMillis() - call.receivedAtMs)
-        if (left <= 0 || !notifications.isLoud(aloud = true)) return
+        // The notification is what sounds, so without it there is no ring to light the screen for
+        if (left <= 0 || !NotificationManagerCompat.from(context).areNotificationsEnabled() || !notifications.isLoud(aloud = true)) return
         rings.update { it + call.callId }
         val overLockScreen = ringer.mayOpenOverLockScreen()
         ringer.wakeScreen()

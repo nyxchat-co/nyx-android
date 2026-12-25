@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.PowerManager
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
@@ -15,6 +16,7 @@ import com.nyx.nyxchat.ui.notification.NotificationIntents
 import com.nyx.nyxchat.ui.notification.NotificationRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
 
 /** What a ringing group call puts on the phone, and what it leaves there. */
 @RunWith(RobolectricTestRunner::class)
@@ -75,12 +78,23 @@ class GroupCallRingNotifierTest {
     }
 
     @Test
-    fun `nothing rings under Do Not Disturb`() {
-        manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+    fun `nothing rings or lights the screen under Do Not Disturb or with the app's notifications off`() {
+        val power = shadowOf(app.getSystemService(PowerManager::class.java))
+        listOf(
+            { manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY) },
+            {
+                manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                shadowOf(manager).setNotificationsEnabled(false)
+            },
+        ).forEach { quiet ->
+            quiet()
+            power.turnScreenOn(false)
 
-        notifier.ring(call)
+            notifier.ring(call)
 
-        assertTrue(shown().isEmpty())
-        assertFalse("c" in notifier.ringing.value)
+            assertTrue(shown().isEmpty())
+            assertFalse("c" in notifier.ringing.value)
+            assertNull(ShadowPowerManager.getLatestWakeLock())
+        }
     }
 }
