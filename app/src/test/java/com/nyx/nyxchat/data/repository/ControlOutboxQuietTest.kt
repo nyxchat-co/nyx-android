@@ -114,23 +114,24 @@ class ControlOutboxQuietTest {
 
     private fun entity(id: String, type: ConversationType, name: String? = null, participants: List<Participant>) = ConversationMapper.toEntity(Conversation(id, name, participants, null, 0, false, 0, 0, type, ConversationStatus.ACTIVE, null))
 
-    private val repo by lazy {
-        ControlOutboxRepositoryImpl(
-            database.conversationDao(),
-            database.messageDao(),
-            database.messageControlOutboxDao(),
-            database.groupMemberDao(),
-            database.accountDao(),
-            database.avatarDao(),
-            database.chatDeleteOutboxDao(),
-            InlineTransactionRunner,
-            wire,
-            scope,
-            receipts,
-            removePacked = {},
-            rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
-        ) { now }
-    }
+    private val repo by lazy(::newRepo)
+
+    /** The outbox over what the database holds, as a start of the app makes it. */
+    private fun newRepo() = ControlOutboxRepositoryImpl(
+        database.conversationDao(),
+        database.messageDao(),
+        database.messageControlOutboxDao(),
+        database.groupMemberDao(),
+        database.accountDao(),
+        database.avatarDao(),
+        database.chatDeleteOutboxDao(),
+        InlineTransactionRunner,
+        wire,
+        scope,
+        receipts,
+        removePacked = {},
+        rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
+    ) { now }
 
     private suspend fun owed() = database.messageControlOutboxDao().getAll().map { ControlOutboxKind.valueOf(it.kind) to it.recipientDid }
 
@@ -407,6 +408,16 @@ class ControlOutboxQuietTest {
 
         repo.endGroupCall(OWN_GROUP, call.callId)
         repo.flush()
+
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a start that a restart finds unsent is dropped`() = runTest {
+        repo.startGroupCall(call)
+
+        newRepo().flush()
 
         assertEquals(emptyList<Pair<String, String>>(), sent)
         assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())

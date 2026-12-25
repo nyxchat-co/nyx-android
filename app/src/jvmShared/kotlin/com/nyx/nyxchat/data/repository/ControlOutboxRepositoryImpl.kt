@@ -219,6 +219,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** When the mediator took the start of a call, by call and recipient ([startKey]), for [GroupCallRules.END_AT_ONCE_MS]. */
     private val startsTaken = ConcurrentHashMap<String, Long>()
 
+    /** The calls started since the app started. A start row of any other is of a call this phone is no longer in. */
+    private val startedHere: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** Sends spent per row in this process, keyed by [keyOf]. */
     private val attempts = ConcurrentHashMap<String, Int>()
 
@@ -378,6 +381,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         transaction {
             val entity = conversationDao.getConversationById(start.groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
             val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction false
+            startedHere += start.callId
             val body = GroupCallCodec.startBody(start).toString()
             val now = clock()
             for (recipient in party.recipients) queue(ControlOutboxKind.GCALL_START, start.groupId, "", start.callId, recipient, now, body)
@@ -1031,7 +1035,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     private fun gcallStartFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
         if (conversation.type != ConversationType.GROUP) return null
         val start = row.payload?.let { GroupCallCodec.parseStart(runCatching { JSONObject(it) }.getOrNull()) } ?: return null
-        if (start.groupId != conversation.id) return null
+        if (start.groupId != conversation.id || start.callId !in startedHere) return null
         return Frame(GroupCallCodec.startFrameOf(start, party.ourDid, row.recipientDid), party.ourDid)
     }
 
