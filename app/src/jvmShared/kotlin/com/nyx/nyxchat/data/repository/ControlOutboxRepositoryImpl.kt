@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.data.gcall.GroupCallSecrets
 import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.gcall.GroupStartRings
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
@@ -7,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.entity.AccountAvatarEntity
@@ -52,6 +54,8 @@ import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallEnd
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.gcall.GroupRingKey
+import com.nyx.nyxchat.domain.gcall.GroupRingKeyPlan
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -107,7 +111,7 @@ import javax.inject.Singleton
  * out, and both end when the chat is blocked or its party changed. A `PROFILE_AVATAR` row owes the
  * peer of a direct chat our picture, or its removal when we have none or hide it from that contact,
  * and a `GROUP_AVATAR` row owes a member the group's picture, which only its creator sends; a
- * picture never goes to a group member as such, to a whistle, or from a group DID.
+ * picture never goes to a group member as such, to a whistle, or from a group DID. A `GCALL_RING_KEY` row owes a member the key our group DID is rung with, as it is when it goes out.
  *
  * A `DELETE` row says "recipient R is owed the delete of this message of ours". Its frame lists the
  * ids of every row the recipient is owed in the chat, up to [MessageDeleteCodec.MAX_IDS] to a frame,
@@ -149,6 +153,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     private val accountDao: AccountDao,
     private val avatarDao: AvatarDao,
     private val chatDeletes: ChatDeleteOutboxDao,
+    private val ringKeys: GroupRingKeyDao,
     private val transaction: DatabaseTransactionRunner,
     private val wire: ControlWire,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob()),
@@ -169,6 +174,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         accountDao: AccountDao,
         avatarDao: AvatarDao,
         chatDeletes: ChatDeleteOutboxDao,
+        ringKeys: GroupRingKeyDao,
         transaction: DatabaseTransactionRunner,
         wire: ControlWire,
         @ApplicationScope scope: CoroutineScope,
@@ -186,6 +192,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         accountDao,
         avatarDao,
         chatDeletes,
+        ringKeys,
         transaction,
         wire,
         scope,
@@ -405,6 +412,29 @@ class ControlOutboxRepositoryImpl internal constructor(
                 }
             }
         }
+    }
+
+    override suspend fun reconcileGroupRingKey(groupId: String): Boolean = transaction {
+        val entity = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
+        val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction false
+        val (own, others) = ringKeys.rows(groupId).partition { it.did == party.ourDid }
+        val now = clock()
+        val plan = GroupRingKeyPlan.of(
+            held = own.any { it.key != null },
+            ownN = own.firstOrNull()?.n ?: 0,
+            sent = others.associate { it.did to it.sentN },
+            recipients = party.recipients,
+            members = groupMemberDao.getMemberCount(groupId),
+            now = now,
+            newKey = GroupCallSecrets::newSecret,
+        )
+        plan.renewed?.let { ringKeys.renew(groupId, party.ourDid, it, plan.n) }
+        ringKeys.delete(groupId, plan.delete)
+        for (recipient in plan.queue) {
+            queue(ControlOutboxKind.GCALL_RING_KEY, groupId, "", "", recipient, now)
+            ringKeys.markSent(groupId, recipient, plan.n)
+        }
+        plan.renewed != null
     }
 
     override suspend fun setAvatar(jpeg: ByteArray?): Boolean = withContext(NonCancellable) {
@@ -944,6 +974,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                 if (conversation.type != ConversationType.GROUP) return null
                 Frame(GroupCallCodec.endFrameOf(GroupCallEnd(conversation.id, row.targetWireId), party.ourDid, row.recipientDid), party.ourDid)
             }
+            ControlOutboxKind.GCALL_RING_KEY.name -> ringKeyFrameFor(row, conversation, party)
             ControlOutboxKind.DEVICES.name -> row.payload?.let { Frame(DeviceFrames.frameOf(DeviceFrames.TYPE_DEVICES, it, party.ourDid, row.recipientDid), party.ourDid) }
             ControlOutboxKind.SPARE.name -> row.payload?.let { Frame(DeviceFrames.frameOf(DeviceFrames.TYPE_SPARE, it, party.ourDid, row.recipientDid), party.ourDid) }
             ControlOutboxKind.COPY.name -> row.payload?.let { Frame(it, party.ourDid) }
@@ -1039,6 +1070,13 @@ class ControlOutboxRepositoryImpl internal constructor(
         return Frame(GroupCallCodec.startFrameOf(start, party.ourDid, row.recipientDid), party.ourDid)
     }
 
+    /** The `gcall-ring-key` [row] owes, with our key in the group as it is now; null when we have none. */
+    private suspend fun ringKeyFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
+        val own = ringKeys.rows(conversation.id).firstOrNull { it.did == party.ourDid }
+        val ringKey = GroupRingKey(conversation.id, own?.key ?: return null, own.n ?: return null)
+        return Frame(GroupCallCodec.ringKeyFrameOf(ringKey, party.ourDid, row.recipientDid), party.ourDid)
+    }
+
     /** The `contact-confirm` [row] owes: only a direct chat has one, and only with a proof that reads. */
     private fun confirmFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
         if (conversation.type != ConversationType.DIRECT) return null
@@ -1127,6 +1165,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             ControlOutboxKind.GROUP_AVATAR.name,
             ControlOutboxKind.GCALL_START.name,
             ControlOutboxKind.GCALL_END.name,
+            ControlOutboxKind.GCALL_RING_KEY.name,
             ControlOutboxKind.DEVICES.name,
             ControlOutboxKind.SPARE.name,
             ControlOutboxKind.COPY.name,
@@ -1148,13 +1187,14 @@ class ControlOutboxRepositoryImpl internal constructor(
 
         private fun maxAgeOf(kind: String) = if (kind in GCALL_KINDS) GroupCallRules.ROOM_LIFETIME_MS else MAX_AGE_MS
 
-        /** The kinds that never leave before another frame to the same DID has, so a change of name or picture, a device list or a spare bundle wakes nobody. */
+        /** The kinds that never leave before another frame to the same DID has, so a change of name or picture, a ring key, a device list or a spare bundle wakes nobody. */
         private val QUIET_KINDS = setOf(
             ControlOutboxKind.PROFILE_NAME.name,
             ControlOutboxKind.PROFILE_AVATAR.name,
             ControlOutboxKind.GROUP_NAME.name,
             ControlOutboxKind.GROUP_AVATAR.name,
             ControlOutboxKind.GCALL_END.name,
+            ControlOutboxKind.GCALL_RING_KEY.name,
             ControlOutboxKind.DEVICES.name,
             ControlOutboxKind.SPARE.name,
         )
@@ -1173,6 +1213,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             ControlOutboxKind.PROFILE_AVATAR.name,
             ControlOutboxKind.GROUP_AVATAR.name,
             ControlOutboxKind.GCALL_END.name,
+            ControlOutboxKind.GCALL_RING_KEY.name,
             ControlOutboxKind.DEVICES.name,
             ControlOutboxKind.SPARE.name,
             ControlOutboxKind.COPY.name,
