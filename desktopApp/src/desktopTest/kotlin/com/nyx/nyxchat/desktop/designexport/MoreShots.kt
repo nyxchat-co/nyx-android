@@ -143,5 +143,5 @@ private fun PhoneCall() {
             viewModel.video.setScreenVisible(false)
         }
     }
-    CallRoot(viewModel = viewModel, onClose = {}, onOpenCallLog = {})
+    CallRoot(viewModel = viewModel, onClose = {})
 }

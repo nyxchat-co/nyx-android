@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.model.ThemeMode
@@ -67,6 +68,8 @@ class CallActivity : ComponentActivity() {
         lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
         if (savedInstanceState == null) act(intent)
         dismissKeyguardForPin()
+        // The ended screen of a call that needs a subscription asks for the paywall, so it stays until it is seen
+        closeWhenEndedUnseen(viewModel.state.map { it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION }, ::finishAndRemoveTask)
         setContent {
             val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
@@ -75,7 +78,6 @@ class CallActivity : ComponentActivity() {
                         CallRoot(
                             viewModel = viewModel,
                             onClose = ::finishAndRemoveTask,
-                            onOpenCallLog = ::openApp,
                             compact = inPip,
                         )
                     }
@@ -153,16 +155,10 @@ class CallActivity : ComponentActivity() {
         }
     }
 
-    private fun openApp() {
-        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
-        finishAndRemoveTask()
-    }
-
     companion object {
         const val ACTION_SHOW = "com.nyx.nyxchat.call.SHOW"
         const val ACTION_ANSWER = "com.nyx.nyxchat.call.ANSWER"
         const val ACTION_HANG_UP = "com.nyx.nyxchat.call.HANG_UP"
-        const val ACTION_SHOW_LOG = "com.nyx.nyxchat.call.SHOW_LOG"
 
         fun intent(context: Context): Intent = Intent(context, CallActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

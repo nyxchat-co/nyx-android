@@ -25,6 +25,7 @@ import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.ui.notification.NotificationIntents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -202,7 +203,7 @@ class CallSurfaceFollowTest {
             shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             val context = BackgroundContext(app)
             val ringer = CallRinger(context)
-            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
+            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer, NotificationIntents(context)) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
         }
 
         val ring: Notification get() = shadowOf(manager).getNotification(CallNotifications.RING_ID)

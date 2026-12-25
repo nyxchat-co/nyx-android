@@ -32,6 +32,9 @@ enum class NotificationRoute(internal val extra: String) {
      * message opens, otherwise the Chats tab.
      */
     NEW_MESSAGE("new_message"),
+
+    /** The Calls tab, for "Missed call". */
+    CALLS("calls"),
 }
 
 /**

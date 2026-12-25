@@ -17,9 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
+import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
@@ -29,6 +32,7 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.applyWindowTheme
 import com.nyx.nyxchat.ui.theme.nyxColorsFor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -66,6 +70,11 @@ class GroupCallActivity : ComponentActivity() {
         if (savedInstanceState == null && !takeJoin(intent)) {
             finish()
             return
+        }
+        // As the 1:1 call's: the paywall is asked for by the ended screen
+        closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
+            viewModel.dismiss()
+            finishAndRemoveTask()
         }
         setContent {
             val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()

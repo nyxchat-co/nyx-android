@@ -54,7 +54,6 @@ private const val AVATAR_CENTRE_FRACTION = 0.3f
 fun CallRoot(
     viewModel: CallViewModel,
     onClose: () -> Unit,
-    onOpenCallLog: () -> Unit,
     compact: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()

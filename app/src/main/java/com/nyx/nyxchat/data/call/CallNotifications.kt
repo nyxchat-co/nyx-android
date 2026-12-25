@@ -12,6 +12,8 @@ import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.ui.notification.NotificationIntents
+import com.nyx.nyxchat.ui.notification.NotificationRoute
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +28,7 @@ class CallNotifications @Inject constructor(
     @ApplicationContext private val context: Context,
     private val strings: AppLanguageStrings,
     private val ringer: CallRinger,
+    private val intents: NotificationIntents,
 ) {
     private val caller: Person = Person.Builder().setName(strings.getString(R.string.call_caller_generic)).setImportant(true).build()
 
@@ -82,10 +85,11 @@ class CallNotifications @Inject constructor(
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .build()
 
+    /** A tap opens the app on the call log, past the PIN when it is locked. */
     fun missed(): Notification = NotificationChannelSpec.CALLS_MISSED.builder(context)
         .setSmallIcon(R.drawable.logo)
         .setContentTitle(strings.getString(R.string.call_notification_missed))
-        .setContentIntent(activity(CallActivity.ACTION_SHOW_LOG, REQUEST_LOG))
+        .setContentIntent(intents.forRoute(NotificationRoute.CALLS))
         .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
         .setAutoCancel(true)
         .setSilent(!doNotDisturbOff())
@@ -124,7 +128,6 @@ class CallNotifications @Inject constructor(
         private const val REQUEST_ANSWER = 2
         private const val REQUEST_DECLINE = 3
         private const val REQUEST_HANG_UP = 4
-        private const val REQUEST_LOG = 5
         private const val REQUEST_GROUP_SHOW = 6
         private const val REQUEST_GROUP_HANG_UP = 7
     }

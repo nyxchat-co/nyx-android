@@ -3,10 +3,13 @@ package com.nyx.nyxchat.data.call
 import android.Manifest
 import android.app.Application
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
+import com.nyx.nyxchat.ui.notification.NotificationIntents
+import com.nyx.nyxchat.ui.notification.NotificationRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +30,7 @@ class CallDeclineActionTest {
         val strings = AppLanguageStrings(app)
         NotificationChannelRegistry(app, strings).register()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        val notifications = CallNotifications(app, strings, CallRinger(app))
+        val notifications = CallNotifications(app, strings, CallRinger(app), NotificationIntents(app))
 
         // When
         val ring = notifications.incoming(fullScreenAllowed = false, aloud = false)
@@ -46,7 +49,7 @@ class CallDeclineActionTest {
         val app: Application = RuntimeEnvironment.getApplication()
         val strings = AppLanguageStrings(app)
         NotificationChannelRegistry(app, strings).register()
-        val notifications = CallNotifications(app, strings, CallRinger(app))
+        val notifications = CallNotifications(app, strings, CallRinger(app), NotificationIntents(app))
         listOf(
             false to (CallActivity::class.java.name to CallActivity::class.java.name),
             true to (GroupCallActivity::class.java.name to GroupCallNotificationReceiver::class.java.name),
@@ -58,5 +61,19 @@ class CallDeclineActionTest {
             assertEquals("group: $group", targets.second, hangUp.savedIntent.component?.className)
             assertEquals("group: $group", group, hangUp.isBroadcastIntent)
         }
+    }
+
+    @Test
+    fun `the missed-call notification opens the main window, on the calls`() {
+        val app: Application = RuntimeEnvironment.getApplication()
+        val strings = AppLanguageStrings(app)
+        NotificationChannelRegistry(app, strings).register()
+        val intents = NotificationIntents(app)
+
+        val tap = shadowOf(CallNotifications(app, strings, CallRinger(app), intents).missed().contentIntent)
+
+        assertTrue(tap.isActivityIntent)
+        assertEquals(MainActivity::class.java.name, tap.savedIntent.component?.className)
+        assertEquals(NotificationRoute.CALLS, intents.routeOf(tap.savedIntent))
     }
 }
