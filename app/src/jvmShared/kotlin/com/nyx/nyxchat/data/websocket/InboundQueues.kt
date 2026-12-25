@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.websocket
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.websocket.WebSocketManager.Companion.TAG
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.onClosed
@@ -94,12 +95,7 @@ internal class InboundQueues {
     fun endConnection(generation: Int): Boolean = controlFrames.trySend(InboundFrame("", generation, endsConnection = true)).isSuccess
 
     /** True for a frame whose top-level `lane` is `"call"`; the text is parsed only when it names a lane at all. */
-    private fun isCallLane(frame: String): Boolean = frame.contains("\"lane\"") &&
-        try {
-            org.json.JSONObject(frame).optString("lane") == "call"
-        } catch (e: Exception) {
-            false
-        }
+    private fun isCallLane(frame: String): Boolean = frame.contains("\"lane\"") && JsonText.objectOf(frame)?.optString("lane") == "call"
 
     /**
      * Takes a queued delivery that a whistle or mailbox link read from its own socket into the main lane (a mailbox link's call-lane frame goes to the call lane),

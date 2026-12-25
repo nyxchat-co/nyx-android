@@ -1,8 +1,8 @@
 package com.nyx.nyxchat.data.websocket
 
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
+import com.nyx.nyxchat.domain.model.JsonText
 import org.json.JSONException
-import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
@@ -144,11 +144,7 @@ internal object MediatorEnvelope {
      * through untouched. A frame org.json cannot read goes to [unreadable].
      */
     fun parse(frame: String): Inbound {
-        val wrapper = try {
-            JSONObject(frame)
-        } catch (e: Exception) {
-            return unreadable(frame)
-        }
+        val wrapper = JsonText.objectOf(frame) ?: return unreadable(frame)
 
         val deliveryId = wrapper.optString(FIELD_DELIVERY_ID).takeIf { it.isNotBlank() }
 
@@ -187,7 +183,7 @@ internal object MediatorEnvelope {
     }
 
     /**
-     * A frame org.json cannot read at all. The frame is the payload whole, as it is for a readable
+     * A frame [JsonText.objectOf] does not read. The frame is the payload whole, as it is for a readable
      * object without a `json` member: Navia's JWE parser ignores members it does not know, the
      * mediator's `delivery_id` and whatever stopped org.json alike, so a frame whose top level is
      * itself a JWE unpacks when its JWE members are sound (one whose JWE sits under `json` fails to
@@ -333,14 +329,7 @@ internal object MediatorEnvelope {
      * missing or wrong-typed field means "this ACK acknowledges nothing".
      */
     fun ackIds(body: String): List<String> {
-        if (body.isBlank()) return emptyList()
-        return try {
-            val ids = JSONObject(body).optJSONArray(FIELD_IDS) ?: return emptyList()
-            (0 until ids.length()).mapNotNull { index ->
-                ids.optString(index).takeIf { it.isNotBlank() }
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        val ids = JsonText.objectOf(body)?.optJSONArray(FIELD_IDS) ?: return emptyList()
+        return (0 until ids.length()).mapNotNull { index -> ids.optString(index).takeIf { it.isNotBlank() } }
     }
 }

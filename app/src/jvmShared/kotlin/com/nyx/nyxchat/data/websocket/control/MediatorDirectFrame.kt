@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.websocket.control
 
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import org.json.JSONArray
@@ -79,7 +80,7 @@ internal object MediatorDirectFrame {
      * @param aheadMs this phone's clock ahead of the mediator's on the connection, or null when it is not known
      */
     fun sessionOf(ackBody: String, aheadMs: Long? = null): MediatorSession? {
-        val session = objectOf(ackBody)?.opt(FIELD_SESSION) as? JSONObject ?: return null
+        val session = JsonText.objectOf(ackBody)?.opt(FIELD_SESSION) as? JSONObject ?: return null
         val nonce = session.opt(FIELD_NONCE) as? String ?: return null
         if (nonce.length !in 1..MAX_NONCE_LENGTH || nonce.any { it !in '!'..'~' }) return null
 
@@ -118,7 +119,7 @@ internal object MediatorDirectFrame {
      */
     fun helloChallengeOf(frame: String): String? {
         if (frame.length > MAX_HELLO_FRAME_LENGTH) return null
-        val fields = objectOf(frame) ?: return null
+        val fields = JsonText.objectOf(frame) ?: return null
         if (fields.opt(FIELD_TYPE) != TYPE_HELLO) return null
         val challenge = fields.opt(FIELD_CHALLENGE) as? String ?: return null
         if (challenge.length !in 1..MAX_CHALLENGE_LENGTH || !challenge.all(::isBase64Url)) return null
@@ -133,7 +134,7 @@ internal object MediatorDirectFrame {
      */
     fun helloPowOf(frame: String): PowOffer? {
         if (helloChallengeOf(frame) == null) return null
-        val pow = objectOf(frame)?.opt(FIELD_POW) as? JSONObject ?: return null
+        val pow = JsonText.objectOf(frame)?.opt(FIELD_POW) as? JSONObject ?: return null
         val alg = pow.opt(FIELD_ALG) as? String ?: return null
         val known = bitsOf(pow.opt(FIELD_BITS_KNOWN)) ?: return null
         val new = bitsOf(pow.opt(FIELD_BITS_NEW)) ?: return null
@@ -185,7 +186,7 @@ internal object MediatorDirectFrame {
      * coerced.
      */
     fun nackOf(body: String): Nack {
-        val fields = objectOf(body)
+        val fields = JsonText.objectOf(body)
         val code = NackCode.fromWire(fields?.opt(FIELD_CODE) as? String)
         val retryAfter = when (val raw = fields?.opt(FIELD_RETRY_AFTER)) {
             is Int -> raw.toLong()
@@ -196,11 +197,5 @@ internal object MediatorDirectFrame {
     }
 
     /** The `request_id` by which a content reply names the request it answers, or null when it is missing, blank or not a string. */
-    fun requestIdOf(body: String): String? = (objectOf(body)?.opt(FIELD_REQUEST_ID) as? String)?.takeIf { it.isNotBlank() }
-
-    private fun objectOf(text: String): JSONObject? = try {
-        JSONObject(text)
-    } catch (e: Exception) {
-        null
-    }
+    fun requestIdOf(body: String): String? = (JsonText.objectOf(body)?.opt(FIELD_REQUEST_ID) as? String)?.takeIf { it.isNotBlank() }
 }

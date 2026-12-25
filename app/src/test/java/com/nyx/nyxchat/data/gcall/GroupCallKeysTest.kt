@@ -105,6 +105,7 @@ class GroupCallKeysTest {
             "index outside the ring" to (bobPid to packet(bobPid, message(index = 16))),
             "unknown type" to (bobPid to packet(bobPid, message(type = "other"))),
             "not json" to (bobPid to packet(bobPid, "not json".toByteArray())),
+            "over the limits" to (bobPid to packet(bobPid, (String(message()).dropLast(1) + ",\"x\":" + "[".repeat(65) + "]".repeat(65) + "}").toByteArray())),
             "a cover" to (bobPid to GroupCallEnvelope.cover(dcKey, bobPid, ourPid)),
             "a packet of the wrong size" to (bobPid to ByteArray(100)),
             "a packet sealed for another pid" to (bobPid to GroupCallEnvelope.seal(dcKey, bobPid, carolPid, message())!!),

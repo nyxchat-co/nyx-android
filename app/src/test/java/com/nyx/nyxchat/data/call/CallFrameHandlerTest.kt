@@ -127,6 +127,14 @@ class CallFrameHandlerTest {
     }
 
     @Test
+    fun `should drop an unreadable signal after its ACK`() = runTest {
+        handOver(frame, """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"pad":""" + "[".repeat(100_000))
+
+        assertEquals(listOf("d1"), acked)
+        verify(runtime, never()).onSignal(any(), any(), any())
+    }
+
+    @Test
     fun `should count the body in UTF-8 bytes against the 48 KiB cap`() = runTest {
         // 30 000 two-byte characters: under the cap in UTF-16 units, over it in bytes
         val wide = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"pad":"${"é".repeat(30_000)}"}"""

@@ -292,7 +292,12 @@ class WebSocketManagerInboxJournalTest {
     // (d) a handler that throws
 
     @Test
-    fun `a handler that throws sends no ACK and counts an attempt, and the fifth failure marks the row DEAD and ACKs it`() = runTest {
+    fun `a handler that throws sends no ACK and counts an attempt, and the fifth failure marks the row DEAD and ACKs it`() = endsAfterItsAttempts { IllegalStateException("handler failure") }
+
+    @Test
+    fun `a handler that ends in an error is counted like one that throws`() = endsAfterItsAttempts { StackOverflowError() }
+
+    private fun endsAfterItsAttempts(failure: () -> Throwable) = runTest {
         // Given - a handler that always fails
         stubInbound()
         val payload = frame("p-1", message("m-1"))
@@ -300,7 +305,7 @@ class WebSocketManagerInboxJournalTest {
         val manager = manager(processScope())
         manager.addMessageHandler(HANDLER_ID) { json ->
             attempts += idOf(json)
-            throw IllegalStateException("handler failure")
+            throw failure()
         }
         val max = AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS
 

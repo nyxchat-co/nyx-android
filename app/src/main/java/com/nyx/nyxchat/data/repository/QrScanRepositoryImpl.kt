@@ -8,6 +8,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.CameraPermissionState
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.model.QrScanResult
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.repository.QrScanRepository
@@ -15,8 +16,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.json.JSONException
-import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -99,11 +98,7 @@ class QrScanRepositoryImpl @Inject constructor(
         // A code to link a device belongs to the Linked devices scanner alone
         if (com.nyx.nyxchat.domain.devices.LinkCodec.isLink(code)) return false
 
-        val json = try {
-            JSONObject(code)
-        } catch (e: JSONException) {
-            return false
-        }
+        val json = JsonText.objectOf(code) ?: return false
 
         val did = json.optString("did")
         if (!did.startsWith(AppConstants.Invite.DID_PEER_PREFIX)) return false

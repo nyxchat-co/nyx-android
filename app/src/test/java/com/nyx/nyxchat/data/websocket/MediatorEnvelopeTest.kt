@@ -554,6 +554,17 @@ class MediatorEnvelopeTest {
     }
 
     @Test
+    fun `should pass an unreadable frame on whole, with its delivery id, and read no ids from an unreadable body`() {
+        val unreadable = """{"delivery_id":"d-1","ids":["a"],"json":""" + "[".repeat(100_000) + "]".repeat(100_000) + "}"
+
+        val inbound = MediatorEnvelope.parse(unreadable)
+
+        assertEquals("d-1", inbound.deliveryId)
+        assertEquals(unreadable, inbound.payload)
+        assertEquals(emptyList<String>(), MediatorEnvelope.ackIds(unreadable))
+    }
+
+    @Test
     fun `should return no ids when the ACK body is blank or unparseable`() {
         assertTrue(MediatorEnvelope.ackIds("").isEmpty())
         assertTrue(MediatorEnvelope.ackIds("not json at all").isEmpty())

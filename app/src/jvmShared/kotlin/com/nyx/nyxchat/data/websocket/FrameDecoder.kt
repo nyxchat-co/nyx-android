@@ -309,6 +309,8 @@ internal class FrameDecoder(
                 return
             } catch (e: Exception) {
                 settleFailedUnpack(e, envelope, frame)
+            } catch (e: StackOverflowError) {
+                settleFailedUnpack(IllegalStateException(e), envelope, frame)
             }
         } catch (e: CancellationException) {
             throw e

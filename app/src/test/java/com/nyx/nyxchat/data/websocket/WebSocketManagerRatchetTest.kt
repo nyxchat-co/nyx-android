@@ -71,6 +71,7 @@ class WebSocketManagerRatchetTest {
         const val TYPE_CHAT = "https://example.org/protocols/basic/1.0/message"
         const val ME = "did:peer:2.EzOwnDid"
         const val PEER = "did:peer:2.EzPeerDid"
+        const val STRANGER = "did:peer:2.EzStrangerDid"
         const val HANDLER_ID = "recorder"
         const val ID = "11111111-1111-4111-8111-111111111111"
     }
@@ -170,20 +171,25 @@ class WebSocketManagerRatchetTest {
         return acks.allValues.map { JSONObject(it).getJSONObject("body").getJSONArray("ids").getString(0) }
     }
 
-    /** The outer message of a pre-key message from [PEER]: a peer's device that holds our bundle. */
-    private suspend fun preKeyFrom(peer: RatchetService, peerCrypto: FakeRatchetCrypto, id: String): UnpackedMessage {
-        val inner = RatchetWire.innerBytes(id, TYPE_CHAT, "{}", 1_700_000_000_000L)
-        val ct = peer.encrypt(PEER, ME, inner)
+    /** The outer message of a pre-key message from [from]: a peer's device that holds our bundle. */
+    private suspend fun preKeyFrom(
+        peer: RatchetService,
+        peerCrypto: FakeRatchetCrypto,
+        id: String,
+        from: String = PEER,
+        inner: ByteArray = RatchetWire.innerBytes(id, TYPE_CHAT, "{}", 1_700_000_000_000L),
+    ): UnpackedMessage {
+        val ct = peer.encrypt(from, ME, inner)
         return unpackedOf(
             id = "outer-$id",
             msgType = RatchetWire.TYPE_MSG,
             body = RatchetWire.outerBody(ct),
-            from = PEER,
+            from = from,
             to = listOf(ME),
         )
     }
 
-    private suspend fun peerService(): Pair<RatchetService, FakeRatchetCrypto> {
+    private suspend fun peerService(did: String = PEER): Pair<RatchetService, FakeRatchetCrypto> {
         val direct = Executor { it.run() }
         val peerDb = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
             .allowMainThreadQueries()
@@ -214,7 +220,7 @@ class WebSocketManagerRatchetTest {
             dagger.Lazy { mock<RatchetInitSender>() },
             { 1_700_000_000_000L },
         )
-        peer.startOutbound(PEER, ME, service.mintBundle(ME))
+        peer.startOutbound(did, ME, service.mintBundle(ME))
         return peer to crypto
     }
 
@@ -318,6 +324,62 @@ class WebSocketManagerRatchetTest {
         assertEquals(1, events.size)
         assertNotNull(database.ratchetDao().sessionsOf(ME, PEER).firstOrNull())
         assertEquals(listOf("delivery-2"), ackedIds())
+    }
+
+    @Test
+    fun `a frame that cannot be admitted is ACKed with nothing stored, and the next one is handled`() = runTest {
+        stubInbound()
+        val (peer, crypto) = peerService()
+        val events = mutableListOf<String>()
+        val manager = manager(processScope())
+        manager.addMessageHandler(HANDLER_ID) { json -> events += JSONObject(json).getString("id") }
+        journal.beforeAdmit = { throw StackOverflowError() }
+
+        manager.onInboundFrame(delivery("delivery-1", frame("p-1", preKeyFrom(peer, crypto, ID))))
+        advanceUntilIdle()
+
+        assertEquals(0, journal.count())
+        assertNull(database.ratchetDao().sessionsOf(ME, PEER).firstOrNull())
+        assertEquals(listOf("delivery-1"), ackedIds())
+
+        journal.beforeAdmit = {}
+        val next = "11111111-1111-4111-8111-111111111112"
+        manager.onInboundFrame(delivery("delivery-2", frame("p-2", preKeyFrom(peer, crypto, next))))
+        advanceUntilIdle()
+
+        assertEquals(listOf(next), events)
+    }
+
+    @Test
+    fun `an unreadable inner message is dropped and ACKed for good, and the next one is handled`() = dropsForGood("[".repeat(100_000))
+
+    @Test
+    fun `an inner message over the parsing limits is dropped and ACKed for good, and the next one is handled`() = dropsForGood("""{"id":"$ID","type":"t","body":"b","x":[""" + "{},".repeat(4 * 1024 * 1024 / 3) + "0]}")
+
+    private fun dropsForGood(inner: String) = runTest {
+        stubInbound()
+        val (peer, crypto) = peerService(STRANGER)
+        val events = mutableListOf<String>()
+        val first = processScope()
+        val before = manager(first)
+        before.addMessageHandler(HANDLER_ID) { json -> events += JSONObject(json).getString("id") }
+
+        before.onInboundFrame(delivery("delivery-1", frame("p-1", preKeyFrom(peer, crypto, ID, STRANGER, inner.toByteArray()))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("delivery-1"), ackedIds())
+        assertEquals(0, journal.count())
+        assertNull(database.ratchetDao().sessionsOf(ME, STRANGER).firstOrNull())
+        first.cancel()
+
+        val after = manager(processScope())
+        after.addMessageHandler(HANDLER_ID) { json -> events += JSONObject(json).getString("id") }
+        after.replayInbox()
+        after.onInboundFrame(delivery("delivery-2", frame("p-2", preKeyFrom(peer, crypto, ID, STRANGER))))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ID), events)
+        assertEquals(listOf("delivery-1", "delivery-2"), ackedIds())
     }
 
     @Test

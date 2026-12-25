@@ -333,6 +333,8 @@ internal class InboundPipeline(
             Logger.e(TAG, "Inbound $step step raised a stray ${e.javaClass.simpleName} - continuing")
         } catch (e: Exception) {
             Logger.e(TAG, "Inbound $step step failed: ${e.javaClass.simpleName}")
+        } catch (e: StackOverflowError) {
+            Logger.e(TAG, "Inbound $step step failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -658,6 +660,9 @@ internal class InboundPipeline(
     } catch (e: Exception) {
         Logger.e(TAG, "Inbound handler failed: ${e.javaClass.simpleName}")
         e
+    } catch (e: StackOverflowError) {
+        Logger.e(TAG, "Inbound handler failed: ${e.javaClass.simpleName}")
+        IllegalStateException(e)
     }
 
     /**

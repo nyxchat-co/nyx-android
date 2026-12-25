@@ -46,4 +46,13 @@ class RatchetWireDevicesTest {
         )
         for ((case, bytes) in misread) assertNull(case, RatchetWire.parseInner(bytes)!!.dl)
     }
+
+    @Test
+    fun `an unreadable outer body or inner message is none`() {
+        val unreadable = """{"v":1,"ct":"AAA=","devices":"AAAA","id":"11111111-1111-4111-8111-111111111111","type":"t","body":"b","x":""" + "[".repeat(100_000)
+
+        assertNull(RatchetWire.ctOf(unreadable))
+        assertNull(RatchetWire.devicesOf(unreadable))
+        assertNull(RatchetWire.parseInner(unreadable.toByteArray()))
+    }
 }

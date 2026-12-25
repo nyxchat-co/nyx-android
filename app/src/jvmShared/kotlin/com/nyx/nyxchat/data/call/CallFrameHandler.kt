@@ -8,9 +8,9 @@ import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
-import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -66,11 +66,7 @@ class CallFrameHandler @Inject constructor(
             } else if (mailboxOnMain) {
                 return dropped("mailbox signal on the main socket")
             }
-            val body = try {
-                JSONObject(unpacked.body)
-            } catch (e: Exception) {
-                return dropped("body is not JSON")
-            }
+            val body = JsonText.objectOf(unpacked.body) ?: return dropped("body is not JSON")
             val parsed = codec.parse(unpacked.msgType, body, unpacked.body.toByteArray(Charsets.UTF_8).size) as? CallSignalParseResult.Valid
                 ?: return dropped("signal failed validation")
             val peer = peers.inbound(unpacked.from, to)
@@ -101,8 +97,8 @@ class CallFrameHandler @Inject constructor(
 
     /** Only the mediator sets `age_ms`; a frame without it cannot be shown to be fresh, so it counts as too old to ring. */
     private fun ageOf(frame: String): Long = try {
-        val json = JSONObject(frame)
-        if (json.has("age_ms")) json.getLong("age_ms") else CallConstants.ANSWERABLE_OFFER_AGE_MS
+        val json = JsonText.objectOf(frame)
+        if (json?.has("age_ms") == true) json.getLong("age_ms") else CallConstants.ANSWERABLE_OFFER_AGE_MS
     } catch (e: Exception) {
         CallConstants.ANSWERABLE_OFFER_AGE_MS
     }

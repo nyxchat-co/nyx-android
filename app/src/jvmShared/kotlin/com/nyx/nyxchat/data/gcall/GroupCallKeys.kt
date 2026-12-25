@@ -3,7 +3,7 @@ package com.nyx.nyxchat.data.gcall
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
-import org.json.JSONException
+import com.nyx.nyxchat.domain.model.JsonText
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.util.Base64
@@ -111,11 +111,7 @@ internal class GroupCallKeys(
         val member = memberOf(pid) ?: return Result.Dropped
         val body = GroupCallEnvelope.open(dcKey, pid, ownPid, packet)?.takeIf { it.isNotEmpty() } ?: return Result.Dropped
         val plain = cipher.open(ourDid, member, body) ?: return Result.Dropped
-        val message = try {
-            JSONObject(String(plain, Charsets.UTF_8))
-        } catch (e: JSONException) {
-            return Result.Dropped
-        }
+        val message = JsonText.objectOf(String(plain, Charsets.UTF_8)) ?: return Result.Dropped
         if (message.optString("call") != callId || message.optString("pid") != pid) return Result.Dropped
         return when (message.optString("t")) {
             "key" -> {
