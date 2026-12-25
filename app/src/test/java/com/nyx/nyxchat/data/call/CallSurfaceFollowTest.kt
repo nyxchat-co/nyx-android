@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
@@ -356,6 +357,20 @@ class CallSurfaceFollowTest {
         assertEquals(NotificationChannelSpec.CALLS_INCOMING.id, loud.channelId)
         assertNotNull(loud.fullScreenIntent)
         assertTrue(loud.flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun `should take back only the missed call when the call log was seen`() {
+        // Given - a missed call, and another call that rings
+        val background = BackgroundRing()
+        background.surface.postMissedCall()
+        background.surface.follow(CallState(CallPhase.RINGING))
+
+        // When
+        background.surface.clearMissedCall()
+
+        // Then
+        assertEquals(listOf(CallNotifications.RING_ID), background.manager.activeNotifications.map { it.id })
     }
 
     @Test

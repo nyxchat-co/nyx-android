@@ -222,6 +222,8 @@ class CallRuntime @Inject constructor(
         }
     }
 
+    override fun clearMissedCall() = surface.get().clearMissedCall()
+
     override fun setRoute(route: CallRoute) {
         system.get().requestRoute(route)
     }

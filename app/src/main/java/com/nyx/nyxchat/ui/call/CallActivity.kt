@@ -11,13 +11,16 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +32,9 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
 import com.nyx.nyxchat.ui.security.excludeFromAutofill
@@ -55,6 +61,7 @@ class CallActivity : ComponentActivity() {
     lateinit var observeScreenSecurity: ObserveScreenSecurityUseCase
 
     private val viewModel: CallViewModel by viewModels()
+    private val notifier = InAppNotifier()
     private var inPip by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,11 +81,15 @@ class CallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        CallRoot(
-                            viewModel = viewModel,
-                            onClose = ::finishAndRemoveTask,
-                            compact = inPip,
-                        )
+                        // Notices of its own: what the app says elsewhere has no place over a lock screen
+                        CompositionLocalProvider(LocalInAppNotifier provides notifier) {
+                            CallRoot(
+                                viewModel = viewModel,
+                                onClose = ::finishAndRemoveTask,
+                                compact = inPip,
+                            )
+                        }
+                        Box(Modifier.statusBarsPadding(), contentAlignment = Alignment.TopCenter) { NyxNotificationHost(notifier) }
                     }
                 }
             }

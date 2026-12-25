@@ -413,6 +413,7 @@
     <string name="group_leave_action">退出群组</string>
     <string name="group_leave_confirm_title">退出这个群组？</string>
     <string name="group_leave_confirm_body">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。</string>
+    <string name="group_leave_confirm_body_creator">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。这个群组是你创建的：你离开后，没有人能移除成员或更改群组名称。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">取消</string>
     <string name="group_left_banner">你已退出这个群组。你仍可以阅读，但无法再发送内容。</string>
@@ -494,7 +495,7 @@
     <string name="chat_menu_unblock">取消屏蔽</string>
     <string name="chat_menu_report">举报</string>
     <string name="chat_block_title">要屏蔽%1$s吗？</string>
-    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。</string>
+    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。在你们共同的群组中，仍会看到彼此的消息。</string>
     <string name="chat_blocked_bar">你已屏蔽%1$s。</string>
     <string name="chat_blocked_subtitle">已屏蔽</string>
     <string name="chat_report_title">举报%1$s</string>

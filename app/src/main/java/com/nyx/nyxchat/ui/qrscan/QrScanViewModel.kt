@@ -105,6 +105,9 @@ class QrScanViewModel @Inject constructor(
         /** How long a code's claim, receive DID and opened invite are kept to resume a failed request; the server serves the same claim for 600 s. */
         private const val ATTEMPT_TTL_MS = 10 * 60 * 1_000L
 
+        /** How long an attempt that waits for a subscription is kept: a code lives a day. */
+        private const val UNPAID_ATTEMPT_TTL_MS = 24 * 60 * 60 * 1_000L
+
         /** The errors that say what this device lacks, not how the last scan went. */
         private val DEVICE_ERRORS = setOf(QrScanError.NO_CAMERA, QrScanError.CAMERA_CHECK_FAILED, QrScanError.PERMISSION_CHECK_FAILED)
     }
@@ -153,9 +156,15 @@ class QrScanViewModel @Inject constructor(
         var myDid: String? = null
         var taken: CodeTake.Taken? = null
         var expiry: Job? = null
+
+        /** The INVITE was refused for payment. The code is used up by then, so the attempt outlives the sheet and a lock while the person subscribes. */
+        var unpaid = false
     }
 
-    /** The requests that did not finish, by a salted digest of their code. Main thread only; never saved, wiped on success, dismiss, lock and after [ATTEMPT_TTL_MS]. */
+    /**
+     * The requests that did not finish, by a salted digest of their code. Main thread only; never saved, wiped on success, dismiss, lock and
+     * after [ATTEMPT_TTL_MS], and an unpaid one only on success and after [UNPAID_ATTEMPT_TTL_MS].
+     */
     private val codeAttempts = mutableMapOf<String, CodeAttempt>()
     private val attemptSalt = ByteArray(CLAIM_BYTES).also(SecureRandom()::nextBytes)
 
@@ -202,7 +211,7 @@ class QrScanViewModel @Inject constructor(
                 )
                 // A request past its take runs to its INVITE whatever the lock; its attempt is wiped after that
                 running?.join()
-                forgetAllAttempts()
+                forgetOpenAttempts()
             }
         }
     }
@@ -566,8 +575,17 @@ class QrScanViewModel @Inject constructor(
         if (withdraw && did != null) viewModelScope.launch(NonCancellable) { takeInviteCodeUseCase.withdraw(did) }
     }
 
-    private fun forgetAllAttempts() {
-        codeAttempts.keys.toList().forEach { forgetAttempt(it, withdraw = true) }
+    /** Wipes every attempt but the unpaid ones. */
+    private fun forgetOpenAttempts() {
+        codeAttempts.filterValues { !it.unpaid }.keys.forEach { forgetAttempt(it, withdraw = true) }
+    }
+
+    private fun expireAfter(ttlMs: Long, key: String, attempt: CodeAttempt) {
+        attempt.expiry?.cancel()
+        attempt.expiry = viewModelScope.launch {
+            delay(ttlMs)
+            forgetAttempt(key, withdraw = true)
+        }
     }
 
     /**
@@ -625,12 +643,7 @@ class QrScanViewModel @Inject constructor(
         val myName = ownName() ?: return codeProblem(CodeEntryProblem.Failed)
         val key = attemptKey(code)
         val attempt = codeAttempts.getOrPut(key) {
-            CodeAttempt(ByteArray(CLAIM_BYTES).also(SecureRandom()::nextBytes)).also { fresh ->
-                fresh.expiry = viewModelScope.launch {
-                    delay(ATTEMPT_TTL_MS)
-                    forgetAttempt(key, withdraw = true)
-                }
-            }
+            CodeAttempt(ByteArray(CLAIM_BYTES).also(SecureRandom()::nextBytes)).also { expireAfter(ATTEMPT_TTL_MS, key, it) }
         }
         // From the take to the INVITE the request is not cancelled: a lock or a closed screen must not leave a taken code unsent
         withContext(NonCancellable) { resumeRequest(code, key, attempt, myName, note) }
@@ -652,6 +665,9 @@ class QrScanViewModel @Inject constructor(
                 return codeProblem(CodeEntryProblem.Failed)
             }
             attempt.myDid = myDid
+        } else if (attempt.unpaid && sendAuthMessageUseCase.advertise(myDid).isFailure) {
+            // The connection it was advertised on may have ended since
+            return codeProblem(CodeEntryProblem.Failed)
         }
 
         val taken = attempt.taken ?: when (val result = takeInviteCodeUseCase(code, myDid, attempt.claim)) {
@@ -687,7 +703,13 @@ class QrScanViewModel @Inject constructor(
         } else {
             // The INVITE never left, so its row goes; the taken invite and the DID stay for the next try of this code
             deleteConversationUseCase(pendingRow.id)
-            if (result.exceptionOrNull() is PaymentRequiredException) paywall.open(PaywallReason.FIRST_CONTACT)
+            if (result.exceptionOrNull() is PaymentRequiredException) {
+                if (!attempt.unpaid) {
+                    attempt.unpaid = true
+                    expireAfter(UNPAID_ATTEMPT_TTL_MS, key, attempt)
+                }
+                paywall.open(PaywallReason.FIRST_CONTACT)
+            }
             codeProblem(CodeEntryProblem.Failed)
         }
     }
@@ -717,7 +739,7 @@ class QrScanViewModel @Inject constructor(
     /** The sheet was closed or its sent notice was shown. */
     fun onCodeEntryDismissed() {
         if (_uiState.value.codeEntry.isSending) return
-        forgetAllAttempts()
+        forgetOpenAttempts()
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState())
     }
 

@@ -153,7 +153,7 @@
     <string name="delete_account_confirm_message">What the server keeps for you and everything in Nyx on this phone will be gone for good.</string>
     <string name="delete_account_step_up_subtitle">Enter your PIN to erase everything.</string>
     <string name="delete_account_progress">Erasing…</string>
-    <string name="delete_account_failed">Nyx could not reach the server, so what it keeps for you is still there. Try again, or erase this phone now: what the server holds then expires by itself within 90 days.</string>
+    <string name="delete_account_failed">Nyx could not erase everything on the server. Try again, or erase this phone now: what the server holds then expires by itself within 90 days.</string>
     <string name="delete_account_retry">Try again</string>
     <string name="delete_account_erase_only">Erase this phone only</string>
     <string name="delete_account_wipe_failed">The server no longer keeps anything for you, but Nyx could not erase this phone. Erase it now.</string>

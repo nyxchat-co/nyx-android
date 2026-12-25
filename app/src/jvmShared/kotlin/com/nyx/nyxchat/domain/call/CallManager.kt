@@ -272,7 +272,7 @@ class CallManager(
             if (record == null || pinRequested) {
                 false
             } else if (presentation(record) == CallPresentation.NAMED) {
-                // Answer on the notification answers a named ring at once, with audio, as a headset does
+                // Answer on the notification answers a named ring at once, with audio, as a headset does, once the microphone is granted
                 if (record.direction == CallDirection.INCOMING && environment.keysOpen()) {
                     acceptCall(record, CallMedia.AUDIO)
                 } else {
@@ -328,16 +328,16 @@ class CallManager(
         if (callId != null && record.callId != callId) return false
         if (leavesTor(record.peer) && !warned) return false
         if (presentation(record) != CallPresentation.NAMED) return false
-        acceptCall(record, media, warned)
-        return true
+        return acceptCall(record, media, warned)
     }
 
     /**
      * [warned] is true only from [accept] with the person's confirmation: an answer from a headset or a notification never is.
-     * Such an answer on a call that shows the IP warning answers nothing and raises the ring, where the warning is shown. Returns whether the call was answered.
+     * Such an answer on a call that shows the IP warning answers nothing and raises the ring, where the warning is shown. So does any answer
+     * while the microphone is not granted, as the ring's own Answer asks for it. Returns whether the call was answered.
      */
     private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false): Boolean {
-        if (leavesTor(record.peer) && !warned) {
+        if ((leavesTor(record.peer) && !warned) || !environment.microphoneGranted()) {
             emit(CallEffect.RaiseFullScreenRing)
             return false
         }

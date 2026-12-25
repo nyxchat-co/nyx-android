@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.main
 
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.conversation.usecase.CanOpenChatUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.ObserveUnreadCountUseCase
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
@@ -30,7 +31,7 @@ import org.mockito.kotlin.whenever
  * things that can go wrong with it: it never starts at a stale number, it follows the stream, and
  * a broken stream does not take the whole shell down with it. A tab on screen takes the
  * notifications of the kinds it lists out of the shade (`docs/protocols/push.md`, "What a woken app does"): the chat
- * list those of chat messages and connections, the Whistles tab those of whistle messages.
+ * list those of chat messages and connections, the Whistles tab those of whistle messages, the Calls tab the missed call.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModelTest {
@@ -43,6 +44,7 @@ class MainViewModelTest {
     private val keepWakeHintsFresh: KeepWakeHintsFreshUseCase = mock()
     private val canOpenChat: CanOpenChatUseCase = mock()
     private val authStateManager: AuthenticationStateManager = mock()
+    private val calls: CallController = mock()
 
     @Test
     fun `should start at zero before the unread stream emits`() = runTest {
@@ -50,7 +52,7 @@ class MainViewModelTest {
         whenever(observeUnreadCountUseCase()).thenReturn(flow { })
 
         // When
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
         advanceUntilIdle()
 
         // Then
@@ -62,7 +64,7 @@ class MainViewModelTest {
         // Given
         val source = MutableStateFlow(0)
         whenever(observeUnreadCountUseCase()).thenReturn(source)
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         // WhileSubscribed only runs the upstream while somebody is collecting
         val collector = launch { viewModel.unreadCount.collect { } }
@@ -83,7 +85,7 @@ class MainViewModelTest {
         // Given - the database read blows up rather than emitting
         whenever(observeUnreadCountUseCase())
             .thenReturn(flow { throw IllegalStateException("database unavailable") })
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         val collector = launch { viewModel.unreadCount.collect { } }
         advanceUntilIdle()
@@ -98,7 +100,7 @@ class MainViewModelTest {
     fun `should surface the unread count once the stream emits`() = runTest {
         // Given
         whenever(observeUnreadCountUseCase()).thenReturn(flowOf(42))
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         // When
         val collector = launch { viewModel.unreadCount.collect { } }
@@ -114,7 +116,7 @@ class MainViewModelTest {
     fun `should clear the chat, connection, message and reaction notifications each time the chat list is shown`() = runTest {
         // Given
         whenever(observeUnreadCountUseCase()).thenReturn(flowOf(0))
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
         verify(clearIncomingNotifications, never()).invoke(any())
 
         // When - the Chats tab is shown, then shown again after a conversation
@@ -130,7 +132,7 @@ class MainViewModelTest {
     fun `should clear the whistle notification when the Whistles tab is shown`() = runTest {
         // Given
         whenever(observeUnreadCountUseCase()).thenReturn(flowOf(0))
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         // When
         viewModel.onTabShown(BottomNavItem.WHISTLES)
@@ -141,16 +143,18 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `should clear nothing on the tabs that list no conversations`() = runTest {
+    fun `should take back the missed call when the Calls tab is shown, and nothing on Settings`() = runTest {
         // Given
         whenever(observeUnreadCountUseCase()).thenReturn(flowOf(0))
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         // When
-        viewModel.onTabShown(BottomNavItem.CALLS)
         viewModel.onTabShown(BottomNavItem.SETTINGS)
+        verify(calls, never()).clearMissedCall()
+        viewModel.onTabShown(BottomNavItem.CALLS)
 
         // Then
+        verify(calls).clearMissedCall()
         verify(clearIncomingNotifications, never()).invoke(any())
     }
 
@@ -160,7 +164,7 @@ class MainViewModelTest {
         val isLocked = MutableStateFlow(true)
         whenever(authStateManager.isLocked).thenReturn(isLocked)
         whenever(observeUnreadCountUseCase()).thenReturn(flow { })
-        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager)
+        val viewModel = MainViewModel(observeUnreadCountUseCase, clearIncomingNotifications, keepWakeHintsFresh, canOpenChat, mock(), authStateManager, calls)
 
         // When
         val waiting = launch { viewModel.awaitUnlocked() }

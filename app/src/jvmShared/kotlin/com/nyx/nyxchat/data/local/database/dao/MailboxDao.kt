@@ -79,6 +79,19 @@ interface MailboxDao {
     @Query("UPDATE mailboxes SET replaces = NULL WHERE did = :did")
     suspend fun clearRebind(did: String)
 
+    /**
+     * Notes that the contact of [conversation] did not follow its move. The note is a row of `sync_revs`, which holds what only this
+     * device knows of a chat and which no backup carries.
+     */
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('$QUIET_MOVE' || :conversation, 1)")
+    suspend fun markQuietMove(conversation: String)
+
+    @Query("DELETE FROM sync_revs WHERE scope = '$QUIET_MOVE' || :conversation")
+    suspend fun clearQuietMove(conversation: String)
+
+    @Query("SELECT id FROM conversations WHERE '$QUIET_MOVE' || id IN (SELECT scope FROM sync_revs)")
+    suspend fun quietMoves(): List<String>
+
     @Query("SELECT * FROM mailboxes WHERE wake_key = :wakeKey")
     suspend fun byWakeKey(wakeKey: String): MailboxEntity?
 
@@ -102,6 +115,10 @@ interface MailboxDao {
 
     @Query("UPDATE mailboxes SET established = 1, last_auth_at = :at WHERE did = :did")
     suspend fun markAuthenticated(did: String, at: Long)
+
+    companion object {
+        const val QUIET_MOVE = "quiet-move:"
+    }
 }
 
 /** One mailbox as the wake store sees it: its key, where it stands, the chat it carries and that chat's mute ([mutedUntil] null when not muted) and block. */

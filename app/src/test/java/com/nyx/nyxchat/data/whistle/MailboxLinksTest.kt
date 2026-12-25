@@ -143,6 +143,9 @@ class MailboxLinksTest {
         override suspend fun markTraffic(did: String, at: Long) {
             rows[did] = rows.getValue(did).copy(lastTrafficAt = at)
         }
+        override suspend fun markQuietMove(conversation: String) = Unit
+        override suspend fun clearQuietMove(conversation: String) = Unit
+        override suspend fun quietMoves(): List<String> = emptyList()
     }
 
     private val tor: TorController = mock()

@@ -958,6 +958,18 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `should say that the disk is full and keep nothing when a restore finds no space`() = runTest {
+        Seed.populate(source, whistle = false)
+        source.put("contacts", "id" to "long", "display_name" to "x".repeat(100_000), "did" to "did:peer:long")
+        val bytes = backup()
+        // SQLite takes no page beyond the ones the empty database has
+        target.database.openHelper.writableDatabase.query("PRAGMA max_page_count = 1").use { it.moveToFirst() }
+
+        assertEquals(BackupFailure.NoSpace, restoreFailure(bytes))
+        assertNothingKept()
+    }
+
+    @Test
     fun `should refuse an archive with a media name that could escape the directory`() = runTest {
         val hostile = BackupKit.bytesOf { out ->
             kotlinx.coroutines.runBlocking {

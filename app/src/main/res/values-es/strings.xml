@@ -413,6 +413,7 @@
     <string name="group_leave_action">Salir del grupo</string>
     <string name="group_leave_confirm_title">¿Salir de este grupo?</string>
     <string name="group_leave_confirm_body">Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo.</string>
+    <string name="group_leave_confirm_body_creator">Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo. Tú creaste este grupo: cuando salgas, nadie podrá quitar miembros ni cambiarle el nombre.</string>
     <string name="group_leave_confirm_confirm">Salir</string>
     <string name="group_leave_confirm_cancel">Cancelar</string>
     <string name="group_left_banner">Saliste de este grupo. Puedes seguir leyéndolo, pero ya no puedes enviar nada.</string>
@@ -494,7 +495,7 @@
     <string name="chat_menu_unblock">Desbloquear</string>
     <string name="chat_menu_report">Denunciar</string>
     <string name="chat_block_title">¿Bloquear a %1$s?</string>
-    <string name="chat_block_message">No podrá enviarte mensajes ni llamarte, y no se le avisará.</string>
+    <string name="chat_block_message">No podrá enviarte mensajes ni llamarte, y no se le avisará. En los grupos en común seguirán viéndose los mensajes de ambos.</string>
     <string name="chat_blocked_bar">Has bloqueado a %1$s.</string>
     <string name="chat_blocked_subtitle">Bloqueado</string>
     <string name="chat_report_title">Denunciar a %1$s</string>

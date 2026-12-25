@@ -317,6 +317,43 @@ class CallManagerIncomingTest {
     }
 
     @Test
+    fun `should keep a ring named and unanswered while the microphone is not granted, and answer it once it is`() = runTest {
+        val answers = mapOf<String, suspend CallHarness.() -> Unit>(
+            "Answer on a named ring" to { handle(CallEvent.AnswerTapped) },
+            "a system answer" to { handle(CallEvent.SystemAnswer) },
+            "Answer, then the PIN" to {
+                environment.keyguardLocked = true
+                handle(CallEvent.LockStateChanged)
+                handle(CallEvent.AnswerTapped)
+                handle(CallEvent.PinVerified)
+            },
+        )
+        answers.forEach { (path, answer) ->
+            // Given
+            val device = CallHarness(this)
+            device.environment.microphoneGranted = false
+            device.receive(offer(callId))
+            device.take()
+
+            // When
+            device.answer()
+
+            // Then
+            assertEquals(path, CallPhase.RINGING, device.state.phase)
+            assertEquals(path, CallPresentation.NAMED, device.state.call?.presentation)
+            assertFalse(path, device.state.pinRequested)
+            assertEquals(path, listOf<CallEffect>(CallEffect.RaiseFullScreenRing), device.take())
+
+            // When - the named ring asked for it
+            device.environment.microphoneGranted = true
+            device.handle(CallEvent.Accept(CallMedia.AUDIO, callId = callId))
+
+            // Then
+            assertEquals(path, CallPhase.ACCEPTING, device.state.phase)
+        }
+    }
+
+    @Test
     fun `should leave Accept a separate tap when the PIN was entered without tapping Answer`() = runTest {
         // Given a generic ring whose screen was opened from a notification
         val device = CallHarness(this)

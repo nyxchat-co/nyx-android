@@ -14,7 +14,7 @@ import com.nyx.nyxchat.domain.notification.model.NotificationKind
 interface IncomingNotifier {
     /**
      * Something of [kind] was stored. Posts that kind's fixed notification while the app is not in
-     * the foreground, and nothing while it is. Never throws.
+     * the foreground, silently while only a call's window is, and nothing otherwise. Never throws.
      */
     fun notifyIncoming(kind: NotificationKind)
 

@@ -65,6 +65,7 @@
     <string name="forward_empty">Nijedan razgovor nije pronađen</string>
     <string name="forward_started">Prosleđivanje…</string>
     <string name="forward_refused">Ove poruke se ne mogu proslediti</string>
+    <string name="forward_refused_not_here">Neka fotografija ili datoteka iz ovih poruka nije na ovom uređaju. Prvo je preuzmi.</string>
     <string name="forward_refused_targets">Nijedan od ovih razgovora ne prima prosleđene poruke</string>
     <plurals name="message_delete_title">
         <item quantity="one">Obrisati %d poruku?</item>

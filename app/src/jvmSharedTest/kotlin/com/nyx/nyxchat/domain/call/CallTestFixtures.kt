@@ -49,6 +49,7 @@ internal class FakeCallEnvironment : CallEnvironment {
     var keyguardLocked = false
     var inForeground = true
     var usesTor = false
+    var microphoneGranted = true
     var otherCallEngaged = false
 
     /** No keys at all: the app lock closed the session. */
@@ -68,6 +69,7 @@ internal class FakeCallEnvironment : CallEnvironment {
     override fun keyguardLocked(): Boolean = keyguardLocked
     override fun inForeground(): Boolean = inForeground
     override fun usesTor(): Boolean = usesTor
+    override fun microphoneGranted(): Boolean = microphoneGranted
     override fun otherCallEngaged(): Boolean = otherCallEngaged
 }
 

@@ -703,7 +703,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val key = chatDeleteKey(row, to)
             if (key in chatDeletesDelivered) continue
             val spent = attempts[key] ?: 0
-            if (spent >= MAX_ATTEMPTS) {
+            if (spent >= MAX_ATTEMPTS || to in tally.unpaid) {
                 owed = true
                 continue
             }
@@ -724,6 +724,11 @@ class ControlOutboxRepositoryImpl internal constructor(
                     owed = true
                 }
                 WireResult.UNCONFIRMED -> owed = true
+                WireResult.UNPAID -> {
+                    attempts[key] = spent
+                    tally.unpaid += to
+                    owed = true
+                }
                 WireResult.HELD -> {
                     attempts[key] = spent
                     tally.held = true
@@ -754,7 +759,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         val key = keyOf(row)
         val spent = attempts[key] ?: 0
-        if (spent >= MAX_ATTEMPTS) return true
+        if (spent >= MAX_ATTEMPTS || row.recipientDid in tally.unpaid) return true
 
         val frame = frameFor(row)
         if (frame == null) {
@@ -792,6 +797,10 @@ class ControlOutboxRepositoryImpl internal constructor(
             }
             WireResult.NO_SESSION -> attempts[key] = spent
             WireResult.UNCONFIRMED -> Unit
+            WireResult.UNPAID -> {
+                attempts[key] = spent
+                tally.unpaid += row.recipientDid
+            }
             WireResult.HELD -> {
                 attempts[key] = spent
                 tally.held = true
@@ -837,7 +846,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         if (fresh.isEmpty()) return true
         val spent = attempts[key] ?: 0
-        if (spent >= MAX_ATTEMPTS) return true
+        if (spent >= MAX_ATTEMPTS || recipient in tally.unpaid) return true
 
         val entity = conversationDao.getConversationById(conversationId)
         val party = entity?.let { ControlParty.of(ConversationMapper.toDomainModel(it), groupMemberDao, devices) }
@@ -872,6 +881,11 @@ class ControlOutboxRepositoryImpl internal constructor(
                     return true
                 }
                 WireResult.UNCONFIRMED -> return true
+                WireResult.UNPAID -> {
+                    attempts[key] = spentNow
+                    tally.unpaid += recipient
+                    return true
+                }
                 WireResult.HELD -> {
                     attempts[key] = spentNow
                     tally.held = true
@@ -1086,6 +1100,9 @@ class ControlOutboxRepositoryImpl internal constructor(
         var sent = 0
         var dropped = 0
         var held = false
+
+        /** The recipients nobody pays for: asked once in a pass, and their other rows wait without a frame. */
+        val unpaid = mutableSetOf<String>()
     }
 
     companion object {

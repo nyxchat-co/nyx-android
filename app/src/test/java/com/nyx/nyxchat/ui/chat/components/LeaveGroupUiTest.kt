@@ -68,6 +68,7 @@ class LeaveGroupUiTest {
         ComposeSemanticsHost {
             MyApplicationTheme {
                 LeaveGroupConfirmationContent(
+                    isCreator = false,
                     onConfirm = { answers += "leave" },
                     onDismiss = { answers += "cancel" },
                 )
@@ -85,6 +86,23 @@ class LeaveGroupUiTest {
             host.click(host.nodeWithText("Leave"))
 
             assertEquals(listOf("cancel", "leave"), answers)
+        }
+    }
+
+    @Test
+    fun `should tell the creator that nobody takes over the group`() {
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                LeaveGroupConfirmationContent(isCreator = true, onConfirm = {}, onDismiss = {})
+            }
+        }.use { host ->
+            assertTrue(
+                host.hasText(
+                    "You will stop receiving this group's messages. Its history stays on this device, " +
+                        "and you can only come back if someone invites you again. " +
+                        "You created this group: after you leave, nobody can remove members or rename it.",
+                ),
+            )
         }
     }
 

@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%1$d de %2$d chats trasladados</string>
     <string name="max_anonymity_progress_waiting">Esperando a que la otra persona abra Nyx.</string>
     <string name="max_anonymity_progress_next">Los demás se trasladan de uno en uno en los próximos días.</string>
+    <string name="max_anonymity_progress_quiet">Los demás se trasladan solos. No tienes que hacer nada.</string>
     <string name="max_anonymity_progress_back">%1$d de %2$d chats devueltos</string>
     <string name="max_anonymity_progress_back_next">Los demás vuelven de uno en uno mientras Nyx esté abierto.</string>
     <string name="max_anonymity_list_banner">Moviendo los chats a buzones privados: %1$d de %2$d. Uno a uno durante los próximos días, a propósito.</string>

@@ -145,17 +145,15 @@ class AndroidCallSurface @Inject constructor(
 
     private fun cancelRing() {
         ringLoud = false
-        try {
-            context.getSystemService(NotificationManager::class.java)?.cancel(CallNotifications.RING_ID)
-        } catch (e: RuntimeException) {
-            Logger.w(TAG, "Ring notification not cleared: ${e.javaClass.simpleName}")
-        }
+        cancel(CallNotifications.RING_ID)
     }
 
     override fun postMissedCall() {
         notify(CallNotifications.MISSED_ID, notifications.get().missed())
         lockScreenOffer.onMissedCall()
     }
+
+    override fun clearMissedCall() = cancel(CallNotifications.MISSED_ID)
 
     /** From the foreground only: `FETCHING` dials with the session the PIN just opened. */
     override fun fetchCallLane() {
@@ -168,6 +166,14 @@ class AndroidCallSurface @Inject constructor(
             context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
         } catch (e: SecurityException) {
             Logger.w(TAG, "Call notification refused: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun cancel(id: Int) {
+        try {
+            context.getSystemService(NotificationManager::class.java)?.cancel(id)
+        } catch (e: RuntimeException) {
+            Logger.w(TAG, "Call notification not cleared: ${e.javaClass.simpleName}")
         }
     }
 

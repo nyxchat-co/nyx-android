@@ -55,6 +55,9 @@ data class GroupCallState(
 ) {
     /** The call holds the device: a second call cannot start and the session stays open. */
     val isEngaged: Boolean get() = phase == GroupCallPhase.JOINING || phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING
+
+    /** Someone's camera is on, ours included, or a screen is shared. */
+    val showsVideo: Boolean get() = isEngaged && (self.cameraOn || screenSharer != null || participants.any { it.camera })
 }
 
 /** What happens to a group call. */

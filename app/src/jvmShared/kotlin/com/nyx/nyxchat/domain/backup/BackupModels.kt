@@ -51,6 +51,9 @@ sealed interface BackupFailure {
     /** This install already has an account; a restore goes onto a fresh install only. */
     data object NotFreshInstall : BackupFailure
 
+    /** The restore ran out of space on this device. Nothing was kept. */
+    data object NoSpace : BackupFailure
+
     /** Reading or writing the stream, the database or the files failed. */
     data class Io(val cause: Throwable? = null) : BackupFailure
 }

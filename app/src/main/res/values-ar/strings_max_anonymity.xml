@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">تم نقل %1$d من %2$d محادثة</string>
     <string name="max_anonymity_progress_waiting">في انتظار أن يفتح الطرف الآخر Nyx.</string>
     <string name="max_anonymity_progress_next">تُنقل بقية المحادثات واحدة تلو الأخرى خلال الأيام القادمة.</string>
+    <string name="max_anonymity_progress_quiet">تُنقل بقية المحادثات تلقائيًا. لا يلزمك فعل أي شيء.</string>
     <string name="max_anonymity_progress_back">أُعيد نقل %1$d من %2$d محادثة</string>
     <string name="max_anonymity_progress_back_next">تُعاد بقية المحادثات واحدة تلو الأخرى ما دام Nyx مفتوحًا.</string>
     <string name="max_anonymity_list_banner">جارٍ نقل المحادثات إلى صناديق بريد خاصة: %1$d من %2$d. واحدة تلو الأخرى خلال الأيام القادمة، عن قصد.</string>

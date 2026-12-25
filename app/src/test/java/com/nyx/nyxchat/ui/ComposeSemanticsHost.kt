@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
@@ -152,6 +153,10 @@ internal class ComposeSemanticsHost(content: @Composable () -> Unit) : AutoClose
     /** The view the composition draws in, which holds what it sets on the window, its system gesture exclusion among them. */
     val view: View
         get() = composeView.getChildAt(0)
+
+    /** The window keeps the screen from sleeping. */
+    val keepsScreenOn: Boolean
+        get() = controller.get().window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
 
     /** Dispatches [event] to the composition as the window would, recycles it, and lets the composition settle. */
     fun touch(event: MotionEvent) {

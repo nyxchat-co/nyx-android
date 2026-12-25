@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.login.LogInViewModel
 import com.nyx.nyxchat.ui.login.PinInputSection
@@ -111,6 +112,7 @@ private fun CallContent(
     val remoteScreen = state.shownCall?.remoteScreenSharing == true
     val inCall = state.phase == CallPhase.ACTIVE || state.phase == CallPhase.RECONNECTING
     val reducedMotion = rememberMotionReduced()
+    KeepScreenOn(enabled = named && inCall && (remote || local))
     when {
         compact -> if (inCall) VideoStage(video, named, remote, local, remoteScreen, Modifier.fillMaxSize())
         inCall && remote -> Column(modifier = Modifier.fillMaxSize()) {

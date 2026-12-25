@@ -13,7 +13,6 @@ import com.nyx.nyxchat.data.attachments.media.Media3Logs
 import com.nyx.nyxchat.data.attachments.transfer.PlatformTransferScheduler
 import com.nyx.nyxchat.data.attachments.view.AttachmentImageComponents
 import com.nyx.nyxchat.data.attachments.view.attachmentImages
-import com.nyx.nyxchat.data.call.StartedActivities
 import com.nyx.nyxchat.data.diag.CrashSlot
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.diag.DiagStore
@@ -27,6 +26,7 @@ import com.nyx.nyxchat.data.websocket.WebSocketLivenessMonitor
 import com.nyx.nyxchat.domain.message.schedule.ScheduledSendCoordinator
 import com.nyx.nyxchat.domain.reminder.ReminderCoordinator
 import com.nyx.nyxchat.domain.security.PresenceCheck
+import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.ui.notification.NotificationAccent
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
 import com.nyx.nyxchat.ui.security.AppLockObserver

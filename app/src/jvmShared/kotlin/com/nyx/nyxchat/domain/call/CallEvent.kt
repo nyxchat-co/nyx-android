@@ -62,7 +62,7 @@ sealed interface CallEvent {
      * Telecom's `onAnswer` from a car, a watch or a headset. [CallManager.handle] answers true
      * only when it answered the call (a named ring, accepted with audio). Otherwise the adapter
      * returns false to Telecom within 5 s, and the manager raises the full-screen ring again
-     * when the call needs the PIN.
+     * when the call needs the PIN, the IP warning or the microphone.
      */
     data object SystemAnswer : CallEvent
 

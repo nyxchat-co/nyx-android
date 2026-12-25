@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%1$d di %2$d chat spostate</string>
     <string name="max_anonymity_progress_waiting">In attesa che l\'altra persona apra Nyx.</string>
     <string name="max_anonymity_progress_next">Le altre vengono spostate una alla volta nei prossimi giorni.</string>
+    <string name="max_anonymity_progress_quiet">Le altre vengono spostate da sole. Non devi fare nulla.</string>
     <string name="max_anonymity_progress_back">%1$d di %2$d chat riportate</string>
     <string name="max_anonymity_progress_back_next">Le altre tornano una alla volta finché Nyx è aperto.</string>
     <string name="max_anonymity_list_banner">Spostamento delle chat in caselle private: %1$d di %2$d. Una alla volta nei prossimi giorni, di proposito.</string>

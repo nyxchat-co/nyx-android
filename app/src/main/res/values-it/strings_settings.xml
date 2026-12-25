@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">Ciò che il server conserva per te e tutto ciò che c’è in Nyx su questo telefono spariranno per sempre.</string>
     <string name="delete_account_step_up_subtitle">Inserisci il PIN per cancellare tutto.</string>
     <string name="delete_account_progress">Cancellazione…</string>
-    <string name="delete_account_failed">Nyx non ha raggiunto il server, quindi ciò che conserva per te c’è ancora. Riprova, oppure cancella ora questo telefono: ciò che il server conserva scade da solo entro 90 giorni.</string>
+    <string name="delete_account_failed">Nyx non è riuscita a cancellare tutto dal server. Riprova, oppure cancella ora questo telefono: ciò che il server conserva scade da solo entro 90 giorni.</string>
     <string name="delete_account_retry">Riprova</string>
     <string name="delete_account_erase_only">Cancella solo questo telefono</string>
     <string name="delete_account_wipe_failed">Il server non conserva più nulla per te, ma Nyx non è riuscito a cancellare questo telefono. Cancellalo ora.</string>

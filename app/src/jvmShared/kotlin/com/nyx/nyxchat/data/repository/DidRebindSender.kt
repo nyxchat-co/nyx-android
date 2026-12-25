@@ -44,6 +44,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
+import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.Base64Url
@@ -73,7 +74,7 @@ import kotlin.random.Random
  *
  * Until the contact answers on `N` (a session to `N` exists), the chat stays on `O`. Then the chat's own DID,
  * our messages, tombstones, reactions and quotes move to `N`, and `O` is closed 2 to 5 days later, at a time
- * drawn once. A rebind that is not answered for 14 days is sent again.
+ * drawn once. A rebind that is not answered for 14 days is sent again, and the chat is then a quiet one ([RebindProgress.quiet]).
  *
  * Below the maximum level the same frame goes the other way: a chat on a mailbox `M` gets a fresh main DID `D`, the rebind is
  * packed from `M` and still written on `M`'s link, and `M` is closed 2 to 5 days after the contact answered on `D`. The row of
@@ -166,10 +167,11 @@ class DidRebindSender @Inject constructor(
     override suspend fun progress(): RebindProgress {
         val active = conversationDao.getActiveDirectConversations().map { ConversationMapper.toDomainModel(it) }.filterNot { it.isHidden }
         val back = !receiveDids.usesMailboxes()
-        val onMailbox = if (registry.hasAny()) active.count { conversation -> conversation.ownDid()?.let { registry.isMailbox(it) } == true } else 0
-        val ids = active.map { it.id }.toSet()
-        val waiting = registry.rebinding().count { (it.movesTo != null) == back && it.conversation in ids && it.rebindSentAt != 0L && it.confirmedAt == 0L }
-        return RebindProgress(if (back) active.size - onMailbox else onMailbox, active.size, waiting, back)
+        val onMailbox = if (registry.hasAny()) active.filter { conversation -> conversation.ownDid()?.let { registry.isMailbox(it) } == true } else emptyList()
+        val left = (if (back) onMailbox else active - onMailbox.toSet()).map { it.id }.toSet()
+        val quiet = registry.quietMoves() intersect left
+        val waiting = registry.rebinding().count { (it.movesTo != null) == back && it.conversation in left - quiet && it.rebindSentAt != 0L && it.confirmedAt == 0L }
+        return RebindProgress(active.size - left.size, active.size, waiting, back, quiet.size)
     }
 
     /** Our move of [conversationId] whose rebind went out and has no answer yet. */
@@ -312,21 +314,32 @@ class DidRebindSender @Inject constructor(
         val old = conversation.ownDid() ?: return false
         // Read again: the contact's own move may have been applied since the chat was picked
         val peer = conversationDao.getConversationById(conversation.id)?.let { ConversationMapper.toDomainModel(it) }?.peerDid() ?: return false
-        return moving(conversation, old, back) { move -> sentOrUndone(move, send(move, peer).left, group = false) }
+        return moving(conversation, old, back) { move -> sentOrUndone(move, sendToContact(conversation.id, move, peer), group = false) }
+    }
+
+    /**
+     * Sends the rebind of a chat and notes whether its contact follows: not when the mediator refused the frame, nor when this is a [resend] of
+     * one that had no answer. Such a chat is tried on and on, but it leaves the strip above the chat list ([RebindProgress.inStrip]).
+     */
+    private suspend fun sendToContact(conversationId: String, move: Move, peer: String, resend: Boolean = false): Boolean {
+        val delivery = send(move, peer)
+        if (resend || delivery != Delivery.Unsent) registry.setQuietMove(conversationId, resend || delivery == Delivery.Refused)
+        return delivery.left
     }
 
     /** [send] after [announced], for a rebind to one peer. */
-    private suspend fun send(move: Move, peer: String, devicesToo: Boolean = false): Delivery = if (announced(move)) deliver(move, peer, devicesToo) else Delivery.Refused
+    private suspend fun send(move: Move, peer: String, devicesToo: Boolean = false): Delivery = if (announced(move)) deliver(move, peer, devicesToo) else Delivery.Unsent
 
-    /** What became of a frame: [Taken] by the mediator, [Unknown] when it was written and no answer came, [Refused] when it did not leave. */
+    /** What became of a frame: [Taken] or [Refused] by the mediator, [Unknown] when it was written and no answer came, [Unsent] when it did not leave or has to wait. */
     private enum class Delivery {
         Taken,
         Unknown,
         Refused,
+        Unsent,
         ;
 
         /** The frame may be on the mediator: it counts as sent, and the resend and the abandon of a sent rebind take over. */
-        val left get() = this != Refused
+        val left get() = this == Taken || this == Unknown
     }
 
     /**
@@ -335,12 +348,13 @@ class DidRebindSender @Inject constructor(
      * after a crossing would leave a device on a mailbox that is gone.
      */
     private suspend fun deliver(move: Move, peer: String, devicesToo: Boolean): Delivery {
-        val envelope = rebindEnvelope(move.old, peer, move.new) ?: return Delivery.Refused
-        val frame = (naviaRepository.packRouted(envelope, move.old, peer) as? Result.Success)?.data ?: return Delivery.Refused
-        val delivery = when (links.sendVia(move.link, frame)) {
+        val envelope = rebindEnvelope(move.old, peer, move.new) ?: return Delivery.Unsent
+        val frame = (naviaRepository.packRouted(envelope, move.old, peer) as? Result.Success)?.data ?: return Delivery.Unsent
+        val delivery = when (val answer = links.sendVia(move.link, frame)) {
             is AckResult.Acked -> Delivery.Taken
             is AckResult.TimedOut, is AckResult.Failed -> Delivery.Unknown
-            is AckResult.Nacked, is AckResult.NotConnected -> Delivery.Refused
+            is AckResult.Nacked -> if (answer.code in NOT_NOW) Delivery.Unsent else Delivery.Refused
+            is AckResult.NotConnected -> Delivery.Unsent
         }
         if (delivery.left && devicesToo) tellDevices(move, peer, envelope)
         return delivery
@@ -558,10 +572,10 @@ class DidRebindSender @Inject constructor(
                 row.rebindSentAt == 0L -> when {
                     !wanted -> undo(move)
                     row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
-                    now >= row.oldCloseAt -> if (send(move, peer).left) markSent(move, now, group = false)
+                    now >= row.oldCloseAt -> if (sendToContact(conversation.id, move, peer)) markSent(move, now, group = false)
                 }
                 row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now)
-                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (send(move, peer).left) markSent(move, now, group = false, resend = true)
+                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
                 row.confirmedAt == 0L && !wanted && now - row.rebindSentAt >= ABANDON_AFTER_MS -> undo(move)
                 // A chat that moved to a mailbox while the level fell is moved back in its turn, so its old DID is not kept open for days
                 row.confirmedAt != 0L && !move.back && !maximum && row.oldCloseAt > now + HASTEN_MAX_MS -> registry.setCloseAt(move.link, now + spreadMs(HASTEN_MIN_MS, HASTEN_MAX_MS))
@@ -654,6 +668,7 @@ class DidRebindSender @Inject constructor(
         conversationDao.updateParticipants(conversation.id, ConversationMapper.serializeParticipants(rebound))
         lists.moved(old, new)
         registry.markRebindConfirmed(move.link, now, now + random.nextLong(CLOSE_MIN_MS, CLOSE_MAX_MS + 1))
+        registry.setQuietMove(conversation.id, quiet = false)
         // The marks on the peer now renew on the new DID's socket: the mailbox's link forward, the main socket back
         pay.moveMarks(peer, old, if (move.back) null else new)
         // What we sent from the old DID after the contact moved was dropped there; the new session carries it again
@@ -704,6 +719,9 @@ class DidRebindSender @Inject constructor(
 
     private companion object {
         const val TAG = "DidRebindSender"
+
+        /** The refusals that are about this moment and not about the contact. */
+        val NOT_NOW = setOf(NackCode.RATE_LIMITED, NackCode.UPDATE_REQUIRED, NackCode.UNAVAILABLE)
         const val CLOSE_RETRY_MIN_MS = 30_000L
         const val CLOSE_RETRY_MAX_MS = 6L * 60 * 60 * 1000
         const val DAY_MS = 24L * 60 * 60 * 1000

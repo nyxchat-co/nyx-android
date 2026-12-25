@@ -229,6 +229,23 @@ class CallManagerPushRingTest {
     }
 
     @Test
+    fun `should ring named instead of answering the fetched offer while the microphone is not granted`() = runTest {
+        // Given - Answer on a generic push ring, on an open phone
+        val device = CallHarness(this)
+        device.environment.microphoneGranted = false
+        device.handle(wake())
+        device.handle(CallEvent.AnswerTapped)
+
+        // When
+        device.receive(offer(callId))
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
+        assertTrue(device.state.ringsAloud)
+    }
+
+    @Test
     fun `should end FETCHING as missed 15 s after AUTH without an offer and file a late offer queued before it`() = runTest {
         // Given
         val device = CallHarness(this)

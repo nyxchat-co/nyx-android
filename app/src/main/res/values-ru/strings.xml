@@ -414,6 +414,7 @@
     <string name="group_leave_action">Выйти из группы</string>
     <string name="group_leave_confirm_title">Выйти из этой группы?</string>
     <string name="group_leave_confirm_body">Вы перестанете получать сообщения этой группы. История останется на этом устройстве, а вернуться можно будет, только если вас снова пригласят.</string>
+    <string name="group_leave_confirm_body_creator">Вы перестанете получать сообщения этой группы. История останется на этом устройстве, а вернуться можно будет, только если вас снова пригласят. Эту группу создали вы: после вашего выхода никто не сможет удалять участников и переименовывать её.</string>
     <string name="group_leave_confirm_confirm">Выйти</string>
     <string name="group_leave_confirm_cancel">Отмена</string>
     <string name="group_left_banner">Вы вышли из этой группы. Читать можно, отправлять — уже нет.</string>
@@ -495,7 +496,7 @@
     <string name="chat_menu_unblock">Разблокировать</string>
     <string name="chat_menu_report">Пожаловаться</string>
     <string name="chat_block_title">Заблокировать %1$s?</string>
-    <string name="chat_block_message">Контакт не сможет писать вам и звонить, и не узнает о блокировке.</string>
+    <string name="chat_block_message">Контакт не сможет писать вам и звонить, и не узнает о блокировке. В общих группах вы по-прежнему видите сообщения друг друга.</string>
     <string name="chat_blocked_bar">Вы заблокировали %1$s.</string>
     <string name="chat_blocked_subtitle">Заблокирован</string>
     <string name="chat_report_title">Пожаловаться на %1$s</string>

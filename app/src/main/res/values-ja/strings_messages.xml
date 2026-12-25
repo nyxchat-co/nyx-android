@@ -56,6 +56,7 @@
     <string name="forward_empty">チャットが見つかりません</string>
     <string name="forward_started">転送しています…</string>
     <string name="forward_refused">これらのメッセージは転送できません</string>
+    <string name="forward_refused_not_here">この端末にない写真またはファイルが含まれています。先にダウンロードしてください。</string>
     <string name="forward_refused_targets">転送できるチャットがありません</string>
     <plurals name="message_delete_title">
         <item quantity="other">メッセージ %d 件を削除しますか？</item>

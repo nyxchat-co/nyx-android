@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">Всё, что сервер хранит для вас, и всё, что есть в Nyx на этом телефоне, исчезнет навсегда.</string>
     <string name="delete_account_step_up_subtitle">Введите PIN-код, чтобы стереть всё.</string>
     <string name="delete_account_progress">Стираем…</string>
-    <string name="delete_account_failed">Nyx не смог связаться с сервером, поэтому всё, что он хранит для вас, ещё на месте. Повторите попытку или сотрите этот телефон сейчас: то, что останется на сервере, истечёт само в течение 90 дней.</string>
+    <string name="delete_account_failed">Nyx не смог стереть всё на сервере. Повторите попытку или сотрите этот телефон сейчас: то, что останется на сервере, истечёт само в течение 90 дней.</string>
     <string name="delete_account_retry">Повторить</string>
     <string name="delete_account_erase_only">Стереть только этот телефон</string>
     <string name="delete_account_wipe_failed">Сервер больше ничего не хранит для вас, но Nyx не смог стереть этот телефон. Сотрите его сейчас.</string>
