@@ -318,7 +318,7 @@ class GroupCallRuntime @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Group call ${effect.javaClass.simpleName} not carried out (${e.javaClass.simpleName})")
             // Nobody was told of the call, so nobody would ever come
-            if (effect is GroupCallEffect.AnnounceStart) hangUp()
+            if (effect is GroupCallEffect.AnnounceStart && live?.call?.callId == effect.start.callId) hangUp()
         }
     }
 
