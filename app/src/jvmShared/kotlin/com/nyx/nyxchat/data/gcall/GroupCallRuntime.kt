@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallRoute
@@ -87,6 +88,7 @@ class GroupCallRuntime @Inject constructor(
     private val conversations: dagger.Lazy<ConversationDao>,
     private val sightings: GroupCallSightings,
     private val roots: dagger.Lazy<RootAccess>,
+    private val auth: dagger.Lazy<AuthenticationStateManager>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
@@ -131,6 +133,9 @@ class GroupCallRuntime @Inject constructor(
 
     @Volatile
     private var live: Live? = null
+
+    @Volatile
+    private var screenVisible = false
 
     /** The person had confirmed the IP sheet for the call we left last. */
     private var leftConfirmed = false
@@ -280,7 +285,10 @@ class GroupCallRuntime @Inject constructor(
         manager.handle(GroupCallEvent.Dismissed)
     }
 
-    override fun onScreenVisible() = surface.get().retryHost()
+    override fun onScreenVisible(visible: Boolean) {
+        screenVisible = visible
+        if (visible) surface.get().retryHost()
+    }
 
     override fun showVideoOf(visible: Set<String>, focused: String?) = media.showVideoOf(visible, focused)
 
@@ -361,7 +369,7 @@ class GroupCallRuntime @Inject constructor(
                 val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)
                 if (refused == null && effect.muted) setMuted(true)
             }
-            is GroupCallEffect.StartInstead -> {
+            is GroupCallEffect.StartInstead -> if (screenVisible && !auth.get().isLocked.value) {
                 // The person was asked about this very group a moment ago
                 val refused = start(effect.groupId, effect.video, warned = leftConfirmed)
                 if (refused == null && effect.muted) setMuted(true)

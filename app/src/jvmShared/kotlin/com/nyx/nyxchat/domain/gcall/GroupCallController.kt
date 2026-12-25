@@ -62,8 +62,8 @@ interface GroupCallController {
     /** The ended screen was left. */
     fun dismiss()
 
-    /** The call screen is visible, which lifts the background restriction: a host start the platform refused is tried again. */
-    fun onScreenVisible()
+    /** The call screen came or went. A visible one lifts the background restriction: a host start the platform refused is tried again. */
+    fun onScreenVisible(visible: Boolean)
 
     /** The screen shows the pictures of the pseudonyms [visible], [focused] in full quality: the others stay audio only. */
     fun showVideoOf(visible: Set<String>, focused: String?)

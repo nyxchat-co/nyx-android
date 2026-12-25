@@ -80,7 +80,7 @@ class GroupCallViewModel @Inject constructor(
 
     fun dismiss() = controller.get().dismiss()
 
-    fun onScreenVisible() = controller.get().onScreenVisible()
+    fun onScreenVisible(visible: Boolean) = controller.get().onScreenVisible(visible)
 
     fun showVideoOf(visible: Set<String>, focused: String?) = controller.get().showVideoOf(visible, focused)
 }

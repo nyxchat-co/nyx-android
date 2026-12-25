@@ -171,7 +171,7 @@ sealed interface GroupCallEffect {
     /** The call this one gives way to, when two were started at once: join it next, [muted] as the person left this one. */
     data class JoinLower(val call: GroupCall, val muted: Boolean) : GroupCallEffect
 
-    /** Nobody was in the call a tap on a call button joined: start one in [groupId], with the microphone and the camera as they were. */
+    /** Nobody was in the call a tap on a call button joined: start one in [groupId], with the microphone and the camera as they were, if the person still looks at the call. */
     data class StartInstead(val groupId: String, val video: Boolean, val muted: Boolean) : GroupCallEffect
 
     /** The media came back after a drop: keys go out again and are asked for. */

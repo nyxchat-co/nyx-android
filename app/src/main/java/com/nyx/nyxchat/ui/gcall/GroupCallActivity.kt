@@ -156,7 +156,12 @@ class GroupCallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // A visible activity is an exemption from the background start rules: a host start the platform refused is tried again
-        viewModel.onScreenVisible()
+        viewModel.onScreenVisible(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) viewModel.onScreenVisible(false)
     }
 
     companion object {

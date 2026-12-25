@@ -122,7 +122,8 @@ joiner stays until the person hangs up. A starter waits without end.
 
 When the time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
 After a tap on a call button a new call then starts in the same group by itself, with the microphone and the camera as they were and
-under the same answer to the IP sheet, since the person asked to call this group. Otherwise the screen says that the call has ended.
+under the same answer to the IP sheet, since the person asked to call this group, but only while the call screen is in front of them and
+the app is unlocked. Otherwise the screen says that the call has ended.
 
 ### Microphone and camera
 

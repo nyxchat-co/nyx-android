@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.devices.rootAccess
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
@@ -198,7 +199,9 @@ class GroupCallRuntimeTest {
         engagement: CallEngagement = CallEngagement(),
         main: Boolean = true,
         tor: MutableStateFlow<Boolean> = MutableStateFlow(false),
+        locked: Boolean = false,
     ): GroupCallRuntime {
+        val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
         val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
         return GroupCallRuntime(
             gate = gate,
@@ -220,6 +223,7 @@ class GroupCallRuntimeTest {
             conversations = { mock() },
             sightings = sightings,
             roots = { rootAccess(main) },
+            auth = { auth },
             control = control,
             scope = backgroundScope,
         ).also { runCurrent() }
@@ -363,22 +367,34 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a call button's tap that joined an empty room starts a call in its place, confirmed as the person confirmed the first`() = runTest {
-        whenever(calls.get("dead")).thenReturn(GroupCall("dead", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null))
-        val outbox = RecordingOutbox()
-        val room = Room()
-        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(true))
-        assertNull(runtime.join(GroupCallJoin("dead", GroupCallOrigin.CALL_BUTTON), warned = true))
-        runCurrent()
-        runtime.setMuted(true)
+    fun `a call button's tap that joined an empty room starts a call in its place, confirmed as the first, only while the person looks at it`() {
+        for ((visible, isLocked) in listOf(true to false, false to false, true to true)) {
+            runTest {
+                whenever(calls.get("dead")).thenReturn(GroupCall("dead", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null))
+                val outbox = RecordingOutbox()
+                val room = Room()
+                val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(true), locked = isLocked)
+                runtime.onScreenVisible(true)
+                assertNull(runtime.join(GroupCallJoin("dead", GroupCallOrigin.CALL_BUTTON), warned = true))
+                runCurrent()
+                runtime.setMuted(true)
+                runtime.onScreenVisible(visible)
 
-        advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
-        runCurrent()
+                advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
+                runCurrent()
 
-        assertEquals(listOf("end", "flush", "start", "flush"), outbox.asked)
-        assertEquals(outbox.start!!.callId, runtime.state.value.callId)
-        assertTrue(runtime.state.value.self.muted)
-        assertEquals(listOf(false, true), room.confirmations.map { it() })
+                val case = "visible $visible, locked $isLocked"
+                if (visible && !isLocked) {
+                    assertEquals(case, listOf("end", "flush", "start", "flush"), outbox.asked)
+                    assertEquals(case, outbox.start!!.callId, runtime.state.value.callId)
+                    assertTrue(case, runtime.state.value.self.muted)
+                    assertEquals(case, listOf(false, true), room.confirmations.map { it() })
+                } else {
+                    assertEquals(case, listOf("end", "flush"), outbox.asked)
+                    assertEquals(case, GroupCallFailure.GONE, runtime.state.value.failure)
+                }
+            }
+        }
     }
 
     @Test

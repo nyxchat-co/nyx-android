@@ -54,6 +54,10 @@ fun CallOverlay(calls: CallController, groupCalls: GroupCallController) {
             CallRoot(viewModel = viewModel, onClose = { callClosed = true })
         } else {
             val viewModel: GroupCallViewModel = hiltViewModel()
+            DisposableEffect(viewModel) {
+                viewModel.onScreenVisible(true)
+                onDispose { viewModel.onScreenVisible(false) }
+            }
             GroupCallRoot(viewModel = viewModel, join = join, onClose = GroupCallJoins::clear)
         }
     }
