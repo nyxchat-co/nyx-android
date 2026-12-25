@@ -414,6 +414,7 @@
     <string name="group_leave_action">Quitter le groupe</string>
     <string name="group_leave_confirm_title">Quitter ce groupe ?</string>
     <string name="group_leave_confirm_body">Vous ne recevrez plus les messages de ce groupe. Son historique reste sur cet appareil, et vous ne pourrez revenir que si quelqu\'un vous invite à nouveau.</string>
+    <string name="group_leave_confirm_body_creator">Vous ne recevrez plus les messages de ce groupe. Son historique reste sur cet appareil, et vous ne pourrez revenir que si quelqu\'un vous invite à nouveau. Vous avez créé ce groupe : après votre départ, personne ne pourra retirer de membres ni le renommer.</string>
     <string name="group_leave_confirm_confirm">Quitter</string>
     <string name="group_leave_confirm_cancel">Annuler</string>
     <string name="group_left_banner">Vous avez quitté ce groupe. Vous pouvez encore le lire, mais plus rien envoyer.</string>
@@ -495,7 +496,7 @@
     <string name="chat_menu_unblock">Débloquer</string>
     <string name="chat_menu_report">Signaler</string>
     <string name="chat_block_title">Bloquer %1$s ?</string>
-    <string name="chat_block_message">Ce contact ne pourra ni vous écrire ni vous appeler, et n\'en sera pas informé.</string>
+    <string name="chat_block_message">Ce contact ne pourra ni vous écrire ni vous appeler, et n\'en sera pas informé. Dans les groupes en commun, vous voyez toujours les messages l\'un de l\'autre.</string>
     <string name="chat_blocked_bar">Vous avez bloqué %1$s.</string>
     <string name="chat_blocked_subtitle">Bloqué</string>
     <string name="chat_report_title">Signaler %1$s</string>

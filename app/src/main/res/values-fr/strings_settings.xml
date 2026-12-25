@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">Ce que le serveur conserve pour vous et tout ce que contient Nyx sur ce téléphone disparaîtront définitivement.</string>
     <string name="delete_account_step_up_subtitle">Saisissez votre PIN pour tout effacer.</string>
     <string name="delete_account_progress">Effacement…</string>
-    <string name="delete_account_failed">Nyx n’a pas pu joindre le serveur, ce qu’il conserve pour vous est donc toujours là. Réessayez, ou effacez ce téléphone maintenant : ce que le serveur conserve expire alors de lui-même sous 90 jours.</string>
+    <string name="delete_account_failed">Nyx n’a pas pu tout effacer du serveur. Réessayez, ou effacez ce téléphone maintenant : ce que le serveur conserve expire alors de lui-même sous 90 jours.</string>
     <string name="delete_account_retry">Réessayer</string>
     <string name="delete_account_erase_only">Effacer ce téléphone seulement</string>
     <string name="delete_account_wipe_failed">Le serveur ne conserve plus rien pour vous, mais Nyx n’a pas pu effacer ce téléphone. Effacez-le maintenant.</string>

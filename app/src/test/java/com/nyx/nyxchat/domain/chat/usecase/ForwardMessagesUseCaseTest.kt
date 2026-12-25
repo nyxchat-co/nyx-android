@@ -284,7 +284,7 @@ class ForwardMessagesUseCaseTest {
         message("photo", type = MessageType.IMAGE)
         whenever(forwardAttachments.isForwardable("photo")).thenReturn(false)
 
-        assertEquals(ForwardMessagesUseCase.FIELD_MESSAGES, refusal { forward(listOf("photo"), listOf(DIRECT)) }.field)
+        assertEquals(ForwardMessagesUseCase.FIELD_ITEMS, refusal { forward(listOf("photo"), listOf(DIRECT)) }.field)
         verify(forwardAttachments, never()).createForward(any(), any())
     }
 

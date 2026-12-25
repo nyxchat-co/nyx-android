@@ -3,6 +3,10 @@ package com.nyx.nyxchat.data.local.database.dao
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,6 +112,21 @@ class MailboxDaoMoveBackTest {
         insert("new", replaces = "old")
 
         assertEquals("old", dao.pendingOldOf("new"))
+    }
+
+    @Test
+    fun `a chat whose contact did not follow is noted until that is cleared, and only while the chat is there`() = runTest {
+        val chat = Conversation(
+            id = "chat", name = null, participants = emptyList(), lastMessage = null, unreadCount = 0, isPinned = false,
+            createdAt = 0, updatedAt = 0, type = ConversationType.DIRECT, status = ConversationStatus.ACTIVE, avatarUrl = null,
+        )
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        repeat(2) { dao.markQuietMove("chat") }
+        dao.markQuietMove("deleted")
+        assertEquals(listOf("chat"), dao.quietMoves())
+
+        dao.clearQuietMove("chat")
+        assertEquals(emptyList<String>(), dao.quietMoves())
     }
 
     @Test

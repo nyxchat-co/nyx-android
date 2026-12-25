@@ -552,6 +552,20 @@ class TorSettingsViewModelTest {
     }
 
     @Test
+    fun `the settings count every chat, and say when only the quiet ones are left`() = runTest {
+        for ((moved, quietOnly) in listOf(3 to false, 4 to true)) {
+            progress.now = RebindProgress(moved, 5, quiet = 1)
+            val viewModel = viewModel()
+
+            viewModel.refreshProgress()
+
+            assertEquals(moved, viewModel.uiState.value.chatsMoved)
+            assertEquals(5, viewModel.uiState.value.chatsTotal)
+            assertEquals(quietOnly, viewModel.uiState.value.chatsQuiet)
+        }
+    }
+
+    @Test
     fun `a move into or out of Maximum asks first, and the others change at once`() = runTest {
         data class Case(val from: PrivacyLevel, val to: PrivacyLevel, val asks: Boolean)
         listOf(

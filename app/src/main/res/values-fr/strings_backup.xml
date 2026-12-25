@@ -49,6 +49,7 @@
     <string name="backup_error_newer">Cette sauvegarde provient d\'une version plus récente de Nyx. Mettez d\'abord Nyx à jour.</string>
     <string name="backup_error_not_fresh">Ce téléphone a déjà un compte. La restauration ne fonctionne que sur une nouvelle installation.</string>
     <string name="backup_error_io">La sauvegarde n\'a pas pu être lue. Réessayez.</string>
+    <string name="backup_error_no_space">Il n\'y a pas assez d\'espace libre sur cet appareil. Libérez de l\'espace et réessayez.</string>
     <string name="welcome_restore">Restaurer</string>
     <string name="welcome_restore_choice_title">Récupérez votre compte ici</string>
     <string name="welcome_restore_choice_message">Vous choisissez d\'abord un code PIN pour ce téléphone. Pour un transfert, les deux téléphones doivent être sur le même Wi-Fi.</string>

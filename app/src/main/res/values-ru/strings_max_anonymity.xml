@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">Перенесено чатов: %1$d из %2$d</string>
     <string name="max_anonymity_progress_waiting">Ждём, пока собеседник откроет Nyx.</string>
     <string name="max_anonymity_progress_next">Остальные чаты будут перенесены по одному в ближайшие дни.</string>
+    <string name="max_anonymity_progress_quiet">Остальные чаты будут перенесены автоматически. Делать ничего не нужно.</string>
     <string name="max_anonymity_progress_back">Возвращено чатов: %1$d из %2$d</string>
     <string name="max_anonymity_progress_back_next">Остальные чаты возвращаются по одному, пока Nyx открыт.</string>
     <string name="max_anonymity_list_banner">Чаты переносятся в частные почтовые ящики: %1$d из %2$d. По одному в течение ближайших дней, намеренно.</string>

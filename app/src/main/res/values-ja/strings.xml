@@ -413,6 +413,7 @@
     <string name="group_leave_action">グループを退出</string>
     <string name="group_leave_confirm_title">このグループを退出しますか？</string>
     <string name="group_leave_confirm_body">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。</string>
+    <string name="group_leave_confirm_body_creator">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。このグループはあなたが作成したものです。退出すると、メンバーの削除やグループ名の変更は誰にもできなくなります。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">キャンセル</string>
     <string name="group_left_banner">このグループを退出しました。読むことはできますが、これ以上送信はできません。</string>
@@ -494,7 +495,7 @@
     <string name="chat_menu_unblock">ブロックを解除</string>
     <string name="chat_menu_report">報告</string>
     <string name="chat_block_title">%1$sをブロックしますか？</string>
-    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。</string>
+    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。共通のグループでは、引き続きお互いのメッセージが表示されます。</string>
     <string name="chat_blocked_bar">%1$sをブロックしました。</string>
     <string name="chat_blocked_subtitle">ブロック中</string>
     <string name="chat_report_title">%1$sを報告</string>

@@ -59,6 +59,7 @@
     <string name="forward_empty">No chats found</string>
     <string name="forward_started">Forwarding…</string>
     <string name="forward_refused">These messages can\'t be forwarded</string>
+    <string name="forward_refused_not_here">A photo or file in these messages isn\'t on this device. Download it first.</string>
     <string name="forward_refused_targets">None of these chats can take a forward</string>
     <plurals name="message_delete_title">
         <item quantity="one">Delete message?</item>

@@ -64,8 +64,8 @@ data class ForwardResult(val targets: Int, val refusedTargets: Int)
  * - **The comment** follows the forwarded messages in each chat.
  *
  * Everything is checked before anything is sent, and a refusal is an [AppError.ValidationError]
- * whose `field` says what was refused ([FIELD_MESSAGES], [FIELD_TARGETS], [FIELD_SOURCE] or
- * [FIELD_COMMENT]): no message at all, more than [ForwardRules.MAX_MESSAGES], one that is deleted,
+ * whose `field` says what was refused ([FIELD_MESSAGES], [FIELD_ITEMS], [FIELD_TARGETS],
+ * [FIELD_SOURCE] or [FIELD_COMMENT]): no message at all, more than [ForwardRules.MAX_MESSAGES], one that is deleted,
  * view-once, a system line or an attachment message whose items are not on this device; no
  * target or more than [ForwardRules.MAX_TARGETS], or none that takes a forward; a source that is
  * a whistle thread (never forwarded from, since the thread is the organisation's record); a comment
@@ -94,6 +94,9 @@ class ForwardMessagesUseCase @Inject constructor(
         /** `field` of a refusal over the messages. */
         const val FIELD_MESSAGES = "messages"
 
+        /** `field` of a refusal over an attachment that is not on this device. */
+        const val FIELD_ITEMS = "items"
+
         /** `field` of a refusal over the chats they go to. */
         const val FIELD_TARGETS = "targets"
 
@@ -120,7 +123,7 @@ class ForwardMessagesUseCase @Inject constructor(
                 throw AppError.ValidationError("A message cannot be forwarded", field = FIELD_MESSAGES)
             }
             if (message.type != MessageType.TEXT && !forwardAttachments.isForwardable(id)) {
-                throw AppError.ValidationError("An item of the message is not on this device", field = FIELD_MESSAGES)
+                throw AppError.ValidationError("An item of the message is not on this device", field = FIELD_ITEMS)
             }
             message
         }.sortedBy { it.timestamp }

@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">服务器为你保存的内容以及此手机上 Nyx 里的所有内容将永久消失。</string>
     <string name="delete_account_step_up_subtitle">输入 PIN 以清除一切。</string>
     <string name="delete_account_progress">正在清除…</string>
-    <string name="delete_account_failed">Nyx 无法连接服务器，所以服务器为你保存的内容仍然存在。请重试，或现在只清除此手机：服务器上保留的内容会在 90 天内自动过期。</string>
+    <string name="delete_account_failed">Nyx 无法清除服务器上的全部内容。请重试，或现在只清除此手机：服务器上保留的内容会在 90 天内自动过期。</string>
     <string name="delete_account_retry">重试</string>
     <string name="delete_account_erase_only">仅清除此手机</string>
     <string name="delete_account_wipe_failed">服务器已不再为你保存任何内容，但 Nyx 无法清除此手机。请立即清除。</string>

@@ -48,6 +48,7 @@
     <string name="backup_error_newer">هذه النسخة الاحتياطية من إصدار أحدث من Nyx. حدّث Nyx أولًا.</string>
     <string name="backup_error_not_fresh">يحتوي هذا الهاتف على حساب بالفعل. يعمل الاسترداد على تثبيت جديد فقط.</string>
     <string name="backup_error_io">تعذّرت قراءة النسخة الاحتياطية. حاول مرة أخرى.</string>
+    <string name="backup_error_no_space">لا توجد مساحة فارغة كافية على هذا الجهاز. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="welcome_restore">استرداد</string>
     <string name="welcome_restore_choice_title">انقل حسابك إلى هنا</string>
     <string name="welcome_restore_choice_message">تختار أولًا رمز PIN لهذا الهاتف. يحتاج النقل إلى أن يكون الهاتفان على شبكة Wi-Fi نفسها.</string>

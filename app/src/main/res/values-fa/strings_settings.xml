@@ -153,7 +153,7 @@
     <string name="delete_account_confirm_message">آنچه سرور برای شما نگه می‌دارد و همه چیز در Nyx روی این گوشی برای همیشه از بین می‌رود.</string>
     <string name="delete_account_step_up_subtitle">برای پاک کردن همه چیز، رمز PIN را وارد کنید.</string>
     <string name="delete_account_progress">در حال پاک کردن…</string>
-    <string name="delete_account_failed">Nyx نتوانست به سرور برسد، پس آنچه سرور برای شما نگه داشته هنوز وجود دارد. دوباره تلاش کنید یا همین حالا فقط این گوشی را پاک کنید: آنچه سرور نگه داشته ظرف ۹۰ روز خودبه‌خود منقضی می‌شود.</string>
+    <string name="delete_account_failed">Nyx نتوانست همه‌چیز را از سرور پاک کند. دوباره تلاش کنید یا همین حالا فقط این گوشی را پاک کنید: آنچه سرور نگه داشته ظرف ۹۰ روز خودبه‌خود منقضی می‌شود.</string>
     <string name="delete_account_retry">تلاش دوباره</string>
     <string name="delete_account_erase_only">فقط این گوشی را پاک کن</string>
     <string name="delete_account_wipe_failed">سرور دیگر چیزی برای شما نگه نمی‌دارد، اما Nyx نتوانست این گوشی را پاک کند. همین حالا آن را پاک کنید.</string>

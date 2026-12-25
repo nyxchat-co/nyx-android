@@ -65,6 +65,7 @@
     <string name="forward_empty">Чаты не найдены</string>
     <string name="forward_started">Пересылаем…</string>
     <string name="forward_refused">Эти сообщения нельзя переслать</string>
+    <string name="forward_refused_not_here">Фото или файла из этих сообщений нет на этом устройстве. Сначала скачайте его.</string>
     <string name="forward_refused_targets">Ни один из этих чатов не принимает пересылку</string>
     <plurals name="message_delete_title">
         <item quantity="one">Удалить %d сообщение?</item>

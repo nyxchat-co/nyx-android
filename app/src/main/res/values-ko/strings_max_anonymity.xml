@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">채팅 %2$d개 중 %1$d개 이동됨</string>
     <string name="max_anonymity_progress_waiting">상대방이 Nyx를 열기를 기다리는 중입니다.</string>
     <string name="max_anonymity_progress_next">나머지 채팅은 앞으로 며칠에 걸쳐 하나씩 이동됩니다.</string>
+    <string name="max_anonymity_progress_quiet">나머지 채팅은 자동으로 이동됩니다. 따로 할 일은 없습니다.</string>
     <string name="max_anonymity_progress_back">채팅 %2$d개 중 %1$d개 되돌림</string>
     <string name="max_anonymity_progress_back_next">나머지 채팅은 Nyx가 열려 있는 동안 하나씩 되돌립니다.</string>
     <string name="max_anonymity_list_banner">채팅을 비공개 메일함으로 옮기는 중: %1$d/%2$d. 의도적으로 앞으로 며칠에 걸쳐 하나씩 옮깁니다.</string>

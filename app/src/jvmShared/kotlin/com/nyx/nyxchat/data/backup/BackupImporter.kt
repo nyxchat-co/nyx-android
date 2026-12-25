@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.DeviceEpochRepository
 import com.nyx.nyxchat.domain.repository.OnboardingRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.memberNames
 import kotlinx.coroutines.CoroutineDispatcher
@@ -435,7 +436,7 @@ internal class BackupImporter(
                             throw StreamFailure(e)
                         }
                         if (read < 0) break
-                        // A write failure here is the disk's: it passes as an IOException, which is Io.
+                        // A write failure here is the disk's: it passes as it is, and is not the archive's.
                         out.write(buffer, 0, read)
                     }
                 } finally {
@@ -628,7 +629,7 @@ internal class BackupImporter(
         is StreamFailure -> if (tracking.failure != null) BackupFailure.Io(e.cause) else BackupFailure.Corrupt
         // A row the schema refuses is a bad archive; a full disk or any other database error is not.
         is SqlConstraintException -> BackupFailure.Corrupt
-        else -> BackupFailure.Io(e)
+        else -> if (e.isDiskFailure()) BackupFailure.NoSpace else BackupFailure.Io(e)
     }
 
     /** Inserts decoded rows through bound statements, so a row's values are never put in a log line. */

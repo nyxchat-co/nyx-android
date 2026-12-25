@@ -53,6 +53,7 @@
     <string name="backup_error_newer">This backup comes from a newer version of Nyx. Update Nyx first.</string>
     <string name="backup_error_not_fresh">This phone already has an account. Restoring works on a fresh install only.</string>
     <string name="backup_error_io">The backup could not be read. Try again.</string>
+    <string name="backup_error_no_space">There isn\'t enough free space on this device. Free up some space and try again.</string>
     <!-- Welcome: restore or transfer -->
     <string name="welcome_restore">Restore</string>
     <string name="welcome_restore_choice_title">Bring your account here</string>

@@ -49,6 +49,7 @@
     <string name="backup_error_newer">Questo backup proviene da una versione più recente di Nyx. Aggiorna prima Nyx.</string>
     <string name="backup_error_not_fresh">Questo telefono ha già un account. Il ripristino funziona solo su una nuova installazione.</string>
     <string name="backup_error_io">Impossibile leggere il backup. Riprova.</string>
+    <string name="backup_error_no_space">Non c\'è abbastanza spazio libero su questo dispositivo. Libera spazio e riprova.</string>
     <string name="welcome_restore">Ripristina</string>
     <string name="welcome_restore_choice_title">Porta qui il tuo account</string>
     <string name="welcome_restore_choice_message">Prima scegli un PIN per questo telefono. Per il trasferimento, i due telefoni devono essere sulla stessa rete Wi-Fi.</string>

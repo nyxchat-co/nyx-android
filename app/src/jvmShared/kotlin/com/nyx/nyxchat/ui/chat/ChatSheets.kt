@@ -251,6 +251,7 @@ internal fun ChatSheets(
 
     if (uiState.showLeaveGroupConfirmation) {
         LeaveGroupConfirmationModal(
+            isCreator = uiState.isGroupCreator,
             onConfirm = viewModel::onLeaveGroupConfirmed,
             onDismiss = viewModel::onLeaveGroupDismissed,
             hazeState = hazeState,

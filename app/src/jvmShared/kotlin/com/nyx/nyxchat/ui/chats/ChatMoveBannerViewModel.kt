@@ -16,7 +16,7 @@ import javax.inject.Inject
 
 /**
  * How far the move of the existing chats to mailboxes has got, for the strip above the chat list:
- * null until a level is chosen, and once every chat has moved, in either direction. The move onto mailboxes is spread over days on
+ * null until a level is chosen, and once every chat that can has moved, in either direction. The move onto mailboxes is spread over days on
  * purpose (`docs/protocols/mailboxes.md`), so the list says so instead of leaving it to the settings.
  */
 @HiltViewModel
@@ -35,7 +35,7 @@ class ChatMoveBannerViewModel @Inject constructor(
     private suspend fun read(): RebindProgress? {
         if (!mode.isLevelChosen) return null
         return try {
-            getRebindProgress().takeIf { it.total > 0 && it.moved < it.total }
+            getRebindProgress().inStrip()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

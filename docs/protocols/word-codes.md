@@ -12,12 +12,14 @@ before any field of the payload is used. A code invite never calls prekey-put or
 
 ## Mediator slot (`slot/1`)
 
-Frames `slot-put`, `slot-take` and `slot-drop`, as in specification section 5.7. A slot lives 24 hours; the same claim gets the blob again, any other claim gets NACK `gone`.
+Frames `slot-put`, `slot-take` and `slot-drop`, as in specification section 5.7. A slot lives 24 hours; once it is taken, the same claim gets the blob again for ten minutes, any other claim gets NACK `gone`.
 
 Fixtures: `app/src/test/resources/slot/`, shared with the mediator implementation.
 
 ## Request
 
 The requester parses the code, takes the slot, opens the blob, mints a receive DID, advertises it, and sends an INVITE (no probe, no `known`) with the requester's profile display name and an optional note of up to 140 code points. The owner sees a pending request with the note as plain text.
+
+An INVITE the mediator refuses for payment leaves a code that is already used up. The requester keeps the taken invite and its receive DID in memory for up to 24 hours, over the sheet's closing and a lock, and sends the INVITE when the same words are entered again.
 
 A code's pending record (`kind=code`, `expiresAt`, `slotId`, `requestedBy`, `requestNote`, `declined`) lives in the Navia secure store; there is no Room change. The owner can answer a request until `expiresAt` + 7 days. The first requester wins; a probe, a declined code and a second requester are dropped silently, and a decline sends nothing. Refreshing the codes screen revokes the old code (drops its slot, withdraws its DID).

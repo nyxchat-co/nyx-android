@@ -59,6 +59,7 @@
     <string name="forward_empty">Aucune discussion trouvée</string>
     <string name="forward_started">Transfert en cours…</string>
     <string name="forward_refused">Ces messages ne peuvent pas être transférés</string>
+    <string name="forward_refused_not_here">Une photo ou un fichier de ces messages n’est pas sur cet appareil. Téléchargez-le d’abord.</string>
     <string name="forward_refused_targets">Aucune de ces discussions n’accepte de transfert</string>
     <plurals name="message_delete_title">
         <item quantity="one">Supprimer %d message ?</item>

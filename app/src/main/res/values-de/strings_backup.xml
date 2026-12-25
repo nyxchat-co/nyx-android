@@ -49,6 +49,7 @@
     <string name="backup_error_newer">Diese Sicherung stammt von einer neueren Nyx-Version. Aktualisiere Nyx zuerst.</string>
     <string name="backup_error_not_fresh">Dieses Telefon hat bereits ein Konto. Wiederherstellen geht nur bei einer Neuinstallation.</string>
     <string name="backup_error_io">Die Sicherung konnte nicht gelesen werden. Versuche es erneut.</string>
+    <string name="backup_error_no_space">Auf diesem Gerät ist nicht genug Speicherplatz frei. Gib Speicherplatz frei und versuche es erneut.</string>
     <string name="welcome_restore">Wiederherstellen</string>
     <string name="welcome_restore_choice_title">Konto hierher holen</string>
     <string name="welcome_restore_choice_message">Zuerst wählst du eine PIN für dieses Telefon. Zum Übertragen müssen beide Telefone im selben WLAN sein.</string>

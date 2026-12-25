@@ -91,10 +91,11 @@ data class TorSettingsUiState(
     val pendingLevel: PrivacyLevel? = null,
     /** The Maximum level was entered and the system may freeze the app: the screen sends the person to the app's settings once. */
     val batteryPromptPending: Boolean = false,
-    /** How many of the existing direct chats have moved, how many there are, and how many wait for the contact to answer; [chatsBack] says the move is back to the main account. */
+    /** How many of the existing direct chats have moved, how many there are, and how many wait for the contact to answer; [chatsQuiet] says the rest are tried on without one, [chatsBack] says the move is back to the main account. */
     val chatsMoved: Int = 0,
     val chatsTotal: Int = 0,
     val chatsWaiting: Int = 0,
+    val chatsQuiet: Boolean = false,
     val chatsBack: Boolean = false,
     /** A UnifiedPush app is installed; until that is known the screen does not say it is missing. */
     val distributorInstalled: Boolean = true,
@@ -343,7 +344,7 @@ class TorSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val progress = getRebindProgress()
-                _uiState.update { it.copy(chatsMoved = progress.moved, chatsTotal = progress.total, chatsWaiting = progress.waiting, chatsBack = progress.back) }
+                _uiState.update { it.copy(chatsMoved = progress.moved, chatsTotal = progress.total, chatsWaiting = progress.waiting, chatsQuiet = progress.onlyQuiet, chatsBack = progress.back) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

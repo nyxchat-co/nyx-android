@@ -91,7 +91,7 @@ class RestoreFileViewModelTest {
 
     @Test
     fun `each other failure ends the flow and leaves its own notice for Welcome`() = runTest(dispatcher) {
-        val failures = listOf(BackupFailure.Corrupt, BackupFailure.NewerSchema, BackupFailure.NotFreshInstall, BackupFailure.Io())
+        val failures = listOf(BackupFailure.Corrupt, BackupFailure.NewerSchema, BackupFailure.NotFreshInstall, BackupFailure.NoSpace, BackupFailure.Io())
         for (failure in failures) {
             val store = RestoreFlowStore().also { it.choose(RestoreMode.FromFile) }
             val vm = RestoreFileViewModel(

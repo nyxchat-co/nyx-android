@@ -134,7 +134,7 @@
     <string name="delete_account_confirm_message">سيختفي ما يحتفظ به الخادم لك وكل ما في Nyx على هذا الهاتف إلى الأبد.</string>
     <string name="delete_account_step_up_subtitle">أدخل رمز PIN لمسح كل شيء.</string>
     <string name="delete_account_progress">جارٍ المسح…</string>
-    <string name="delete_account_failed">تعذّر على Nyx الوصول إلى الخادم، لذا ما زال ما يحتفظ به لك موجودًا. حاول مرة أخرى، أو امسح هذا الهاتف الآن: وما يحتفظ به الخادم تنتهي صلاحيته من تلقاء نفسه خلال 90 يومًا.</string>
+    <string name="delete_account_failed">تعذّر على Nyx مسح كل شيء من الخادم. حاول مرة أخرى، أو امسح هذا الهاتف الآن: وما يحتفظ به الخادم تنتهي صلاحيته من تلقاء نفسه خلال 90 يومًا.</string>
     <string name="delete_account_retry">حاول مرة أخرى</string>
     <string name="delete_account_erase_only">امسح هذا الهاتف فقط</string>
     <string name="delete_account_wipe_failed">لم يعد الخادم يحتفظ بأي شيء لك، لكن Nyx لم يتمكن من مسح هذا الهاتف. امسحه الآن.</string>
