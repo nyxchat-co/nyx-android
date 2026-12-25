@@ -19,12 +19,13 @@ import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -272,16 +273,23 @@ class ChatGroupCallViewModel @Inject constructor(
         return null
     }
 
-    private var tap: Job? = null
+    private val answering = MutableStateFlow(false)
+
+    /** A tap on a call button still asks the rooms whether a call is on; the strip says so meanwhile. */
+    val asking: StateFlow<Boolean> = answering.asStateFlow()
 
     /**
      * A tap on a group's call button with no call shown yet: [join] the call that is on ([callToJoin]), else [start] one. A tap while
-     * the last one still asks the room does nothing.
+     * the last one is still [asking] does nothing.
      */
     fun callOrJoin(groupId: String, start: () -> Unit, join: (String) -> Unit) {
-        if (tap?.isActive == true) return
-        tap = viewModelScope.launch {
-            val open = callToJoin(groupId)
+        if (!answering.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            val open = try {
+                callToJoin(groupId)
+            } finally {
+                answering.value = false
+            }
             if (open != null) join(open) else start()
         }
     }

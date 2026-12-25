@@ -175,6 +175,8 @@ fun ChatScreen(
     val startCall = rememberCallStarter(callViewModel)
     val liveGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.live(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
     val engagedGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.engagedCallIdIn(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
+    val groupAsking by groupCallViewModel.asking.collectAsStateWithLifecycle()
+    val groupStrip = liveGroupCall != null || groupAsking
     val groupHeader = if (isGroupChat) groupCallHeader(groupEntry, liveGroupCall, engagedGroupCall) else GroupCallHeader.Hidden
     val headerJoin = groupHeader as? GroupCallHeader.Join
     // A group whose call is on keeps the starts: a tap on either joins that call
@@ -240,7 +242,7 @@ fun ChatScreen(
     val pinBanner by pinsViewModel.banner.collectAsStateWithLifecycle()
     val remindersViewModel: NoteRemindersViewModel = hiltViewModel()
     var groupStripHeightPx by remember { mutableIntStateOf(0) }
-    val bannerHeightPx = (if (pinBanner == null) 0 else pinBannerHeightPx) + (if (liveGroupCall == null) 0 else groupStripHeightPx)
+    val bannerHeightPx = (if (pinBanner == null) 0 else pinBannerHeightPx) + (if (groupStrip) groupStripHeightPx else 0)
     val pinnedIds = remember(pins) { pins.mapTo(HashSet()) { it.messageId } }
     val knownMemberDids = uiState.knownMemberDids
     val payViewModel: ChatPayViewModel = hiltViewModel()
@@ -532,10 +534,10 @@ fun ChatScreen(
                         .onSizeChanged { pinBannerHeightPx = it.height },
                 )
             }
-            liveGroupCall?.let { call ->
+            if (groupStrip) {
                 GroupCallStrip(
-                    inIt = call.callId == engagedGroupCall,
-                    onClick = { joinGroupCall(GroupCallJoin(call.callId, GroupCallOrigin.STRIP)) },
+                    inIt = liveGroupCall != null && liveGroupCall?.callId == engagedGroupCall,
+                    onClick = liveGroupCall?.let { call -> ({ joinGroupCall(GroupCallJoin(call.callId, GroupCallOrigin.STRIP)) }) },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset { IntOffset(0, listTopPx + (if (pinBanner == null) 0 else pinBannerHeightPx)) }

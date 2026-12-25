@@ -180,7 +180,7 @@ class GroupCallJoinTest {
     }
 
     @Test
-    fun `a second tap while the first one still asks the room does nothing`() {
+    fun `a tap says it is being answered while it asks the room, and a second one does nothing meanwhile`() {
         val answer = CompletableDeferred<GroupCallPeek>()
         val controller: GroupCallController = mock {
             on { callsOf("g") } doReturn flowOf(listOf(call("c", ageMs = 600_000)))
@@ -191,8 +191,10 @@ class GroupCallJoinTest {
         val done = mutableListOf<String>()
 
         repeat(2) { viewModel.callOrJoin("g", start = { done += "start" }, join = { done += "join $it" }) }
+        assertTrue(viewModel.asking.value)
         answer.complete(GroupCallPeek(2))
 
+        assertFalse(viewModel.asking.value)
         assertEquals(listOf("join c"), done)
     }
 

@@ -105,7 +105,8 @@ starting one, the video entry with the camera on. A start tapped before the bann
 shows a call joins the open call instead, if there is one: the call this device is in, else the open calls (as the banner takes
 them) in `call_id` order, each peeked once for at most 3 s with the clock read before the peek, and the first that has someone in
 its room, is younger than 15 s, has no answer and is younger than 2 minutes, or was left by us with others in it less than
-2 minutes ago and answers nothing known, is joined. Only if none is, a new call starts. A tap while that peek runs does nothing.
+2 minutes ago and answers nothing known, is joined. Only if none is, a new call starts. While that peek runs the banner says
+"Connecting…", with nothing to tap, and a second tap on a call button does nothing.
 
 ### An empty room
 
