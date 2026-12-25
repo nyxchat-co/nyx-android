@@ -124,7 +124,7 @@ class LiveKitGroupCallMedia @Inject constructor(
     private val views = HashMap<SurfaceViewRenderer, String?>()
     private val screens = HashMap<SurfaceViewRenderer, String>()
 
-    override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray) {
+    override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
         close()
         // The key provider is native too: a group call that is the first call of the process loads the library first
         try {
@@ -150,7 +150,7 @@ class LiveKitGroupCallMedia @Inject constructor(
         }
         localPid = pid
         val overrides = LiveKitOverrides(
-            okHttpClient = http.create(),
+            okHttpClient = http.create(confirmed),
             videoEncoderFactory = GroupCallWebRtc.encoderFactory(),
             videoDecoderFactory = GroupCallWebRtc.decoderFactory(),
             audioOptions = AudioOptions(audioHandler = NoAudioHandler()),

@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
 import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaEvent
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
@@ -44,6 +45,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -98,6 +100,9 @@ class GroupCallRuntimeTest {
         val sent = mutableListOf<Pair<String, ByteArray>>()
         val keys = HashMap<String, ByteArray>()
         var ownPid: String? = null
+
+        /** What each connect was handed to ask whether its call is confirmed and on. */
+        val confirmations = mutableListOf<() -> Boolean>()
         override val events = emitted
         override val frameKeys = object : GroupCallFrameKeys {
             override fun setKey(pid: String, material: ByteArray, index: Int) {
@@ -111,8 +116,9 @@ class GroupCallRuntimeTest {
             }
         }
 
-        override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray) {
+        override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
             ownPid = pid
+            confirmations += confirmed
             emitted.emit(GroupCallMediaEvent.Connected)
         }
 
@@ -165,6 +171,7 @@ class GroupCallRuntimeTest {
         system: CallSystem = mock { on { audio } doReturn emptyFlow() },
         engagement: CallEngagement = CallEngagement(),
         main: Boolean = true,
+        tor: MutableStateFlow<Boolean> = MutableStateFlow(false),
     ): GroupCallRuntime {
         val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
         return GroupCallRuntime(
@@ -180,7 +187,10 @@ class GroupCallRuntimeTest {
             surface = { mock() },
             clock = { testScheduler.currentTime },
             mailboxes = { mailboxes },
-            routeStore = mock<MediatorRouteStore>(),
+            routeStore = mock<MediatorRouteStore> {
+                on { isTor } doAnswer { tor.value }
+                on { torForAll } doReturn tor
+            },
             conversations = { mock() },
             sightings = sightings,
             roots = { rootAccess(main) },
@@ -198,6 +208,75 @@ class GroupCallRuntimeTest {
         runCurrent()
 
         assertEquals(listOf("start", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `a confirmation is for the call it was given to, through its reconnects and not after its end`() = runTest {
+        val room = Room()
+        val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(true))
+
+        assertFalse(runtime.start(GROUP_ID, video = false, warned = false))
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        room.emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
+        runCurrent()
+        assertEquals(listOf(true, true), room.confirmations.map { it() })
+
+        runtime.hangUp()
+        assertEquals(listOf(false, false), room.confirmations.map { it() })
+        runCurrent()
+
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        assertEquals(listOf(false, false, true), room.confirmations.map { it() })
+    }
+
+    @Test
+    fun `a call started without the sheet is never a confirmed one`() = runTest {
+        val room = Room()
+        val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room)
+
+        assertTrue(runtime.start(GROUP_ID, video = false, warned = false))
+        runCurrent()
+
+        assertEquals(listOf(false), room.confirmations.map { it() })
+    }
+
+    @Test
+    fun `turning Tor on during a call ends it unless the person confirmed that call`() = runTest {
+        for (confirmed in listOf(false, true)) {
+            val tor = MutableStateFlow(false)
+            val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room(), tor = tor)
+            assertTrue(runtime.start(GROUP_ID, video = false, warned = confirmed))
+            runCurrent()
+
+            tor.value = true
+            runCurrent()
+
+            assertEquals("confirmed $confirmed", confirmed, runtime.state.value.isEngaged)
+        }
+    }
+
+    @Test
+    fun `the lower of two calls started at once is joined by itself only where no sheet is needed`() {
+        listOf(false to 2, true to 1).forEach { (tor, rooms) ->
+            runTest {
+                val room = Room()
+                val known = MutableStateFlow(emptyList<GroupCall>())
+                val lower = GroupCall("00000000", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), Long.MAX_VALUE, Long.MAX_VALUE, null, ownStart = false, joinedAtMs = null)
+                whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
+                whenever(calls.get(lower.callId)).thenReturn(lower)
+                val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(tor))
+                assertTrue(runtime.start(GROUP_ID, video = false, warned = tor))
+                runCurrent()
+
+                known.value = listOf(lower)
+                runCurrent()
+
+                assertEquals("Tor: $tor", rooms, room.confirmations.size)
+                assertEquals("Tor: $tor", if (tor) GroupCallPhase.ENDED else GroupCallPhase.ACTIVE, runtime.state.value.phase)
+            }
+        }
     }
 
     @Test

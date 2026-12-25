@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.HeardAction
+import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
@@ -170,8 +171,8 @@ class IncomingGroupMessageHandler @Inject constructor(
         val groupId = body.optString("group_id", "")
         val inviterGroupDid = body.optString("did", "")
         val nonce = body.optString("nonce", "")
-        val groupName = body.optString("group_name", "")
-        val inviterName = body.optString("inviter_name", "")
+        val groupName = DisplayNameSanitizer.cut(body.optString("group_name", ""), DisplayNameSanitizer.MAX_CODE_POINTS)
+        val inviterName = DisplayNameSanitizer.cut(body.optString("inviter_name", ""), DisplayNameSanitizer.MAX_CODE_POINTS)
         // Optional: an inviter on an older client names nobody
         val invitee = body.optString("invitee", "").takeIf { it.isNotBlank() }
         // Optional: an inviter on an older client, or one who does not know who created the
@@ -239,7 +240,7 @@ class IncomingGroupMessageHandler @Inject constructor(
 
         val groupId = body.optString("group_id", "")
         val nonce = body.optString("nonce", "")
-        val accepterName = body.optString("name", "")
+        val accepterName = DisplayNameSanitizer.cut(body.optString("name", ""), DisplayNameSanitizer.MAX_CODE_POINTS)
         // Optional: the accepter's pairwise DID with us, which an older client leaves out
         val invitee = body.optString("invitee", "").takeIf { it.isNotBlank() }
 
@@ -340,7 +341,7 @@ class IncomingGroupMessageHandler @Inject constructor(
         val members = mutableListOf<GroupMember>()
         for (i in 0 until membersArray.length()) {
             val memberJson = membersArray.optJSONObject(i) ?: continue
-            val name = memberJson.optString("name", "")
+            val name = DisplayNameSanitizer.cut(memberJson.optString("name", ""), DisplayNameSanitizer.MAX_CODE_POINTS)
             val did = memberJson.optString("did", "")
             // The group's creator (`docs/protocols/groups.md`, "Leaving and removal"); only a literal true counts
             val isAdmin = memberJson.opt("admin") == true

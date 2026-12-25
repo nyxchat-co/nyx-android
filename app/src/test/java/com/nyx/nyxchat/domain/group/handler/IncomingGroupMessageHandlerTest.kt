@@ -117,6 +117,23 @@ class IncomingGroupMessageHandlerTest {
     }
 
     @Test
+    fun `should cut the names of an invite and a roster to 64 characters and never inside one`() = runTest {
+        whenever(groupRepository.storeIncomingInvite(any())).thenReturn(Result.success(Unit))
+        whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
+        val long = "a" + "\uD83D\uDE00".repeat(100)
+        val cut = "a" + "\uD83D\uDE00".repeat(63)
+
+        handler.handleMessage(groupInviteMessage(groupName = long, inviterName = long))
+        handler.handleMessage(groupMembersMessage(groupId = GROUP_ID, members = listOf(long to ACCEPTER_GROUP_DID)))
+
+        val invite = argumentCaptor<IncomingGroupInvite>()
+        verify(groupRepository).storeIncomingInvite(invite.capture())
+        val members = argumentCaptor<List<GroupMember>>()
+        verify(groupRepository).updateGroupMembers(any(), any(), members.capture(), any(), any())
+        assertEquals(listOf(cut, cut, cut), listOf(invite.firstValue.groupName, invite.firstValue.inviterName, members.firstValue.single().name))
+    }
+
+    @Test
     fun `should ignore a group-invite that carries no ratchet bundle`() = runTest {
         // When the invite names no keys: no session could start from the accept
         handler.handleMessage(groupInviteMessage(groupName = "Projekat", inviterName = "Alice", withBundle = false))

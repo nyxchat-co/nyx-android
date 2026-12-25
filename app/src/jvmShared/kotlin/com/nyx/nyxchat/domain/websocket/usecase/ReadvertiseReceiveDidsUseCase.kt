@@ -209,13 +209,14 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
     /**
      * Drops the invites on this connection that nobody answered in time, closes their DIDs and lets the main socket
      * go if they were all that held it ([InviteRepository.dropUnansweredInvites]). An invite is judged by a moment the
-     * connection had been up for, [AppConstants.Invite.DRAIN_SETTLE_MS] later, when all that waited at the mediator
-     * then has come. Runs until the caller cancels it.
+     * connection had been up for, once all that waited at the mediator then has come
+     * ([WebSocketRepository.hasReceivedAllBefore]). Runs until the caller cancels it.
      */
     private suspend fun dropUnansweredInvites() {
         while (true) {
             val since = System.currentTimeMillis()
             delay(AppConstants.Invite.DRAIN_SETTLE_MS)
+            while (!webSocketRepository.hasReceivedAllBefore(since)) delay(DRAIN_RECHECK_MS)
             val dropped = source(SOURCE_UNANSWERED) {
                 inviteRepository.dropUnansweredInvites(since) { did -> mailboxDids.withoutMailboxes(listOf(did)).isNotEmpty() }
             }
@@ -280,5 +281,7 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
         const val SOURCE_UNANSWERED = "unanswered invite"
 
         const val UNANSWERED_INTERVAL_MS = 60L * 60 * 1_000
+
+        const val DRAIN_RECHECK_MS = 15_000L
     }
 }

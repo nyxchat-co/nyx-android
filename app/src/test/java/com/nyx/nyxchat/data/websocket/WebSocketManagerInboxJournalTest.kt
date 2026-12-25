@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.websocket
 
+import android.database.sqlite.SQLiteFullException
 import android.util.Log
 import androidx.room.Room
 import com.nyx.nyxchat.constants.AppConstants
@@ -34,6 +35,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,6 +73,7 @@ import java.util.concurrent.Executor
  *  - (e) handlers cut off by the session close (a disconnect, or a refusal of the key gate) leave
  *    the row PENDING with no attempt spent and send no ACK, and the replay runs them once;
  *  - (g) a message that meets a damaged page is set aside for the process with no attempt spent, and the others go on;
+ *  - (h) a message that meets a full disk spends no attempt and sends no ACK, and the first redelivery with room is handled;
  *  - (f) handlers that never return spend their attempt when the run starts, so the row goes DEAD
  *    after five session starts and is not run a sixth time.
  */
@@ -611,6 +614,94 @@ class WebSocketManagerInboxJournalTest {
 
         assertEquals(0, row("m-1")?.attempts)
         assertEquals(listOf("delivery-2"), ackedIds())
+    }
+
+    // (h) a full disk
+
+    @Test
+    fun `a message that meets a full disk keeps its attempts and is not ACKed until there is room, then it is handled once`() = runTest {
+        stubInbound()
+        // What the full disk refuses: the handler alone, or the journal after it too
+        for ((id, underTheJournal) in listOf("m-1" to false, "m-2" to true)) {
+            var full = true
+            val events = mutableListOf<String>()
+            val payload = frame("p-$id", message(id))
+            val manager = manager(processScope())
+            manager.addMessageHandler(HANDLER_ID) { json ->
+                if (full) {
+                    val failure = SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+                    if (underTheJournal) journal.refusal = failure
+                    throw failure
+                }
+                events += idOf(json)
+            }
+
+            repeat(AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS + 1) {
+                manager.onInboundFrame(delivery("full-$id-$it", payload))
+                advanceUntilIdle()
+                manager.replayInbox()
+            }
+            journal.refusal = null
+            assertEquals(InboxState.PENDING.name, row(id)?.state)
+            assertEquals(if (underTheJournal) 1 else 0, row(id)?.attempts)
+            assertEquals(emptyList<String>(), ackedIds().filter { id in it })
+
+            full = false
+            manager.onInboundFrame(delivery("room-$id", payload))
+            advanceUntilIdle()
+            assertEquals(listOf(id), events)
+            assertEquals(1, row(id)?.attempts)
+            assertEquals(listOf("room-$id"), ackedIds().filter { id in it })
+        }
+    }
+
+    // how far the queue has come in
+
+    @Test
+    fun `everything before a message has come once it is handled, not once it arrives, and only while the connection lasts`() = runTest {
+        stubInbound()
+        val manager = manager(processScope())
+        val release = CompletableDeferred<Unit>()
+        manager.addMessageHandler(HANDLER_ID) { release.await() }
+        manager.markAuthenticatedForTest()
+        val receivedAt = System.currentTimeMillis()
+
+        manager.onInboundFrame("{\"delivery_id\":\"delivery-1\",\"json\":\"${frame("p-1", message("m-1"))}\",\"received_at\":$receivedAt}")
+        advanceUntilIdle()
+        assertFalse(manager.hasReceivedAllBefore(receivedAt - 1))
+
+        release.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(manager.hasReceivedAllBefore(receivedAt - 1))
+        assertFalse(manager.hasReceivedAllBefore(receivedAt))
+
+        manager.disconnect()
+        assertFalse(manager.hasReceivedAllBefore(receivedAt - 1))
+    }
+
+    @Test
+    fun `a message left for redelivery holds back what came before the one handled after it`() = runTest {
+        stubInbound()
+        val manager = manager(processScope())
+        var full = true
+        manager.addMessageHandler(HANDLER_ID) { json ->
+            if (full && idOf(json) == "m-1") throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+        }
+        manager.markAuthenticatedForTest()
+        val receivedAt = System.currentTimeMillis() - 1_000
+        fun received(delivery: String, payload: String, at: Long) = "{\"delivery_id\":\"$delivery\",\"json\":\"$payload\",\"received_at\":$at}"
+        val first = frame("p-1", message("m-1"))
+
+        manager.onInboundFrame(received("delivery-1", first, receivedAt))
+        manager.onInboundFrame(received("delivery-2", frame("p-2", message("m-2")), receivedAt + 500))
+        advanceUntilIdle()
+        assertEquals(listOf("delivery-2"), ackedIds())
+        assertFalse(manager.hasReceivedAllBefore(receivedAt))
+
+        full = false
+        manager.onInboundFrame(received("delivery-3", first, receivedAt))
+        advanceUntilIdle()
+        assertTrue(manager.hasReceivedAllBefore(receivedAt))
     }
 
     // (f) handlers that never return

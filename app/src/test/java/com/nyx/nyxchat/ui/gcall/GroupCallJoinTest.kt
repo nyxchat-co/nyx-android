@@ -35,6 +35,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 /** A group with a call on offers one Join of that call, and a start of the group joins it instead of opening a second room. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -97,6 +98,16 @@ class GroupCallJoinTest {
         val locked = GroupCallViewModel({ throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) }, mock(), mock(), mock())
 
         assertTrue(locked.worksHere())
+    }
+
+    @Test
+    fun `a join tells the call layer whether the person confirmed the sheet`() = runTest {
+        listOf(false, true).forEach { warned ->
+            val controller: GroupCallController = mock { onBlocking { join(any(), any(), any()) } doReturn true }
+            GroupCallViewModel({ controller }, mock(), mock(), mock()).join("c", fromRing = true, warned = warned) {}
+
+            verify(controller).join("c", fromRing = true, warned = warned)
+        }
     }
 
     private fun viewModel(controller: GroupCallController, sightings: GroupCallSightings = GroupCallSightings()) = ChatGroupCallViewModel(dagger.Lazy { controller }, ObserveTorForAllUseCase(FakeMediatorRouteRepository()), mock(), sightings)

@@ -55,7 +55,7 @@ internal class InboundFrame(
  * @property messageId the DIDComm message id the dispatch stage holds to the protocol ([MessageId]) and then
  *   journals under, with [senderDid]; null for a frame that failed to unpack
  * @property senderDid the proven `from` of the unpacked message, null for a frame that failed to unpack
- * @property frameDigest the journal key of the frame ([FrameDigest]); null for a frame that failed to unpack
+ * @property frameDigest the journal key of the frame ([FrameDigest]), by which [InboundDrain] knows it too
  * @property ackTarget what to ACK once the handlers have returned. An ACK-typed frame carries
  *   its mediator `delivery_id` when it arrived as a queued delivery, and null otherwise (the
  *   mediator's own ACK, which stays unACKed). A frame that failed to unpack is queued only

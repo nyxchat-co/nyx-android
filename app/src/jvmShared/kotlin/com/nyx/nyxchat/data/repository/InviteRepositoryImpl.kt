@@ -370,7 +370,7 @@ class InviteRepositoryImpl @Inject constructor(
                     val qrData = JSONObject().apply {
                         put("did", myPairwiseDid)
                         put("nonce", nonce)
-                        put("name", contactName.take(AppConstants.Invite.MAX_QR_NAME_LENGTH))
+                        put("name", contactName.take(AppConstants.Invite.MAX_QR_NAME_LENGTH).dropLastWhile(Char::isHighSurrogate))
                         // The identity key, one-time key, capability byte and kem fingerprint the scanner starts the Olm session from
                         put("rk", bundle.inviteKeys().encoded())
                     }

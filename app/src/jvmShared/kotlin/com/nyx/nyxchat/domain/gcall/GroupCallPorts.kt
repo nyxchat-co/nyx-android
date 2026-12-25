@@ -74,8 +74,9 @@ interface GroupCallMediaPort {
 
     val frameKeys: GroupCallFrameKeys
 
-    /** Connects to the SFU of [grant] as [pid], with the call's frame keys ratcheting under [ratchetSalt] (the call id). Throws nothing: the outcome is an event. */
-    suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray)
+    /** Connects to the SFU of [grant] as [pid], with the call's frame keys ratcheting under [ratchetSalt] (the call id). Throws nothing: the outcome is an event.
+     * [confirmed] says, at any moment, whether the person agreed to show this device's address for this call and the call still lasts. */
+    suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean)
 
     suspend fun disconnect()
 

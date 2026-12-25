@@ -94,7 +94,8 @@ class GroupCallRuntime @Inject constructor(
         .map { it?.lists(MediatorFeature.GCALL) == true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String) {
+    /** @property confirmed the person confirmed the IP sheet for this very call */
+    private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String, val confirmed: Boolean) {
         var pid: String? = null
         var grant: GroupCallGrant? = null
         var keys: GroupCallKeys? = null
@@ -124,6 +125,8 @@ class GroupCallRuntime @Inject constructor(
     private val systemHooks = GroupCallHooks(hangUp = ::hangUp, held = ::setHeld)
 
     private val lock = Mutex()
+
+    @Volatile
     private var live: Live? = null
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
@@ -167,6 +170,10 @@ class GroupCallRuntime @Inject constructor(
             system.get().audio.collect { manager.handle(GroupCallEvent.RouteChanged(it.current, it.routes)) }
         }
         scope.launch {
+            // The media of a call goes from the phone's own address: at the Tor levels only a confirmed one lasts
+            routeStore.torForAll.collect { tor -> if (tor && live?.confirmed == false) hangUp() }
+        }
+        scope.launch {
             // A call we leave with others still in it stays joinable for a while, though no peek may say so
             var last: GroupCallState? = null
             manager.state.collect { state ->
@@ -206,7 +213,7 @@ class GroupCallRuntime @Inject constructor(
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
-        val next = Live(record, secret, ourDid)
+        val next = Live(record, secret, ourDid, warned)
         live = next
         manager.handle(GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid))).also {
             if (it) {
@@ -221,7 +228,7 @@ class GroupCallRuntime @Inject constructor(
         val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return false
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return false
         if (needsWarning(call.groupId) && !warned) return false
-        val next = Live(call, call.secret!!, ourDid)
+        val next = Live(call, call.secret!!, ourDid, warned)
         live = next
         manager.handle(GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), fromRing)).also { if (it) holdRoom(next) }
     }
@@ -324,7 +331,8 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.MarkJoined -> calls.markJoined(effect.callId, now())
             is GroupCallEffect.JoinLower -> {
                 disconnectIdle()
-                join(effect.call.callId, fromRing = false, warned = true)
+                // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
+                join(effect.call.callId, fromRing = false, warned = false)
             }
             GroupCallEffect.Rekey -> current?.let { resend(it) }
         }
@@ -380,7 +388,7 @@ class GroupCallRuntime @Inject constructor(
         planJob?.cancel()
         planJob = scope.launch { runPlan(current, keys) }
         watchRoster(current, keys)
-        media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8))
+        media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8)) { current.confirmed && live === current && manager.state.value.isEngaged }
     }
 
     @Volatile

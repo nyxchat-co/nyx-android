@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,7 @@ class RustGroupCallMediaTest {
     private var listener: RoomListener? = null
     private var servers: List<IceServer> = emptyList()
     private var failure: CallException? = null
+    private var tor = false
 
     private val media = RustGroupCallMedia(
         connectRoom = { _, _, s, _, l ->
@@ -98,13 +100,24 @@ class RustGroupCallMediaTest {
             room
         },
         newKeys = { FakeKeys(it).also { k -> keys = k } },
+        torRoute = { tor },
     )
+
+    @Test
+    fun `while the route is Tor only a confirmed call connects`() = runBlocking {
+        tor = true
+        media.connect(grant, "me", "c".toByteArray()) { false }
+        assertNull(listener)
+
+        media.connect(grant, "me", "c".toByteArray()) { true }
+        assertNotNull(listener)
+    }
 
     @Test
     fun `the key provider is made for the call id and takes the keys set before it at index 0`() = runBlocking {
         media.frameKeys.setKey("pid-a", byteArrayOf(1, 2), 0)
 
-        media.connect(grant, "me", "call-1234".toByteArray())
+        media.connect(grant, "me", "call-1234".toByteArray()) { true }
         media.frameKeys.setKey("pid-b", byteArrayOf(3), 0)
 
         val provider = checkNotNull(keys)
@@ -116,13 +129,13 @@ class RustGroupCallMediaTest {
 
     @Test
     fun `a reconnect fills the new provider with the latest key of every participant`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val first = checkNotNull(keys)
         media.frameKeys.setKey("me", byteArrayOf(1), 0)
         media.frameKeys.setKey("me", byteArrayOf(2), 1)
         media.frameKeys.setKey("p", byteArrayOf(3), 0)
 
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
 
         val second = checkNotNull(keys)
         assertTrue(first !== second)
@@ -132,17 +145,17 @@ class RustGroupCallMediaTest {
     @Test
     fun `the keys of an ended call are not handed to the next one`() = runBlocking {
         media.frameKeys.setKey("old", byteArrayOf(1), 0)
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         media.disconnect()
 
-        media.connect(grant, "me", "d".toByteArray())
+        media.connect(grant, "me", "d".toByteArray()) { true }
 
         assertTrue(checkNotNull(keys).set.isEmpty())
     }
 
     @Test
     fun `the relay servers go to the room with empty names for missing credentials`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
 
         assertEquals(listOf("turns:t.example:443"), servers.single().urls)
         assertEquals("", servers.single().credential)
@@ -153,9 +166,9 @@ class RustGroupCallMediaTest {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch(UnconfinedTestDispatcher()) { media.events.toList(seen) }
         failure = CallException.Connect("fixed")
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         failure = CallException.NotRelayed("fixed")
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         job.cancel()
 
         assertEquals(listOf(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE), GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA)), seen)
@@ -165,7 +178,7 @@ class RustGroupCallMediaTest {
     fun `room events become the call's events`() = runTest(UnconfinedTestDispatcher()) {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch { media.events.toList(seen) }
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
 
         listOf(
@@ -211,7 +224,7 @@ class RustGroupCallMediaTest {
         assertFalse(media.sendData("p", byteArrayOf(1)))
         media.showVideoOf(setOf("p"), "p")
 
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         room.sent = false
         media.frameKeys.setKey("q", byteArrayOf(1), 0)
 
@@ -223,7 +236,7 @@ class RustGroupCallMediaTest {
 
     @Test
     fun `a dropped key is overwritten at every index of the ring, and its video is no longer asked for`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         media.frameKeys.setKey("p", byteArrayOf(1), 0)
 
         media.frameKeys.dropKey("p")
@@ -239,14 +252,14 @@ class RustGroupCallMediaTest {
     fun `the keyed pseudonyms are proven to a room when it opens`() = runBlocking {
         media.frameKeys.setKey("a", byteArrayOf(1), 0)
 
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
 
         assertEquals(listOf(setOf("a")), room.proven)
     }
 
     @Test
     fun `a key set proves its pseudonym, and a dropped key takes the proof back`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         media.frameKeys.setKey("a", byteArrayOf(1), 0)
         media.frameKeys.setKey("b", byteArrayOf(2), 0)
 
@@ -257,7 +270,7 @@ class RustGroupCallMediaTest {
 
     @Test
     fun `the proven set is handed over again when a participant arrives`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         media.frameKeys.setKey("a", byteArrayOf(1), 0)
         room.proven.clear()
 
@@ -270,7 +283,7 @@ class RustGroupCallMediaTest {
     fun `a new session under a known pseudonym is a leave and a join and holds no proof`() = runTest(UnconfinedTestDispatcher()) {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch { media.events.toList(seen) }
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
         l.onEvent(RoomEvent.RemotePresent("a", "s1", true))
         media.frameKeys.setKey("a", byteArrayOf(1), 0)
@@ -288,7 +301,7 @@ class RustGroupCallMediaTest {
     fun `the leave of a session that another one replaced is no leave`() = runTest(UnconfinedTestDispatcher()) {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch { media.events.toList(seen) }
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
         l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
         l.onEvent(RoomEvent.RemotePresent("a", "s2", false))
@@ -303,7 +316,7 @@ class RustGroupCallMediaTest {
 
     @Test
     fun `the leave of a replaced session gives the live session its proof back`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
         l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
         l.onEvent(RoomEvent.RemotePresent("a", "s2", false))
@@ -318,7 +331,7 @@ class RustGroupCallMediaTest {
     fun `a participant that returns after a reconnect with the same session is a leave and a join`() = runTest(UnconfinedTestDispatcher()) {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch { media.events.toList(seen) }
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
         l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
         seen.clear()
@@ -334,7 +347,7 @@ class RustGroupCallMediaTest {
     fun `the same session announced twice is announced once`() = runTest(UnconfinedTestDispatcher()) {
         val seen = mutableListOf<GroupCallMediaEvent>()
         val job = launch { media.events.toList(seen) }
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val l = checkNotNull(listener)
         l.onEvent(RoomEvent.RemotePresent("a", "s1", false))
         seen.clear()
@@ -359,7 +372,7 @@ class RustGroupCallMediaTest {
     @Test
     fun `a view made before the room opens is wired when it does, and released views are unwired`() = runBlocking {
         val view = media.createView(com.nyx.nyxchat.utils.PlatformContext(java.util.Locale.ENGLISH), "p")
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         assertTrue(room.sinks["p"] != null)
 
         media.release(view)
@@ -369,7 +382,7 @@ class RustGroupCallMediaTest {
     @Test
     fun `sharing a screen goes to the room, and a capture that cannot start is reported as not started`() = runBlocking {
         assertFalse("no room yet", media.setScreenShare("screen-1"))
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
 
         assertTrue(media.setScreenShare("screen-1"))
         assertTrue(media.setScreenShare(null))
@@ -382,7 +395,7 @@ class RustGroupCallMediaTest {
     @Test
     fun `the screen of a sharer is drawn whole through the room's one screen sink, and released with its view`() = runBlocking {
         val view = media.createScreenView(com.nyx.nyxchat.utils.PlatformContext(java.util.Locale.ENGLISH), "p") as com.nyx.nyxchat.ui.platform.FrameView
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         val sink = checkNotNull(room.screenSink)
 
         sink.onFrame(uniffi.navia_call.VideoFrame(2u, 2u, 0.toUShort(), ByteArray(16)))
@@ -395,7 +408,7 @@ class RustGroupCallMediaTest {
 
     @Test
     fun `disconnecting closes the room and drops the keys`() = runBlocking {
-        media.connect(grant, "me", "c".toByteArray())
+        media.connect(grant, "me", "c".toByteArray()) { true }
         media.disconnect()
 
         assertEquals(listOf("disconnect"), room.calls)

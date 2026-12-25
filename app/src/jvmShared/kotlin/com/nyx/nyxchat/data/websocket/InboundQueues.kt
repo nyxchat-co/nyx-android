@@ -18,8 +18,10 @@ import java.util.concurrent.atomic.AtomicLong
  * ([AppConstants.WebSocket.MAX_INBOUND_QUEUED_FRAMES], [AppConstants.WebSocket.MAX_INBOUND_QUEUED_CHARS]),
  * so a burst cannot grow the queues without limit. Nothing blocks on them: a frame over the budget
  * is dropped and the socket closed.
+ *
+ * @param onDelivery runs on the reader thread with the connection of every main-lane frame that arrives
  */
-internal class InboundQueues {
+internal class InboundQueues(private val onDelivery: (generation: Int) -> Unit) {
     private val queuedFrames = AtomicInteger(0)
     private val queuedChars = AtomicLong(0L)
     private val dropped = AtomicInteger(0)
@@ -77,6 +79,7 @@ internal class InboundQueues {
             isCallLane(frame) -> callFrames
             else -> mainFrames
         }
+        if (queue === mainFrames) onDelivery(generation)
         val entry = InboundFrame(frame, generation).also { it.charged = true }
         queue.trySend(entry).onClosed {
             Logger.e(TAG, "Inbound queue closed - frame dropped")

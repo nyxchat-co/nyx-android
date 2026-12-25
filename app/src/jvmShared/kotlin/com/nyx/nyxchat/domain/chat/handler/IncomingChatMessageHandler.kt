@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.model.ReplyToCodec
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.notifyStored
@@ -150,6 +151,10 @@ class IncomingChatMessageHandler internal constructor(
                 isWhistle = conversation.type == ConversationType.WHISTLE,
                 isGroup = conversation.type == ConversationType.GROUP,
             )
+            if (MessageText.isOverReceivedBudget(text)) {
+                Logger.w(TAG, "Chat text over the budget dropped")
+                return
+            }
 
             // The row keeps the random local id createTextMessage mints; the frame's id is its wire
             // id, which only has to be unique per sender.

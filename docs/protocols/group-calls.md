@@ -217,7 +217,10 @@ the property of sender keys, and is stated, not fixed.
 Standard: everything direct. Medium and Maximum, and a mailbox group DID: `gcall-open` goes on the Tor socket or the mailbox's own
 link, `/gcall/join` and `/gcall/peek` through the onion listener, then the per-call IP sheet of 1:1 calls is confirmed, and media and the SFU's
 signalling go from the phone's own address to the media node. Nothing is sent to the media node before the sheet is confirmed,
-for starting and for joining. The selected local candidate must be a relay candidate, or the call is left.
+for starting and for joining. The confirmation is for that one call: it ends with the call, is kept in memory only, and does not
+pass to the lower call of two started at once, which is then joined from the banner. A call that was not confirmed is left when the
+level is raised to Medium or Maximum during it.
+The selected local candidate must be a relay candidate, or the call is left.
 
 At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>`, on a client that shares
 no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its

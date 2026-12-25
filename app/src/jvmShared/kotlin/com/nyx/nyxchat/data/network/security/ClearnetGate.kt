@@ -11,7 +11,8 @@ import javax.inject.Inject
  * all chats", `docs/protocols/whistles.md`, "Transport: one socket over Tor per whistle"). As an application interceptor it runs ahead of the
  * connection and also ahead of a WebSocket upgrade, so no byte, and no DNS lookup, leaves for any
  * host. Each clearnet client of the app carries one: the shared client (the mediator socket and the
- * health probe), the blob client and the link-preview client. The Tor clients of
+ * health probe), the blob client and the link-preview client. The client of a group call asks it too, unless the
+ * person confirmed the IP sheet for that call ([com.nyx.nyxchat.data.gcall.GroupCallHttpClient]). The Tor clients of
  * [com.nyx.nyxchat.data.tor.TorHttp] do not, since they never leave except through Tor.
  *
  * It asks [MediatorRouteStore] at every request, so a client built before the person turned the

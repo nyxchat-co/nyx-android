@@ -104,6 +104,17 @@ object MessageText {
         return wireBytes(content, stopAbove = MAX_CHAT_TEXT_BYTES.toLong()) > MAX_CHAT_TEXT_BYTES
     }
 
+    /**
+     * Whether a chat text that came from the wire is longer than any composer lets one be. U+0000 counts
+     * here, since a sender takes it out, and a text that is itself JSON may have grown by a quarter on
+     * the way ([MAX_CHAT_TEXT_BYTES]).
+     */
+    fun isOverReceivedBudget(content: String): Boolean {
+        val isJson = content.firstOrNull { !it.isWhitespace() }.let { it == '{' || it == '[' }
+        val budget = if (isJson) MAX_CHAT_TEXT_BYTES * 5L / 4 else MAX_CHAT_TEXT_BYTES.toLong()
+        return content.length > budget || wireBytes(content, stopAbove = budget) > budget
+    }
+
     /** [wireBytes], returning as soon as the count passes [stopAbove]. */
     private fun wireBytes(content: String, stopAbove: Long): Long {
         var bytes = 0L

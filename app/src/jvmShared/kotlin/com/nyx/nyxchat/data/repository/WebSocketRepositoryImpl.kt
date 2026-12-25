@@ -55,6 +55,8 @@ constructor(
         return connected
     }
 
+    override fun hasReceivedAllBefore(moment: Long): Boolean = webSocketManager.hasReceivedAllBefore(moment)
+
     override suspend fun connect() {
         Logger.d(TAG, "Connecting to WebSocket")
         webSocketManager.connect()

@@ -492,7 +492,9 @@ class WebSocketManager internal constructor(
 
     private val sender = MediatorSender(ackTracker, mediatorDidRepository, naviaManager, connection)
 
-    private val queues = InboundQueues()
+    private val drain = InboundDrain(wallClockMs)
+
+    private val queues = InboundQueues(drain::onDelivery)
 
     private val decoder = FrameDecoder(
         naviaManager = naviaManager,
@@ -500,6 +502,7 @@ class WebSocketManager internal constructor(
         controlCorrelator = controlCorrelator,
         lockDeadlineCheck = lockDeadlineCheck,
         queues = queues,
+        drain = drain,
         connection = connection,
         events = connection,
         clockFault = clock,
@@ -508,7 +511,7 @@ class WebSocketManager internal constructor(
         hasRatchet = ratchet != null,
     )
 
-    private val inbound = InboundPipeline(coroutineScope, queues, decoder, connection, sender, inboxJournalDao, keyGate, ratchet, wallClockMs, callFrames, blocked, lockDeadlineCheck, devices)
+    private val inbound = InboundPipeline(coroutineScope, queues, decoder, connection, sender, drain, inboxJournalDao, keyGate, ratchet, wallClockMs, callFrames, blocked, lockDeadlineCheck, devices)
 
     private val handshake = MediatorHandshake(
         naviaManager = naviaManager,
@@ -883,6 +886,9 @@ class WebSocketManager internal constructor(
     /** Runs the handlers over every journal row a previous session left PENDING ([InboundPipeline.replayInbox]). */
     suspend fun replayInbox() = inbound.replayInbox()
 
+    /** Whether the authenticated connection has brought everything the mediator took in before [moment] ([InboundDrain.isPast]). */
+    fun hasReceivedAllBefore(moment: Long): Boolean = _isConnected.value && drain.isPast(moment)
+
     /**
      * Takes a queued delivery that a whistle link read from its own socket into the one inbound
      * pipeline the main socket's frames use, under the same budget. Journal, ratchet, allow-list,
@@ -1117,6 +1123,7 @@ class WebSocketManager internal constructor(
                     // than this one says so here, before the first forward is refused
                     updateGate.onAuthenticated(session?.minClient, session?.recommendedClient ?: 0, session?.latestClient ?: 0)
                     clock.onAuthenticated(generation)
+                    drain.onAuthenticated(generation)
                     if (route == MediatorRoute.ONION) {
                         // The mediator took this account over the onion route: the next AUTH there
                         // offers the cheaper proof, until it asks for the dearer one again
@@ -1292,6 +1299,7 @@ class WebSocketManager internal constructor(
     internal fun markAuthenticatedForTest(generation: Int = connectionGeneration.get()) {
         connectionGeneration.set(generation)
         clock.onAuthenticated(generation)
+        drain.onAuthenticated(generation)
         _isConnected.value = true
     }
 

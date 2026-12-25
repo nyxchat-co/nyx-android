@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -73,29 +74,36 @@ private enum class Layout { GRID, SPEAKER }
 
 /**
  * The group call window (`docs/protocols/group-calls.md`, "On screen"): the call's own screen, built from the 1:1 call's controls and tokens.
- * [joinCallId] is set when the window was opened to join a call that is not ours yet.
+ * [joinCallId] is set when the window was opened to join a call that is not ours yet. What the person was asked and answered
+ * is for that call: another one starts afresh.
  */
 @Composable
 fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: Boolean, onClose: () -> Unit) {
+    key(joinCallId) { GroupCallWindow(viewModel, joinCallId, fromRing, onClose) }
+}
+
+@Composable
+private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: Boolean, onClose: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val title by viewModel.title.collectAsState()
     val locked by viewModel.isLocked.collectAsState()
     var joinFailed by remember { mutableStateOf<Int?>(null) }
     var asking by remember { mutableStateOf(false) }
-    var joinStarted by remember { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(false) }
     LaunchedEffect(state.groupId, locked) { viewModel.loadTitle(state.groupId.takeUnless { locked }) }
 
     val askMicrophone = rememberPermissionRequest { outcome ->
-        if (outcome.granted[AppPermission.Microphone] == false) {
+        if (outcome.granted[AppPermission.Microphone] != true) {
             joinFailed = R.string.call_permission_microphone
         } else if (joinCallId != null) {
-            viewModel.join(joinCallId, fromRing) { took -> if (!took) joinFailed = R.string.gcall_error_gone }
+            viewModel.join(joinCallId, fromRing, confirmed) { took -> if (!took && !state.isEngaged) joinFailed = R.string.gcall_error_gone }
         }
     }
     val askPermissions = { askMicrophone(listOf(AppPermission.Microphone)) }
-    LaunchedEffect(joinCallId) {
-        if (joinCallId == null || state.isEngaged || joinStarted) return@LaunchedEffect
-        joinStarted = true
+    LaunchedEffect(Unit) {
+        if (joinCallId == null || state.isEngaged) return@LaunchedEffect
+        // The window may still show the end of the call before this one
+        viewModel.dismiss()
         if (!viewModel.worksHere()) {
             joinFailed = R.string.gcall_main_device_only
             return@LaunchedEffect
@@ -106,11 +114,12 @@ fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: 
             false -> askPermissions()
         }
     }
-    if (asking) {
+    if (asking && !state.isEngaged) {
         CallIpSheet(
             confirmLabel = stringResource(R.string.call_ip_anyway),
             onConfirm = {
                 asking = false
+                confirmed = true
                 askPermissions()
             },
             onDismiss = {

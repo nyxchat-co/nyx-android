@@ -29,7 +29,7 @@ class LiveKitGroupCallMediaTest {
         val media = LiveKitGroupCallMedia(RuntimeEnvironment.getApplication(), runtime, mock())
         val dropped = backgroundScope.launch { assertEquals(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA), media.events.first()) }
 
-        media.connect(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60), "pid", "call".toByteArray())
+        media.connect(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60), "pid", "call".toByteArray()) { true }
 
         dropped.join()
     }

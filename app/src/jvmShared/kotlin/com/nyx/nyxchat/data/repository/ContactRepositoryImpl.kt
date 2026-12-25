@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.model.Contact
 import com.nyx.nyxchat.domain.model.ContactGroup
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.search.SearchText
+import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -179,7 +180,5 @@ class ContactRepositoryImpl @Inject constructor(
      * A blank name stays blank. Substituting a placeholder would put a made-up name in the user's
      * contact list; the grouping buckets blanks under [UNGROUPED_LETTER] instead.
      */
-    private fun sanitizeName(displayName: String): String = displayName
-        .trim()
-        .take(AppConstants.Invite.MAX_QR_NAME_LENGTH)
+    private fun sanitizeName(displayName: String): String = DisplayNameSanitizer.cut(displayName.trim(), DisplayNameSanitizer.MAX_CODE_POINTS)
 }

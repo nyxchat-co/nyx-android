@@ -151,6 +151,15 @@ class ProcessInviteAcceptUseCaseTest {
     }
 
     @Test
+    fun `should cut a long name the peer sent without splitting a character`() = runTest {
+        givenPendingConversationBecomesActive(peerNameOnDevice = "")
+
+        useCase(inviteAccept(peerName = "a" + "\uD83D\uDE00".repeat(100)))
+
+        verify(contactRepository).upsertDirectContact(any(), any(), eq("a" + "\uD83D\uDE00".repeat(63)))
+    }
+
+    @Test
     fun `should not store a contact when the conversation was already activated`() = runTest {
         // Given - a duplicate INVITE-ACCEPT; the optimistic lock refuses the second one
         whenever(messageRepository.findPendingDirectConversations(PEER_DID)).thenReturn(listOf(pendingConversation()))

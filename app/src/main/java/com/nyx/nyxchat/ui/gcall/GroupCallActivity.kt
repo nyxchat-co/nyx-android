@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +52,9 @@ class GroupCallActivity : ComponentActivity() {
 
     private val viewModel: GroupCallViewModel by viewModels()
 
+    /** The start of the window that asks for a join, or null when it only shows the call that is on. */
+    private var asked by mutableStateOf<Intent?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
@@ -58,12 +63,7 @@ class GroupCallActivity : ComponentActivity() {
         hideRecentsThumbnail()
         lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
         // Only a first start joins: a recreation shows the call the first start made
-        val join = intent.getStringExtra(EXTRA_JOIN).takeIf { savedInstanceState == null }
-        val fromRing = intent.getBooleanExtra(EXTRA_FROM_RING, false)
-        join?.let(announcer::stopRing)
-        // A join needs the open session: a locked app asks for the PIN first, and the chat's strip joins after it
-        if (join != null && !lockObserver.checkLockDeadline()) {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (savedInstanceState == null && !takeJoin(intent)) {
             finish()
             return
         }
@@ -72,11 +72,29 @@ class GroupCallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        GroupCallRoot(viewModel = viewModel, joinCallId = join, fromRing = fromRing, onClose = ::finishAndRemoveTask)
+                        GroupCallRoot(viewModel = viewModel, joinCallId = asked?.getStringExtra(EXTRA_JOIN), fromRing = asked?.getBooleanExtra(EXTRA_FROM_RING, false) == true, onClose = ::finishAndRemoveTask)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeJoin(intent)
+    }
+
+    /** Has the window join the call [start] names, if it names one; false when the app is locked, which joins nothing. */
+    private fun takeJoin(start: Intent): Boolean {
+        val callId = start.getStringExtra(EXTRA_JOIN) ?: return true
+        announcer.stopRing(callId)
+        // A join needs the open session: a locked app asks for the PIN first, and the chat's strip joins after it
+        if (!lockObserver.checkLockDeadline()) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return false
+        }
+        asked = start
+        return true
     }
 
     override fun onStart() {

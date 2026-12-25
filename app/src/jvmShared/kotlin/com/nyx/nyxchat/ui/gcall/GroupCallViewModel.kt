@@ -59,9 +59,9 @@ class GroupCallViewModel @Inject constructor(
     /** Whether joining [callId] shows the phone's IP address to the call server, so the person is asked first; null when the call is gone. */
     suspend fun needsWarning(callId: String): Boolean? = unlessLocked(null) { controller.get().callOf(callId)?.let { controller.get().needsWarning(it.groupId) } }
 
-    /** Joins [callId]; [onResult] says whether the call took the person. */
-    fun join(callId: String, fromRing: Boolean, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch { onResult(unlessLocked(false) { controller.get().join(callId, fromRing, warned = true) }) }
+    /** Joins [callId], [warned] once the person confirmed the IP sheet for it; [onResult] says whether the call took the person. */
+    fun join(callId: String, fromRing: Boolean, warned: Boolean, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(unlessLocked(false) { controller.get().join(callId, fromRing, warned) }) }
     }
 
     fun setMuted(muted: Boolean) = controller.get().setMuted(muted)

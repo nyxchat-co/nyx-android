@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
@@ -31,5 +32,27 @@ class StoreFailureTest {
             IllegalArgumentException("code 13") to false,
         )
         for ((failure, expected) in cases) assertEquals("$failure", expected, failure.isStoreFailure())
+    }
+
+    @Test
+    fun `a disk that takes no write is told from every other failure`() {
+        val cases = listOf(
+            SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") to true,
+            IllegalStateException(SQLiteException("disk I/O error (code 778 SQLITE_IOERR_WRITE)")) to true,
+            SQLiteException("disk I/O error (code 1034 SQLITE_IOERR_FSYNC)") to true,
+            SQLiteException("disk I/O error (code 1290 SQLITE_IOERR_DIR_FSYNC)") to true,
+            SQLiteException("disk I/O error (code 1546 SQLITE_IOERR_TRUNCATE)") to true,
+            SQLiteException("disk I/O error (code 266 SQLITE_IOERR_READ)") to false,
+            SQLiteException("disk I/O error (code 522 SQLITE_IOERR_SHORT_READ)") to false,
+            SQLiteException("disk I/O error (code 10 SQLITE_IOERR)") to false,
+            SQLiteException("Error code: 13, message: database or disk is full") to true,
+            IOException("write failed: ENOSPC (No space left on device)") to true,
+            IOException("There is not enough space on the disk") to true,
+            IOException("connection reset") to false,
+            SQLiteDatabaseCorruptException("database disk image is malformed (code 11 SQLITE_CORRUPT)") to false,
+            SQLiteConstraintException("UNIQUE constraint failed (code 1555 SQLITE_CONSTRAINT_PRIMARYKEY)") to false,
+            KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) to false,
+        )
+        for ((failure, expected) in cases) assertEquals("$failure", expected, failure.isDiskFailure())
     }
 }

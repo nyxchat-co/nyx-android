@@ -183,6 +183,20 @@ class MessageTextTest {
     }
 
     @Test
+    fun `should take a received text at the budget, U+0000 counted, and a JSON one that grew by a quarter`() {
+        val max = MessageText.MAX_CHAT_TEXT_BYTES
+        val cases = listOf(
+            "x".repeat(max) to false,
+            "x".repeat(max + 1) to true,
+            "\u0000".repeat(max + 1) to true,
+            "[" + "1".repeat(max * 5 / 4 - 1) to false,
+            " [" + "1".repeat(max * 5 / 4) to true,
+        )
+
+        cases.forEachIndexed { index, (text, over) -> assertEquals("case $index", over, MessageText.isOverReceivedBudget(text)) }
+    }
+
+    @Test
     fun `should hold any whistle text far inside the chat budget`() {
         val worstWhistle = "\u0001".repeat(MessageText.MAX_WHISTLE_TEXT_LENGTH)
 

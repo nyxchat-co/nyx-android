@@ -65,6 +65,7 @@ internal class FrameDecoder(
     private val controlCorrelator: ControlCorrelator,
     private val lockDeadlineCheck: LockDeadlineCheck,
     private val queues: InboundQueues,
+    private val drain: InboundDrain,
     private val connection: ConnectionView,
     private val events: ConnectionEvents,
     private val clockFault: ClockFault,
@@ -191,6 +192,15 @@ internal class FrameDecoder(
                 return
             }
 
+            // A link's frames are read by its own clock estimate and do not feed the main connection's
+            val receivedAt = envelope.receivedAt?.let {
+                frame.origin?.onDeviceClock(it, wallClockMs()) ?: mediatorClockOffset.adjust(it, wallClockMs())
+            }
+            val frameDigest = FrameDigest.of(envelope.redeliveryKey)
+            if (frame.origin == null && envelope.deliveryId != null && receivedAt != null) {
+                drain.onRead(frame.generation, frameDigest, receivedAt)
+            }
+
             // Try to unpack the message as a DIDComm message
             try {
                 val unpackedMessage = naviaManager.unpackIfOpen(envelope.payload)
@@ -206,7 +216,7 @@ internal class FrameDecoder(
                 // account's link, and one that came on a link only when it is addressed to that
                 // account alone: whichever way it crosses, it is settled like an unpackable frame
                 if (crossesSockets(frame.origin, unpackedMessage.to)) {
-                    settleCrossSocket(frame, envelope)
+                    settleCrossSocket(frame, envelope, frameDigest)
                     return
                 }
 
@@ -229,18 +239,12 @@ internal class FrameDecoder(
                 // Transport only: no row, no handler, and no ACK but by a delivery id
                 val transportOnly = isAck || isNack || notFromMediator == null || CallSignalCodec.isCallType(unpackedMessage.msgType)
 
-                // The handlers read the body as the value it encodes (`docs/protocols/whistles.md`, "Messages, receipts and the ratchet");
-                // InboundMessageJson owns decoding it from the FFI's body text. `from` is the
-                // sender Navia proved: unpack returns nothing for a frame whose sender it did not.
-                // A link's frames are read by its own clock estimate and do not feed the main connection's
-                val receivedAt = envelope.receivedAt?.let {
-                    frame.origin?.onDeviceClock(it, wallClockMs()) ?: mediatorClockOffset.adjust(it, wallClockMs())
-                }
-                val frameDigest = FrameDigest.of(envelope.redeliveryKey)
-
                 // A peer frame in the ratchet stays sealed here: it is opened in the journal
                 // transaction, so the session blob and the journal row commit together
                 val ratchetFrame = ratchetFrameOf(unpackedMessage, frameDigest, transportOnly)
+                // The handlers read the body as the value it encodes (`docs/protocols/whistles.md`, "Messages, receipts and the ratchet");
+                // InboundMessageJson owns decoding it from the FFI's body text. `from` is the
+                // sender Navia proved: unpack returns nothing for a frame whose sender it did not.
                 val handlerJson =
                     if (ratchetFrame != null) {
                         ""
@@ -308,9 +312,9 @@ internal class FrameDecoder(
                 Logger.d(TAG, "Navia closed - frame left for redelivery")
                 return
             } catch (e: Exception) {
-                settleFailedUnpack(e, envelope, frame)
+                settleFailedUnpack(e, envelope, frame, frameDigest)
             } catch (e: StackOverflowError) {
-                settleFailedUnpack(IllegalStateException(e), envelope, frame)
+                settleFailedUnpack(IllegalStateException(e), envelope, frame, frameDigest)
             }
         } catch (e: CancellationException) {
             throw e
@@ -391,7 +395,7 @@ internal class FrameDecoder(
      * Settles a frame that failed to unpack with [failure]: the unpack-failure branch of
      * [decode], which explains how each kind of failure is told apart.
      */
-    private suspend fun settleFailedUnpack(failure: Exception, envelope: MediatorEnvelope.Inbound, frame: InboundFrame) {
+    private suspend fun settleFailedUnpack(failure: Exception, envelope: MediatorEnvelope.Inbound, frame: InboundFrame, frameDigest: String) {
         // If unpacking fails, it might not be a DIDComm message
         // Type only: Logger.e is not debug-gated, and a failure's message can carry ids,
         // DIDs or text quoted from the frame; a Rust panic message can hold anything.
@@ -473,6 +477,7 @@ internal class FrameDecoder(
                     ackTarget = ackTarget,
                     generation = frame.generation,
                     transportOnly = true,
+                    frameDigest = frameDigest,
                     chargedChars = frame.holdCharge(),
                     origin = frame.origin,
                 ),
@@ -495,7 +500,7 @@ internal class FrameDecoder(
      * delivery id behind the handlers of the messages ahead of it, with no row and no handler. The
      * ACK goes to the delivery's own origin. A frame with no delivery id has nothing to ACK.
      */
-    private suspend fun settleCrossSocket(frame: InboundFrame, envelope: MediatorEnvelope.Inbound) {
+    private suspend fun settleCrossSocket(frame: InboundFrame, envelope: MediatorEnvelope.Inbound, frameDigest: String) {
         Logger.w(TAG, "A delivery crossed sockets - settled without a handler")
         if (connection.isRetired(frame)) return
         val ackTarget = MediatorEnvelope.ackTargetFor(envelope.deliveryId) ?: return
@@ -506,6 +511,7 @@ internal class FrameDecoder(
                 ackTarget = ackTarget,
                 generation = frame.generation,
                 transportOnly = true,
+                frameDigest = frameDigest,
                 chargedChars = frame.holdCharge(),
                 origin = frame.origin,
             ),
