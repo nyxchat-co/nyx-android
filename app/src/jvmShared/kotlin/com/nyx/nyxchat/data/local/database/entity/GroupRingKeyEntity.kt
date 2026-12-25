@@ -5,9 +5,9 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 
 /**
- * The ring key a member's DID handed us for the group [groupId] (`docs/protocols/group-calls.md`, "Ring wake"): a ring to that DID
- * carries a token derived from it. [n] orders the keys of one DID; [sentN] is the `n` of our own key queued to it, which only an
- * iPhone keeps, as only it takes group rings. Never part of a backup.
+ * The ring key of a DID in the group [groupId], our own or the one a member's DID handed us (`docs/protocols/group-calls.md`,
+ * "Ring wake"): a ring to that DID carries a token derived from it. [n] orders the keys of one DID; [sentN] is the `n` of our own
+ * key queued to it. Never part of a backup.
  */
 @Entity(
     tableName = "group_ring_keys",

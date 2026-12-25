@@ -22,6 +22,7 @@ class GroupRingKeyDaoTest {
 
     private companion object {
         const val GROUP = "group-1"
+        const val OURS = "did:peer:2.EzOurs"
         const val BOB = "did:peer:2.EzBob"
         const val BOB_PHONE = "did:peer:2.EzBobPhone"
         const val CAROL = "did:peer:2.EzCarol"
@@ -73,5 +74,47 @@ class GroupRingKeyDaoTest {
 
         assertEquals(mapOf(BOB to 1, BOB_PHONE to null, CAROL to null), rung)
         assertEquals(null, keyOf("did:peer:2.EzStranger"))
+    }
+
+    @Test
+    fun `a new key of ours is owed to everyone again, and so is any key to a DID with a new session`() = runTest {
+        suspend fun sent() = dao.rows(GROUP).associate { it.did to it.sentN }
+        dao.renew(GROUP, OURS, key(1), 5)
+        dao.store(GROUP, BOB, key(9), 1)
+        listOf(BOB, CAROL).forEach { dao.markSent(GROUP, it, 5) }
+
+        assertEquals(1, dao.clearSent(BOB))
+        assertEquals(0, dao.clearSent(BOB))
+        assertEquals(mapOf(OURS to null, BOB to null, CAROL to 5L), sent())
+
+        dao.renew(GROUP, OURS, key(2), 6)
+
+        assertEquals(mapOf(OURS to null, BOB to null, CAROL to null), sent())
+        assertEquals("a member's own key stays", 9, keyOf(BOB))
+        assertEquals(2, dao.rows(GROUP).single { it.did == OURS }.key?.first()?.toInt())
+    }
+
+    @Test
+    fun `our keys are taken back and those of members stay`() = runTest {
+        database.groupMemberDao().insertMember(GroupMemberEntity(groupId = GROUP, groupDid = OURS, displayName = "", isSelf = true, addedAt = 1_000L))
+        dao.renew(GROUP, OURS, key(1), 5)
+        dao.store(GROUP, BOB, key(9), 1)
+
+        assertEquals(1, dao.withdraw())
+        assertEquals(0, dao.withdraw())
+        assertEquals(null to 9, keyOf(OURS) to keyOf(BOB))
+        assertEquals(5L, dao.rows(GROUP).single { it.did == OURS }.n)
+    }
+
+    @Test
+    fun `a pruned group keeps the row of a leaver that was sent our key until it is deleted`() = runTest {
+        dao.markSent(GROUP, CAROL, 5)
+        database.groupMemberDao().markLeft(GROUP, CAROL, 2_000L, "LEFT")
+
+        dao.prune(GROUP)
+        assertEquals(listOf(CAROL), dao.rows(GROUP).map { it.did })
+
+        dao.delete(GROUP, listOf(CAROL))
+        assertEquals(emptyList<String>(), dao.rows(GROUP).map { it.did })
     }
 }

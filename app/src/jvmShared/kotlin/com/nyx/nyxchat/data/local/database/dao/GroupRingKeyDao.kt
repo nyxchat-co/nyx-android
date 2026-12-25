@@ -2,8 +2,10 @@ package com.nyx.nyxchat.data.local.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
+import com.nyx.nyxchat.data.local.database.entity.GroupRingKeyEntity
 
-/** The ring keys members' DIDs handed us, one per group and DID. */
+/** The ring keys of a group's DIDs, our own and those members handed us, and what each was sent of ours. */
 @Dao
 interface GroupRingKeyDao {
 
@@ -23,12 +25,43 @@ interface GroupRingKeyDao {
     )
     suspend fun keyOf(groupId: String, did: String): ByteArray?
 
-    /** Forgets the keys of DIDs that left [groupId]'s roster: a member gone, or a device of one unlinked. */
+    /**
+     * Forgets the keys of DIDs that left [groupId]'s roster: a member gone, or a device of one unlinked. A row that was sent our key
+     * stays until the reconcile has made a new one, which it does because of that row.
+     */
     @Query(
-        "DELETE FROM group_ring_keys WHERE group_id = :groupId AND did NOT IN (" +
+        "DELETE FROM group_ring_keys WHERE group_id = :groupId AND sent_n IS NULL AND did NOT IN (" +
             "SELECT group_did FROM group_members WHERE group_id = :groupId AND left_at IS NULL " +
             "UNION SELECT d.device_did FROM devices d JOIN group_members m ON d.root_did = m.group_did " +
             "WHERE m.group_id = :groupId AND m.left_at IS NULL AND d.retired_at IS NULL)",
     )
     suspend fun prune(groupId: String)
+
+    @Query("SELECT * FROM group_ring_keys WHERE group_id = :groupId")
+    suspend fun rows(groupId: String): List<GroupRingKeyEntity>
+
+    /** Writes our new key in [groupId] under our DID [did]; every other DID is owed it again. */
+    @Transaction
+    suspend fun renew(groupId: String, did: String, key: ByteArray, n: Long) {
+        forgetSent(groupId)
+        store(groupId, did, key, n)
+    }
+
+    @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE group_id = :groupId")
+    suspend fun forgetSent(groupId: String)
+
+    /** Our key of [n] was queued to [did]. */
+    @Query("INSERT INTO group_ring_keys (group_id, did, sent_n) VALUES (:groupId, :did, :n) ON CONFLICT(group_id, did) DO UPDATE SET sent_n = excluded.sent_n")
+    suspend fun markSent(groupId: String, did: String, n: Long)
+
+    /** [did] has a new session with us, so what it was sent before may never have been read. Returns how many groups owe it our key again. */
+    @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE did = :did AND sent_n IS NOT NULL")
+    suspend fun clearSent(did: String): Int
+
+    @Query("DELETE FROM group_ring_keys WHERE group_id = :groupId AND did IN (:dids)")
+    suspend fun delete(groupId: String, dids: List<String>)
+
+    /** Takes our own keys back while their `n` stays, so the next one is above it. Returns how many groups had one. */
+    @Query("UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (SELECT group_did FROM group_members WHERE is_self = 1)")
+    suspend fun withdraw(): Int
 }
