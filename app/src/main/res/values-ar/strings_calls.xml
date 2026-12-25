@@ -76,4 +76,6 @@
     <string name="lock_screen_calls_message">يخفي هاتفك مكالمات Nyx خلف شاشة القفل. اسمح لتطبيق Nyx بالعرض فوق التطبيقات الأخرى لتظهر المكالمات بملء الشاشة.</string>
     <string name="lock_screen_calls_open">فتح الإعدادات</string>
     <string name="lock_screen_calls_not_now">ليس الآن</string>
+    <string name="auto_launch_title">استقبل المكالمات حتى عند إغلاق Nyx</string>
+    <string name="auto_launch_message">يوقف هاتفك Nyx عند إزالته من التطبيقات الأخيرة. في إعدادات الهاتف، ابحث عن «Auto launch» وفعّله لتطبيق Nyx.</string>
 </resources>

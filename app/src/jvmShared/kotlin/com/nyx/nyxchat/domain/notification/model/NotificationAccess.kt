@@ -10,9 +10,11 @@ package com.nyx.nyxchat.domain.notification.model
  * @property lockScreenCallsBlocked the phone is an OPPO, OnePlus or Realme one, whose system lowers the ring below
  *   what the full-screen intent needs, and Nyx may not display over other apps, the permission that opens the
  *   call screen over the lock screen anyway.
+ * @property onColorOs the phone runs ColorOS, which stops a swiped-away app unless its "Auto launch" switch is on.
  */
 data class NotificationAccess(
     val notificationsEnabled: Boolean,
     val fullScreenIntentBlocked: Boolean,
     val lockScreenCallsBlocked: Boolean = false,
+    val onColorOs: Boolean = false,
 )

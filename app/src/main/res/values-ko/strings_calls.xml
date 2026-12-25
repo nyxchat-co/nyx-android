@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">휴대전화가 잠금 화면 뒤에 Nyx 통화를 숨깁니다. Nyx가 다른 앱 위에 표시되도록 허용하면 통화가 전체 화면으로 표시됩니다.</string>
     <string name="lock_screen_calls_open">설정 열기</string>
     <string name="lock_screen_calls_not_now">나중에</string>
+    <string name="auto_launch_title">Nyx가 닫혀 있어도 통화 받기</string>
+    <string name="auto_launch_message">최근 앱에서 Nyx를 밀어 없애면 휴대전화가 Nyx를 중지합니다. 휴대전화 설정에서 “Auto launch”를 검색해 Nyx에 대해 켜세요.</string>
 </resources>

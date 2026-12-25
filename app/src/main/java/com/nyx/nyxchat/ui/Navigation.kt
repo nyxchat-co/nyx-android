@@ -29,6 +29,7 @@ import com.nyx.nyxchat.ui.appearance.AppearanceSetupScreen
 import com.nyx.nyxchat.ui.backup.CreateBackupScreen
 import com.nyx.nyxchat.ui.backup.RestoreFileScreen
 import com.nyx.nyxchat.ui.biometrics.BiometricsScreen
+import com.nyx.nyxchat.ui.call.AutoLaunchSheet
 import com.nyx.nyxchat.ui.call.LockScreenCallsSheet
 import com.nyx.nyxchat.ui.calls.CallInfoScreen
 import com.nyx.nyxchat.ui.calls.CallInfoViewModel
@@ -305,6 +306,7 @@ fun MainNavigation(
                             navigationHandler = navigationHandler,
                         )
                         LockScreenCallsSheet()
+                        AutoLaunchSheet()
                     }
 
                     chatDestination(navigationHandler)

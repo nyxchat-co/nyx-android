@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Vaš telefon skriva Nyx pozive iza zaključanog ekrana. Dozvolite aplikaciji Nyx da se prikazuje preko drugih aplikacija da bi se pozivi prikazivali preko celog ekrana.</string>
     <string name="lock_screen_calls_open">Otvori podešavanja</string>
     <string name="lock_screen_calls_not_now">Ne sada</string>
+    <string name="auto_launch_title">Primajte pozive kada je Nyx zatvoren</string>
+    <string name="auto_launch_message">Telefon zaustavlja Nyx kada ga povučete iz nedavnih aplikacija. U podešavanjima telefona potražite „Auto launch“ i uključite ga za Nyx.</string>
 </resources>

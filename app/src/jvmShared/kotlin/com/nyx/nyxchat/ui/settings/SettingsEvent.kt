@@ -52,4 +52,6 @@ sealed interface SettingsEvent {
     data object OpenFullScreenIntentSettings : SettingsEvent
 
     data object OpenOverlaySettings : SettingsEvent
+
+    data object OpenPhoneSettings : SettingsEvent
 }

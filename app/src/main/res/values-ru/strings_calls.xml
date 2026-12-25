@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Ваш телефон скрывает звонки Nyx за экраном блокировки. Разрешите Nyx отображаться поверх других приложений, чтобы звонки показывались на весь экран.</string>
     <string name="lock_screen_calls_open">Открыть настройки</string>
     <string name="lock_screen_calls_not_now">Не сейчас</string>
+    <string name="auto_launch_title">Получайте звонки, когда Nyx закрыт</string>
+    <string name="auto_launch_message">Телефон останавливает Nyx, когда вы смахиваете его из недавних. В настройках телефона найдите «Auto launch» и включите его для Nyx.</string>
 </resources>

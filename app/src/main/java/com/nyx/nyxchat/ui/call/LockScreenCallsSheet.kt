@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.call.AutoLaunchPrompt
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.ui.components.BottomSheetModal
@@ -36,10 +37,21 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 @HiltViewModel
-class LockScreenCallsViewModel @Inject constructor(val offer: LockScreenCallsPrompt, auth: AuthenticationStateManager, calls: CallController) : ViewModel() {
-    /** The sheet never shows over the app lock or the PIN, nor while a call rings here, and is not counted as shown then. */
-    val visible: Flow<Boolean> = combine(offer.visible, auth.isLocked, auth.isAuthenticated, calls.state.map { it.ringsHere }) { offered, locked, authenticated, ringing ->
-        offered && !locked && authenticated && !ringing
+class LockScreenCallsViewModel @Inject constructor(
+    val offer: LockScreenCallsPrompt,
+    autoLaunch: AutoLaunchPrompt,
+    auth: AuthenticationStateManager,
+    calls: CallController,
+) : ViewModel() {
+    /** The sheet never shows over the app lock or the PIN, nor while a call rings here, nor after the auto-launch sheet in this visit, and is not counted as shown then. */
+    val visible: Flow<Boolean> = combine(
+        offer.visible,
+        autoLaunch.shownInProcess,
+        auth.isLocked,
+        auth.isAuthenticated,
+        calls.state.map { it.ringsHere },
+    ) { offered, autoLaunchShown, locked, authenticated, ringing ->
+        offered && !autoLaunchShown && !locked && authenticated && !ringing
     }.distinctUntilChanged()
 }
 

@@ -77,4 +77,6 @@
     <string name="lock_screen_calls_message">Votre téléphone masque les appels Nyx derrière l\'écran de verrouillage. Autorisez Nyx à s\'afficher par-dessus les autres applications pour que les appels apparaissent en plein écran.</string>
     <string name="lock_screen_calls_open">Ouvrir les paramètres</string>
     <string name="lock_screen_calls_not_now">Pas maintenant</string>
+    <string name="auto_launch_title">Recevoir les appels quand Nyx est fermé</string>
+    <string name="auto_launch_message">Votre téléphone arrête Nyx lorsque vous le balayez pour le fermer. Dans les Paramètres du téléphone, cherchez « Auto launch » et activez-le pour Nyx.</string>
 </resources>
