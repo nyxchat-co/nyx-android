@@ -235,6 +235,9 @@ class PushRegistrar internal constructor(
     @Volatile
     private var epoch = 0
 
+    /** Held for the whole of a logout's removal, so a sync of the next account begins after it and not in it. */
+    private val removal = Mutex()
+
     /** What one push frame says. */
     private sealed interface Frame {
         data class Register(val wakes: Set<PushWakeType>) : Frame
@@ -244,7 +247,7 @@ class PushRegistrar internal constructor(
 
     override suspend fun syncOnConnection() {
         withContext(ioDispatcher) {
-            val started = epoch
+            val started = removal.withLock { epoch }
             try {
                 if (!finishLogoutCleanUp()) return@withContext
                 reconcileTransport()
@@ -394,27 +397,35 @@ class PushRegistrar internal constructor(
 
     override suspend fun removeRegistration() {
         withContext(ioDispatcher + NonCancellable) {
-            epoch++
-            try {
-                withTimeoutOrNull(LOGOUT_UNREGISTER_WAIT_MS) {
-                    sendMutex.withLock {
-                        if (control.listsPush()) {
-                            val result = control.send(TYPE_UNREGISTER, JSONObject().put("platform", PLATFORM_ALL), newId())
-                            Logger.i(TAG, "Push unregister at logout: $result")
+            removal.withLock {
+                epoch++
+                try {
+                    // Before any network call: an app killed from here on does not leave a registration that counts for the next account
+                    store.update { it.copy(registeredDay = null, registeredWakes = emptySet(), currentKey = null, pendingLogoutCleanUp = it.firebaseContacted) }
+                } catch (e: Exception) {
+                    Logger.w(TAG, "Push state not marked at logout: ${e.javaClass.simpleName}")
+                }
+                try {
+                    withTimeoutOrNull(LOGOUT_UNREGISTER_WAIT_MS) {
+                        sendMutex.withLock {
+                            if (control.listsPush()) {
+                                val result = control.send(TYPE_UNREGISTER, JSONObject().put("platform", PLATFORM_ALL), newId())
+                                Logger.i(TAG, "Push unregister at logout: $result")
+                            }
                         }
-                    }
-                } ?: Logger.w(TAG, "Push unregister at logout not answered in time")
-            } catch (e: Exception) {
-                Logger.w(TAG, "Push unregister at logout failed: ${e.javaClass.simpleName}")
-            }
-            val firebaseCleared = deleteTokenAndKeys()
-            try {
-                // A token left alive keeps waking this install for the account that logged out,
-                // so its deletion stays owed (PushState.pendingLogoutCleanUp).
-                val left = (if (firebaseCleared) PushState() else PushState.LOGGED_OUT_CLEAN_UP_OWED).copy(on = level().pushAllowed)
-                if (left == PushState()) store.clear() else store.update { left }
-            } catch (e: Exception) {
-                Logger.w(TAG, "Push state not cleared at logout: ${e.javaClass.simpleName}")
+                    } ?: Logger.w(TAG, "Push unregister at logout not answered in time")
+                } catch (e: Exception) {
+                    Logger.w(TAG, "Push unregister at logout failed: ${e.javaClass.simpleName}")
+                }
+                val firebaseCleared = deleteTokenAndKeys()
+                try {
+                    // A token left alive keeps waking this install for the account that logged out,
+                    // so its deletion stays owed (PushState.pendingLogoutCleanUp).
+                    val left = (if (firebaseCleared) PushState() else PushState.LOGGED_OUT_CLEAN_UP_OWED).copy(on = level().pushAllowed)
+                    if (left == PushState()) store.clear() else store.update { left }
+                } catch (e: Exception) {
+                    Logger.w(TAG, "Push state not cleared at logout: ${e.javaClass.simpleName}")
+                }
             }
         }
     }
@@ -448,7 +459,7 @@ class PushRegistrar internal constructor(
                     // replacement is answered by the distributor, which runs the next sync.
                     val refusedBefore = store.read().endpointRefused
                     // Null: turned off, or to the other transport, while the credential was obtained; the intent is read again.
-                    val result = register(frame.wakes) ?: return@repeat
+                    val result = register(frame.wakes, started) ?: return@repeat
                     if (result is ControlResult.Nacked && result.code in TOKEN_REFUSALS && !credentialReplaced && !refusedBefore) {
                         Logger.w(TAG, "Push registration refused (${result.code.wire}); registering a fresh credential")
                         transportOf(store.read().transport).replace(control.vapidKey())
@@ -499,9 +510,9 @@ class PushRegistrar internal constructor(
      * Sends one `push-register` for [wakes] and applies its answer, which it returns; null when
      * push was turned off, or moved to the other transport, before the frame was
      * built, which then sends nothing. The registration is recorded as owed first; an ACK makes its
-     * key current, unless the intent changed while the frame was out.
+     * key current, unless the intent changed while the frame was out or a logout came after [started].
      */
-    private suspend fun register(wakes: Set<PushWakeType>): ControlResult? {
+    private suspend fun register(wakes: Set<PushWakeType>, started: Int): ControlResult? {
         if (!level().pushAllowed) return null
         val kind = store.read().transport
         val credential = try {
@@ -535,7 +546,7 @@ class PushRegistrar internal constructor(
         }
         var current = false
         store.update { state ->
-            if (!state.on || state.transport != kind) {
+            if (!state.on || state.transport != kind || epoch != started) {
                 state
             } else {
                 current = true
