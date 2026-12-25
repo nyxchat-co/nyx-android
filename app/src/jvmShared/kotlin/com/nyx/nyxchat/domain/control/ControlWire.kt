@@ -28,6 +28,9 @@ enum class WireResult {
     /** The frame was written and the outcome is unknown, or it could not be packed this time: the row stays. */
     UNCONFIRMED,
 
+    /** The mediator wants the recipient paid for and no token does: the row waits, and only the frames to this recipient wait with it. */
+    UNPAID,
+
     /** Nothing can be sent now (no connection, a rate limit, an update owed, the app locked): the pass stops and the row stays. */
     HELD,
 }
