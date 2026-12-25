@@ -186,6 +186,7 @@ The desktop app shares a screen or one window; the phones only view it.
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. The iPhone does the same.
+- The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
   notification answers calls only from outside the app. A ring of a muted chat or under Do Not Disturb stays a notification.
 - The first raise of a ring that sounds turns a sleeping screen on with a short wake lock. The full-screen intent

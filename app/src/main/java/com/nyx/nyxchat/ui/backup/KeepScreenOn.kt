@@ -5,7 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 
-/** Holds the screen on while [enabled]; a transfer that dims and locks the phone would stall. */
+/** Holds the screen on while [enabled]: a transfer would stall on a phone that dims and locks, and a video call would stop sending its picture. */
 @Composable
 fun KeepScreenOn(enabled: Boolean) {
     val window = LocalActivity.current?.window

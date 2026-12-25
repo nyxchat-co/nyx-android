@@ -44,6 +44,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
+import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.call.CallControl
 import com.nyx.nyxchat.ui.call.CallDeviceMenu
 import com.nyx.nyxchat.ui.call.CallIpSheet
@@ -90,6 +91,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, joinCallId: String?, 
     var joinFailed by remember { mutableStateOf<Int?>(null) }
     var asking by remember { mutableStateOf(false) }
     var confirmed by remember { mutableStateOf(false) }
+    KeepScreenOn(enabled = state.showsVideo && !locked)
     LaunchedEffect(state.groupId, locked) { viewModel.loadTitle(state.groupId.takeUnless { locked }) }
 
     val askMicrophone = rememberPermissionRequest { outcome ->
