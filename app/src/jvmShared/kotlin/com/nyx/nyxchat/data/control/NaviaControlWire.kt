@@ -53,7 +53,8 @@ class NaviaControlWire @Inject constructor(
         // No token is no refusal: the row waits for one
         if (to in result.noToken) return WireResult.UNPAID
         if (to !in result.funded) return WireResult.HELD
-        return sendOnce(envelope, from, to) ?: WireResult.UNPAID
+        // Asked for payment again though a token was just spent: an attempt that counts, or every pass would spend one
+        return sendOnce(envelope, from, to) ?: WireResult.UNCONFIRMED
     }
 
     /** One try on the wire; null when the mediator asks for payment. */

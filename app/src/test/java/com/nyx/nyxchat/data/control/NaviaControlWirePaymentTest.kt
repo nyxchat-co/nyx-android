@@ -48,7 +48,7 @@ class NaviaControlWirePaymentTest {
 
         listOf(
             Case("funded, then accepted", funded = ::paid, stillRefused = false, expected = WireResult.ACKED, sends = 2),
-            Case("funded, but refused again", funded = ::paid, stillRefused = true, expected = WireResult.UNPAID, sends = 2),
+            Case("funded, but refused again", funded = ::paid, stillRefused = true, expected = WireResult.UNCONFIRMED, sends = 2),
             Case("no token", funded = { FundResult.allWithoutToken(it) }, stillRefused = false, expected = WireResult.UNPAID, sends = 1),
             Case("funding out of reach", funded = { FundResult(emptySet(), emptySet(), it.toSet()) }, stillRefused = false, expected = WireResult.HELD, sends = 1),
         ).forEach { case ->

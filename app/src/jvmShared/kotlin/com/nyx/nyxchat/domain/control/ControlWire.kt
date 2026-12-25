@@ -25,7 +25,7 @@ enum class WireResult {
     /** The frame can never be accepted as it is (a refusal that repeating does not change): the row is dropped. */
     REFUSED,
 
-    /** The frame was written and the outcome is unknown, or it could not be packed this time: the row stays. */
+    /** The frame was written and the outcome is unknown, it could not be packed this time, or payment was wanted again right after a token was spent: the row stays. */
     UNCONFIRMED,
 
     /** The mediator wants the recipient paid for and no token does: the row waits, and only the frames to this recipient wait with it. */
