@@ -180,6 +180,10 @@ The desktop app shares a screen or one window; the phones only view it.
   surface shows the caller only when the session is usable and the keyguard is unlocked; otherwise the ring is
   generic. A Telecom answer from a car or a headset on a locked device is refused and the full-screen ring is
   raised again so the person reaches the PIN.
+- No path answers a call before the app may use the microphone. Answer on the notification, the PIN after it and a
+  headset leave the ring going on the named screen, whose own Answer asks for the permission, after the device is
+  unlocked, as the system's question cannot show over the keyguard. A refusal is told on that screen, with a way to the
+  app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. The iPhone does the same.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the

@@ -41,7 +41,7 @@ fun rememberCallStarter(callViewModel: ChatCallViewModel): (conversationId: Stri
     val askPermissions = rememberPermissionRequest { outcome ->
         val (conversationId, media, confirmed) = pending ?: return@rememberPermissionRequest
         pending = null
-        if (outcome.granted[AppPermission.Microphone] == false) {
+        if (outcome.granted[AppPermission.Microphone] != true) {
             notifier.show(callPermissionNotice(R.string.call_permission_microphone, outcome.canAskAgain, context))
             return@rememberPermissionRequest
         }

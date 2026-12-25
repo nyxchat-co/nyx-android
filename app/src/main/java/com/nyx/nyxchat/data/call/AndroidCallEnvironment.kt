@@ -7,6 +7,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.domain.call.CallEnvironment
+import com.nyx.nyxchat.ui.platform.AppPermission
+import com.nyx.nyxchat.ui.platform.hasPermission
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -30,6 +32,8 @@ class AndroidCallEnvironment @Inject constructor(
     override fun inForeground(): Boolean = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     override fun usesTor(): Boolean = routeStore.isTor
+
+    override fun microphoneGranted(): Boolean = hasPermission(context, AppPermission.Microphone)
 
     override fun otherCallEngaged(): Boolean = engagement.groupEngaged
 }

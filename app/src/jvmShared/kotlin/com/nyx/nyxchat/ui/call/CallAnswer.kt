@@ -58,12 +58,14 @@ import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.platform.AppPermission
 import com.nyx.nyxchat.ui.platform.rememberPermissionRequest
 import com.nyx.nyxchat.ui.platform.rememberScreenReaderOn
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.utils.rememberPlatformContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -111,11 +113,17 @@ private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, vie
     var wanted by remember { mutableStateOf(CallMedia.AUDIO) }
     var confirming by remember { mutableStateOf<CallMedia?>(null) }
     val consent = remember { WarningConsent() }
+    val context = rememberPlatformContext()
+    val notifier = LocalInAppNotifier.current
     // Microphone first; a refused camera answers with audio only (`docs/protocols/calls.md`, "On the device")
     val askPermissions = rememberPermissionRequest { outcome ->
         // Taken first, so a refusal below does not leave a confirmation for the next call that rings here
         val warned = consent.take()
-        if (outcome.granted[AppPermission.Microphone] == false) return@rememberPermissionRequest
+        // An interrupted question names no permission at all, and is no grant
+        if (outcome.granted[AppPermission.Microphone] != true) {
+            notifier.show(callPermissionNotice(R.string.call_permission_microphone, outcome.canAskAgain, context))
+            return@rememberPermissionRequest
+        }
         viewModel.accept(if (wanted == CallMedia.VIDEO && outcome.granted[AppPermission.Camera] != false) CallMedia.VIDEO else CallMedia.AUDIO, warned, callId)
     }
     val ask = { media: CallMedia ->
