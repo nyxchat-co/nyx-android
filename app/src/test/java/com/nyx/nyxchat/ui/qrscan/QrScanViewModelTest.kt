@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.pay.PaymentRequiredException
 import com.nyx.nyxchat.domain.qr.usecase.CheckCameraHardwareUseCase
 import com.nyx.nyxchat.domain.qr.usecase.GetCameraPermissionStateUseCase
 import com.nyx.nyxchat.domain.qr.usecase.RequestCameraPermissionUseCase
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -502,7 +504,7 @@ class QrScanViewModelTest {
         viewModel = scanThroughAuth()
         whenever(createConversationUseCase(any())).thenAnswer { kotlin.Result.success(it.arguments[0] as Conversation) }
         whenever(sendInviteMessageUseCase(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()))
-            .thenReturn(kotlin.Result.failure(com.nyx.nyxchat.domain.pay.PaymentRequiredException()))
+            .thenReturn(kotlin.Result.failure(PaymentRequiredException()))
 
         viewModel.onInviteCompleted("Bojana sa posla").join()
 
@@ -1224,6 +1226,38 @@ class QrScanViewModelTest {
         verify(takeInviteCodeUseCase, times(1)).invoke(any(), any(), any())
         verify(sendInviteMessageUseCase, times(2)).invoke(eq(myPairwiseDid), any(), any(), any(), any(), anyOrNull(), anyOrNull())
         assertTrue(viewModel.uiState.value.codeEntry.sent)
+    }
+
+    @Test
+    fun `an INVITE refused for payment keeps the invite taken past the sheet and a lock, for a day`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        whenever(takeInviteCodeUseCase(any(), any(), any())).thenReturn(taken())
+        stubInviteSend(kotlin.Result.failure(PaymentRequiredException()), kotlin.Result.success("invite-id"))
+
+        viewModel.onCodeSubmitted(codeText, "")
+        viewModel.onCodeEntryDismissed()
+        locked.value = true
+        locked.value = false
+        advanceTimeBy(23 * 60 * 60 * 1_000L)
+        viewModel.onCodeSubmitted(codeText, "")
+
+        verify(takeInviteCodeUseCase, times(1)).invoke(any(), any(), any())
+        verify(sendAuthMessageUseCase, times(2)).advertise(myPairwiseDid)
+        verify(sendInviteMessageUseCase, times(2)).invoke(eq(myPairwiseDid), eq("did:peer:2.EzOwner"), any(), any(), any(), anyOrNull(), anyOrNull())
+        assertTrue(viewModel.uiState.value.codeEntry.sent)
+        verify(takeInviteCodeUseCase, never()).withdraw(any())
+    }
+
+    @Test
+    fun `an unpaid code is given up after a day`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        whenever(takeInviteCodeUseCase(any(), any(), any())).thenReturn(taken())
+        stubInviteSend(kotlin.Result.failure(PaymentRequiredException()))
+        viewModel.onCodeSubmitted(codeText, "")
+
+        advanceTimeBy(24 * 60 * 60 * 1_000L + 1)
+
+        verify(takeInviteCodeUseCase).withdraw(myPairwiseDid)
     }
 
     @Test
