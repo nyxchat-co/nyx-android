@@ -58,4 +58,7 @@ interface CallController {
      * going shows quietly while the screen is up, and rings from the notification again when it goes.
      */
     fun onScreenVisible(visible: Boolean)
+
+    /** The call log is on screen: the "Missed call" notification has done its job. */
+    fun clearMissedCall()
 }

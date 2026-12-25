@@ -21,6 +21,9 @@ interface CallSurface {
     /** The generic "Missed call" notification. */
     fun postMissedCall()
 
+    /** Takes back what [postMissedCall] posted. */
+    fun clearMissedCall() = Unit
+
     /** Starts the call service for a call that is engaged. */
     fun hostCall()
 

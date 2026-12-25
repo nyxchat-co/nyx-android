@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.main
 
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.conversation.usecase.CanOpenChatUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.FindUnreadChatUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.ObserveUnreadCountUseCase
@@ -34,6 +35,7 @@ class MainViewModel @Inject constructor(
     private val canOpen: CanOpenChatUseCase,
     private val findUnreadChat: FindUnreadChatUseCase,
     private val authStateManager: AuthenticationStateManager,
+    private val calls: CallController,
 ) : BaseViewModel() {
 
     init {
@@ -80,14 +82,15 @@ class MainViewModel @Inject constructor(
     /**
      * [tab] is on screen past the PIN: the notifications of the kinds it lists have done their job
      * (`docs/protocols/push.md`, "What a woken app does"). The chat list shows chat messages and new contacts, and is
-     * where the neutral "New message" leads; the Whistles tab shows whistle messages; the other tabs
-     * show none of them. Called each time a tab is shown.
+     * where the neutral "New message" leads; the Whistles tab shows whistle messages; the Calls tab shows
+     * missed calls; Settings shows none. Called each time a tab is shown.
      */
     fun onTabShown(tab: BottomNavItem) {
         val kinds = when (tab) {
             BottomNavItem.CHATS -> setOf(NotificationKind.CHAT, NotificationKind.CONNECTION, NotificationKind.MESSAGE, NotificationKind.REACTION)
             BottomNavItem.WHISTLES -> setOf(NotificationKind.WHISTLE)
-            BottomNavItem.CALLS, BottomNavItem.SETTINGS -> return
+            BottomNavItem.CALLS -> return calls.clearMissedCall()
+            BottomNavItem.SETTINGS -> return
         }
         clearIncomingNotifications(kinds)
     }

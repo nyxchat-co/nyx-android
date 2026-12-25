@@ -359,6 +359,20 @@ class CallSurfaceFollowTest {
     }
 
     @Test
+    fun `should take back only the missed call when the call log was seen`() {
+        // Given - a missed call, and another call that rings
+        val background = BackgroundRing()
+        background.surface.postMissedCall()
+        background.surface.follow(CallState(CallPhase.RINGING))
+
+        // When
+        background.surface.clearMissedCall()
+
+        // Then
+        assertEquals(listOf(CallNotifications.RING_ID), background.manager.activeNotifications.map { it.id })
+    }
+
+    @Test
     fun `should not ring from the screen once the call has ended`() {
         // Given - a ring under a visible screen
         val background = BackgroundRing()
