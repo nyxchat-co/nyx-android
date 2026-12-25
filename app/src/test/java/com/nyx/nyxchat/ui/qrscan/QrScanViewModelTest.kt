@@ -4,6 +4,8 @@ import android.util.Log
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.backup.Bip39Words
 import com.nyx.nyxchat.domain.backup.TestRecoveryWordlist
 import com.nyx.nyxchat.domain.control.KnownChat
@@ -55,6 +57,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -1258,6 +1261,27 @@ class QrScanViewModelTest {
         advanceTimeBy(24 * 60 * 60 * 1_000L + 1)
 
         verify(takeInviteCodeUseCase).withdraw(myPairwiseDid)
+    }
+
+    @Test
+    fun `an unpaid code that runs out behind the lock withdraws its receive DID after the unlock`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        whenever(takeInviteCodeUseCase(any(), any(), any())).thenReturn(taken())
+        stubInviteSend(kotlin.Result.failure(PaymentRequiredException()))
+        val withdrawn = mutableListOf<String>()
+        whenever(takeInviteCodeUseCase.withdraw(any())).doSuspendableAnswer {
+            if (locked.value) throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE)
+            withdrawn += it.getArgument<String>(0)
+        }
+        viewModel.onCodeSubmitted(codeText, "")
+        locked.value = true
+        advanceTimeBy(24 * 60 * 60 * 1_000L + 1)
+        assertEquals(emptyList<String>(), withdrawn)
+
+        locked.value = false
+        runCurrent()
+
+        assertEquals(listOf(myPairwiseDid), withdrawn)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.qrscan
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.unlessLocked
 import com.nyx.nyxchat.domain.control.ScanIntake
 import com.nyx.nyxchat.domain.conversation.usecase.CreateConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -572,7 +574,20 @@ class QrScanViewModel @Inject constructor(
         attempt.claim.fill(0)
         attempt.taken?.kem?.fill(0)
         val did = attempt.myDid
-        if (withdraw && did != null) viewModelScope.launch(NonCancellable) { takeInviteCodeUseCase.withdraw(did) }
+        if (withdraw && did != null) viewModelScope.launch(NonCancellable) { withdraw(did) }
+    }
+
+    /** An attempt can run out behind the lock, where the database is closed: the withdrawal it refuses goes out after the next unlock. */
+    private suspend fun withdraw(did: String) {
+        while (
+            !unlessLocked(false) {
+                takeInviteCodeUseCase.withdraw(did)
+                true
+            }
+        ) {
+            authState.isLocked.first { it }
+            authState.isLocked.first { !it }
+        }
     }
 
     /** Wipes every attempt but the unpaid ones. */
