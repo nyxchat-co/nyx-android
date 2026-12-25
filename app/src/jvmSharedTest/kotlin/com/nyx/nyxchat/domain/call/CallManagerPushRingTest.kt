@@ -271,6 +271,7 @@ class CallManagerPushRingTest {
         val afterStale = device.state
         val staleEffects = device.take()
         device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 3_000)
+        device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
 
         // Then
         assertEquals(CallPhase.ENDED, afterStale.phase)
@@ -484,6 +485,7 @@ class CallManagerPushRingTest {
         val queuedBefore = device.state.phase
         val filed = device.take()
         device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 14_000)
+        device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
 
         // Then
         assertTrue("a decline without keys sends and writes nothing", declineEffects.isEmpty())
@@ -532,6 +534,7 @@ class CallManagerPushRingTest {
 
         // When
         restarted.receive(offer(callId), ageMs = 5_000)
+        restarted.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
 
         // Then
         assertEquals(CallPhase.RINGING, restarted.state.phase)
@@ -618,6 +621,7 @@ class CallManagerPushRingTest {
                 assertEquals(case, ended, device.state.ended)
                 assertTrue(case, device.take().isEmpty())
                 device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 12_000)
+                device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
                 assertEquals(case, CallPhase.RINGING, device.state.phase)
             }
         }

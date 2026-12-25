@@ -15,6 +15,12 @@ object CallConstants {
     /** An offer rings only while `age_ms` is below this; the callee rings until `receipt + (this − age_ms)`. */
     const val ANSWERABLE_OFFER_AGE_MS = 50_000L
 
+    /** An offer that sat this long in the queue is held for [QUEUED_OFFER_HOLD_MS] before it rings: its `end` may be right behind it. */
+    const val QUEUED_OFFER_MIN_AGE_MS = 2_000L
+
+    /** How long a queued offer waits for the `end` of its call before it rings; the ring deadline does not move. */
+    const val QUEUED_OFFER_HOLD_MS = 1_500L
+
     /** The local ring deadline after a ring wake: `receipt + max(MIN, MAX − clamp(transit, 0, TRANSIT_CAP))`. */
     const val RING_WAKE_MAX_MS = 50_000L
     const val RING_WAKE_MIN_MS = 10_000L
