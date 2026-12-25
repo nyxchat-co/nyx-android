@@ -193,7 +193,6 @@ constructor(
             sessionMutex.withLock {
                 check(chooseInitialLevel.get().ensureChosen()) { "No privacy level could be stored" }
                 startSession(returning = false)
-                _isSetupCompleted.value = true
             }
 
             initializeNaviaIfNeeded()
@@ -282,6 +281,31 @@ constructor(
                 endSession(event = "logout")
             } finally {
                 clearIncomingNotifications(NotificationKind.entries.toSet())
+            }
+        }
+    }
+
+    /**
+     * Called when the join of a linked device is given up after [onSetupCompleted] opened its session: the session ends as at a
+     * logout, and the setup state goes back last, since a session that is open without it cannot lock. The push registration is
+     * taken away on [lockScope] and not waited for, so neither the way back to the start screen nor the wipe of the keys depends on
+     * the network. A registration the network let stand is left to the cleanup the push state owes ([PushRegistrar.removeRegistration]).
+     */
+    suspend fun onSetupAbandoned() {
+        withContext(NonCancellable) {
+            lockScope.launch(start = CoroutineStart.UNDISPATCHED) { removePushRegistrationAtLogout() }
+            sessionMutex.withLock {
+                cancelLockTeardown()
+                _isLocked.value = false
+                try {
+                    stopRunningWork()
+                    stopAttachmentTransfersAtLogout()
+                    forgetWakeStreamAtLogout()
+                    endSession(event = "abandoned setup")
+                } finally {
+                    clearIncomingNotifications(NotificationKind.entries.toSet())
+                }
+                _isSetupCompleted.value = false
             }
         }
     }
@@ -533,7 +557,8 @@ constructor(
      * session stays unauthenticated, and one that a call had kept open past the lock ends.
      *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
-     * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess].
+     * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess]. The setup state turns
+     * true with the start and goes back to what it was when the start fails.
      *
      * @param returning a login, whose database must be there already. It is looked for before the gate
      *   opens, as the first query past the gate would make an empty one.
@@ -542,11 +567,15 @@ constructor(
         cancelLockTeardown()
         _isLocked.value = false
         _chatsDamaged.value = false
+        // A session that is open with no setup state never locks, so every start sets it
+        val setupBefore = _isSetupCompleted.value
+        _isSetupCompleted.value = true
         try {
             if (returning) databaseLock.requireFile()
             keyGate.open()
             databaseLock.openForSession(onDamaged = { if (damageShown.compareAndSet(false, true)) _chatsDamaged.value = true })
         } catch (e: Throwable) {
+            _isSetupCompleted.value = setupBefore
             if (_isAuthenticated.value) {
                 // The session a call, a backup or a transfer had kept: the PIN cancelled its close
                 endSession(event = "refused start")

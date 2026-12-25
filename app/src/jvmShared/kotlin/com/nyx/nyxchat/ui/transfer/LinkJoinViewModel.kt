@@ -108,7 +108,7 @@ class LinkJoinViewModel @Inject constructor(
         renewal?.cancel()
         viewModelScope.launch {
             join.cancel()
-            authState.setSetupCompletedState(false)
+            authState.onSetupAbandoned()
             sessionOpened = false
             flow.clear()
             _events.trySend(LinkJoinEvent.GoWelcome)

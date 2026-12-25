@@ -70,7 +70,7 @@ class LinkJoinViewModelTest {
         advanceUntilIdle()
 
         verify(join).cancel()
-        verify(authState).setSetupCompletedState(false)
+        verify(authState).onSetupAbandoned()
     }
 
     @Test
