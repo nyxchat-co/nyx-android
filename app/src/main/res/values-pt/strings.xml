@@ -413,6 +413,7 @@
     <string name="group_leave_action">Sair do grupo</string>
     <string name="group_leave_confirm_title">Sair deste grupo?</string>
     <string name="group_leave_confirm_body">Você deixará de receber as mensagens deste grupo. O histórico continua neste aparelho, e você só poderá voltar se alguém o convidar novamente.</string>
+    <string name="group_leave_confirm_body_creator">Você deixará de receber as mensagens deste grupo. O histórico continua neste aparelho, e você só poderá voltar se alguém o convidar novamente. Você criou este grupo: depois que sair, ninguém poderá remover membros nem mudar o nome dele.</string>
     <string name="group_leave_confirm_confirm">Sair</string>
     <string name="group_leave_confirm_cancel">Cancelar</string>
     <string name="group_left_banner">Você saiu deste grupo. Ainda pode ler, mas não pode enviar mais nada.</string>

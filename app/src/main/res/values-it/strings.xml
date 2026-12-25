@@ -414,6 +414,7 @@
     <string name="group_leave_action">Esci dal gruppo</string>
     <string name="group_leave_confirm_title">Uscire da questo gruppo?</string>
     <string name="group_leave_confirm_body">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo.</string>
+    <string name="group_leave_confirm_body_creator">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo. Hai creato tu questo gruppo: dopo la tua uscita nessuno potrà rimuovere membri o rinominarlo.</string>
     <string name="group_leave_confirm_confirm">Esci</string>
     <string name="group_leave_confirm_cancel">Annulla</string>
     <string name="group_left_banner">Sei uscito da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>

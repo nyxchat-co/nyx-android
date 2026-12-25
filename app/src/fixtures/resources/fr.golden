@@ -731,6 +731,7 @@ s group_invite_subtitle=Acceptez pour rejoindre le groupe et commencer à discut
 s group_invite_title=%s vous a invité à rejoindre un groupe
 s group_leave_action=Quitter le groupe
 s group_leave_confirm_body=Vous ne recevrez plus les messages de ce groupe. Son historique reste sur cet appareil, et vous ne pourrez revenir que si quelqu'un vous invite à nouveau.
+s group_leave_confirm_body_creator=Vous ne recevrez plus les messages de ce groupe. Son historique reste sur cet appareil, et vous ne pourrez revenir que si quelqu'un vous invite à nouveau. Vous avez créé ce groupe : après votre départ, personne ne pourra retirer de membres ni le renommer.
 s group_leave_confirm_cancel=Annuler
 s group_leave_confirm_confirm=Quitter
 s group_leave_confirm_title=Quitter ce groupe ?

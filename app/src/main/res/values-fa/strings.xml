@@ -412,6 +412,7 @@
     <string name="group_leave_action">خروج از گروه</string>
     <string name="group_leave_confirm_title">از این گروه خارج می‌شوید؟</string>
     <string name="group_leave_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید.</string>
+    <string name="group_leave_confirm_body_creator">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید. این گروه را شما ساخته‌اید: پس از خروج شما هیچ‌کس نمی‌تواند عضوی را حذف کند یا نام گروه را تغییر دهد.</string>
     <string name="group_leave_confirm_confirm">خروج</string>
     <string name="group_leave_confirm_cancel">لغو</string>
     <string name="group_left_banner">از این گروه خارج شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>

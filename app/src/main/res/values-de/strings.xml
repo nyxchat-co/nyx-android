@@ -414,6 +414,7 @@
     <string name="group_leave_action">Gruppe verlassen</string>
     <string name="group_leave_confirm_title">Diese Gruppe verlassen?</string>
     <string name="group_leave_confirm_body">Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt.</string>
+    <string name="group_leave_confirm_body_creator">Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt. Sie haben diese Gruppe erstellt: Wenn Sie sie verlassen, kann niemand mehr Mitglieder entfernen oder sie umbenennen.</string>
     <string name="group_leave_confirm_confirm">Verlassen</string>
     <string name="group_leave_confirm_cancel">Abbrechen</string>
     <string name="group_left_banner">Sie haben diese Gruppe verlassen. Sie können sie weiter lesen, aber nichts mehr senden.</string>

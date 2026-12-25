@@ -413,6 +413,7 @@
     <string name="group_leave_action">Napusti grupu</string>
     <string name="group_leave_confirm_title">Napustiti ovu grupu?</string>
     <string name="group_leave_confirm_body">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove.</string>
+    <string name="group_leave_confirm_body_creator">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove. Vi ste napravili ovu grupu: kada je napustite, niko neće moći da uklanja članove ni da joj promeni ime.</string>
     <string name="group_leave_confirm_confirm">Napusti</string>
     <string name="group_leave_confirm_cancel">Otkaži</string>
     <string name="group_left_banner">Napustili ste ovu grupu. Možete je čitati, ali više ne možete ništa da pošaljete.</string>

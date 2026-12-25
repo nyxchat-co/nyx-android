@@ -430,6 +430,7 @@
     <string name="group_leave_action">Leave group</string>
     <string name="group_leave_confirm_title">Leave this group?</string>
     <string name="group_leave_confirm_body">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again.</string>
+    <string name="group_leave_confirm_body_creator">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again. You created this group: after you leave, nobody can remove members or rename it.</string>
     <string name="group_leave_confirm_confirm">Leave</string>
     <string name="group_leave_confirm_cancel">Cancel</string>
     <string name="group_left_banner">You left this group. You can still read it, but you cannot send anything more.</string>

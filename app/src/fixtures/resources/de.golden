@@ -731,6 +731,7 @@ s group_invite_subtitle=Akzeptieren Sie, um der Gruppe beizutreten und mit den M
 s group_invite_title=%s hat Sie in eine Gruppe eingeladen
 s group_leave_action=Gruppe verlassen
 s group_leave_confirm_body=Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt.
+s group_leave_confirm_body_creator=Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt. Sie haben diese Gruppe erstellt: Wenn Sie sie verlassen, kann niemand mehr Mitglieder entfernen oder sie umbenennen.
 s group_leave_confirm_cancel=Abbrechen
 s group_leave_confirm_confirm=Verlassen
 s group_leave_confirm_title=Diese Gruppe verlassen?

@@ -412,6 +412,7 @@
     <string name="group_leave_action">مغادرة المجموعة</string>
     <string name="group_leave_confirm_title">مغادرة هذه المجموعة؟</string>
     <string name="group_leave_confirm_body">ستتوقف عن تلقي رسائل هذه المجموعة. يبقى سجلها على هذا الجهاز، ولن تتمكن من العودة إلا إذا دعاك أحدهم مرة أخرى.</string>
+    <string name="group_leave_confirm_body_creator">ستتوقف عن تلقي رسائل هذه المجموعة. يبقى سجلها على هذا الجهاز، ولن تتمكن من العودة إلا إذا دعاك أحدهم مرة أخرى. أنت من أنشأ هذه المجموعة: بعد مغادرتك لن يتمكن أحد من إزالة الأعضاء أو تغيير اسمها.</string>
     <string name="group_leave_confirm_confirm">مغادرة</string>
     <string name="group_leave_confirm_cancel">إلغاء</string>
     <string name="group_left_banner">لقد غادرت هذه المجموعة. يمكنك قراءتها، لكن لا يمكنك إرسال المزيد.</string>

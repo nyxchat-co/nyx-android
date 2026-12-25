@@ -731,6 +731,7 @@ s group_invite_subtitle=Acepta para unirte al grupo y empezar a chatear con los 
 s group_invite_title=%s te invitó a unirte a un grupo
 s group_leave_action=Salir del grupo
 s group_leave_confirm_body=Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo.
+s group_leave_confirm_body_creator=Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo. Tú creaste este grupo: cuando salgas, nadie podrá quitar miembros ni cambiarle el nombre.
 s group_leave_confirm_cancel=Cancelar
 s group_leave_confirm_confirm=Salir
 s group_leave_confirm_title=¿Salir de este grupo?

@@ -731,6 +731,7 @@ s group_invite_subtitle=承諾するとグループに参加してメンバー�
 s group_invite_title=%sがあなたをグループに招待しました
 s group_leave_action=グループを退出
 s group_leave_confirm_body=このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。
+s group_leave_confirm_body_creator=このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。このグループはあなたが作成したものです。退出すると、メンバーの削除やグループ名の変更は誰にもできなくなります。
 s group_leave_confirm_cancel=キャンセル
 s group_leave_confirm_confirm=退出
 s group_leave_confirm_title=このグループを退出しますか？

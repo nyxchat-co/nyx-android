@@ -731,6 +731,7 @@ s group_invite_subtitle=Aceite para entrar no grupo e começar a conversar com o
 s group_invite_title=%s convidou você para entrar em um grupo
 s group_leave_action=Sair do grupo
 s group_leave_confirm_body=Você deixará de receber as mensagens deste grupo. O histórico continua neste aparelho, e você só poderá voltar se alguém o convidar novamente.
+s group_leave_confirm_body_creator=Você deixará de receber as mensagens deste grupo. O histórico continua neste aparelho, e você só poderá voltar se alguém o convidar novamente. Você criou este grupo: depois que sair, ninguém poderá remover membros nem mudar o nome dele.
 s group_leave_confirm_cancel=Cancelar
 s group_leave_confirm_confirm=Sair
 s group_leave_confirm_title=Sair deste grupo?

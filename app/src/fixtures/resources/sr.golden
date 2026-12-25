@@ -731,6 +731,7 @@ s group_invite_subtitle=Prihvatite da se pridružite grupi i započnete ćaskanj
 s group_invite_title=%s vas je pozvao u grupu
 s group_leave_action=Napusti grupu
 s group_leave_confirm_body=Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove.
+s group_leave_confirm_body_creator=Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove. Vi ste napravili ovu grupu: kada je napustite, niko neće moći da uklanja članove ni da joj promeni ime.
 s group_leave_confirm_cancel=Otkaži
 s group_leave_confirm_confirm=Napusti
 s group_leave_confirm_title=Napustiti ovu grupu?
