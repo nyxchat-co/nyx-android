@@ -123,6 +123,34 @@ class GroupCallManagerTest {
     }
 
     @Test
+    fun `should leave a call it is alone in, unannounced, once a member said it is over, and stay with anyone in the room`() {
+        val end = GroupCallEvent.EndSeen(callId)
+        val bobCame = listOf(GroupCallEvent.RemoteJoined("pid-bob"), GroupCallEvent.Proven("pid-bob", bob))
+        val gone = listOf(GroupCallEffect.Disconnect(callId))
+        val replaced = gone + GroupCallEffect.StartInstead("g1", video = false, muted = false)
+        class Case(val name: String, val origin: GroupCallOrigin, val events: List<GroupCallEvent>, val left: List<GroupCallEffect>?)
+        listOf(
+            Case("alone", GroupCallOrigin.STRIP, listOf(end), gone),
+            Case("alone after a call button", GroupCallOrigin.CALL_BUTTON, listOf(end), replaced),
+            Case("alone after a member left", GroupCallOrigin.CALL_BUTTON, bobCame + GroupCallEvent.RemoteLeft("pid-bob") + end, gone),
+            Case("another call", GroupCallOrigin.STRIP, listOf(GroupCallEvent.EndSeen("other")), null),
+            Case("someone not proven yet", GroupCallOrigin.STRIP, listOf(GroupCallEvent.RemoteJoined("pid-bob"), end), null),
+            Case("someone not on the roster", GroupCallOrigin.STRIP, listOf(GroupCallEvent.StrangerJoined("pid-new"), end), null),
+            Case("not back yet", GroupCallOrigin.STRIP, listOf(GroupCallEvent.MediaReconnecting, end), null),
+            Case("back alone", GroupCallOrigin.STRIP, listOf(GroupCallEvent.MediaReconnecting, end, GroupCallEvent.MediaReconnected), gone),
+            Case("in a new seat, alone", GroupCallOrigin.STRIP, bobCame + GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE) + end + GroupCallEvent.MediaConnected, gone),
+            Case("in a new seat, with others", GroupCallOrigin.STRIP, listOf(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE), end) + bobCame + GroupCallEvent.MediaConnected, null),
+        ).forEach { case ->
+            val m = joined(case.origin)
+            case.events.forEach(m::handle)
+
+            val left = m.drainEffects().filter { it is GroupCallEffect.Disconnect || it is GroupCallEffect.AnnounceEnd || it is GroupCallEffect.StartInstead }
+            assertEquals(case.name, case.left.orEmpty(), left)
+            assertEquals(case.name, if (case.left == null) null else GroupCallFailure.GONE, m.state.value.failure)
+        }
+    }
+
+    @Test
     fun `should wait again from the moment the last one who proved nothing left`() {
         val m = joined(GroupCallOrigin.CALL_BUTTON)
         m.handle(GroupCallEvent.RemoteJoined("pid-bob"))

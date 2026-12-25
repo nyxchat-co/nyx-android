@@ -80,7 +80,9 @@ that has announced nothing, and so tells nobody that anything ended.
 
 An end must be true, since it takes the call from everyone who is not in it. So a participant says it only when nobody else is in the
 room, whoever they are, and not while it is reconnecting to a room it lost with others in it. A receiver that is in the call with at
-least one proven member ignores the end; the last of them to leave says it again.
+least one proven member ignores the end; the last of them to leave says it again. One that is alone in the room leaves too, at once or,
+if it was reconnecting, when it is back and still alone, and announces nothing: the call's Join is gone for everyone. After a tap on a
+call button that met no member, a new call takes its place as below.
 
 The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
 online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
@@ -100,6 +102,7 @@ counts as an answer that found someone. A call we leave while others are still i
 against answers that are unknown, so a member who stepped out sees Join and goes back to the same room. The room is peeked once,
 3 to 5 s after we leave, and one `{n: 0}` in that window hides the banner at once, even within the first 15 s: we just saw the call. The end of the call hides the banner whenever it comes, as the call stops being live. A start or an end older
 than 12 hours is dropped from the outbox. A call whose end is queued before its start left removes the start and sends nothing.
+A start that a restart of the app finds unsent is dropped too, since the starter is no longer in that call.
 
 ### Join, never a second call
 

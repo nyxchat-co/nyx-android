@@ -112,6 +112,9 @@ sealed interface GroupCallEvent {
     /** A lower call id of the same group was seen while this call is ours. */
     data class LowerCallSeen(val call: GroupCall) : GroupCallEvent
 
+    /** A member said that the call [callId] is over. */
+    data class EndSeen(val callId: String) : GroupCallEvent
+
     data class SetMuted(val muted: Boolean) : GroupCallEvent
 
     data class SetCamera(val on: Boolean) : GroupCallEvent

@@ -72,6 +72,9 @@ class GroupCallManager(private val clock: () -> Long) {
         /** Others were in the room when it was gone from under us, and are most likely still there. */
         var leftOthers = false
 
+        /** The group was told that the call is over. */
+        var over = false
+
         val alone get() = remotes.isEmpty() && strangers.isEmpty()
         var front = true
         var sharingScreen = false
@@ -139,6 +142,10 @@ class GroupCallManager(private val clock: () -> Long) {
             true
         } ?: false
         is GroupCallEvent.LowerCallSeen -> lowerSeen(event.call)
+        is GroupCallEvent.EndSeen -> session?.takeIf { it.callId == event.callId && phase.isLive() }?.let {
+            it.over = true
+            leaveIfOver(it)
+        } ?: false
         is GroupCallEvent.SetMuted -> setMuted(event.muted)
         is GroupCallEvent.SetCamera -> setCamera(event.on)
         GroupCallEvent.FlipCamera -> flip()
@@ -232,6 +239,7 @@ class GroupCallManager(private val clock: () -> Long) {
             emit(GroupCallEffect.MarkJoined(s.callId))
         }
         if (!first) emit(GroupCallEffect.Rekey)
+        leaveIfOver(s)
         return true
     }
 
@@ -240,6 +248,7 @@ class GroupCallManager(private val clock: () -> Long) {
         enter(GroupCallPhase.ACTIVE)
         session?.let(::waitForSomeone)
         emit(GroupCallEffect.Rekey)
+        session?.let(::leaveIfOver)
         return true
     }
 
@@ -261,10 +270,13 @@ class GroupCallManager(private val clock: () -> Long) {
         }
     }
 
-    /** We are the only one in the room, so the end we announce is true. */
-    private fun giveUpEmptyRoom(s: Session): Boolean {
-        end(GroupCallFailure.GONE, tell = true)
-        if (s.origin == GroupCallOrigin.CALL_BUTTON) emit(GroupCallEffect.StartInstead(s.groupId, s.cameraOn, s.micMuted))
+    /** Alone in a call the group was told is over, nobody would ever come: every member's banner and Join are gone. */
+    private fun leaveIfOver(s: Session): Boolean = s.over && s.alone && phase == GroupCallPhase.ACTIVE && leaveEmptyRoom(s, tell = false)
+
+    /** We are the only one in the room, so an end we announce is true. */
+    private fun leaveEmptyRoom(s: Session, tell: Boolean): Boolean {
+        end(GroupCallFailure.GONE, tell)
+        if (s.origin == GroupCallOrigin.CALL_BUTTON && !s.met) emit(GroupCallEffect.StartInstead(s.groupId, s.cameraOn, s.micMuted))
         return true
     }
 
@@ -397,7 +409,7 @@ class GroupCallManager(private val clock: () -> Long) {
             }
         }
         when {
-            phase == GroupCallPhase.ACTIVE && s.alone && !s.met && s.emptyAt?.let { now >= it } == true -> return giveUpEmptyRoom(s)
+            phase == GroupCallPhase.ACTIVE && s.alone && !s.met && s.emptyAt?.let { now >= it } == true -> return leaveEmptyRoom(s, tell = true)
             phase == GroupCallPhase.JOINING && s.deadline?.let { now >= it } == true -> return end(GroupCallFailure.UNAVAILABLE, tell = false)
             phase == GroupCallPhase.RECONNECTING -> {
                 if (s.deadline?.let { now >= it } == true) return end(GroupCallFailure.UNAVAILABLE, tell = false)

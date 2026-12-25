@@ -32,6 +32,7 @@ import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -432,6 +433,29 @@ class GroupCallRuntimeTest {
         assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
         assertTrue(room.isOpen)
         assertEquals("the first call gave its room back", 1, gate.held)
+    }
+
+    @Test
+    fun `hanging up while the seat is asked for frees the phone and drops the request`() = runTest {
+        var dropped = false
+        val gate = object : Gate(null) {
+            override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = try {
+                awaitCancellation()
+            } finally {
+                dropped = true
+            }
+        }
+        val engagement = CallEngagement()
+        val runtime = runtime(RecordingOutbox(), gate, Room(), engagement = engagement)
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+        assertTrue(engagement.groupEngaged)
+
+        runtime.hangUp()
+        runCurrent()
+
+        assertFalse(engagement.groupEngaged)
+        assertTrue(dropped)
     }
 
     @Test

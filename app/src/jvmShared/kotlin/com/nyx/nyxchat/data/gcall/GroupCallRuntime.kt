@@ -139,6 +139,7 @@ class GroupCallRuntime @Inject constructor(
 
     /** The person had confirmed the IP sheet for the call we left last. */
     private var leftConfirmed = false
+    private var requestJob: Job? = null
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
     private var rosterJob: Job? = null
@@ -281,6 +282,10 @@ class GroupCallRuntime @Inject constructor(
         manager.handle(GroupCallEvent.HangUp)
     }
 
+    override fun onEndSeen(callId: String) {
+        manager.handle(GroupCallEvent.EndSeen(callId))
+    }
+
     override fun dismiss() {
         manager.handle(GroupCallEvent.Dismissed)
     }
@@ -318,16 +323,18 @@ class GroupCallRuntime @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Group call ${effect.javaClass.simpleName} not carried out (${e.javaClass.simpleName})")
             // Nobody was told of the call, so nobody would ever come
-            if (effect is GroupCallEffect.AnnounceStart && live?.call?.callId == effect.start.callId) hangUp()
+            if (effect is GroupCallEffect.AnnounceStart && liveOf(effect.start.callId) != null) hangUp()
         }
     }
 
+    /** The call [callId] while it is the one we are in: an effect of the last one can still be on its way when the next begins. */
+    private fun liveOf(callId: String): Live? = live?.takeIf { it.call.callId == callId }
+
     private suspend fun carryOut(effect: GroupCallEffect) {
-        val current = live
         when (effect) {
-            is GroupCallEffect.OpenRoom -> current?.let { c -> scope.launch { open(effect, c) } }
-            is GroupCallEffect.AnnounceStart -> current?.let {
-                calls.record(effect.start, it.ourDid, now(), now(), ownStart = true)
+            is GroupCallEffect.OpenRoom -> liveOf(effect.callId)?.let { c -> scope.launch { open(effect, c) } }
+            is GroupCallEffect.AnnounceStart -> groups.get().getOurGroupDid(effect.start.groupId)?.let { ourDid ->
+                calls.record(effect.start, ourDid, now(), now(), ownStart = true)
                 // A start is a waking frame: it leaves now, not with whatever next flushes the outbox. One that does not
                 // leave stays owed, and the next connect sends it.
                 if (outbox.get().startGroupCall(effect.start)) {
@@ -356,9 +363,12 @@ class GroupCallRuntime @Inject constructor(
                     }
                 }
             }
-            is GroupCallEffect.RequestJoin -> current?.let { c -> scope.launch { requestJoin(effect, c) } }
-            is GroupCallEffect.ConnectMedia -> current?.let { c -> scope.launch { connect(c) } }
-            is GroupCallEffect.Disconnect -> lock.withLock { live?.takeIf { it.call.callId == effect.callId }?.let { disconnect(it) } }
+            is GroupCallEffect.RequestJoin -> liveOf(effect.callId)?.let { c ->
+                requestJob?.cancel()
+                requestJob = scope.launch { requestJoin(effect, c) }
+            }
+            is GroupCallEffect.ConnectMedia -> liveOf(effect.callId)?.let { c -> scope.launch { connect(c) } }
+            is GroupCallEffect.Disconnect -> lock.withLock { liveOf(effect.callId)?.let { disconnect(it) } }
             is GroupCallEffect.SetMicrophone -> media.setMicrophone(enabled = effect.enabled && live?.held != true)
             is GroupCallEffect.SetCamera -> media.setCamera(effect.enabled)
             GroupCallEffect.FlipCamera -> media.flipCamera()
@@ -374,7 +384,7 @@ class GroupCallRuntime @Inject constructor(
                 val refused = start(effect.groupId, effect.video, warned = leftConfirmed)
                 if (refused == null && effect.muted) setMuted(true)
             }
-            GroupCallEffect.Rekey -> current?.let { resend(it) }
+            GroupCallEffect.Rekey -> live?.let { resend(it) }
         }
     }
 
@@ -627,11 +637,13 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun disconnect(current: Live) {
         leftConfirmed = current.confirmed
         screenShares.reset()
+        requestJob?.cancel()
         mediaJob?.cancel()
         planJob?.cancel()
         sendJob?.cancel()
         watchJob?.cancel()
         rosterJob?.cancel()
+        requestJob = null
         mediaJob = null
         planJob = null
         sendJob = null

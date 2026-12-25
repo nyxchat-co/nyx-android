@@ -32,6 +32,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -161,6 +163,7 @@ class IncomingGroupCallHandlerTest {
         callState.value = callState.value.copy(participants = emptyList())
         handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
         assertEquals(listOf(CALL), ended)
+        verify(controller, times(1)).onEndSeen(CALL)
     }
 
     @Test

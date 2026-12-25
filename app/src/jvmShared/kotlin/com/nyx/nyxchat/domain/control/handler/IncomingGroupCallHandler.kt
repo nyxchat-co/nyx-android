@@ -96,6 +96,7 @@ class IncomingGroupCallHandler @Inject constructor(
         }
         calls.end(frame.callId, InboundReceivedAt.timestampOf(json, clock.nowMillis()))
         announcer.callEnded(frame.callId)
+        controller.get().onEndSeen(frame.callId)
     }
 
     private suspend fun ringKey(json: JSONObject) {

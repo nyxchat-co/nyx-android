@@ -59,6 +59,9 @@ interface GroupCallController {
 
     fun hangUp()
 
+    /** A member said that the call [callId] is over: a call we are alone in is left. */
+    fun onEndSeen(callId: String)
+
     /** The ended screen was left. */
     fun dismiss()
 
