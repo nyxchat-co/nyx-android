@@ -54,7 +54,7 @@ fun CallOverlay(calls: CallController, groupCalls: GroupCallController) {
             CallRoot(viewModel = viewModel, onClose = { callClosed = true })
         } else {
             val viewModel: GroupCallViewModel = hiltViewModel()
-            GroupCallRoot(viewModel = viewModel, joinCallId = join?.callId, fromRing = join?.fromRing == true, onClose = GroupCallJoins::clear)
+            GroupCallRoot(viewModel = viewModel, join = join, onClose = GroupCallJoins::clear)
         }
     }
 }

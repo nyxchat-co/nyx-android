@@ -59,16 +59,91 @@ class GroupCallManagerTest {
     }
 
     @Test
-    fun `should join muted unless the person answered the ring`() {
-        // Given
-        val cases = listOf(false to true, true to false)
-
-        // When / Then
-        cases.forEach { (fromRing, muted) ->
-            val m = GroupCallManager { now }
-            m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, fromRing))
-            assertEquals("fromRing=$fromRing", muted, m.state.value.self.muted)
+    fun `should join with the microphone on however the person came, and with the camera on only for a tap on video`() {
+        GroupCallOrigin.entries.forEach { origin ->
+            listOf(false, true).forEach { video ->
+                val m = GroupCallManager { now }
+                m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, origin, video))
+                m.handle(GroupCallEvent.Granted(1))
+                m.handle(GroupCallEvent.MediaConnected)
+                assertEquals("$origin", listOf(GroupCallEffect.SetMicrophone(true)), m.drainEffects().filterIsInstance<GroupCallEffect.SetMicrophone>())
+                assertEquals("$origin, video $video", video, m.state.value.self.cameraOn)
+            }
         }
+    }
+
+    private fun joined(origin: GroupCallOrigin) = GroupCallManager { now }.apply {
+        handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, origin))
+        handle(GroupCallEvent.Granted(1))
+        handle(GroupCallEvent.MediaConnected)
+        drainEffects()
+    }
+
+    @Test
+    fun `should end a joined call nobody is in, and start one in its place only for a tap on a call button`() {
+        val ended = listOf(GroupCallEffect.Disconnect, GroupCallEffect.AnnounceEnd("g1", callId))
+        listOf(
+            Triple(GroupCallOrigin.CALL_BUTTON, 8_000L, ended + GroupCallEffect.StartInstead("g1", video = false, muted = true)),
+            Triple(GroupCallOrigin.STRIP, 20_000L, ended),
+            Triple(GroupCallOrigin.RING, 20_000L, ended),
+        ).forEach { (origin, after, expected) ->
+            val m = joined(origin)
+            m.handle(GroupCallEvent.SetMuted(true))
+            m.drainEffects()
+
+            now += after - 1
+            m.handle(GroupCallEvent.Tick)
+            assertEquals("$origin, too early", GroupCallPhase.ACTIVE, m.state.value.phase)
+            now += 1
+            m.handle(GroupCallEvent.Tick)
+
+            assertEquals("$origin", expected, m.drainEffects())
+            assertEquals("$origin", GroupCallFailure.GONE, m.state.value.failure)
+        }
+    }
+
+    @Test
+    fun `should stay in a joined call while someone is in the room or once a member was in it`() {
+        val someone = mapOf<String, GroupCallManager.() -> Unit>(
+            "a member with no proof yet" to { handle(GroupCallEvent.RemoteJoined("pid-bob")) },
+            "someone not on the roster" to { handle(GroupCallEvent.StrangerJoined("pid-new")) },
+            "a member who was here and left" to {
+                handle(GroupCallEvent.RemoteJoined("pid-bob"))
+                handle(GroupCallEvent.Proven("pid-bob", bob))
+                handle(GroupCallEvent.RemoteLeft("pid-bob"))
+            },
+        )
+        someone.forEach { (case, arrive) ->
+            val m = joined(GroupCallOrigin.CALL_BUTTON)
+            m.arrive()
+            now += 60_000
+            m.handle(GroupCallEvent.Tick)
+            assertEquals(case, GroupCallPhase.ACTIVE, m.state.value.phase)
+        }
+    }
+
+    @Test
+    fun `should wait again from the moment the last one who proved nothing left`() {
+        val m = joined(GroupCallOrigin.CALL_BUTTON)
+        m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
+        now += 15_000
+        m.handle(GroupCallEvent.RemoteLeft("pid-bob"))
+
+        listOf(7_999L to GroupCallPhase.ACTIVE, 1L to GroupCallPhase.ENDED).forEach { (more, phase) ->
+            now += more
+            m.handle(GroupCallEvent.Tick)
+            assertEquals(phase, m.state.value.phase)
+        }
+    }
+
+    @Test
+    fun `should not take the starter's own new room for an ended call`() {
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+        handle(GroupCallEvent.Opened(1))
+
+        handle(GroupCallEvent.JoinFailed(2, GroupCallFailure.GONE))
+
+        assertEquals(GroupCallFailure.UNAVAILABLE, manager.state.value.failure)
     }
 
     @Test
@@ -77,7 +152,7 @@ class GroupCallManagerTest {
         connected()
 
         // When / Then
-        assertFalse(handle(GroupCallEvent.Join(liveCall(lowerId), ourDid, roster)))
+        assertFalse(handle(GroupCallEvent.Join(liveCall(lowerId), ourDid, roster, GroupCallOrigin.STRIP)))
     }
 
     @Test
@@ -252,7 +327,7 @@ class GroupCallManagerTest {
             m.handle(GroupCallEvent.LowerCallSeen(case.other))
 
             val all = takeEffects(m)
-            assertEquals(case.case, case.moves, all.contains(GroupCallEffect.JoinLower(case.other)))
+            assertEquals(case.case, case.moves, all.contains(GroupCallEffect.JoinLower(case.other, muted = false)))
             assertEquals(case.case, case.announcesEnd, all.any { it is GroupCallEffect.AnnounceEnd })
             assertEquals(case.case, case.moves, m.state.value.phase == GroupCallPhase.ENDED)
             now = begun

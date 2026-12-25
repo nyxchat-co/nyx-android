@@ -12,14 +12,17 @@ import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaEvent
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
@@ -292,7 +295,7 @@ class GroupCallRuntimeTest {
         val runtime = runtime(RecordingOutbox(), gate, Room(), main = false)
 
         assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.start(GROUP_ID, video = false, warned = true))
-        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.join("call-1", fromRing = false, warned = true))
+        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.join(GroupCallJoin("call-1", GroupCallOrigin.STRIP), warned = true))
         runCurrent()
 
         verifyNoInteractions(gate)
@@ -312,13 +315,13 @@ class GroupCallRuntimeTest {
         val outbox = RecordingOutbox()
         listOf<Triple<GroupCallFailure, GroupCallRuntime, suspend GroupCallRuntime.() -> GroupCallFailure?>>(
             Triple(GroupCallFailure.BUSY, runtime(outbox, engagement = busy)) { start(GROUP_ID, video = false) },
-            Triple(GroupCallFailure.BUSY, runtime(outbox, engagement = busy)) { join("live") },
+            Triple(GroupCallFailure.BUSY, runtime(outbox, engagement = busy)) { join(GroupCallJoin("live", GroupCallOrigin.STRIP)) },
             Triple(GroupCallFailure.UNAVAILABLE, runtime(outbox)) { start("left", video = false) },
             Triple(GroupCallFailure.UNAVAILABLE, runtime(outbox)) { start("alone", video = false) },
             Triple(GroupCallFailure.NOT_CONFIRMED, runtime(outbox, tor = MutableStateFlow(true))) { start(GROUP_ID, video = false) },
-            Triple(GroupCallFailure.NOT_CONFIRMED, runtime(outbox, tor = MutableStateFlow(true))) { join("live") },
-            Triple(GroupCallFailure.GONE, runtime(outbox)) { join("over") },
-            Triple(GroupCallFailure.GONE, runtime(outbox)) { join("unknown") },
+            Triple(GroupCallFailure.NOT_CONFIRMED, runtime(outbox, tor = MutableStateFlow(true))) { join(GroupCallJoin("live", GroupCallOrigin.STRIP)) },
+            Triple(GroupCallFailure.GONE, runtime(outbox)) { join(GroupCallJoin("over", GroupCallOrigin.STRIP)) },
+            Triple(GroupCallFailure.GONE, runtime(outbox)) { join(GroupCallJoin("unknown", GroupCallOrigin.STRIP)) },
         ).forEachIndexed { row, (expected, runtime, ask) ->
             assertEquals("row $row", expected, runtime.ask())
             assertEquals("row $row", GroupCallPhase.IDLE, runtime.state.value.phase)
@@ -331,10 +334,29 @@ class GroupCallRuntimeTest {
         whenever(calls.get("live")).thenReturn(GroupCall("live", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null))
         val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), Room())
 
-        assertNull(runtime.join("live"))
+        assertNull(runtime.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
         runCurrent()
 
         assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+    }
+
+    @Test
+    fun `a call button's tap that joined an empty room starts a call in its place, confirmed as the person confirmed the first`() = runTest {
+        whenever(calls.get("dead")).thenReturn(GroupCall("dead", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null))
+        val outbox = RecordingOutbox()
+        val room = Room()
+        val runtime = runtime(outbox, Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(true))
+        assertNull(runtime.join(GroupCallJoin("dead", GroupCallOrigin.CALL_BUTTON), warned = true))
+        runCurrent()
+        runtime.setMuted(true)
+
+        advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
+        runCurrent()
+
+        assertEquals(listOf("end", "flush", "start", "flush"), outbox.asked)
+        assertEquals(outbox.start!!.callId, runtime.state.value.callId)
+        assertTrue(runtime.state.value.self.muted)
+        assertEquals(listOf(false, true), room.confirmations.map { it() })
     }
 
     @Test

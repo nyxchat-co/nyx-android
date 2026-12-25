@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallEvent
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
 import com.nyx.nyxchat.domain.gcall.GroupCallKeyPlan
 import com.nyx.nyxchat.domain.gcall.GroupCallManager
@@ -28,6 +29,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaEvent
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
@@ -129,6 +131,9 @@ class GroupCallRuntime @Inject constructor(
 
     @Volatile
     private var live: Live? = null
+
+    /** The person had confirmed the IP sheet for the call we left last. */
+    private var leftConfirmed = false
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
     private var rosterJob: Job? = null
@@ -218,12 +223,12 @@ class GroupCallRuntime @Inject constructor(
         begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid))).also { if (it == null) watch(next) }
     }
 
-    override suspend fun join(callId: String, fromRing: Boolean, warned: Boolean): GroupCallFailure? = lock.withLock {
+    override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = lock.withLock {
         refusal()?.let { return it }
-        val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
+        val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
         if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
-        begin(Live(call, call.secret!!, ourDid, warned), GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), fromRing))
+        begin(Live(call, call.secret!!, ourDid, warned), GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), join.origin, join.video))
     }
 
     /** What stands in the way of any group call on this device now, or null. */
@@ -339,7 +344,13 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.JoinLower -> {
                 disconnectIdle()
                 // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
-                join(effect.call.callId, fromRing = false, warned = false)
+                val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)
+                if (refused == null && effect.muted) setMuted(true)
+            }
+            is GroupCallEffect.StartInstead -> {
+                // The person was asked about this very group a moment ago
+                val refused = start(effect.groupId, effect.video, warned = leftConfirmed)
+                if (refused == null && effect.muted) setMuted(true)
             }
             GroupCallEffect.Rekey -> current?.let { resend(it) }
         }
@@ -443,6 +454,7 @@ class GroupCallRuntime @Inject constructor(
         val member = keys.memberOf(pid)
         if (member == null) {
             current.unmapped[pid] = existing
+            manager.handle(GroupCallEvent.StrangerJoined(pid))
         } else {
             seen(current, pid)
         }
@@ -590,6 +602,7 @@ class GroupCallRuntime @Inject constructor(
 
     private suspend fun disconnect() {
         disconnectIdle()
+        leftConfirmed = live?.confirmed == true
         live = null
     }
 

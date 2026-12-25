@@ -33,6 +33,20 @@ class GroupCall(
     override fun toString(): String = "GroupCall(media=$media, status=$status, own=$ownStart)"
 }
 
+/** What the person tapped to join a call. */
+enum class GroupCallOrigin {
+    /** A tap on a call button, which asked for a call: when nobody is in the one it joined, a new one starts in its place. */
+    CALL_BUTTON,
+
+    /** Join on the strip or on the call's row. */
+    STRIP,
+
+    RING,
+}
+
+/** The call [callId] the person asked to join; [video] when their own tap was on the video button, the only case that joins with the camera on. */
+data class GroupCallJoin(val callId: String, val origin: GroupCallOrigin, val video: Boolean = false)
+
 /** The members of a `gcall-start`. */
 class GroupCallStart(val groupId: String, val callId: String, val secret: ByteArray, val media: GroupCallMedia) {
     override fun toString(): String = "GroupCallStart(media=$media)"
@@ -116,6 +130,12 @@ object GroupCallRules {
 
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
+
+    /** How long a joiner stays alone in a room before it takes the call for over, after a tap on a call button. */
+    const val EMPTY_ROOM_MS = 8_000L
+
+    /** The same after Join on the strip or the ring, long enough for a member who is reconnecting to be back. */
+    const val EMPTY_ROOM_JOIN_MS = 20_000L
 
     /** How long after a member's start was taken the end of the call leaves by itself; a later one goes behind another frame. */
     const val END_AT_ONCE_MS = 60_000L

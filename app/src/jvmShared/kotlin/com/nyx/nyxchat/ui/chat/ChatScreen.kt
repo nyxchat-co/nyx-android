@@ -84,6 +84,8 @@ import com.nyx.nyxchat.ui.components.ErrorState
 import com.nyx.nyxchat.ui.components.GlassBackdrop
 import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.ui.gcall.ChatGroupCallViewModel
 import com.nyx.nyxchat.ui.gcall.GroupCallHeader
 import com.nyx.nyxchat.ui.gcall.GroupCallStrip
@@ -184,19 +186,20 @@ fun ChatScreen(
     val notifier = LocalInAppNotifier.current
     val scope = rememberCoroutineScope()
     // The one way into a group call that is on, from the header, the menu, the strip and its row: never a second call
-    val joinGroupCall: (String) -> Unit = { callId ->
+    val joinGroupCall: (GroupCallJoin) -> Unit = { join ->
         when {
-            callId == engagedGroupCall -> showGroupCall(context)
+            join.callId == engagedGroupCall -> showGroupCall(context)
             groupCallViewModel.isBusy() -> notifier.show(R.string.gcall_error_busy, NoticeTone.Info)
-            else -> showGroupCall(context, joining = callId)
+            else -> showGroupCall(context, join)
         }
     }
     val requestCall: (CallMedia) -> Unit = { media ->
+        val joinTapped = { callId: String -> joinGroupCall(GroupCallJoin(callId, GroupCallOrigin.CALL_BUTTON, media == CallMedia.VIDEO)) }
         when {
             !isGroupChat -> startCall(conversationId, media, callEntry)
-            headerJoin != null -> joinGroupCall(headerJoin.callId)
+            headerJoin != null -> joinTapped(headerJoin.callId)
             // A call the strip is still asking the room about is joined too
-            else -> groupCallViewModel.callOrJoin(conversationId, start = { startGroupCall(conversationId, media == CallMedia.VIDEO, groupEntry) }, join = joinGroupCall)
+            else -> groupCallViewModel.callOrJoin(conversationId, start = { startGroupCall(conversationId, media == CallMedia.VIDEO, groupEntry) }, join = joinTapped)
         }
     }
 
@@ -470,7 +473,7 @@ fun ChatScreen(
                                 onReply = viewModel::startReply,
                                 onQuoteClick = viewModel::jumpToMessage,
                                 onPinLineClick = viewModel::jumpToRef,
-                                onLiveCallClick = if (isGroupChat) joinGroupCall else null,
+                                onLiveCallClick = if (isGroupChat) ({ joinGroupCall(GroupCallJoin(it, GroupCallOrigin.STRIP)) }) else null,
                                 onNeedsSubscriptionClick = payViewModel::openPaywall,
                                 onLinkClick = openLink,
                                 onLinkCopy = copyLink,
@@ -532,7 +535,7 @@ fun ChatScreen(
             liveGroupCall?.let { call ->
                 GroupCallStrip(
                     inIt = call.callId == engagedGroupCall,
-                    onClick = { joinGroupCall(call.callId) },
+                    onClick = { joinGroupCall(GroupCallJoin(call.callId, GroupCallOrigin.STRIP)) },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset { IntOffset(0, listTopPx + (if (pinBanner == null) 0 else pinBannerHeightPx)) }

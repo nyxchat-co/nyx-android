@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   after a drop.
  * - **Participants** are shown only after [GroupCallEvent.Proven]; one that is not proven in [PROOF_WINDOW_MS]
  *   is ignored for good.
- * - **Microphone and camera.** The starter and a person who joined from the in-app ring are heard at once;
- *   anyone else joins muted. The camera is on only for a starter of a video call, and never by an event from outside.
+ * - **An empty room.** A row can outlive its call, so a joiner who meets nobody for [GroupCallRules.EMPTY_ROOM_MS] or
+ *   [GroupCallRules.EMPTY_ROOM_JOIN_MS] ends the call for everyone, and a tap on a call button gets a new one ([GroupCallEffect.StartInstead]).
+ * - **Microphone and camera.** Everyone starts and joins heard. The camera is on only when the person's own tap asked for video,
+ *   and never by an event from outside.
  * - **Hang up** leaves; when no member is left in the room, proven or not, it tells the group the call ended.
  * - **Two starts at once.** A start of the same group with a lower call id that reaches a starter whose own call is younger than
  *   [OWN_START_MOVE_MS] and has no one else in it makes the starter leave its call and join that one. The end is announced only when
@@ -45,7 +47,9 @@ class GroupCallManager(private val clock: () -> Long) {
         var sharing = false
     }
 
-    private class Session(val callId: String, val groupId: String, val ourDid: String, val video: Boolean, val starter: Boolean, val micOn: Boolean, var roster: Map<String, RosterEntry>) {
+    private class Session(val callId: String, val groupId: String, val ourDid: String, val video: Boolean, val origin: GroupCallOrigin?, var roster: Map<String, RosterEntry>) {
+        /** Nobody's call was joined: it is our own. */
+        val starter = origin == null
         var token = 0
         var opened = false
         var connectedAt: Long? = null
@@ -53,8 +57,19 @@ class GroupCallManager(private val clock: () -> Long) {
         var deadline: Long? = null
         var retryAt: Long? = null
         var begunAt: Long = 0
-        var cameraOn = false
-        var micMuted = !micOn
+        var cameraOn = video
+        var micMuted = false
+
+        /** The pseudonyms in the room that belong to no one on the roster. */
+        val strangers = HashSet<String>()
+
+        /** A member proved to be in the call with us: from then on the call lasts until we leave it. */
+        var met = false
+
+        /** When a joiner who is alone in the room and has met nobody gives it up. */
+        var emptyAt: Long? = null
+
+        val alone get() = remotes.isEmpty() && strangers.isEmpty()
         var front = true
         var sharingScreen = false
         val remotes = LinkedHashMap<String, Remote>()
@@ -93,10 +108,12 @@ class GroupCallManager(private val clock: () -> Long) {
         GroupCallEvent.MediaReconnected -> reconnected()
         is GroupCallEvent.MediaDropped -> dropped(event.failure)
         is GroupCallEvent.RemoteJoined -> session?.takeIf { phase.isLive() }?.let {
+            it.strangers.remove(event.pid)
             it.remotes.getOrPut(event.pid) { Remote(event.pid, clock()) }
             true
         } ?: false
-        is GroupCallEvent.RemoteLeft -> session?.remotes?.remove(event.pid) != null
+        is GroupCallEvent.StrangerJoined -> session?.takeIf { phase.isLive() }?.strangers?.add(event.pid) == true
+        is GroupCallEvent.RemoteLeft -> remoteLeft(event.pid)
         is GroupCallEvent.RemoteScreen -> remoteScreen(event)
         is GroupCallEvent.SetScreenShare -> setScreenShare(event.sourceId)
         GroupCallEvent.ScreenShareEnded -> session?.takeIf { it.sharingScreen }?.let {
@@ -135,8 +152,7 @@ class GroupCallManager(private val clock: () -> Long) {
 
     private fun start(event: GroupCallEvent.Start): Boolean {
         if (phase.isLive()) return false
-        val s = Session(event.start.callId, event.start.groupId, event.ourDid, event.start.media == GroupCallMedia.VIDEO, starter = true, micOn = true, roster = event.roster)
-        s.cameraOn = s.video
+        val s = Session(event.start.callId, event.start.groupId, event.ourDid, event.start.media == GroupCallMedia.VIDEO, origin = null, roster = event.roster)
         begin(s)
         emit(GroupCallEffect.OpenRoom(s.token, s.ourDid, s.callId))
         pendingStart = event.start
@@ -149,7 +165,7 @@ class GroupCallManager(private val clock: () -> Long) {
     private fun join(event: GroupCallEvent.Join): Boolean {
         if (phase.isLive()) return false
         val call = event.call
-        val s = Session(call.callId, call.groupId, event.ourDid, video = false, starter = false, micOn = event.fromRing, roster = event.roster)
+        val s = Session(call.callId, call.groupId, event.ourDid, event.video, event.origin, event.roster)
         begin(s)
         emit(GroupCallEffect.RequestJoin(s.token, s.callId))
         return true
@@ -204,6 +220,7 @@ class GroupCallManager(private val clock: () -> Long) {
         }
         s.deadline = null
         enter(GroupCallPhase.ACTIVE)
+        waitForSomeone(s)
         emit(GroupCallEffect.SetMicrophone(!s.micMuted))
         emit(GroupCallEffect.SetCamera(s.cameraOn))
         if (!s.joinedMarked) {
@@ -217,7 +234,33 @@ class GroupCallManager(private val clock: () -> Long) {
     private fun reconnected(): Boolean {
         if (phase != GroupCallPhase.RECONNECTING) return false
         enter(GroupCallPhase.ACTIVE)
+        session?.let(::waitForSomeone)
         emit(GroupCallEffect.Rekey)
+        return true
+    }
+
+    /** Someone who left without ever proving themself may be all that was left of a call that is over, so the wait begins again. */
+    private fun remoteLeft(pid: String): Boolean {
+        val s = session ?: return false
+        val known = s.remotes.remove(pid) != null
+        if (!s.strangers.remove(pid) && !known) return false
+        if (s.alone) waitForSomeone(s)
+        return true
+    }
+
+    /** Counted from our own connection, so the time a room takes to come back is not held against who is in it. */
+    private fun waitForSomeone(s: Session) {
+        s.emptyAt = when (s.origin) {
+            null -> null
+            GroupCallOrigin.CALL_BUTTON -> clock() + GroupCallRules.EMPTY_ROOM_MS
+            GroupCallOrigin.STRIP, GroupCallOrigin.RING -> clock() + GroupCallRules.EMPTY_ROOM_JOIN_MS
+        }
+    }
+
+    /** We are the only one in the room, so the end we announce is true. */
+    private fun giveUpEmptyRoom(s: Session): Boolean {
+        end(GroupCallFailure.GONE, tell = true)
+        if (s.origin == GroupCallOrigin.CALL_BUTTON) emit(GroupCallEffect.StartInstead(s.groupId, s.cameraOn, s.micMuted))
         return true
     }
 
@@ -228,6 +271,7 @@ class GroupCallManager(private val clock: () -> Long) {
         if (phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING) {
             enter(GroupCallPhase.RECONNECTING)
             s.remotes.clear()
+            s.strangers.clear()
             s.deadline = clock() + RECONNECT_WINDOW_MS
             s.token = ++lastToken
             emit(GroupCallEffect.RequestJoin(s.token, s.callId))
@@ -242,6 +286,7 @@ class GroupCallManager(private val clock: () -> Long) {
         if (r.ignored) return false
         r.memberDid = event.memberDid
         r.proven = true
+        s.met = true
         // A member who came back under a new pseudonym is shown once: the older pseudonym is gone with its seat
         s.remotes.values.filter { it !== r && it.proven && it.memberDid == event.memberDid }.forEach { s.remotes.remove(it.pid) }
         return true
@@ -252,7 +297,7 @@ class GroupCallManager(private val clock: () -> Long) {
         if (!s.starter || !phase.isLive() || other.groupId != s.groupId || other.callId >= s.callId) return false
         if (clock() - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
         end(null, tell = true)
-        emit(GroupCallEffect.JoinLower(other))
+        emit(GroupCallEffect.JoinLower(other, s.micMuted))
         return true
     }
 
@@ -347,6 +392,7 @@ class GroupCallManager(private val clock: () -> Long) {
             }
         }
         when {
+            phase == GroupCallPhase.ACTIVE && s.alone && !s.met && s.emptyAt?.let { now >= it } == true -> return giveUpEmptyRoom(s)
             phase == GroupCallPhase.JOINING && s.deadline?.let { now >= it } == true -> return end(GroupCallFailure.UNAVAILABLE, tell = false)
             phase == GroupCallPhase.RECONNECTING -> {
                 if (s.deadline?.let { now >= it } == true) return end(GroupCallFailure.UNAVAILABLE, tell = false)

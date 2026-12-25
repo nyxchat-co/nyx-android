@@ -18,6 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
@@ -56,8 +58,8 @@ class GroupCallActivity : ComponentActivity() {
 
     private val viewModel: GroupCallViewModel by viewModels()
 
-    /** The start of the window that asks for a join, or null when it only shows the call that is on. */
-    private var asked by mutableStateOf<Intent?>(null)
+    /** The join the window was started for, or null when it only shows the call that is on. */
+    private var asked by mutableStateOf<GroupCallJoin?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +83,7 @@ class GroupCallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        GroupCallRoot(viewModel = viewModel, joinCallId = asked?.getStringExtra(EXTRA_JOIN), fromRing = asked?.getBooleanExtra(EXTRA_FROM_RING, false) == true, onClose = ::finishAndRemoveTask)
+                        GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
                     }
                 }
             }
@@ -95,14 +97,14 @@ class GroupCallActivity : ComponentActivity() {
 
     /** Has the window join the call [start] names, if it names one; false when the app is locked, which joins nothing. */
     private fun takeJoin(start: Intent): Boolean {
-        val callId = start.getStringExtra(EXTRA_JOIN) ?: return true
-        announcer.stopRing(callId)
+        val join = joinOf(start) ?: return true
+        announcer.stopRing(join.callId)
         // A join needs the open session: a locked app asks for the PIN first, and the chat's strip joins after it
         if (!lockObserver.checkLockDeadline()) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return false
         }
-        asked = start
+        asked = join
         return true
     }
 
@@ -114,12 +116,21 @@ class GroupCallActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_JOIN = "com.nyx.nyxchat.gcall.JOIN"
-        private const val EXTRA_FROM_RING = "com.nyx.nyxchat.gcall.FROM_RING"
+        private const val EXTRA_ORIGIN = "com.nyx.nyxchat.gcall.ORIGIN"
+        private const val EXTRA_VIDEO = "com.nyx.nyxchat.gcall.VIDEO"
 
         /** Shows the call that is on. */
         fun intent(context: Context): Intent = Intent(context, GroupCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        /** Joins [callId] and shows it; [fromRing] when the person answered the in-app ring. */
-        fun join(context: Context, callId: String, fromRing: Boolean): Intent = intent(context).putExtra(EXTRA_JOIN, callId).putExtra(EXTRA_FROM_RING, fromRing)
+        /** Joins the call [join] names and shows it. */
+        fun join(context: Context, join: GroupCallJoin): Intent = intent(context)
+            .putExtra(EXTRA_JOIN, join.callId)
+            .putExtra(EXTRA_ORIGIN, join.origin.name)
+            .putExtra(EXTRA_VIDEO, join.video)
+
+        private fun joinOf(start: Intent): GroupCallJoin? {
+            val callId = start.getStringExtra(EXTRA_JOIN) ?: return null
+            return GroupCallJoin(callId, GroupCallOrigin.valueOf(start.getStringExtra(EXTRA_ORIGIN)!!), start.getBooleanExtra(EXTRA_VIDEO, false))
+        }
     }
 }

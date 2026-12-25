@@ -62,8 +62,8 @@ sealed interface GroupCallEvent {
     /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. */
     data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>) : GroupCallEvent
 
-    /** The person joins [call], from the chat's strip, the notification or the in-app ring ([fromRing]). */
-    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val fromRing: Boolean = false) : GroupCallEvent
+    /** The person joins [call], as [GroupCallJoin] says. */
+    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false) : GroupCallEvent
 
     data class Opened(val token: Int) : GroupCallEvent
 
@@ -83,6 +83,9 @@ sealed interface GroupCallEvent {
     data class MediaDropped(val failure: GroupCallFailure) : GroupCallEvent
 
     data class RemoteJoined(val pid: String) : GroupCallEvent
+
+    /** Someone whose pseudonym belongs to no one on the roster is in the room: not shown, but the room is not empty. */
+    data class StrangerJoined(val pid: String) : GroupCallEvent
 
     data class RemoteLeft(val pid: String) : GroupCallEvent
 
@@ -162,8 +165,11 @@ sealed interface GroupCallEffect {
     /** This device took part in the call: the chat's row says so. */
     data class MarkJoined(val callId: String) : GroupCallEffect
 
-    /** The call this one gives way to, when two were started at once: join it next. */
-    data class JoinLower(val call: GroupCall) : GroupCallEffect
+    /** The call this one gives way to, when two were started at once: join it next, [muted] as the person left this one. */
+    data class JoinLower(val call: GroupCall, val muted: Boolean) : GroupCallEffect
+
+    /** Nobody was in the call a tap on a call button joined: start one in [groupId], with the microphone and the camera as they were. */
+    data class StartInstead(val groupId: String, val video: Boolean, val muted: Boolean) : GroupCallEffect
 
     /** The media came back after a drop: keys go out again and are asked for. */
     data object Rekey : GroupCallEffect

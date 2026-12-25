@@ -13,6 +13,8 @@ import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
@@ -42,7 +44,7 @@ class GroupCallRingNotifier @Inject constructor(
         val join = PendingIntent.getActivity(
             context,
             call.callId.hashCode(),
-            GroupCallActivity.join(context, call.callId, fromRing = true),
+            GroupCallActivity.join(context, GroupCallJoin(call.callId, GroupCallOrigin.RING)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val decline = PendingIntent.getBroadcast(

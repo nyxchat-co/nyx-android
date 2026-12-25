@@ -101,11 +101,30 @@ than 12 hours is dropped from the outbox. A call whose end is queued before its 
 
 While a call of the group is on, the banner and the call's row offer one Join of the call the banner follows (Return for the call
 this device is in, which wins over the others). The voice and video entries of the chat menu stay, and each joins that call instead of
-starting one, the video entry too, in the way the banner's Join does. A start tapped before the banner
+starting one, the video entry with the camera on. A start tapped before the banner
 shows a call joins the open call instead, if there is one: the call this device is in, else the open calls (as the banner takes
 them) in `call_id` order, each peeked once for at most 3 s with the clock read before the peek, and the first that has someone in
 its room, is younger than 15 s, has no answer and is younger than 2 minutes, or was left by us with others in it less than
 2 minutes ago and answers nothing known, is joined. Only if none is, a new call starts. A tap while that peek runs does nothing.
+
+### An empty room
+
+A row can outlive its call: the end is quiet, and a phone that died sends none. So a joiner who is alone in the room gives it up. The
+time runs from its own media connection (and again from each reconnection): 8 s after a tap on a call button, 20 s after Join on the
+banner, the call's row or the ring, so a member who is reconnecting has time to be back. Anyone in the room stops it, on the roster or
+not. If they leave without having proved themself, it runs again from their leave; once a member has proved to be there, the
+joiner stays until the person hangs up. A starter waits without end.
+
+When the time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
+After a tap on a call button a new call then starts in the same group by itself, with the microphone and the camera as they were and
+under the same answer to the IP sheet, since the person asked to call this group. Otherwise the screen says that the call has ended.
+
+### Microphone and camera
+
+Everyone starts and joins with the microphone on, from the ring, the banner, the row or a call button. Without the microphone
+permission the app asks first, and a refusal says so and joins nothing. The camera is on only when the person's own tap was on the
+video entry. While the microphone is off, the call screen says "Your microphone is off" above its controls. A call that takes the place
+of another one (see above and below) keeps the microphone off if the person had turned it off.
 
 Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room,
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
@@ -239,7 +258,8 @@ Standard: everything direct. Medium and Maximum, and a mailbox group DID: `gcall
 link, `/gcall/join` and `/gcall/peek` through the onion listener, then the per-call IP sheet of 1:1 calls is confirmed, and media and the SFU's
 signalling go from the phone's own address to the media node. Nothing is sent to the media node before the sheet is confirmed,
 for starting and for joining. The confirmation is for that one call: it ends with the call, is kept in memory only, and does not
-pass to the lower call of two started at once, which is then joined from the banner. A call that was not confirmed is left when the
+pass to the lower call of two started at once, which is then joined from the banner. It does pass to the call that takes the place of
+an empty one, which is the call the person asked for. A call that was not confirmed is left when the
 level is raised to Medium or Maximum during it.
 The selected local candidate must be a relay candidate, or the call is left.
 

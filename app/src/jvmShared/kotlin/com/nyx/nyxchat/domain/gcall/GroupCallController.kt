@@ -43,8 +43,8 @@ interface GroupCallController {
     /** Starts a call in [groupId]; why not, or null once it is on its way. What refuses it from then on shows in [state] as an ended call with its failure. */
     suspend fun start(groupId: String, video: Boolean, warned: Boolean = false): GroupCallFailure?
 
-    /** Joins [callId], with the answer of [start]; [fromRing] when the person answered the in-app ring. */
-    suspend fun join(callId: String, fromRing: Boolean = false, warned: Boolean = false): GroupCallFailure?
+    /** Joins the call [join] names, with the answer of [start]. */
+    suspend fun join(join: GroupCallJoin, warned: Boolean = false): GroupCallFailure?
 
     fun setMuted(muted: Boolean)
 

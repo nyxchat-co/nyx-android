@@ -9,6 +9,8 @@ import com.nyx.nyxchat.desktop.shell.ShellCommands
 import com.nyx.nyxchat.desktop.shell.SystemFocus
 import com.nyx.nyxchat.desktop.shell.WindowFocus
 import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.resources.AndroidResources
 import com.nyx.nyxchat.ui.gcall.GroupCallJoins
@@ -52,7 +54,7 @@ class DesktopGroupCallRinger internal constructor(
         if (path == RingPath.NONE) return
         val join = NoticeAction(R.string.gcall_join) {
             ring.end(RING_ID)
-            GroupCallJoins.request(call.callId, fromRing = true)
+            GroupCallJoins.request(GroupCallJoin(call.callId, GroupCallOrigin.RING))
         }
         notifier.show(NyxNotice(NoticeTone.Info, NoticeText(R.string.gcall_ring_title), action = join, returns = true))
         if (inForeground() && path == RingPath.IN_APP) return

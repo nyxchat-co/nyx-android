@@ -8,7 +8,9 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
@@ -103,10 +105,11 @@ class GroupCallJoinTest {
     @Test
     fun `a join tells the call layer whether the person confirmed the sheet`() = runTest {
         listOf(false, true).forEach { warned ->
-            val controller: GroupCallController = mock { onBlocking { join(any(), any(), any()) } doReturn true }
-            GroupCallViewModel({ controller }, mock(), mock(), mock()).join("c", fromRing = true, warned = warned) {}
+            val controller: GroupCallController = mock { onBlocking { join(any(), any()) } doReturn null }
+            val join = GroupCallJoin("c", GroupCallOrigin.RING)
+            GroupCallViewModel({ controller }, mock(), mock(), mock()).join(join, warned) {}
 
-            verify(controller).join("c", fromRing = true, warned = warned)
+            verify(controller).join(join, warned)
         }
     }
 
