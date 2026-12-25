@@ -5,10 +5,14 @@ import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
+import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEnd
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
+import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.GroupRingKey
 import com.nyx.nyxchat.domain.model.Conversation
@@ -19,12 +23,14 @@ import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -77,6 +83,9 @@ class IncomingGroupCallHandlerTest {
         override suspend fun ringKeyOf(groupId: String, did: String): ByteArray? = null
     }
 
+    private val callState = MutableStateFlow(GroupCallState())
+    private val controller: GroupCallController = mock { on { state } doReturn callState }
+
     private val handler = IncomingGroupCallHandler(
         sender,
         calls,
@@ -90,6 +99,7 @@ class IncomingGroupCallHandlerTest {
                 unrung += callId
             }
         },
+        { controller },
         mock(),
         StorageClock { NOW },
     )
@@ -136,6 +146,21 @@ class IncomingGroupCallHandlerTest {
 
         assertEquals(emptyList<String>(), announced)
         assertEquals(emptyMap<String, GroupCall>(), known)
+    }
+
+    @Test
+    fun `an end of the call this device is in counts only while nobody else is in it`() = runTest {
+        resolvesTo(ConversationType.GROUP)
+        handler.handleMessage(start)
+        val other = GroupCallParticipant("pid", MEMBER, "Member", null, muted = false, camera = false, speaking = false, proven = true)
+
+        callState.value = GroupCallState(GroupCallPhase.ACTIVE, callId = CALL, groupId = GROUP, participants = listOf(other))
+        handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
+        assertEquals(emptyList<String>(), ended)
+
+        callState.value = callState.value.copy(participants = emptyList())
+        handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
+        assertEquals(listOf(CALL), ended)
     }
 
     @Test

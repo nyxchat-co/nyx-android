@@ -137,6 +137,20 @@ class GroupCallManagerTest {
     }
 
     @Test
+    fun `should not say a call ended while the others are most likely still in the room we lost`() {
+        listOf(true to emptyList(), false to listOf(GroupCallEffect.AnnounceEnd("g1", callId))).forEach { (others, told) ->
+            val m = joined(GroupCallOrigin.STRIP)
+            if (others) m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
+            m.handle(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE))
+            m.drainEffects()
+
+            m.handle(GroupCallEvent.HangUp)
+
+            assertEquals("others: $others", told, m.drainEffects().filterIsInstance<GroupCallEffect.AnnounceEnd>())
+        }
+    }
+
+    @Test
     fun `should not take the starter's own new room for an ended call`() {
         handle(GroupCallEvent.Start(start, ourDid, roster))
         handle(GroupCallEvent.Opened(1))

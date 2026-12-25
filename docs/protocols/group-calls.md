@@ -78,6 +78,10 @@ to the group the frame names as a member that has not left.
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.
 
+An end must be true, since it takes the call from everyone who is not in it. So a participant says it only when nobody else is in the
+room, whoever they are, and not while it is reconnecting to a room it lost with others in it. A receiver that is in the call with at
+least one proven member ignores the end; the last of them to leave says it again.
+
 The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
 online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
 wake of its own, and stays quiet. The minute is kept in memory, per call and member: after a restart of the app every end is quiet.

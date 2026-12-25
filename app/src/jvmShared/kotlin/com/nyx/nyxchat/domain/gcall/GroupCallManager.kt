@@ -69,6 +69,9 @@ class GroupCallManager(private val clock: () -> Long) {
         /** When a joiner who is alone in the room and has met nobody gives it up. */
         var emptyAt: Long? = null
 
+        /** Others were in the room when it was gone from under us, and are most likely still there. */
+        var leftOthers = false
+
         val alone get() = remotes.isEmpty() && strangers.isEmpty()
         var front = true
         var sharingScreen = false
@@ -219,6 +222,7 @@ class GroupCallManager(private val clock: () -> Long) {
             pendingStart = null
         }
         s.deadline = null
+        s.leftOthers = false
         enter(GroupCallPhase.ACTIVE)
         waitForSomeone(s)
         emit(GroupCallEffect.SetMicrophone(!s.micMuted))
@@ -270,6 +274,7 @@ class GroupCallManager(private val clock: () -> Long) {
         if (why == GroupCallFailure.MEDIA) return end(why, tell = false)
         if (phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING) {
             enter(GroupCallPhase.RECONNECTING)
+            if (!s.alone) s.leftOthers = true
             s.remotes.clear()
             s.strangers.clear()
             s.deadline = clock() + RECONNECT_WINDOW_MS
@@ -368,7 +373,7 @@ class GroupCallManager(private val clock: () -> Long) {
         // Only someone who was in the call can say it is over
         if (tell && s.connectedAt != null) {
             // Someone who never proved themself to us still counts: they may be in a call with the others
-            if (s.remotes.isEmpty()) {
+            if (s.alone && !s.leftOthers) {
                 emit(GroupCallEffect.AnnounceEnd(s.groupId, s.callId))
                 Logger.i(TAG, "group call: ended, last one out")
             } else {
