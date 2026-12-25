@@ -180,6 +180,8 @@ The desktop app shares a screen or one window; the phones only view it.
   surface shows the caller only when the session is usable and the keyguard is unlocked; otherwise the ring is
   generic. A Telecom answer from a car or a headset on a locked device is refused and the full-screen ring is
   raised again so the person reaches the PIN.
+- The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
+  group, with an ordinary hang-up. The iPhone does the same.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
   notification answers calls only from outside the app. A ring of a muted chat or under Do Not Disturb stays a notification.
 - The first raise of a ring that sounds turns a sleeping screen on with a short wake lock. The full-screen intent
