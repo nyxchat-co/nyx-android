@@ -82,15 +82,15 @@ class GroupCallAnnouncerImplTest {
     }
 
     @Test
-    fun `a start ten seconds old or more is looked at first and rings unless its room is found empty`() {
+    fun `a start that waited two seconds or more is looked at first and rings unless its room is found empty`() {
         class Late(val case: String, val ageMs: Long, val answer: GroupCallPeek, val takes: Long = 0, val rings: Boolean, val peeks: Int)
 
         listOf(
-            Late("fresh start is not peeked", 9_999, GroupCallPeek(0), rings = true, peeks = 0),
-            Late("late start, empty room", 10_000, GroupCallPeek(0), rings = false, peeks = 1),
-            Late("late start, someone in the room", 10_000, GroupCallPeek(2), rings = true, peeks = 1),
-            Late("late start, unknown answer", 10_000, GroupCallPeek(null), rings = true, peeks = 1),
-            Late("late start, no answer in three seconds", 10_000, GroupCallPeek(0), takes = 3_001, rings = true, peeks = 1),
+            Late("fresh start is not peeked", 1_999, GroupCallPeek(0), rings = true, peeks = 0),
+            Late("late start, empty room", 2_000, GroupCallPeek(0), rings = false, peeks = 1),
+            Late("late start, someone in the room", 2_000, GroupCallPeek(2), rings = true, peeks = 1),
+            Late("late start, unknown answer", 2_000, GroupCallPeek(null), rings = true, peeks = 1),
+            Late("late start, no answer in a second and a half", 2_000, GroupCallPeek(0), takes = 1_501, rings = true, peeks = 1),
         ).forEach { row ->
             runTest {
                 val ringer: GroupCallRinger = mock()
