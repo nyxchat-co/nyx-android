@@ -6,13 +6,12 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
+import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
-import com.nyx.nyxchat.domain.gcall.LATE_START_MS
-import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
 import com.nyx.nyxchat.domain.gcall.watchRing
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
@@ -38,8 +37,8 @@ fun interface Interruptions {
  * under no Do Not Disturb and outside any other call, for a start younger than [GroupCallRules.RING_MAX_AGE_MS]. Any other start is the generic new-message
  * notification, which the notifier itself holds back while the app is in front.
  *
- * A start that is [LATE_START_MS] old or older is looked at first: its room is peeked once, for [PEEK_BUDGET_MS] at most, and an empty room
- * is the plain notification, not a ring. A ring that goes on is watched ([watchRing]) and stops when the room is found empty. The watch
+ * A start that sat [CallConstants.QUEUED_OFFER_MIN_AGE_MS] or more in the queue is looked at first: its room is peeked once, for
+ * [CallConstants.QUEUED_OFFER_HOLD_MS] at most, and an empty room is the plain notification, not a ring. A live start rings at once. A ring that goes on is watched ([watchRing]) and stops when the room is found empty. The watch
  * stops with the ring: on Join, on Decline ([stopRing]), when the call ends and when the app locks.
  */
 @Singleton
@@ -96,7 +95,7 @@ class GroupCallAnnouncerImpl internal constructor(
             members <= GroupCallRules.RING_MAX_MEMBERS &&
             now - call.receivedAtMs <= GroupCallRules.RING_MAX_AGE_MS &&
             call.receivedAtMs - call.startedAtMs <= GroupCallRules.RING_MAX_AGE_MS
-        if (rings && !(now - call.receivedAtMs >= LATE_START_MS && roomIsEmpty(call))) {
+        if (rings && !(now - call.receivedAtMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && roomIsEmpty(call))) {
             ringer.ring(call)
             watch(call)
             return null
@@ -105,7 +104,7 @@ class GroupCallAnnouncerImpl internal constructor(
     }
 
     private suspend fun roomIsEmpty(call: GroupCall): Boolean = gate.holding(call) {
-        withTimeoutOrNull(PEEK_BUDGET_MS) { gate.peek(call).count == 0 } == true
+        withTimeoutOrNull(CallConstants.QUEUED_OFFER_HOLD_MS) { gate.peek(call).count == 0 } == true
     }
 
     private fun watch(call: GroupCall) {

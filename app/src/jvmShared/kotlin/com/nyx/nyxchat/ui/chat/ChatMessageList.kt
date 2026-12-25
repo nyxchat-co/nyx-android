@@ -320,6 +320,7 @@ internal fun MessagesContent(
                                 } else {
                                     SystemMessageItem(
                                         message = listOfNotNull(callMediaText(row.media), callOutcomeText(row.direction, row.outcome), callDurationText(row.durationMs)).joinToString(", "),
+                                        strong = row.outcome == CallOutcome.MISSED,
                                     )
                                 }
 

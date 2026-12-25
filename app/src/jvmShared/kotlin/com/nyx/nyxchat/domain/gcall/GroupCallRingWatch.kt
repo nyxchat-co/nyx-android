@@ -8,10 +8,7 @@ const val RING_PEEK_MIN_MS = 4_000L
 
 const val RING_PEEK_MAX_MS = 6_000L
 
-/** A start this old or older is looked at once before it rings: its room may be empty already. */
-const val LATE_START_MS = 10_000L
-
-/** How long one look at a room may take: the request is cancelled then and the answer is unknown, so a late start rings. */
+/** How long one look at a room may take: the request is cancelled then and the answer is unknown, so a start rings. */
 const val PEEK_BUDGET_MS = 3_000L
 
 /**
