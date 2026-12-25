@@ -55,12 +55,7 @@ abstract class GroupCallModule {
     @Binds
     abstract fun bindGroupCallRinger(impl: GroupCallRingNotifier): GroupCallRinger
 
-    /** The lock takes down a group call's ring, whose Join would need the session. */
-    @Binds
-    @IntoSet
-    abstract fun bindGroupCallRingLockCleanup(impl: GroupCallRingNotifier): AppLockCleanup
-
-    /** The lock stops the watch of a ringing call's room with the ring. */
+    /** The lock stops a group call's ring and the watch of its room. */
     @Binds
     @IntoSet
     abstract fun bindGroupCallRingWatchLockCleanup(impl: GroupCallAnnouncerImpl): AppLockCleanup

@@ -317,8 +317,8 @@
             android:theme="@style/Theme.NyxKotlin" />
 
         <!--
-            The group call's window (docs/protocols/group-calls.md, "On screen"): in its own task and out of the recents, never over the
-            lock screen, since a group call is always joined or started from the open app. Not exported.
+            The group call's window (docs/protocols/group-calls.md, "On screen"): in its own task and out of the recents, over the
+            lock screen only while it rings, since a group call is always joined or started from the open app. Not exported.
         -->
         <activity
             android:name=".ui.gcall.GroupCallActivity"

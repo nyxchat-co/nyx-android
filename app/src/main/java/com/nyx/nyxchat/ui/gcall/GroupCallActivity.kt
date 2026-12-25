@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.gcall
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
@@ -25,6 +27,7 @@ import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
+import com.nyx.nyxchat.ui.call.showOverLockScreen
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
@@ -41,7 +44,8 @@ import javax.inject.Inject
 /**
  * The group call's own window (`docs/protocols/group-calls.md`, "On screen"): its own task, out of the recents and, while "Screen security" is on,
  * `FLAG_SECURE`. A deliberate exception to the single-activity rule, as the 1:1 call's. Started with no extras it shows the
- * call that is on; with [EXTRA_JOIN] it joins that call first. While the app is locked it names neither the group nor anyone in it
+ * call that is on; with [EXTRA_JOIN] it joins that call first, or rings for it with [ACTION_RING]. Only the ring, which names nobody,
+ * shows over the lock screen: a call that was joined does not. While the app is locked it names neither the group nor anyone in it
  * ([GroupCallViewModel.isLocked]). It is not exported.
  */
 @AndroidEntryPoint
@@ -54,12 +58,18 @@ class GroupCallActivity : ComponentActivity() {
     lateinit var announcer: GroupCallAnnouncer
 
     @Inject
+    lateinit var ringNotifier: GroupCallRingNotifier
+
+    @Inject
     lateinit var lockObserver: AppLockObserver
 
     private val viewModel: GroupCallViewModel by viewModels()
 
     /** The join the window was started for, or null when it only shows the call that is on. */
     private var asked by mutableStateOf<GroupCallJoin?>(null)
+
+    /** The call the window rings for, until it is answered. */
+    private var rungFor by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,11 +78,12 @@ class GroupCallActivity : ComponentActivity() {
         window.excludeFromAutofill()
         hideRecentsThumbnail()
         lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
-        // Only a first start joins: a recreation shows the call the first start made
-        if (savedInstanceState == null && !takeJoin(intent)) {
+        // Only a first start joins: a recreation shows the call the first start made, or the ring while it goes on
+        if (!takeRing(intent) && savedInstanceState == null && (intent.action == ACTION_RING || !takeJoin(intent))) {
             finish()
             return
         }
+        lifecycleScope.launch { ringNotifier.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
         // As the 1:1 call's: the paywall is asked for by the ended screen
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
             viewModel.dismiss()
@@ -83,7 +94,12 @@ class GroupCallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                        val rung = rungFor
+                        if (rung == null) {
+                            GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                        } else {
+                            GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                        }
                     }
                 }
             }
@@ -92,12 +108,41 @@ class GroupCallActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeJoin(intent)
+        setIntent(intent)
+        if (!takeRing(intent) && intent.action != ACTION_RING) takeJoin(intent)
+    }
+
+    /** Has the window ring for the call [start] names, unless its ring is over or a call is on in this window. */
+    private fun takeRing(start: Intent): Boolean {
+        val callId = start.takeIf { it.action == ACTION_RING }?.getStringExtra(EXTRA_JOIN) ?: return false
+        if (callId !in ringNotifier.ringing.value || viewModel.state.value.isEngaged) return false
+        rungFor = callId
+        showOverLockScreen()
+        return true
+    }
+
+    /** The call is joined once the phone is unlocked, since its window does not show over the lock screen. */
+    private fun answer(callId: String) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (keyguard?.isKeyguardLocked != true) return joinRung(callId)
+        keyguard.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = joinRung(callId)
+            },
+        )
+    }
+
+    private fun joinRung(callId: String) {
+        if (rungFor != callId) return
+        if (!takeJoin(join(this, GroupCallJoin(callId, GroupCallOrigin.RING)))) finishAndRemoveTask()
     }
 
     /** Has the window join the call [start] names, if it names one; false when the app is locked, which joins nothing. */
     private fun takeJoin(start: Intent): Boolean {
         val join = joinOf(start) ?: return true
+        rungFor = null
+        showOverLockScreen(false)
         announcer.stopRing(join.callId)
         // A join needs the open session: a locked app asks for the PIN first, and the chat's strip joins after it
         if (!lockObserver.checkLockDeadline()) {
@@ -115,12 +160,16 @@ class GroupCallActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val ACTION_RING = "com.nyx.nyxchat.gcall.RING"
         private const val EXTRA_JOIN = "com.nyx.nyxchat.gcall.JOIN"
         private const val EXTRA_ORIGIN = "com.nyx.nyxchat.gcall.ORIGIN"
         private const val EXTRA_VIDEO = "com.nyx.nyxchat.gcall.VIDEO"
 
         /** Shows the call that is on. */
         fun intent(context: Context): Intent = Intent(context, GroupCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Rings for [callId] on the whole screen. */
+        fun ring(context: Context, callId: String): Intent = intent(context).setAction(ACTION_RING).putExtra(EXTRA_JOIN, callId)
 
         /** Joins the call [join] names and shows it. */
         fun join(context: Context, join: GroupCallJoin): Intent = intent(context)

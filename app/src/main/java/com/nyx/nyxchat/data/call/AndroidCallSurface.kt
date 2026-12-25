@@ -83,7 +83,7 @@ class AndroidCallSurface @Inject constructor(
         ringer.follow(aloud)
         val loud = notifications.get().isLoud(aloud)
         // Read before the wake below turns the screen on; a user who turned off full-screen calls keeps the notification
-        val overLockScreen = loud && ringer.lockedOrDark() && ringer.mayStartFromBackground() && ringer.mayUseFullScreen()
+        val overLockScreen = loud && ringer.mayOpenOverLockScreen()
         // A muted chat or Do Not Disturb never lights the screen
         if (!ringRaised && loud) ringer.wakeScreen()
         ringRaised = true

@@ -54,6 +54,9 @@ class CallRinger @Inject constructor(
     fun mayUseFullScreen(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
         context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() != false
 
+    /** Whether a loud ring opens its own screen now, over the lock screen. Asked before [wakeScreen], which turns a dark screen on. */
+    fun mayOpenOverLockScreen(): Boolean = lockedOrDark() && mayStartFromBackground() && mayUseFullScreen()
+
     /**
      * Turns the screen on for a ring on a sleeping device. The full-screen intent does that by itself, but some OEM
      * builds lower the ring's importance below high and the system then drops the intent, leaving a phone that rings

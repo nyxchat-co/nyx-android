@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +41,9 @@ fun interface Interruptions {
  * A start that sat [CallConstants.QUEUED_OFFER_MIN_AGE_MS] or more in the queue is looked at first: its room is peeked once, for
  * [CallConstants.QUEUED_OFFER_HOLD_MS] at most, and an empty room is the plain notification, not a ring. A live start rings at once. A ring that goes on is watched ([watchRing]) and stops when the room is found empty. The watch
  * stops with the ring: on Join, on Decline ([stopRing]), when the call ends and when the app locks.
+ *
+ * A ring that stops in any way but Join and Decline is one missed call ([GroupCallRinger.missed]). The entry of [watches] stands for it:
+ * whoever takes it out is the one to say so. A start that did not ring has its plain notification and is never a missed call as well.
  */
 @Singleton
 class GroupCallAnnouncerImpl internal constructor(
@@ -83,9 +87,15 @@ class GroupCallAnnouncerImpl internal constructor(
         ringer.stop(callId)
     }
 
-    override suspend fun onLocked() {
-        watches.keys.toList().forEach { watches.remove(it)?.cancel() }
+    override fun callEnded(callId: String) {
+        checking.remove(callId)
+        val watch = watches.remove(callId) ?: return
+        watch.cancel()
+        ringer.missed(callId)
     }
+
+    /** The Join of a ring would need the session. */
+    override suspend fun onLocked() = watches.keys.toList().forEach(::callEnded)
 
     /**
      * A muted chat stays silent, call or not, as for a message; a hidden one shows the plain chat notification and never
@@ -121,12 +131,9 @@ class GroupCallAnnouncerImpl internal constructor(
     private fun watch(call: GroupCall) {
         // Mapped before it runs, so a watch that ends at once removes its own entry and not a later one's
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                val empty = gate.holding(call) { watchRing(call, { gate.peek(it) }, clock, ringing = { !engagement.groupEngaged }) }
-                if (empty) ringer.stop(call.callId)
-            } finally {
-                watches.remove(call.callId, coroutineContext[Job])
-            }
+            val empty = gate.holding(call) { watchRing(call, { gate.peek(it) }, clock, ringing = { !engagement.groupEngaged }) }
+            if (!empty) delay(GroupCallRules.RING_MAX_AGE_MS - (clock() - call.receivedAtMs))
+            if (watches.remove(call.callId, coroutineContext[Job])) ringer.missed(call.callId)
         }
         watches.put(call.callId, job)?.cancel()
         job.start()

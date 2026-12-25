@@ -13,7 +13,7 @@ Types are under `https://didcomm.org/`. Constants are `domain/gcall/GroupCallMod
   DID, an account, a name, a group id or a media key.
 - A start is an ordinary group message: the same wake, the same mute and Do Not Disturb rules. On Android the start's own
   wake rings, in front of the app or behind it; an iPhone is woken by a ring wake (see "Ring wake"). Either rings for a group of at most 8 members and a start younger than 45 s,
-  with Join and Decline. A muted chat, a hidden one, Do Not Disturb and another call on never ring, and the starter's own
+  in the shape of a 1:1 ring that names nobody (see "Ring"). A muted chat, a hidden one, Do Not Disturb and another call on never ring, and the starter's own
   devices never do. The ring stops on Join, on Decline (which tells the group nothing), on the call's end, when the app locks,
   when its room is found empty (see "Ring"), and at 45 s. A Join while the app is locked asks for the PIN first, and the chat's
   banner joins after it. Nothing is ever pushed to cancel a ring.
@@ -160,10 +160,20 @@ A linked device starts and joins no call: the members seal the call's keys to th
 A ring is watched. The room is peeked, on the route a join takes, 4 to 6 s after the ring began and then every 4 to 6 s (each wait
 drawn at random, so members' peeks do not line up). An answer of `{n: 0}` stops the ring at once. Any other answer, including an
 unknown one (offline, 404, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After`
-waits at least that long. The 45 s cap stays as the fallback. A start that is already 10 s old when it would ring is peeked once
-first, for at most 3 s: an empty room gives the plain new-message notification and no ring; an unknown or late answer rings. The
+waits at least that long. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once
+first, for at most 1.5 s: an empty room gives the plain new-message notification and no ring; an unknown or late answer rings. The
 watch ends with the ring: when the person joins or declines, when the app locks and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
 the last participant left.
+
+On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen
+intent, and "Nyx" with "Group call started" for a name. A tap on it, a locked phone or a dark screen opens the ring's own screen, which
+the app opens itself where it may draw over other apps, as for a 1:1 call. That screen shows over the lock screen and closes with the
+ring. Answer asks to unlock the phone first, then for the PIN if the app is locked; a call that was joined never shows over the
+lock screen. Do Not Disturb, a mute, a hidden chat and a call that is on keep the ring away as before.
+
+A ring that nobody answered, however it stopped (the end, an empty room, the 45 s, the app lock), leaves one silent-under-Do-Not-Disturb
+"Missed call" that opens the Chats tab, since the Calls tab lists no group call. A join or a decline leaves nothing, and a later join
+takes the notice away. A start that did not ring has its "New message" and never a missed call as well.
 
 From `secret`, HKDF-SHA256 with an empty salt and 32 bytes of output: `join_token` = info `navia/gcall-join/1`; `room` = hex of
 the first 16 bytes of info `navia/gcall-room/1`; `pid_key` = `navia/gcall-pid/1`; `ratchet_salt` = `navia/gcall-salt/1`;

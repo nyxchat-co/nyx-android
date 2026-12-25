@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -111,7 +112,8 @@ class GroupCallAnnouncerImplTest {
     @Test
     fun `a call that ended, was joined or met a call that is on while its room was looked at does not ring`() {
         listOf<Pair<String, (GroupCallAnnouncerImpl, CallEngagement) -> Unit>>(
-            "ended or joined here" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "joined here" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "ended" to { announcer, _ -> announcer.callEnded(call.callId) },
             "another call is on" to { _, engagement -> engagement.setGroup(true) },
         ).forEach { (case, event) ->
             runTest {
@@ -139,8 +141,36 @@ class GroupCallAnnouncerImplTest {
 
                 testScheduler.advanceTimeBy(6_001)
 
-                verify(ringer, if (stops) times(1) else never()).stop(call.callId)
+                verify(ringer, if (stops) times(1) else never()).missed(call.callId)
                 assertEquals(1, mediator.peeks)
+            }
+        }
+    }
+
+    @Test
+    fun `a ring nobody answered is one missed call, whatever ends it, and an answered or declined one is none`() {
+        class Ending(val case: String, val missed: Int, val answer: GroupCallPeek = GroupCallPeek(1), val action: suspend (GroupCallAnnouncerImpl) -> Unit = {})
+
+        listOf(
+            Ending("the room is found empty, and the end comes after it", 1, GroupCallPeek(0)) { it.callEnded(call.callId) },
+            Ending("the end comes, twice", 1) { announcer -> repeat(2) { announcer.callEnded(call.callId) } },
+            Ending("the app locks", 1) { it.onLocked() },
+            Ending("the ring is over by its age", 1),
+            Ending("joined or declined, and the end comes after it", 0) {
+                it.stopRing(call.callId)
+                it.callEnded(call.callId)
+            },
+        ).forEach { ending ->
+            runTest {
+                val ringer: GroupCallRinger = mock()
+                val announcer = announcer(ringer, Mediator(ending.answer))
+                announcer.announce(call, chat(), now, interrupting = true, members = 3)
+                testScheduler.advanceTimeBy(6_001)
+
+                ending.action(announcer)
+                testScheduler.advanceTimeBy(GroupCallRules.RING_MAX_AGE_MS)
+
+                assertEquals(ending.case, ending.missed, mockingDetails(ringer).invocations.count { it.method.name == "missed" })
             }
         }
     }

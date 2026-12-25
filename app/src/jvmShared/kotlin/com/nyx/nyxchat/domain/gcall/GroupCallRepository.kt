@@ -40,6 +40,9 @@ interface GroupCallRepository {
 fun interface GroupCallAnnouncer {
     suspend fun started(call: GroupCall): NotificationKind?
 
-    /** The ring of [callId] stops on this device, and so does the watch of its room: the call ended, or the person joined or declined it. */
+    /** The person joined or declined [callId]: its ring stops on this device and leaves nothing behind. */
     fun stopRing(callId: String) = Unit
+
+    /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
+    fun callEnded(callId: String) = Unit
 }

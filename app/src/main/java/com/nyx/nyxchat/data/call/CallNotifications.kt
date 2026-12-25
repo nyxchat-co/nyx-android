@@ -5,9 +5,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
@@ -50,14 +53,8 @@ class CallNotifications @Inject constructor(
             loud -> NotificationChannelSpec.CALLS_INCOMING
             else -> NotificationChannelSpec.CALLS_INCOMING_SILENT
         }
-        return channel.builder(context)
-            .setSmallIcon(R.drawable.logo)
-            .setContentTitle(strings.getString(R.string.call_notification_incoming))
-            .setContentIntent(open)
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline(), activity(CallActivity.ACTION_ANSWER, REQUEST_ANSWER)))
-            .setCategory(NotificationCompat.CATEGORY_CALL)
+        return ring(channel, R.string.call_notification_incoming, open, decline(), activity(CallActivity.ACTION_ANSWER, REQUEST_ANSWER))
             .setPriority(if (onScreen) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
-            .setOngoing(true)
             .setOnlyAlertOnce(onScreen)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setSilent(onScreen)
@@ -66,6 +63,33 @@ class CallNotifications @Inject constructor(
             .build()
             .apply { if (loud) flags = flags or Notification.FLAG_INSISTENT }
     }
+
+    /**
+     * The ring of the group call [callId], always loud: a group call that may not sound does not ring. It has the 1:1 ring's shape and
+     * says only that a group call started. No service posts it, so it goes by itself after [timeoutMs].
+     */
+    fun incomingGroup(callId: String, timeoutMs: Long): Notification {
+        val request = callId.hashCode()
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val open = PendingIntent.getActivity(context, request, GroupCallActivity.ring(context, callId), flags)
+        val answer = PendingIntent.getActivity(context, request, GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING)), flags)
+        val decline = PendingIntent.getBroadcast(context, request, GroupCallNotificationReceiver.declineRing(context, callId), flags)
+        return ring(NotificationChannelSpec.CALLS_INCOMING, R.string.gcall_ring_title, open, decline, answer)
+            .setContentText(strings.getString(R.string.gcall_ring_title))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setFullScreenIntent(open, true)
+            .setTimeoutAfter(timeoutMs)
+            .build()
+            .apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
+    }
+
+    private fun ring(channel: NotificationChannelSpec, @StringRes title: Int, open: PendingIntent, decline: PendingIntent, answer: PendingIntent) = channel.builder(context)
+        .setSmallIcon(R.drawable.logo)
+        .setContentTitle(strings.getString(title))
+        .setContentIntent(open)
+        .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer))
+        .setCategory(NotificationCompat.CATEGORY_CALL)
+        .setOngoing(true)
 
     /** Whether a ring that is [aloud] may sound: only with the system's Do Not Disturb off, whatever exceptions the user allowed it. */
     fun isLoud(aloud: Boolean): Boolean = aloud && doNotDisturbOff()
@@ -85,11 +109,11 @@ class CallNotifications @Inject constructor(
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .build()
 
-    /** A tap opens the app on the call log, past the PIN when it is locked. */
-    fun missed(): Notification = NotificationChannelSpec.CALLS_MISSED.builder(context)
+    /** A tap opens the app past the PIN when it is locked: on the call log, or on the chats for a [group] call, which the log does not list. */
+    fun missed(group: Boolean = false): Notification = NotificationChannelSpec.CALLS_MISSED.builder(context)
         .setSmallIcon(R.drawable.logo)
         .setContentTitle(strings.getString(R.string.call_notification_missed))
-        .setContentIntent(intents.forRoute(NotificationRoute.CALLS))
+        .setContentIntent(intents.forRoute(if (group) NotificationRoute.CHAT_LIST else NotificationRoute.CALLS))
         .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
         .setAutoCancel(true)
         .setSilent(!doNotDisturbOff())

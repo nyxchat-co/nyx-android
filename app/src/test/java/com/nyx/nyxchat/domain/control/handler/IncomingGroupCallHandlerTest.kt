@@ -95,7 +95,7 @@ class IncomingGroupCallHandlerTest {
                 return null
             }
 
-            override fun stopRing(callId: String) {
+            override fun callEnded(callId: String) {
                 unrung += callId
             }
         },

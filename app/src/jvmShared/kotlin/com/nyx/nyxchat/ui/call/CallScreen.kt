@@ -47,7 +47,7 @@ import com.nyx.nyxchat.utils.elapsedRealtimeMs
 import kotlinx.coroutines.delay
 
 private const val ENDED_SHOWN_MS = 2_500L
-private const val AVATAR_CENTRE_FRACTION = 0.3f
+internal const val AVATAR_CENTRE_FRACTION = 0.3f
 
 /** The screen of the one call: every phase of `docs/protocols/calls.md`, "State machine", generic until the PIN or an unlocked session says otherwise. */
 @Composable
