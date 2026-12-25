@@ -43,7 +43,7 @@ class KeyVaultKekMoveTest {
     private fun header() = KeyVaultFile.decode(vaultFile.readBytes()).header
 
     /** A committed vault under the bound key, which is retired afterwards; returns its 64 key bytes. */
-    private fun boundVault(): ByteArray {
+    private fun boundVault(duressPin: String? = null): ByteArray {
         dir.listFiles()!!.forEach { it.deleteRecursively() }
         bound = JcaPinMacKey()
         unbound = JcaPinMacKey()
@@ -51,6 +51,7 @@ class KeyVaultKekMoveTest {
         runBlocking {
             fx.vault.create(PIN)
             fx.vault.commit()
+            duressPin?.let { fx.vault.setDuressPin(PIN, it) }
         }
         assertFalse(header().kekUnbound)
         bound.retired = true
@@ -368,7 +369,85 @@ class KeyVaultKekMoveTest {
         assertTrue(unbound.hasKey)
     }
 
+    /** What the move costs and leave behind, one line per unlock. */
+    private fun traceOfMove(): List<String> = List(3) {
+        val macs = listOf(bound.macCalls, unbound.macCalls)
+        val fx = process()
+        fx.unlock()
+        "macs ${bound.macCalls - macs[0]}/${unbound.macCalls - macs[1]}, argon2 ${fx.argon2.calls}, writes ${fx.directorySyncs.size}, " +
+            "flags ${header().flags}, length ${vaultFile.length()}, files ${dir.list()!!.sorted()}, keys ${bound.hasKey}/${unbound.hasKey}"
+    }
+
+    @Test
+    fun `the move of a vault with a duress PIN looks like that of one without`() {
+        boundVault()
+        val without = traceOfMove()
+        boundVault(DURESS)
+        val with = traceOfMove()
+
+        assertEquals(without, with)
+        assertTrue(header().kekUnbound)
+    }
+
+    @Test
+    fun `the move turns the duress PIN off and says so until it is acknowledged`() {
+        val keys = boundVault(DURESS)
+        repeat(2) { process().unlock() }
+
+        val fx = process()
+        assertFalse("nothing is said without the keys", runBlocking { fx.vault.duressPinDropped() })
+        assertEquals("the old duress PIN is only wrong", KeyVault.Unlock.Mismatch, fx.unlock(DURESS))
+        fx.unlock()
+        assertFalse(runBlocking { fx.vault.duressPinSet() })
+        assertTrue(runBlocking { fx.vault.duressPinDropped() })
+
+        runBlocking { fx.vault.acknowledgeDuressPinDropped() }
+        assertFalse(runBlocking { fx.vault.duressPinDropped() })
+        val acknowledged = vaultFile.readBytes()
+        runBlocking { fx.vault.acknowledgeDuressPinDropped() }
+        assertArrayEquals("nothing left to acknowledge, nothing written", acknowledged, vaultFile.readBytes())
+        assertOpens("after the notice", keys)
+    }
+
+    @Test
+    fun `the notice waits for the PIN when a fingerprint opened the vault`() {
+        boundVault(DURESS)
+        repeat(2) { process().unlock() }
+        val fx = process()
+        fx.unlock()
+        runBlocking { fx.vault.addBiometricBlock(fx.bioWrap.encryptCipher(preferStrongBox = false)) }
+        fx.gate.close()
+
+        val cipher = fx.bioWrap.decryptCipher(runBlocking { fx.vault.biometricIv()!! }) as BiometricCipher.Ready
+        assertEquals(KeyVault.Unlock.Opened, runBlocking { fx.vault.unlockWithBiometric(cipher.cipher) })
+        assertFalse(runBlocking { fx.vault.duressPinDropped() })
+
+        fx.unlock()
+        assertTrue(runBlocking { fx.vault.duressPinDropped() })
+    }
+
+    @Test
+    fun `a PIN change says that the duress PIN is off when the notice was not confirmed`() {
+        boundVault(DURESS)
+        repeat(2) { process().unlock() }
+
+        assertEquals(KeyVault.Rewrap.Done(duressCleared = true), runBlocking { process().vault.rewrapPin(PIN, NEW_PIN) })
+        assertEquals("said once", KeyVault.Rewrap.Done(duressCleared = false), runBlocking { process().vault.rewrapPin(NEW_PIN, PIN) })
+    }
+
+    @Test
+    fun `the move of a vault without a duress PIN has nothing to say`() {
+        boundVault()
+        repeat(2) { process().unlock() }
+
+        val fx = process()
+        fx.unlock()
+
+        assertFalse(runBlocking { fx.vault.duressPinDropped() })
+    }
+
     private companion object {
+        const val DURESS = "111222"
         const val PIN = "123456"
         const val NEW_PIN = "246810"
         const val WAIT_MS = 10 * 60_000L

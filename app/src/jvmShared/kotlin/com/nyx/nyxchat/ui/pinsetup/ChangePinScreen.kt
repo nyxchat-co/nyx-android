@@ -1,27 +1,20 @@
 package com.nyx.nyxchat.ui.pinsetup
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
-import com.nyx.nyxchat.ui.components.BottomSheetModal
-import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.PinBackButton
+import com.nyx.nyxchat.ui.duress.DuressPinOffSheet
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
-import com.nyx.nyxchat.ui.theme.ButtonSize
-import com.nyx.nyxchat.ui.theme.NyxTheme
 
 /**
  * Settings → Security → Change PIN.
@@ -70,29 +63,11 @@ fun ChangePinScreen(
     )
 
     if (showDuressCleared) {
-        BottomSheetModal(
-            title = "",
-            onDismiss = {
-                showDuressCleared = false
-                navigationHandler.navigateUp()
-            },
-        ) {
-            Text(
-                text = stringResource(R.string.change_pin_duress_cleared),
-                color = NyxTheme.colors.content,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            GlassButton(
-                text = stringResource(R.string.backup_action_done),
-                onClick = {
-                    showDuressCleared = false
-                    navigationHandler.navigateUp()
-                },
-                modifier = Modifier.align(Alignment.End),
-                icon = null,
-                size = ButtonSize.Medium,
-            )
+        val leave = {
+            showDuressCleared = false
+            navigationHandler.navigateUp()
         }
+        DuressPinOffSheet(onDone = leave, onDismiss = leave)
     }
 }
 

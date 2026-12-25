@@ -87,7 +87,8 @@ class VaultHeader(
  * bytes under the duress PIN's own key: opening it is the only thing it is for. It is always
  * present and the same size, and no flag says whether a duress PIN is set: the slot is random
  * bytes until one is, so the file's length and content class never differ. [duressMark] is what
- * tells them apart, and only to whoever holds the data keys ([KeyVault.duressPinSet]).
+ * tells them apart, and only to whoever holds the data keys ([KeyVault.duressPinSet]). Under the same
+ * keys it can also say that the vault's move turned a duress PIN off ([KeyVault.duressPinDropped]).
  */
 class VaultFile(
     val header: VaultHeader,

@@ -259,6 +259,10 @@ constructor(
 
     override suspend fun isDuressPinSet(): Boolean = keyVault.duressPinSet()
 
+    override suspend fun isDuressPinDropped(): Boolean = keyVault.duressPinDropped()
+
+    override suspend fun acknowledgeDuressPinDropped() = keyVault.acknowledgeDuressPinDropped()
+
     override suspend fun setDuressPin(
         currentPin: String,
         duressPin: String,

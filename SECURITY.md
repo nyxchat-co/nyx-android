@@ -189,7 +189,7 @@ magic "NYXKV2"(6) | flags u8 | argon m_kib u32 | argon t u8 | argon p u8 | pinSa
 | pinNonce[12]    | pinCt[80]     64 key bytes + the GCM tag, AAD = header with the flags zeroed
 | bioIv[12]       | bioCt[80]     zero-filled when the biometric flag is clear, AAD = magic + bioIv
 | duressNonce[12] | duressCt[80]  random bytes when no duress PIN is set, AAD = PIN AAD + "duress"
-| duressMark[32]                  random bytes when no duress PIN is set
+| duressMark[32]                  random bytes when no duress PIN is set, or the "moved" mark below
 ```
 
 There is no reader for the earlier `NYXKV1` layout: nothing was live, and a vault of the old length
@@ -208,7 +208,10 @@ of duress.
   when no duress PIN is set. Nothing on disk says whether one is set: no flag in the header, no
   preference, no database column, no marker file. `duressMark` is an HMAC, under a key derived from
   the data keys, over the slot, so "is one set" is readable only with the keys in the `KeyGate`
-  (`KeyVault.duressPinSet`, asked only after a PIN step-up).
+  (`KeyVault.duressPinSet`, asked only after a PIN step-up). When the vault's move to another
+  Keystore key turned a duress PIN off, the same field holds an HMAC under a second such key until
+  the notice about it is confirmed (`KeyVault.duressPinDropped`); without the data keys it is random
+  bytes like the rest. The notice shows only in a session where the PIN was typed.
 - One PIN check (`KeyVault.unlockLocked`) is the only path for the login, the step-up, change PIN
   and the duress screen. It does one Argon2id run and one Keystore MAC, expands two keys from them
   by HKDF (`nyx-kek-v1` for the PIN block, `nyx-duress-v1` for the duress block) and always tries
@@ -225,15 +228,19 @@ of duress.
   walk around a lockout; the login screen offers the PIN pad, and the fingerprint comes back when the lockout ends. A biometric cannot
   set, change or remove the duress PIN: the step-up is PIN only. At every other PIN prompt (step-up,
   change PIN, the duress screen itself) the duress PIN wipes, since it is the same code path.
-- Every write of the slot re-verifies the real PIN in the same critical section. A PIN change
-  always turns the duress PIN off (its block is bound to the salt, which a change redraws) and the
-  screen says so. The vault is device-bound and never in a backup, so a restored device has none.
+- Every write of the slot re-verifies the real PIN in the same critical section, except the one
+  that follows a confirmed notice, which replaces random bytes with others. A PIN change, or the
+  vault's move to another Keystore key, always turns the duress PIN off (its block is bound to the
+  salt, which both redraw) and the app says so; a notice that was closed without a confirmation comes
+  again, and a PIN change says it too. The vault is device-bound and never in a backup, so a restored
+  device has none.
 
 #### What happens when it is typed
 
-1. Inside the vault's critical section, before the check returns: the Keystore KEK MAC key
-   (`nyx_kek_mac_key`) is deleted, then the biometric wrap key, then the vault file is overwritten
-   with random bytes, deleted, and its temp file with it. The SQLCipher database, `navia.db` (both
+1. Inside the vault's critical section, before the check returns: both Keystore KEK MAC keys
+   (`nyx_kek_mac_key` and `nyx_kek_mac_key_unbound`) are deleted, then the biometric wrap
+   key, then the vault file is overwritten with random bytes, deleted, and its temp file with it. The
+   SQLCipher database, `navia.db` (both
    keys live only in the vault), the attachments (ciphertext) and the encrypted preferences (their
    master key is a Keystore entry) are unrecoverable from this point, even if nothing after it runs.
 2. `DuressWipe`, on the application scope and not cancellable: the key gate closed; the session
