@@ -25,16 +25,16 @@ object CallFreshness {
     /**
      * The local ring deadline after a ring wake received at [receiptMs]:
      * `receipt + max(10 s, 50 s − clamp(networkNow − sentTime, 0, 40 s))`, or `receipt + 40 s`
-     * when [networkNowMs] is null because `SystemClock.currentNetworkTimeClock()` has no time.
+     * when the transit is unknown: [networkNowMs] is null because `SystemClock.currentNetworkTimeClock()` has no time, or
+     * [sentTimeMs] is 0 because the transport gives none, as UnifiedPush.
      *
      * [sentTimeMs] is FCM's `sentTime` and [networkNowMs] the network clock at receipt, both in
      * Unix milliseconds. The device's own wall clock is deliberately not an input: a clock that
      * runs minutes fast or slow cannot shorten or stretch a ring.
      */
     fun ringWakeDeadline(receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Long {
-        if (networkNowMs == null) return receiptMs + CallConstants.RING_WAKE_WITHOUT_NETWORK_TIME_MS
-        val transit = (networkNowMs - sentTimeMs).coerceIn(0, CallConstants.RING_WAKE_TRANSIT_CAP_MS)
-        return receiptMs + maxOf(CallConstants.RING_WAKE_MIN_MS, CallConstants.RING_WAKE_MAX_MS - transit)
+        val transit = transitOf(sentTimeMs, networkNowMs) ?: return receiptMs + CallConstants.RING_WAKE_WITHOUT_NETWORK_TIME_MS
+        return receiptMs + maxOf(CallConstants.RING_WAKE_MIN_MS, CallConstants.RING_WAKE_MAX_MS - transit.coerceAtMost(CallConstants.RING_WAKE_TRANSIT_CAP_MS))
     }
 
     /**
@@ -50,16 +50,18 @@ object CallFreshness {
      * sends the wake at once or after its 6 s presence check, so such a wake left by
      * `queuedAt + 6 s + margin`, and FCM drops it once its 30 s TTL has passed.
      *
-     * With a network time, the wake left at `receipt − max(0, networkNow − sentTime)`. Without
-     * one, it is taken to have left when it arrived, the latest it can have, so only a wake that
+     * With a send time and a network time, the wake left at `receipt − max(0, networkNow − sentTime)`. Without
+     * one of them, it is taken to have left when it arrived, the latest it can have, so only a wake that
      * arrives by `queuedAt + 6 s + margin` matches: a later one may be another call's.
      */
     fun wakeMatchesOffer(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
         val latestSend = queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS
         if (receiptMs > latestSend + CallConstants.RING_WAKE_FCM_TTL_MS) return false
-        val transit = if (networkNowMs == null) 0 else (networkNowMs - sentTimeMs).coerceAtLeast(0)
-        return receiptMs - transit <= latestSend
+        return receiptMs - (transitOf(sentTimeMs, networkNowMs) ?: 0) <= latestSend
     }
+
+    /** How long a wake was on its way, or null when either end of it is unknown. */
+    private fun transitOf(sentTimeMs: Long, networkNowMs: Long?): Long? = if (networkNowMs == null || sentTimeMs <= 0) null else (networkNowMs - sentTimeMs).coerceAtLeast(0)
 
     /**
      * Slack for [wakeMatchesOffer]: the mediator's presence check and its request to FCM, and

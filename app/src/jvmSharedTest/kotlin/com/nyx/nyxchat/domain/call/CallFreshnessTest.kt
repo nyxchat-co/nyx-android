@@ -59,8 +59,9 @@ class CallFreshnessTest {
     }
 
     @Test
-    fun `should ring 40 s without a network time`() {
+    fun `should ring 40 s without a network time or, from a transport that names none, a send time`() {
         assertEquals(5_000L + 40_000, CallFreshness.ringWakeDeadline(receiptMs = 5_000, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
+        assertEquals(5_000L + 40_000, CallFreshness.ringWakeDeadline(receiptMs = 5_000, sentTimeMs = 0, networkNowMs = 1_700_000_000_000))
     }
 
     @Test
@@ -101,9 +102,11 @@ class CallFreshnessTest {
     }
 
     @Test
-    fun `should take a wake without a network time to have left when it arrived`() {
-        assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_000, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
-        assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
+    fun `should take a wake without a network time or a send time to have left when it arrived`() {
+        for ((sent, networkNow) in listOf(1_700_000_000_000 to null, 0L to 1_700_000_000_000)) {
+            assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_000, sentTimeMs = sent, networkNowMs = networkNow))
+            assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = networkNow))
+        }
     }
 
     // process death

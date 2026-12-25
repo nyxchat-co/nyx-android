@@ -108,7 +108,7 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
   start a new ring from an idle device is held for 1 500 ms first: an `end` of the same call and peer that arrives in
   that time files it as a missed call with no ring, and anything else for the call waits and applies once it rings. The
   deadline does not move. An older valid offer is filed as a missed call with no ring. After a ring wake, the local deadline is `receipt + max(10 s, 50 s - clamp(transit, 0, 40 s))`,
-  with network time when available and 40 s otherwise. `call_seen` holds `sha256(call_id)` for 30 days, separately
+  with network time and the push's send time when both are known and 40 s otherwise (UnifiedPush names no send time). `call_seen` holds `sha256(call_id)` for 30 days, separately
   from the visible call log (kept 90 days). A seq seen before is dropped (each call keeps the last 256). An `end`
   for an unknown call is recorded so a later offer with that id does not ring.
 - **Tying a push-woken ring to its offer.** The wake has no token, so the device matches by time on its own
