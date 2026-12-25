@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">아래 지문 센서에 터치하여\n지문을 인증해 주세요.</string>
     <string name="login_use_pin_instead">대신 PIN 사용</string>
     <string name="login_enter_passcode_instruction">로그인하려면 암호를 입력하세요.</string>
+    <string name="login_pin_first">업데이트를 완료하려면 PIN을 입력하세요. 그 후에는 생체 인증 잠금 해제로 돌아갑니다.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">PIN 설정</string>

@@ -110,6 +110,82 @@ class KeyVaultKekMoveTest {
         assertOpens("after the move", keys)
     }
 
+    private fun KeyVaultFixture.pinFirst(): Boolean = runBlocking { vault.moveWaitsForPin() }
+
+    @Test
+    fun `the PIN comes first only while a PIN unlock would take a step`() {
+        val rows = listOf<Triple<String, Boolean, () -> KeyVaultFixture>>(
+            Triple("no vault", false) {
+                bound.retired = true
+                process()
+            },
+            Triple("a vault under the bound key that is retired", true) {
+                boundVault()
+                process()
+            },
+            Triple("the same where the key is not retired", false) {
+                boundVault()
+                bound.retired = false
+                process()
+            },
+            Triple("not retired, but the key was refused once", true) {
+                boundVault()
+                bound.retired = false
+                marker.createNewFile()
+                process()
+            },
+            Triple("the key was made in this process just now", false) {
+                boundVault()
+                process().also { it.unlock() }
+            },
+            Triple("ten minutes after the key was made", true) {
+                boundVault()
+                process().also {
+                    it.unlock()
+                    now += WAIT_MS
+                }
+            },
+            Triple("a new process after the key was made", true) {
+                preparedVault()
+                process()
+            },
+            Triple("a step failed just now", false) {
+                boundVault()
+                failingStep()
+            },
+            Triple("ten minutes after a step failed", true) {
+                boundVault()
+                failingStep().also { now += WAIT_MS }
+            },
+            Triple("a moved vault", false) {
+                preparedVault()
+                process().unlock()
+                process()
+            },
+            Triple("a moved vault with a marker left", false) {
+                preparedVault()
+                process().unlock()
+                marker.createNewFile()
+                process()
+            },
+        )
+
+        rows.forEach { (name, expected, setUp) ->
+            dir.listFiles()!!.forEach { it.deleteRecursively() }
+            unbound.onMac = {}
+            val fx = setUp()
+            val asked = bound.macCalls + unbound.macCalls
+            assertEquals(name, expected, fx.pinFirst())
+            assertEquals("$name: the Keystore is not asked", asked, bound.macCalls + unbound.macCalls)
+        }
+    }
+
+    private fun failingStep(): KeyVaultFixture = process().also {
+        unbound.onMac = { throw KeyStoreException("down") }
+        it.unlock()
+        unbound.onMac = {}
+    }
+
     @Test
     fun `quick restarts move the vault, keep the bound key and leave nothing more to do`() {
         val keys = boundVault()

@@ -28,6 +28,10 @@ import javax.inject.Singleton
 class NoBiometricVault @Inject constructor() : BiometricVault {
     override suspend fun hasBlock(): Boolean = false
 
+    override suspend fun pinComesFirst(): Boolean = false
+
+    override suspend fun onPinCameFirst() = Unit
+
     override suspend fun prepareUnlock(): BiometricVault.UnlockCipher = BiometricVault.UnlockCipher.Unavailable
 
     override suspend fun unlock(cipher: Cipher): BiometricVault.UnlockResult = BiometricVault.UnlockResult.ERROR

@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Коснитесь датчика отпечатков пальцев ниже,\nчтобы подтвердить ваш отпечаток.</string>
     <string name="login_use_pin_instead">Использовать PIN вместо этого</string>
     <string name="login_enter_passcode_instruction">Введите ваш код доступа для входа.</string>
+    <string name="login_pin_first">Введите PIN-код, чтобы завершить обновление. После этого биометрическая разблокировка вернётся.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Задайте PIN-код</string>

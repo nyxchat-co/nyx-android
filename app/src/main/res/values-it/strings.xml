@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto\nper verificare la tua impronta.</string>
     <string name="login_use_pin_instead">Usa PIN invece</string>
     <string name="login_enter_passcode_instruction">Inserisci il tuo codice di accesso per accedere.</string>
+    <string name="login_pin_first">Inserisci il tuo PIN per completare l\'aggiornamento. Poi torna lo sblocco biometrico.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Imposta un PIN</string>

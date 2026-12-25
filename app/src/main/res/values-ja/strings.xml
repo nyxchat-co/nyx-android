@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">下の指紋センサーにタッチして\n指紋を認証してください。</string>
     <string name="login_use_pin_instead">代わりにPINを使用</string>
     <string name="login_enter_passcode_instruction">ログインするためにパスコードを入力してください。</string>
+    <string name="login_pin_first">更新を完了するには PIN を入力してください。その後、生体認証でのロック解除に戻ります。</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">PINを設定</string>

@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Touchez le capteur d\'empreintes digitales ci-dessous\npour vérifier votre empreinte.</string>
     <string name="login_use_pin_instead">Utiliser le PIN à la place</string>
     <string name="login_enter_passcode_instruction">Entrez votre code d\'accès pour vous connecter.</string>
+    <string name="login_pin_first">Entrez votre code PIN pour terminer la mise à jour. Le déverrouillage biométrique revient ensuite.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Créez un code PIN</string>

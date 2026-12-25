@@ -238,9 +238,7 @@ internal constructor(
     private suspend fun moveToUnboundKeyIfDue(pin: String) {
         if (!waitedSince(moveFailedAt)) return
         try {
-            val current = readStrict() ?: return
-            if (current.header.noDeviceKey || current.header.kekUnbound) return
-            if (!pinKek.boundKeyRetired && !unboundMoveMarker.exists()) return
+            val current = readStrict()?.takeIf(::leavesBoundKey) ?: return
             if (!unboundKeyUsable()) {
                 pinKek.prepareUnboundKey()
                 unboundKeyMadeAt = clockMs()
@@ -252,6 +250,18 @@ internal constructor(
             logger.security("Vault KEK could not be moved to the unbound key: ${e.javaClass.simpleName}")
         }
     }
+
+    /**
+     * True when a PIN unlock now would take a step of [moveToUnboundKeyIfDue], which an unlock with a
+     * fingerprint cannot. Reads the file and asks the Keystore nothing.
+     */
+    suspend fun moveWaitsForPin(): Boolean = withContext(ioDispatcher) {
+        fileMutex.withLock {
+            waitedSince(moveFailedAt) && waitedSince(unboundKeyMadeAt) && readOrNull()?.let(::leavesBoundKey) == true
+        }
+    }
+
+    private fun leavesBoundKey(file: VaultFile): Boolean = !file.header.noDeviceKey && !file.header.kekUnbound && (pinKek.boundKeyRetired || unboundMoveMarker.exists())
 
     /** Asked only while the file is under the bound key: an unbound key that throws opens nothing, so it goes and a new one is made. */
     private fun unboundKeyUsable(): Boolean = try {

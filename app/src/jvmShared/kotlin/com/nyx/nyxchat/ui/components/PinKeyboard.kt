@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.NyxTestTags
+import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
@@ -92,6 +94,7 @@ fun PinKeyboard(
     onKeyPress: (String) -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
+    onFingerprintClick: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
@@ -112,11 +115,15 @@ fun PinKeyboard(
                     }
                 }
 
-                // Last row: an empty cell, 0, backspace.
+                // Last row: the fingerprint or an empty cell, 0, backspace.
                 Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                    Spacer(modifier = Modifier.requiredSize(metrics.keySize))
+                    if (onFingerprintClick != null) {
+                        IconKey(NyxIcons.Fingerprint, R.string.content_desc_fingerprint_button, metrics.keySize, NyxTestTags.PIN_KEY_FINGERPRINT, onFingerprintClick)
+                    } else {
+                        Spacer(modifier = Modifier.requiredSize(metrics.keySize))
+                    }
                     KeyboardButton(text = "0", keySize = metrics.keySize, onClick = { onKeyPress("0") })
-                    BackspaceButton(keySize = metrics.keySize, onClick = onBackspace)
+                    IconKey(NyxIcons.Backspace, R.string.content_desc_pin_backspace, metrics.keySize, NyxTestTags.PIN_KEY_BACKSPACE, onBackspace)
                 }
             }
         }
@@ -146,14 +153,17 @@ private fun KeyboardButton(
 }
 
 @Composable
-private fun BackspaceButton(
+private fun IconKey(
+    glyph: NyxGlyph,
+    @StringRes description: Int,
     keySize: Dp,
+    tag: String,
     onClick: () -> Unit,
 ) {
-    KeyShell(keySize = keySize, tag = NyxTestTags.PIN_KEY_BACKSPACE, onClick = onClick) {
+    KeyShell(keySize = keySize, tag = tag, onClick = onClick) {
         NyxIcon(
-            glyph = NyxIcons.Backspace,
-            contentDescription = stringResource(R.string.content_desc_pin_backspace),
+            glyph = glyph,
+            contentDescription = stringResource(description),
             tint = NyxTheme.colors.content,
             modifier = Modifier.size(24.dp),
         )

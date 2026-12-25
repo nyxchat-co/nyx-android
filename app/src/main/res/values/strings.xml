@@ -199,6 +199,7 @@
     <string name="login_touch_fingerprint_instruction">Touch the fingerprint sensor below\nto verify your fingerprint.</string>
     <string name="login_use_pin_instead">Use PIN instead</string>
     <string name="login_enter_passcode_instruction">Enter your passcode to log in.</string>
+    <string name="login_pin_first">Enter your PIN to finish the update. Biometric unlock comes back after that.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Set a PIN</string>

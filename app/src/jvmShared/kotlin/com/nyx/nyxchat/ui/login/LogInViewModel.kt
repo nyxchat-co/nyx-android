@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
 import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
 import com.nyx.nyxchat.domain.auth.usecase.GetPinAttemptInfoUseCase
 import com.nyx.nyxchat.domain.auth.usecase.HasBiometricBlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.PinBeforeBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricEnrolCipherUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricUnlockUseCase
 import com.nyx.nyxchat.domain.auth.usecase.RemoveBiometricBlockUseCase
@@ -54,6 +55,8 @@ data class LogInUiState(
     val biometricCipher: Cipher? = null,
     /** True while the login prompt is the second try after the Keystore dropped the first, so it asks to touch the sensor again. */
     val biometricRetry: Boolean = false,
+    /** The PIN pad came before the fingerprint, and says why; its fingerprint key opens the prompt. */
+    val pinFirst: Boolean = false,
     /** The encrypt cipher of the one-time enrolment prompt that follows a PIN login; null when none is due. */
     val biometricEnrolCipher: Cipher? = null,
     /** This build cannot read the chats on the phone, and the person is asked to update. */
@@ -75,6 +78,7 @@ constructor(
     private val authStateManager: AuthenticationStateManager,
     private val recoverInterruptedRestore: RecoverInterruptedRestoreUseCase,
     private val hasBiometricBlock: HasBiometricBlockUseCase,
+    private val pinBeforeBiometric: PinBeforeBiometricUseCase,
     private val prepareBiometricUnlock: PrepareBiometricUnlockUseCase,
     private val unlockWithBiometric: UnlockWithBiometricUseCase,
     private val prepareBiometricEnrolCipher: PrepareBiometricEnrolCipherUseCase,
@@ -284,8 +288,9 @@ constructor(
      * Offers the fingerprint login when biometrics are on and the vault has a biometric block; the
      * prompt opens by itself once per visit. Without a block the PIN pad stays and the PIN login
      * enrols one ([biometricEnrolDue]). A key a new biometric enrolment invalidated turns
-     * biometrics off and says so. A reload after the prompt was offered keeps the page the user
-     * was on, as [pinShown] says.
+     * biometrics off and says so. Where the PIN comes first ([PinBeforeBiometricUseCase]) the pad
+     * stays and the prompt waits for its fingerprint key. A reload after the prompt was offered keeps
+     * the page the user was on, as [pinShown] says.
      */
     private suspend fun prepareBiometricLogin(pinShown: Boolean) {
         if (!hasBiometricBlock()) {
@@ -297,6 +302,9 @@ constructor(
             return
         }
         biometricPromptOffered = true
+        val pinFirst = pinBeforeBiometric.isDue()
+        _uiState.value = _uiState.value.copy(pinFirst = pinFirst)
+        if (pinFirst) return
         // The notice about damaged chats is read first; the fingerprint button opens the prompt
         preparePrompt(promptNow = !_uiState.value.chatsDamaged)
     }
@@ -329,6 +337,7 @@ constructor(
         _uiState.value =
             _uiState.value.copy(
                 biometricsEnabled = false,
+                pinFirst = false,
                 showPinInput = true,
                 showBiometricPrompt = false,
                 biometricCipher = null,
@@ -391,6 +400,8 @@ constructor(
                     repairSetupFlag()
                     setupFlagLost = false
                 }
+
+                if (_uiState.value.pinFirst) pinBeforeBiometric.onUnlocked()
 
                 // The keys are in the gate: a biometric block is wrapped before HOME shows
                 if (biometricEnrolDue) startBiometricEnrol() else finishLogin()
@@ -504,6 +515,7 @@ constructor(
 
     /** The fingerprint button: a prompt needs a fresh cipher, since one serves a single prompt. */
     fun requestBiometricAuthentication() {
+        if (isValidating) return
         launchWithErrorHandling { preparePrompt(promptNow = true) }
     }
 

@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
 import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
 import com.nyx.nyxchat.domain.auth.usecase.GetPinAttemptInfoUseCase
 import com.nyx.nyxchat.domain.auth.usecase.HasBiometricBlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.PinBeforeBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricEnrolCipherUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricUnlockUseCase
 import com.nyx.nyxchat.domain.auth.usecase.RemoveBiometricBlockUseCase
@@ -427,6 +428,116 @@ class LogInViewModelTest {
         viewModel.requestBiometricAuthentication()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    // the PIN before the fingerprint
+
+    @Test
+    fun `should show the PIN pad and no prompt while the PIN comes first, and count the PIN unlock`() = runTest {
+        vault.pinFirst = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.pinFirst)
+        assertTrue(state.showPinInput)
+        assertFalse(state.isLoading)
+        assertFalse(state.showBiometricPrompt)
+        assertEquals(0, vault.prepareUnlockCalls)
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+        assertEquals(1, vault.pinFirstUnlocks)
+    }
+
+    @Test
+    fun `should open with the fingerprint key of the pad while the PIN comes first`() = runTest {
+        vault.pinFirst = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+
+        viewModel.onBiometricSuccess(vault.cipher)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+        assertEquals(0, vault.pinFirstUnlocks)
+    }
+
+    @Test
+    fun `should open the prompt by itself again at the return after the PIN no longer comes first`() = runTest {
+        vault.pinFirst = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        // A rotation reloads and keeps the pad
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pinFirst && viewModel.uiState.value.showPinInput)
+
+        vault.pinFirst = false
+        viewModel.rearmBiometricPrompt()
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.pinFirst)
+        assertFalse(viewModel.uiState.value.showPinInput)
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `should say nothing about the PIN coming first without a fingerprint login`() = runTest {
+        vault.pinFirst = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = false))
+
+        viewModel.loadUserData()
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.pinFirst)
+        assertEquals(0, vault.pinFirstUnlocks)
+    }
+
+    @Test
+    fun `should drop the line about the PIN when the fingerprint key finds the biometrics gone`() = runTest {
+        vault.pinFirst = true
+        vault.prepared = BiometricVault.UnlockCipher.Invalidated
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.pinFirst)
+        assertEquals(INVALIDATED_NOTICE, viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `should not open the prompt while a PIN is being checked`() = runTest {
+        vault.pinFirst = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        val answer = CompletableDeferred<ValidatePinUseCase.Result>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer { answer.await() }
+        viewModel.onPinChange(PIN)
+        runCurrent()
+
+        viewModel.requestBiometricAuthentication()
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        answer.complete(ValidatePinUseCase.Result.InvalidPin)
+        advanceUntilIdle()
     }
 
     // errors on the PIN pad
@@ -1001,6 +1112,7 @@ class LogInViewModelTest {
         authStateManager = manager,
         recoverInterruptedRestore = recoverInterruptedRestore,
         hasBiometricBlock = HasBiometricBlockUseCase(vault),
+        pinBeforeBiometric = PinBeforeBiometricUseCase(vault),
         prepareBiometricUnlock = PrepareBiometricUnlockUseCase(vault),
         unlockWithBiometric = UnlockWithBiometricUseCase(vault),
         prepareBiometricEnrolCipher = PrepareBiometricEnrolCipherUseCase(vault),
@@ -1027,7 +1139,16 @@ class LogInViewModelTest {
         var enrolled = 0
         var removed = 0
 
+        var pinFirst = false
+        var pinFirstUnlocks = 0
+
         override suspend fun hasBlock() = block
+
+        override suspend fun pinComesFirst() = pinFirst
+
+        override suspend fun onPinCameFirst() {
+            pinFirstUnlocks++
+        }
 
         override suspend fun unsupportedOnThisBuild() = false
 

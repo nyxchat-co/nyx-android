@@ -181,6 +181,7 @@
     <string name="login_touch_fingerprint_instruction">برای تأیید اثر انگشت،\nحسگر زیر را لمس کنید.</string>
     <string name="login_use_pin_instead">استفاده از PIN</string>
     <string name="login_enter_passcode_instruction">برای ورود، رمز عبور را وارد کنید.</string>
+    <string name="login_pin_first">برای تکمیل به‌روزرسانی، PIN را وارد کنید. پس از آن قفل‌گشایی زیستی برمی‌گردد.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">تعیین PIN</string>

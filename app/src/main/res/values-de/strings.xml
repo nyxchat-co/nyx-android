@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Berühre den Fingerabdrucksensor unten,\num deinen Fingerabdruck zu verifizieren.</string>
     <string name="login_use_pin_instead">Stattdessen PIN verwenden</string>
     <string name="login_enter_passcode_instruction">Gib deinen Zugangscode ein, um dich anzumelden.</string>
+    <string name="login_pin_first">Gib deine PIN ein, um das Update abzuschließen. Danach ist die biometrische Entsperrung wieder da.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">PIN festlegen</string>

@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Toca el sensor de huellas dactilares de abajo\npara verificar tu huella.</string>
     <string name="login_use_pin_instead">Usar PIN en su lugar</string>
     <string name="login_enter_passcode_instruction">Ingresa tu código de acceso para iniciar sesión.</string>
+    <string name="login_pin_first">Ingresa tu PIN para terminar la actualización. Después vuelve el desbloqueo biométrico.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Crea un PIN</string>

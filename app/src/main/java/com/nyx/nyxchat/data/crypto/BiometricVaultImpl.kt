@@ -39,9 +39,16 @@ constructor(
     private companion object {
         val logger = Logger.taggedLogger<BiometricVaultImpl>()
         const val ENROL_REFUSALS_UNSUPPORTED = 2
+
+        /** The move takes two PIN unlocks when nothing fails. */
+        const val PIN_FIRST_UNLOCKS = 5
     }
 
     override suspend fun hasBlock(): Boolean = keyVault.hasBiometricBlock()
+
+    override suspend fun pinComesFirst(): Boolean = keyVault.moveWaitsForPin() && userPreferences.pinFirstUnlocks() < PIN_FIRST_UNLOCKS
+
+    override suspend fun onPinCameFirst() = userPreferences.setPinFirstUnlocks(userPreferences.pinFirstUnlocks() + 1)
 
     /** The PIN lockout covers the fingerprint too: while it runs, neither a prompt is prepared nor a vault opened. */
     override suspend fun prepareUnlock(): BiometricVault.UnlockCipher = withContext(ioDispatcher) {

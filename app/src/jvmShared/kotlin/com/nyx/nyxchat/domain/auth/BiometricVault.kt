@@ -32,6 +32,16 @@ interface BiometricVault {
     /** True when the vault carries a biometric block. */
     suspend fun hasBlock(): Boolean
 
+    /**
+     * True when the login puts the PIN before the fingerprint: the vault's move to another Keystore key
+     * goes on only at an unlock with the PIN. False again once a few such unlocks have not ended the
+     * move ([onPinCameFirst]), so a move that keeps failing does not ask for ever.
+     */
+    suspend fun pinComesFirst(): Boolean
+
+    /** The PIN opened the vault at a login where [pinComesFirst] was true. */
+    suspend fun onPinCameFirst()
+
     /** A decrypt cipher for a login prompt. Needs a new one for every prompt. */
     suspend fun prepareUnlock(): UnlockCipher
 

@@ -164,6 +164,8 @@ fun LogInScreen(
             initialPin = viewModel.typedPin,
             onPinChange = { viewModel.onPinChange(it) },
             onPinResetHandled = { viewModel.onPinResetHandled() },
+            subtitle = stringResource(if (uiState.pinFirst) R.string.login_pin_first else R.string.login_enter_passcode_instruction),
+            onFingerprintClick = if (uiState.pinFirst) viewModel::requestBiometricAuthentication else null,
             modifier = if (uiState.showWrongPinModal) Modifier.blur(20.dp) else Modifier,
         )
     } else {
@@ -338,6 +340,8 @@ internal fun PinInputSection(
     onPinChange: (String) -> Unit,
     onPinResetHandled: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String = stringResource(R.string.login_enter_passcode_instruction),
+    onFingerprintClick: (() -> Unit)? = null,
 ) {
     var currentPin by remember { mutableStateOf(initialPin) }
 
@@ -350,7 +354,6 @@ internal fun PinInputSection(
     }
 
     val title = getTimeBasedGreeting()
-    val subtitle = if (isLockedOut) lockoutMessage else stringResource(R.string.login_enter_passcode_instruction)
 
     Box(
         modifier =
@@ -365,7 +368,7 @@ internal fun PinInputSection(
                     .padding(horizontal = Dimensions.pinScreenGutter)
                     .verticalScroll(rememberScrollState()),
             ) {
-                PinHeader(title = title, subtitle = subtitle)
+                PinHeader(title = title, subtitle = lockoutMessage)
             }
         } else {
             PinEntryBody(
@@ -387,6 +390,7 @@ internal fun PinInputSection(
                 },
                 modifier = Modifier.fillMaxSize(),
                 errorMessage = errorMessage,
+                onFingerprintClick = onFingerprintClick,
             )
         }
     }

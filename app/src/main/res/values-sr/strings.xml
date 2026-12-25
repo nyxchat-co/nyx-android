@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Dodirnite senzor za otisak prsta ispod\nda biste verifikovali svoj otisak.</string>
     <string name="login_use_pin_instead">Koristi PIN umesto toga</string>
     <string name="login_enter_passcode_instruction">Unesite svoju lozinku za prijavu.</string>
+    <string name="login_pin_first">Unesite PIN da biste završili ažuriranje. Posle toga se vraća biometrijsko otključavanje.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Postavite PIN</string>

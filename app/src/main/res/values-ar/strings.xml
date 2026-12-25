@@ -181,6 +181,7 @@
     <string name="login_touch_fingerprint_instruction">المس مستشعر البصمة أدناه\nللتحقق من بصمتك.</string>
     <string name="login_use_pin_instead">استخدم رمز PIN بدلًا من ذلك</string>
     <string name="login_enter_passcode_instruction">أدخل رمز المرور لتسجيل الدخول.</string>
+    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود الفتح بالبصمة الحيوية.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">عيّن رمز PIN</string>

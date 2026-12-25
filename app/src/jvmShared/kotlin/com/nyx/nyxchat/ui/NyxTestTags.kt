@@ -25,6 +25,9 @@ object NyxTestTags {
     /** Backspace key on the PIN keypad. */
     const val PIN_KEY_BACKSPACE = "pin_key_backspace"
 
+    /** Fingerprint key on the login's PIN keypad, there only while the PIN comes first. */
+    const val PIN_KEY_FINGERPRINT = "pin_key_fingerprint"
+
     /** Search field on the organisation directory. Its placeholder is localized. */
     const val ORG_DIRECTORY_SEARCH = "org_directory_search"
 

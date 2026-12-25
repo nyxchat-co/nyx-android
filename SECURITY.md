@@ -125,7 +125,8 @@ use it). On Android 9 to 11 and from Android 15 a new vault's key is also usable
 device is unlocked; on Android 12 to 14 it is made without that restriction. A vault whose key has the
 restriction moves to a key without it on Android 12 to 14, and on other versions once the Keystore
 refused its key on an unlocked phone; the move runs at unlocks with the PIN, not with a fingerprint,
-and the old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
+so while a step of it is due the login shows the PIN pad before the fingerprint prompt, for up to
+five such unlocks. The old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
 AES-GCM PIN block: the GCM tag is the check.
 A PIN is exactly six digits and the salt is in the vault header, so the Argon2id output of all 10^6
 PINs can be computed anywhere: neither the PIN's length nor the Argon2id cost protects it. What does
@@ -404,9 +405,9 @@ val encryptedPrefs = EncryptedSharedPreferences.create(
 #### What is readable before the PIN
 
 `UserPreferences` opens without a PIN, so it holds only what the login screen and the app lock
-need: the setup flag (the start destination), the biometrics choice (the login layout), the PIN
-attempts and the lock timeout (checked before a PIN), and the language and theme the login is drawn
-in. The rest is device state: transport and download settings, the restore markers, the device
+need: the setup flag (the start destination), the biometrics choice and how many logins put the PIN
+before the fingerprint (the login layout), the PIN attempts and the lock timeout (checked before a
+PIN), and the language and theme the login is drawn in. The rest is device state: transport and download settings, the restore markers, the device
 epoch, the DID the release probe is sent to (never advertised) and the directory rollback floor.
 
 The display name, avatar and mediator DID are the `account` row of the SQLCipher database, so a

@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Toque no sensor de impressão digital abaixo\npara verificar sua impressão digital.</string>
     <string name="login_use_pin_instead">Usar PIN em vez disso</string>
     <string name="login_enter_passcode_instruction">Digite sua senha para fazer login.</string>
+    <string name="login_pin_first">Digite seu PIN para concluir a atualização. Depois disso, o desbloqueio biométrico volta.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Defina um PIN</string>
