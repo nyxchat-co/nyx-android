@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.GroupRingKeyEntity
+import kotlinx.coroutines.flow.Flow
 
 /** The ring keys of a group's DIDs, our own and those members handed us, and what each was sent of ours. */
 @Dao
@@ -64,4 +65,11 @@ interface GroupRingKeyDao {
     /** Takes our own keys back while their `n` stays, so the next one is above it. Returns how many groups had one. */
     @Query("UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (SELECT group_did FROM group_members WHERE is_self = 1)")
     suspend fun withdraw(): Int
+
+    /** A line for each current member of a group and each device a member's list names, after any of them changed: what the recipients of a group's frames are made of. */
+    @Query(
+        "SELECT group_id || ' ' || group_did FROM group_members WHERE left_at IS NULL " +
+            "UNION ALL SELECT root_did || ' ' || device_did || ' ' || IFNULL(retired_at, '') FROM devices ORDER BY 1",
+    )
+    fun observeRosters(): Flow<List<String>>
 }

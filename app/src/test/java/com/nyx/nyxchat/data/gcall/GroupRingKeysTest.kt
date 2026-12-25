@@ -1,0 +1,126 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.data.ratchet.RatchetService
+import com.nyx.nyxchat.data.ratchet.SessionReady
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.domain.devices.RootAccess
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+
+/** When the ring keys of our groups are reconciled, advertised and taken back (`docs/protocols/group-calls.md`, "Ring wake"). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GroupRingKeysTest {
+
+    private companion object {
+        const val SETTLED = 1_001L
+    }
+
+    private val rosters = MutableStateFlow(listOf("g1 a"))
+    private val sessions = MutableSharedFlow<SessionReady>()
+    private val level = MutableStateFlow(PrivacyLevel.STANDARD)
+
+    /** Every reconcile, advertise and withdrawal, in order. */
+    private val done = mutableListOf<String>()
+    private var renews = true
+
+    private fun TestScope.started(main: Boolean = true) = GroupRingKeys(
+        keys = {
+            mock<GroupRingKeyDao> {
+                on { observeRosters() } doReturn rosters
+                onBlocking { clearSent(any()) } doAnswer { if (it.getArgument<String>(0) == "known") 1 else 0 }
+                onBlocking { withdraw() } doAnswer {
+                    done += "withdraw"
+                    1
+                }
+            }
+        },
+        members = {
+            mock<GroupMemberDao> {
+                onBlocking { getOurGroups() } doReturn listOf("g1", "boxed")
+                onBlocking { getOurGroupDid(any()) } doAnswer { "did of ${it.getArgument<String>(0)}" }
+                onBlocking { getAllOurGroupDids() } doReturn listOf("did of g1", "did of boxed")
+            }
+        },
+        outbox = {
+            mock<ControlOutboxRepository> {
+                onBlocking { reconcileGroupRingKey(any()) } doAnswer {
+                    done += "reconcile ${it.getArgument<String>(0)}"
+                    renews
+                }
+            }
+        },
+        advertiser = { mock<MediatorAuthAdvertiser> { on { advertiseLater(any()) } doAnswer { done += "advertise ${it.getArgument<String>(0)}" } } },
+        ratchet = { mock<RatchetService> { on { sessionReady } doReturn sessions } },
+        mailboxes = mock<MailboxDids> { onBlocking { isMailboxOrUnknown(any()) } doAnswer { it.getArgument<String>(0) == "did of boxed" } },
+        roots = { mock<RootAccess> { onBlocking { isMain() } doReturn main } },
+        route = mock<MediatorRouteStore> { on { level } doReturn this@GroupRingKeysTest.level },
+        scope = backgroundScope,
+    ).also {
+        it.start()
+        runCurrent()
+    }
+
+    private fun taken(): List<String> = done.toList().also { done.clear() }
+
+    @Test
+    fun `a session, a roster and a new session with a DID that holds the key reconcile the groups off a mailbox, a changed key is advertised`() = runTest {
+        val keys = started()
+        advanceTimeBy(SETTLED)
+        assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
+
+        renews = false
+        rosters.value = listOf("g1 a", "g1 b")
+        advanceTimeBy(500)
+        rosters.value = listOf("g1 a", "g1 b", "g1 c")
+        advanceTimeBy(SETTLED)
+        assertEquals("a roster that changes twice settles into one pass", listOf("reconcile g1"), taken())
+
+        sessions.emit(SessionReady("ours", "stranger"))
+        sessions.emit(SessionReady("ours", "known"))
+        runCurrent()
+        assertEquals(listOf("reconcile g1"), taken())
+
+        keys.stop()
+        rosters.value = emptyList()
+        advanceTimeBy(SETTLED)
+        assertEquals(emptyList<String>(), taken())
+    }
+
+    @Test
+    fun `at Maximum the keys are taken back and advertised as gone, and the way down makes them again`() = runTest {
+        level.value = PrivacyLevel.MAXIMUM
+        started()
+        advanceTimeBy(SETTLED)
+        rosters.value = listOf("g1 a", "g1 b")
+        advanceTimeBy(SETTLED)
+        assertEquals(listOf("withdraw", "advertise did of g1", "advertise did of boxed"), taken())
+
+        level.value = PrivacyLevel.MEDIUM
+        advanceTimeBy(SETTLED)
+        assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
+    }
+
+    @Test
+    fun `a linked device has no key`() = runTest {
+        started(main = false)
+        advanceTimeBy(SETTLED)
+        assertEquals(emptyList<String>(), taken())
+    }
+}
