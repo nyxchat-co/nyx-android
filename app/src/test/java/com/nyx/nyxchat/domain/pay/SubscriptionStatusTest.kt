@@ -174,6 +174,32 @@ class SubscriptionStatusTest {
     }
 
     @Test
+    fun `the free note of the code screen shows only for an account known to be free`() {
+        fun status(
+            tier: Tier = Tier.FREE,
+            plan: Plan? = null,
+            enforced: Boolean = true,
+            linked: Boolean = false,
+            canSubscribe: Boolean = true,
+            month: FreeMonthState = FreeMonthState.NONE,
+        ) = SubscriptionStatus(enforced = enforced, tier = tier, plan = plan, autoRenews = null, tokensLeft = 0, canSubscribe = canSubscribe, isLinked = linked, freeMonth = month)
+
+        listOf(
+            Triple("free, Play answered", status(), true),
+            Triple("free, free month on offer", status(month = FreeMonthState.AVAILABLE), true),
+            Triple("ended", status(tier = Tier.ENDED, plan = Plan.SOLO), true),
+            Triple("a subscription", status(tier = Tier.ACTIVE, plan = Plan.SOLO, canSubscribe = false), false),
+            Triple("an activation code", status(tier = Tier.ACTIVE, plan = Plan.CODE), false),
+            Triple("a running free month", status(tier = Tier.ACTIVE, plan = Plan.TRIAL), false),
+            Triple("a free month starting", status(month = FreeMonthState.STARTING), false),
+            Triple("payment not enforced", status(enforced = false), false),
+            Triple("a linked device", status(linked = true, canSubscribe = false), false),
+            Triple("Play not answered", status(canSubscribe = false), false),
+        ).forEach { (name, status, shown) -> assertEquals(name, shown, status.isKnownFree(sells = true)) }
+        assertTrue("a build that sells nothing has no Play to wait for", status(canSubscribe = false).isKnownFree(sells = false))
+    }
+
+    @Test
     fun `the chat starts left show only when they run low`() {
         fun status(tier: Tier, left: Int, issued: Boolean = true) = SubscriptionStatus(hasBatch = issued, enforced = true, tier = tier, plan = null, autoRenews = null, tokensLeft = left)
 
