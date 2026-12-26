@@ -45,8 +45,8 @@ class GroupCallKeyPlanTest {
         class Row(val case: String, val pids: List<Pair<String, String?>>, val expected: List<Effect>)
 
         listOf(
-            Row("three pseudonyms of one member", listOf("p1" to "bob", "p2" to "bob", "p3" to "bob"), listOf(Effect.SendOwn(listOf("p1")), Effect.SendOwn(listOf("p2")), Effect.SendCover("p3"))),
-            Row("two members have a budget each", listOf("p1" to "bob", "p2" to "bob", "c1" to "carol"), listOf(Effect.SendOwn(listOf("p1")), Effect.SendOwn(listOf("p2")), Effect.SendOwn(listOf("c1")))),
+            Row("three pseudonyms of one member", listOf("p1" to "bob", "p2" to "bob", "p3" to "bob"), listOf(Effect.SendNeed("p1"), Effect.SendNeed("p2"), Effect.SendCover("p3"))),
+            Row("two members have a budget each", listOf("p1" to "bob", "p2" to "bob", "c1" to "carol"), listOf(Effect.SendNeed("p1"), Effect.SendNeed("p2"), Effect.SendNeed("c1"))),
             Row("a pseudonym of nobody on the roster", listOf("x" to null), listOf(Effect.SendCover("x"))),
         ).forEach { row ->
             val fresh = GroupCallKeyPlan()
@@ -207,7 +207,7 @@ class GroupCallKeyPlanTest {
 
         val effects = plan.handle(Event.Mapped("x", "bob", 3_000))
 
-        assertEquals(listOf(Effect.SendOwn(listOf("x"))), effects)
+        assertEquals(listOf(Effect.SendNeed("x")), effects)
     }
 
     @Test
@@ -227,7 +227,7 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
-    fun `a reconnect that finds one participant gone rotates once, and finds a new one it welcomes after the proof`() {
+    fun `a reconnect that finds one participant gone rotates once, and brings the fresh key to a new one`() {
         present("a")
         key("a", 0)
         present("b", "carol")
@@ -239,7 +239,7 @@ class GroupCallKeyPlanTest {
         key("n", 9_100, "dave")
         val effects = run(9_000, 14_000).map { it.second }
 
-        assertEquals(listOf(Effect.RatchetAndSend(listOf("n"), covers = listOf("b"))), effects.filterIsInstance<Effect.RatchetAndSend>())
+        assertEquals(emptyList<Effect>(), effects.filterIsInstance<Effect.RatchetAndSend>())
         assertEquals(listOf(Effect.Rotate(listOf("b", "n"), emptyList())), effects.filterIsInstance<Effect.Rotate>())
     }
 }

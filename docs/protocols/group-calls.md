@@ -261,11 +261,16 @@ The key provider is given the raw key bytes (not hex), per-participant keys (`sh
 (both livekit-android 2.32.0 and the Swift SDK 2.21.0 offer it), 256-bit keys, ratchet window 16, key ring 16, frames dropped
 while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
 
-- **Hello.** When we connect, our key goes to each pid already in the room. This and a first `need` are the only sends made
-  before proof, and a member gets at most two of them per connect: a further pseudonym of that member gets a cover packet, so a
-  ghost holding many pids costs the others nothing.
+- **Before a proof.** Our key, in whatever message, is sealed only for a pid that is proven. A pid of a member gets one `need` when it
+  appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. A member gets at
+  most two of these blind sends per connect: a further pseudonym of that member gets a cover packet, so a ghost holding many pids costs
+  the others nothing.
+- **Hello.** A pid that was in the room when we connected is sent our key at once when it is proven, by its `need` or by its key: the
+  key as it is, or the pending one while a switch is under way. The 1.0 apps send theirs on connect, before any proof; a room may have
+  both, and each side then hears the other in the same time or one hop later.
 - **Join.** A newcomer is sent our key only once it is proven. Proofs within 500 ms share one ratchet step, which the others follow by
-  ratchet within the window. A newcomer that is never proven causes no ratchet step.
+  ratchet within the window. A newcomer that is never proven causes no ratchet step. While a rotation waits for more leaves a newcomer
+  is not welcomed: it gets the fresh key with the others, or the current one when it asks.
 - **Leave or removal.** On a leave of someone who held our key, or a `group-remove`/`group-leave` seen during the call, the sender
   waits 3 s for more leaves (at most 10 s in all), then draws one fresh key, sends it to the proven participants that stay, replacing
   the old key in place at index 0, and uses it for its own frames 250 ms later, after the others have it. No timer runs while a
@@ -278,12 +283,13 @@ while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
 - **Reconnect.** When the room comes back under the same pseudonym, who is in it is compared with who we thought was: a missing
   participant is a leave, an unknown one a join. Then our current key and one `need` go to every proven participant. If the seat is
   lost and a new pseudonym is asked for, the call starts over with a new key and a hello.
-- **Early keys.** A newcomer sends its key the moment it connects, which can be before the room has told the others of it. A key
-  from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
+- **Early messages.** What a newcomer sends the moment it connects can come before the room has told the others of it. A key or a
+  `need` from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
   does not know yet).
-- **`need`.** A newcomer is sent `need` when it appears. A participant whose key has not come 3 s after it appeared, or whose frames
-  fail to open, is sent `need`, again every 5 s until it comes; an unproven one only while its member has blind sends left. A `need`
-  is answered with the pending key if a switch is pending, otherwise with the current key, at most once per 5 s per asker.
+- **`need`.** A participant whose key has not come is sent `need` again, 3 s after it appeared if it was there when we connected and
+  5 s if it came later, then every 5 s until the key comes, and so is one whose frames fail to open; an unproven
+  one only while its member has blind sends left. A `need` is answered with the pending key if a switch is pending, otherwise with the
+  current key, at most once per 5 s per asker.
 
 Media keys live in memory only; the call's `secret` is kept in `group_calls` until the call ends or 12 hours pass,
 and neither is part of a backup.

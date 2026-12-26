@@ -6,10 +6,12 @@ package com.nyx.nyxchat.domain.gcall
  * with the same constants.
  *
  * - **Proven.** A participant is proven once a message from it opened in the pair session of the member its pseudonym belongs to; a
- *   `need` proves as a key does. Rotation, welcome, resend and `need` answers go to proven participants only.
- * - **Blind sends.** Our key to a participant already there when we arrived, and a `need` to one that appeared later, go out before any
- *   proof. A member gets at most [BLIND_BUDGET] of them per connect; a further pseudonym of that member gets a cover packet.
- * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step.
+ *   `need` proves as a key does. Our key, in whatever message, goes to proven participants only.
+ * - **Blind sends.** A `need` is all that goes out before any proof: one to each participant when it appears. A member gets at most
+ *   [BLIND_BUDGET] of them per connect; a further pseudonym of that member gets a cover packet.
+ * - **Hello.** A participant that was there when we arrived is sent our key as it is, at once, when it is proven.
+ * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step. While a rotation is
+ *   waiting it is sent none: the fresh key comes to it with the others.
  * - **Leave.** When someone who held our key leaves, everyone makes a fresh key, sends it to the proven participants for index 0, where it
  *   replaces the old key in place, and switches its own encryption [ACTIVATE_DELAY_MS] later. Leaves within [LEAVE_BATCH_MS] share one
  *   rotation, deferred at most [LEAVE_MAX_DEFER_MS]. The leaver's key is dropped at once.
@@ -117,9 +119,14 @@ class GroupCallKeyPlan {
             peer.hasKey = it.hasKey
             peer.member = it.member
         }
-        if (peer.proven) return if (late) welcome(pid, now) else give(pid, peer)
         peer.lastNeed = now.takeIf { late }
-        return blindSend(pid, peer, need = late)
+        return when {
+            !peer.proven -> blindNeed(pid, peer)
+            !late -> give(pid, peer, now)
+            peer.hasKey -> welcome(pid, peer, now)
+            // It asked for our key before we saw it. Our own `need` proves us to it, so its key does not wait for the welcome
+            else -> welcome(pid, peer, now) + Effect.SendNeed(pid)
+        }
     }
 
     private fun mapped(event: Event.Mapped): List<Effect> {
@@ -128,22 +135,20 @@ class GroupCallKeyPlan {
         peer.member = event.member
         if (peer.proven) return emptyList()
         peer.lastNeed = event.now
-        return blindSend(event.pid, peer, need = peer.late)
+        return blindNeed(event.pid, peer)
     }
 
-    private fun blindSend(pid: String, peer: Peer, need: Boolean): List<Effect> {
-        if (!spend(peer.member)) return listOf(Effect.SendCover(pid))
-        if (need) return listOf(Effect.SendNeed(pid))
+    private fun blindNeed(pid: String, peer: Peer): List<Effect> = listOf(if (spend(peer.member)) Effect.SendNeed(pid) else Effect.SendCover(pid))
+
+    private fun give(pid: String, peer: Peer, now: Long): List<Effect> {
         peer.sentKey = true
+        peer.lastAnswer = now
         return listOf(Effect.SendOwn(listOf(pid)))
     }
 
-    private fun give(pid: String, peer: Peer): List<Effect> {
-        peer.sentKey = true
-        return listOf(Effect.SendOwn(listOf(pid)))
-    }
-
-    private fun welcome(pid: String, now: Long): List<Effect> {
+    private fun welcome(pid: String, peer: Peer, now: Long): List<Effect> {
+        if (leaveFirst != null) return emptyList()
+        peer.lastAnswer = now
         joiners.add(pid)
         if (joinDue == null) joinDue = now + JOIN_BATCH_MS
         return emptyList()
@@ -170,13 +175,9 @@ class GroupCallKeyPlan {
         if (key) peer.hasKey = true
         val first = !peer.proven
         peer.proven = true
-        if (first && !peer.sentKey) {
-            peer.lastAnswer = now
-            return if (peer.late) welcome(pid, now) else give(pid, peer)
-        }
+        if (first) return if (peer.late) welcome(pid, peer, now) else give(pid, peer, now)
         if (key || pid in joiners || peer.lastAnswer?.let { now - it < NEED_ANSWER_MS } == true) return emptyList()
-        peer.lastAnswer = now
-        return listOf(Effect.SendOwn(listOf(pid)))
+        return give(pid, peer, now)
     }
 
     private fun resend(now: Long): List<Effect> {
