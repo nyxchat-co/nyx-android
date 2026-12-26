@@ -8,6 +8,10 @@ import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupCallCodec
+import com.nyx.nyxchat.domain.gcall.GroupRingFrame
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -17,8 +21,8 @@ import javax.inject.Singleton
 
 /**
  * The call lane's decode path (`docs/protocols/calls.md`, "On the device"): unpack, ACK by `delivery_id` at once, drop what
- * is not a `navia-call/1.0` message, run the calls protocol checks, and hand the signal to the runtime. It
- * writes no journal row and no receipt. A frame that arrives while Navia is closed stays unACKed.
+ * is not a `navia-call/1.0` message, run the calls protocol checks, and hand the signal to the runtime. The one other
+ * message of the lane, a member's `gcall-ring`, goes to the group call's announcer. It writes no journal row and no receipt. A frame that arrives while Navia is closed stays unACKed.
  */
 @Singleton
 class CallFrameHandler @Inject constructor(
@@ -26,6 +30,7 @@ class CallFrameHandler @Inject constructor(
     private val codec: CallSignalCodec,
     private val peers: CallPeerResolver,
     private val runtime: Provider<CallRuntime>,
+    private val announcer: Provider<GroupCallAnnouncer>,
     private val routes: CallRoutes = CallRoutes(),
 ) : CallFrameSink {
 
@@ -48,7 +53,12 @@ class CallFrameHandler @Inject constructor(
             }
             if (!CallSignalCodec.isCallType(unpacked.msgType)) {
                 deliveryId?.let(ack)
-                return dropped("not a call type")
+                if (unpacked.msgType != DidCommTypes.GCALL_RING) return dropped("not a call type")
+                // A group that runs on a mailbox hands out no ring key
+                if (origin != null) return dropped("group ring on a link")
+                val ring = GroupCallCodec.parseEnd(JsonText.objectOf(unpacked.body)) ?: return dropped("group ring failed validation")
+                val to = unpacked.to.singleOrNull() ?: return dropped("group ring without one recipient")
+                return announcer.get().rang(GroupRingFrame(ring.groupId, ring.callId, unpacked.from, to, ageOf(frame)))
             }
             // Asked before the ACK, for every recipient: a Navia that closes in between leaves the frame for redelivery
             val mailboxOnMain = origin == null &&

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.gcall
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
@@ -72,6 +74,9 @@ class GroupCallActivity : ComponentActivity() {
     /** The call the window rings for, until it is answered. */
     private var rungFor by mutableStateOf<String?>(null)
 
+    /** A join waits for the phone to be unlocked, so there is no call to show yet. */
+    private var unlocking by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
@@ -80,7 +85,7 @@ class GroupCallActivity : ComponentActivity() {
         hideRecentsThumbnail()
         lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
         // Only a first start joins: a recreation shows the call the first start made, or the ring while it goes on
-        if (!takeRing(intent) && savedInstanceState == null && (intent.action == ACTION_RING || !takeJoin(intent))) {
+        if (!takeRing(intent) && savedInstanceState == null && (intent.action == ACTION_RING || !startJoin(intent))) {
             finish()
             return
         }
@@ -96,10 +101,9 @@ class GroupCallActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         val rung = rungFor
-                        if (rung == null) {
-                            GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
-                        } else {
-                            GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                        when {
+                            rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                            !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
                         }
                     }
                 }
@@ -110,7 +114,7 @@ class GroupCallActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (!takeRing(intent) && intent.action != ACTION_RING) takeJoin(intent)
+        if (!takeRing(intent) && intent.action != ACTION_RING) startJoin(intent)
     }
 
     /** Has the window ring for the call [start] names, where [ringTakesWindow] lets it. */
@@ -141,6 +145,23 @@ class GroupCallActivity : ComponentActivity() {
             return false
         }
         asked = join
+        return true
+    }
+
+    /** [takeJoin], once the phone is unlocked: Answer on the generic ring opens this window over the lock screen, where a joined call does not show. */
+    private fun startJoin(start: Intent): Boolean {
+        if (joinOf(start) == null || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) return takeJoin(start)
+        unlocking = true
+        showOverLockScreen()
+        lifecycleScope.launch {
+            // The system takes the request only from a window that shows
+            withStarted {
+                afterUnlock(refused = { if (rungFor == null) finishAndRemoveTask() }) {
+                    unlocking = false
+                    if (!takeJoin(start)) finishAndRemoveTask()
+                }
+            }
+        }
         return true
     }
 

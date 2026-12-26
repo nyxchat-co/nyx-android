@@ -12,8 +12,10 @@ import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.gcall.watchRing
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.notification.notificationKindOf
 import com.nyx.nyxchat.domain.repository.GroupRepository
@@ -22,7 +24,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,8 +34,8 @@ fun interface Interruptions {
 }
 
 /**
- * What a `gcall-start` from another member does (`docs/protocols/group-calls.md`, "Announcing"). It is a group message, so there is no ring push:
- * the start's own wake rings, in front of the app or behind it, for a group of at most [GroupCallRules.RING_MAX_MEMBERS] that is not muted,
+ * What a `gcall-start` from another member does (`docs/protocols/group-calls.md`, "Announcing"). It is a group message, whose
+ * own wake rings, in front of the app or behind it, for a group of at most [GroupCallRules.RING_MAX_MEMBERS] that is not muted,
  * under no Do Not Disturb and outside any other call, for a start younger than [GroupCallRules.RING_MAX_AGE_MS]. Any other start is the generic new-message
  * notification, which the notifier itself holds back while the app is in front.
  *
@@ -44,6 +45,8 @@ fun interface Interruptions {
  *
  * A ring that stops in any way but Join and Decline is one missed call ([GroupCallRinger.missed]). The entry of [watches] stands for it:
  * whoever takes it out is the one to say so. A start that did not ring has its plain notification and is never a missed call as well.
+ *
+ * A call the phone was already rung for by a push is left to [GroupRingTakeover].
  */
 @Singleton
 class GroupCallAnnouncerImpl internal constructor(
@@ -53,6 +56,8 @@ class GroupCallAnnouncerImpl internal constructor(
     private val interruptions: Interruptions,
     private val engagement: CallEngagement,
     private val gate: GroupCallGatePort,
+    private val takeover: GroupRingTakeover,
+    private val notifier: IncomingNotifier,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
 ) : GroupCallAnnouncer,
@@ -65,23 +70,34 @@ class GroupCallAnnouncerImpl internal constructor(
         interruptions: Interruptions,
         engagement: CallEngagement,
         gate: GroupCallGatePort,
+        takeover: GroupRingTakeover,
+        notifier: IncomingNotifier,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(groups, conversations, ringer, interruptions, engagement, gate, scope, System::currentTimeMillis)
+    ) : this(groups, conversations, ringer, interruptions, engagement, gate, takeover, notifier, scope, System::currentTimeMillis)
 
     private val watches = ConcurrentHashMap<String, Job>()
 
     /** The calls whose room is being looked at before they ring; a stop of one takes it out, and it does not ring then. */
     private val checking = ConcurrentHashMap.newKeySet<String>()
 
-    override suspend fun started(call: GroupCall): NotificationKind? {
+    override suspend fun started(call: GroupCall): NotificationKind? = if (takeover.holds(call, ::show)) null else byItsRule(call, mayRing = true)
+
+    override fun rang(ring: GroupRingFrame) = takeover.received(ring, ::show)
+
+    private suspend fun show(call: GroupCall, mayRing: Boolean) {
+        byItsRule(call, mayRing)?.let { notifier.notifyIncoming(it) }
+    }
+
+    private suspend fun byItsRule(call: GroupCall, mayRing: Boolean): NotificationKind? {
         val chat = conversations.get().getConversationById(call.groupId)?.let { ConversationMapper.toDomainModel(it) }
         val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).firstOrRefusal().size else 0
         // A call already on takes no ring over it: the start is the plain chat notification
-        val interrupting = interruptions.allowed() && !engagement.isCallEngaged.value
+        val interrupting = mayRing && interruptions.allowed() && !engagement.isCallEngaged.value
         return announce(call, chat, clock(), interrupting, members)
     }
 
     override fun stopRing(callId: String) {
+        takeover.settled(callId)
         checking.remove(callId)
         watches.remove(callId)?.cancel()
         ringer.stop(callId)
@@ -95,7 +111,10 @@ class GroupCallAnnouncerImpl internal constructor(
     }
 
     /** The Join of a ring would need the session. */
-    override suspend fun onLocked() = watches.keys.toList().forEach(::callEnded)
+    override suspend fun onLocked() {
+        watches.keys.toList().forEach(::callEnded)
+        takeover.onLocked()
+    }
 
     /**
      * A muted chat stays silent, call or not, as for a message; a hidden one shows the plain chat notification and never
@@ -109,7 +128,7 @@ class GroupCallAnnouncerImpl internal constructor(
             members <= GroupCallRules.RING_MAX_MEMBERS &&
             now - call.receivedAtMs <= GroupCallRules.RING_MAX_AGE_MS &&
             call.receivedAtMs - call.startedAtMs <= GroupCallRules.RING_MAX_AGE_MS
-        if (rings && !(now - call.receivedAtMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && isOverBeforeRing(call))) {
+        if (rings && !(now - call.receivedAtMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && isOverBeforeRing(call)) && takeover.mayRing(call)) {
             ringer.ring(call)
             watch(call)
             return null
@@ -120,12 +139,8 @@ class GroupCallAnnouncerImpl internal constructor(
     /** Whether the call ended, was joined or met a call that is on, or its room is empty, while the room was looked at. */
     private suspend fun isOverBeforeRing(call: GroupCall): Boolean {
         checking.add(call.callId)
-        val empty = roomIsEmpty(call)
+        val empty = gate.countSoon(call) == 0
         return !checking.remove(call.callId) || engagement.isCallEngaged.value || empty
-    }
-
-    private suspend fun roomIsEmpty(call: GroupCall): Boolean = gate.holding(call) {
-        withTimeoutOrNull(CallConstants.QUEUED_OFFER_HOLD_MS) { gate.peek(call).count == 0 } == true
     }
 
     private fun watch(call: GroupCall) {

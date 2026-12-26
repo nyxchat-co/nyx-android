@@ -47,6 +47,8 @@ class IncomingNotifierCallersTest {
             // "Push wake"); IncomingAttachmentMessageHandlerTest holds it to that
             "domain/attachment/handler/IncomingAttachmentMessageHandler.kt",
             "domain/control/handler/IncomingGroupCallHandler.kt",
+            // A start that waited for its ring notifies once that is settled; GroupRingTakeoverTest holds a muted chat silent through it
+            "data/gcall/GroupCallAnnouncerImpl.kt",
             "domain/control/handler/IncomingReactionHandler.kt",
             "domain/invite/handler/IncomingInvitationHandler.kt",
             "domain/whistle/handler/IncomingWhistleMessageHandler.kt",
