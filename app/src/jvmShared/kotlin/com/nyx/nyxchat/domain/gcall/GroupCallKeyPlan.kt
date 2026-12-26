@@ -18,7 +18,8 @@ package com.nyx.nyxchat.domain.gcall
  *   rotation, deferred at most [LEAVE_MAX_DEFER_MS]. The leaver's key is dropped at once.
  * - **Missing key.** A participant whose key has not arrived [MISSING_KEY_MS] after it appeared is sent `need`, again every
  *   [NEED_REPEAT_MS]; an unproven one only while its member has blind sends left. A `need` is answered at most once per [NEED_ANSWER_MS]
- *   per asker.
+ *   per asker. A proven participant whose frames cannot be opened counts as one whose key has not arrived; the frames of an unproven one
+ *   ask for nothing.
  *
  * Every batch is one packet to every other identity in the room: a cover packet goes to those who get nothing real.
  */
@@ -233,21 +234,19 @@ class GroupCallKeyPlan {
         for ((pid, peer) in peers) {
             if (peer.hasKey) continue
             val due = peer.lastNeed?.let { it + NEED_REPEAT_MS } ?: (peer.since + MISSING_KEY_MS)
-            if (now >= due) ask(pid, peer, now)?.let(effects::add)
+            if (now < due) continue
+            peer.lastNeed = now
+            if (peer.proven || spend(peer)) effects.add(Effect.SendNeed(pid))
         }
     }
 
     private fun keyMissing(pid: String, now: Long): List<Effect> {
-        val peer = peers[pid] ?: return emptyList()
+        val peer = peers[pid]?.takeIf { it.proven } ?: return emptyList()
+        // Also when it was asked a moment ago: the `need` then repeats until a key comes
+        peer.hasKey = false
         if (peer.lastNeed?.let { now - it < NEED_REPEAT_MS } == true) return emptyList()
-        return listOfNotNull(ask(pid, peer, now))
-    }
-
-    /** A `need` for [pid]: free once it is proven, else it costs one of its member's blind sends. */
-    private fun ask(pid: String, peer: Peer, now: Long): Effect? {
         peer.lastNeed = now
-        if (peer.proven) return Effect.SendNeed(pid)
-        return Effect.SendNeed(pid).takeIf { spend(peer) }
+        return listOf(Effect.SendNeed(pid))
     }
 
     private fun spend(peer: Peer): Boolean {

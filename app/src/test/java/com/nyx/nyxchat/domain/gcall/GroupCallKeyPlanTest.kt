@@ -184,16 +184,19 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
-    fun `a joiner is sent a need at once and a failing frame asks again no more than every five seconds`() {
-        val first = joined("j", 1_000)
-        val tooSoon = plan.handle(Event.KeyMissing("j", 3_000))
-        val later = plan.handle(Event.KeyMissing("j", 6_000))
+    fun `the failing frames of a proven participant ask for its key every five seconds until it comes, those of an unproven one never`() {
+        assertEquals("a joiner is sent a need at once", listOf(Effect.SendNeed("j")), joined("j", 1_000))
+        assertTrue("unproven", plan.handle(Event.KeyMissing("j", 6_000)).isEmpty())
+        key("j", 6_000)
+        assertEquals("proven", listOf(Effect.SendNeed("j")), plan.handle(Event.KeyMissing("j", 6_100)))
+        key("j", 6_200)
+        assertTrue("asked a moment ago", plan.handle(Event.KeyMissing("j", 7_000)).isEmpty())
 
-        assertEquals(listOf(Effect.SendNeed("j")), first)
-        assertTrue(tooSoon.isEmpty())
-        assertEquals(listOf(Effect.SendNeed("j")), later)
-        assertEquals("the third and last blind send to it", listOf(Effect.SendNeed("j")), plan.handle(Event.KeyMissing("j", 12_000)))
-        assertTrue(plan.handle(Event.KeyMissing("j", 18_000)).isEmpty())
+        val asked = run(7_000, 17_000).filter { it.second is Effect.SendNeed }
+        key("j", 17_000)
+
+        assertEquals(listOf(11_100L, 16_100L), asked.map { it.first })
+        assertTrue(run(17_000, 30_000).none { it.second is Effect.SendNeed })
     }
 
     @Test

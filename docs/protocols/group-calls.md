@@ -329,8 +329,9 @@ while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
   does not know yet). That pid is then sent a `need` as any other: it has no proof of us yet, and without one its next key would not
   come to us.
 - **`need`.** A participant whose key has not come is sent `need` again, 3 s after it appeared if it was there when we connected and
-  5 s if it came later, then every 5 s until the key comes, and so is one whose frames fail to open; an unproven
-  one only while its member has blind sends left. A `need` is answered with the pending key if a switch is pending, otherwise with the
+  5 s if it came later, then every 5 s until the key comes; an unproven one only while its member has blind sends left. When the frames
+  of a proven one fail to open, its key counts as not come, and it is asked at once unless that was done less than 5 s ago; the frames of
+  an unproven one ask for nothing. A `need` is answered with the pending key if a switch is pending, otherwise with the
   current key, at most once per 5 s per asker.
 
 Media keys live in memory only; the call's `secret` is kept in `group_calls` until the call ends or 12 hours pass,
