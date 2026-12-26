@@ -2,8 +2,10 @@ package com.nyx.nyxchat.data.gcall
 
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,14 +30,16 @@ class GroupRingSenderTest {
             rootOf = { if (it == OUR_LAPTOP) OURS else it },
             isLive = { live },
             ringKeyOf = { group, did -> KEY.takeIf { group == GROUP && (keyed == null || did in keyed) } },
-            ring = { _, _, from, to, token, ttlS ->
-                assertEquals("rung from the DID the start went from", ourDid, from)
-                assertEquals("the token of the DID's own ring key", Base64Url.encode(GroupRingToken.of(KEY, to)), Base64Url.encode(token))
-                rung += to to ttlS
+            ring = { ring, ttlS ->
+                assertEquals("rung from the DID the start went from", ourDid, ring.ourRoot)
+                assertEquals("the token of the DID's own ring key", Base64Url.encode(GroupRingToken.of(KEY, ring.to)), Base64Url.encode(ring.token))
+                rung += ring.to to ttlS
                 true
             },
+            cancel = {},
             scope = TestScope(UnconfinedTestDispatcher()),
             clock = { NOW },
+            spreadMs = { 0 },
         )
         recipients.forEach { sender.started(GROUP, CALL, ourDid, it, NOW - ageMs) }
         return rung
@@ -57,5 +61,45 @@ class GroupRingSenderTest {
             Case("a member that handed us no ring key is not rung", 3, members.take(2), 0, listOf(members[1] to 45L), keyed = setOf(members[1])),
         )
         for (case in cases) assertEquals(case.name, case.rung, rung(case.members, case.recipients, case.ageMs, case.live, case.ourDid, case.keyed))
+    }
+
+    /** What leaves for two members, with the second of the call each left in, when the call ends at [endsAt] ms. */
+    private fun sentWhenItEndsAt(endsAt: Long, ringTakes: Long = 0): List<String> {
+        val scope = TestScope()
+        val out = mutableListOf<String>()
+        fun left(what: String, to: String) {
+            out += "$what $to ${scope.testScheduler.currentTime / 1_000}"
+        }
+        val waits = ArrayDeque(listOf(1_000L, 3_000L, 0L, 2_000L))
+        val sender = GroupRingSender(
+            memberCount = { 3 },
+            rootOf = { it },
+            isLive = { true },
+            ringKeyOf = { _, _ -> KEY },
+            ring = { ring, ttlS ->
+                delay(ringTakes)
+                left("ring for $ttlS s", ring.to)
+                true
+            },
+            cancel = { left("cancel", it.to) },
+            scope = scope,
+            clock = { NOW + scope.testScheduler.currentTime },
+            spreadMs = { waits.removeFirst() },
+        )
+        listOf("a", "b").forEach { sender.started(GROUP, CALL, OURS, it, NOW) }
+        scope.advanceTimeBy(endsAt)
+        sender.ended(CALL)
+        scope.advanceTimeBy(60_000)
+        return out
+    }
+
+    @Test
+    fun `rings leave apart, stop leaving when the call ends, and those that left are cancelled while they last`() {
+        val both = listOf("ring for 44 s a 1", "ring for 42 s b 3")
+        assertEquals("ended before the first left", emptyList<String>(), sentWhenItEndsAt(500))
+        assertEquals("ended between the two", listOf("ring for 44 s a 1", "cancel a 2"), sentWhenItEndsAt(2_500))
+        assertEquals("ended after both", both + listOf("cancel a 10", "cancel b 12"), sentWhenItEndsAt(10_000))
+        assertEquals("ended when no ring lasts any more", both, sentWhenItEndsAt(45_001))
+        assertEquals("ended while the first was on its way", listOf("ring for 44 s a 3", "cancel a 3"), sentWhenItEndsAt(1_500, ringTakes = 2_000))
     }
 }

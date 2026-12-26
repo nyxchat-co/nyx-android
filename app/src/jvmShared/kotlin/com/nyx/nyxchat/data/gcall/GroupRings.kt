@@ -13,10 +13,14 @@ import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 
 /**
  * The token that rings a member's DID for a group call (`docs/protocols/group-calls.md`, "Ring wake"): HKDF-SHA256 of the ring key
@@ -34,9 +38,13 @@ internal object GroupRingToken {
         Base64Url.encode(MessageDigest.getInstance("SHA-256").digest(INFO_VERIFIER.toByteArray(Charsets.UTF_8) + of(ringKey, did)))
 }
 
-/** What the control outbox tells once a member's `gcall-start` was taken by the mediator. */
+/** What the control outbox tells of the calls this phone started. */
 fun interface GroupStartRings {
+    /** The mediator took the `gcall-start` to [recipient]. */
     fun started(groupId: String, callId: String, ourRoot: String, recipient: String, queuedAt: Long)
+
+    /** The call ended with nobody else in it. */
+    fun ended(callId: String) = Unit
 
     companion object {
         val None = GroupStartRings { _, _, _, _, _ -> }
@@ -47,7 +55,10 @@ fun interface GroupStartRings {
  * Rings each member whose `gcall-start` went out, so a phone whose app sleeps is woken as by a one-to-one ring
  * (`docs/protocols/group-calls.md`, "Ring wake"): only in a group of at most [GroupCallRules.RING_MAX_MEMBERS] members, for a
  * start queued at most [GroupCallRules.RING_MAX_AGE_MS] ago and a call still live here, never to a device of our own, only to a
- * DID that handed us its ring key, and only for what is left of the 45 s.
+ * DID that handed us its ring key, and only for what is left of the 45 s. A call that ends while its rings last cancels them.
+ *
+ * Each ring and each cancel leaves after a wait of its own, so the members' phones are not woken at one moment, which would show
+ * the push service that they belong together.
  */
 @Singleton
 class GroupRingSender internal constructor(
@@ -55,10 +66,15 @@ class GroupRingSender internal constructor(
     private val rootOf: suspend (String) -> String,
     private val isLive: suspend (callId: String) -> Boolean,
     private val ringKeyOf: suspend (groupId: String, did: String) -> ByteArray?,
-    private val ring: suspend (groupId: String, callId: String, ourRoot: String, to: String, token: ByteArray, ttlS: Long) -> Boolean,
+    private val ring: suspend (Ring, ttlS: Long) -> Boolean,
+    private val cancel: suspend (Ring) -> Unit,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    private val spreadMs: () -> Long = { Random.nextLong(SPREAD_MAX_MS + 1) },
 ) : GroupStartRings {
+
+    /** One member's ring: [token] is what the mediator takes it and its cancel for. */
+    class Ring(val groupId: String, val callId: String, val ourRoot: String, val to: String, val token: ByteArray)
 
     @Inject
     constructor(
@@ -73,21 +89,54 @@ class GroupRingSender internal constructor(
         rootOf = { devices.get().rootOf(it) },
         isLive = { calls.get().get(it)?.status == GroupCallStatus.LIVE },
         ringKeyOf = { groupId, did -> calls.get().ringKeyOf(groupId, did) },
-        ring = { groupId, callId, ourRoot, to, token, ttlS -> signals.get().ringGroup(groupId, callId, ourRoot, to, token, ttlS) },
+        ring = { ring, ttlS -> signals.get().ringGroup(ring, ttlS) },
+        cancel = { signals.get().cancelGroupRing(it) },
         scope = scope,
         clock = clock::nowMillis,
     )
 
+    /** The rings the mediator took, by call, with the time each start was queued. */
+    private val rung = ConcurrentHashMap<String, ConcurrentLinkedQueue<Pair<Ring, Long>>>()
+    private val over = ConcurrentHashMap.newKeySet<String>()
+
     override fun started(groupId: String, callId: String, ourRoot: String, recipient: String, queuedAt: Long) {
         if (clock() - queuedAt > GroupCallRules.RING_MAX_AGE_MS) return
+        guarded {
+            delay(spreadMs())
+            if (memberCount(groupId) > GroupCallRules.RING_MAX_MEMBERS || rootOf(recipient) == rootOf(ourRoot) || !rings(callId)) return@guarded
+            val ringKey = ringKeyOf(groupId, recipient) ?: return@guarded
+            // The ring lasts what is left of the start's 45 s, read after the lookups above
+            val ttlS = (GroupCallRules.RING_MAX_AGE_MS - (clock() - queuedAt)).coerceAtLeast(0) / 1_000
+            if (ttlS == 0L) return@guarded
+            val ring = Ring(groupId, callId, ourRoot, recipient, GroupRingToken.of(ringKey, recipient))
+            if (!ring(ring, ttlS)) {
+                Logger.d(TAG, "Group ring not taken")
+                return@guarded
+            }
+            rung.computeIfAbsent(callId) { ConcurrentLinkedQueue() } += ring to queuedAt
+            // An end that came while the ring was on its way did not find it
+            if (!rings(callId)) cancelRings(callId)
+        }
+    }
+
+    override fun ended(callId: String) {
+        over += callId
+        cancelRings(callId)
+    }
+
+    private suspend fun rings(callId: String) = callId !in over && isLive(callId)
+
+    private fun cancelRings(callId: String) = rung.remove(callId).orEmpty().forEach { (ring, queuedAt) ->
+        guarded {
+            delay(spreadMs())
+            if (clock() - queuedAt <= GroupCallRules.RING_MAX_AGE_MS) cancel(ring)
+        }
+    }
+
+    private fun guarded(work: suspend () -> Unit) {
         scope.launch {
             try {
-                if (memberCount(groupId) > GroupCallRules.RING_MAX_MEMBERS || rootOf(recipient) == rootOf(ourRoot) || !isLive(callId)) return@launch
-                val ringKey = ringKeyOf(groupId, recipient) ?: return@launch
-                // The ring lasts what is left of the start's 45 s, read after the lookups above
-                val ttlS = (GroupCallRules.RING_MAX_AGE_MS - (clock() - queuedAt)).coerceAtLeast(0) / 1_000
-                if (ttlS == 0L) return@launch
-                if (!ring(groupId, callId, ourRoot, recipient, GroupRingToken.of(ringKey, recipient), ttlS)) Logger.d(TAG, "Group ring not taken")
+                work()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -98,5 +147,6 @@ class GroupRingSender internal constructor(
 
     private companion object {
         const val TAG = "GroupRing"
+        const val SPREAD_MAX_MS = 3_000L
     }
 }

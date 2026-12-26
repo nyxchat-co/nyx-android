@@ -411,6 +411,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                     if (heard) queue(ControlOutboxKind.GCALL_END, groupId, "", callId, recipient, now)
                 }
             }
+            rings.get().ended(callId)
         }
     }
 
