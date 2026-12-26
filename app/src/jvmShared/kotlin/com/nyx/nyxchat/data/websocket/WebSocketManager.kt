@@ -889,6 +889,9 @@ class WebSocketManager internal constructor(
     /** Whether the authenticated connection has brought everything the mediator took in before [moment] ([InboundDrain.isPast]). */
     fun hasReceivedAllBefore(moment: Long): Boolean = _isConnected.value && drain.isPast(moment)
 
+    /** How long the queue of the authenticated connection has brought nothing more ([InboundDrain.quietMs]), 0 with no such connection. */
+    fun queueQuietMs(): Long = if (_isConnected.value) drain.quietMs() else 0
+
     /**
      * Takes a queued delivery that a whistle link read from its own socket into the one inbound
      * pipeline the main socket's frames use, under the same budget. Journal, ratchet, allow-list,

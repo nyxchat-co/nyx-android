@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.gcall.GroupRingMerge
 import com.nyx.nyxchat.domain.gcall.GroupRingMerge.Outcome
 import com.nyx.nyxchat.domain.gcall.GroupRingMerge.StartStep
+import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -44,7 +45,7 @@ typealias ShowStart = suspend (call: GroupCall, mayRing: Boolean) -> Unit
 
 /**
  * Has a group call ring once, whether its start or a ring wake came first (`docs/protocols/group-calls.md`, "Ring wake"). A `gcall-ring`
- * claims the generic ring that its wake started, waits up to [START_WAIT_MS] for the call's start and carries out what
+ * claims the generic ring that its wake started, waits for the call's start ([startWaitOver]) and carries out what
  * [GroupRingMerge] makes of the two; a start beside a generic ring waits for its `gcall-ring`. Nothing here holds up the lane it came on.
  *
  * The age of a call that has a `gcall-ring` is its `age_ms` and the time since on [CallClock], whatever the phone's own clock says.
@@ -61,6 +62,7 @@ class GroupRingTakeover @Inject constructor(
     private val endCheck: GroupCallEndCheck,
     private val ringer: GroupCallRinger,
     private val engagement: CallEngagement,
+    private val mediator: dagger.Lazy<WebSocketRepository>,
     @ApplicationScope private val scope: CoroutineScope,
     private val monotonic: CallClock,
     private val clock: StorageClock,
@@ -168,19 +170,20 @@ class GroupRingTakeover @Inject constructor(
             val open = environment.keysOpen()
             val call = if (open) calls.get(ring.callId) else null
             var outcome = when {
-                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, waitOver = waited >= START_WAIT_MS))
+                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, waitOver = startWaitOver(waited)))
                 seen.isUp || seen == GenericRing.CONSENTED -> Outcome.WAIT
                 seen == GenericRing.MISSED && ring.callId !in rang -> Outcome.MISSED
                 else -> return
             }
             if (outcome == Outcome.WAIT) {
                 delay(POLL_MS)
-                if (open) waited += POLL_MS
+                // The next session has a connection and a queue of its own
+                waited = if (open) waited + POLL_MS else 0
                 continue
             }
             if (outcome == Outcome.PEEK && call != null) outcome = GroupRingMerge.onPeek(gate.countSoon(call), environment.inForeground())
             // Refused when the person answered or declined meanwhile or an offer took the ring, which changes the outcome
-            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER)) {
+            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER, endSeen = call != null && call.status != GroupCallStatus.LIVE)) {
                 delay(POLL_MS)
                 continue
             }
@@ -204,7 +207,13 @@ class GroupRingTakeover @Inject constructor(
         }
     }
 
-    private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over))
+    /**
+     * The start is the newest message of the queue and the ring overtakes all of it, so the wait counts from where the queue went quiet.
+     * A queue that never does ends it when an answered ring gives up as well.
+     */
+    private fun startWaitOver(waited: Long): Boolean = waited >= CallConstants.FETCH_WAIT_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
+
+    private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen))
 
     /** Announces the start without a ring, here when it was read and by itself when it is still to come. */
     private suspend fun showWithoutRing(callId: String, show: ShowStart) {

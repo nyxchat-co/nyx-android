@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.websocket
 
 import com.nyx.nyxchat.constants.AppConstants
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +56,22 @@ class InboundDrainTest {
         drain.onRead(1, "waiting", start - 2)
         drain.onSettled(1, "waiting")
         assertTrue(drain.isPast(start))
+    }
+
+    @Test
+    fun `the queue is quiet from the AUTH or the last delivery handled on, and not while one that was read waits`() {
+        now += 5_000
+        drain.onAuthenticated(1)
+        now += 1_000
+        assertEquals(1_000, drain.quietMs())
+
+        drain.onDelivery(1)
+        drain.onRead(1, "read", now)
+        now += 1_000
+        assertEquals(0, drain.quietMs())
+        drain.onSettled(1, "read")
+        now += 500
+        assertEquals(500, drain.quietMs())
     }
 
     private fun settle(generation: Int, digest: String, receivedAt: Long) {

@@ -62,6 +62,12 @@ interface WebSocketRepository {
     fun hasReceivedAllBefore(moment: Long): Boolean
 
     /**
+     * How long the mediator's queue of messages has brought nothing more on the current connection, with everything it did bring
+     * handled: from the AUTH on, or from the last message. 0 while not [isConnected].
+     */
+    fun queueQuietMs(): Long
+
+    /**
      * Connect to WebSocket server
      */
     suspend fun connect()

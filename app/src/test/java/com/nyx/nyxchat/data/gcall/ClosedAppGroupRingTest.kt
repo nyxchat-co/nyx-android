@@ -301,7 +301,7 @@ class ClosedAppGroupRingTest {
         private val endCheck = GroupCallEndCheck({ controller }, test.backgroundScope)
         private val clock = StorageClock { now }
         private val ringer = GroupCallRingNotifier(app, notifications, callRinger) { runtime }
-        private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, test.backgroundScope, { test.testScheduler.currentTime }, clock)
+        private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { repository }, test.backgroundScope, { test.testScheduler.currentTime }, clock)
         private val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
 
         private val callFrames = CallFrameHandler(navia, CallSignalCodec(), mock(), { runtime }, { announcer })

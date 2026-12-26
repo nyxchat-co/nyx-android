@@ -87,6 +87,9 @@ enum class CallFailure {
 
     /** Media could not be established, re-established or kept relay-only. */
     MEDIA,
+
+    /** The group call an answered ring was for was not found: "The group call is not available right now". */
+    GROUP_CALL_UNAVAILABLE,
 }
 
 /**
