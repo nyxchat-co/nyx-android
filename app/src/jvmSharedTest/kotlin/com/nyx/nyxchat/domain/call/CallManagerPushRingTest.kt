@@ -1052,4 +1052,17 @@ class CallManagerPushRingTest {
             assertEquals(case.name, case.rings, device.handle(wake(transitMs = 0)))
         }
     }
+
+    @Test
+    fun `should take one wake for the late one of a group call, and ring for the next`() = runTest {
+        val device = CallHarness(this)
+        val queuedAt = device.now
+        device.advance(4_000)
+        assertNull(device.manager.claim(queuedAt))
+
+        val late = List(2) { device.handle(CallEvent.RingWake(0, null, ringId = 1)) }
+
+        assertEquals("the late wake and its replay", listOf(false, false), late)
+        assertTrue(device.handle(CallEvent.RingWake(0, null, ringId = 2)))
+    }
 }

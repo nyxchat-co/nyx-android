@@ -358,10 +358,9 @@ class ClosedAppGroupRingTest {
             .mapNotNull { screen -> screen.extras?.keySet()?.firstNotNullOfOrNull { key -> screen.getStringExtra(key)?.takeIf(GroupCallCodec::isCallId) } }
             .toList()
 
-        /** Another app comes in front, for a minute. */
+        /** Another app comes in front. */
         fun goesBehind() {
             inFront = false
-            pass(60_000)
         }
 
         private fun pass(ms: Long) {

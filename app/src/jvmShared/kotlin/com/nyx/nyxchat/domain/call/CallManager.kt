@@ -145,7 +145,7 @@ class CallManager(
     /** When the latest offer that reached the device over the socket entered the queue, `receipt − age_ms`. */
     private var lastOfferQueuedAtMs: Long? = null
 
-    /** Until when the wake of each of the latest `gcall-ring`s can have left. */
+    /** Until when the wake of each of the latest `gcall-ring`s can have left, for those whose wake did not come yet. */
     private val groupWakesUntilMs = ArrayDeque<Long>()
 
     /** A queued offer that waits for the `end` of its call before it rings, with the signals of that call that arrived meanwhile. */
@@ -461,7 +461,13 @@ class CallManager(
         // A wake that left for an offer or a group call's ring the socket already delivered is late: that call rang or
         // was filed, and may be over; ringing again would ring a call that ended.
         if (lastOfferQueuedAtMs?.let { CallFreshness.wakeMatchesOffer(it, now, sentTimeMs, networkNowMs) } == true) return false
-        if (groupWakesUntilMs.any { CallFreshness.wakeLeftBy(it, now, sentTimeMs, networkNowMs) }) return false
+        val late = groupWakesUntilMs.indexOfFirst { CallFreshness.wakeLeftBy(it, now, sentTimeMs, networkNowMs) }
+        if (late >= 0) {
+            // A call has one wake, so the next one is another call's
+            groupWakesUntilMs.removeAt(late)
+            settledRings[ringId] = now
+            return false
+        }
         val deadline = CallFreshness.ringWakeDeadline(now, sentTimeMs, networkNowMs)
         pushRing = PushRing(deadline, mutableSetOf(ringId)).apply { wakes.add(Wake(now, sentTimeMs, networkNowMs)) }
         ended = null
@@ -497,10 +503,12 @@ class CallManager(
     // a group call's ring wake
 
     override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = mutex.withLock {
-        groupWakesUntilMs.addLast(CallFreshness.latestWakeOf(queuedAtMs, readAtMs = now()))
-        if (groupWakesUntilMs.size > MAX_GROUP_RINGS) groupWakesUntilMs.removeFirst()
         // One that ended is asked about first: the wake of a later call may fit as well
         val ring = unexplainedRing?.takeIf { it.mayBeOf(queuedAtMs) } ?: pushRing?.takeIf { it.mayBeOf(queuedAtMs) }
+        if (ring == null || ring.claimed) {
+            groupWakesUntilMs.addLast(CallFreshness.latestWakeOf(queuedAtMs, readAtMs = now()))
+            if (groupWakesUntilMs.size > MAX_GROUP_RINGS) groupWakesUntilMs.removeFirst()
+        }
         when {
             ring == null -> PushRing(deadlineMs = 0, mutableSetOf()).apply { end = GenericRing.TAKEN }.takeIf { ringOutcomes.match(queuedAtMs, now()) != null }
             ring.claimed -> null
