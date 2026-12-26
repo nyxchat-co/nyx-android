@@ -15,9 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +29,7 @@ import com.nyx.nyxchat.ui.components.GlassBackdrop
 import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.components.LocalModalHaze
 import com.nyx.nyxchat.ui.components.ModalHazeHost
+import com.nyx.nyxchat.ui.components.blurBehindModals
 import com.nyx.nyxchat.ui.devices.MainReplacedScreen
 import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
 import com.nyx.nyxchat.ui.inapp.InAppNotifications
@@ -66,9 +64,7 @@ fun AppContent(appViewModel: AppViewModel = hiltViewModel()) {
                     Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
-                        .then(
-                            if (modalHaze.openCount > 0) Modifier.blur(20.dp, BlurredEdgeTreatment.Unbounded) else Modifier,
-                        ),
+                        .blurBehindModals(modalHaze),
                 ) {
                     AppBanners()
 

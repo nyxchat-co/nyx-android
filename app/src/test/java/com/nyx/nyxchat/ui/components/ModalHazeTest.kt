@@ -1,14 +1,20 @@
 package com.nyx.nyxchat.ui.components
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.model.Language
 import com.nyx.nyxchat.domain.security.model.DeviceIntegrity
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
+import com.nyx.nyxchat.ui.call.CallIpSheet
 import com.nyx.nyxchat.ui.security.SecurityWarningDialog
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.welcome.components.LanguageSelectionModal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -69,6 +75,29 @@ class ModalHazeTest {
         }.use { host ->
             host.settle()
             assertEquals(1, modal.openCount)
+        }
+    }
+
+    @Test
+    fun `a call window blurs behind the question about the IP address only while it is asked`() {
+        var asking by mutableStateOf(true)
+        lateinit var modal: ModalHazeHost
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                ModalHazeWindow {
+                    modal = checkNotNull(LocalModalHaze.current)
+                    if (asking) CallIpSheet(confirmLabel = "Answer", onConfirm = {}, onDismiss = {})
+                }
+            }
+        }.use { host ->
+            host.settle()
+            assertEquals(1, modal.openCount)
+            assertNotEquals(Modifier, Modifier.blurBehindModals(modal))
+
+            asking = false
+            host.settle()
+            assertEquals(0, modal.openCount)
+            assertEquals(Modifier, Modifier.blurBehindModals(modal))
         }
     }
 

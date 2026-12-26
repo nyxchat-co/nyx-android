@@ -11,7 +11,6 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
+import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
@@ -81,15 +81,17 @@ class CallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        // Notices of its own: what the app says elsewhere has no place over a lock screen
-                        CompositionLocalProvider(LocalInAppNotifier provides notifier) {
-                            CallRoot(
-                                viewModel = viewModel,
-                                onClose = ::finishAndRemoveTask,
-                                compact = inPip,
-                            )
+                        ModalHazeWindow {
+                            // Notices of its own: what the app says elsewhere has no place over a lock screen
+                            CompositionLocalProvider(LocalInAppNotifier provides notifier) {
+                                CallRoot(
+                                    viewModel = viewModel,
+                                    onClose = ::finishAndRemoveTask,
+                                    compact = inPip,
+                                )
+                            }
+                            NyxNotificationHost(notifier, Modifier.align(Alignment.TopCenter).statusBarsPadding())
                         }
-                        Box(Modifier.statusBarsPadding(), contentAlignment = Alignment.TopCenter) { NyxNotificationHost(notifier) }
                     }
                 }
             }

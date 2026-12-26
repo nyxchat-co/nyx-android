@@ -31,6 +31,7 @@ import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.call.showOverLockScreen
+import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.platform.afterUnlock
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
@@ -110,10 +111,12 @@ class GroupCallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        val rung = rungFor
-                        when {
-                            rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
-                            !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                        ModalHazeWindow {
+                            val rung = rungFor
+                            when {
+                                rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                                !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                            }
                         }
                     }
                 }
