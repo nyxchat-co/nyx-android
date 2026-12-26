@@ -553,7 +553,7 @@
     <string name="paywall_reason_group">Neue Gruppen brauchen ein Abo.</string>
     <string name="paywall_reason_call">Anrufe brauchen ein Abo.</string>
     <string name="paywall_reason_contact">Eine von euch beiden braucht ein Abo</string>
-    <string name="paywall_reason_contact_note">Ihr nutzt Nyx beide kostenlos. Wenn einer von euch ein Abo abschließt oder den Gratismonat startet, könnt ihr chatten. Der andere bleibt kostenlos.</string>
+    <string name="paywall_reason_contact_note">Ihr nutzt Nyx beide kostenlos. Wenn einer von euch ein Abo abschließt oder den Gratismonat startet, könnt ihr chatten. Für den anderen bleibt es kostenlos.</string>
     <string name="paywall_reason_linked">Verknüpfte Geräte brauchen das Abo des Kontos</string>
     <string name="paywall_reason_settings">Wähle einen Tarif.</string>
     <string name="paywall_reason_arrival_code">Kaufe auf nyxchat.co einen Aktivierungscode und löse ihn hier ein oder fahre kostenlos fort.</string>
