@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Looper
 import android.provider.Settings
 import com.nyx.nyxchat.data.call.CallRuntime
+import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.data.gcall.GroupCallAnnouncerImpl
 import com.nyx.nyxchat.data.gcall.GroupCallRuntime
 import com.nyx.nyxchat.data.repository.ProfilePictureRepositoryImpl
@@ -80,6 +81,11 @@ class CallWindowEndTest {
     @BindValue
     val announcer: GroupCallAnnouncerImpl = mock()
 
+    private val groupRings = MutableStateFlow(setOf("c"))
+
+    @BindValue
+    val ringer: GroupCallRingNotifier = mock { on { ringing } doReturn groupRings }
+
     @BindValue
     val pictures: ProfilePictureRepositoryImpl = mock()
 
@@ -130,6 +136,27 @@ class CallWindowEndTest {
             assertEquals(window.name, false, closes(window) {})
             assertEquals("${window.name}, picture in picture", false, closes(window) { pause() })
             assertEquals("${window.name}, back", false, closes(window) { pause().stop().restart().start().resume() })
+        }
+    }
+
+    @Test
+    fun `a group ring's window closes with its ring and when a one-to-one call begins to ring, not when one rang before it`() {
+        class Case(val name: String, val before: CallPhase, val then: () -> Unit, val closes: Boolean)
+        listOf(
+            Case("nothing happens", CallPhase.IDLE, then = {}, closes = false),
+            Case("the ring ends", CallPhase.IDLE, then = { groupRings.value = emptySet() }, closes = true),
+            Case("a one-to-one call begins to ring", CallPhase.IDLE, then = { call.value = CallState(CallPhase.RINGING) }, closes = true),
+            Case("one rang before", CallPhase.RINGING, then = {}, closes = false),
+        ).forEach { case ->
+            groupRings.value = setOf("c")
+            call.value = CallState(case.before)
+            val window = Robolectric.buildActivity(GroupCallActivity::class.java, GroupCallActivity.ring(RuntimeEnvironment.getApplication(), "c")).setup()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            case.then()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(case.name, case.closes, window.get().isFinishing)
         }
     }
 

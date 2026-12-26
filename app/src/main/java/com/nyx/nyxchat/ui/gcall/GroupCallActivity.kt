@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
+import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
@@ -30,6 +31,7 @@ import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.call.showOverLockScreen
+import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.platform.afterUnlock
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
@@ -40,6 +42,8 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.applyWindowTheme
 import com.nyx.nyxchat.ui.theme.nyxColorsFor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -62,6 +66,9 @@ class GroupCallActivity : ComponentActivity() {
 
     @Inject
     lateinit var ringer: GroupCallRinger
+
+    @Inject
+    lateinit var directCalls: CallController
 
     @Inject
     lateinit var lockObserver: AppLockObserver
@@ -90,6 +97,10 @@ class GroupCallActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch { ringer.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
+        lifecycleScope.launch {
+            // A 1:1 ring that begins now has the screen, and this one goes on in its notification
+            directCalls.state.map { it.ringsHere }.distinctUntilChanged().drop(1).collect { if (it && rungFor != null) finishAndRemoveTask() }
+        }
         // As the 1:1 call's: the paywall is asked for by the ended screen
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
             viewModel.dismiss()
@@ -100,10 +111,12 @@ class GroupCallActivity : ComponentActivity() {
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
                 CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        val rung = rungFor
-                        when {
-                            rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
-                            !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                        ModalHazeWindow {
+                            val rung = rungFor
+                            when {
+                                rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                                !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                            }
                         }
                     }
                 }

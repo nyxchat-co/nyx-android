@@ -37,8 +37,11 @@ class CallRinger @Inject constructor(
     @Volatile
     var launchedAt = 0L
 
-    /** An activity other than the call screen is started on an unlocked device: the platform lets a new ring open the call screen. */
-    fun appInForeground(): Boolean = StartedActivities.any &&
+    /**
+     * An activity of the app is started on an unlocked device: the platform lets a new ring open its screen. The 1:1 call screen alone
+     * counts only [withCallScreen].
+     */
+    fun appInForeground(withCallScreen: Boolean = false): Boolean = (StartedActivities.any || (withCallScreen && StartedActivities.onlyCall)) &&
         context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
 
     /** The lock screen shows or the screen is off: where the platform shows a ring's full-screen intent instead of a heads-up. */
@@ -131,7 +134,7 @@ class CallRinger @Inject constructor(
 internal fun ringQuiet(screenVisible: Boolean, launchedAt: Long, now: Long): Boolean = screenVisible || (launchedAt != 0L && now - launchedAt < CallRinger.LAUNCH_TIMEOUT_MS)
 
 /**
- * Only a new ring opens the call screen, never over a call screen already up: from a foreground, or [overLockScreen], a loud
+ * Only a new ring opens its screen, 1:1 or group, and never where another call [holdsScreen]: from a foreground, or [overLockScreen], a loud
  * ring on a locked or dark device of an app that may draw over others.
  */
-internal fun opensCallScreen(foreground: Boolean, screenVisible: Boolean, newRing: Boolean, overLockScreen: Boolean): Boolean = newRing && !screenVisible && (foreground || overLockScreen)
+internal fun opensCallScreen(foreground: Boolean, holdsScreen: Boolean, newRing: Boolean, overLockScreen: Boolean): Boolean = newRing && !holdsScreen && (foreground || overLockScreen)

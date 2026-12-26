@@ -232,7 +232,8 @@ the last participant left.
 
 On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen
 intent, and "Nyx" with "Group call started" for a name. A tap on it, a locked phone or a dark screen opens the ring's own screen, which
-the app opens itself where it may draw over other apps, as for a 1:1 call. That screen shows over the lock screen and closes with the
+the app opens itself where it may draw over other apps, as for a 1:1 call. With the app in front on an unlocked phone the first group ring
+opens that screen by itself, unless a 1:1 call rings; Back leaves the ring in its notification, and so does a 1:1 ring that begins. That screen shows over the lock screen and closes with the
 ring. Answer asks to unlock the phone first, then for the PIN if the app is locked; a call that was joined never shows over the
 lock screen. Do Not Disturb, a mute, a hidden chat and a call that is on keep the ring away as before.
 
