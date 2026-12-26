@@ -287,7 +287,7 @@ class CallRuntime @Inject constructor(
                 handle(CallEvent.EffectFinished())
             }
             CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
-            CallEffect.ClearMissedCall -> clearMissedCall()
+            CallEffect.ClearMissedCall -> surface.get().takeBackMissedCall()
             CallEffect.FetchCallLane -> surface.get().fetchCallLane()
             CallEffect.RaiseFullScreenRing -> surface.get().raiseNewRing(manager.state.value.ringsWithSound)
             else -> Unit
