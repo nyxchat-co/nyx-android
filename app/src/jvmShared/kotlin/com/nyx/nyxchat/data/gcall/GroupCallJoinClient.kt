@@ -100,15 +100,15 @@ class GroupCallJoinClient internal constructor(
 
     /**
      * How many are in [room] now (`POST /gcall/peek`), with the same proof as a join and no pseudonym. Only a whole `{"n": k}` is a
-     * count: a 404 is unknown, since a gone room answers as a bad proof does, and so does a mediator without the route; anything
-     * else is unknown too, with its `Retry-After` when it gave one.
+     * count, and anything else is unknown, with its `Retry-After` when it gave one. A 404 with the mediator's own body says that it
+     * holds no such room; a proxy or a mediator without the route answers with another body.
      */
     suspend fun peek(room: String, auth: String): GroupCallPeek = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).toString().toRequestBody(JSON)
         val answer = withTimeoutOrNull(PEEK_BUDGET_MS) { send(room, PEEK_PATH, body) } ?: return@withContext GroupCallPeek(null)
         when (answer.code) {
             in 200..299 -> GroupCallPeek(parseCount(answer.text))
-            else -> GroupCallPeek(null, answer.retryAfterSeconds?.let { it * 1_000L })
+            else -> GroupCallPeek(null, answer.retryAfterSeconds?.let { it * 1_000L }, notFound = answer.code == 404 && isNotFound(answer.text))
         }
     }
 
@@ -189,7 +189,7 @@ class GroupCallJoinClient internal constructor(
     }
 
     private fun answerOf(response: Response): Answer {
-        val text = if (!response.isSuccessful) {
+        val text = if (!response.isSuccessful && response.code != 404) {
             null
         } else {
             response.body?.source()?.let { source ->
@@ -209,6 +209,13 @@ class GroupCallJoinClient internal constructor(
         private const val MAX_RETRY_AFTER_S = 3_600L
         private const val MAX_RESPONSE_BYTES = 16L * 1024
         private val JSON = "application/json".toMediaType()
+
+        /** Whether [text] is the mediator's `{"error":"not_found"}`. */
+        internal fun isNotFound(text: String?): Boolean = try {
+            text != null && JSONObject(text).opt("error") == "not_found"
+        } catch (e: org.json.JSONException) {
+            false
+        }
 
         /** The participant count [text] holds, or null for anything that is not `{"n": <count>}`. */
         internal fun parseCount(text: String?): Int? {

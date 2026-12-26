@@ -91,6 +91,7 @@ class GroupCallAnnouncerImplTest {
             Late("fresh start is not peeked", 1_999, GroupCallPeek(0), rings = true, peeks = 0),
             Late("late start, empty room", 2_000, GroupCallPeek(0), rings = false, peeks = 1),
             Late("late start, someone in the room", 2_000, GroupCallPeek(2), rings = true, peeks = 1),
+            Late("late start, one not_found", 2_000, GroupCallPeek(null, notFound = true), rings = false, peeks = 1),
             Late("late start, unknown answer", 2_000, GroupCallPeek(null), rings = true, peeks = 1),
             Late("late start, no answer in a second and a half", 2_000, GroupCallPeek(0), takes = 1_501, rings = true, peeks = 1),
         ).forEach { row ->

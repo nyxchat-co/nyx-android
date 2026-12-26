@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -68,6 +69,25 @@ class GroupCallJoinClientTest {
             "not json" to null,
             null to null,
         ).forEach { (text, count) -> assertEquals(text, count, GroupCallJoinClient.parseCount(text)) }
+    }
+
+    @Test
+    fun `a 404 says that there is no such room only with the mediator's own body`() = runBlocking {
+        listOf(
+            Triple(404, """{"error":"not_found"}""", true),
+            Triple(404, "", false),
+            Triple(404, "<html>Not Found</html>", false),
+            Triple(404, """{"error":"no_route"}""", false),
+            Triple(503, """{"error":"not_found"}""", false),
+        ).forEach { (code, body, notFound) ->
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
+            }.build()
+            val answer = GroupCallJoinClient(routeStore(torForAll = false), http, "https://mediator.example.org".toHttpUrl(), Tor().client, {}, OnionFixtures.hosts).peek("room-a", "auth")
+
+            assertEquals("$code $body", notFound, answer.notFound)
+            assertEquals("$code $body", null, answer.count)
+        }
     }
 
     /**

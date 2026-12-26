@@ -16,12 +16,17 @@ class GroupCallRingWatchTest {
 
     @Test
     fun `a ring stops on an empty answer, goes on for a count or an unknown answer, and waits as long as the server asked`() {
+        val notFound = GroupCallPeek(null, notFound = true)
         listOf(
             Row("empty at once", listOf(GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000)),
             Row("someone in the room until the cap", listOf(GroupCallPeek(2)), stops = false, peekedAt = (1..11).map { it * 4_000L }),
             Row("the room empties", listOf(GroupCallPeek(2), GroupCallPeek(1), GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 8_000, 12_000)),
-            Row("unknown keeps ringing", listOf(GroupCallPeek(null)), stops = false, peekedAt = (1..11).map { it * 4_000L }),
+            Row("bare 404 twice", listOf(GroupCallPeek(null)), stops = false, peekedAt = (1..11).map { it * 4_000L }),
             Row("unknown, then empty", listOf(GroupCallPeek(null), GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 8_000)),
+            Row("not_found, then not_found 2 s later", listOf(notFound), stops = true, peekedAt = listOf(4_000, 6_000)),
+            Row("not_found, then n = 1", listOf(notFound, GroupCallPeek(1), GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 6_000, 10_000)),
+            Row("not_found, then timeout", listOf(notFound, GroupCallPeek(null), GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 6_000, 10_000)),
+            Row("not_found twice, not in a row", listOf(notFound, GroupCallPeek(2), notFound, GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 6_000, 10_000, 12_000)),
             Row("Retry-After longer than the wait", listOf(GroupCallPeek(null, retryAfterMs = 20_000), GroupCallPeek(0)), stops = true, peekedAt = listOf(4_000, 24_000)),
             Row("Retry-After shorter than the wait", listOf(GroupCallPeek(null, retryAfterMs = 1_000), GroupCallPeek(0)), stops = true, peekedAt = listOf(6_000, 12_000), period = RING_PEEK_MAX_MS),
         ).forEach { row ->

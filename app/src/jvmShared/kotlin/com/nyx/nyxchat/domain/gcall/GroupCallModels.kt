@@ -52,8 +52,11 @@ class GroupCallStart(val groupId: String, val callId: String, val secret: ByteAr
     override fun toString(): String = "GroupCallStart(media=$media)"
 }
 
-/** What a peek of a room found: how many are in it (0 for a room that is empty or gone), or null when that is unknown, and how long the server asked to wait before the next one. */
-class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null)
+/**
+ * What a peek of a room found: how many are in it, or null when that is unknown, and how long the server asked to wait before the next
+ * one. [notFound] is the mediator's own word that it holds no such room, which only a ring, an end and the lower of two starts go by.
+ */
+class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null, val notFound: Boolean = false)
 
 /** The members of a `gcall-end`. */
 class GroupCallEnd(val groupId: String, val callId: String)

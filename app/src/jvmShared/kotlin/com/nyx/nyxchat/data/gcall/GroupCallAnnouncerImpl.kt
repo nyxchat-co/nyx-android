@@ -125,7 +125,7 @@ class GroupCallAnnouncerImpl internal constructor(
     }
 
     private suspend fun roomIsEmpty(call: GroupCall): Boolean = gate.holding(call) {
-        withTimeoutOrNull(CallConstants.QUEUED_OFFER_HOLD_MS) { gate.peek(call).count == 0 } == true
+        withTimeoutOrNull(CallConstants.QUEUED_OFFER_HOLD_MS) { gate.peek(call).let { it.count == 0 || it.notFound } } == true
     }
 
     private fun watch(call: GroupCall) {

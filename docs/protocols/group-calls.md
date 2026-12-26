@@ -32,8 +32,8 @@ All of this is on a connection whose session lists `gcall/1`. A whistle's sessio
   The app takes the answer only whole, with the policy `relay` and a `wss://` address. At the Tor levels the request goes
   to the mediator's onion listener, otherwise to the pinned clearnet origin, with the blob client's rules.
 - **`POST /gcall/peek`** (public, no authentication, same listeners and rules as a join): `{room, auth}`, the join's proof without
-  a pid. The answer is `{n}`, how many are in the room now; a room that is gone or expired is the 404 of a bad proof, which the
-  app takes as unknown. It names nobody, and it is the same
+  a pid. The answer is `{n}`, how many are in the room now; a room that is gone or expired is the 404 of a bad proof,
+  `{"error":"not_found"}`, which the app takes as unknown but for a ring ("Ring"). It names nobody, and it is the same
   proof a join already gives, so it tells the asker nothing it could not learn by joining.
 
 ## Ring wake
@@ -170,10 +170,12 @@ A linked device starts and joins no call: the members seal the call's keys to th
 ### Ring
 
 A ring is watched. The room is peeked, on the route a join takes, 4 to 6 s after the ring began and then every 4 to 6 s (each wait
-drawn at random, so members' peeks do not line up). An answer of `{n: 0}` stops the ring at once. Any other answer, including an
-unknown one (offline, 404, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After`
-waits at least that long. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once
-first, for at most 1.5 s: an empty room gives the plain new-message notification and no ring; an unknown or late answer rings. The
+drawn at random, so members' peeks do not line up). An answer of `{n: 0}` stops the ring at once. A 404 with the mediator's own body,
+`{"error":"not_found"}`, is asked again 2 s later, and a second one in a row stops the ring as an empty room does: a starter leaves only
+after its room was opened, so the room of a ring is not late, it is gone. Any other answer, including an unknown one (offline, a 404 with
+another body, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After` waits at least that
+long. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once first, for at most 1.5 s: an
+empty room or one `not_found` gives the plain new-message notification and no ring; an unknown or late answer rings. The
 watch ends with the ring: when the person joins or declines, when the app locks and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
 the last participant left.
 
