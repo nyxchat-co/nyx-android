@@ -202,7 +202,7 @@ class GroupCallKeyPlanTest {
 
         val effects = joined("j", 800)
 
-        assertTrue(effects.isEmpty())
+        assertEquals("we prove ourselves to it at once", listOf(Effect.SendNeed("j")), effects)
         assertEquals(listOf(1_300L to Effect.RatchetAndSend(listOf("j"), emptyList())), run(800, 2_000))
         assertEquals(listOf("j"), plan.proven)
     }

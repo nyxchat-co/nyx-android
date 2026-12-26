@@ -326,7 +326,8 @@ while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
   lost and a new pseudonym is asked for, the call starts over with a new key and a hello.
 - **Early messages.** What a newcomer sends the moment it connects can come before the room has told the others of it. A key or a
   `need` from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
-  does not know yet).
+  does not know yet). That pid is then sent a `need` as any other: it has no proof of us yet, and without one its next key would not
+  come to us.
 - **`need`.** A participant whose key has not come is sent `need` again, 3 s after it appeared if it was there when we connected and
   5 s if it came later, then every 5 s until the key comes, and so is one whose frames fail to open; an unproven
   one only while its member has blind sends left. A `need` is answered with the pending key if a switch is pending, otherwise with the

@@ -127,8 +127,7 @@ class GroupCallKeyPlan {
         return when {
             !peer.proven -> blindNeed(pid, peer)
             !late -> give(pid, peer, now)
-            peer.hasKey -> welcome(pid, peer, now)
-            // It asked for our key before we saw it. Our own `need` proves us to it, so its key does not wait for the welcome
+            // It proved itself before we saw it. Our own `need` proves us to it, so its keys, this one and the next, do not wait for the welcome
             else -> welcome(pid, peer, now) + Effect.SendNeed(pid)
         }
     }

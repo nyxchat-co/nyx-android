@@ -689,8 +689,8 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a joiner is shown once its key came, whether before it showed or after, and is asked for it when none comes`() {
-        // keyBeforePresent: null sends no key, so the host has to ask for it
+    fun `a joiner is sent a need and shown once its key came, whether before it showed or after`() {
+        // null: no key comes
         listOf(true, false, null).forEach { keyBeforePresent ->
             runTest {
                 val outbox = RecordingOutbox()
@@ -714,7 +714,7 @@ class GroupCallRuntimeTest {
                 advanceTimeBy(3_001)
 
                 val sent = room.kindsSentTo(joiner, start.secret)
-                assertEquals("key before: $keyBeforePresent", keyBeforePresent != true, "need" in sent)
+                assertTrue("key before: $keyBeforePresent", "need" in sent)
                 assertEquals("key before: $keyBeforePresent", if (keyBeforePresent == null) 0 else 1, runtime.state.value.participants.size)
                 assertEquals("key before: $keyBeforePresent", keyBeforePresent != null, "key" in sent)
                 runtime.hangUp()
