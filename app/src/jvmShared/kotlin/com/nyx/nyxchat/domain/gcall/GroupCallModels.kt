@@ -137,6 +137,9 @@ object GroupCallRules {
     /** The same after Join on the strip or the ring, long enough for a member who is reconnecting to be back. */
     const val EMPTY_ROOM_JOIN_MS = 20_000L
 
+    /** How long a joiner stays in a room where no member has proved to be there, from its own connection and from each return. */
+    const val NO_PROOF_MS = 30_000L
+
     /** How long after a member's start was taken the end of the call leaves by itself; a later one goes behind another frame. */
     const val END_AT_ONCE_MS = 60_000L
 

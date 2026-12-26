@@ -171,6 +171,9 @@ sealed interface GroupCallEffect {
     /** This device took part in the call: the chat's row says so. */
     data class MarkJoined(val callId: String) : GroupCallEffect
 
+    /** No strip, header or tap of this run of the app follows [callId] again. */
+    data class Hide(val callId: String) : GroupCallEffect
+
     /** The call this one gives way to, when two were started at once: join it next, [muted] as the person left this one. */
     data class JoinLower(val call: GroupCall, val muted: Boolean) : GroupCallEffect
 

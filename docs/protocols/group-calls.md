@@ -123,8 +123,13 @@ banner, the call's row or the ring, so a member who is reconnecting has time to 
 not. If they leave without having proved themself, it runs again from their leave; once a member has proved to be there, the
 joiner stays until the person hangs up. A starter waits without end.
 
-When the time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
-After a tap on a call button a new call then starts in the same group by itself, with the microphone and the camera as they were and
+A second time runs beside it for a room that is not empty: a joiner to whom no member has proved to be there 30 s after its own media
+connection, or after its last reconnection, leaves, whoever sits in the room. Nobody who comes or goes restarts it, and the first proof
+stops it for good. The joiner does not mark the call ended and announces nothing, since others may be in it; the banner and a tap do not
+follow that call again while the app runs. A starter waits without end here too.
+
+When the first time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
+After a tap on a call button a new call then starts, after either time, in the same group by itself, with the microphone and the camera as they were and
 under the same answer to the IP sheet, since the person asked to call this group, but only while the call screen is in front of them and
 the app is unlocked. Otherwise the screen says that the call has ended.
 
@@ -215,8 +220,8 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 - **Proven.** A pid is proven when a message from it opened in the ratchet session of the member its tag maps to, with matching `call`
   and `pid`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
   join token is shared by everyone who has the secret, so anyone with it can pick any pid.
-- **Shown only when proven.** A participant appears only after it is proven. After 20 s without proof it is ignored for good. A pid
-  that maps to no one on the roster is looked at again when the roster grows.
+- **Shown only when proven.** A participant appears only after it is proven, whenever that is. A pid that maps to no one on the
+  roster is looked at again when the roster grows.
 - **Heard only when proven.** Nothing is subscribed by itself. A remote track is subscribed only when it is published with GCM
   encryption and its pid holds a key, which only a proof sets; a track published with no encryption is never subscribed, since the
   SDKs play it as it comes. A camera is subscribed only while it is shown.

@@ -374,6 +374,7 @@ class GroupCallRuntime @Inject constructor(
             GroupCallEffect.FlipCamera -> media.flipCamera()
             is GroupCallEffect.SetScreenShare -> screenShares.request(effect.sourceId)
             is GroupCallEffect.MarkJoined -> calls.markJoined(effect.callId, now())
+            is GroupCallEffect.Hide -> sightings.hide(effect.callId)
             is GroupCallEffect.JoinLower -> {
                 // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
                 val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)

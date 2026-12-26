@@ -72,6 +72,14 @@ class GroupCallManagerTest {
         }
     }
 
+    private fun started() = GroupCallManager { now }.apply {
+        handle(GroupCallEvent.Start(start, ourDid, roster))
+        handle(GroupCallEvent.Opened(1))
+        handle(GroupCallEvent.Granted(2))
+        handle(GroupCallEvent.MediaConnected)
+        drainEffects()
+    }
+
     private fun joined(origin: GroupCallOrigin) = GroupCallManager { now }.apply {
         handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, origin))
         handle(GroupCallEvent.Granted(1))
@@ -103,22 +111,61 @@ class GroupCallManagerTest {
     }
 
     @Test
-    fun `should stay in a joined call while someone is in the room or once a member was in it`() {
-        val someone = mapOf<String, GroupCallManager.() -> Unit>(
-            "a member with no proof yet" to { handle(GroupCallEvent.RemoteJoined("pid-bob")) },
-            "someone not on the roster" to { handle(GroupCallEvent.StrangerJoined("pid-new")) },
-            "a member who was here and left" to {
-                handle(GroupCallEvent.RemoteJoined("pid-bob"))
-                handle(GroupCallEvent.Proven("pid-bob", bob))
-                handle(GroupCallEvent.RemoteLeft("pid-bob"))
-            },
-        )
-        someone.forEach { (case, arrive) ->
-            val m = joined(GroupCallOrigin.CALL_BUTTON)
-            m.arrive()
-            now += 60_000
-            m.handle(GroupCallEvent.Tick)
-            assertEquals(case, GroupCallPhase.ACTIVE, m.state.value.phase)
+    fun `should leave a room where nobody proves themself after thirty seconds, hidden and unannounced`() {
+        val silent = GroupCallEvent.StrangerJoined("pid-new")
+        val bobHere = GroupCallEvent.RemoteJoined("pid-bob")
+        val leftUnproven = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.Hide(callId))
+        val leftEmpty = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId))
+        class Case(val name: String, val origin: GroupCallOrigin?, val events: List<Pair<Long, GroupCallEvent>>, val leftAt: Long?, val how: List<GroupCallEffect> = emptyList())
+        listOf(
+            Case("a member proves at 4 s, leaves at 10 s", GroupCallOrigin.STRIP, listOf(1L to bobHere, 4_000L to GroupCallEvent.Proven("pid-bob", bob), 10_000L to GroupCallEvent.RemoteLeft("pid-bob")), null),
+            Case("a member proves at 29 s", GroupCallOrigin.STRIP, listOf(1L to bobHere, 29_000L to GroupCallEvent.Proven("pid-bob", bob)), null),
+            Case("one silent pid the whole time", GroupCallOrigin.STRIP, listOf(0L to silent), 30_000, leftUnproven),
+            Case(
+                "one silent pid the whole time, after a call button",
+                GroupCallOrigin.CALL_BUTTON,
+                listOf(0L to silent),
+                30_000,
+                leftUnproven + GroupCallEffect.StartInstead("g1", video = false, muted = false),
+            ),
+            Case(
+                "silent pids that change every 15 s",
+                GroupCallOrigin.STRIP,
+                listOf(0L to bobHere, 15_000L to GroupCallEvent.RemoteJoined("pid-2"), 15_000L to GroupCallEvent.RemoteLeft("pid-bob")),
+                30_000,
+                leftUnproven,
+            ),
+            Case("nobody at all", GroupCallOrigin.STRIP, emptyList(), 20_000, leftEmpty),
+            Case("silent pid leaves at 5 s, room empty", GroupCallOrigin.STRIP, listOf(0L to silent, 5_000L to GroupCallEvent.RemoteLeft("pid-new")), 25_000, leftEmpty),
+            Case("silent pid leaves at 12 s, room empty", GroupCallOrigin.STRIP, listOf(0L to silent, 12_000L to GroupCallEvent.RemoteLeft("pid-new")), 30_000, leftUnproven),
+            Case(
+                "reconnect at 25 s, silent pid still there",
+                GroupCallOrigin.STRIP,
+                listOf(0L to silent, 24_000L to GroupCallEvent.MediaReconnecting, 25_000L to GroupCallEvent.MediaReconnected),
+                55_000,
+                leftUnproven,
+            ),
+            Case("starter with a silent pid", null, listOf(0L to silent), null),
+            Case("end received, only silent pids in the room", GroupCallOrigin.STRIP, listOf(0L to silent, 5_000L to GroupCallEvent.EndSeen(callId)), 30_000, leftUnproven),
+            Case(
+                "end received, then the room empties",
+                GroupCallOrigin.STRIP,
+                listOf(0L to silent, 5_000L to GroupCallEvent.EndSeen(callId), 9_000L to GroupCallEvent.RemoteLeft("pid-new")),
+                9_000,
+                listOf(GroupCallEffect.Disconnect(callId)),
+            ),
+        ).forEach { case ->
+            val m = if (case.origin == null) started() else joined(case.origin)
+            val begun = now
+            var leftAt: Long? = null
+            for (at in 0L..90_000L step 1_000) {
+                now = begun + at
+                case.events.filter { it.first in (at - 999)..at }.forEach { m.handle(it.second) }
+                m.handle(GroupCallEvent.Tick)
+                if (leftAt == null && m.state.value.phase == GroupCallPhase.ENDED) leftAt = at
+            }
+            assertEquals(case.name, case.leftAt, leftAt)
+            assertEquals(case.name, case.how, m.drainEffects().filterNot { it is GroupCallEffect.Rekey })
         }
     }
 
@@ -210,18 +257,18 @@ class GroupCallManagerTest {
     }
 
     @Test
-    fun `should ignore for good a participant not proven in time`() {
+    fun `should show a participant that proves itself after 40 s`() {
         // Given
         connected()
         handle(GroupCallEvent.RemoteJoined("pid-bob"))
 
         // When
-        now += GroupCallManager.PROOF_WINDOW_MS
+        now += 40_000
         handle(GroupCallEvent.Tick)
         handle(GroupCallEvent.Proven("pid-bob", bob))
 
         // Then
-        assertTrue(manager.state.value.participants.isEmpty())
+        assertEquals(listOf(bob), manager.state.value.participants.map { it.memberDid })
     }
 
     @Test
