@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.gcall
 
 import android.Manifest
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.TestNyxChatApplication
@@ -59,6 +60,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -72,6 +74,7 @@ import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
 import com.nyx.nyxchat.ui.notification.NotificationIntents
 import com.nyx.nyxchat.ui.notification.NotificationPermissionRequester
+import com.nyx.nyxchat.ui.notification.SystemIncomingNotifier
 import com.nyx.nyxchat.unpackedOf
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,6 +101,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * A group call that wakes a closed app, from the ring wake to the join, in a process that the main screen never opened in: the wake, the
@@ -252,9 +257,10 @@ class ClosedAppGroupRingTest {
 
         private val strings = AppLanguageStrings(app)
         private val callRinger = CallRinger(app)
+        private val notifier = SystemIncomingNotifier(app, NotificationIntents(app), strings)
         private val notifications = CallNotifications(app, strings, callRinger, NotificationIntents(app))
         private val engagement = CallEngagement()
-        private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock())
+        private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock(), notifier)
         private val runtime = CallRuntime(
             environment = environment,
             clock = { test.testScheduler.currentTime },
@@ -329,6 +335,25 @@ class ClosedAppGroupRingTest {
             pass(500)
         }
 
+        /** The wake of the call's start, which the mediator sends as for any message. */
+        fun messageWake() {
+            notifier.notifyWake(setOf(NotificationKind.CHAT))
+            pass(2_000)
+        }
+
+        suspend fun cancelled(id: Long) {
+            runtime.handle(CallEvent.RingCancelled(id))
+            pass(1_000)
+        }
+
+        suspend fun decline() {
+            runtime.handle(CallEvent.Decline)
+            pass(1_000)
+        }
+
+        /** The categories of the notices in the shade. */
+        fun notices(): List<String> = app.getSystemService(NotificationManager::class.java).activeNotifications.map { it.notification.category }.filter { it != Notification.CATEGORY_CALL }
+
         suspend fun answer() {
             runtime.handle(CallEvent.AnswerTapped)
             pass(500)
@@ -363,7 +388,8 @@ class ClosedAppGroupRingTest {
             inFront = false
         }
 
-        private fun pass(ms: Long) {
+        fun pass(ms: Long) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
             test.advanceTimeBy(ms)
             test.runCurrent()
         }
@@ -387,6 +413,39 @@ class ClosedAppGroupRingTest {
 
         assertEquals("the next start is settled", "start $SECOND", phone.mediator.acked.last())
         assertEquals("the next call rings", setOf(SECOND), phone.ringing)
+    }
+
+    @Test
+    fun `the message wake of a call shows nothing beside its ring, and is left only where nothing else tells of it`() {
+        val message = Notification.CATEGORY_MESSAGE
+        val missed = Notification.CATEGORY_MISSED_CALL
+        val ends = mapOf<Pair<String, List<String>>, suspend Phone.() -> Unit>(
+            ("declined" to listOf(message)) to { decline() },
+            ("missed" to listOf(missed)) to { pass(51_000) },
+            ("cancelled" to listOf(missed)) to { cancelled(1) },
+            ("answered and joined" to emptyList<String>()) to {
+                answer()
+                pin()
+                callArrives(FIRST)
+            },
+        )
+        for ((end, comesToIt) in ends) {
+            for (wakeFirst in listOf(true, false)) {
+                runTest {
+                    val case = "${end.first}, message wake first: $wakeFirst"
+                    val phone = Phone(this)
+                    if (wakeFirst) phone.messageWake()
+                    phone.wake(1)
+                    if (!wakeFirst) phone.messageWake()
+                    assertEquals("$case, while it rings", emptyList<String>(), phone.notices())
+
+                    phone.comesToIt()
+
+                    assertEquals(case, end.second, phone.notices())
+                    RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java).cancelAll()
+                }
+            }
+        }
     }
 
     private companion object {

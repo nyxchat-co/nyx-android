@@ -18,6 +18,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.PushRingNotices
 import com.nyx.nyxchat.domain.notification.WakeNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.ui.StartedActivities
@@ -28,8 +29,8 @@ import javax.inject.Singleton
 
 /**
  * [IncomingNotifier] over the platform's notifications (`docs/protocols/push.md`, "What a woken app does"), the
- * [WakeNotifier] of push wakes, and the [IncomingNotificationsClearer] that takes them back
- *.
+ * [WakeNotifier] of push wakes, the [PushRingNotices] that withhold one beside a ring, and the [IncomingNotificationsClearer] that takes
+ * them back.
  *
  * A chat message, a whistle message and an unreadable wake share one id, one group and one
  * notification, so nothing a notification listener sees tells them apart; every other
@@ -58,8 +59,10 @@ class SystemIncomingNotifier internal constructor(
     private val isInForeground: () -> Boolean,
     private val onlyCallShows: () -> Boolean,
     private val elapsedRealtime: () -> Long,
+    private val wallClock: () -> Long,
 ) : IncomingNotifier,
     WakeNotifier,
+    PushRingNotices,
     IncomingNotificationsClearer {
     @Inject
     constructor(
@@ -73,6 +76,7 @@ class SystemIncomingNotifier internal constructor(
         isInForeground = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
         onlyCallShows = StartedActivities::onlyCall,
         elapsedRealtime = SystemClock::elapsedRealtime,
+        wallClock = System::currentTimeMillis,
     )
 
     /** When each kind last alerted, on [elapsedRealtime]'s clock. Memory only, like the token. */
@@ -89,6 +93,13 @@ class SystemIncomingNotifier internal constructor(
     private var openChat: String? = null
     private var severalChats = false
 
+    /** When a stored arrival last posted the shared notification, which then is about a message this phone has. Memory only, under the same lock. */
+    private var storedAt = 0L
+
+    /** Since when the ring of a push is up, and the kinds of the shared notification withheld beside it. Memory only, under the same lock. */
+    private var ringSince: Long? = null
+    private val withheld = mutableSetOf<NotificationKind>()
+
     override fun notifyIncoming(kind: NotificationKind) = postIncoming(kind, null)
 
     override fun notifyChatIncoming(chat: String) = postIncoming(NotificationKind.CHAT, chat)
@@ -102,6 +113,7 @@ class SystemIncomingNotifier internal constructor(
                 trackChat(kind, chat)
                 NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert, silent = inCall))
                 unseen += kind
+                if (kind.notificationId == MESSAGE_NOTIFICATION_ID) storedAt = wallClock()
             }
         } catch (e: SecurityException) {
             // The permission was revoked between the check and the post.
@@ -129,7 +141,9 @@ class SystemIncomingNotifier internal constructor(
             if (!canPost()) return
             val foreground = isInForeground()
             synchronized(lastAlertAt) {
-                kinds.forEach { kind ->
+                val beside = if (ringSince == null) emptySet() else kinds.filterTo(mutableSetOf()) { it.notificationId == MESSAGE_NOTIFICATION_ID }
+                withheld += beside
+                (kinds - beside).forEach { kind ->
                     val alert = !foreground && !quiet && shouldAlert(kind)
                     trackChat(kind, chat)
                     NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert, silent = foreground || quiet))
@@ -141,6 +155,43 @@ class SystemIncomingNotifier internal constructor(
         } catch (e: RuntimeException) {
             // The type only: a throwable passed to Logger skips its sanitiser.
             Logger.w(TAG, "Wake notification not posted: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * The wake and the ring may each have started a process of its own, so how old the notification is comes from the notification: it
+     * keeps the time of its first post ([whenOf]), and one that stood before the call is about something else.
+     */
+    override fun pushRingStarted() = guarded {
+        val now = wallClock()
+        ringSince = now
+        val postedAt = shownNotification(NotificationKind.MESSAGE)?.notification?.`when` ?: return@guarded
+        if (now - postedAt !in 0..WAKE_BEFORE_RING_MS || storedAt >= postedAt) return@guarded
+        NotificationManagerCompat.from(context).cancel(MESSAGE_NOTIFICATION_ID)
+        val kinds = unseen.filter { it.notificationId == MESSAGE_NOTIFICATION_ID }.ifEmpty { listOf(NotificationKind.MESSAGE) }
+        unseen -= kinds.toSet()
+        lastAlertAt -= kinds.toSet()
+        forgetChat()
+        withheld += kinds
+    }
+
+    override fun pushRingOver(opened: Boolean) = guarded {
+        val since = ringSince ?: return@guarded
+        ringSince = null
+        val kinds = withheld.toSet()
+        withheld.clear()
+        if (kinds.isNotEmpty() && !opened && !missedCallSince(since)) notifyQuietWake(kinds)
+    }
+
+    private fun missedCallSince(since: Long): Boolean = context.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty()
+        .any { it.notification.category == NotificationCompat.CATEGORY_MISSED_CALL && it.notification.`when` >= since }
+
+    private fun guarded(block: () -> Unit) {
+        try {
+            synchronized(lastAlertAt, block)
+        } catch (e: RuntimeException) {
+            // The type only: a throwable passed to Logger skips its sanitiser.
+            Logger.w(TAG, "Notifications beside a ring not settled: ${e.javaClass.simpleName}")
         }
     }
 
@@ -165,6 +216,7 @@ class SystemIncomingNotifier internal constructor(
     override fun clearIncoming(kinds: Set<NotificationKind>) {
         try {
             synchronized(lastAlertAt) {
+                withheld -= kinds
                 val manager = NotificationManagerCompat.from(context)
                 kinds.forEach { kind ->
                     unseen -= kind
@@ -270,7 +322,7 @@ class SystemIncomingNotifier internal constructor(
     }
 
     /** A kind's notification keeps the time of its first post while it shows, which is what [showingSince] reports. */
-    private fun whenOf(kind: NotificationKind): Long = shownNotification(kind)?.notification?.`when` ?: System.currentTimeMillis()
+    private fun whenOf(kind: NotificationKind): Long = shownNotification(kind)?.notification?.`when` ?: wallClock()
 
     private val NotificationKind.notificationId: Int
         get() = when (this) {
@@ -315,6 +367,9 @@ class SystemIncomingNotifier internal constructor(
         const val REACTION_NOTIFICATION_ID = 1005
 
         const val GROUP_PREFIX = "com.nyx.nyxchat.notification."
+
+        /** How long before the ring of a call the wake of its start can have been posted: the two leave up to 3 s apart, and each has a way of its own. */
+        const val WAKE_BEFORE_RING_MS = 8_000L
 
         /** An update to a kind's showing notification alerts at most once in this long. */
         const val REALERT_INTERVAL_MS = 30 * 60 * 1000L
