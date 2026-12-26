@@ -424,6 +424,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             ownN = own.firstOrNull()?.n ?: 0,
             sent = others.associate { it.did to it.sentN },
             recipients = party.recipients,
+            moved = others.map { it.did }.filterTo(HashSet()) { did -> groupMemberDao.currentDidOf(groupId, did).let { it != did && it in party.recipients } },
             members = groupMemberDao.getMemberCount(groupId),
             now = now,
             newKey = GroupCallSecrets::newSecret,
@@ -710,7 +711,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             for (row in held) {
                 if (frameFor(row) == null) {
                     tally.dropped += drop(row)
-                    tally.owed--
+                    tally.done(row)
                 }
             }
         }
@@ -788,7 +789,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     private suspend fun flushRow(row: MessageControlOutboxEntity, now: Long, tally: Tally): Boolean {
         if ((row.kind !in QUIET_KINDS || row.kind in GCALL_KINDS) && now - row.queuedAt > maxAgeOf(row.kind)) {
             tally.dropped += drop(row)
-            tally.owed--
+            tally.done(row)
             return true
         }
         val key = keyOf(row)
@@ -798,7 +799,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         val frame = frameFor(row)
         if (frame == null) {
             tally.dropped += drop(row)
-            tally.owed--
+            tally.done(row)
             return true
         }
 
@@ -814,7 +815,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                 attempts.remove(key)
                 immediate.remove(key)
                 // A change queued while the frame was in flight moved queued_at on: the row stays owed
-                if (remove(row) > 0) tally.owed--
+                if (remove(row) > 0) tally.done(row)
                 tally.sent++
                 if (row.kind !in QUIET_KINDS) frameWent(row.conversationId, row.recipientDid, tally)
                 if (row.kind in SYNCED_KINDS && isNews(row, frame)) sync.get().sent(row.conversationId, frame.envelope, now)
@@ -826,8 +827,10 @@ class ControlOutboxRepositoryImpl internal constructor(
             }
             WireResult.REFUSED -> {
                 attempts.remove(key)
+                // Else the member would count as sent and never be owed the key again
+                if (row.kind == ControlOutboxKind.GCALL_RING_KEY.name) ringKeys.markUnsent(row.conversationId, row.recipientDid)
                 tally.dropped += drop(row)
-                tally.owed--
+                tally.done(row)
             }
             WireResult.NO_SESSION -> attempts[key] = spent
             WireResult.UNCONFIRMED -> Unit
@@ -1145,12 +1148,17 @@ class ControlOutboxRepositoryImpl internal constructor(
 
         /** The recipients nobody pays for: asked once in a pass, and their other rows wait without a frame. */
         val unpaid = mutableSetOf<String>()
+
+        /** [row] is gone from the outbox. */
+        fun done(row: MessageControlOutboxEntity) {
+            if (row.kind in OWED_KINDS) owed--
+        }
     }
 
     companion object {
         private const val TAG = "CONTROL_OUTBOX"
 
-        /** The kinds a pass sends and so counts as owed. */
+        /** The kinds a pass sends and so counts as owed; a ring key waits for as long as its member is sent nothing else, and keeps no pass owed. */
         private val OWED_KINDS = setOf(
             ControlOutboxKind.TIMER.name,
             ControlOutboxKind.CONFIRM.name,
@@ -1165,7 +1173,6 @@ class ControlOutboxRepositoryImpl internal constructor(
             ControlOutboxKind.GROUP_AVATAR.name,
             ControlOutboxKind.GCALL_START.name,
             ControlOutboxKind.GCALL_END.name,
-            ControlOutboxKind.GCALL_RING_KEY.name,
             ControlOutboxKind.DEVICES.name,
             ControlOutboxKind.SPARE.name,
             ControlOutboxKind.COPY.name,

@@ -55,6 +55,10 @@ interface GroupRingKeyDao {
     @Query("INSERT INTO group_ring_keys (group_id, did, sent_n) VALUES (:groupId, :did, :n) ON CONFLICT(group_id, did) DO UPDATE SET sent_n = excluded.sent_n")
     suspend fun markSent(groupId: String, did: String, n: Long)
 
+    /** What was queued to [did] will not be sent. */
+    @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE group_id = :groupId AND did = :did")
+    suspend fun markUnsent(groupId: String, did: String)
+
     /** [did] has a new session with us, so what it was sent before may never have been read. Returns how many groups owe it our key again. */
     @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE did = :did AND sent_n IS NOT NULL")
     suspend fun clearSent(did: String): Int

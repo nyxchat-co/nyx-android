@@ -23,6 +23,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -481,5 +482,30 @@ class ControlOutboxQuietTest {
         repo.releaseBehind(MEMBER_A)
         assertEquals(1, sent.size)
         assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a ring key waits past the life of a call without keeping a pass owed, and one that is refused is owed again`() = runTest {
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        now += 31 * DAY
+        assertEquals(ControlFlushSummary(sent = 0, dropped = 0, owed = 0), repo.flush())
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+
+        result = WireResult.REFUSED
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+
+        assertFalse("the key itself stays", repo.reconcileGroupRingKey(OWN_GROUP))
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+    }
+
+    @Test
+    fun `a member that moved to another DID is owed the same ring key there`() = runTest {
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        database.groupMemberDao().moveDid(OWN_GROUP, from = MEMBER_A, to = "did:key:zMemberAMoved", at = now)
+
+        assertFalse(repo.reconcileGroupRingKey(OWN_GROUP))
+
+        assertTrue(ControlOutboxKind.GCALL_RING_KEY to "did:key:zMemberAMoved" in owed())
     }
 }

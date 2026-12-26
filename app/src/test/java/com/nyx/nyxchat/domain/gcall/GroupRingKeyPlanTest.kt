@@ -21,6 +21,7 @@ class GroupRingKeyPlanTest {
         val delete: List<String>,
         val queue: List<String>,
         val held: Boolean = true,
+        val moved: Set<String> = emptySet(),
     )
 
     @Test
@@ -34,11 +35,13 @@ class GroupRingKeyPlanTest {
             Case("a leaver that was sent the key makes a new one for the rest", 5, mapOf("a" to 5, "b" to 5, "c" to 5), listOf("a", "b"), 3, NOW, true, listOf("c"), listOf("a", "b")),
             Case("a new key is above the old one whatever the clock says", 5_000, mapOf("a" to 5_000, "c" to 5_000), listOf("a"), 2, 5_001, true, listOf("c"), listOf("a")),
             Case("a leaver that was never sent it only loses its row", 5, mapOf("a" to 5, "c" to null), listOf("a"), 2, 5, false, listOf("c"), emptyList()),
-            Case("a group of nine is sent nothing", 5, emptyMap(), seven + "h", 9, 5, false, emptyList(), emptyList()),
-            Case("back at eight everyone is sent it", 5, emptyMap(), seven, 8, 5, false, emptyList(), seven),
+            Case("a member that moved to another DID is sent the same key there", 5, mapOf("a" to 5, "b" to 5), listOf("a", "c"), 3, 5, false, listOf("b"), listOf("c"), moved = setOf("b")),
+            Case("a group of nine makes no key", 0, emptyMap(), seven + "h", 9, 0, false, emptyList(), emptyList(), held = false),
+            Case("a leaver of a group that is still of nine waits", 5, mapOf("i" to 5), seven + "h", 9, 5, false, emptyList(), emptyList()),
+            Case("back at eight the leaver makes a new key for everyone", 5, mapOf("i" to 5), seven, 8, NOW, true, listOf("i"), seven),
         )
         for (case in cases) {
-            val plan = GroupRingKeyPlan.of(case.held, case.ownN, case.sent, case.recipients, case.members, NOW) { ByteArray(32) }
+            val plan = GroupRingKeyPlan.of(case.held, case.ownN, case.sent, case.recipients, case.moved, case.members, NOW) { ByteArray(32) }
             assertEquals(case.name, case, case.copy(n = plan.n, renewed = plan.renewed != null, delete = plan.delete, queue = plan.queue))
         }
     }
