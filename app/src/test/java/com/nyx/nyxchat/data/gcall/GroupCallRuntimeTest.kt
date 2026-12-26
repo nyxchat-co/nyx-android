@@ -35,6 +35,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -107,9 +108,9 @@ class GroupCallRuntimeTest {
 
     private val grant = GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)
 
-    private fun liveCall(id: String, ageMs: Long): GroupCall {
+    private fun liveCall(id: String, ageMs: Long, secret: ByteArray = ByteArray(32)): GroupCall {
         val at = System.currentTimeMillis() - ageMs
-        return GroupCall(id, GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), at, at, null, ownStart = false, joinedAtMs = null)
+        return GroupCall(id, GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, secret, at, at, null, ownStart = false, joinedAtMs = null)
     }
 
     private open class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
@@ -327,12 +328,14 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a start gives way to the lower call only when someone is in it, or when its room answers nothing twice`() {
+    fun `a start gives way to the lower call only when someone is in it at the first look or the second, or when its room answers nothing twice`() {
         val unknown = GroupCallPeek(null)
         class Case(val name: String, val answers: List<GroupCallPeek>, val yieldsAt: Long?)
         listOf(
             Case("1", listOf(GroupCallPeek(1)), yieldsAt = 0),
-            Case("0", listOf(GroupCallPeek(0)), yieldsAt = null),
+            Case("0, 0", listOf(GroupCallPeek(0), GroupCallPeek(0)), yieldsAt = null),
+            Case("0, then 1", listOf(GroupCallPeek(0), GroupCallPeek(1)), yieldsAt = 4_000),
+            Case("0, then unknown", listOf(GroupCallPeek(0), unknown), yieldsAt = null),
             Case("not_found", listOf(GroupCallPeek(null, notFound = true)), yieldsAt = null),
             Case("unknown, unknown", listOf(unknown, unknown), yieldsAt = 4_000),
             Case("unknown, then 0", listOf(unknown, GroupCallPeek(0)), yieldsAt = null),
@@ -363,6 +366,43 @@ class GroupCallRuntimeTest {
 
                 assertEquals(case.name, case.yieldsAt, yieldedAt)
                 assertEquals("${case.name}: never asked again", case.answers.size, asked)
+            }
+        }
+    }
+
+    @Test
+    fun `of two lower calls the lowest that is on is followed, however late it answers`() {
+        class Case(val name: String, val lowest: List<Int?>, val follows: String, val at: Long)
+        listOf(
+            Case("the lowest is on", lowest = listOf(1), follows = "00000", at = 2_000),
+            Case("the lowest is empty", lowest = listOf(0, 0), follows = "00001", at = 8_000),
+            Case("the lowest answers nothing", lowest = listOf(null, null), follows = "00000", at = 8_000),
+        ).forEach { case ->
+            runTest {
+                val lowest = liveCall("00000", ageMs = 0, secret = ByteArray(32) { 1 })
+                val lower = liveCall("00001", ageMs = 0, secret = ByteArray(32) { 2 })
+                val rows = MutableStateFlow(emptyList<GroupCall>())
+                var asked = 0
+                val gate = object : Gate(grant) {
+                    override suspend fun peek(room: String, auth: String): GroupCallPeek {
+                        if (room != GroupCallSecrets.room(lowest.secret!!)) return GroupCallPeek(1)
+                        delay(2_000)
+                        return GroupCallPeek(case.lowest[asked++])
+                    }
+                }
+                whenever(calls.observeFor(GROUP_ID)).thenReturn(rows)
+                listOf(lowest, lower).forEach { whenever(calls.get(it.callId)).thenReturn(it) }
+                val runtime = runtime(RecordingOutbox(), gate, Room())
+                assertNull(runtime.start(GROUP_ID, video = false))
+                runCurrent()
+                val own = runtime.state.value.callId
+
+                rows.value = listOf(lower, lowest)
+                advanceTimeBy(case.at)
+                assertEquals("${case.name}: until then", own, runtime.state.value.callId)
+                runCurrent()
+
+                assertEquals(case.name, case.follows, runtime.state.value.callId)
             }
         }
     }
