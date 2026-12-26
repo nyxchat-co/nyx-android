@@ -262,9 +262,9 @@ The key provider is given the raw key bytes (not hex), per-participant keys (`sh
 while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
 
 - **Before a proof.** Our key, in whatever message, is sealed only for a pid that is proven. A pid of a member gets one `need` when it
-  appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. A member gets at
-  most two of these blind sends per connect: a further pseudonym of that member gets a cover packet, so a ghost holding many pids costs
-  the others nothing.
+  appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. At most eight of
+  these blind sends to one member are out per connect, and three to one pid; a further pseudonym of that member gets a cover packet, so a
+  ghost holding many pids costs the others nothing. When a pid is proven, what was sent to it blind no longer counts.
 - **Hello.** A pid that was in the room when we connected is sent our key at once when it is proven, by its `need` or by its key: the
   key as it is, or the pending one while a switch is under way. The 1.0 apps send theirs on connect, before any proof; a room may have
   both, and each side then hears the other in the same time or one hop later.

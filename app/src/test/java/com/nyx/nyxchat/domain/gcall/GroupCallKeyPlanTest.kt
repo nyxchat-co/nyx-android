@@ -41,17 +41,22 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
-    fun `a member gets two blind sends per connect and any further pseudonym of it gets a cover`() {
-        class Row(val case: String, val pids: List<Pair<String, String?>>, val expected: List<Effect>)
+    fun `a member has eight blind sends out per connect, a proof gives back what it cost, and any further pseudonym gets a cover`() {
+        class Row(val case: String, val pids: List<Pair<String, String?>>, val proves: List<String> = emptyList(), val next: Pair<String, String?>, val expected: Effect)
+        val eight = (1..8).map { "p$it" to "bob" }
 
         listOf(
-            Row("three pseudonyms of one member", listOf("p1" to "bob", "p2" to "bob", "p3" to "bob"), listOf(Effect.SendNeed("p1"), Effect.SendNeed("p2"), Effect.SendCover("p3"))),
-            Row("two members have a budget each", listOf("p1" to "bob", "p2" to "bob", "c1" to "carol"), listOf(Effect.SendNeed("p1"), Effect.SendNeed("p2"), Effect.SendNeed("c1"))),
-            Row("a pseudonym of nobody on the roster", listOf("x" to null), listOf(Effect.SendCover("x"))),
+            Row("the eighth pseudonym of one member", eight.take(7), next = "p8" to "bob", expected = Effect.SendNeed("p8")),
+            Row("the ninth", eight, next = "p9" to "bob", expected = Effect.SendCover("p9")),
+            Row("the ninth, after one of them proved itself", eight, proves = listOf("p3"), next = "p9" to "bob", expected = Effect.SendNeed("p9")),
+            Row("another member", eight, next = "c1" to "carol", expected = Effect.SendNeed("c1")),
+            Row("a pseudonym of nobody on the roster", emptyList(), next = "x" to null, expected = Effect.SendCover("x")),
         ).forEach { row ->
             val fresh = GroupCallKeyPlan()
-            val effects = row.pids.flatMap { (pid, member) -> fresh.handle(Event.PeerPresent(pid, member, 0)) }
-            assertEquals(row.case, row.expected, effects)
+            row.pids.forEach { (pid, member) -> assertEquals(row.case, listOf(Effect.SendNeed(pid)), fresh.handle(Event.PeerPresent(pid, member, 0))) }
+            row.proves.forEach { fresh.handle(Event.NeedReceived(it, "bob", 100)) }
+
+            assertEquals(row.case, listOf(row.expected), fresh.handle(Event.PeerJoined(row.next.first, row.next.second, 200)))
         }
     }
 
@@ -157,15 +162,15 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
-    fun `a key that has not come is asked for at three seconds, an unproven participant only while its member has blind sends left`() {
+    fun `a key that has not come is asked for at three seconds, an unproven participant three times in all`() {
         present("p1", "m1")
         present("p2", "m2")
         present("p3", "m3")
         key("p3", 0, "m3")
 
-        val asked = run(0, 14_000).filter { it.second is Effect.SendNeed }
+        val asked = run(0, 30_000).filter { it.second is Effect.SendNeed }
 
-        assertEquals(listOf(3_000L to Effect.SendNeed("p1"), 3_000L to Effect.SendNeed("p2")), asked)
+        assertEquals(listOf(3_000L, 8_000L).flatMap { at -> listOf(at to Effect.SendNeed("p1"), at to Effect.SendNeed("p2")) }, asked)
     }
 
     @Test
@@ -186,8 +191,9 @@ class GroupCallKeyPlanTest {
 
         assertEquals(listOf(Effect.SendNeed("j")), first)
         assertTrue(tooSoon.isEmpty())
-        assertEquals("the second and last blind send of the member", listOf(Effect.SendNeed("j")), later)
-        assertTrue(plan.handle(Event.KeyMissing("j", 12_000)).isEmpty())
+        assertEquals(listOf(Effect.SendNeed("j")), later)
+        assertEquals("the third and last blind send to it", listOf(Effect.SendNeed("j")), plan.handle(Event.KeyMissing("j", 12_000)))
+        assertTrue(plan.handle(Event.KeyMissing("j", 18_000)).isEmpty())
     }
 
     @Test

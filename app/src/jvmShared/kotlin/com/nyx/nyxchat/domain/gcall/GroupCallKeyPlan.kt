@@ -7,8 +7,9 @@ package com.nyx.nyxchat.domain.gcall
  *
  * - **Proven.** A participant is proven once a message from it opened in the pair session of the member its pseudonym belongs to; a
  *   `need` proves as a key does. Our key, in whatever message, goes to proven participants only.
- * - **Blind sends.** A `need` is all that goes out before any proof: one to each participant when it appears. A member gets at most
- *   [BLIND_BUDGET] of them per connect; a further pseudonym of that member gets a cover packet.
+ * - **Blind sends.** A `need` is all that goes out before any proof: one to each participant when it appears. A member has at most
+ *   [BLIND_BUDGET] of them out per connect and one participant at most [BLIND_PER_PID]; a further pseudonym of that member gets a cover
+ *   packet. What a participant cost its member is given back when it is proven.
  * - **Hello.** A participant that was there when we arrived is sent our key as it is, at once, when it is proven.
  * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step. While a rotation is
  *   waiting it is sent none: the fresh key comes to it with the others.
@@ -74,6 +75,9 @@ class GroupCallKeyPlan {
         var sentKey = false
         var lastNeed: Long? = null
         var lastAnswer: Long? = null
+
+        /** The blind sends it cost its member. */
+        var charged = 0
     }
 
     private class Early(val member: String, val hasKey: Boolean)
@@ -138,7 +142,7 @@ class GroupCallKeyPlan {
         return blindNeed(event.pid, peer)
     }
 
-    private fun blindNeed(pid: String, peer: Peer): List<Effect> = listOf(if (spend(peer.member)) Effect.SendNeed(pid) else Effect.SendCover(pid))
+    private fun blindNeed(pid: String, peer: Peer): List<Effect> = listOf(if (spend(peer)) Effect.SendNeed(pid) else Effect.SendCover(pid))
 
     private fun give(pid: String, peer: Peer, now: Long): List<Effect> {
         peer.sentKey = true
@@ -171,9 +175,10 @@ class GroupCallKeyPlan {
             early[pid] = Early(member, key || early[pid]?.hasKey == true)
             return emptyList()
         }
+        val first = !peer.proven
+        if (first) refund(peer)
         peer.member = member
         if (key) peer.hasKey = true
-        val first = !peer.proven
         peer.proven = true
         if (first) return if (peer.late) welcome(pid, peer, now) else give(pid, peer, now)
         if (key || pid in joiners || peer.lastAnswer?.let { now - it < NEED_ANSWER_MS } == true) return emptyList()
@@ -243,14 +248,20 @@ class GroupCallKeyPlan {
     private fun ask(pid: String, peer: Peer, now: Long): Effect? {
         peer.lastNeed = now
         if (peer.proven) return Effect.SendNeed(pid)
-        return Effect.SendNeed(pid).takeIf { spend(peer.member) }
+        return Effect.SendNeed(pid).takeIf { spend(peer) }
     }
 
-    private fun spend(member: String?): Boolean {
-        val used = blind[member ?: return false] ?: 0
-        if (used >= BLIND_BUDGET) return false
-        blind[member] = used + 1
+    private fun spend(peer: Peer): Boolean {
+        val used = blind[peer.member ?: return false] ?: 0
+        if (used >= BLIND_BUDGET || peer.charged >= BLIND_PER_PID) return false
+        blind[peer.member!!] = used + 1
+        peer.charged++
         return true
+    }
+
+    private fun refund(peer: Peer) {
+        peer.member?.let { blind[it] = (blind[it] ?: 0) - peer.charged }
+        peer.charged = 0
     }
 
     private fun leaveDue(): Long? {
@@ -264,7 +275,8 @@ class GroupCallKeyPlan {
     companion object {
         const val RING_SIZE = 16
         const val KEY_INDEX = 0
-        const val BLIND_BUDGET = 2
+        const val BLIND_BUDGET = 8
+        const val BLIND_PER_PID = 3
         const val JOIN_BATCH_MS = 500L
         const val LEAVE_BATCH_MS = 3_000L
         const val LEAVE_MAX_DEFER_MS = 10_000L

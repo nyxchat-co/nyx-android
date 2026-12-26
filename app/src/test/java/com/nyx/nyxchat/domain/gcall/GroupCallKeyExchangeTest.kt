@@ -238,9 +238,29 @@ class GroupCallKeyExchangeTest {
         leave(silent)
         pass(20_000)
 
-        assertEquals("needs", GroupCallKeyPlan.BLIND_BUDGET, b.sent(silent, Kind.NEED))
+        assertEquals("needs", GroupCallKeyPlan.BLIND_PER_PID, b.sent(silent, Kind.NEED))
         assertEquals("keys", 0, b.sent(silent, Kind.KEY))
         assertEquals("rotations", 0, b.count(Effect.Rotate::class.java))
+    }
+
+    @Test
+    fun `12 - nine silent pids of member Y present, then the real Y`() {
+        listOf(true, false).forEach { present ->
+            reset()
+            val silent = (1..9).map { Party("y$it", member = "y", silent = true) }
+            val y = Party("y")
+            val b = Party("b")
+            silent.forEach { enter(it) }
+            if (present) enter(y)
+            enter(b)
+            if (!present) enter(y)
+            pass(20_000)
+
+            assertEquals("Y present: $present, needs", GroupCallKeyPlan.BLIND_BUDGET, silent.count { b.sent(it, Kind.NEED) == 1 })
+            assertEquals("Y present: $present, keys", 0, silent.sumOf { b.sent(it, Kind.KEY) })
+            assertEquals("Y present: $present, Y hears B", if (present) 2 * HOP else 2 * HOP + WELCOME, y.hears["b"])
+            assertEquals("Y present: $present, B hears Y", 3 * HOP + WELCOME, b.hears["y"])
+        }
     }
 
     @Test
