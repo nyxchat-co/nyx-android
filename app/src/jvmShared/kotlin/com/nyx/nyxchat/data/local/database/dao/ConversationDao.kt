@@ -103,8 +103,14 @@ interface ConversationDao {
     @Query("UPDATE conversations SET is_pinned = :isPinned WHERE id = :conversationId")
     suspend fun updatePinStatus(conversationId: String, isPinned: Boolean)
 
-    /** Whether each ACTIVE direct chat rings, as a stream: what its DID's `ring` wake depends on. */
-    @Query("SELECT id, muted_until AS mutedUntil, is_hidden AS isHidden FROM conversations WHERE type = 'DIRECT' AND status = 'ACTIVE'")
+    /** Whether each ACTIVE direct chat and each ACTIVE group we have a ring key in rings, as a stream: what its DID's `ring` wake depends on. */
+    @Query(
+        "SELECT id, muted_until AS mutedUntil, is_hidden AS isHidden, " +
+            "(SELECT COUNT(*) FROM group_members m WHERE m.group_id = c.id AND m.left_at IS NULL) AS members FROM conversations c " +
+            "WHERE status = 'ACTIVE' AND (type = 'DIRECT' OR type = 'GROUP' AND EXISTS (" +
+            "SELECT 1 FROM group_ring_keys k JOIN group_members s ON s.group_id = k.group_id AND s.group_did = k.did " +
+            "WHERE k.group_id = c.id AND s.is_self = 1 AND k.`key` IS NOT NULL))",
+    )
     fun observeRingFacts(): Flow<List<RingFact>>
 
     /**
@@ -579,5 +585,5 @@ data class ContactFace(val id: String, val participants: String, val hasAvatar: 
     override fun toString() = "ContactFace"
 }
 
-/** The columns of an ACTIVE direct chat that decide whether its DID takes a ring. */
-data class RingFact(val id: String, val mutedUntil: Long?, val isHidden: Boolean)
+/** What decides whether the DID of an ACTIVE chat takes a ring; [members] are a group's current ones, 0 for a direct chat. */
+data class RingFact(val id: String, val mutedUntil: Long?, val isHidden: Boolean, val members: Int)

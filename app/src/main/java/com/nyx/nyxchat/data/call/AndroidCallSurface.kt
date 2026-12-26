@@ -43,6 +43,10 @@ class AndroidCallSurface @Inject constructor(
     /** The ring posted on [CallNotifications.RING_ID] is on the loud channel, so it may still be sounding. */
     private var ringLoud = false
 
+    /** The last missed call was posted over one that still stood: the two share [CallNotifications.MISSED_ID]. */
+    @Volatile
+    private var missedBefore = false
+
     /** The platform refused the last [hostCall]: the call has no service until a call screen is visible. */
     @Volatile
     private var callRefused = false
@@ -149,11 +153,16 @@ class AndroidCallSurface @Inject constructor(
     }
 
     override fun postMissedCall() {
+        missedBefore = context.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty().any { it.id == CallNotifications.MISSED_ID }
         notify(CallNotifications.MISSED_ID, notifications.get().missed())
         lockScreenOffer.onMissedCall()
     }
 
     override fun clearMissedCall() = cancel(CallNotifications.MISSED_ID)
+
+    override fun takeBackMissedCall() {
+        if (!missedBefore) clearMissedCall()
+    }
 
     /** From the foreground only: `FETCHING` dials with the session the PIN just opened. */
     override fun fetchCallLane() {

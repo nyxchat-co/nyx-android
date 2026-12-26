@@ -115,6 +115,12 @@ object CallConstants {
     /** How long a cancelled or finished ring id is remembered: past the 50 s a ring wake can still be redelivered. */
     const val SETTLED_RING_KEPT_MS = 60_000L
 
+    /** How long an answer to a generic ring that ended with no call found still stands for a group call's, and that ring keeps a start from ringing. */
+    const val UNEXPLAINED_RING_KEPT_MS = 60_000L
+
+    /** How long one look of a group call at the ring it claimed keeps an answered one waiting. */
+    const val CLAIM_HOLD_MS = 2_000L
+
     /** The relay `ttl_s` for [signal]: a constant per message type, never a clock. */
     fun relayTtlSeconds(signal: CallSignal): Int = when (signal) {
         is CallSignal.Offer, is CallSignal.End -> LONG_RELAY_TTL_S

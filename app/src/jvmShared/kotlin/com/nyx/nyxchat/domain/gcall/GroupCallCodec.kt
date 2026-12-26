@@ -53,12 +53,16 @@ object GroupCallCodec {
 
     fun endBody(end: GroupCallEnd): JSONObject = JSONObject().put(FIELD_GROUP_ID, end.groupId).put(FIELD_CALL_ID, end.callId)
 
+    fun ringKeyBody(ringKey: GroupRingKey): JSONObject = JSONObject().put(FIELD_GROUP_ID, ringKey.groupId).put(FIELD_KEY, Base64Url.encode(ringKey.key)).put(FIELD_N, ringKey.n)
+
     /** A `gcall-ring` names its call as an end does. */
     fun ringBody(groupId: String, callId: String): JSONObject = endBody(GroupCallEnd(groupId, callId))
 
     fun startFrameOf(start: GroupCallStart, from: String, to: String, id: String = UUID.randomUUID().toString()): String = frameOf(DidCommTypes.GCALL_START, startBody(start), from, to, id)
 
     fun endFrameOf(end: GroupCallEnd, from: String, to: String, id: String = UUID.randomUUID().toString()): String = frameOf(DidCommTypes.GCALL_END, endBody(end), from, to, id)
+
+    fun ringKeyFrameOf(ringKey: GroupRingKey, from: String, to: String, id: String = UUID.randomUUID().toString()): String = frameOf(DidCommTypes.GCALL_RING_KEY, ringKeyBody(ringKey), from, to, id)
 
     fun isCallId(text: String): Boolean = UUID_V4.matches(text)
 

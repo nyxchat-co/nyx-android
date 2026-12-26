@@ -20,8 +20,12 @@ import javax.inject.Singleton
 @Singleton
 class RingWakeHandler @Inject constructor(
     private val runtime: dagger.Lazy<CallRuntime>,
+    private val engagement: CallEngagement,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
+    /** Whether the generic ring is up; asking builds no runtime. */
+    val isRinging: Boolean get() = engagement.genericRing
+
     /** [sentTimeMs] is FCM's send time, 0 for a transport that has none; [highPriority] is the delivered priority; [ringId] is the id the wake names. */
     fun onRing(sentTimeMs: Long, highPriority: Boolean, ringId: Long) {
         if (!highPriority) Logger.i(TAG, "Ring wake delivered below high priority; the ring may be late")

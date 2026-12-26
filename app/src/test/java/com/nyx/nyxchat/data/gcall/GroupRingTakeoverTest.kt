@@ -1,0 +1,498 @@
+package com.nyx.nyxchat.data.gcall
+
+import com.nyx.nyxchat.data.call.CallDevices
+import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.domain.call.CallEffect
+import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.CallHarness
+import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.offer
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.gcall.GroupRingFrame
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+
+/** A phone with the real 1:1 call machine, whose generic ring a group call's start and ring find. */
+class GroupRingTakeoverTest {
+
+    private class Phone(private val test: TestScope, muted: Boolean = false, hidden: Boolean = false) {
+        /** What the person got, in order. */
+        val seen = mutableListOf<String>()
+        val engagement = CallEngagement()
+        val oneToOne = CallHarness(test)
+
+        /** How many the room holds, null while it does not answer. */
+        var inRoom: Int? = 2
+        var peekTakes = 0L
+
+        /** How far the phone's own clock is ahead of the mediator's. */
+        var clockError = 0L
+
+        private val now get() = WALL + test.testScheduler.currentTime
+        private var started = 0L
+        private val known = mutableMapOf<String, GroupCall>()
+        private val calls: GroupCallRepository = mock { onBlocking { get(any()) } doSuspendableAnswer { known[it.getArgument(0)] } }
+        private val chat = ConversationEntity(id = GROUP, displayName = "G", participants = "[]", timestamp = 0, type = "GROUP", isHidden = hidden, mutedUntil = Long.MAX_VALUE.takeIf { muted })
+        private val conversations: ConversationDao = mock { onBlocking { getConversationById(GROUP) } doReturn chat }
+        private val members: GroupMemberDao = mock {
+            onBlocking { getOurGroupDid(GROUP) } doReturn US
+            onBlocking { getMemberCount(GROUP) } doReturn 3
+        }
+        private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
+        private val gate: GroupCallGatePort = mock {
+            onBlocking { peek(any(), any()) } doSuspendableAnswer {
+                delay(peekTakes)
+                GroupCallPeek(inRoom)
+            }
+        }
+        private val notifier = object : IncomingNotifier {
+            override fun notifyIncoming(kind: NotificationKind) {
+                seen += "notice"
+            }
+        }
+        private val ringer = object : GroupCallRinger {
+            override fun ring(call: GroupCall) {
+                seen += "group ring"
+            }
+
+            override fun answered(callId: String) {
+                seen += "joined"
+            }
+
+            override fun missed(callId: String) {
+                seen += "missed"
+            }
+        }
+        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, ringer, engagement, test.backgroundScope, { oneToOne.now }, { now + clockError })
+        val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
+
+        /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
+        fun callBegins() {
+            started = now
+        }
+
+        suspend fun wake(id: Long = 1): Boolean = oneToOne.handle(CallEvent.RingWake(0, null, id))
+
+        suspend fun start() {
+            val call = GroupCall(CALL, GROUP, THEM, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), started, started, null, ownStart = false, joinedAtMs = null)
+            known[CALL] = call
+            announcer.started(call)?.let { notifier.notifyIncoming(it) }
+            pass(0)
+        }
+
+        fun ring() {
+            announcer.rang(GroupRingFrame(GROUP, CALL, THEM, US, ageMs = now - started))
+            pass(0)
+        }
+
+        fun ends() {
+            known[CALL] = with(known.getValue(CALL)) { GroupCall(callId, groupId, starterDid, media, GroupCallStatus.ENDED, null, startedAtMs, receivedAtMs, now, ownStart, joinedAtMs) }
+            announcer.callEnded(CALL)
+        }
+
+        suspend fun locks() {
+            oneToOne.environment.closeKeys()
+            announcer.onLocked()
+            oneToOne.handle(CallEvent.AppLocked)
+            oneToOne.handle(CallEvent.SessionClosed)
+        }
+
+        fun opens() {
+            oneToOne.environment.keysOpen = true
+            oneToOne.environment.sessionUsable = true
+        }
+
+        suspend fun answer() = oneToOne.handle(CallEvent.AnswerTapped)
+
+        suspend fun decline() = oneToOne.handle(CallEvent.Decline)
+
+        fun pass(ms: Long) = oneToOne.advance(ms)
+
+        /** [seen], with the generic missed-call notices that were not taken back. */
+        fun got(): List<String> = seen + List(oneToOne.effects.count { it is CallEffect.NotifyMissedCall } - oneToOne.effects.count { it is CallEffect.ClearMissedCall }) { "generic missed" }
+    }
+
+    private class Row(val case: String, val got: List<String>, val phase: CallPhase = CallPhase.IDLE, val muted: Boolean = false, val hidden: Boolean = false, val steps: suspend Phone.() -> Unit)
+
+    private fun check(vararg rows: Row) = rows.forEach { row ->
+        runTest {
+            val phone = Phone(this, row.muted, row.hidden)
+            phone.callBegins()
+
+            row.steps(phone)
+
+            assertEquals(row.case, row.got, phone.got())
+            assertEquals(row.case, row.phase, phone.oneToOne.state.phase)
+        }
+    }
+
+    @Test
+    fun `a group call that woke the phone rings, joins or is missed once, in whatever order its frames are read`() = check(
+        Row("not answered: the group ring replaces the generic one", listOf("group ring")) {
+            wake()
+            ring()
+            start()
+            pass(250)
+        },
+        Row("start first", listOf("group ring")) {
+            wake()
+            start()
+            ring()
+            pass(12_000)
+        },
+        Row("answered, start late", listOf("joined")) {
+            wake()
+            answer()
+            ring()
+            pass(9_000)
+            start()
+            pass(250)
+        },
+        Row("answered, start first", listOf("joined")) {
+            wake()
+            answer()
+            start()
+            pass(1_000)
+            ring()
+            pass(12_000)
+        },
+        Row("answered while the start is awaited", listOf("joined")) {
+            wake()
+            ring()
+            pass(3_000)
+            answer()
+            start()
+            pass(250)
+        },
+        Row("declined while the start is awaited", emptyList(), CallPhase.ENDED) {
+            wake()
+            ring()
+            pass(3_000)
+            decline()
+            start()
+            pass(12_000)
+        },
+        Row("the ring comes twice", listOf("joined")) {
+            wake()
+            answer()
+            start()
+            repeat(2) { ring() }
+        },
+        Row("the start never comes", listOf("missed"), CallPhase.ENDED) {
+            wake()
+            ring()
+            pass(10_250)
+        },
+        Row("over when it is read, not answered", listOf("missed"), CallPhase.ENDED) {
+            wake()
+            start()
+            ends()
+            ring()
+        },
+        Row("over when it is read, answered: the window says so", emptyList(), CallPhase.ENDED) {
+            wake()
+            answer()
+            start()
+            ends()
+            ring()
+        },
+        Row("answered, and the start comes after the wait: it rings by its own rule", listOf("group ring"), CallPhase.ENDED) {
+            wake()
+            answer()
+            ring()
+            pass(10_250)
+            start()
+        },
+        Row("answered, and its ring does not come: it rings while it is on", listOf("group ring")) {
+            wake()
+            answer()
+            start()
+            pass(12_000)
+        },
+        Row("answered, its ring does not come, and the call ends meanwhile", listOf("notice"), CallPhase.ENDED) {
+            wake()
+            answer()
+            start()
+            pass(5_000)
+            ends()
+            pass(12_000)
+        },
+        Row("a one-to-one call is almost over", listOf("group ring")) {
+            wake()
+            engagement.set(true)
+            start()
+            ring()
+            pass(1_000)
+            engagement.set(false)
+            pass(250)
+        },
+        Row("a group call is on", listOf("notice")) {
+            wake()
+            engagement.setGroup(true)
+            start()
+            ring()
+        },
+        Row("the phone's clock is an hour fast: the mediator's age counts", listOf("group ring")) {
+            clockError = 3_600_000
+            wake()
+            ring()
+            start()
+            pass(250)
+        },
+        Row("its start rang here before the late wake did", listOf("group ring")) {
+            start()
+            wake()
+            ring()
+        },
+        Row("its start rang here, and the person answered the generic ring", listOf("group ring", "joined")) {
+            start()
+            wake()
+            answer()
+            ring()
+        },
+    )
+
+    @Test
+    fun `a claimed ring goes on through an app lock, to its answer or to one missed call`() = check(
+        Row("answered after the lock", listOf("joined")) {
+            wake()
+            ring()
+            locks()
+            pass(20_000)
+            assertEquals(CallPhase.PENDING_UNLOCK, oneToOne.state.phase)
+            opens()
+            answer()
+            start()
+            pass(250)
+        },
+        Row("not answered", listOf("missed")) {
+            wake()
+            ring()
+            locks()
+            pass(50_000)
+        },
+        Row("answered before the lock, and the start comes after it", listOf("missed")) {
+            wake()
+            answer()
+            pass(20_000)
+            ring()
+            locks()
+            opens()
+            start()
+            pass(250)
+        },
+        Row("answered before the lock, which comes while the room is looked at", listOf("missed")) {
+            wake()
+            answer()
+            pass(20_000)
+            peekTakes = 1_000
+            start()
+            ring()
+            locks()
+            opens()
+            pass(1_250)
+        },
+    )
+
+    @Test
+    fun `a call whose generic ring ended before its frames were read never rings again, but for one that was answered`() = check(
+        Row("declined", emptyList(), CallPhase.ENDED) {
+            wake()
+            decline()
+            pass(5_000)
+            start()
+            pass(1_000)
+            ring()
+            pass(12_000)
+        },
+        Row("declined, and its ring expired", listOf("notice"), CallPhase.ENDED) {
+            wake()
+            decline()
+            pass(30_000)
+            start()
+            pass(12_000)
+        },
+        Row("missed", listOf("missed")) {
+            wake()
+            pass(41_000)
+            start()
+            ring()
+        },
+        Row("missed beside a second wake: the generic notice is that caller's", listOf("missed", "generic missed")) {
+            wake()
+            wake(id = 2)
+            pass(41_000)
+            start()
+            ring()
+        },
+        Row("missed, and its ring expired: the group call says so", listOf("missed")) {
+            wake()
+            pass(3_600_000)
+            start()
+            pass(2_000)
+        },
+        Row("answered, nothing found in time", listOf("joined")) {
+            wake()
+            answer()
+            pass(20_000)
+            start()
+            ring()
+            pass(250)
+        },
+        Row("answered, and the room does not answer", listOf("group ring")) {
+            wake()
+            answer()
+            pass(20_000)
+            inRoom = null
+            start()
+            ring()
+            pass(250)
+        },
+        Row("answered, and nobody is in the room", listOf("notice")) {
+            wake()
+            answer()
+            pass(20_000)
+            inRoom = 0
+            start()
+            ring()
+            pass(250)
+        },
+        Row("answered, and the app is behind another one", listOf("group ring")) {
+            wake()
+            answer()
+            pass(20_000)
+            oneToOne.environment.inForeground = false
+            start()
+            ring()
+            pass(250)
+        },
+        Row("answered, and its ring expired: it rings, however old", listOf("group ring")) {
+            wake()
+            pass(35_000)
+            answer()
+            pass(30_000)
+            start()
+            pass(2_000)
+        },
+        Row("answered, and another caller rings while the room is looked at", listOf("missed"), CallPhase.PENDING_UNLOCK) {
+            wake()
+            answer()
+            pass(20_000)
+            peekTakes = 1_000
+            start()
+            ring()
+            wake(id = 2)
+            pass(1_250)
+        },
+        Row("answered, over a minute ago", listOf("missed")) {
+            wake()
+            answer()
+            pass(90_000)
+            start()
+            pass(2_000)
+        },
+    )
+
+    @Test
+    fun `the start of a muted or hidden chat, or of a call another ring was up for, leaves the generic ring to its own call`() = check(
+        Row("muted", emptyList(), CallPhase.PENDING_UNLOCK, muted = true) {
+            wake()
+            ring()
+            start()
+            pass(12_000)
+        },
+        Row("hidden: the start's own notification", listOf("notice"), CallPhase.PENDING_UNLOCK, hidden = true) {
+            wake()
+            ring()
+            start()
+            pass(12_000)
+        },
+        Row("a wake that left before the call began", listOf("notice"), CallPhase.PENDING_UNLOCK) {
+            wake()
+            pass(6_000)
+            callBegins()
+            start()
+            ring()
+            pass(12_000)
+        },
+    )
+
+    @Test
+    fun `an offer that takes the generic ring while a start is awaited keeps it, and the start does not ring`() = runTest {
+        val phone = Phone(this)
+        phone.callBegins()
+        phone.wake()
+        phone.answer()
+        phone.ring()
+
+        phone.oneToOne.receive(offer(CallIds.HIGH_ID))
+        phone.pass(250)
+        phone.start()
+
+        assertEquals(CallPhase.ACCEPTING, phone.oneToOne.state.phase)
+        assertEquals(CallIds.HIGH_ID, phone.oneToOne.state.call?.callId)
+        assertEquals(listOf("notice"), phone.got())
+    }
+
+    @Test
+    fun `a late ring for a call the person let go leaves the generic ring of a later call alone`() = runTest {
+        val phone = Phone(this)
+        phone.callBegins()
+        phone.wake()
+        phone.decline()
+        phone.pass(1_000)
+        phone.wake(id = 2)
+
+        phone.start()
+        phone.ring()
+
+        assertEquals(CallPhase.PENDING_UNLOCK, phone.oneToOne.state.phase)
+        assertEquals(emptyList<String>(), phone.got())
+    }
+
+    @Test
+    fun `a call that begins after the person let another ring go rings, once its own ring shows that`() = runTest {
+        val phone = Phone(this)
+        phone.wake()
+        phone.pass(10_000)
+        phone.decline()
+        phone.pass(6_000)
+        phone.callBegins()
+
+        phone.start()
+        assertEquals(emptyList<String>(), phone.got())
+        phone.ring()
+        phone.pass(1_500)
+
+        assertEquals(listOf("group ring"), phone.got())
+    }
+
+    private companion object {
+        const val WALL = 1_700_000_000_000L
+        const val GROUP = "g"
+        const val CALL = "c"
+        const val US = "did:peer:2.us"
+        const val THEM = "did:peer:2.them"
+    }
+}

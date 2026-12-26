@@ -67,4 +67,14 @@ class GroupCallCodecTest {
         assertNull(GroupCallCodec.parseEnd(JSONObject().put("group_id", "g1")))
         assertNull(GroupCallCodec.parseEnd(JSONObject().put("group_id", "g1").put("call_id", "x")))
     }
+
+    @Test
+    fun `a ring key survives a round trip`() {
+        val frame = JSONObject(GroupCallCodec.ringKeyFrameOf(GroupRingKey("g1", secret, 1_800_000_000_000L), "did:a", "did:b"))
+        val parsed = GroupCallCodec.parseRingKey(frame.getJSONObject("body"))!!
+
+        assertEquals("https://didcomm.org/navia/1.0/gcall-ring-key", frame.getString("type"))
+        assertEquals("g1" to 1_800_000_000_000L, parsed.groupId to parsed.n)
+        assertArrayEquals(secret, parsed.key)
+    }
 }

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.gcall
 
+import com.nyx.nyxchat.utils.Base64Url
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -29,6 +30,16 @@ class GroupCallSecretsTest {
         assertEquals(vectors.getString("room_auth"), GroupCallSecrets.roomAuth(GroupCallSecrets.joinToken(secret)))
         assertEquals(vectors.getJSONObject("data_channel").getString("dc_key_hex"), GroupCallSecrets.hex(GroupCallSecrets.dcKey(secret)))
         assertEquals(vectors.getString("pid"), GroupCallSecrets.pidOf(secret, GroupCallSecrets.unhex(vectors.getString("pid_nonce_hex"))!!, did))
+    }
+
+    @Test
+    fun `the ring token and the verifier of a DID match the shared vector`() {
+        val ring = vectors.getJSONObject("ring")
+        val key = GroupCallSecrets.unhex(ring.getString("key_hex"))!!
+        val did = ring.getString("did")
+
+        assertEquals(ring.getString("token"), Base64Url.encode(GroupRingToken.of(key, did)))
+        assertEquals(ring.getString("call_auth"), GroupRingToken.verifierOf(key, did))
     }
 
     @Test

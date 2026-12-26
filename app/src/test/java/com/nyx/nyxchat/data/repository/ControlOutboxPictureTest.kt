@@ -132,6 +132,7 @@ class ControlOutboxPictureTest {
         database.accountDao(),
         database.avatarDao(),
         database.chatDeleteOutboxDao(),
+        database.groupRingKeyDao(),
         InlineTransactionRunner,
         wire,
         scope,

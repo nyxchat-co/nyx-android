@@ -40,6 +40,9 @@ interface GroupCallRepository {
 fun interface GroupCallAnnouncer {
     suspend fun started(call: GroupCall): NotificationKind?
 
+    /** The starter rang this device for its call: a ring that a push already started is that call's from now on. */
+    fun rang(ring: GroupRingFrame) = Unit
+
     /** The person joined or declined [callId]: its ring stops on this device and leaves nothing behind. */
     fun stopRing(callId: String) = Unit
 

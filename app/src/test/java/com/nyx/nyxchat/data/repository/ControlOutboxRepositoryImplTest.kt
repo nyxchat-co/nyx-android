@@ -125,6 +125,7 @@ class ControlOutboxRepositoryImplTest {
         database.accountDao(),
         database.avatarDao(),
         database.chatDeleteOutboxDao(),
+        database.groupRingKeyDao(),
         InlineTransactionRunner,
         wire,
         removePacked = {},
@@ -820,7 +821,7 @@ class ControlOutboxRepositoryImplTest {
         }
         val repo = ControlOutboxRepositoryImpl(
             database.conversationDao(), database.messageDao(), database.messageControlOutboxDao(), database.groupMemberDao(), database.accountDao(),
-            database.avatarDao(), database.chatDeleteOutboxDao(), InlineTransactionRunner, wire, devices = devices, removePacked = {},
+            database.avatarDao(), database.chatDeleteOutboxDao(), database.groupRingKeyDao(), InlineTransactionRunner, wire, devices = devices, removePacked = {},
         ) { now }
         queueChatDelete()
         wire.result = { if (it.to == phone) WireResult.NO_SESSION else WireResult.ACKED }

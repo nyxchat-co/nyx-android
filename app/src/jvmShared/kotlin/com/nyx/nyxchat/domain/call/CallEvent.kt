@@ -77,6 +77,12 @@ sealed interface CallEvent {
     /** A decrypted push that says the caller ended the ring [ringId] before it was answered. */
     data class RingCancelled(val ringId: Long) : CallEvent
 
+    /**
+     * A group call is done with the generic [ring]: the call is [over], or what is left of the ring gives way to the group call's own
+     * window, ring or notification. It applies only while the ring still stands as [seen], so never to one that a 1:1 offer took.
+     */
+    data class GroupRingSettled(val ring: GenericRingPort.Ring, val seen: GenericRing, val over: Boolean) : CallEvent
+
     /** Navia and the database were opened by a user-driven session start (login or a PIN). */
     data object SessionOpened : CallEvent
 

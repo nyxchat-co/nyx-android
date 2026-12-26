@@ -207,7 +207,7 @@ class MediatorAuthAdvertiser @Inject constructor(
      * background delivery is off.
      */
     private suspend fun membersOf(did: String, attrs: AdvertiseAttrs, backgroundDeliveryOn: Boolean, push: Boolean, call: Boolean): JSONObject {
-        val callAuth = if (call && attrs.call == true) callAuthOf(did, attrs.callPeer) else null
+        val callAuth = if (call && attrs.call == true) attrs.callAuth ?: callAuthOf(did, attrs.callPeer) else null
         return JSONObject().apply {
             if (push) {
                 attrs.didClass?.let { put(FIELD_CLASS, it.wire) }

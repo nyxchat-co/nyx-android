@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.CallTokenKat
+import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.navia.WhistleDidOnMainSocketException
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -239,7 +240,7 @@ class CallSignalSenderTest {
     }
 
     @Test
-    fun `a group ring goes to the member with the group's ring token and a ring wake, and not_callable ends it`() = runTest {
+    fun `a group ring and its cancel go to the member with its ring token, each with its wake, and not_callable ends them`() = runTest {
         val member = "did:peer:2.EzMemberGroupDid"
         val control: MediatorControlClient = mock()
         whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Nacked(NackCode.NOT_CALLABLE, null))
@@ -248,18 +249,21 @@ class CallSignalSenderTest {
         val inner = argumentCaptor<String>()
         whenever(navia.packDirectIfOpen(inner.capture(), eq(peer.ourDid), eq(member))).thenReturn("""{"protected":"x"}""")
 
-        val taken = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
-            .ringGroup("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, member, Base64Url.decode("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I")!!, ttlS = 31)
+        val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+        val groupRing = GroupRingSender.Ring("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, member, Base64Url.decode("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I")!!)
 
-        assertFalse(taken)
+        assertFalse(sender.ringGroup(groupRing, ttlS = 31))
+        sender.cancelGroupRing(groupRing)
+
         val members = argumentCaptor<JSONObject>()
-        verify(control, times(1)).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
-        assertEquals(member, members.firstValue.getString("next"))
-        assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", members.firstValue.getString("auth"))
-        assertEquals("ring", members.firstValue.getJSONObject("wake").getString("kind"))
-        assertEquals(31, members.firstValue.getInt("ttl_s"))
-        val ring = JSONObject(inner.firstValue)
-        assertEquals("https://didcomm.org/navia/1.0/gcall-ring", ring.getString("type"))
-        assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", ring.getJSONObject("body").getString("call_id"))
+        verify(control, times(2)).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
+        for (relay in members.allValues) {
+            assertEquals(member, relay.getString("next"))
+            assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", relay.getString("auth"))
+        }
+        assertEquals(listOf("ring" to 31, "cancel" to 60), members.allValues.map { it.getJSONObject("wake").getString("kind") to it.getInt("ttl_s") })
+        val frames = inner.allValues.map(::JSONObject)
+        assertEquals(listOf("gcall-ring", "gcall-end"), frames.map { it.getString("type").removePrefix("https://didcomm.org/navia/1.0/") })
+        for (frame in frames) assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", frame.getJSONObject("body").getString("call_id"))
     }
 }

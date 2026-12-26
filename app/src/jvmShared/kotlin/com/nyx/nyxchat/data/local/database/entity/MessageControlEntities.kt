@@ -150,7 +150,7 @@ data class MessageControlOutboxEntity(
 }
 
 /** The state a [MessageControlOutboxEntity] row owes. */
-enum class ControlOutboxKind { DELETE, EDIT, REACTION, PIN, TIMER, CONFIRM, MERGE, PROFILE_NAME, GROUP_NAME, PROFILE_AVATAR, GROUP_AVATAR, GCALL_START, GCALL_END, DEVICES, SPARE, COPY }
+enum class ControlOutboxKind { DELETE, EDIT, REACTION, PIN, TIMER, CONFIRM, MERGE, PROFILE_NAME, GROUP_NAME, PROFILE_AVATAR, GROUP_AVATAR, GCALL_START, GCALL_END, GCALL_RING_KEY, DEVICES, SPARE, COPY }
 
 /**
  * A message this device deleted or let expire, by the DID it travelled under and the id its sender
