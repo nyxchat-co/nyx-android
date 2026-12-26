@@ -552,7 +552,7 @@
     <string name="paywall_reason_group">Nove grupe zahtevaju pretplatu.</string>
     <string name="paywall_reason_call">Pozivi zahtevaju pretplatu.</string>
     <string name="paywall_reason_contact">Jednom od vas je potrebna pretplata</string>
-    <string name="paywall_reason_contact_note">Oboje koristite Nyx besplatno. Ako jedno od vas uzme pretplatu ili započne besplatan mesec, možete da ćaskate. Drugo ostaje besplatno.</string>
+    <string name="paywall_reason_contact_note">Oboje koristite Nyx besplatno. Ako jedno od vas uzme pretplatu ili započne besplatan mesec, možete da ćaskate. Drugom ostaje besplatno.</string>
     <string name="paywall_reason_linked">Povezanim uređajima je potrebna pretplata naloga.</string>
     <string name="paywall_reason_settings">Izaberite paket.</string>
     <string name="paywall_reason_arrival_code">Kupite aktivacioni kod na nyxchat.co i unesite ga ovde ili nastavite besplatno.</string>
