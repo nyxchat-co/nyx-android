@@ -241,6 +241,7 @@ private fun endedText(state: CallState, name: String?): String {
         ended?.failure == CallFailure.RATE_LIMITED -> stringResource(R.string.call_error_rate_limited)
         ended?.failure == CallFailure.NEEDS_SUBSCRIPTION -> stringResource(R.string.call_error_needs_subscription)
         ended?.failure == CallFailure.UNAVAILABLE || ended?.failure == CallFailure.NO_REPLY -> stringResource(R.string.call_error_unavailable)
+        ended?.failure == CallFailure.GROUP_CALL_UNAVAILABLE -> stringResource(R.string.gcall_error_unavailable)
         ended?.outcome == CallOutcome.FAILED -> stringResource(R.string.call_error_media)
         ended?.outcome == CallOutcome.DECLINED -> stringResource(R.string.call_declined)
         ended?.outcome == CallOutcome.BUSY -> stringResource(R.string.call_busy)

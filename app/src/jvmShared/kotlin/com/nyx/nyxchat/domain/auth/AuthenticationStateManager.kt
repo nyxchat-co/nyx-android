@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.push.usecase.RemovePushRegistrationUseCase
 import com.nyx.nyxchat.domain.tor.usecase.ChooseInitialPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.usecase.navia.NaviaInitializer
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
+import com.nyx.nyxchat.domain.websocket.WebSocketInitializer
 import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CompletableDeferred
@@ -94,6 +95,7 @@ constructor(
     private val workHold: BackupWorkHold,
     private val stayConnected: StayConnectedRepository,
     private val chooseInitialLevel: Provider<ChooseInitialPrivacyLevelUseCase>,
+    private val webSocketInitializer: Provider<WebSocketInitializer>,
 ) : SessionOpenWaiting {
     companion object {
         private const val TAG = "AuthStateManager"
@@ -557,6 +559,9 @@ constructor(
      * A database that does not open closes the gate again and gives its passphrase back. The
      * session stays unauthenticated, and one that a call had kept open past the lock ends.
      *
+     * The message handlers are registered here too, whichever screen took the PIN: the call screen dials by itself, in a process that may
+     * never have built [WebSocketInitializer].
+     *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess]. The setup state turns
      * true with the start and goes back to what it was when the start fails.
@@ -588,6 +593,8 @@ constructor(
             throw e
         }
         _isAuthenticated.value = true
+        // After the flag: an initializer built before it would first see a closed session, and take down the socket a call dials now
+        webSocketInitializer.get().registerHandlers()
     }
 
     private fun cancelLockTeardown() {

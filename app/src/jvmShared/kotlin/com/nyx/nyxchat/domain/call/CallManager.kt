@@ -178,7 +178,7 @@ class CallManager(
             CallEvent.SystemAnswer -> systemAnswer()
             is CallEvent.RingWake -> ringWake(event.sentTimeMs, event.networkNowMs, event.ringId)
             is CallEvent.RingCancelled -> ringCancelled(event.ringId)
-            is CallEvent.GroupRingSettled -> groupRingSettled(event.ring as PushRing, event.seen, event.over)
+            is CallEvent.GroupRingSettled -> groupRingSettled(event.ring as PushRing, event.seen, event.over, event.endSeen)
             CallEvent.SessionOpened -> sessionOpened()
             CallEvent.Authenticated -> authenticated()
             CallEvent.SessionClosed -> sessionClosed()
@@ -542,7 +542,7 @@ class CallManager(
     }
 
     /** Nothing is remembered: the ring was no offer's, so an offer that drains later is not filed by it and has a notice of its own. */
-    private fun groupRingSettled(ring: PushRing, seen: GenericRing, over: Boolean): Boolean {
+    private fun groupRingSettled(ring: PushRing, seen: GenericRing, over: Boolean, endSeen: Boolean): Boolean {
         val stands = when (ring.end) {
             null -> standingUp() == seen
             GenericRing.TAKEN -> false
@@ -553,7 +553,10 @@ class CallManager(
         if (ring === pushRing) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
         ring.end = if (over) GenericRing.NONE else GenericRing.TAKEN
         ringOutcomes.forget(ring.endedAtMs)
-        if (over) return true
+        if (over) {
+            if (seen == GenericRing.ANSWERED && !endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
+            return true
+        }
         // One that held a second wake speaks for that caller too
         if (ring.noticeStands && ring.wakes.size == 1) emit(CallEffect.ClearMissedCall)
         if (phase == CallPhase.ENDED && endedRing === ring && endedRecord == null) {

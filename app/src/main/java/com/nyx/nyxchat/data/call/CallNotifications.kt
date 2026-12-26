@@ -72,9 +72,8 @@ class CallNotifications @Inject constructor(
         val request = callId.hashCode()
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(context, request, GroupCallActivity.ring(context, callId), flags)
-        val answer = PendingIntent.getActivity(context, request, GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING)), flags)
         val decline = PendingIntent.getBroadcast(context, request, GroupCallNotificationReceiver.declineRing(context, callId), flags)
-        return ring(NotificationChannelSpec.CALLS_INCOMING, R.string.gcall_ring_title, open, decline, answer)
+        return ring(NotificationChannelSpec.CALLS_INCOMING, R.string.gcall_ring_title, open, decline, groupJoin(callId))
             .setContentText(strings.getString(R.string.gcall_ring_title))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setFullScreenIntent(open, true)
@@ -82,6 +81,20 @@ class CallNotifications @Inject constructor(
             .build()
             .apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
     }
+
+    /**
+     * The way into the group call [callId], which was answered while its window could not open. The call has not begun here, so it has no
+     * Hang up, and it goes by itself after [timeoutMs].
+     */
+    fun answeredGroup(callId: String, timeoutMs: Long): Notification = NotificationChannelSpec.CALLS_ONGOING.builder(context)
+        .setSmallIcon(R.drawable.logo)
+        .setContentTitle(strings.getString(R.string.call_notification_ongoing))
+        .setContentIntent(groupJoin(callId))
+        .setCategory(NotificationCompat.CATEGORY_CALL)
+        .setOngoing(true)
+        .setSilent(true)
+        .setTimeoutAfter(timeoutMs)
+        .build()
 
     private fun ring(channel: NotificationChannelSpec, @StringRes title: Int, open: PendingIntent, decline: PendingIntent, answer: PendingIntent) = channel.builder(context)
         .setSmallIcon(R.drawable.logo)
@@ -125,6 +138,8 @@ class CallNotifications @Inject constructor(
     }
 
     private fun groupWindow(): PendingIntent = PendingIntent.getActivity(context, REQUEST_GROUP_SHOW, GroupCallActivity.intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private fun groupJoin(callId: String): PendingIntent = PendingIntent.getActivity(context, callId.hashCode(), GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun groupHangUp(): PendingIntent = PendingIntent.getBroadcast(context, REQUEST_GROUP_HANG_UP, GroupCallNotificationReceiver.hangUp(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 

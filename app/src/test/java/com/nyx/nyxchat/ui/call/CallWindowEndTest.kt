@@ -34,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -158,6 +159,15 @@ class CallWindowEndTest {
 
             assertEquals(case.name, case.closes, window.get().isFinishing)
         }
+    }
+
+    @Test
+    fun `a group ring's window says when it shows and when it is gone`() {
+        val window = Robolectric.buildActivity(GroupCallActivity::class.java, GroupCallActivity.ring(RuntimeEnvironment.getApplication(), "c")).setup()
+        verify(ringer).screenShows("c", true)
+
+        window.pause().stop()
+        verify(ringer).screenShows("c", false)
     }
 
     @Test

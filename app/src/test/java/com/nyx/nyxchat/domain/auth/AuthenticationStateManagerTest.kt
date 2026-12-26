@@ -1793,6 +1793,7 @@ class AuthenticationStateManagerTest {
         workHold = workHold,
         stayConnected = stayConnected,
         chooseInitialLevel = chooseLevel,
+        webSocketInitializer = { mock() },
     )
 
     private fun chooseInitialLevelOf(routes: com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository) = ChooseInitialPrivacyLevelUseCase(

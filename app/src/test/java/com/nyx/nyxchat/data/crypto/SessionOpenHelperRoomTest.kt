@@ -297,6 +297,7 @@ class SessionOpenHelperRoomTest {
             workHold = BackupWorkHold(),
             stayConnected = FakeStayConnectedRepository(),
             chooseInitialLevel = { chosenLevel() },
+            webSocketInitializer = { mock() },
         )
         val login: NavigationHandler = mock()
         val watching = launch { AppLockObserver(session, AppLockPolicy(), login, mock(), mock(), mock()).lockWhenChatsAreDamaged() }

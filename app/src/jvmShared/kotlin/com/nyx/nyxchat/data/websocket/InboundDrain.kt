@@ -17,6 +17,9 @@ internal class InboundDrain(
     private var lastDeliveryAt = 0L
     private var settledUpTo = 0L
 
+    /** When a delivery last arrived or was handled: the mediator sends the next ones once these are ACKed. */
+    private var lastWorkAt = 0L
+
     /** When the mediator took in each delivery that is not settled yet, by the frame's digest, which a repeated one shares. */
     private val unsettled = HashMap<String, Long>()
 
@@ -25,6 +28,7 @@ internal class InboundDrain(
     fun onAuthenticated(generation: Int) {
         this.generation = generation
         lastDeliveryAt = awakeMs()
+        lastWorkAt = lastDeliveryAt
         settledUpTo = 0L
         unsettled.clear()
     }
@@ -32,7 +36,9 @@ internal class InboundDrain(
     /** A delivery arrived on the connection of [generation]; what the mediator repeats counts as well. */
     @Synchronized
     fun onDelivery(generation: Int) {
-        if (generation == this.generation) lastDeliveryAt = awakeMs()
+        if (generation != this.generation) return
+        lastDeliveryAt = awakeMs()
+        lastWorkAt = lastDeliveryAt
     }
 
     /** The frame of [digest], which the mediator took in at [receivedAt] on the device clock, is read. */
@@ -44,7 +50,9 @@ internal class InboundDrain(
     /** The frame of [digest] was handled and is ACKed. */
     @Synchronized
     fun onSettled(generation: Int, digest: String) {
-        if (generation == this.generation) unsettled.remove(digest)?.let { settledUpTo = maxOf(settledUpTo, it) }
+        if (generation != this.generation) return
+        lastWorkAt = awakeMs()
+        unsettled.remove(digest)?.let { settledUpTo = maxOf(settledUpTo, it) }
     }
 
     /**
@@ -58,4 +66,8 @@ internal class InboundDrain(
         val quiet = awakeMs() - lastDeliveryAt >= AppConstants.Invite.DRAIN_SETTLE_MS
         return settledUpTo > moment || (quiet && moment <= wallClockMs() - AppConstants.Invite.DRAIN_SETTLE_MS)
     }
+
+    /** How long nothing has come in or been handled, from the AUTH on, and 0 while a delivery that was read waits. Asked only while the connection is authenticated. */
+    @Synchronized
+    fun quietMs(): Long = if (unsettled.isEmpty()) awakeMs() - lastWorkAt else 0
 }

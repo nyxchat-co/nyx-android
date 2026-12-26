@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallHarness
 import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.offer
 import com.nyx.nyxchat.domain.gcall.GroupCall
@@ -25,14 +26,18 @@ import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.GroupRepository
+import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -52,6 +57,10 @@ class GroupRingTakeoverTest {
 
         /** How far the phone's own clock is ahead of the mediator's. */
         var clockError = 0L
+
+        /** When the last message of the mediator's queue was handled. */
+        private var lastMessageAt = 0L
+        private val mediator: WebSocketRepository = mock { on { queueQuietMs() } doAnswer { oneToOne.now - lastMessageAt } }
 
         private val now get() = WALL + test.testScheduler.currentTime
         private var started = 0L
@@ -96,7 +105,7 @@ class GroupRingTakeoverTest {
                 seen += "missed"
             }
         }
-        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, test.backgroundScope, { oneToOne.now }, { now + clockError })
+        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { mediator }, test.backgroundScope, { oneToOne.now }, { now + clockError })
         val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
 
         /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
@@ -146,6 +155,14 @@ class GroupRingTakeoverTest {
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
 
         fun pass(ms: Long) = oneToOne.advance(ms)
+
+        /** [ms] in which older messages come in. */
+        fun backlog(ms: Long) = repeat((ms / 250).toInt()) {
+            lastMessageAt = oneToOne.now
+            pass(250)
+        }
+
+        val notFound get() = oneToOne.state.ended?.failure == CallFailure.GROUP_CALL_UNAVAILABLE
 
         /** [seen], with the generic missed-call notices that were not taken back. */
         fun got(): List<String> = seen + List(oneToOne.effects.count { it is CallEffect.NotifyMissedCall } - oneToOne.effects.count { it is CallEffect.ClearMissedCall }) { "generic missed" }
@@ -222,6 +239,24 @@ class GroupRingTakeoverTest {
             ring()
             pass(10_250)
         },
+        Row("answered, behind a queue of older messages", listOf("joined")) {
+            wake()
+            answer()
+            ring()
+            backlog(6_000)
+            pass(6_000)
+            start()
+            pass(250)
+        },
+        Row("answered, behind a queue that does not end", emptyList(), CallPhase.ENDED) {
+            wake()
+            answer()
+            ring()
+            backlog(14_750)
+            assertEquals(CallPhase.FETCHING, oneToOne.state.phase)
+            backlog(500)
+            assertTrue(notFound)
+        },
         Row("over when it is read, not answered", listOf("missed"), CallPhase.ENDED) {
             wake()
             start()
@@ -234,6 +269,7 @@ class GroupRingTakeoverTest {
             start()
             ends()
             ring()
+            assertFalse(notFound)
         },
         Row("answered, and the start comes after the wait: it rings by its own rule", listOf("group ring"), CallPhase.ENDED) {
             wake()
