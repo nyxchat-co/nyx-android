@@ -29,7 +29,7 @@ import javax.inject.Inject
  * The attributes are those with background delivery on; the writer applies the switch, and the
  * features of the connection. Per DID:
  * - an ACTIVE DIRECT conversation and our group DID: `chat`, with a message wake unless muted or blocked;
- * - our group DID with a ring key: callable with the key's verifier, as a direct chat's DID is with its peer's;
+ * - our group DID with a ring key, while its group may ring: callable with the key's verifier, as a direct chat's DID is with its peer's;
  * - a pending invite, and a PENDING DIRECT conversation younger than the invite TTL: `connection`
  *   with a message wake;
  * - a DID nothing receives on any more: the closing advertise, for a change only.
@@ -104,8 +104,9 @@ class ReceiveDidAttributesReader internal constructor(
         // Read under the advertised DID itself: a linked device's and the new DID of an unconfirmed move have no key. Without one the
         // DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
         val ringKey = ringKeyOf(groupId, deviceOrRoot) ?: return attrs.copy(call = false)
-        val rings = attrs.wake.isNotEmpty() && rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())
-        return attrs.copy(call = true, callAuth = GroupRingToken.verifierOf(ringKey, deviceOrRoot), wake = if (rings) attrs.wake + WakeType.RING else attrs.wake)
+        // A group call's ring is all that reaches this DID by its verifier: while none may ring here nobody is to pay for one
+        if (attrs.wake.isEmpty() || !rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())) return attrs.copy(call = false)
+        return attrs.copy(call = true, callAuth = GroupRingToken.verifierOf(ringKey, deviceOrRoot), wake = attrs.wake + WakeType.RING)
     }
 
     /** ACTIVE: `chat`; PENDING while the inviter can still accept: `connection`; anything else receives nothing. */

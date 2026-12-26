@@ -182,7 +182,7 @@ class ReceiveDidAttributesReaderTest {
     }
 
     @Test
-    fun `our group DID with a ring key is callable with its verifier, and rings while at most 8 are in and it is neither muted nor hidden`() = runTest {
+    fun `our group DID with a ring key is callable with its verifier and rings while at most 8 are in and it is neither muted nor hidden, and is not callable else`() = runTest {
         val messageAndRing = setOf(WakeType.MESSAGE, WakeType.RING)
         data class Case(val name: String, val wake: Set<WakeType>, val members: Int = 8, val mutedUntil: Long? = null, val hidden: Boolean = false)
         val cases = listOf(
@@ -199,7 +199,8 @@ class ReceiveDidAttributesReaderTest {
             ourGroup(muted = false)
             whenever(groupMemberDao.getMemberCount(GROUP_ID)).thenReturn(case.members)
             whenever(conversationDao.getConversationById(GROUP_ID)).thenReturn(row(ConversationType.GROUP, ConversationStatus.ACTIVE).copy(id = GROUP_ID, mutedUntil = case.mutedUntil, isHidden = case.hidden))
-            assertEquals(case.name, AdvertiseAttrs(DidClass.CHAT, case.wake, call = true, callAuth = GroupRingToken.verifierOf(key, OUR_DID)), keyed.attributesFor(OUR_DID, AdvertiseRequest.Changed))
+            val callable = WakeType.RING in case.wake
+            assertEquals(case.name, AdvertiseAttrs(DidClass.CHAT, case.wake, call = callable, callAuth = GroupRingToken.verifierOf(key, OUR_DID).takeIf { callable }), keyed.attributesFor(OUR_DID, AdvertiseRequest.Changed))
         }
     }
 
