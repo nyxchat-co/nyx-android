@@ -1008,22 +1008,48 @@ class CallManagerPushRingTest {
     }
 
     @Test
-    fun `should ring for a wake after a group call rang here unless it is that call's, and never while one holds the phone`() = runTest {
-        // Given: a group call's ring read over the socket
-        val device = CallHarness(this)
-        assertNull(device.manager.claim(device.now))
+    fun `should leave the notice of an ended ring to an offer that may have been its own, whichever was read first`() = runTest {
+        for (settledFirst in listOf(false, true)) {
+            // Given
+            val device = CallHarness(this)
+            device.advance(60_000)
+            val queuedAt = device.now
+            device.handle(wake(transitMs = 0))
+            device.handle(CallEvent.RingCancelled(1))
+            val ring = checkNotNull(device.manager.claim(queuedAt))
 
-        // When its own wake comes late, and 20 s later another caller's
-        device.advance(7_000)
-        val own = device.handle(wake(transitMs = 0, ringId = 1))
-        device.advance(20_000)
-        device.environment.otherCallEngaged = true
-        val duringACall = device.handle(wake(transitMs = 0, ringId = 2))
-        device.environment.otherCallEngaged = false
-        val another = device.handle(wake(transitMs = 0, ringId = 3))
+            // When
+            if (settledFirst) device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false))
+            device.advance(60_000)
+            device.receive(offer(callId), ageMs = 60_000)
+            val settledLast = device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false))
 
-        // Then
-        assertEquals(listOf(false, false, true), listOf(own, duringACall, another))
-        assertEquals(CallPhase.PENDING_UNLOCK, device.state.phase)
+            // Then
+            assertFalse(settledLast)
+            val notices = device.take().filter { it == CallEffect.NotifyMissedCall || it == CallEffect.ClearMissedCall }
+            val expected = if (settledFirst) listOf(CallEffect.NotifyMissedCall, CallEffect.ClearMissedCall, CallEffect.NotifyMissedCall) else listOf(CallEffect.NotifyMissedCall)
+            assertEquals("settled first: $settledFirst", expected, notices)
+        }
+    }
+
+    @Test
+    fun `should ring for a wake after a group call's ring was read unless it can be that call's, and never while one holds the phone`() = runTest {
+        data class Case(val name: String, val readMs: Long, val wakeMs: Long, val rings: Boolean, val engaged: Boolean = false)
+        listOf(
+            Case("read at once, the wake was sent at once", readMs = 0, wakeMs = 2_000, rings = false),
+            Case("read at once, so none was sent later", readMs = 3_999, wakeMs = 4_000, rings = true),
+            Case("read late, the wake was sent after the presence check", readMs = 4_000, wakeMs = 8_000, rings = false),
+            Case("read late, and another caller's wake", readMs = 4_000, wakeMs = 8_001, rings = true),
+            Case("another caller's while a group call is on", readMs = 0, wakeMs = 20_000, rings = false, engaged = true),
+        ).forEach { case ->
+            val device = CallHarness(this)
+            val queuedAt = device.now
+            device.advance(case.readMs)
+            assertNull(device.manager.claim(queuedAt))
+            device.advance(case.wakeMs - case.readMs)
+            device.environment.otherCallEngaged = case.engaged
+
+            assertEquals(case.name, case.rings, device.handle(wake(transitMs = 0)))
+        }
     }
 }

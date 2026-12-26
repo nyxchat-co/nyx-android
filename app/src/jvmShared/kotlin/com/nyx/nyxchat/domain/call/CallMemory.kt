@@ -41,6 +41,11 @@ internal class RingOutcomes(private val capacity: Int = CAPACITY) {
         if (entries.size > capacity) entries.removeFirst()
     }
 
+    /** Takes back what was remembered at [atMs]. */
+    fun forget(atMs: Long) {
+        entries.removeAll { it.atMs == atMs }
+    }
+
     /** The outcome an offer that entered the queue at [queuedAtMs] is filed with, or null when it may ring. */
     fun match(queuedAtMs: Long, nowMs: Long): CallOutcome? {
         while (entries.isNotEmpty() && nowMs - entries.first().atMs > CallConstants.OFFER_TTL_MS) entries.removeFirst()

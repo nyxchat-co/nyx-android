@@ -54,10 +54,21 @@ object CallFreshness {
      * one of them, it is taken to have left when it arrived, the latest it can have, so only a wake that
      * arrives by `queuedAt + 6 s + margin` matches: a later one may be another call's.
      */
-    fun wakeMatchesOffer(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
-        val latestSend = queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS
-        if (receiptMs > latestSend + CallConstants.RING_WAKE_FCM_TTL_MS) return false
-        return receiptMs - (transitOf(sentTimeMs, networkNowMs) ?: 0) <= latestSend
+    fun wakeMatchesOffer(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean = wakeLeftBy(queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS, receiptMs, sentTimeMs, networkNowMs)
+
+    /** Whether a ring wake received at [receiptMs] can have left by [latestSendMs], by the rules of [wakeMatchesOffer]. */
+    fun wakeLeftBy(latestSendMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
+        if (receiptMs > latestSendMs + CallConstants.RING_WAKE_FCM_TTL_MS) return false
+        return receiptMs - (transitOf(sentTimeMs, networkNowMs) ?: 0) <= latestSendMs
+    }
+
+    /**
+     * The latest the wake of a ring that entered the queue at [queuedAtMs] and was read at [readAtMs] can have left. One that is read
+     * well before the presence check is acknowledged by then, so only a wake that was sent at once is on its way.
+     */
+    fun latestWakeOf(queuedAtMs: Long, readAtMs: Long): Long {
+        val check = if (readAtMs - queuedAtMs < READ_BEFORE_CHECK_MS) 0 else CallConstants.RING_WAKE_PRESENCE_CHECK_MS
+        return queuedAtMs + check + RING_WAKE_MATCH_MARGIN_MS
     }
 
     /**
@@ -78,6 +89,9 @@ object CallFreshness {
      * the error of the network time against FCM's `sentTime`.
      */
     private const val RING_WAKE_MATCH_MARGIN_MS = 2_000L
+
+    /** Leaves the acknowledgement two seconds to reach the mediator before its presence check. */
+    private const val READ_BEFORE_CHECK_MS = 4_000L
 
     /** How much later than it did a call can seem to have entered the queue: its frame's own way here, which over Tor takes seconds. */
     private const val QUEUED_AT_ERROR_MS = 5_000L
