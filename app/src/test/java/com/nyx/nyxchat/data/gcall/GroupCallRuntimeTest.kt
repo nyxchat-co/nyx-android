@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
 import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
@@ -32,6 +33,7 @@ import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +99,13 @@ class GroupCallRuntimeTest {
             asked += "flush"
             return ControlFlushSummary(sent = 0, dropped = 0, owed = 0)
         }
+    }
+
+    private val grant = GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)
+
+    private fun liveCall(id: String, ageMs: Long): GroupCall {
+        val at = System.currentTimeMillis() - ageMs
+        return GroupCall(id, GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), at, at, null, ownStart = false, joinedAtMs = null)
     }
 
     private open class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
@@ -396,6 +405,81 @@ class GroupCallRuntimeTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a call in the place of an empty one is the open call of the group, else a new one, and only one per tap`() {
+        class Case(val name: String, val ageMs: Long? = null, val peek: Int? = null, val joins: Boolean = false, val leftIsLive: Boolean = false)
+        listOf(
+            Case("none"),
+            Case("only the call just left", leftIsLive = true),
+            Case("N2 from Y, 7 s old, peek unknown", ageMs = 7_000, joins = true),
+            Case("N2 with n = 1", ageMs = 40_000, peek = 1, joins = true),
+            Case("N2 with n = 0, 40 s old", ageMs = 40_000, peek = 0),
+        ).forEach { case ->
+            runTest {
+                val left = liveCall("0dead", ageMs = 0)
+                val other = case.ageMs?.let { liveCall("1other", it) }
+                val lower = liveCall("00000", ageMs = -60_000)
+                val known = MutableStateFlow(listOfNotNull(left.takeIf { case.leftIsLive }, other))
+                val gate = object : Gate(grant) {
+                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(case.peek)
+                }
+                whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
+                listOfNotNull(left, other, lower).forEach { whenever(calls.get(it.callId)).thenReturn(it) }
+                val outbox = RecordingOutbox()
+                val runtime = runtime(outbox, gate, Room())
+                runtime.onScreenVisible(true)
+                assertNull(runtime.join(GroupCallJoin(left.callId, GroupCallOrigin.CALL_BUTTON), warned = true))
+                runCurrent()
+                runtime.setMuted(true)
+
+                advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
+                runCurrent()
+
+                assertEquals(case.name, GroupCallPhase.ACTIVE, runtime.state.value.phase)
+                assertEquals(case.name, if (case.joins) other!!.callId else outbox.start!!.callId, runtime.state.value.callId)
+                assertEquals("${case.name}: the group is rung", if (case.joins) 0 else 1, outbox.asked.count { it == "start" })
+                assertTrue(case.name, runtime.state.value.self.muted)
+
+                if (case.joins) {
+                    advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
+                    runCurrent()
+                    assertEquals("joined N2 by replacement, alone 8 s", GroupCallFailure.GONE, runtime.state.value.failure)
+                    assertFalse("joined N2 by replacement, alone 8 s", "start" in outbox.asked)
+                } else {
+                    known.value += lower
+                    runCurrent()
+                    assertEquals("both people replace in the same second", lower.callId, runtime.state.value.callId)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `hanging up while the open calls are asked ends everything`() = runTest {
+        val answer = CompletableDeferred<GroupCallPeek>()
+        val gate = object : Gate(grant) {
+            override suspend fun peek(room: String, auth: String) = answer.await()
+        }
+        val left = liveCall("0dead", ageMs = 0)
+        whenever(calls.observeFor(GROUP_ID)).thenReturn(flowOf(listOf(left, liveCall("1other", ageMs = 0))))
+        whenever(calls.get(left.callId)).thenReturn(left)
+        val outbox = RecordingOutbox()
+        val runtime = runtime(outbox, gate, Room())
+        runtime.onScreenVisible(true)
+        assertNull(runtime.join(GroupCallJoin(left.callId, GroupCallOrigin.CALL_BUTTON)))
+        advanceTimeBy(GroupCallRules.EMPTY_ROOM_MS + 1_000)
+        runCurrent()
+        assertEquals(GroupCallPhase.JOINING, runtime.state.value.phase)
+
+        runtime.hangUp()
+        answer.complete(GroupCallPeek(1))
+        runCurrent()
+
+        assertFalse(runtime.state.value.isEngaged)
+        assertEquals(null, runtime.state.value.failure)
+        assertEquals(listOf("end", "flush"), outbox.asked)
     }
 
     @Test

@@ -23,14 +23,18 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   [GroupCallRules.EMPTY_ROOM_JOIN_MS] ends the call for everyone, and a tap on a call button gets a new one ([GroupCallEffect.StartInstead]).
  * - **A room where nobody proves themself.** A joiner no member has proved to in [GroupCallRules.NO_PROOF_MS] leaves it, whoever sits there:
  *   the call is hidden on this device and nothing is announced, since others may be in it.
+ * - **A replacement.** While the runtime looks for a call of the group that began meanwhile, or starts one, the call stays in
+ *   [GroupCallPhase.JOINING] with nothing of its room left, and a hang-up ends it all. A replacement is never replaced itself.
  * - **Microphone and camera.** Everyone starts and joins heard. The camera is on only when the person's own tap asked for video,
  *   and never by an event from outside.
  * - **Hang up** leaves; when no member is left in the room, proven or not, it tells the group the call ended.
  * - **Two starts at once.** A start of the same group with a lower call id that reaches a starter whose own call is younger than
  *   [OWN_START_MOVE_MS] and has no one else in it makes the starter leave its call and join that one. The end is announced only when
  *   our start already went out.
+ *
+ * @property atPhone whether the person has the call in front of them, asked when another would take the place of an empty one
  */
-class GroupCallManager(private val clock: () -> Long) {
+class GroupCallManager(private val atPhone: () -> Boolean = { true }, private val clock: () -> Long) {
 
     private val mutableState = MutableStateFlow(GroupCallState())
     val state: StateFlow<GroupCallState> = mutableState.asStateFlow()
@@ -78,6 +82,12 @@ class GroupCallManager(private val clock: () -> Long) {
         /** The group was told that the call is over. */
         var over = false
 
+        /** It took the place of a call nobody was in: one tap makes one replacement. */
+        var replacement = false
+
+        /** The room was left and another call is being looked for. */
+        var replacing = false
+
         val alone get() = remotes.isEmpty() && strangers.isEmpty()
         var front = true
         var sharingScreen = false
@@ -105,9 +115,19 @@ class GroupCallManager(private val clock: () -> Long) {
         return changed || mutableState.value != before
     }
 
-    private fun apply(event: GroupCallEvent): Boolean = when (event) {
+    private fun apply(event: GroupCallEvent): Boolean = if (session?.replacing == true) replacing(event) else inCall(event)
+
+    /** What counts while the room is left already: the person's own controls and what became of the search. */
+    private fun replacing(event: GroupCallEvent): Boolean = when (event) {
+        is GroupCallEvent.Start, is GroupCallEvent.Join, is GroupCallEvent.SetMuted, is GroupCallEvent.SetCamera, is GroupCallEvent.RouteChanged, GroupCallEvent.HangUp, GroupCallEvent.Removed -> inCall(event)
+        is GroupCallEvent.NotReplaced -> event.callId == session?.callId && end(GroupCallFailure.GONE, tell = false)
+        else -> false
+    }
+
+    private fun inCall(event: GroupCallEvent): Boolean = when (event) {
         is GroupCallEvent.Start -> start(event)
         is GroupCallEvent.Join -> join(event)
+        is GroupCallEvent.NotReplaced -> false
         is GroupCallEvent.Opened -> opened(event.token)
         is GroupCallEvent.OpenFailed -> if (current(event.token)) end(event.failure, tell = false) else false
         is GroupCallEvent.Granted -> granted(event.token)
@@ -164,9 +184,9 @@ class GroupCallManager(private val clock: () -> Long) {
     }
 
     private fun start(event: GroupCallEvent.Start): Boolean {
-        if (phase.isLive()) return false
+        if (!mayBegin(event.replaces)) return false
         val s = Session(event.start.callId, event.start.groupId, event.ourDid, event.start.media == GroupCallMedia.VIDEO, origin = null, roster = event.roster)
-        begin(s)
+        begin(s, event.replaces)
         emit(GroupCallEffect.OpenRoom(s.token, s.ourDid, s.callId))
         pendingStart = event.start
         return true
@@ -176,15 +196,23 @@ class GroupCallManager(private val clock: () -> Long) {
     private var pendingStart: GroupCallStart? = null
 
     private fun join(event: GroupCallEvent.Join): Boolean {
-        if (phase.isLive()) return false
+        if (!mayBegin(event.replaces)) return false
         val call = event.call
         val s = Session(call.callId, call.groupId, event.ourDid, event.video, event.origin, event.roster)
-        begin(s)
+        begin(s, event.replaces)
         emit(GroupCallEffect.RequestJoin(s.token, s.callId))
         return true
     }
 
-    private fun begin(s: Session) {
+    /** Nothing is on, or what is on still looks for its replacement and this is it. */
+    private fun mayBegin(replaces: String?): Boolean = if (replaces == null) !phase.isLive() else session?.replacing == true && session?.callId == replaces && phase.isLive()
+
+    private fun begin(s: Session, replaces: String?) {
+        if (replaces != null) {
+            s.replacement = true
+            s.micMuted = session?.micMuted == true
+            s.cameraOn = session?.cameraOn == true
+        }
         session = s
         failure = null
         s.token = ++lastToken
@@ -304,7 +332,14 @@ class GroupCallManager(private val clock: () -> Long) {
     }
 
     private fun startInstead(s: Session) {
-        if (s.origin == GroupCallOrigin.CALL_BUTTON && !s.met) emit(GroupCallEffect.StartInstead(s.groupId, s.cameraOn, s.micMuted))
+        if (s.origin != GroupCallOrigin.CALL_BUTTON || s.met || s.replacement || !atPhone()) return
+        s.replacing = true
+        s.remotes.clear()
+        s.strangers.clear()
+        s.connectedAt = null
+        failure = null
+        phase = GroupCallPhase.JOINING
+        emit(GroupCallEffect.StartInstead(s.callId, s.groupId))
     }
 
     /** The room is gone from under an active call: the seat is asked for again, under a new pseudonym, for [RECONNECT_WINDOW_MS]. */
@@ -409,7 +444,9 @@ class GroupCallManager(private val clock: () -> Long) {
     private fun end(why: GroupCallFailure?, tell: Boolean): Boolean {
         val s = session ?: return false
         if (!phase.isLive()) return false
-        emit(GroupCallEffect.Disconnect(s.callId))
+        // The room was left, and its end told, when the search for a replacement began
+        if (!s.replacing) emit(GroupCallEffect.Disconnect(s.callId))
+        s.replacing = false
         // Only someone who was in the call can say it is over
         if (tell && s.connectedAt != null) {
             // Someone who never proved themself to us still counts: they may be in a call with the others

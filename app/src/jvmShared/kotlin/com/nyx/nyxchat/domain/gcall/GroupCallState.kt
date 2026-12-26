@@ -62,11 +62,14 @@ data class GroupCallState(
 
 /** What happens to a group call. */
 sealed interface GroupCallEvent {
-    /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. */
-    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>) : GroupCallEvent
+    /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. It may take the place of the call [replaces]. */
+    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>, val replaces: String? = null) : GroupCallEvent
 
-    /** The person joins [call], as [GroupCallJoin] says. */
-    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false) : GroupCallEvent
+    /** The person joins [call], as [GroupCallJoin] says. It may take the place of the call [replaces]. */
+    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false, val replaces: String? = null) : GroupCallEvent
+
+    /** Nothing took the place of the call [callId]. */
+    data class NotReplaced(val callId: String) : GroupCallEvent
 
     data class Opened(val token: Int) : GroupCallEvent
 
@@ -177,8 +180,8 @@ sealed interface GroupCallEffect {
     /** The call this one gives way to, when two were started at once: join it next, [muted] as the person left this one. */
     data class JoinLower(val call: GroupCall, val muted: Boolean) : GroupCallEffect
 
-    /** Nobody was in the call a tap on a call button joined: start one in [groupId], with the microphone and the camera as they were, if the person still looks at the call. */
-    data class StartInstead(val groupId: String, val video: Boolean, val muted: Boolean) : GroupCallEffect
+    /** The call [callId], which a tap on a call button joined, had nobody in it: another open call of [groupId] is joined in its place, or one is started. */
+    data class StartInstead(val callId: String, val groupId: String) : GroupCallEffect
 
     /** The media came back after a drop: keys go out again and are asked for. */
     data object Rekey : GroupCallEffect

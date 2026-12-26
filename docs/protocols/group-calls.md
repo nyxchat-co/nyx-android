@@ -129,9 +129,12 @@ stops it for good. The joiner does not mark the call ended and announces nothing
 follow that call again while the app runs. A starter waits without end here too.
 
 When the first time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
-After a tap on a call button a new call then starts, after either time, in the same group by itself, with the microphone and the camera as they were and
-under the same answer to the IP sheet, since the person asked to call this group, but only while the call screen is in front of them and
-the app is unlocked. Otherwise the screen says that the call has ended.
+After a tap on a call button another call takes its place, after either time, with the microphone and the camera as they were and under the
+same answer to the IP sheet, since the person asked to call this group. It does so only while the call screen is in front of them and the
+app is unlocked, and only once per tap: the second empty call ends for good. A member may have begun a call meanwhile, so the open calls
+of the group, without the one just left, are asked first as a tap asks them ("The banner"), and the one that is on is joined; a new call
+starts when none is. The screen says "Connecting…" while they are asked, and a hang-up there ends everything. Otherwise the screen says
+that the call has ended.
 
 ### Microphone and camera
 

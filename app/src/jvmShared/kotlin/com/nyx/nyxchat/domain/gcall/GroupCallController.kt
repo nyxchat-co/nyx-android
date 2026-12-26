@@ -28,6 +28,9 @@ interface GroupCallController {
     /** How many are in [call]'s room now, on the route a join of it takes. */
     suspend fun peek(call: GroupCall): GroupCallPeek
 
+    /** The lowest open call of [groupId] other than [except] that a start joins instead, or null when a start is right. It asks each room. */
+    suspend fun callToJoin(groupId: String, except: String? = null): String?
+
     /** The strip or a tap starts asking about [call]'s room: the route keeps it apart until the matching [stopPeeking]. */
     fun startPeeking(call: GroupCall)
 

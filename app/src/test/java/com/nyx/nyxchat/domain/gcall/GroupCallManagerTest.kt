@@ -91,7 +91,7 @@ class GroupCallManagerTest {
     fun `should end a joined call nobody is in, and start one in its place only for a tap on a call button`() {
         val ended = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId))
         listOf(
-            Triple(GroupCallOrigin.CALL_BUTTON, 8_000L, ended + GroupCallEffect.StartInstead("g1", video = false, muted = true)),
+            Triple(GroupCallOrigin.CALL_BUTTON, 8_000L, ended + GroupCallEffect.StartInstead(callId, "g1")),
             Triple(GroupCallOrigin.STRIP, 20_000L, ended),
             Triple(GroupCallOrigin.RING, 20_000L, ended),
         ).forEach { (origin, after, expected) ->
@@ -106,7 +106,9 @@ class GroupCallManagerTest {
             m.handle(GroupCallEvent.Tick)
 
             assertEquals("$origin", expected, m.drainEffects())
-            assertEquals("$origin", GroupCallFailure.GONE, m.state.value.failure)
+            val replaced = origin == GroupCallOrigin.CALL_BUTTON
+            assertEquals("$origin", if (replaced) GroupCallPhase.JOINING else GroupCallPhase.ENDED, m.state.value.phase)
+            assertEquals("$origin", if (replaced) null else GroupCallFailure.GONE, m.state.value.failure)
         }
     }
 
@@ -126,7 +128,7 @@ class GroupCallManagerTest {
                 GroupCallOrigin.CALL_BUTTON,
                 listOf(0L to silent),
                 30_000,
-                leftUnproven + GroupCallEffect.StartInstead("g1", video = false, muted = false),
+                leftUnproven + GroupCallEffect.StartInstead(callId, "g1"),
             ),
             Case(
                 "silent pids that change every 15 s",
@@ -162,7 +164,7 @@ class GroupCallManagerTest {
                 now = begun + at
                 case.events.filter { it.first in (at - 999)..at }.forEach { m.handle(it.second) }
                 m.handle(GroupCallEvent.Tick)
-                if (leftAt == null && m.state.value.phase == GroupCallPhase.ENDED) leftAt = at
+                if (leftAt == null && m.state.value.phase != GroupCallPhase.ACTIVE && m.state.value.phase != GroupCallPhase.RECONNECTING) leftAt = at
             }
             assertEquals(case.name, case.leftAt, leftAt)
             assertEquals(case.name, case.how, m.drainEffects().filterNot { it is GroupCallEffect.Rekey })
@@ -174,7 +176,7 @@ class GroupCallManagerTest {
         val end = GroupCallEvent.EndSeen(callId)
         val bobCame = listOf(GroupCallEvent.RemoteJoined("pid-bob"), GroupCallEvent.Proven("pid-bob", bob))
         val gone = listOf(GroupCallEffect.Disconnect(callId))
-        val replaced = gone + GroupCallEffect.StartInstead("g1", video = false, muted = false)
+        val replaced = gone + GroupCallEffect.StartInstead(callId, "g1")
         class Case(val name: String, val origin: GroupCallOrigin, val events: List<GroupCallEvent>, val left: List<GroupCallEffect>?)
         listOf(
             Case("alone", GroupCallOrigin.STRIP, listOf(end), gone),
@@ -193,7 +195,7 @@ class GroupCallManagerTest {
 
             val left = m.drainEffects().filter { it is GroupCallEffect.Disconnect || it is GroupCallEffect.AnnounceEnd || it is GroupCallEffect.StartInstead }
             assertEquals(case.name, case.left.orEmpty(), left)
-            assertEquals(case.name, if (case.left == null) null else GroupCallFailure.GONE, m.state.value.failure)
+            assertEquals(case.name, if (case.left == gone) GroupCallFailure.GONE else null, m.state.value.failure)
         }
     }
 
@@ -204,7 +206,7 @@ class GroupCallManagerTest {
         now += 15_000
         m.handle(GroupCallEvent.RemoteLeft("pid-bob"))
 
-        listOf(7_999L to GroupCallPhase.ACTIVE, 1L to GroupCallPhase.ENDED).forEach { (more, phase) ->
+        listOf(7_999L to GroupCallPhase.ACTIVE, 1L to GroupCallPhase.JOINING).forEach { (more, phase) ->
             now += more
             m.handle(GroupCallEvent.Tick)
             assertEquals(phase, m.state.value.phase)
