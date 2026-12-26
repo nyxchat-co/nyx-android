@@ -42,6 +42,8 @@ object GroupRingMerge {
      */
     fun afterWait(generic: GenericRing, ofLaterCall: Boolean, wakes: Boolean): StartStep = when {
         generic == GenericRing.NONE -> StartStep.ANNOUNCE
+        // Else the ring would run out as an ended call beside one that is on
+        generic == GenericRing.ANSWERED && wakes && !ofLaterCall -> StartStep.RING_AFTER_ANSWER
         generic.isUp || generic == GenericRing.TAKEN || !wakes -> StartStep.NOTICE
         ofLaterCall -> StartStep.ANNOUNCE
         generic == GenericRing.CONSENTED -> StartStep.RING_AFTER_ANSWER
@@ -77,6 +79,8 @@ object GroupRingMerge {
      * @property starter the root group DID of the call's starter, and [ringer] that of the ring's sender: a linked device starts and rings for its root
      * @property settled the call was joined or declined on this phone
      * @property rang the start rang here by itself, before the generic ring was claimed
+     * @property busy a group call holds the phone
+     * @property finishing a 1:1 call that is over still holds it, until its end went out
      * @property ageMs how long ago the call reached the mediator, by its ring
      * @property waitOver the start was waited for long enough
      */
@@ -89,6 +93,7 @@ object GroupRingMerge {
         val settled: Boolean,
         val rang: Boolean,
         val busy: Boolean,
+        val finishing: Boolean,
         val ageMs: Long,
         val waitOver: Boolean,
     )
@@ -103,7 +108,8 @@ object GroupRingMerge {
             generic == GenericRing.UNLOCKING -> Outcome.WAIT
             call == null -> if (waitOver) Outcome.OVER else Outcome.WAIT
             call.status != GroupCallStatus.LIVE || call.groupId != groupId || starter != ringer -> Outcome.OVER
-            busy -> Outcome.NOTICE
+            busy || (finishing && waitOver) -> Outcome.NOTICE
+            finishing -> Outcome.WAIT
             // However long the PIN took: age stops a ring, and there is none left to stop
             generic == GenericRing.ANSWERED -> Outcome.JOIN
             generic == GenericRing.CONSENTED -> Outcome.PEEK

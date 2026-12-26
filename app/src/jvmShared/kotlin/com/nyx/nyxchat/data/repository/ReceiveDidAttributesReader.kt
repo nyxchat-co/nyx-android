@@ -146,6 +146,7 @@ class ReceiveDidAttributesReader internal constructor(
     companion object {
         /** Whether a chat takes a ring now: not muted at all, a timed mute included, not hidden, and no group too large to ring ([members], 0 for a direct chat). */
         internal fun rings(mutedUntil: Long?, hidden: Boolean, members: Int, now: Long): Boolean = !hidden &&
-            members <= GroupCallRules.RING_MAX_MEMBERS && (mutedUntil == null || mutedUntil <= now)
+            members <= GroupCallRules.RING_MAX_MEMBERS &&
+            (mutedUntil == null || mutedUntil <= now)
     }
 }

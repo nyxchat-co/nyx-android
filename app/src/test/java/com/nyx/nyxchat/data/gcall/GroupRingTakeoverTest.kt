@@ -22,6 +22,7 @@ import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.GroupRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -43,6 +44,7 @@ class GroupRingTakeoverTest {
 
         /** How many the room holds, null while it does not answer. */
         var inRoom: Int? = 2
+        var peekTakes = 0L
 
         /** How far the phone's own clock is ahead of the mediator's. */
         var clockError = 0L
@@ -58,7 +60,12 @@ class GroupRingTakeoverTest {
             onBlocking { getMemberCount(GROUP) } doReturn 3
         }
         private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
-        private val gate: GroupCallGatePort = mock { onBlocking { peek(any(), any()) } doSuspendableAnswer { GroupCallPeek(inRoom) } }
+        private val gate: GroupCallGatePort = mock {
+            onBlocking { peek(any(), any()) } doSuspendableAnswer {
+                delay(peekTakes)
+                GroupCallPeek(inRoom)
+            }
+        }
         private val notifier = object : IncomingNotifier {
             override fun notifyIncoming(kind: NotificationKind) {
                 seen += "notice"
@@ -107,7 +114,13 @@ class GroupRingTakeoverTest {
         suspend fun locks() {
             oneToOne.environment.closeKeys()
             announcer.onLocked()
+            oneToOne.handle(CallEvent.AppLocked)
             oneToOne.handle(CallEvent.SessionClosed)
+        }
+
+        fun opens() {
+            oneToOne.environment.keysOpen = true
+            oneToOne.environment.sessionUsable = true
         }
 
         suspend fun answer() = oneToOne.handle(CallEvent.AnswerTapped)
@@ -204,6 +217,36 @@ class GroupRingTakeoverTest {
             ends()
             ring()
         },
+        Row("answered, and the start comes after the wait: it rings by its own rule", listOf("group ring"), CallPhase.ENDED) {
+            wake()
+            answer()
+            ring()
+            pass(10_250)
+            start()
+        },
+        Row("answered, and its ring does not come: it rings while it is on", listOf("group ring")) {
+            wake()
+            answer()
+            start()
+            pass(12_000)
+        },
+        Row("answered, its ring does not come, and the call ends meanwhile", listOf("notice"), CallPhase.ENDED) {
+            wake()
+            answer()
+            start()
+            pass(5_000)
+            ends()
+            pass(12_000)
+        },
+        Row("a one-to-one call is almost over", listOf("group ring")) {
+            wake()
+            engagement.set(true)
+            start()
+            ring()
+            pass(1_000)
+            engagement.set(false)
+            pass(250)
+        },
         Row("a group call is on", listOf("notice")) {
             wake()
             engagement.setGroup(true)
@@ -238,8 +281,7 @@ class GroupRingTakeoverTest {
             locks()
             pass(20_000)
             assertEquals(CallPhase.PENDING_UNLOCK, oneToOne.state.phase)
-            oneToOne.environment.keysOpen = true
-            oneToOne.environment.sessionUsable = true
+            opens()
             answer()
             start()
             pass(250)
@@ -249,6 +291,27 @@ class GroupRingTakeoverTest {
             ring()
             locks()
             pass(50_000)
+        },
+        Row("answered before the lock, and the start comes after it", listOf("missed")) {
+            wake()
+            answer()
+            pass(20_000)
+            ring()
+            locks()
+            opens()
+            start()
+            pass(250)
+        },
+        Row("answered before the lock, which comes while the room is looked at", listOf("missed")) {
+            wake()
+            answer()
+            pass(20_000)
+            peekTakes = 1_000
+            start()
+            ring()
+            locks()
+            opens()
+            pass(1_250)
         },
     )
 
@@ -272,6 +335,13 @@ class GroupRingTakeoverTest {
         },
         Row("missed", listOf("missed")) {
             wake()
+            pass(41_000)
+            start()
+            ring()
+        },
+        Row("missed beside a second wake: the generic notice is that caller's", listOf("missed", "generic missed")) {
+            wake()
+            wake(id = 2)
             pass(41_000)
             start()
             ring()
@@ -324,6 +394,16 @@ class GroupRingTakeoverTest {
             pass(30_000)
             start()
             pass(2_000)
+        },
+        Row("answered, and another caller rings while the room is looked at", listOf("missed"), CallPhase.PENDING_UNLOCK) {
+            wake()
+            answer()
+            pass(20_000)
+            peekTakes = 1_000
+            start()
+            ring()
+            wake(id = 2)
+            pass(1_250)
         },
         Row("answered, over a minute ago", listOf("missed")) {
             wake()

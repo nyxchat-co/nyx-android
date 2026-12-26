@@ -25,7 +25,7 @@ class GroupRingMergeTest {
             Row(GenericRing.NONE, StartStep.ANNOUNCE, neverWakes = StartStep.ANNOUNCE),
             Row(GenericRing.WAITING, StartStep.NOTICE),
             Row(GenericRing.UNLOCKING, StartStep.NOTICE),
-            Row(GenericRing.ANSWERED, StartStep.NOTICE),
+            Row(GenericRing.ANSWERED, StartStep.RING_AFTER_ANSWER, ofLaterCall = StartStep.NOTICE),
             Row(GenericRing.TAKEN, StartStep.NOTICE),
             Row(GenericRing.CONSENTED, StartStep.RING_AFTER_ANSWER, ofLaterCall = StartStep.ANNOUNCE),
             Row(GenericRing.MISSED, StartStep.MISSED, ofLaterCall = StartStep.ANNOUNCE),
@@ -46,6 +46,7 @@ class GroupRingMergeTest {
         val settled: Boolean = false,
         val rang: Boolean = false,
         val busy: Boolean = false,
+        val finishing: Boolean = false,
         val ageMs: Long = 45_000,
         val waitOver: Boolean = false,
     )
@@ -74,9 +75,11 @@ class GroupRingMergeTest {
             Row("answered, and the ring is gone", Outcome.PEEK, call(), GenericRing.CONSENTED, ageMs = 90_000),
             Row("answered, the ring is gone, start not read", Outcome.WAIT, null, GenericRing.CONSENTED),
             Row("another call is on", Outcome.NOTICE, call(), GenericRing.ANSWERED, busy = true),
+            Row("another call is almost over", Outcome.WAIT, call(), GenericRing.ANSWERED, finishing = true),
+            Row("another call is almost over, wait over", Outcome.NOTICE, call(), GenericRing.ANSWERED, finishing = true, waitOver = true),
             Row("too old", Outcome.NOTICE, call(), ageMs = 45_001),
         ).forEach { row ->
-            val facts = with(row) { GroupRingMerge.Facts(generic, call, "g", call?.starterDid, ringer, settled, rang, busy, ageMs, waitOver) }
+            val facts = with(row) { GroupRingMerge.Facts(generic, call, "g", call?.starterDid, ringer, settled, rang, busy, finishing, ageMs, waitOver) }
 
             assertEquals(row.case, row.outcome, GroupRingMerge.outcome(facts))
         }

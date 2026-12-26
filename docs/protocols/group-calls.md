@@ -86,16 +86,18 @@ Neither holds up the lane it came on.
 | The generic ring | The call | What the person gets |
 |---|---|---|
 | Rings | Live and younger than 45 s | The group call's own ring in its place |
-| Answered | Live | It joins, once the PIN is in |
+| Answered | Live | It joins, once the PIN is in. With the start alone it rings after the 10 s |
 | Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
 | Declined | Any | Nothing more |
-| Ran out, or was cancelled | Any | The generic missed call becomes the group call's |
+| Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
+| Answered, and the app locked or another call rings since | Any | One missed call |
+| Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
 | Rings | Over, not started by the member that rang, or no start within 10 s | One missed call |
-| Answered | Over, or no start within 10 s | "Call ended" |
+| Answered | Over, or no start within 10 s | "Call ended"; a start that still comes has its own rule |
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
 | Rings | Rings here already from its start | The generic ring ends |
-| None | Its `gcall-ring` was read | The start's own rule; a wake that arrives after that and can only be this call's does not ring |
+| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
 
 The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or

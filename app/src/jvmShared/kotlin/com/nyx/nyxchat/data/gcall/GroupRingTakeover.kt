@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.gcall.GroupRingMerge
 import com.nyx.nyxchat.domain.gcall.GroupRingMerge.Outcome
@@ -110,8 +111,9 @@ class GroupRingTakeover @Inject constructor(
         // The call's own frame comes right behind the start, if it still comes
         if (!seen.isUp && call.callId !in ofLaterCalls) delay(RING_BEHIND_START_MS)
         if (call.callId in taken) return
+        val live = calls.get(call.callId)?.status == GroupCallStatus.LIVE
         seen = generic.get().look(ring, queuedAt)
-        when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId))) {
+        when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId)).takeIf { live || it == StartStep.MISSED }) {
             StartStep.ANNOUNCE -> show(call, true)
             // As old as makes the announcer look into the room first
             StartStep.RING_AFTER_ANSWER -> show(call.aged(CallConstants.QUEUED_OFFER_MIN_AGE_MS), settle(ring, seen, over = false))
@@ -176,7 +178,10 @@ class GroupRingTakeover @Inject constructor(
             }
             if (outcome == Outcome.PEEK && call != null) outcome = GroupRingMerge.onPeek(gate.countSoon(call), environment.inForeground())
             // Refused when the person answered or declined meanwhile or an offer took the ring, which changes the outcome
-            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER)) continue
+            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER)) {
+                delay(POLL_MS)
+                continue
+            }
             Logger.i(TAG, "Group ring taken over: $outcome")
             when (outcome) {
                 Outcome.JOIN -> {
@@ -186,8 +191,11 @@ class GroupRingTakeover @Inject constructor(
                 Outcome.RING -> call?.let { show(it.aged(if (seen.isUp) monotonic.elapsedRealtimeMs() - queuedAt else CallConstants.QUEUED_OFFER_MIN_AGE_MS), true) }
                 Outcome.NOTICE -> showWithoutRing(ring.callId, show)
                 Outcome.MISSED -> ringer.missed(ring.callId)
-                // The window of an answered ring says that the call ended
-                Outcome.OVER -> if (seen == GenericRing.WAITING) ringer.missed(ring.callId)
+                Outcome.OVER -> when {
+                    seen == GenericRing.WAITING -> ringer.missed(ring.callId)
+                    // The window of the answered ring said that the call ended, so a start that still comes has its own rule
+                    call == null -> taken -= ring.callId
+                }
                 else -> Unit
             }
             return
@@ -214,7 +222,8 @@ class GroupRingTakeover @Inject constructor(
         ringer = devices.get().rootOf(ring.from),
         settled = ring.callId in settled || call?.joinedAtMs != null,
         rang = ring.callId in rang,
-        busy = engagement.isCallEngaged.value,
+        busy = engagement.groupEngaged,
+        finishing = engagement.oneToOneEngaged,
         ageMs = monotonic.elapsedRealtimeMs() - queuedAt,
         waitOver = waitOver,
     )
