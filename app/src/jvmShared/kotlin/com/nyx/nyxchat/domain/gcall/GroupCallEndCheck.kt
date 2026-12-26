@@ -26,6 +26,9 @@ class GroupCallEndCheck @Inject constructor(
 ) {
     private val running = ConcurrentHashMap<String, Job>()
 
+    /** The calls whose room was not seen with someone in it yet. */
+    private val undecided = ConcurrentHashMap.newKeySet<String>()
+
     /** Runs [end] once [call] is found to be over. One check per call runs at a time, and joining the call stops it. */
     fun start(call: GroupCall, end: suspend () -> Unit) {
         val check = scope.launch(start = CoroutineStart.LAZY) {
@@ -43,12 +46,24 @@ class GroupCallEndCheck @Inject constructor(
             }
             joined.cancel()
         }
-        check.invokeOnCompletion { running.remove(call.callId, check) }
-        if (running.putIfAbsent(call.callId, check) == null) check.start() else check.cancel()
+        if (running.putIfAbsent(call.callId, check) != null) {
+            check.cancel()
+            return
+        }
+        undecided += call.callId
+        check.invokeOnCompletion {
+            undecided -= call.callId
+            running.remove(call.callId, check)
+        }
+        check.start()
     }
+
+    /** Whether [callId] was said to be over and its room has not answered yet, or answered so and the end is being written down. */
+    fun isUndecided(callId: String): Boolean = callId in undecided
 
     private suspend fun isOn(call: GroupCall): Boolean {
         if (!hasSomeone(call)) return false
+        undecided -= call.callId
         delay(AGAIN_MS)
         return hasSomeone(call)
     }

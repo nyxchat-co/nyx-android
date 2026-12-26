@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.control.ChatTimerCodec
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.DeviceFrames
+import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
@@ -22,13 +23,16 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -65,6 +69,7 @@ class ControlOutboxQuietTest {
     private var now = NOW
     private var result = WireResult.ACKED
     private val sent = mutableListOf<Pair<String, String>>()
+    private val envelopes = mutableListOf<String>()
     private val scope = TestScope(UnconfinedTestDispatcher())
     private val receiptReleases = mutableListOf<Pair<String, String>>()
     private val receipts = object : DeliveredReceiptQueue {
@@ -81,6 +86,7 @@ class ControlOutboxQuietTest {
     private val wire = object : ControlWire {
         override suspend fun send(envelope: String, from: String, to: String): WireResult {
             sent += JSONObject(envelope).getString("type") to to
+            envelopes += envelope
             duringSend(to)
             return result
         }
@@ -125,6 +131,7 @@ class ControlOutboxQuietTest {
         database.accountDao(),
         database.avatarDao(),
         database.chatDeleteOutboxDao(),
+        database.groupRingKeyDao(),
         InlineTransactionRunner,
         wire,
         scope,
@@ -448,5 +455,57 @@ class ControlOutboxQuietTest {
         assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed().filter { it.first == ControlOutboxKind.GCALL_START })
         repo.releaseBehind(MEMBER_A)
         assertEquals(emptyList<Pair<String, String>>(), sent)
+    }
+
+    @Test
+    fun `our ring key is owed to each member once, goes behind a frame to it as the key is then, and a withdrawn one goes to nobody`() = runTest {
+        suspend fun ownKey() = database.groupRingKeyDao().keyOf(OWN_GROUP, OWN_GROUP_DID)!!
+        assertTrue("the first pass makes a key", repo.reconcileGroupRingKey(OWN_GROUP))
+        assertFalse("the next one changes nothing", repo.reconcileGroupRingKey(OWN_GROUP))
+        repo.flush()
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+
+        val first = ownKey()
+        database.groupRingKeyDao().markSent(OWN_GROUP, "did:peer:2.EzGone", now)
+        assertTrue("a DID that holds it is gone", repo.reconcileGroupRingKey(OWN_GROUP))
+        repo.releaseBehind(MEMBER_A)
+
+        assertEquals(listOf(DidCommTypes.GCALL_RING_KEY to MEMBER_A), sent)
+        val carried = GroupCallCodec.parseRingKey(JSONObject(envelopes.last()).getJSONObject("body"))!!
+        assertArrayEquals(ownKey(), carried.key)
+        assertFalse(first.contentEquals(carried.key))
+
+        database.groupRingKeyDao().clearSent(MEMBER_A)
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        database.groupRingKeyDao().withdraw()
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(1, sent.size)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a ring key waits past the life of a call without keeping a pass owed, and one that is refused is owed again`() = runTest {
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        now += 31 * DAY
+        assertEquals(ControlFlushSummary(sent = 0, dropped = 0, owed = 0), repo.flush())
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+
+        result = WireResult.REFUSED
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+
+        assertFalse("the key itself stays", repo.reconcileGroupRingKey(OWN_GROUP))
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+    }
+
+    @Test
+    fun `a member that moved to another DID is owed the same ring key there`() = runTest {
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        database.groupMemberDao().moveDid(OWN_GROUP, from = MEMBER_A, to = "did:key:zMemberAMoved", at = now)
+
+        assertFalse(repo.reconcileGroupRingKey(OWN_GROUP))
+
+        assertTrue(ControlOutboxKind.GCALL_RING_KEY to "did:key:zMemberAMoved" in owed())
     }
 }

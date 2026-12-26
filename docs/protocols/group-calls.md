@@ -12,11 +12,11 @@ Types are under `https://didcomm.org/`. Constants are `domain/gcall/GroupCallMod
 - The SFU (LiveKit) carries media and the key messages between participants, and nothing else. It never receives a
   DID, an account, a name, a group id or a media key.
 - A start is an ordinary group message: the same wake, the same mute and Do Not Disturb rules. On Android the start's own
-  wake rings, in front of the app or behind it; an iPhone is woken by a ring wake (see "Ring wake"). Either rings for a group of at most 8 members and a start younger than 45 s,
+  wake rings, in front of the app or behind it; a phone whose app is closed is woken by a ring wake (see "Ring wake"). Either rings for a group of at most 8 members and a start younger than 45 s,
   in the shape of a 1:1 ring that names nobody (see "Ring"). A muted chat, a hidden one, Do Not Disturb and another call on never ring, and the starter's own
   devices never do. The ring stops on Join, on Decline (which tells the group nothing), on the call's end, when the app locks,
   when its room is found empty (see "Ring"), and at 45 s. A Join while the app is locked asks for the PIN first, and the chat's
-  banner joins after it. Nothing is ever pushed to cancel a ring.
+  banner joins after it. A ring wake is cancelled when the call ends while it can still ring (see "Ring wake").
 
 ## Mediator
 
@@ -38,24 +38,34 @@ All of this is on a connection whose session lists `gcall/1`. A whistle's sessio
 
 ## Ring wake
 
-An iPhone cannot ring from a message wake, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
+A message wake shows a notification and cannot ring, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
 is ACKed, the starter sends that DID a `call-relay` with `wake: {"kind": "ring"}`, `ttl_s` = `max(0, 45 - age)` with the age of
 the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from our
 group DID: the root group DID the start went from, never a linked device's DID. Only for a group of at most 8 members, a start
 queued less than 45 s ago, a call that has not ended here, never to a DID whose root is ours and never from a mailbox DID. One
 attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark and sends once more.
 
+An Android starter lets each ring wait 0 to 3 s, drawn at random for each member, so the phones are not woken at one moment, which would
+show the push service that they belong together. The start itself does not wait, and the time counts against the 45 s. A call that ends
+first rings nobody. One that ends within the 45 s cancels each ring the mediator took, after a wait of the same kind and unless another call
+of the group is live by then, whose ring the mediator holds under the same token: a `call-relay` with
+`wake: {"kind": "cancel"}`, the same `auth`, `ttl_s` 60 and as `json` a direct pack of a `gcall-end`. The mediator pushes a cancel only for
+a ring whose wake went out and whose `gcall-ring` is still unread, always as a message wake and never as a VoIP push (see
+[calls](calls.md), "Cancel wake"). The frame is for no one: an app that reads a `gcall-end` on the call lane ACKs and drops it, and the end that
+counts is the group frame.
+
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
 followed by the DID, 32 bytes. A DID that handed us no key is not rung. The ring key is 32 random bytes and an `n`
-(`max(now_ms, previous n + 1)`) that an iPhone makes for each group DID it advertises, never a mailbox DID. It goes in a quiet
+(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises, never a mailbox DID and never on a linked device. It goes in a quiet
 `gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
-to leaves the roster, so a member who left cannot ring. A receiver keeps it per group and DID, only from a member that has not
+to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
+another DID. A receiver keeps it per group and DID, only from a member that has not
 left, only a 32-byte key and only over a lower `n`, and forgets the key of a DID that leaves the roster; keys are never part of a
-backup. iOS advertises each group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` whenever it has a
-key, and `ring` beside the message wake only while the group has at most 8 members, is not muted (for good or for now) and not
-hidden. Android does not: it rings from the start's own wake, so a group ring to it is `not_callable` and its phone never gets a
-second ring. A `gcall-ring` that reaches Android on the call lane is ACKed and dropped. A ring with a key the DID has already
-replaced is `not_callable`, a missed ring and never a wrong one.
+backup. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
+message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
+advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
+and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the
+key is taken back and the DID says `call: false`; below it a new key goes out.
 
 On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and
 a `gcall-ring` from the DID that sent the call's start takes it over. It rings as "Group call" once the start is known, unless
@@ -63,6 +73,36 @@ the chat is muted or hidden, the call is ours or was declined here, it is older 
 or another call is on. In all of those cases, and when the start is not there within 10 s, the call is ended at once. Do Not
 Disturb filters the report itself. Answer joins, Decline only stops this phone, and the ring stops on the call's end and at
 45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN, and the call then joins.
+
+### One ring on Android
+
+On Android the ring wake is the generic ring of a 1:1 call until the call lane says otherwise. A `gcall-ring`, which is ACKed as it is read,
+claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
+or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
+nothing. The claimed ring waits up to 10 s for the start, counted only while the app is unlocked, and goes on through an app lock. The start
+of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
+Neither holds up the lane it came on.
+
+| The generic ring | The call | What the person gets |
+|---|---|---|
+| Rings | Live and younger than 45 s | The group call's own ring in its place |
+| Answered | Live | It joins, once the PIN is in. With the start alone it rings after the 10 s |
+| Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
+| Declined | Any | Nothing more |
+| Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
+| Answered, and the app locked or another call rings since | Any | One missed call |
+| Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
+| Rings | Over, not started by the member that rang, or no start within 10 s | One missed call |
+| Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
+| Answered | Over, or no start within 10 s | "Call ended"; a start that still comes has its own rule |
+| Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
+| Any | Ours, or joined or declined here | Nothing more |
+| Rings | Rings here already from its start | The generic ring ends |
+| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring |
+| Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
+
+The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or
+larger group claims nothing. A chat notification beside a generic ring makes no sound.
 
 ## Group frames
 
@@ -73,7 +113,7 @@ to the group the frame names as a member that has not left.
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
 | `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
-| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By an iPhone, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By a phone, for the DID it sends from, to each DID a start fans out to. Quiet |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.

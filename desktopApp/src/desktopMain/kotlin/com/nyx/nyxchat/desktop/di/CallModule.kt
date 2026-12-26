@@ -33,6 +33,7 @@ import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEventSink
+import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.call.CallVideo
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallController
@@ -66,6 +67,8 @@ abstract class CallModule {
     @Binds abstract fun callController(impl: CallRuntime): CallController
 
     @Binds abstract fun callEvents(impl: CallRuntime): CallEventSink
+
+    @Binds abstract fun genericRing(impl: CallRuntime): GenericRingPort
 
     @Binds abstract fun groupCallController(impl: GroupCallRuntime): GroupCallController
 

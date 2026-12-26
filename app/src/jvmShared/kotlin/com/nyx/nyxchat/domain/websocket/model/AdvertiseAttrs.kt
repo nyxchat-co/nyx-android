@@ -15,10 +15,12 @@ package com.nyx.nyxchat.domain.websocket.model
 data class AdvertiseAttrs(
     val didClass: DidClass?,
     val wake: Set<WakeType>,
-    /** `call` of the advertise: true with a [callPeer] for a callable DID, false when calls are off, null to leave it out. */
+    /** `call` of the advertise: true with a [callPeer] or a [callAuth] for a callable DID, false when calls are off, null to leave it out. */
     val call: Boolean? = null,
     /** The peer's pairwise DID of a callable DID. It stays on the device: the advertise carries only the verifier derived with it. */
     val callPeer: String? = null,
+    /** The base64url verifier a group DID is callable with, from its ring key (`docs/protocols/group-calls.md`, "Ring wake"). */
+    val callAuth: String? = null,
 ) {
     companion object {
         /**

@@ -3,11 +3,14 @@ package com.nyx.nyxchat.data.call
 import android.Manifest
 import android.app.Notification
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
@@ -44,8 +47,10 @@ class GroupCallRingNotifier @Inject constructor(
         val overLockScreen = ringer.mayOpenOverLockScreen()
         ringer.wakeScreen()
         post(RING, call.callId, notifications.incomingGroup(call.callId, left))
-        if (overLockScreen) openScreen(call.callId)
+        if (overLockScreen) openScreen(GroupCallActivity.ring(context, call.callId))
     }
+
+    override fun answered(callId: String) = openScreen(GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING)))
 
     override fun stop(callId: String) {
         rings.update { it - callId }
@@ -61,11 +66,11 @@ class GroupCallRingNotifier @Inject constructor(
         post(MISSED, callId, notifications.missed(group = true))
     }
 
-    private fun openScreen(callId: String) {
+    private fun openScreen(screen: Intent) {
         try {
-            context.startActivity(GroupCallActivity.ring(context, callId))
+            context.startActivity(screen)
         } catch (e: RuntimeException) {
-            Logger.w(TAG, "Group ring screen not opened: ${e.javaClass.simpleName}")
+            Logger.w(TAG, "Group call screen not opened: ${e.javaClass.simpleName}")
         }
     }
 

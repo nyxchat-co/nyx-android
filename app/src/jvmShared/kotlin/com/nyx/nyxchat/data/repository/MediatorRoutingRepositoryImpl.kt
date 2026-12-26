@@ -91,11 +91,11 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
                 val pass = ringPass(seen, facts, now)
                 seen = pass.rings
                 for (id in pass.changed) {
-                    conversationDao.getConversationById(id)
-                        ?.let { ConversationMapper.toDomainModel(it) }
-                        ?.participants?.firstOrNull { it.isCurrentUser }?.userId
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { send(it) }
+                    val ours = groupMemberDao.getOurGroupDid(id)
+                        ?: conversationDao.getConversationById(id)
+                            ?.let { ConversationMapper.toDomainModel(it) }
+                            ?.participants?.firstOrNull { it.isCurrentUser }?.userId
+                    ours?.takeIf { it.isNotBlank() }?.let { send(it) }
                 }
                 delay((pass.nextExpiry ?: break) - now)
             }
@@ -140,7 +140,7 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
 internal class RingPass(val rings: Map<String, Boolean>, val changed: List<String>, val nextExpiry: Long?)
 
 internal fun ringPass(before: Map<String, Boolean>, facts: List<RingFact>, now: Long): RingPass {
-    val rings = facts.associate { it.id to ReceiveDidAttributesReader.rings(it.mutedUntil, it.isHidden, now) }
+    val rings = facts.associate { it.id to ReceiveDidAttributesReader.rings(it.mutedUntil, it.isHidden, it.members, now) }
     val changed = rings.filter { (id, now) -> before[id]?.let { it != now } == true }.keys.toList()
     val nextExpiry = facts.mapNotNull { it.mutedUntil }.filter { it > now && it != Conversation.MUTED_ALWAYS }.minOrNull()
     return RingPass(rings, changed, nextExpiry)

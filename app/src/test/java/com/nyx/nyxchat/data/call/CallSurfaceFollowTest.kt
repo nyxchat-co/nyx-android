@@ -374,6 +374,18 @@ class CallSurfaceFollowTest {
     }
 
     @Test
+    fun `should take back a missed call that another call explains, but not one that stood before it`() {
+        listOf(1 to emptyList(), 2 to listOf(CallNotifications.MISSED_ID)).forEach { (posted, left) ->
+            val background = BackgroundRing()
+            repeat(posted) { background.surface.postMissedCall() }
+
+            background.surface.takeBackMissedCall()
+
+            assertEquals("posted $posted", left, background.manager.activeNotifications.map { it.id })
+        }
+    }
+
+    @Test
     fun `should not ring from the screen once the call has ended`() {
         // Given - a ring under a visible screen
         val background = BackgroundRing()

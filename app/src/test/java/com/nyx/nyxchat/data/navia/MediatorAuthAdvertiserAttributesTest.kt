@@ -19,6 +19,7 @@ import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
+import com.nyx.nyxchat.domain.websocket.model.WakeType
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -257,6 +258,16 @@ class MediatorAuthAdvertiserAttributesTest {
             bodyOf(controlFrames.single()),
         )
         assertFalse(controlFrames.single().toString().contains("did:peer:2.Ez6LSpeer"))
+    }
+
+    @Test
+    fun `a group DID says call true with the verifier its ring key gives`() = runTest {
+        connected(MediatorFeature.PUSH, MediatorFeature.CALL)
+        whenever(reader.attributesFor(any(), any())).thenReturn(AdvertiseAttrs(DidClass.CHAT, setOf(WakeType.MESSAGE, WakeType.RING), call = true, callAuth = "verifier"))
+
+        advertiser().advertise(DID, AdvertiseRequest.Changed)
+
+        assertEquals(mapOf("session" to NONCE, "class" to "chat", "wake" to listOf("message", "ring"), "call" to true, "call_auth" to "verifier"), bodyOf(controlFrames.single()))
     }
 
     @Test

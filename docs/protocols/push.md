@@ -111,7 +111,7 @@ message carries the same JSON as its body.
 no socket; `PrePinInjectionGraphTest` and `KeyFreeProcessStartTest` enforce it). The handler decrypts `p` under
 either key alias, then for each kind bit posts a notification: "New message" or "New connection", on the
 `messages` channel, one fixed id per kind, re-alerting at most once per 30 minutes. A payload that does not open,
-has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. `onDeletedMessages`
+has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. While the generic ring is up every kind posts without a sound, as the start of a group call wakes the phone beside its ring. `onDeletedMessages`
 posts the neutral text too. A wake that arrives while background delivery is off posts nothing. The notification
 opens the app, which asks for the PIN, then dials, authenticates and drains; receipts go out as usual. A message
 stored while the app is in the background over a socket that was already open also posts these notifications,

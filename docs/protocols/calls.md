@@ -59,8 +59,8 @@ All frames below are control frames from the socket DID to the mediator with the
   sent and the callee has no live connection, it sends one ordinary message wake whose `kinds` carry `0x10` and the
   ring id, with the kinds already woken in the offline period (so a coalesced message wake is not lost). It sends
   nothing when the key is gone (no ring wake sent, the offer ACKed, another sender, older than 50 s), when the
-  callee has no registration, or for a mailbox DID. A second cancel sends nothing, so the ring caps are enough. A
-  group ring is never cancelled.
+  callee has no registration, or for a mailbox DID. A second cancel sends nothing, so the ring caps are enough. The
+  starter of a group call cancels its rings the same way (see [group calls](group-calls.md), "Ring wake").
 - **Limits.** Ring relays: 60 a minute per sender-recipient pair, 120 a minute per sender; ring wakes 600 an
   hour per recipient (over it the relay is queued and the wake suppressed, with no NACK, so callers learn
   nothing about others); any `call-relay` 1 200 a minute per account and 20 a second per socket;
@@ -108,13 +108,15 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
   start a new ring from an idle device is held for 1 500 ms first: an `end` of the same call and peer that arrives in
   that time files it as a missed call with no ring, and anything else for the call waits and applies once it rings. The
   deadline does not move. An older valid offer is filed as a missed call with no ring. After a ring wake, the local deadline is `receipt + max(10 s, 50 s - clamp(transit, 0, 40 s))`,
-  with network time when available and 40 s otherwise. `call_seen` holds `sha256(call_id)` for 30 days, separately
+  with network time and the push's send time when both are known and 40 s otherwise (UnifiedPush names no send time). `call_seen` holds `sha256(call_id)` for 30 days, separately
   from the visible call log (kept 90 days). A seq seen before is dropped (each call keeps the last 256). An `end`
   for an unknown call is recorded so a later offer with that id does not ring.
 - **Tying a push-woken ring to its offer.** The wake has no token, so the device matches by time on its own
   monotonic clock: the first drained offer that passes the checks is the call that rang. A decline or a missed ring
   made without keys is kept in memory with its time; after the PIN, a drained offer queued before that moment is
-  filed with that outcome and does not ring.
+  filed with that outcome and does not ring. A `gcall-ring` may claim the ring for a group call first (see
+  [group calls](group-calls.md), "One ring on Android"): an offer that rings still takes it, one that is stale does not end it, and
+  it goes on fetching for as long as the group call looks at it.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that
   has no offer yet (`PENDING_UNLOCK` or `UNLOCKING`). A cancel wake removes its id; when none is left the ring ends
   as missed with one missed-call notice (Telecom call and ringtone end with it), and the outcome is remembered as at the
