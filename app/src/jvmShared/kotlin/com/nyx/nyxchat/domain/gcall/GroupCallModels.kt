@@ -58,6 +58,11 @@ class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null)
 /** The members of a `gcall-end`. */
 class GroupCallEnd(val groupId: String, val callId: String)
 
+/** A `gcall-ring` as the call lane delivered it: from the ringing member's DID to our group DID, [ageMs] after it reached the mediator. */
+class GroupRingFrame(val groupId: String, val callId: String, val from: String, val to: String, val ageMs: Long) {
+    override fun toString(): String = "GroupRingFrame(…)"
+}
+
 /** A member's ring key for the DID it sent from: a ring to that DID carries a token from it, and a higher [n] replaces it. */
 class GroupRingKey(val groupId: String, val key: ByteArray, val n: Long)
 
