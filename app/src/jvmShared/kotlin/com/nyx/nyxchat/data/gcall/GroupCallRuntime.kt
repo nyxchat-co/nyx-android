@@ -576,7 +576,7 @@ class GroupCallRuntime @Inject constructor(
         step(current, keys, GroupCallKeyPlan.Event.PeerLeft(pid, clock.elapsedRealtimeMs()))
     }
 
-    /** The room came back with the same pseudonym: who is in it is looked at again, and our key and a `need` go to everyone proven. */
+    /** The room came back with the same pseudonym: who is in it is looked at again, our key goes to everyone proven and a `need` to all. */
     private suspend fun resend(current: Live) {
         val keys = current.keys ?: return
         current.keysLock.withLock {

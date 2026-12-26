@@ -9,7 +9,7 @@ package com.nyx.nyxchat.domain.gcall
  *   `need` proves as a key does. Our key, in whatever message, goes to proven participants only.
  * - **Blind sends.** A `need` is all that goes out before any proof: one to each participant when it appears. A member has at most
  *   [BLIND_BUDGET] of them out per connect and one participant at most [BLIND_PER_PID]; a further pseudonym of that member gets a cover
- *   packet. What a participant cost its member is given back when it is proven.
+ *   packet. What a participant cost its member is given back when it is proven, and after a reconnect.
  * - **Hello.** A participant that was there when we arrived is sent our key as it is, at once, when it is proven.
  * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step. While a rotation is
  *   waiting it is sent none: the fresh key comes to it with the others.
@@ -45,7 +45,7 @@ class GroupCallKeyPlan {
         /** Frames of [pid] cannot be opened: its key is missing or wrong. */
         data class KeyMissing(val pid: String, val now: Long) : Event
 
-        /** The room came back after a drop and the plan has been brought up to date with it: our key and a `need` go to every proven participant. */
+        /** The room came back after a drop and the plan has been brought up to date with it: our key goes to every proven participant and a `need` to each. */
         data class Resend(val now: Long) : Event
 
         data class Tick(val now: Long) : Event
@@ -187,14 +187,14 @@ class GroupCallKeyPlan {
 
     private fun resend(now: Long): List<Effect> {
         val to = proven
-        if (to.isEmpty()) return emptyList()
-        to.forEach {
-            peers.getValue(it).apply {
-                sentKey = true
-                lastNeed = now
-            }
+        to.forEach { peers.getValue(it).sentKey = true }
+        val needs = peers.flatMap { (pid, peer) ->
+            peer.lastNeed = now
+            // What it was sent before the drop may never have reached it
+            refund(peer)
+            if (peer.proven) listOf(Effect.SendNeed(pid)) else blindNeed(pid, peer)
         }
-        return listOf(Effect.SendOwn(to, coversFor(to))) + to.map { Effect.SendNeed(it) }
+        return if (to.isEmpty()) needs else listOf(Effect.SendOwn(to, coversFor(to))) + needs
     }
 
     private fun tick(now: Long): List<Effect> {

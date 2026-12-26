@@ -220,19 +220,22 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
-    fun `after a reconnect our key and a need go to each proven participant and a cover to the rest`() {
+    fun `after a reconnect our key goes to each proven participant, and a need to everyone, whose count starts again`() {
         present("a")
         key("a", 0)
         present("b", "carol")
         present("ghost", "dave")
         need("b", 0, "carol")
+        key("b", 0, "carol")
+        run(0, 8_900)
 
         val effects = plan.handle(Event.Resend(9_000))
 
         assertEquals(
-            listOf(Effect.SendOwn(listOf("a", "b"), covers = listOf("ghost")), Effect.SendNeed("a"), Effect.SendNeed("b")),
+            listOf(Effect.SendOwn(listOf("a", "b"), covers = listOf("ghost")), Effect.SendNeed("a"), Effect.SendNeed("b"), Effect.SendNeed("ghost")),
             effects,
         )
+        assertEquals(listOf(14_000L, 19_000L), run(9_000, 40_000).filter { it.second == Effect.SendNeed("ghost") }.map { it.first })
     }
 
     @Test

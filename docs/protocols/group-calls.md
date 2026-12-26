@@ -322,7 +322,8 @@ while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
   the one removed from the group, the call ends and nobody is told. There is no room-level kick: a removed member holding the
   secret can keep a seat and see the shape of the traffic until the room lapses.
 - **Reconnect.** When the room comes back under the same pseudonym, who is in it is compared with who we thought was: a missing
-  participant is a leave, an unknown one a join. Then our current key and one `need` go to every proven participant. If the seat is
+  participant is a leave, an unknown one a join. Then our current key goes to every proven participant and one `need` to
+  each participant. The blind sends of the unproven ones start again from none, since those before the drop may be lost. If the seat is
   lost and a new pseudonym is asked for, the call starts over with a new key and a hello.
 - **Early messages.** What a newcomer sends the moment it connects can come before the room has told the others of it. A key or a
   `need` from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
