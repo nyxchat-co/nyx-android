@@ -8,8 +8,7 @@ import org.junit.Test
 
 /** The merge table of `docs/protocols/group-calls.md`, "Ring wake". */
 class GroupRingMergeTest {
-    private fun call(status: GroupCallStatus = GroupCallStatus.LIVE, own: Boolean = false, group: String = "g") =
-        GroupCall("c", group, "starter", GroupCallMedia.AUDIO, status, null, 0, 0, null, ownStart = own, joinedAtMs = null)
+    private fun call(status: GroupCallStatus = GroupCallStatus.LIVE, own: Boolean = false, group: String = "g") = GroupCall("c", group, "starter", GroupCallMedia.AUDIO, status, null, 0, 0, null, ownStart = own, joinedAtMs = null)
 
     @Test
     fun `a start is announced with no generic ring about, waits for its own ring beside one or after one, and is left alone once that came`() {

@@ -1358,7 +1358,11 @@ class CallManager(
         cancel(Timer.FOREGROUND_REDIAL)
         pushRing?.let { ring ->
             ring.ringIds.forEach { settledRings[it] = now() }
-            ring.end = if (outcome == CallOutcome.DECLINED) GenericRing.OVER else if (answerOnPin) GenericRing.CONSENTED else GenericRing.MISSED
+            ring.end = when {
+                outcome == CallOutcome.DECLINED -> GenericRing.OVER
+                answerOnPin -> GenericRing.CONSENTED
+                else -> GenericRing.MISSED
+            }
             ring.endedAtMs = now()
             ring.noticeStands = notify
             unexplainedRing = ring.takeUnless { it.claimed }

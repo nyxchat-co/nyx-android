@@ -34,8 +34,7 @@ internal object GroupRingToken {
     fun of(ringKey: ByteArray, did: String): ByteArray = Hkdf.expand(Hkdf.extract(ByteArray(0), ringKey), (INFO + did).toByteArray(Charsets.UTF_8), 32)
 
     /** What [did] advertises as its `call_auth`, so the mediator takes a ring that carries the token and no other. */
-    fun verifierOf(ringKey: ByteArray, did: String): String =
-        Base64Url.encode(MessageDigest.getInstance("SHA-256").digest(INFO_VERIFIER.toByteArray(Charsets.UTF_8) + of(ringKey, did)))
+    fun verifierOf(ringKey: ByteArray, did: String): String = Base64Url.encode(MessageDigest.getInstance("SHA-256").digest(INFO_VERIFIER.toByteArray(Charsets.UTF_8) + of(ringKey, did)))
 }
 
 /** What the control outbox tells of the calls this phone started. */

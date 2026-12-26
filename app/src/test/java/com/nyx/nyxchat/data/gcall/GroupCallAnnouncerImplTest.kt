@@ -64,8 +64,7 @@ class GroupCallAnnouncerImplTest {
     private fun TestScope.announcer(ringer: GroupCallRinger, mediator: GroupCallGatePort = Mediator(GroupCallPeek(null)), engagement: CallEngagement = CallEngagement()) = GroupCallAnnouncerImpl(mock(), mock(), ringer, mock(), engagement, mediator, takeover(ringer, engagement), mock(), backgroundScope) { now + testScheduler.currentTime }
 
     /** Beside a phone no ring wake reached. */
-    private fun TestScope.takeover(ringer: GroupCallRinger, engagement: CallEngagement) =
-        GroupRingTakeover({ mock<GenericRingPort>() }, mock(), mock(), mock(), mock(), mock(), mock(), ringer, engagement, backgroundScope, { testScheduler.currentTime }, { now + testScheduler.currentTime })
+    private fun TestScope.takeover(ringer: GroupCallRinger, engagement: CallEngagement) = GroupRingTakeover({ mock<GenericRingPort>() }, mock(), mock(), mock(), mock(), mock(), mock(), ringer, engagement, backgroundScope, { testScheduler.currentTime }, { now + testScheduler.currentTime })
 
     private class Row(val case: String, val chat: Conversation, val interrupting: Boolean = true, val members: Int = 3, val ageMs: Long = 0, val rings: Boolean, val shown: NotificationKind?)
 
