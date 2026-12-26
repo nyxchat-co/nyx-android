@@ -152,7 +152,8 @@ Two members can still start at the same moment. A starter whose own call is youn
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
 lower one, if someone is in it: the lower room is peeked once for at most 3 s. An empty room or a `not_found` is never given way to, and
 a room that answers nothing is asked again 4 s later and given way to if it still answers nothing. The 15 s are those between our own
-start and the arrival of the other. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
+start and the arrival of the other. A call whose row was there when ours began is not one of the two; which came first is read from the
+rows, never from a clock. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
 
 ### When a call is not started or joined
 

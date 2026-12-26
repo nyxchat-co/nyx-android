@@ -239,9 +239,10 @@ class GroupCallRuntime @Inject constructor(
         if (needsWarning(groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
+        val before = calls.observeFor(groupId).firstOrNull().orEmpty().map { it.callId }
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
         val next = Live(record, secret, ourDid, warned)
-        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid), replaces)).also { if (it == null) watch(next) }
+        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid), replaces)).also { if (it == null) watch(next, before) }
     }
 
     override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
@@ -656,15 +657,15 @@ class GroupCallRuntime @Inject constructor(
 
     /**
      * While our start is young, a start of the same group with a lower call id that arrives is the call two simultaneous starts agree on,
-     * if someone is in it. A row that was there before ours is not one: a tap would have joined it.
+     * if someone is in it. A call whose id was among those [before] our start is not one: a tap would have joined it.
      */
-    private fun watch(current: Live) {
+    private fun watch(current: Live, before: List<String>) {
         watchJob?.cancel()
         watchJob = scope.launch {
-            val asked = HashSet<String>()
+            val known = before.toHashSet()
             calls.observeFor(current.call.groupId).collect { all ->
                 val seenAt = clock.elapsedRealtimeMs()
-                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && it.receivedAtMs >= current.call.startedAtMs && asked.add(it.callId) }
+                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && known.add(it.callId) }
                     .forEach { lower -> launch { if (isOn(lower)) manager.handle(GroupCallEvent.LowerCallSeen(lower, seenAt)) } }
             }
         }

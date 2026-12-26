@@ -334,7 +334,7 @@ class GroupCallRuntimeTest {
             Case("unknown, then 0", listOf(unknown, GroupCallPeek(0)), yieldsAt = null),
         ).forEach { case ->
             runTest {
-                val lower = liveCall("00000", ageMs = -60_000)
+                val lower = liveCall("00000", ageMs = 0)
                 val known = MutableStateFlow(emptyList<GroupCall>())
                 var asked = 0
                 val gate = object : Gate(grant) {
@@ -359,6 +359,35 @@ class GroupCallRuntimeTest {
 
                 assertEquals(case.name, case.yieldsAt, yieldedAt)
                 assertEquals("${case.name}: never asked again", case.answers.size, asked)
+            }
+        }
+    }
+
+    @Test
+    fun `a lower call counts as started at the same time only when its row came after our start, whatever the clock says`() {
+        class Case(val name: String, val yields: Boolean, val inBaseline: Boolean = false, val clockOffMs: Long = 0, val ownAgeMs: Long = 1_000)
+        listOf(
+            Case("in the baseline", yields = false, inBaseline = true),
+            Case("arrives after, phone clock 5 min fast", yields = true, clockOffMs = 300_000),
+            Case("arrives after, phone clock 5 min slow", yields = true, clockOffMs = -300_000),
+            Case("arrives after, own call 16 s old", yields = false, ownAgeMs = 16_000),
+        ).forEach { case ->
+            runTest {
+                val lower = liveCall("00000", ageMs = case.clockOffMs)
+                val rows = MutableStateFlow(if (case.inBaseline) listOf(lower) else emptyList())
+                val gate = object : Gate(grant) {
+                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(1)
+                }
+                whenever(calls.observeFor(GROUP_ID)).thenReturn(rows)
+                whenever(calls.get(lower.callId)).thenReturn(lower)
+                val runtime = runtime(RecordingOutbox(), gate, Room())
+                assertNull(runtime.start(GROUP_ID, video = false))
+                advanceTimeBy(case.ownAgeMs)
+
+                rows.value = listOf(lower, liveCall("fffff", ageMs = 0))
+                runCurrent()
+
+                assertEquals(case.name, case.yields, runtime.state.value.callId == lower.callId)
             }
         }
     }
@@ -464,7 +493,7 @@ class GroupCallRuntimeTest {
             runTest {
                 val left = liveCall("0dead", ageMs = 0)
                 val other = case.ageMs?.let { liveCall("1other", it) }
-                val lower = liveCall("00000", ageMs = -60_000)
+                val lower = liveCall("00000", ageMs = 0)
                 val known = MutableStateFlow(listOfNotNull(left.takeIf { case.leftIsLive }, other))
                 var count = case.peek
                 val gate = object : Gate(grant) {
