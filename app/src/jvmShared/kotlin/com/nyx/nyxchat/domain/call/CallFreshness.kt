@@ -52,9 +52,13 @@ object CallFreshness {
      *
      * With a send time and a network time, the wake left at `receipt − max(0, networkNow − sentTime)`. Without
      * one of them, it is taken to have left when it arrived, the latest it can have, so only a wake that
-     * arrives by `queuedAt + 6 s + margin` matches: a later one may be another call's.
+     * arrives by `queuedAt + 6 s + margin` matches: a later one may be another call's. When the send is known, an offer read at
+     * [readAtMs], well before the presence check, can only have a wake that was sent at once ([latestWakeOf]).
      */
-    fun wakeMatchesOffer(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean = wakeLeftBy(queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS, receiptMs, sentTimeMs, networkNowMs)
+    fun wakeMatchesOffer(queuedAtMs: Long, readAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
+        val latest = if (transitOf(sentTimeMs, networkNowMs) == null) queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS else latestWakeOf(queuedAtMs, readAtMs)
+        return wakeLeftBy(latest, receiptMs, sentTimeMs, networkNowMs)
+    }
 
     /** Whether a ring wake received at [receiptMs] can have left by [latestSendMs], by the rules of [wakeMatchesOffer]. */
     fun wakeLeftBy(latestSendMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {

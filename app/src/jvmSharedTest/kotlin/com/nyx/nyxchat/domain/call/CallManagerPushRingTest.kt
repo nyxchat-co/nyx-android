@@ -680,6 +680,138 @@ class CallManagerPushRingTest {
         }
     }
 
+    // the next call within seconds
+
+    /** The wake of [ringId], sent now, with the network time or without one. */
+    private fun wakeNow(ringId: Long, networkTime: Boolean) = if (networkTime) wake(transitMs = 0, ringId = ringId) else CallEvent.RingWake(sentTimeMs = 0, networkNowMs = null, ringId = ringId)
+
+    private suspend fun CallHarness.shutSession() {
+        lockedWithoutKeys(this)
+        handle(CallEvent.AppLocked)
+        handle(CallEvent.SessionClosed)
+    }
+
+    @Test
+    fun `should ring for the next call seconds after one that was declined, missed, ended or taken back, with the session shut since`() = runTest {
+        val firsts = mapOf<String, suspend CallHarness.(Boolean) -> Unit>(
+            "woken, read at once" to { networkTime ->
+                handle(wakeNow(1, networkTime))
+                advance(400)
+                receive(offer(callId), ageMs = 400)
+            },
+            "woken, read 4 s later" to { networkTime ->
+                handle(wakeNow(1, networkTime))
+                advance(4_000)
+                receive(offer(callId), ageMs = 4_000)
+            },
+            "read 4 s later, woken while it rings" to { networkTime ->
+                advance(4_000)
+                receive(offer(callId), ageMs = 4_000)
+                advance(CallConstants.QUEUED_OFFER_HOLD_MS)
+                handle(wakeNow(1, networkTime))
+            },
+        )
+        val endings = mapOf<String, suspend CallHarness.() -> Unit>(
+            "declined" to { handle(CallEvent.Decline) },
+            "missed" to { advance(CallConstants.ANSWERABLE_OFFER_AGE_MS) },
+            "ended" to {
+                handle(CallEvent.Accept(CallMedia.AUDIO, warned = false))
+                receive(CallSignal.End(callId, 2, CallEndReason.HANGUP))
+            },
+            "taken back" to { receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED)) },
+        )
+        for ((first, reads) in firsts) {
+            for ((ending, end) in endings) {
+                for (gap in listOf(3_000L, 10_000L, 30_000L)) {
+                    for (caller in listOf(BOB, CAROL)) {
+                        for (networkTime in listOf(true, false)) {
+                            val case = "$first, $ending, ${caller.conversationId} $gap ms later, network time: $networkTime"
+                            val device = CallHarness(this)
+                            device.reads(networkTime)
+                            check(device.state.call?.callId == callId) { case }
+                            device.advance(250)
+                            device.end()
+                            check(device.state.phase == CallPhase.ENDED) { case + device.state.phase }
+                            device.shutSession()
+                            device.advance(gap)
+
+                            // No push is delivered again after a minute, when its id is forgotten
+                            if (gap == 3_000L) assertFalse("$case, the first wake again", device.handle(wakeNow(1, networkTime)))
+                            assertTrue(case, device.handle(wakeNow(2, networkTime)))
+                            device.environment.openKeys()
+                            device.handle(CallEvent.SessionOpened)
+                            device.advance(1_000)
+                            device.receive(offer(CallIds.OTHER_ID), from = caller, ageMs = 1_000)
+
+                            assertEquals(case, CallIds.OTHER_ID, device.state.call?.callId)
+                            assertEquals(case, CallPhase.RINGING, device.state.phase)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should drop one late wake for an offer the socket delivered, also when that is delivered again, and ring for the next`() = runTest {
+        for (networkTime in listOf(true, false)) {
+            val device = CallHarness(this)
+            device.advance(4_000)
+            repeat(2) { device.receive(offer(callId), ageMs = 4_000) }
+            device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
+            device.handle(CallEvent.Decline)
+            device.shutSession()
+
+            assertFalse("the late wake, network time: $networkTime", device.handle(wakeNow(1, networkTime)))
+            assertTrue("the next, network time: $networkTime", device.handle(wakeNow(2, networkTime)))
+        }
+    }
+
+    @Test
+    fun `should ring for the next call 3 s after one that was read before the mediator would have woken for it`() = runTest {
+        val device = CallHarness(this)
+        device.receive(offer(callId), ageMs = 400)
+        device.handle(CallEvent.Decline)
+        device.shutSession()
+        device.advance(3_000)
+
+        assertTrue(device.handle(wakeNow(2, networkTime = true)))
+    }
+
+    @Test
+    fun `should ring for the next call seconds after one that a locked phone rang for and never read, and answer it`() = runTest {
+        val endings = mapOf<String, suspend CallHarness.() -> Unit>(
+            "declined" to { handle(CallEvent.Decline) },
+            "missed" to { advance(CallConstants.RING_WAKE_MAX_MS) },
+            "taken back" to { handle(CallEvent.RingCancelled(1)) },
+        )
+        for ((ending, end) in endings) {
+            for (gap in listOf(3_000L, 10_000L, 30_000L)) {
+                for (caller in listOf(BOB, CAROL)) {
+                    val case = "$ending, ${caller.conversationId} $gap ms later"
+                    val device = CallHarness(this)
+                    lockedWithoutKeys(device)
+                    val began = device.now
+                    device.handle(wakeNow(1, networkTime = true))
+                    device.advance(1_000)
+                    device.end()
+                    device.advance(gap)
+
+                    assertTrue(case, device.handle(wakeNow(2, networkTime = true)))
+                    device.handle(CallEvent.AnswerTapped)
+                    device.environment.openKeys()
+                    device.handle(CallEvent.PinVerified)
+                    device.advance(1_000)
+                    device.receive(offer(callId), ageMs = device.now - began)
+                    device.receive(offer(CallIds.OTHER_ID), from = caller, ageMs = 1_000)
+
+                    assertEquals(case, CallIds.OTHER_ID, device.state.call?.callId)
+                    assertEquals(case, CallPhase.ACCEPTING, device.state.phase)
+                }
+            }
+        }
+    }
+
     // the lock while ringing
 
     @Test

@@ -142,11 +142,14 @@ class CallManager(
     /** `call_id`s whose `end` arrived before their offer, with the time it did. */
     private val endedBeforeOffer = LinkedHashMap<CallId, Long>()
 
-    /** When the latest offer that reached the device over the socket entered the queue, `receipt − age_ms`. */
-    private var lastOfferQueuedAtMs: Long? = null
+    /** The calls that were read here and whose wake did not come yet. */
+    private val lateWakes = ArrayDeque<LateWake>()
 
-    /** Until when the wake of each of the latest `gcall-ring`s can have left, for those whose wake did not come yet. */
-    private val groupWakesUntilMs = ArrayDeque<Long>()
+    /** The wakes that came, and whose call was not read yet. */
+    private val unreadWakes = ArrayDeque<Wake>()
+
+    /** The latest offers read in this process, so that one that is delivered again expects no second wake. */
+    private val offersRead = ArrayDeque<CallId>()
 
     /** A queued offer that waits for the `end` of its call before it rings, with the signals of that call that arrived meanwhile. */
     private var heldOffer: HeldOffer? = null
@@ -447,29 +450,30 @@ class CallManager(
         val now = now()
         pruneSettledRings(now)
         // A cancel that came first, or a replay of a ring that is over, rings nothing
-        if (ringId in settledRings) return false
+        if (ringId in settledRings || pushRing?.ringIds?.contains(ringId) == true) return false
+        val wake = Wake(now, sentTimeMs, networkNowMs)
+        // The wake of an offer or a group call's ring the socket already delivered is late: that call rang or was filed, and may be over;
+        // ringing again would ring a call that ended. A call has one wake, so the next one is another call's.
+        val late = lateWakes.indexOfFirst { it.matches(wake) }
+        if (late >= 0) {
+            lateWakes.removeAt(late)
+            settledRings[ringId] = now
+            return false
+        }
+        unreadWakes.addLast(wake)
+        if (unreadWakes.size > MAX_OPEN_WAKES) unreadWakes.removeFirst()
         if (!phase.isIdle) {
             // A second wake for a generic ring that still waits: its cancel must not end the ring while the first wake's caller still calls
             pushRing?.run {
                 ringIds.add(ringId)
-                wakes.add(Wake(now, sentTimeMs, networkNowMs))
+                wakes.add(wake)
             }
             return false
         }
         // A group call holds the phone: its offer is answered busy when the lane brings it
         if (environment.otherCallEngaged()) return false
-        // A wake that left for an offer or a group call's ring the socket already delivered is late: that call rang or
-        // was filed, and may be over; ringing again would ring a call that ended.
-        if (lastOfferQueuedAtMs?.let { CallFreshness.wakeMatchesOffer(it, now, sentTimeMs, networkNowMs) } == true) return false
-        val late = groupWakesUntilMs.indexOfFirst { CallFreshness.wakeLeftBy(it, now, sentTimeMs, networkNowMs) }
-        if (late >= 0) {
-            // A call has one wake, so the next one is another call's
-            groupWakesUntilMs.removeAt(late)
-            settledRings[ringId] = now
-            return false
-        }
         val deadline = CallFreshness.ringWakeDeadline(now, sentTimeMs, networkNowMs)
-        pushRing = PushRing(deadline, mutableSetOf(ringId)).apply { wakes.add(Wake(now, sentTimeMs, networkNowMs)) }
+        pushRing = PushRing(deadline, mutableSetOf(ringId)).apply { wakes.add(wake) }
         ended = null
         pinRequested = false
         enter(CallPhase.PENDING_UNLOCK, deadline)
@@ -500,15 +504,23 @@ class CallManager(
         return true
     }
 
+    /** A call that entered the queue at [queuedAtMs] is read: its wake came before it, or is still to come and rings nothing then. */
+    private fun settleWake(queuedAtMs: Long, group: Boolean) {
+        val came = unreadWakes.indexOfFirst { it.mayBeOf(queuedAtMs) }
+        if (came >= 0) {
+            unreadWakes.removeAt(came)
+            return
+        }
+        lateWakes.addLast(LateWake(queuedAtMs, readAtMs = now(), group))
+        if (lateWakes.size > MAX_OPEN_WAKES) lateWakes.removeFirst()
+    }
+
     // a group call's ring wake
 
     override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = mutex.withLock {
         // One that ended is asked about first: the wake of a later call may fit as well
         val ring = unexplainedRing?.takeIf { it.mayBeOf(queuedAtMs) } ?: pushRing?.takeIf { it.mayBeOf(queuedAtMs) }
-        if (ring == null || ring.claimed) {
-            groupWakesUntilMs.addLast(CallFreshness.latestWakeOf(queuedAtMs, readAtMs = now()))
-            if (groupWakesUntilMs.size > MAX_GROUP_RINGS) groupWakesUntilMs.removeFirst()
-        }
+        settleWake(queuedAtMs, group = true)
         when {
             ring == null -> PushRing(deadlineMs = 0, mutableSetOf()).apply { end = GenericRing.TAKEN }.takeIf { ringOutcomes.match(queuedAtMs, now()) != null }
             ring.claimed -> null
@@ -575,7 +587,7 @@ class CallManager(
         return true
     }
 
-    private fun PushRing.mayBeOf(queuedAtMs: Long) = wakes.any { CallFreshness.wakeMayBeOf(queuedAtMs, it.receiptMs, it.sentTimeMs, it.networkNowMs) }
+    private fun PushRing.mayBeOf(queuedAtMs: Long) = wakes.any { it.mayBeOf(queuedAtMs) }
 
     private fun PushRing.endedLately() = now() - endedAtMs <= CallConstants.UNEXPLAINED_RING_KEPT_MS
 
@@ -711,7 +723,11 @@ class CallManager(
     private suspend fun newOffer(peer: CallPeer, offer: CallSignal.Offer, ageMs: Long, mark: CallSeenMark?): Boolean {
         val now = now()
         val queuedAt = CallFreshness.queuedAt(now, ageMs)
-        lastOfferQueuedAtMs = maxOf(lastOfferQueuedAtMs ?: queuedAt, queuedAt)
+        if (offer.callId !in offersRead) {
+            offersRead.addLast(offer.callId)
+            if (offersRead.size > MAX_OPEN_WAKES) offersRead.removeFirst()
+            settleWake(queuedAt, group = false)
+        }
         releaseHeldOffer()
         val endedFirst = mark == CallSeenMark.ENDED && endedBeforeOffer.remove(offer.callId) != null
         if (mark != null && !endedFirst) return false
@@ -796,7 +812,10 @@ class CallManager(
             }
             val adopted = incoming(peer, offer, deadline)
             adopted.pinUnlocked = pushRing?.pinUnlocked == true
-            pushRing?.end = GenericRing.TAKEN
+            pushRing?.let { ring ->
+                ring.end = GenericRing.TAKEN
+                ring.ringIds.forEach { settledRings[it] = now }
+            }
             pushRing = null
             cancel(Timer.FOREGROUND_REDIAL)
             adopt(adopted)
@@ -1638,7 +1657,17 @@ class CallManager(
         var noticeStands = false
     }
 
-    private class Wake(val receiptMs: Long, val sentTimeMs: Long, val networkNowMs: Long?)
+    private class Wake(val receiptMs: Long, val sentTimeMs: Long, val networkNowMs: Long?) {
+        fun mayBeOf(queuedAtMs: Long) = CallFreshness.wakeMayBeOf(queuedAtMs, receiptMs, sentTimeMs, networkNowMs)
+    }
+
+    private class LateWake(private val queuedAtMs: Long, private val readAtMs: Long, private val group: Boolean) {
+        fun matches(wake: Wake) = if (group) {
+            CallFreshness.wakeLeftBy(CallFreshness.latestWakeOf(queuedAtMs, readAtMs), wake.receiptMs, wake.sentTimeMs, wake.networkNowMs)
+        } else {
+            CallFreshness.wakeMatchesOffer(queuedAtMs, readAtMs, wake.receiptMs, wake.sentTimeMs, wake.networkNowMs)
+        }
+    }
 
     private sealed interface PendingWrite {
         data class Seen(val callId: CallId, val ended: Boolean) : PendingWrite
@@ -1663,7 +1692,7 @@ class CallManager(
         const val MAX_ENDED_BEFORE_OFFER = 64
 
         /** Far more than one phone is sent in the seconds a late wake of one can take. */
-        const val MAX_GROUP_RINGS = 16
+        const val MAX_OPEN_WAKES = 16
 
         /** The longest an owed result holds the session open: the sender's own deadline is 60 s. */
         const val FINISH_HOLD_MAX_MS = 90_000L

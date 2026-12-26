@@ -87,25 +87,26 @@ class CallFreshnessTest {
         val sent = 1_700_000_000_000
 
         // Then
-        assertTrue("sent at once", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 11_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertTrue("sent after the check", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 19_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertFalse("sent later", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 19_001, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertFalse("a network clock behind FCM's reads as no transit", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = sent - 5_000))
+        assertTrue("sent at once", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 11_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
+        assertTrue("sent after the check", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 19_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
+        assertFalse("sent later", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 19_001, sentTimeMs = sent, networkNowMs = sent + 1_000))
+        assertFalse("sent after the check, for an offer read before it", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 13_999, receiptMs = 19_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
+        assertFalse("a network clock behind FCM's reads as no transit", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = sent - 5_000))
     }
 
     @Test
     fun `should never match a wake past FCM's 30 s TTL, however long the network clock says it travelled`() {
         val sent = 1_700_000_000_000
 
-        assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 48_000, sentTimeMs = sent, networkNowMs = sent + 40_000))
-        assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 48_001, sentTimeMs = sent, networkNowMs = sent + 3_600_000))
+        assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 48_000, sentTimeMs = sent, networkNowMs = sent + 40_000))
+        assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 48_001, sentTimeMs = sent, networkNowMs = sent + 3_600_000))
     }
 
     @Test
     fun `should take a wake without a network time or a send time to have left when it arrived`() {
         for ((sent, networkNow) in listOf(1_700_000_000_000 to null, 0L to 1_700_000_000_000)) {
-            assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_000, sentTimeMs = sent, networkNowMs = networkNow))
-            assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = networkNow))
+            assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 18_000, sentTimeMs = sent, networkNowMs = networkNow))
+            assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, readAtMs = 14_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = networkNow))
         }
     }
 
