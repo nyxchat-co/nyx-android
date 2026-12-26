@@ -131,7 +131,7 @@ constructor(
      * Posts [kinds], less the chat kind while every chat that can wake this phone is muted
      * ([PushState.quietUntilMs]): a wake names no chat, and a muted chat is silent whatever it
      * sends. The neutral "New message" stays, without a sound. The one chat the phone has ([PushState.soleChat]) is the one a tap opens.
-     * Beside a ring everything shows [silently]: a group call's start wakes the phone too, and the ring has said it.
+     * Beside a ring everything shows [silently], and the notifier withholds "New message": a call's start wakes the phone too, and the ring has said it.
      */
     private fun post(kinds: Set<NotificationKind>, state: PushState, silently: Boolean = false) {
         val quiet = state.quietAt(System.currentTimeMillis())

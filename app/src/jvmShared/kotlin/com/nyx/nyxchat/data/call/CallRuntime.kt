@@ -33,10 +33,12 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
@@ -65,7 +67,7 @@ import javax.inject.Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class CallRuntime @Inject constructor(
-    environment: CallEnvironment,
+    private val environment: CallEnvironment,
     private val clock: CallClock,
     seen: RoomCallSeenStore,
     private val engine: dagger.Lazy<CallMediaEngine>,
@@ -133,7 +135,18 @@ class CallRuntime @Inject constructor(
                 }
             }
         }
-        scope.launch { manager.state.map { it.ringsHere && it.call == null }.distinctUntilChanged().collect { engagement.genericRing = it } }
+        scope.launch {
+            manager.state.map { it.ringsHere && it.call == null }.distinctUntilChanged().collectLatest { rings ->
+                engagement.genericRing = rings
+                if (rings) {
+                    surface.get().pushRingStarted()
+                } else {
+                    // The missed call of the ring goes out as an effect, on a way of its own
+                    delay(MISSED_CALL_POSTED_MS)
+                    surface.get().pushRingOver(opened = environment.keysOpen())
+                }
+            }
+        }
         scope.launch {
             manager.state.map { it.phase }.distinctUntilChanged().collect {
                 if (it == CallPhase.IDLE || it == CallPhase.ENDED) {
@@ -318,6 +331,7 @@ class CallRuntime @Inject constructor(
     private companion object {
         const val TAG = "CallRuntime"
         const val MS_PER_S = 1_000L
+        const val MISSED_CALL_POSTED_MS = 500L
 
         /** A `seq` no live call of the dead process can have used, so the peer's redelivery window does not drop the `end`. */
         const val INTERRUPTED_END_SEQ = 1_000_000L

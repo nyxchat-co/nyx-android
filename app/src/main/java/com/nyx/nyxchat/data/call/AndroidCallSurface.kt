@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.notification.PushRingNotices
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,6 +35,7 @@ class AndroidCallSurface @Inject constructor(
     private val ringer: CallRinger,
     private val engagement: CallEngagement,
     private val lockScreenOffer: LockScreenCallsOffer,
+    private val notices: PushRingNotices,
 ) : CallSurface {
     private val handler = Handler(Looper.getMainLooper())
 
@@ -163,6 +165,10 @@ class AndroidCallSurface @Inject constructor(
     override fun takeBackMissedCall() {
         if (!missedBefore) clearMissedCall()
     }
+
+    override fun pushRingStarted() = notices.pushRingStarted()
+
+    override fun pushRingOver(opened: Boolean) = notices.pushRingOver(opened)
 
     /** From the foreground only: `FETCHING` dials with the session the PIN just opened. */
     override fun fetchCallLane() {
