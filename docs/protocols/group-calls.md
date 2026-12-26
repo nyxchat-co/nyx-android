@@ -192,9 +192,10 @@ of another one (see above and below) keeps the microphone off if the person had 
 
 Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room,
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
-lower one, if someone is in it: the lower room is peeked once for at most 3 s. An empty room or a `not_found` is never given way to, and
-a room that answers nothing is asked again 4 s later and given way to if it still answers nothing. The 15 s are those between our own
-start and the arrival of the other. A call whose row was there when ours began is not one of the two; which came first is read from the
+lower one, if someone is in it: the lower room is peeked for at most 3 s. A `not_found` is never given way to. A room that is empty or
+answers nothing is asked again 4 s later, since its starter may be between two seats; it is given way to if someone is in it then, or if
+it answered nothing both times. Of several lower calls the lowest that is on is followed, so a higher one waits until those below it
+have answered. The 15 s are those between our own start and the arrival of the other. A call whose row was there when ours began is not one of the two; which came first is read from the
 rows, never from a clock. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
 
 ### When a call is not started or joined

@@ -51,7 +51,10 @@ import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +69,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import java.util.concurrent.ConcurrentSkipListMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -676,30 +680,44 @@ class GroupCallRuntime @Inject constructor(
     }
 
     /**
-     * While our start is young, a start of the same group with a lower call id that arrives is the call two simultaneous starts agree on,
-     * if someone is in it. A call whose id was among those [before] our start is not one: a tap would have joined it.
+     * While our start is young, a start of the same group with a lower call id that arrives is the call simultaneous starts agree on, if
+     * someone is in it. Of several the lowest one that is on is followed, so each is given up only once those below it have answered. A
+     * call whose id was among those [before] our start is not one: a tap would have joined it.
      */
     private fun watch(current: Live, before: List<String>) {
         watchJob?.cancel()
         watchJob = scope.launch {
+            val startedAt = clock.elapsedRealtimeMs()
             val known = before.toHashSet()
+            val asked = ConcurrentSkipListMap<String, Deferred<Boolean>>()
             calls.observeFor(current.call.groupId).collect { all ->
                 val seenAt = clock.elapsedRealtimeMs()
-                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && known.add(it.callId) }
-                    .forEach { lower -> launch { if (isOn(lower)) manager.handle(GroupCallEvent.LowerCallSeen(lower, seenAt)) } }
+                if (seenAt - startedAt >= GroupCallManager.OWN_START_MOVE_MS) return@collect
+                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && known.add(it.callId) }.sortedBy { it.callId }.forEach { lower ->
+                    val on = async { isOn(lower) }
+                    asked[lower.callId] = on
+                    launch {
+                        if (on.await() && asked.headMap(lower.callId).values.toList().awaitAll().none { it } && isLive(lower)) manager.handle(GroupCallEvent.LowerCallSeen(lower, seenAt))
+                    }
+                }
             }
         }
     }
 
-    /** Someone is in the room of [lower], or it answers nothing twice, [LOWER_AGAIN_MS] apart, and its row is still live. */
+    /**
+     * Whether someone is in the room of [lower]. An empty room or no answer is asked again [LOWER_AGAIN_MS] later: its starter may be between
+     * two seats. A room that answers nothing both times counts as on, one the mediator does not hold never does.
+     */
     private suspend fun isOn(lower: GroupCall): Boolean {
-        var answer = peekOnce(lower)
-        if (answer.count == null && !answer.notFound) {
-            delay(LOWER_AGAIN_MS)
-            answer = peekOnce(lower)
-        }
-        return answer.count != 0 && !answer.notFound && calls.get(lower.callId)?.status == GroupCallStatus.LIVE
+        val first = peekOnce(lower)
+        if (first.notFound) return false
+        if ((first.count ?: 0) > 0) return isLive(lower)
+        delay(LOWER_AGAIN_MS)
+        val again = peekOnce(lower)
+        return !again.notFound && (again.count ?: first.count) != 0 && isLive(lower)
     }
+
+    private suspend fun isLive(call: GroupCall): Boolean = calls.get(call.callId)?.status == GroupCallStatus.LIVE
 
     /** Closes the room of [current] and forgets the call, under [lock]. */
     private suspend fun disconnect(current: Live) {
@@ -736,7 +754,7 @@ class GroupCallRuntime @Inject constructor(
     private fun now(): Long = System.currentTimeMillis()
 
     private companion object {
-        /** How long the room of a lower call that answered nothing is given before it is asked again. */
+        /** How long the room of a lower call nobody was found in is given before it is asked again. */
         const val LOWER_AGAIN_MS = 4_000L
 
         const val TAG = "GroupCallRuntime"
