@@ -334,6 +334,7 @@
     <string name="qr_generate_subtitle">相手にQRコードをスキャンしてもらうか、リンクを共有するか、単語を入力してもらって接続します。</string>
     <string name="qr_generate_share_link">リンクを共有</string>
     <string name="qr_generate_valid_for">1回のみ有効 · 24時間で期限切れ</string>
+    <string name="qr_generate_free_note">お二人とも Nyx を無料で使っている場合、どちらか一方にサブスクリプションか無料の1か月が必要です。</string>
     <string name="invite_link_share_text">このリンクをNyxで開いて、私とつながってください: %1$s\n\n1回のみ有効で、24時間後に期限が切れます。転送しないでください。</string>
     <string name="invite_link_confirm_title">%1$sを追加しますか？</string>
     <string name="invite_link_confirm_body">心当たりのある相手だけを追加してください。</string>
@@ -551,6 +552,7 @@
     <string name="paywall_reason_group">新しいグループにはサブスクリプションが必要です。</string>
     <string name="paywall_reason_call">通話にはサブスクリプションが必要です。</string>
     <string name="paywall_reason_contact">どちらか一方がサブスクリプションに加入する必要があります</string>
+    <string name="paywall_reason_contact_note">お二人とも Nyx を無料で使っています。どちらかがサブスクリプションに加入するか、無料の1か月を始めると、チャットできます。もう一方は無料のままです。</string>
     <string name="paywall_reason_linked">リンクされたデバイスにはアカウントのサブスクリプションが必要です</string>
     <string name="paywall_reason_settings">プランを選んでください。</string>
     <string name="paywall_reason_arrival_code">nyxchat.co でアクティベーションコードを購入し、ここで入力するか、無料で続けてください。</string>

@@ -334,6 +334,7 @@
     <string name="qr_generate_subtitle">상대가 QR 코드를 스캔하게 하거나, 링크를 공유하거나, 단어를 입력하면 연결됩니다.</string>
     <string name="qr_generate_share_link">링크 공유</string>
     <string name="qr_generate_valid_for">한 번만 사용 가능 · 24시간 후 만료</string>
+    <string name="qr_generate_free_note">두 분 모두 Nyx를 무료로 사용하면 한 분은 구독이나 무료 한 달이 필요합니다.</string>
     <string name="invite_link_share_text">이 링크를 Nyx에서 열어 저와 연결하세요: %1$s\n\n한 번만 사용할 수 있고 24시간 후에 만료됩니다. 다른 사람에게 전달하지 마세요.</string>
     <string name="invite_link_confirm_title">%1$s님을 추가할까요?</string>
     <string name="invite_link_confirm_body">연락을 예상한 사람만 추가하세요.</string>
@@ -551,6 +552,7 @@
     <string name="paywall_reason_group">새 그룹에는 구독이 필요합니다.</string>
     <string name="paywall_reason_call">통화에는 구독이 필요합니다.</string>
     <string name="paywall_reason_contact">두 분 중 한 분은 구독이 필요합니다</string>
+    <string name="paywall_reason_contact_note">두 분 모두 Nyx를 무료로 사용하고 있습니다. 한 분이 구독하거나 무료 한 달을 시작하면 대화할 수 있습니다. 다른 한 분은 계속 무료입니다.</string>
     <string name="paywall_reason_linked">연결된 기기에는 계정의 구독이 필요합니다</string>
     <string name="paywall_reason_settings">요금제를 선택하세요.</string>
     <string name="paywall_reason_arrival_code">nyxchat.co에서 활성화 코드를 구매해 여기에서 입력하거나, 무료로 계속하세요.</string>

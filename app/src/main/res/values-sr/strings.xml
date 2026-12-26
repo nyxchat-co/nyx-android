@@ -334,6 +334,7 @@
     <string name="qr_generate_subtitle">Neka druga osoba skenira QR kod, podeli link ili unese reči da se povežete.</string>
     <string name="qr_generate_share_link">Podeli link</string>
     <string name="qr_generate_valid_for">Radi jednom · ističe za 24 h</string>
+    <string name="qr_generate_free_note">Ako oboje koristite Nyx besplatno, jednom od vas je potrebna pretplata ili besplatan mesec.</string>
     <string name="invite_link_share_text">Otvori ovaj link u Nyx-u da se povežeš sa mnom: %1$s\n\nRadi samo jednom i ističe za 24 sata. Nemoj ga prosleđivati.</string>
     <string name="invite_link_confirm_title">Dodati %1$s?</string>
     <string name="invite_link_confirm_body">Dodaj samo osobe od kojih to očekuješ.</string>
@@ -551,6 +552,7 @@
     <string name="paywall_reason_group">Nove grupe zahtevaju pretplatu.</string>
     <string name="paywall_reason_call">Pozivi zahtevaju pretplatu.</string>
     <string name="paywall_reason_contact">Jednom od vas je potrebna pretplata</string>
+    <string name="paywall_reason_contact_note">Oboje koristite Nyx besplatno. Ako jedno od vas uzme pretplatu ili započne besplatan mesec, možete da ćaskate. Drugo ostaje besplatno.</string>
     <string name="paywall_reason_linked">Povezanim uređajima je potrebna pretplata naloga.</string>
     <string name="paywall_reason_settings">Izaberite paket.</string>
     <string name="paywall_reason_arrival_code">Kupite aktivacioni kod na nyxchat.co i unesite ga ovde ili nastavite besplatno.</string>

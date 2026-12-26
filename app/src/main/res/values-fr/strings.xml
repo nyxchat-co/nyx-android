@@ -335,6 +335,7 @@
     <string name="qr_generate_subtitle">Laissez l\'autre personne scanner le code QR, partagez un lien ou saisissez les mots pour vous connecter.</string>
     <string name="qr_generate_share_link">Partager le lien</string>
     <string name="qr_generate_valid_for">Fonctionne une fois · expire dans 24 h</string>
+    <string name="qr_generate_free_note">Si vous utilisez tous les deux Nyx gratuitement, l’un de vous a besoin d’un abonnement ou du mois gratuit.</string>
     <string name="invite_link_share_text">Ouvrez ce lien dans Nyx pour vous connecter avec moi : %1$s\n\nIl ne fonctionne qu\'une fois et expire dans 24 heures. Ne le transférez pas.</string>
     <string name="invite_link_confirm_title">Ajouter %1$s ?</string>
     <string name="invite_link_confirm_body">N\'ajoutez que des personnes dont vous attendez cette invitation.</string>
@@ -552,6 +553,7 @@
     <string name="paywall_reason_group">Les nouveaux groupes demandent un abonnement.</string>
     <string name="paywall_reason_call">Les appels demandent un abonnement.</string>
     <string name="paywall_reason_contact">L’un de vous deux a besoin d’un abonnement</string>
+    <string name="paywall_reason_contact_note">Vous utilisez tous les deux Nyx gratuitement. Si l’un de vous prend un abonnement ou commence le mois gratuit, vous pouvez discuter. L’autre reste en gratuit.</string>
     <string name="paywall_reason_linked">Les appareils liés ont besoin de l’abonnement du compte</string>
     <string name="paywall_reason_settings">Choisissez une formule.</string>
     <string name="paywall_reason_arrival_code">Achetez un code d\'activation sur nyxchat.co et utilisez-le ici ou continuez gratuitement.</string>

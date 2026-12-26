@@ -333,6 +333,7 @@
     <string name="qr_generate_subtitle">دع الشخص الآخر يمسح رمز QR، أو شارك رابطًا، أو أدخل الكلمات للاتصال.</string>
     <string name="qr_generate_share_link">مشاركة الرابط</string>
     <string name="qr_generate_valid_for">يعمل مرة واحدة · ينتهي خلال 24 ساعة</string>
+    <string name="qr_generate_free_note">إذا كنتما تستخدمان Nyx مجانًا، فأحدكما يحتاج إلى اشتراك أو إلى الشهر المجاني.</string>
     <string name="invite_link_share_text">افتح هذا الرابط في Nyx للتواصل معي: %1$s\n\nيعمل مرة واحدة وتنتهي صلاحيته خلال 24 ساعة. لا تعد توجيهه.</string>
     <string name="invite_link_confirm_title">إضافة %1$s؟</string>
     <string name="invite_link_confirm_body">أضف فقط الأشخاص الذين تتوقع أن تصلك منهم هذه الدعوة.</string>
@@ -568,6 +569,7 @@
     <string name="paywall_reason_group">المجموعات الجديدة تحتاج إلى اشتراك.</string>
     <string name="paywall_reason_call">المكالمات تحتاج إلى اشتراك.</string>
     <string name="paywall_reason_contact">أحدكما يحتاج إلى اشتراك</string>
+    <string name="paywall_reason_contact_note">كلاكما يستخدم Nyx مجانًا. إذا اشترك أحدكما أو بدأ الشهر المجاني، يمكنكما الدردشة. ويبقى الآخر مجانيًا.</string>
     <string name="paywall_reason_linked">الأجهزة المرتبطة تحتاج إلى اشتراك الحساب</string>
     <string name="paywall_reason_settings">اختر خطة.</string>
     <string name="paywall_reason_arrival_code">اشترِ رمز تفعيل من nyxchat.co واستخدمه هنا، أو تابع مجانًا.</string>
