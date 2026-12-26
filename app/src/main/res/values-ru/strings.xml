@@ -335,6 +335,7 @@
     <string name="qr_generate_subtitle">Пусть другой человек отсканирует QR-код, поделится ссылкой или введёт слова, чтобы связаться.</string>
     <string name="qr_generate_share_link">Поделиться ссылкой</string>
     <string name="qr_generate_valid_for">Работает один раз · действует 24 ч</string>
+    <string name="qr_generate_free_note">Если вы оба пользуетесь Nyx бесплатно, одному из вас нужна подписка или бесплатный месяц.</string>
     <string name="invite_link_share_text">Откройте эту ссылку в Nyx, чтобы связаться со мной: %1$s\n\nОна работает один раз и действует 24 часа. Не пересылайте её.</string>
     <string name="invite_link_confirm_title">Добавить %1$s?</string>
     <string name="invite_link_confirm_body">Добавляйте только тех, от кого вы этого ждёте.</string>
@@ -552,6 +553,7 @@
     <string name="paywall_reason_group">Для новых групп нужна подписка.</string>
     <string name="paywall_reason_call">Для звонков нужна подписка.</string>
     <string name="paywall_reason_contact">Подписка нужна одному из вас</string>
+    <string name="paywall_reason_contact_note">Вы оба пользуетесь Nyx бесплатно. Если один из вас оформит подписку или начнёт бесплатный месяц, вы сможете переписываться. Другой продолжит пользоваться бесплатно.</string>
     <string name="paywall_reason_linked">Связанным устройствам нужна подписка аккаунта.</string>
     <string name="paywall_reason_settings">Выберите тариф.</string>
     <string name="paywall_reason_arrival_code">Купите код активации на nyxchat.co и введите его здесь или продолжите бесплатно.</string>

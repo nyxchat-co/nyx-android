@@ -351,6 +351,7 @@
     <string name="qr_generate_subtitle">Let the other person scan the QR code, share a link or enter the words to connect.</string>
     <string name="qr_generate_share_link">Share link</string>
     <string name="qr_generate_valid_for">Works once · expires in 24 h</string>
+    <string name="qr_generate_free_note">If you both use Nyx for free, one of you needs a subscription or the free month.</string>
     <string name="invite_link_share_text">Open this link in Nyx to connect with me: %1$s\n\nIt works once and expires in 24 hours. Don\'t forward it.</string>
     <string name="invite_link_confirm_title">Add %1$s?</string>
     <string name="invite_link_confirm_body">Only add people you expect this from.</string>
@@ -588,6 +589,7 @@
     <string name="paywall_reason_group">New groups need a subscription.</string>
     <string name="paywall_reason_call">Calls need a subscription.</string>
     <string name="paywall_reason_contact">One of you needs a subscription</string>
+    <string name="paywall_reason_contact_note">You both use Nyx for free. If one of you subscribes or starts the free month, you can chat. The other stays free.</string>
     <string name="paywall_reason_linked">Linked devices need the account’s subscription.</string>
     <string name="paywall_reason_settings">Pick a plan.</string>
     <string name="paywall_reason_arrival_code">Buy an activation code at nyxchat.co and redeem it here, or continue free.</string>

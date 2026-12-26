@@ -127,6 +127,9 @@ fun PaywallScreen(
             }
             if (state.storeUnavailableCard) StoreUnavailableCard()
             Text(text = stringResource(reasonText(if (state.linked) PaywallReason.LINKED else state.reason, codesOnly = !state.sells, trial = showsTrial)), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
+            if (!state.linked && state.reason == PaywallReason.FIRST_CONTACT) {
+                Text(text = stringResource(R.string.paywall_reason_contact_note), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+            }
             if (showsTrial && !canContinueFree && state.reason != PaywallReason.SETTINGS) {
                 Text(text = stringResource(R.string.paywall_trial_free_note), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             }

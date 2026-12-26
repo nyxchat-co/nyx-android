@@ -80,9 +80,11 @@ import com.nyx.nyxchat.utils.rememberPlatformContext
 fun QrGenerateSection(
     modifier: Modifier = Modifier,
     viewModel: QrGenerateViewModel = hiltViewModel(),
+    freeNote: FreeAccountNoteViewModel = hiltViewModel(),
     globalModalManager: GlobalModalManager = rememberGlobalModalManager(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val knownFree by freeNote.knownFree.collectAsStateWithLifecycle()
     val context = rememberPlatformContext()
     val notifier = LocalInAppNotifier.current
     var showCodeEntry by remember { mutableStateOf(false) }
@@ -230,6 +232,14 @@ fun QrGenerateSection(
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            }
+            if (knownFree) {
+                Text(
+                    text = stringResource(R.string.qr_generate_free_note),
+                    fontSize = 14.sp,
+                    color = NyxTheme.colors.contentSecondary,
+                    textAlign = TextAlign.Center,
+                )
             }
             Row(
                 modifier = Modifier.widthIn(max = Dimensions.qrSquareMaxWidth).fillMaxWidth(),

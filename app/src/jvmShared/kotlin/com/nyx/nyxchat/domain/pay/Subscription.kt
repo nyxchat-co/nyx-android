@@ -96,6 +96,12 @@ data class SubscriptionStatus(
     /** The setup step is worth drawing. A build that sells shows it to every free main device, even when Play's purchase list did not come: the step then says Play is out of reach and asks again. */
     fun wantsOfferAtSetup(sells: Boolean): Boolean = if (sells) enforced && tier == Tier.FREE && plan == null && !isLinked else wantsOffer
 
+    /**
+     * This account is known to be free: nothing is held, no code, no running free month, and payment is enforced. A build that sells
+     * knows it only once Play answered; a linked device never knows, since the main device holds the purchase. Says nothing of anyone else.
+     */
+    fun isKnownFree(sells: Boolean): Boolean = enforced && !isLinked && tier != Tier.ACTIVE && planIsFree && freeMonth != FreeMonthState.STARTING && (canSubscribe || !sells)
+
     /** A feature that needs a subscription opens the paywall here. */
     val gated: Boolean get() = enforced && tier != Tier.ACTIVE
 

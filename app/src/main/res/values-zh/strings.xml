@@ -334,6 +334,7 @@
     <string name="qr_generate_subtitle">让对方扫描二维码、分享链接或输入这些单词即可连接。</string>
     <string name="qr_generate_share_link">分享链接</string>
     <string name="qr_generate_valid_for">仅限一次 · 24 小时后过期</string>
+    <string name="qr_generate_free_note">如果你们两人都免费使用 Nyx，其中一人需要订阅或免费一个月。</string>
     <string name="invite_link_share_text">在 Nyx 中打开此链接，即可与我联系：%1$s\n\n链接仅可使用一次，24 小时后过期。请勿转发。</string>
     <string name="invite_link_confirm_title">添加 %1$s？</string>
     <string name="invite_link_confirm_body">仅添加你预期会收到其邀请的人。</string>
@@ -551,6 +552,7 @@
     <string name="paywall_reason_group">新建群组需要订阅。</string>
     <string name="paywall_reason_call">通话需要订阅。</string>
     <string name="paywall_reason_contact">你们两人中有一人需要订阅</string>
+    <string name="paywall_reason_contact_note">你们两人都免费使用 Nyx。只要其中一人订阅或开始免费一个月，你们就可以聊天。另一人仍然免费使用。</string>
     <string name="paywall_reason_linked">已关联的设备需要账户订阅</string>
     <string name="paywall_reason_settings">选择套餐。</string>
     <string name="paywall_reason_arrival_code">在 nyxchat.co 购买激活码，并在此兑换，或继续免费使用。</string>
