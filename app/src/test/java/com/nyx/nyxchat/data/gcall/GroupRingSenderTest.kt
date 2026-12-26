@@ -29,6 +29,7 @@ class GroupRingSenderTest {
             memberCount = { members },
             rootOf = { if (it == OUR_LAPTOP) OURS else it },
             isLive = { live },
+            anotherLive = { _, _ -> false },
             ringKeyOf = { group, did -> KEY.takeIf { group == GROUP && (keyed == null || did in keyed) } },
             ring = { ring, ttlS ->
                 assertEquals("rung from the DID the start went from", ourDid, ring.ourRoot)
@@ -64,7 +65,7 @@ class GroupRingSenderTest {
     }
 
     /** What leaves for two members, with the second of the call each left in, when the call ends at [endsAt] ms. */
-    private fun sentWhenItEndsAt(endsAt: Long, ringTakes: Long = 0): List<String> {
+    private fun sentWhenItEndsAt(endsAt: Long, ringTakes: Long = 0, another: Boolean = false): List<String> {
         val scope = TestScope()
         val out = mutableListOf<String>()
         fun left(what: String, to: String) {
@@ -75,6 +76,7 @@ class GroupRingSenderTest {
             memberCount = { 3 },
             rootOf = { it },
             isLive = { true },
+            anotherLive = { _, _ -> another },
             ringKeyOf = { _, _ -> KEY },
             ring = { ring, ttlS ->
                 delay(ringTakes)
@@ -99,6 +101,7 @@ class GroupRingSenderTest {
         assertEquals("ended before the first left", emptyList<String>(), sentWhenItEndsAt(500))
         assertEquals("ended between the two", listOf("ring for 44 s a 1", "cancel a 2"), sentWhenItEndsAt(2_500))
         assertEquals("ended after both", both + listOf("cancel a 10", "cancel b 12"), sentWhenItEndsAt(10_000))
+        assertEquals("ended, and the group has another call", both, sentWhenItEndsAt(10_000, another = true))
         assertEquals("ended when no ring lasts any more", both, sentWhenItEndsAt(45_001))
         assertEquals("ended while the first was on its way", listOf("ring for 44 s a 3", "cancel a 3"), sentWhenItEndsAt(1_500, ringTakes = 2_000))
     }

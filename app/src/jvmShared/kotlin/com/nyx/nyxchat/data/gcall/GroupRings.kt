@@ -64,6 +64,7 @@ class GroupRingSender internal constructor(
     private val memberCount: suspend (String) -> Int,
     private val rootOf: suspend (String) -> String,
     private val isLive: suspend (callId: String) -> Boolean,
+    private val anotherLive: suspend (groupId: String, callId: String) -> Boolean,
     private val ringKeyOf: suspend (groupId: String, did: String) -> ByteArray?,
     private val ring: suspend (Ring, ttlS: Long) -> Boolean,
     private val cancel: suspend (Ring) -> Unit,
@@ -87,6 +88,7 @@ class GroupRingSender internal constructor(
         memberCount = members::getMemberCount,
         rootOf = { devices.get().rootOf(it) },
         isLive = { calls.get().get(it)?.status == GroupCallStatus.LIVE },
+        anotherLive = { groupId, callId -> calls.get().liveOf(groupId).let { it != null && it.callId != callId } },
         ringKeyOf = { groupId, did -> calls.get().ringKeyOf(groupId, did) },
         ring = { ring, ttlS -> signals.get().ringGroup(ring, ttlS) },
         cancel = { signals.get().cancelGroupRing(it) },
@@ -128,7 +130,8 @@ class GroupRingSender internal constructor(
     private fun cancelRings(callId: String) = rung.remove(callId).orEmpty().forEach { (ring, queuedAt) ->
         guarded {
             delay(spreadMs())
-            if (clock() - queuedAt <= GroupCallRules.RING_MAX_AGE_MS) cancel(ring)
+            // The mediator holds one ring for each token, whoever sent it, so this would cancel the ring of the group's next call
+            if (clock() - queuedAt <= GroupCallRules.RING_MAX_AGE_MS && !anotherLive(ring.groupId, callId)) cancel(ring)
         }
     }
 
