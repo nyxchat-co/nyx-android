@@ -102,7 +102,7 @@ Neither holds up the lane it came on.
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
 | Rings | Rings here already from its start | The generic ring ends |
-| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring |
+| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring, once for each such call: the group may call again within those seconds |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
 
 A join after an answer opens the call's window. Android refuses that without a word when the person has left the app meanwhile, so a silent

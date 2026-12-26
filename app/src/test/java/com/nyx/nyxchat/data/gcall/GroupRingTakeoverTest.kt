@@ -63,7 +63,8 @@ class GroupRingTakeoverTest {
         private val mediator: WebSocketRepository = mock { on { queueQuietMs() } doAnswer { oneToOne.now - lastMessageAt } }
 
         private val now get() = WALL + test.testScheduler.currentTime
-        private var started = 0L
+        private val began = mutableMapOf<String, Long>()
+        private var callId = CALL
         private val known = mutableMapOf<String, GroupCall>()
         private val calls: GroupCallRepository = mock { onBlocking { get(any()) } doSuspendableAnswer { known[it.getArgument(0)] } }
         private val chat = ConversationEntity(id = GROUP, displayName = "G", participants = "[]", timestamp = 0, type = "GROUP", isHidden = hidden, mutedUntil = Long.MAX_VALUE.takeIf { muted })
@@ -109,32 +110,35 @@ class GroupRingTakeoverTest {
         val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
 
         /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
-        fun callBegins() {
-            started = now
+        fun callBegins(id: String = CALL) {
+            callId = id
+            began[id] = now
         }
 
         suspend fun wake(id: Long = 1): Boolean = oneToOne.handle(CallEvent.RingWake(0, null, id))
 
-        suspend fun start() {
-            val call = GroupCall(CALL, GROUP, THEM, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), started, started, null, ownStart = false, joinedAtMs = null)
-            known[CALL] = call
+        suspend fun start(callId: String = this.callId) {
+            val started = began.getValue(callId)
+            val call = GroupCall(callId, GROUP, THEM, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), started, started, null, ownStart = false, joinedAtMs = null)
+            known[callId] = call
             announcer.started(call)?.let { notifier.notifyIncoming(it) }
             pass(0)
         }
 
-        fun ring() {
-            announcer.rang(GroupRingFrame(GROUP, CALL, THEM, US, ageMs = now - started))
+        fun ring(callId: String = this.callId) {
+            announcer.rang(GroupRingFrame(GROUP, callId, THEM, US, ageMs = now - began.getValue(callId)))
             pass(0)
         }
 
-        fun ends() {
-            known[CALL] = with(known.getValue(CALL)) { GroupCall(callId, groupId, starterDid, media, GroupCallStatus.ENDED, null, startedAtMs, receivedAtMs, now, ownStart, joinedAtMs) }
-            announcer.callEnded(CALL)
+        fun ends(callId: String = this.callId) {
+            known[callId] = with(known.getValue(callId)) { GroupCall(callId, groupId, starterDid, media, GroupCallStatus.ENDED, null, startedAtMs, receivedAtMs, now, ownStart, joinedAtMs) }
+            announcer.callEnded(callId)
         }
 
         /** A member who did not start the call says that it is over. */
         fun saidToBeOver() {
-            endCheck.start(known.getValue(CALL)) { ends() }
+            val over = known.getValue(callId)
+            endCheck.start(over) { ends(over.callId) }
             pass(0)
         }
 
@@ -153,6 +157,17 @@ class GroupRingTakeoverTest {
         suspend fun answer() = oneToOne.handle(CallEvent.AnswerTapped)
 
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
+
+        /** The Decline of the group call's own ring. */
+        fun declinesGroupRing() = announcer.stopRing(callId)
+
+        /** The person joined the call that rang here, and leaves it. */
+        fun joinsAndLeaves() {
+            announcer.stopRing(callId)
+            engagement.setGroup(true)
+            pass(500)
+            engagement.setGroup(false)
+        }
 
         fun pass(ms: Long) = oneToOne.advance(ms)
 
@@ -562,10 +577,118 @@ class GroupRingTakeoverTest {
         assertEquals(listOf("group ring"), phone.got())
     }
 
+    @Test
+    fun `the next call of the group rings by itself seconds after one was declined, missed, ended or left`() {
+        val firsts = mapOf<String, suspend Phone.() -> Unit>(
+            "woken and read at once" to {
+                wake()
+                ring()
+                start()
+            },
+            "woken and read 4 s later" to {
+                wake()
+                pass(4_000)
+                ring()
+                start()
+            },
+            "not woken" to {
+                start()
+                ring()
+            },
+        )
+        val endings = mapOf<String, suspend Phone.() -> Unit>(
+            "declined" to { declinesGroupRing() },
+            "missed" to { pass(46_000) },
+            "ended" to { ends() },
+            "left" to { joinsAndLeaves() },
+            "left, and said to be over" to {
+                joinsAndLeaves()
+                saidToBeOver()
+            },
+        )
+        val seconds = mapOf<String, suspend Phone.() -> Unit>(
+            "woken" to {
+                assertTrue("the wake rings", wake(id = 2))
+                pass(1_000)
+                ring()
+                start()
+            },
+            "woken, start first" to {
+                assertTrue("the wake rings", wake(id = 2))
+                pass(1_000)
+                start()
+                ring()
+            },
+            "not woken" to {
+                start()
+                ring()
+            },
+        )
+        for ((first, reads) in firsts) {
+            for ((ending, end) in endings) {
+                for (gap in GAPS) {
+                    for ((second, comes) in seconds) {
+                        runTest {
+                            val case = "$first, $ending, $gap ms later $second"
+                            val phone = Phone(this)
+                            phone.callBegins()
+                            phone.reads()
+                            phone.pass(250)
+                            phone.end()
+                            phone.pass(gap)
+                            val before = phone.got()
+
+                            phone.callBegins(NEXT_CALL)
+                            phone.comes()
+                            phone.pass(12_000)
+
+                            assertEquals(case, before + "group ring", phone.got())
+                            assertEquals(case, CallPhase.IDLE, phone.oneToOne.state.phase)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the next call of the group rings and is joined seconds after one that rang on a locked phone and was not read`() {
+        val endings = mapOf<Pair<String, List<String>>, suspend Phone.() -> Unit>(
+            ("declined" to emptyList<String>()) to { decline() },
+            ("missed" to listOf("missed")) to { pass(41_000) },
+        )
+        for ((ending, end) in endings) {
+            for (gap in GAPS) {
+                runTest {
+                    val case = "${ending.first}, $gap ms later"
+                    val phone = Phone(this)
+                    phone.callBegins()
+                    phone.wake()
+                    phone.end()
+                    phone.pass(gap)
+
+                    phone.callBegins(NEXT_CALL)
+                    assertTrue(case, phone.wake(id = 2))
+                    phone.answer()
+                    phone.ring(CALL)
+                    phone.ring()
+                    phone.start(CALL)
+                    phone.ends(CALL)
+                    phone.start()
+                    phone.pass(12_000)
+
+                    assertEquals(case, ending.second + "joined", phone.got())
+                }
+            }
+        }
+    }
+
     private companion object {
         const val WALL = 1_700_000_000_000L
         const val GROUP = "g"
         const val CALL = "c"
+        const val NEXT_CALL = "d"
+        val GAPS = listOf(3_000L, 10_000L, 30_000L)
         const val US = "did:peer:2.us"
         const val THEM = "did:peer:2.them"
     }
