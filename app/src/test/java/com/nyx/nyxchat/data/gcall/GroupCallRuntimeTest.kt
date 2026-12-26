@@ -306,7 +306,10 @@ class GroupCallRuntimeTest {
                 val lower = GroupCall("00000000", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), Long.MAX_VALUE, Long.MAX_VALUE, null, ownStart = false, joinedAtMs = null)
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 whenever(calls.get(lower.callId)).thenReturn(lower)
-                val runtime = runtime(RecordingOutbox(), Gate(GroupCallGrant("wss://sfu.example.org", "token", emptyList(), 60)), room, tor = MutableStateFlow(tor))
+                val gate = object : Gate(grant) {
+                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(1)
+                }
+                val runtime = runtime(RecordingOutbox(), gate, room, tor = MutableStateFlow(tor))
                 assertNull(runtime.start(GROUP_ID, video = false, warned = tor))
                 runCurrent()
 
@@ -315,6 +318,47 @@ class GroupCallRuntimeTest {
 
                 assertEquals("Tor: $tor", rooms, room.confirmations.size)
                 assertEquals("Tor: $tor", if (tor) GroupCallPhase.ENDED else GroupCallPhase.ACTIVE, runtime.state.value.phase)
+            }
+        }
+    }
+
+    @Test
+    fun `a start gives way to the lower call only when someone is in it, or when its room answers nothing twice`() {
+        val unknown = GroupCallPeek(null)
+        class Case(val name: String, val answers: List<GroupCallPeek>, val yieldsAt: Long?)
+        listOf(
+            Case("1", listOf(GroupCallPeek(1)), yieldsAt = 0),
+            Case("0", listOf(GroupCallPeek(0)), yieldsAt = null),
+            Case("not_found", listOf(GroupCallPeek(null, notFound = true)), yieldsAt = null),
+            Case("unknown, unknown", listOf(unknown, unknown), yieldsAt = 4_000),
+            Case("unknown, then 0", listOf(unknown, GroupCallPeek(0)), yieldsAt = null),
+        ).forEach { case ->
+            runTest {
+                val lower = liveCall("00000", ageMs = -60_000)
+                val known = MutableStateFlow(emptyList<GroupCall>())
+                var asked = 0
+                val gate = object : Gate(grant) {
+                    override suspend fun peek(room: String, auth: String) = case.answers[asked++]
+                }
+                whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
+                whenever(calls.get(lower.callId)).thenReturn(lower)
+                val runtime = runtime(RecordingOutbox(), gate, Room())
+                assertNull(runtime.start(GROUP_ID, video = false))
+                runCurrent()
+                val began = testScheduler.currentTime
+
+                known.value = listOf(lower)
+                var yieldedAt: Long? = null
+                for (at in 0L..14_000L step 1_000) {
+                    runCurrent()
+                    if (yieldedAt == null && runtime.state.value.callId == lower.callId) yieldedAt = testScheduler.currentTime - began
+                    // The row changes for another reason meanwhile
+                    known.value = listOf(lower, liveCall("fffff", ageMs = at))
+                    advanceTimeBy(1_000)
+                }
+
+                assertEquals(case.name, case.yieldsAt, yieldedAt)
+                assertEquals("${case.name}: never asked again", case.answers.size, asked)
             }
         }
     }
@@ -422,8 +466,9 @@ class GroupCallRuntimeTest {
                 val other = case.ageMs?.let { liveCall("1other", it) }
                 val lower = liveCall("00000", ageMs = -60_000)
                 val known = MutableStateFlow(listOfNotNull(left.takeIf { case.leftIsLive }, other))
+                var count = case.peek
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(case.peek)
+                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(count)
                 }
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 listOfNotNull(left, other, lower).forEach { whenever(calls.get(it.callId)).thenReturn(it) }
@@ -448,6 +493,7 @@ class GroupCallRuntimeTest {
                     assertEquals("joined N2 by replacement, alone 8 s", GroupCallFailure.GONE, runtime.state.value.failure)
                     assertFalse("joined N2 by replacement, alone 8 s", "start" in outbox.asked)
                 } else {
+                    count = 1
                     known.value += lower
                     runCurrent()
                     assertEquals("both people replace in the same second", lower.callId, runtime.state.value.callId)

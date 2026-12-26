@@ -164,7 +164,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
             it.roster = event.roster
             true
         } ?: false
-        is GroupCallEvent.LowerCallSeen -> lowerSeen(event.call)
+        is GroupCallEvent.LowerCallSeen -> lowerSeen(event.call, event.seenAtMs)
         is GroupCallEvent.EndSeen -> session?.takeIf { it.callId == event.callId && phase.isLive() }?.let {
             it.over = true
             leaveIfOver(it)
@@ -372,10 +372,10 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         return true
     }
 
-    private fun lowerSeen(other: GroupCall): Boolean {
+    private fun lowerSeen(other: GroupCall, seenAtMs: Long): Boolean {
         val s = session ?: return false
         if (!s.starter || !phase.isLive() || other.groupId != s.groupId || other.callId >= s.callId) return false
-        if (clock() - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
+        if (seenAtMs - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
         end(null, tell = true)
         emit(GroupCallEffect.JoinLower(other, s.micMuted))
         return true

@@ -113,7 +113,7 @@ sealed interface GroupCallEvent {
     data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
 
     /** A lower call id of the same group was seen while this call is ours. */
-    data class LowerCallSeen(val call: GroupCall) : GroupCallEvent
+    data class LowerCallSeen(val call: GroupCall, val seenAtMs: Long) : GroupCallEvent
 
     /** A member said that the call [callId] is over. */
     data class EndSeen(val callId: String) : GroupCallEvent

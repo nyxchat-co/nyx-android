@@ -217,8 +217,7 @@ class GroupCallRuntime @Inject constructor(
         return firstOnOf(open, sightings::leftLiveAt, ::now, ::peekOnce)?.callId
     }
 
-    /** One peek of [call]'s room, held meanwhile, unknown when it takes longer than [PEEK_BUDGET_MS]. */
-    private suspend fun peekOnce(call: GroupCall): GroupCallPeek = gate.holding(call) { withTimeoutOrNull(PEEK_BUDGET_MS) { gate.peek(call) } } ?: GroupCallPeek(null)
+    override suspend fun peekOnce(call: GroupCall): GroupCallPeek = gate.holding(call) { withTimeoutOrNull(PEEK_BUDGET_MS) { gate.peek(call) } } ?: GroupCallPeek(null)
 
     override fun startPeeking(call: GroupCall) = gate.hold(call)
 
@@ -656,18 +655,29 @@ class GroupCallRuntime @Inject constructor(
     }
 
     /**
-     * While our start is young, a start of the same group with a lower call id that arrives is the call two simultaneous starts agree on.
-     * A row that was there before ours is not one: a tap would have joined it.
+     * While our start is young, a start of the same group with a lower call id that arrives is the call two simultaneous starts agree on,
+     * if someone is in it. A row that was there before ours is not one: a tap would have joined it.
      */
     private fun watch(current: Live) {
         watchJob?.cancel()
         watchJob = scope.launch {
+            val asked = HashSet<String>()
             calls.observeFor(current.call.groupId).collect { all ->
-                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && it.receivedAtMs >= current.call.startedAtMs }
-                    .minByOrNull { it.callId }
-                    ?.let { manager.handle(GroupCallEvent.LowerCallSeen(it)) }
+                val seenAt = clock.elapsedRealtimeMs()
+                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && it.receivedAtMs >= current.call.startedAtMs && asked.add(it.callId) }
+                    .forEach { lower -> launch { if (isOn(lower)) manager.handle(GroupCallEvent.LowerCallSeen(lower, seenAt)) } }
             }
         }
+    }
+
+    /** Someone is in the room of [lower], or it answers nothing twice, [LOWER_AGAIN_MS] apart, and its row is still live. */
+    private suspend fun isOn(lower: GroupCall): Boolean {
+        var answer = peekOnce(lower)
+        if (answer.count == null && !answer.notFound) {
+            delay(LOWER_AGAIN_MS)
+            answer = peekOnce(lower)
+        }
+        return answer.count != 0 && !answer.notFound && calls.get(lower.callId)?.status == GroupCallStatus.LIVE
     }
 
     /** Closes the room of [current] and forgets the call, under [lock]. */
@@ -705,6 +715,9 @@ class GroupCallRuntime @Inject constructor(
     private fun now(): Long = System.currentTimeMillis()
 
     private companion object {
+        /** How long the room of a lower call that answered nothing is given before it is asked again. */
+        const val LOWER_AGAIN_MS = 4_000L
+
         const val TAG = "GroupCallRuntime"
         const val TICK_MS = 1_000L
         const val MIN_PLAN_WAIT_MS = 10L

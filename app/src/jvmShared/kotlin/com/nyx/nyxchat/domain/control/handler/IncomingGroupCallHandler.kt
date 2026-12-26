@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.control.resolveFor
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -24,8 +25,9 @@ import javax.inject.Singleton
  * resolve to the group the frame names as a member that has not left; anything else is dropped, as for a `group-leave`.
  * A start makes one `group_calls` row, and announces the call once: a call id seen before is ignored,
  * so a frame the journal runs again announces nothing twice. An end closes the row and blanks its secret, unless this device is in
- * that call with others, who prove it is on: the last one of us to leave says the end. A ring key is kept
- * for the DID that sent it, and only over an older one.
+ * that call with others, who prove it is on: the last one of us to leave says the end. Out of the call, the starter's end counts at
+ * once and any other member's once [GroupCallEndCheck] found nobody in the room. A ring key is kept for the DID that sent it, and only
+ * over an older one.
  */
 @Singleton
 class IncomingGroupCallHandler @Inject constructor(
@@ -33,6 +35,7 @@ class IncomingGroupCallHandler @Inject constructor(
     private val calls: GroupCallRepository,
     private val announcer: GroupCallAnnouncer,
     private val controller: dagger.Lazy<GroupCallController>,
+    private val endCheck: GroupCallEndCheck,
     private val notifier: IncomingNotifier,
     private val clock: StorageClock,
 ) {
@@ -90,13 +93,19 @@ class IncomingGroupCallHandler @Inject constructor(
         val call = calls.get(frame.callId)
         if (call == null || call.groupId != frame.groupId) return
         val ours = controller.get().state.value
-        if (ours.isEngaged && ours.callId == frame.callId && ours.participants.isNotEmpty()) {
+        val inIt = ours.isEngaged && ours.callId == frame.callId
+        if (inIt && ours.participants.isNotEmpty()) {
             Logger.d(TAG, "Gcall-end of a call others are in with us ignored")
             return
         }
-        calls.end(frame.callId, InboundReceivedAt.timestampOf(json, clock.nowMillis()))
-        announcer.callEnded(frame.callId)
-        controller.get().onEndSeen(frame.callId)
+        val at = InboundReceivedAt.timestampOf(json, clock.nowMillis())
+        if (inIt || from == call.starterDid) close(frame.callId, at) else endCheck.start(call) { close(frame.callId, at) }
+    }
+
+    private suspend fun close(callId: String, atMs: Long) {
+        calls.end(callId, atMs)
+        announcer.callEnded(callId)
+        controller.get().onEndSeen(callId)
     }
 
     private suspend fun ringKey(json: JSONObject) {

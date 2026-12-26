@@ -413,9 +413,10 @@ class GroupCallManagerTest {
             }
             if (case.someone) m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
             takeEffects(m)
-            now = begun + case.ageMs
+            // Its room was looked at meanwhile
+            now = begun + 20_000
 
-            m.handle(GroupCallEvent.LowerCallSeen(case.other))
+            m.handle(GroupCallEvent.LowerCallSeen(case.other, seenAtMs = begun + case.ageMs))
 
             val all = takeEffects(m)
             assertEquals(case.case, case.moves, all.contains(GroupCallEffect.JoinLower(case.other, muted = false)))

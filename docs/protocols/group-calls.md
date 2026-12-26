@@ -84,6 +84,11 @@ least one proven member ignores the end; the last of them to leave says it again
 if it was reconnecting, when it is back and still alone, and announces nothing: the call's Join is gone for everyone. After a tap on a
 call button that met no member, a new call takes its place as below.
 
+Out of the call, the starter's end counts at once: it is the hang-up that stops a ring. An end from any other member is checked against
+the room, peeked once for at most 3 s. With someone in it the receiver asks again 11 s later, since the mediator keeps a count for 10 s,
+and drops the end if someone is still there. Any other answer, or none, makes the end count. A call has one such check at a time, and
+joining the call stops it. The check is kept in memory only.
+
 The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
 online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
 wake of its own, and stays quiet. The minute is kept in memory, per call and member: after a restart of the app every end is quiet.
@@ -145,7 +150,9 @@ of another one (see above and below) keeps the microphone off if the person had 
 
 Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room,
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
-lower one. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
+lower one, if someone is in it: the lower room is peeked once for at most 3 s. An empty room or a `not_found` is never given way to, and
+a room that answers nothing is asked again 4 s later and given way to if it still answers nothing. The 15 s are those between our own
+start and the arrival of the other. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
 
 ### When a call is not started or joined
 
