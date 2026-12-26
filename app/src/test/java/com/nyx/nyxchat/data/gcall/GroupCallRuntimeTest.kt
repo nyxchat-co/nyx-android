@@ -80,6 +80,9 @@ class GroupCallRuntimeTest {
         val asked = mutableListOf<String>()
         var start: GroupCallStart? = null
 
+        /** Every flush waits for it. */
+        var flushing: CompletableDeferred<Unit>? = null
+
         /** The lock has closed the database. */
         var closed = false
 
@@ -97,6 +100,7 @@ class GroupCallRuntimeTest {
 
         override suspend fun flush(): ControlFlushSummary {
             asked += "flush"
+            flushing?.await()
             return ControlFlushSummary(sent = 0, dropped = 0, owed = 0)
         }
     }
@@ -710,6 +714,44 @@ class GroupCallRuntimeTest {
 
         assertEquals(GroupCallPhase.ENDED, runtime.state.value.phase)
         assertEquals(listOf("start", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `the session is held from a call's start until its end was written down and tried once, five seconds at most`() {
+        class Case(val name: String, val withOthers: Boolean = false, val hangs: Boolean = false, val asked: List<String>, val releasedAt: Long)
+        listOf(
+            Case("hang up alone", asked = listOf("end", "flush"), releasedAt = 2_000),
+            Case("hang up with others in the room", withOthers = true, asked = emptyList(), releasedAt = 0),
+            Case("flush hangs", hangs = true, asked = listOf("end", "flush"), releasedAt = 5_000),
+        ).forEach { case ->
+            runTest {
+                val outbox = RecordingOutbox()
+                val room = Room()
+                val engagement = CallEngagement()
+                val runtime = runtime(outbox, Gate(grant), room, engagement = engagement)
+                assertNull(runtime.start(GROUP_ID, video = false))
+                runCurrent()
+                if (case.withOthers) room.emitted.emit(GroupCallMediaEvent.RemotePresent("0123456789abcdef0123456789abcdef", existing = true))
+                runCurrent()
+                assertTrue(case.name, engagement.holdsSession.value)
+                outbox.asked.clear()
+                outbox.flushing = CompletableDeferred()
+
+                runtime.hangUp()
+                var releasedAt: Long? = null
+                for (at in 0L..8_000L step 1_000) {
+                    if (at == 2_000L && !case.hangs) outbox.flushing!!.complete(Unit)
+                    runCurrent()
+                    assertFalse("${case.name}: the device is free at once", engagement.isCallEngaged.value)
+                    if (releasedAt == null && !engagement.holdsSession.value) releasedAt = at
+                    advanceTimeBy(1_000)
+                }
+
+                assertEquals(case.name, case.asked, outbox.asked)
+                assertEquals(case.name, case.releasedAt, releasedAt)
+                assertFalse(case.name, room.isOpen)
+            }
+        }
     }
 
     @Test

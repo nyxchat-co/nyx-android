@@ -13,12 +13,15 @@ import javax.inject.Inject
  * that only rings never keeps the keys open past the lock.
  *
  * At the lock deadline [AuthenticationStateManager.onLocked] runs whatever this says. Only the
- * session close that follows it waits while [isCallEngaged] is true, and it runs the moment the
+ * session close that follows it waits while [holdsSession] is true, and it runs the moment the
  * value turns false (`docs/protocols/push.md`, "What a woken app does").
  */
 interface EngagedCallHook {
     /** True while a call is in one of the engaged states. */
     val isCallEngaged: StateFlow<Boolean>
+
+    /** True while a call is engaged, and after it while its end is written down and sent. */
+    val holdsSession: StateFlow<Boolean> get() = isCallEngaged
 }
 
 /**

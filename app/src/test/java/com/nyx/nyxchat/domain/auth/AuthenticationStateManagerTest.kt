@@ -1896,9 +1896,10 @@ class AuthenticationStateManagerTest {
         assertFalse(manager.isSetupCompleted.value)
     }
 
-    /** An [EngagedCallHook] a test can engage and release. */
+    /** An [EngagedCallHook] whose call no longer holds the device and holds the session as long as a test says. */
     private class FakeEngagedCallHook : EngagedCallHook {
         val engaged = MutableStateFlow(false)
-        override val isCallEngaged: StateFlow<Boolean> = engaged
+        override val isCallEngaged: StateFlow<Boolean> = MutableStateFlow(false)
+        override val holdsSession: StateFlow<Boolean> = engaged
     }
 }

@@ -66,7 +66,7 @@ class GroupCallManagerTest {
                 m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, origin, video))
                 m.handle(GroupCallEvent.Granted(1))
                 m.handle(GroupCallEvent.MediaConnected)
-                assertEquals("$origin", listOf(GroupCallEffect.SetMicrophone(true)), m.drainEffects().filterIsInstance<GroupCallEffect.SetMicrophone>())
+                assertEquals("$origin", listOf(GroupCallEffect.SetMicrophone(true)), takeEffects(m).filterIsInstance<GroupCallEffect.SetMicrophone>())
                 assertEquals("$origin, video $video", video, m.state.value.self.cameraOn)
             }
         }
@@ -97,7 +97,7 @@ class GroupCallManagerTest {
         ).forEach { (origin, after, expected) ->
             val m = joined(origin)
             m.handle(GroupCallEvent.SetMuted(true))
-            m.drainEffects()
+            takeEffects(m)
 
             now += after - 1
             m.handle(GroupCallEvent.Tick)
@@ -105,7 +105,7 @@ class GroupCallManagerTest {
             now += 1
             m.handle(GroupCallEvent.Tick)
 
-            assertEquals("$origin", expected, m.drainEffects())
+            assertEquals("$origin", expected, takeEffects(m))
             val replaced = origin == GroupCallOrigin.CALL_BUTTON
             assertEquals("$origin", if (replaced) GroupCallPhase.JOINING else GroupCallPhase.ENDED, m.state.value.phase)
             assertEquals("$origin", if (replaced) null else GroupCallFailure.GONE, m.state.value.failure)
@@ -167,8 +167,17 @@ class GroupCallManagerTest {
                 if (leftAt == null && m.state.value.phase != GroupCallPhase.ACTIVE && m.state.value.phase != GroupCallPhase.RECONNECTING) leftAt = at
             }
             assertEquals(case.name, case.leftAt, leftAt)
-            assertEquals(case.name, case.how, m.drainEffects().filterNot { it is GroupCallEffect.Rekey })
+            assertEquals(case.name, case.how, takeEffects(m).filterNot { it is GroupCallEffect.Rekey })
         }
+    }
+
+    @Test
+    fun `should say that a call is over after everything its end asks for, and once`() {
+        val m = joined(GroupCallOrigin.STRIP)
+
+        repeat(2) { m.handle(GroupCallEvent.HangUp) }
+
+        assertEquals(listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId), GroupCallEffect.Concluded), m.drainEffects())
     }
 
     @Test
@@ -193,7 +202,7 @@ class GroupCallManagerTest {
             val m = joined(case.origin)
             case.events.forEach(m::handle)
 
-            val left = m.drainEffects().filter { it is GroupCallEffect.Disconnect || it is GroupCallEffect.AnnounceEnd || it is GroupCallEffect.StartInstead }
+            val left = takeEffects(m).filter { it is GroupCallEffect.Disconnect || it is GroupCallEffect.AnnounceEnd || it is GroupCallEffect.StartInstead }
             assertEquals(case.name, case.left.orEmpty(), left)
             assertEquals(case.name, if (case.left == gone) GroupCallFailure.GONE else null, m.state.value.failure)
         }
@@ -219,11 +228,11 @@ class GroupCallManagerTest {
             val m = joined(GroupCallOrigin.STRIP)
             if (others) m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
             m.handle(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE))
-            m.drainEffects()
+            takeEffects(m)
 
             m.handle(GroupCallEvent.HangUp)
 
-            assertEquals("others: $others", told, m.drainEffects().filterIsInstance<GroupCallEffect.AnnounceEnd>())
+            assertEquals("others: $others", told, takeEffects(m).filterIsInstance<GroupCallEffect.AnnounceEnd>())
         }
     }
 
@@ -542,4 +551,5 @@ class GroupCallManagerTest {
 }
 
 /** What the manager has queued so far, without waiting for more. */
-private fun takeEffects(manager: GroupCallManager): List<GroupCallEffect> = manager.drainEffects()
+/** What [manager] asked for, without the word that a call is over, which has a test of its own. */
+private fun takeEffects(manager: GroupCallManager): List<GroupCallEffect> = manager.drainEffects().filterNot { it == GroupCallEffect.Concluded }

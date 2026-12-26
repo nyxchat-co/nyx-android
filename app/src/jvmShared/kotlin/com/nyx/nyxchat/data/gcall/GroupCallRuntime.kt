@@ -144,6 +144,12 @@ class GroupCallRuntime @Inject constructor(
     /** The person had confirmed the IP sheet for the call we left last. */
     private var leftConfirmed = false
     private var replaceJob: Job? = null
+
+    /** Sends the end of the call that ended last. */
+    private var endJob: Job? = null
+
+    /** Gives the session back when the end of a call takes too long. */
+    private var releaseJob: Job? = null
     private var requestJob: Job? = null
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
@@ -167,12 +173,17 @@ class GroupCallRuntime @Inject constructor(
         scope.launch {
             manager.state.map { it.isEngaged }.distinctUntilChanged().collect { engaged ->
                 engagement.setGroup(engaged)
+                releaseJob?.cancel()
                 if (engaged) {
                     startTicking()
                     surface.get().hostGroupCall()
                 } else {
                     tickJob?.cancel()
                     replaceJob?.cancel()
+                    releaseJob = scope.launch {
+                        delay(END_HOLD_MS)
+                        engagement.groupFinished()
+                    }
                 }
             }
         }
@@ -374,7 +385,7 @@ class GroupCallRuntime @Inject constructor(
                 outbox.get().endGroupCall(effect.groupId, effect.callId)
                 calls.end(effect.callId, now())
                 // Right after the start this stops the ring of every member; later the end waits for another frame to each of them
-                scope.launch {
+                endJob = scope.launch {
                     try {
                         outbox.get().flush()
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -405,6 +416,15 @@ class GroupCallRuntime @Inject constructor(
                 // The person was asked about this very group a moment ago
                 val warned = leftConfirmed
                 replaceJob = scope.launch { replace(effect, warned) }
+            }
+            GroupCallEffect.Concluded -> {
+                val ending = endJob
+                endJob = null
+                scope.launch {
+                    ending?.join()
+                    // Another call may have begun, which holds the session until its own end
+                    if (!manager.state.value.isEngaged) engagement.groupFinished()
+                }
             }
             GroupCallEffect.Rekey -> live?.let { resend(it) }
         }
@@ -721,6 +741,9 @@ class GroupCallRuntime @Inject constructor(
 
         const val TAG = "GroupCallRuntime"
         const val TICK_MS = 1_000L
+
+        /** How long after its end a call may hold the session of a locked app. */
+        const val END_HOLD_MS = 5_000L
         const val MIN_PLAN_WAIT_MS = 10L
     }
 }

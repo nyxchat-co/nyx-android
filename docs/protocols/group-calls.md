@@ -92,6 +92,8 @@ joining the call stops it. The check is kept in memory only.
 The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
 online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
 wake of its own, and stays quiet. The minute is kept in memory, per call and member: after a restart of the app every end is quiet.
+A phone whose app locked during the call keeps its session until the end is queued and was tried once, 5 s at most; the device itself is
+free for another call at once. An end that was not sent by then waits in the outbox for the next session.
 
 A `call_id` seen before is ignored. A start makes one row of `group_calls`; the banner of the chat follows the lowest `call_id`
 of the open ones that no banner has hidden since the app started, and shows only while someone is in its room. A call the

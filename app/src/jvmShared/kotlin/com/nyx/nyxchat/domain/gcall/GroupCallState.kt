@@ -183,6 +183,9 @@ sealed interface GroupCallEffect {
     /** The call [callId], which a tap on a call button joined, had nobody in it: another open call of [groupId] is joined in its place, or one is started. */
     data class StartInstead(val callId: String, val groupId: String) : GroupCallEffect
 
+    /** The call is over and every effect of its end came before this one. */
+    data object Concluded : GroupCallEffect
+
     /** The media came back after a drop: keys go out again and are asked for. */
     data object Rekey : GroupCallEffect
 }

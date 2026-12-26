@@ -112,6 +112,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         val before = mutableState.value
         val changed = apply(event)
         publish()
+        if (before.isEngaged && !mutableState.value.isEngaged) emit(GroupCallEffect.Concluded)
         return changed || mutableState.value != before
     }
 

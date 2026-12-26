@@ -383,7 +383,7 @@ constructor(
      *   transfers' PIN after it, and the notification permission request. Cancelled here rather
      *   than in the close, so an initialise queued before the close never starts;
      * - starts the [AppLockCleanup] set and, without waiting for it to finish, [onSessionClosed]:
-     *   at once, or, while [EngagedCallHook.isCallEngaged] or [BackupWorkHold.isActive] is true, the moment both turn false. A PIN
+     *   at once, or, while [EngagedCallHook.holdsSession] or [BackupWorkHold.isActive] is true, the moment both turn false. A PIN
      *   entered or a logout in the meantime drops that close, and any cleanup still running.
      *
      * The message notifications stay in the shade through the lock, its cleanups and its close
@@ -474,7 +474,7 @@ constructor(
     private suspend fun closeSessionAfterLock() {
         // One wait over both: a backup that ends while a call is engaged, or the reverse, must not
         // be waited out twice in sequence, and a hold taken while the other was waited for counts.
-        val busy = combine(engagedCallHook.isCallEngaged, workHold.isActive) { call, work -> call || work }
+        val busy = combine(engagedCallHook.holdsSession, workHold.isActive) { call, work -> call || work }
         if (busy.first()) Logger.i(TAG, "Session close deferred while a call is engaged or a backup or transfer runs")
         busy.first { stillBusy -> !stillBusy }
 
@@ -818,7 +818,7 @@ constructor(
      * closing or closed, and nothing new should start on it.
      * Navia plays no part, so a session at login, with Navia still opening, is not closing.
      */
-    fun isClosingAfterLock(): Boolean = _isLocked.value && !engagedCallHook.isCallEngaged.value && !workHold.isActive.value
+    fun isClosingAfterLock(): Boolean = _isLocked.value && !engagedCallHook.holdsSession.value && !workHold.isActive.value
 
     /**
      * Sets the setup completed state.

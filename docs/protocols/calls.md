@@ -232,7 +232,8 @@ The desktop app shares a screen or one window; the phones only view it.
   notification; a muted chat posts no missed-call notification and keeps its call-log entry. A chat muted for a
   time still rings while the app is in the background or closed: PushKit requires the CallKit report before the
   chat is known, and no per-DID timed-mute attribute is advertised, as that would leak to the mediator.
-- When the app lock fires during a call, the session is deferred while the call is engaged.
+- When the app lock fires during a call, the session is deferred while the call is engaged. After a
+  group call it is deferred until the room is closed and the end is written down and tried once, 5 s at most.
 - Rows go in `calls` and `call_seen` of the database; neither table is exported in a backup.
 
 ## Privacy
