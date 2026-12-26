@@ -93,6 +93,7 @@ Neither holds up the lane it came on.
 | Answered, and the app locked or another call rings since | Any | One missed call |
 | Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
 | Rings | Over, not started by the member that rang, or no start within 10 s | One missed call |
+| Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
 | Answered | Over, or no start within 10 s | "Call ended"; a start that still comes has its own rule |
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |

@@ -47,6 +47,7 @@ class GroupRingMergeTest {
         val rang: Boolean = false,
         val busy: Boolean = false,
         val finishing: Boolean = false,
+        val ending: Boolean = false,
         val ageMs: Long = 45_000,
         val waitOver: Boolean = false,
     )
@@ -77,9 +78,11 @@ class GroupRingMergeTest {
             Row("another call is on", Outcome.NOTICE, call(), GenericRing.ANSWERED, busy = true),
             Row("another call is almost over", Outcome.WAIT, call(), GenericRing.ANSWERED, finishing = true),
             Row("another call is almost over, wait over", Outcome.NOTICE, call(), GenericRing.ANSWERED, finishing = true, waitOver = true),
+            Row("said to be over, its room not asked yet", Outcome.WAIT, call(), GenericRing.ANSWERED, ending = true),
+            Row("said to be over, its room not asked yet, wait over", Outcome.JOIN, call(), GenericRing.ANSWERED, ending = true, waitOver = true),
             Row("too old", Outcome.NOTICE, call(), ageMs = 45_001),
         ).forEach { row ->
-            val facts = with(row) { GroupRingMerge.Facts(generic, call, "g", call?.starterDid, ringer, settled, rang, busy, finishing, ageMs, waitOver) }
+            val facts = with(row) { GroupRingMerge.Facts(generic, call, "g", call?.starterDid, ringer, settled, rang, busy, finishing, ending, ageMs, waitOver) }
 
             assertEquals(row.case, row.outcome, GroupRingMerge.outcome(facts))
         }

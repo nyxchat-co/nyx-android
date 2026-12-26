@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.call.CallFreshness
 import com.nyx.nyxchat.domain.call.GenericRing
 import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
@@ -57,6 +58,7 @@ class GroupRingTakeover @Inject constructor(
     private val members: dagger.Lazy<GroupMemberDao>,
     private val devices: dagger.Lazy<CallDevices>,
     private val gate: GroupCallGatePort,
+    private val endCheck: GroupCallEndCheck,
     private val ringer: GroupCallRinger,
     private val engagement: CallEngagement,
     @ApplicationScope private val scope: CoroutineScope,
@@ -224,6 +226,7 @@ class GroupRingTakeover @Inject constructor(
         rang = ring.callId in rang,
         busy = engagement.groupEngaged,
         finishing = engagement.oneToOneEngaged,
+        ending = endCheck.isUndecided(ring.callId),
         ageMs = monotonic.elapsedRealtimeMs() - queuedAt,
         waitOver = waitOver,
     )

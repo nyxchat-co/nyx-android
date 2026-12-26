@@ -12,17 +12,21 @@ import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.offer
 import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -66,6 +70,14 @@ class GroupRingTakeoverTest {
                 GroupCallPeek(inRoom)
             }
         }
+        private val controller: GroupCallController = mock {
+            on { state } doReturn MutableStateFlow(GroupCallState())
+            onBlocking { peekOnce(any()) } doSuspendableAnswer {
+                delay(peekTakes)
+                GroupCallPeek(inRoom)
+            }
+        }
+        private val endCheck = GroupCallEndCheck({ controller }, test.backgroundScope)
         private val notifier = object : IncomingNotifier {
             override fun notifyIncoming(kind: NotificationKind) {
                 seen += "notice"
@@ -84,7 +96,7 @@ class GroupRingTakeoverTest {
                 seen += "missed"
             }
         }
-        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, ringer, engagement, test.backgroundScope, { oneToOne.now }, { now + clockError })
+        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, test.backgroundScope, { oneToOne.now }, { now + clockError })
         val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
 
         /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
@@ -109,6 +121,12 @@ class GroupRingTakeoverTest {
         fun ends() {
             known[CALL] = with(known.getValue(CALL)) { GroupCall(callId, groupId, starterDid, media, GroupCallStatus.ENDED, null, startedAtMs, receivedAtMs, now, ownStart, joinedAtMs) }
             announcer.callEnded(CALL)
+        }
+
+        /** A member who did not start the call says that it is over. */
+        fun saidToBeOver() {
+            endCheck.start(known.getValue(CALL)) { ends() }
+            pass(0)
         }
 
         suspend fun locks() {
@@ -237,6 +255,26 @@ class GroupRingTakeoverTest {
             pass(5_000)
             ends()
             pass(12_000)
+        },
+        Row("answered, said to be over, and its room is empty", emptyList(), CallPhase.ENDED) {
+            wake()
+            answer()
+            start()
+            inRoom = 0
+            peekTakes = 1_000
+            saidToBeOver()
+            ring()
+            pass(1_250)
+        },
+        Row("answered, said to be over, and its room is not empty", listOf("joined")) {
+            wake()
+            answer()
+            start()
+            peekTakes = 1_000
+            saidToBeOver()
+            ring()
+            assertEquals(emptyList<String>(), got())
+            pass(1_250)
         },
         Row("a one-to-one call is almost over", listOf("group ring")) {
             wake()
