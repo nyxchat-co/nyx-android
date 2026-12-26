@@ -135,6 +135,7 @@ class LogInViewModelTest {
         workHold = BackupWorkHold(),
         stayConnected = com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository(),
         chooseInitialLevel = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
+        webSocketInitializer = { mock() },
     )
 
     /** Completes once the lock's close has closed Navia. */

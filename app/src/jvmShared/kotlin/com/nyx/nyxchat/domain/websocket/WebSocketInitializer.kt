@@ -41,7 +41,8 @@ import kotlinx.coroutines.coroutineScope as childScope
  * Manages WebSocket initialization based on authentication state
  * Similar to how Navia is initialized after authentication
  *
- * MainActivity builds this class at every launch, before any PIN. The message handlers and the
+ * MainActivity builds this class at every launch, before any PIN, and a session that opens elsewhere, on the call
+ * screen of a process a push started, builds it then ([AuthenticationStateManager]). The message handlers and the
  * post-connect sweeps reach the repositories and through them the encrypted database, whose
  * construction derives its key, so they come through [dagger.Lazy] and are resolved only when a
  * frame reaches a handler or an authenticated connection starts a sweep, both inside a session.
@@ -534,6 +535,24 @@ constructor(
     }
 
     /**
+     * Hands the inbound pipeline the full set of handlers. Every session calls it as it opens, before anything can dial: a frame that
+     * finds no handler is left unrecorded and unACKed. Registration is keyed, so a repeat changes nothing.
+     */
+    fun registerHandlers() {
+        Logger.d(TAG, "Registering the incoming message handlers")
+        webSocketRepository.addMessageHandler(INVITATION_HANDLER_ID, invitationHandler)
+        webSocketRepository.addMessageHandler(CHAT_MESSAGE_HANDLER_ID, chatMessageHandler)
+        webSocketRepository.addMessageHandler(GROUP_MESSAGE_HANDLER_ID, groupMessageHandler)
+        webSocketRepository.addMessageHandler(WHISTLE_MESSAGE_HANDLER_ID, whistleMessageHandler)
+        webSocketRepository.addMessageHandler(DELIVERED_RECEIPT_HANDLER_ID, deliveredReceiptHandler)
+        webSocketRepository.addMessageHandler(ATTACHMENT_MESSAGE_HANDLER_ID, attachmentMessageHandler)
+        webSocketRepository.addMessageHandler(FETCH_STATUS_HANDLER_ID, fetchStatusHandler)
+        webSocketRepository.addMessageHandler(CONTROL_FRAME_HANDLER_ID, controlFrameHandler)
+        // The ratchet's own bare message
+        webSocketRepository.addMessageHandler(RATCHET_INIT_HANDLER_ID, ratchetInitHandler)
+    }
+
+    /**
      * Connect to WebSocket server
      */
     private suspend fun connectWebSocket() {
@@ -544,34 +563,7 @@ constructor(
             // WebSocketManager.connect() is itself a no-op when a socket already exists, and
             // handlers are keyed by id so re-registering is idempotent.
 
-            // Handlers are registered before connecting. WebSocketManager leaves a message that
-            // finds no handler unrecorded and unACKed, so every frame of the new socket must find
-            // the full set. Registration is keyed and idempotent.
-            Logger.d(TAG, "Registering incoming invitation message handler")
-            webSocketRepository.addMessageHandler(INVITATION_HANDLER_ID, invitationHandler)
-
-            Logger.d(TAG, "Registering incoming chat message handler")
-            webSocketRepository.addMessageHandler(CHAT_MESSAGE_HANDLER_ID, chatMessageHandler)
-
-            Logger.d(TAG, "Registering incoming group message handler")
-            webSocketRepository.addMessageHandler(GROUP_MESSAGE_HANDLER_ID, groupMessageHandler)
-
-            Logger.d(TAG, "Registering incoming whistle message handler")
-            webSocketRepository.addMessageHandler(WHISTLE_MESSAGE_HANDLER_ID, whistleMessageHandler)
-
-            Logger.d(TAG, "Registering incoming delivered receipt handler")
-            webSocketRepository.addMessageHandler(DELIVERED_RECEIPT_HANDLER_ID, deliveredReceiptHandler)
-
-            Logger.d(TAG, "Registering incoming attachment message handler")
-            webSocketRepository.addMessageHandler(ATTACHMENT_MESSAGE_HANDLER_ID, attachmentMessageHandler)
-
-            Logger.d(TAG, "Registering incoming fetch-status handler")
-            webSocketRepository.addMessageHandler(FETCH_STATUS_HANDLER_ID, fetchStatusHandler)
-            Logger.d(TAG, "Registering incoming control frame handler")
-            webSocketRepository.addMessageHandler(CONTROL_FRAME_HANDLER_ID, controlFrameHandler)
-
-            // The ratchet's own bare message
-            webSocketRepository.addMessageHandler(RATCHET_INIT_HANDLER_ID, ratchetInitHandler)
+            registerHandlers()
 
             // Frames a previous session took in and did not finish run before the first frame of
             // this connection. A failure leaves the rows PENDING for the next session.

@@ -1,0 +1,405 @@
+package com.nyx.nyxchat.data.gcall
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.call.AndroidCallSurface
+import com.nyx.nyxchat.data.call.CallAudio
+import com.nyx.nyxchat.data.call.CallDevices
+import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.data.call.CallFrameHandler
+import com.nyx.nyxchat.data.call.CallMediaEngine
+import com.nyx.nyxchat.data.call.CallNotifications
+import com.nyx.nyxchat.data.call.CallRinger
+import com.nyx.nyxchat.data.call.CallRuntime
+import com.nyx.nyxchat.data.call.CallSignalCodec
+import com.nyx.nyxchat.data.call.CallSystem
+import com.nyx.nyxchat.data.call.GroupCallRingNotifier
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.InboxAdmission
+import com.nyx.nyxchat.data.local.database.dao.InboxJournalDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.repository.WebSocketRepositoryImpl
+import com.nyx.nyxchat.data.tor.FakeKeyValueStore
+import com.nyx.nyxchat.data.tor.MediatorRoute
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.websocket.AckTracker
+import com.nyx.nyxchat.data.websocket.MediatorDial
+import com.nyx.nyxchat.data.websocket.MediatorSocketDialer
+import com.nyx.nyxchat.data.websocket.WebSocketManager
+import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
+import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.call.CallEnvironment
+import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.control.handler.IncomingGroupCallHandler
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallCodec
+import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
+import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.gcall.GroupCallState
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
+import com.nyx.nyxchat.domain.repository.GroupRepository
+import com.nyx.nyxchat.domain.repository.MediatorDidRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.websocket.WebSocketInitializer
+import com.nyx.nyxchat.domain.websocket.usecase.ConnectWebSocketUseCase
+import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
+import com.nyx.nyxchat.testKeys
+import com.nyx.nyxchat.ui.gcall.GroupCallActivity
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
+import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
+import com.nyx.nyxchat.ui.notification.NotificationIntents
+import com.nyx.nyxchat.ui.notification.NotificationPermissionRequester
+import com.nyx.nyxchat.unpackedOf
+import com.nyx.nyxchat.util.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * A group call that wakes a closed app, from the ring wake to the join, in a process that the main screen never opened in: the wake, the
+ * answer and the PIN on the call screen, and then the frames of the mediator's two lanes over one fake socket.
+ *
+ * Real: the session, the socket with its inbound pipeline, the call machine, the takeover, the announcer and what they put on the
+ * phone. Stood in for: Navia, whose packed text is the plain one here, the database and the media.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestNyxChatApplication::class)
+class ClosedAppGroupRingTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    /** The mediator's side of the socket. */
+    private class Mediator : MediatorSocketDialer {
+        /** The deliveries the phone settled. */
+        val acked = mutableListOf<String>()
+        private lateinit var toPhone: WebSocketListener
+        private val socket: WebSocket = mock { on { send(any<String>()) } doAnswer { received(JSONObject(it.getArgument<String>(0))) } }
+
+        override suspend fun prepare(attempt: Int) = object : MediatorDial {
+            override val route = MediatorRoute.CLEARNET
+
+            override fun open(listener: WebSocketListener): WebSocket {
+                toPhone = listener
+                listener.onOpen(socket, mock())
+                write("""{"type":"https://didcomm.org/navia/1.0/hello","challenge":"Y2hhbGxlbmdlLTE"}""")
+                return socket
+            }
+        }
+
+        private fun received(frame: JSONObject): Boolean {
+            when (frame.getString("type").substringAfterLast('/')) {
+                "auth" -> write(plain(DidCommTypes.ACK, BuildConfig.FIXED_MEDIATOR_DID, SOCKET, """{"ids":["${frame.getString("id")}"],"session":{"nonce":"nxOV5L-Q5IU1RQVVwZqaVg","features":[]}}"""))
+                "ack" -> frame.getJSONObject("body").getJSONArray("ids").let { ids -> repeat(ids.length()) { acked += ids.getString(it) } }
+            }
+            return true
+        }
+
+        fun write(frame: String) = toPhone.onMessage(socket, frame)
+    }
+
+    /** A process that a push started. */
+    private class Phone(private val test: TestScope) {
+        val mediator = Mediator()
+        private val app: Application = RuntimeEnvironment.getApplication()
+        private val now get() = WALL + test.testScheduler.currentTime
+
+        private val navia: NaviaManager = mock {
+            onBlocking { packDirect(any(), any(), any()) } doSuspendableAnswer { it.getArgument(0) }
+            onBlocking { packDirectIfOpen(any(), any(), any()) } doSuspendableAnswer { it.getArgument(0) }
+            onBlocking { isWhistleDidIfOpen(any()) } doReturn false
+            onBlocking { isMailboxDidIfOpen(any()) } doReturn false
+            onBlocking { unpackIfOpen(any()) } doSuspendableAnswer {
+                with(JSONObject(it.getArgument<String>(0))) { unpackedOf(getString("id"), getString("type"), getJSONObject("body").toString(), getString("from"), listOf(getJSONArray("to").getString(0))) }
+            }
+        }
+        private val mediatorDids: MediatorDidRepository = mock {
+            onBlocking { getOwnMediatorDid() } doReturn SOCKET
+            onBlocking { getOrCreateOwnMediatorDid() } doReturn SOCKET
+        }
+        private val journal: InboxJournalDao = mock {
+            onBlocking { admit(any()) } doSuspendableAnswer { InboxAdmission(it.getArgument(0), isNew = true) }
+            onBlocking { markDone(any()) } doReturn 1
+        }
+        private val correlator = ControlCorrelator()
+        private val keyGate = KeyGate()
+
+        private val socket: WebSocketManager = WebSocketManager(
+            okHttpClient = mock(),
+            userPreferences = mock(),
+            naviaManager = navia,
+            mediatorDidRepository = mediatorDids,
+            inboxJournalDao = { journal },
+            ackTracker = AckTracker(),
+            controlCorrelator = correlator,
+            lockDeadlineCheck = { false },
+            engagedCallHook = NoEngagedCallHook(),
+            keyGate = keyGate,
+            isInForeground = { inFront },
+            coroutineScope = test.backgroundScope,
+            wallClockMs = { now },
+            elapsedRealtimeMs = { test.testScheduler.currentTime },
+            dialer = mediator,
+            callFrames = { callFrames },
+        )
+        private val repository = WebSocketRepositoryImpl(socket) { mock() }
+        private val disconnect = DisconnectWebSocketUseCase(repository, mock())
+
+        val session: AuthenticationStateManager = AuthenticationStateManager(
+            naviaInitializer = mock { onBlocking { initializeForAuthenticatedUser() } doReturn true },
+            disconnectWebSocketUseCase = { disconnect },
+            removePushRegistration = { mock() },
+            requestNotificationPermission = mock { onBlocking { invoke(any()) } doReturn RequestNotificationPermissionUseCase.Result.NotNeeded },
+            clearIncomingNotifications = mock(),
+            engagedCallHook = NoEngagedCallHook(),
+            appLockCleanups = { emptySet() },
+            attachmentTransfers = { mock() },
+            keyGate = keyGate,
+            databaseLock = mock(),
+            workHold = BackupWorkHold(),
+            stayConnected = com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository(),
+            chooseInitialLevel = { com.nyx.nyxchat.domain.tor.chosenLevel() },
+            webSocketInitializer = { initializer },
+        )
+
+        /** Built when something of the process asks for it, as Hilt builds it. */
+        private val initializer by lazy {
+            WebSocketInitializer(
+                authStateManager = session,
+                connectWebSocketUseCase = ConnectWebSocketUseCase(repository) { mock { onBlocking { invoke() } doReturn true } },
+                disconnectWebSocketUseCase = disconnect,
+                webSocketRepository = repository,
+                incomingInvitationHandler = { mock() },
+                incomingChatMessageHandler = { mock() },
+                incomingGroupMessageHandler = { mock<IncomingGroupMessageHandler> { onBlocking { handleMessage(any()) } doReturn false } },
+                incomingWhistleMessageHandler = { mock() },
+                incomingDeliveredReceiptHandler = { mock() },
+                incomingAttachmentMessageHandler = { mock() },
+                incomingFetchStatusHandler = { mock() },
+                incomingControlFrameHandler = { controlFrames },
+                retryFailedMessagesUseCase = { mock() },
+                retryPendingGroupFramesUseCase = { mock() },
+                flushControlOutboxUseCase = { mock() },
+                resumeUnconfirmedInviteAcceptsUseCase = { mock() },
+                whistleLinks = { mock() },
+                readvertiseReceiveDidsUseCase = { mock() },
+                ratchetSessions = { mock() },
+                syncPushRegistrationUseCase = { mock() },
+                paySession = { mock() },
+                freeMonth = { com.nyx.nyxchat.domain.pay.FreeMonth.None },
+                notificationPermissionPrompter = NotificationPermissionRequester(),
+                coroutineScope = test.backgroundScope,
+            )
+        }
+
+        /** The call screen or another one of the app is in front. */
+        private var inFront = true
+
+        private val environment = object : CallEnvironment {
+            override fun keysOpen() = session.isAuthenticated.value
+            override fun sessionUsable() = session.isAuthenticated.value
+            override fun keyguardLocked() = false
+            override fun inForeground() = inFront
+            override fun usesTor() = false
+            override fun microphoneGranted() = true
+            override fun otherCallEngaged() = false
+        }
+
+        private val strings = AppLanguageStrings(app)
+        private val callRinger = CallRinger(app)
+        private val notifications = CallNotifications(app, strings, callRinger, NotificationIntents(app))
+        private val engagement = CallEngagement()
+        private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock())
+        private val runtime = CallRuntime(
+            environment = environment,
+            clock = { test.testScheduler.currentTime },
+            seen = mock(),
+            engine = { mock<CallMediaEngine>() },
+            sender = mock(),
+            ice = mock(),
+            log = mock { onBlocking { failInterrupted() } doReturn emptyList() },
+            peers = mock(),
+            surface = { surface },
+            engagement = engagement,
+            auth = { session },
+            control = MediatorControlClient(correlator, { socket }, navia, mediatorDids) { false },
+            routeStore = MediatorRouteStore(FakeKeyValueStore()),
+            navia = navia,
+            mailboxes = { mock() },
+            system = {
+                mock<CallSystem> {
+                    on { audio } doReturn emptyFlow<CallAudio>()
+                    on { systemMuted } doReturn emptyFlow()
+                }
+            },
+            videoPictures = { mock() },
+            deviceSignals = mock(),
+            scope = test.backgroundScope,
+        )
+
+        private val known = mutableMapOf<String, GroupCall>()
+        private val calls: GroupCallRepository = mock {
+            onBlocking { get(any()) } doSuspendableAnswer { known[it.getArgument(0)] }
+            onBlocking { record(any(), any(), any(), any(), any()) } doSuspendableAnswer {
+                val start = it.getArgument<GroupCallStart>(0)
+                GroupCall(start.callId, start.groupId, it.getArgument(1), start.media, GroupCallStatus.LIVE, start.secret, it.getArgument(3), it.getArgument(2), null, it.getArgument(4), null).also { call -> known[call.callId] = call }
+            }
+        }
+        private val conversations: ConversationDao = mock { onBlocking { getConversationById(GROUP) } doReturn ConversationEntity(id = GROUP, displayName = "G", participants = "[]", timestamp = 0, type = "GROUP") }
+        private val members: GroupMemberDao = mock {
+            onBlocking { getOurGroupDid(GROUP) } doReturn US
+            onBlocking { getMemberCount(GROUP) } doReturn 3
+        }
+        private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
+        private val controller: GroupCallController = mock { on { state } doReturn MutableStateFlow(GroupCallState()) }
+        private val gate: GroupCallGatePort = mock { onBlocking { peek(any(), any()) } doReturn GroupCallPeek(2) }
+        private val endCheck = GroupCallEndCheck({ controller }, test.backgroundScope)
+        private val clock = StorageClock { now }
+        private val ringer = GroupCallRingNotifier(app, notifications, callRinger) { runtime }
+        private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, test.backgroundScope, { test.testScheduler.currentTime }, clock)
+        private val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
+
+        private val callFrames = CallFrameHandler(navia, CallSignalCodec(), mock(), { runtime }, { announcer })
+        private val sender: ControlFrameSender = mock {
+            onBlocking { resolve(THEM) } doReturn ControlFrameSender.Resolved(Conversation(GROUP, "G", emptyList(), null, 0, false, 0, 0, ConversationType.GROUP, ConversationStatus.ACTIVE, null), US)
+        }
+        private val controlFrames = IncomingControlFrameHandler(
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(),
+            IncomingGroupCallHandler(sender, calls, announcer, { controller }, endCheck, mock(), clock),
+            mock(), mock(), mock(), mock(),
+        )
+
+        val ringing get() = ringer.ringing.value
+
+        init {
+            NotificationChannelRegistry(app, strings).register()
+            shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            app.getSystemService(NotificationManager::class.java).setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            session.setSetupCompletedState(true)
+            pass(0)
+        }
+
+        suspend fun wake(id: Long) {
+            runtime.handle(CallEvent.RingWake(now, null, id))
+            pass(500)
+        }
+
+        suspend fun answer() {
+            runtime.handle(CallEvent.AnswerTapped)
+            pass(500)
+        }
+
+        /** What the PIN pad of the call screen does once the PIN is right. */
+        suspend fun pin() {
+            keyGate.load(testKeys())
+            session.onLoginSuccess()
+            runtime.handle(CallEvent.PinVerified)
+            pass(500)
+        }
+
+        /** The ring of [callId] and its start, in the order an iPhone's reach the phone. */
+        fun callArrives(callId: String) {
+            val ring = plain(DidCommTypes.GCALL_RING, THEM, US, """{"group_id":"$GROUP","call_id":"$callId"}""")
+            mediator.write("""{"delivery_id":"ring $callId","lane":"call","age_ms":1200,"json":$ring}""")
+            pass(1_000)
+            val start = GroupCallCodec.startFrameOf(GroupCallStart(GROUP, callId, ByteArray(32), GroupCallMedia.AUDIO), THEM, US)
+            mediator.write("""{"delivery_id":"start $callId","received_at":${now - 1_000},"json":$start}""")
+            pass(1_000)
+        }
+
+        /** The calls whose window was asked to open and join. */
+        fun joins(): List<String> = generateSequence { shadowOf(app).nextStartedActivity }
+            .filter { it.component?.className == GroupCallActivity::class.java.name && it.action == null }
+            .mapNotNull { screen -> screen.extras?.keySet()?.firstNotNullOfOrNull { key -> screen.getStringExtra(key)?.takeIf(GroupCallCodec::isCallId) } }
+            .toList()
+
+        /** Another app comes in front, for a minute. */
+        fun goesBehind() {
+            inFront = false
+            pass(60_000)
+        }
+
+        private fun pass(ms: Long) {
+            test.advanceTimeBy(ms)
+            test.runCurrent()
+        }
+    }
+
+    @Test
+    fun `a call answered with the PIN from a closed app is joined, and the next one rings with the app behind`() = runTest {
+        val phone = Phone(this)
+
+        phone.wake(1)
+        phone.answer()
+        phone.pin()
+        phone.callArrives(FIRST)
+
+        assertEquals("the ring and the start are settled", listOf("ring $FIRST", "start $FIRST"), phone.mediator.acked)
+        assertEquals("the call is joined", listOf(FIRST), phone.joins())
+
+        phone.goesBehind()
+        phone.wake(2)
+        phone.callArrives(SECOND)
+
+        assertEquals("the next start is settled", "start $SECOND", phone.mediator.acked.last())
+        assertEquals("the next call rings", setOf(SECOND), phone.ringing)
+    }
+
+    private companion object {
+        const val WALL = 1_800_000_000_000L
+        const val SOCKET = "did:peer:2.socket"
+        const val GROUP = "g1"
+        const val US = "did:peer:2.us"
+        const val THEM = "did:peer:2.them"
+        const val FIRST = "3f2b8c1e-5a7d-4c9e-9b1a-0d4e6f8a2c10"
+        const val SECOND = "6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"
+
+        /** A frame as Navia opens it. */
+        fun plain(type: String, from: String, to: String, body: String) = """{"id":"${java.util.UUID.randomUUID()}","type":"$type","from":"$from","to":["$to"],"body":$body}"""
+    }
+}
