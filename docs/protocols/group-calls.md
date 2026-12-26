@@ -79,7 +79,10 @@ Disturb filters the report itself. Answer joins, Decline only stops this phone, 
 On Android the ring wake is the generic ring of a 1:1 call until the call lane says otherwise. A `gcall-ring`, which is ACKed as it is read,
 claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
 or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
-nothing. The claimed ring waits up to 10 s for the start, counted only while the app is unlocked, and goes on through an app lock. The start
+nothing. The claimed ring waits up to 10 s for the start, counted only while the app is unlocked and from where the mediator's queue went
+quiet, since the ring overtakes that queue and the start is its newest message. A queue that does not go quiet ends the wait at 15 s. The ring
+goes on through an app lock. The PIN on the call screen registers every message handler, so the start is read in a process where nothing but
+that screen was opened. The start
 of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
 Neither holds up the lane it came on.
 
@@ -92,14 +95,19 @@ Neither holds up the lane it came on.
 | Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
 | Answered, and the app locked or another call rings since | Any | One missed call |
 | Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
-| Rings | Over, not started by the member that rang, or no start within 10 s | One missed call |
+| Rings | Over, not started by the member that rang, or no start in time | One missed call |
 | Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
-| Answered | Over, or no start within 10 s | "Call ended"; a start that still comes has its own rule |
+| Answered | Over | "Call ended" |
+| Answered | Not started by the member that rang, or no start in time | "The group call is not available right now"; a start that still comes has its own rule |
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
 | Rings | Rings here already from its start | The generic ring ends |
 | None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
+
+A join after an answer opens the call's window. Android refuses that without a word when the person has left the app meanwhile, so a silent
+"Ongoing call" notification that opens the window stands until it has opened, the call is over or 5 minutes have passed. The microphone opens
+only in the window.
 
 The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or
 larger group claims nothing. A chat notification beside a generic ring makes no sound.
@@ -233,7 +241,8 @@ the last participant left.
 On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen
 intent, and "Nyx" with "Group call started" for a name. A tap on it, a locked phone or a dark screen opens the ring's own screen, which
 the app opens itself where it may draw over other apps, as for a 1:1 call. With the app in front on an unlocked phone the first group ring
-opens that screen by itself, unless a 1:1 call rings; Back leaves the ring in its notification, and so does a 1:1 ring that begins. That screen shows over the lock screen and closes with the
+opens that screen by itself, unless a 1:1 call rings; Back leaves the ring in its notification, and so does a 1:1 ring that begins.
+While that screen shows it rings and its notification is away, as for a 1:1 call. It shows over the lock screen and closes with the
 ring. Answer asks to unlock the phone first, then for the PIN if the app is locked; a call that was joined never shows over the
 lock screen. Do Not Disturb, a mute, a hidden chat and a call that is on keep the ring away as before.
 

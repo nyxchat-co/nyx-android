@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
@@ -136,6 +137,7 @@ class GroupCallActivity : ComponentActivity() {
         if (callId !in ringer.ringing.value || !ringTakesWindow(viewModel.state.value, asked)) return false
         rungFor = callId
         showOverLockScreen()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) ringer.screenShows(callId, true)
         return true
     }
 
@@ -182,11 +184,14 @@ class GroupCallActivity : ComponentActivity() {
         super.onStart()
         // A visible activity is an exemption from the background start rules: a host start the platform refused is tried again
         viewModel.onScreenVisible(true)
+        rungFor?.let { ringer.screenShows(it, true) }
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) viewModel.onScreenVisible(false)
+        if (isChangingConfigurations) return
+        viewModel.onScreenVisible(false)
+        rungFor?.let { ringer.screenShows(it, false) }
     }
 
     companion object {

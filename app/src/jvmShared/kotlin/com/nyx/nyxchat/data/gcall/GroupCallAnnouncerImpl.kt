@@ -105,7 +105,7 @@ class GroupCallAnnouncerImpl internal constructor(
 
     override fun callEnded(callId: String) {
         checking.remove(callId)
-        val watch = watches.remove(callId) ?: return
+        val watch = watches.remove(callId) ?: return ringer.ended(callId)
         watch.cancel()
         ringer.missed(callId)
     }

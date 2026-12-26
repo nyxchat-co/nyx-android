@@ -20,7 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The ring while the call screen is up (`docs/protocols/calls.md`, "On the device"). The incoming notification rings through
+ * The ring while the screen of a call, 1:1 or group, is up (`docs/protocols/calls.md`, "On the device"). The incoming notification rings through
  * its channel until the screen shows; from then on it posts silently, with no heads-up over the
  * screen, and this plays the device's ringtone and the vibration in its place until the ring is
  * answered, declined or over. It follows the ringer switch: silent plays nothing, vibrate only shakes.
@@ -29,7 +29,7 @@ import javax.inject.Singleton
 class CallRinger @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    /** The call screen is on screen; it owns the ring, and the notification stays quiet. */
+    /** The 1:1 call screen is on screen; it owns the ring, and the notification stays quiet. */
     @Volatile
     var screenVisible = false
 
@@ -82,7 +82,7 @@ class CallRinger @Inject constructor(
     /** Plays while a ring is [aloud] under a visible screen, and stops otherwise. */
     @Synchronized
     fun follow(aloud: Boolean) {
-        if (aloud && screenVisible) start() else stop()
+        if (aloud && screenVisible) play() else stop()
     }
 
     @Synchronized
@@ -95,7 +95,8 @@ class CallRinger @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    private fun start() {
+    @Synchronized
+    fun play() {
         if (ringtone != null || focus != null) return
         val doNotDisturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         if (doNotDisturb) return

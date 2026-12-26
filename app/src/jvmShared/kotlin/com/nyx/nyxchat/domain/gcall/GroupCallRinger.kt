@@ -16,6 +16,12 @@ fun interface GroupCallRinger {
     /** The person answered [callId] on the generic ring of its ring wake: it is joined, as from a ring. */
     fun answered(callId: String) = Unit
 
+    /** [callId] ended while it did not ring: what [answered] left for a person who is elsewhere goes. */
+    fun ended(callId: String) = Unit
+
+    /** The ring's own screen shows or is gone: while it shows, the ring sounds there and in no notification over it. */
+    fun screenShows(callId: String, visible: Boolean) = Unit
+
     /** The ring of [callId] stops and nobody answered it. */
     fun missed(callId: String) = stop(callId)
 }

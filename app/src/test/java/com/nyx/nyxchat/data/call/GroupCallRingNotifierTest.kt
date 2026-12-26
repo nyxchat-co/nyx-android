@@ -6,7 +6,9 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.Looper
 import android.os.PowerManager
+import android.os.Vibrator
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -19,6 +21,7 @@ import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
+import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
 import com.nyx.nyxchat.ui.notification.NotificationIntents
 import com.nyx.nyxchat.ui.notification.NotificationRoute
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +41,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import java.util.concurrent.TimeUnit
 
 /** What a ringing group call puts on the phone, and what it leaves there. */
 @RunWith(RobolectricTestRunner::class)
@@ -111,6 +115,13 @@ class GroupCallRingNotifierTest {
 
             val screen = shadowOf(app).nextStartedActivity
             assertEquals(case.name, if (case.opens) GroupCallActivity::class.java.name else null, screen?.component?.className)
+            // It rings by itself when the screen it opened does not show in time
+            if (case.opens) {
+                assertEquals(case.name, 0, shown().size)
+                shadowOf(Looper.getMainLooper()).idleFor(CallRinger.LAUNCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                assertEquals(case.name, 1, shown().size)
+            }
+            manager.cancelAll()
             case.front?.let(callbacks::onActivityStopped)
         }
     }
@@ -128,6 +139,40 @@ class GroupCallRingNotifierTest {
 
         notifier.stop("c")
         assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun `the ring sounds at its own screen while that shows, and in its notification before and after`() {
+        val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
+        fun rings() = listOf("notification".takeIf { shown().isNotEmpty() }, "screen".takeIf { vibrator.isVibrating }).filterNotNull()
+        notifier.ring(call)
+        assertEquals(listOf("notification"), rings())
+
+        notifier.screenShows("c", true)
+        assertEquals(listOf("screen"), rings())
+
+        notifier.screenShows("c", false)
+        assertEquals(listOf("notification"), rings())
+
+        notifier.screenShows("c", true)
+        notifier.stop("c")
+        notifier.screenShows("c", false)
+        assertEquals(emptyList<String>(), rings())
+    }
+
+    @Test
+    fun `a call that was answered leaves a silent way in, until its window takes it or the call ends`() {
+        for (goes in listOf(notifier::stop, notifier::ended)) {
+            shadowOf(app).clearNextStartedActivities()
+
+            notifier.answered("c")
+
+            val way = shown().single()
+            assertEquals(NotificationChannelSpec.CALLS_ONGOING.id, way.channelId)
+            assertTrue(shadowOf(app).nextStartedActivity.filterEquals(shadowOf(way.contentIntent).savedIntent))
+            goes("c")
+            assertTrue(shown().isEmpty())
+        }
     }
 
     @Test
