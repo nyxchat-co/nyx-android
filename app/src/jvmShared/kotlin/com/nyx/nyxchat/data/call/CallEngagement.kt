@@ -21,6 +21,11 @@ class CallEngagement @Inject constructor() : EngagedCallHook {
     /** A 1:1 call holds the device; a group call cannot start meanwhile. */
     val oneToOneEngaged: Boolean get() = oneToOne.value
 
+    /** The ring of a push rings here and no offer was read for it yet. Read on every push, before any key is there. */
+    @Volatile
+    var genericRing: Boolean = false
+        internal set
+
     internal fun set(value: Boolean) {
         oneToOne.value = value
         engaged.value = value || group.value

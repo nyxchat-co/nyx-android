@@ -60,6 +60,16 @@ object CallFreshness {
         return receiptMs - (transitOf(sentTimeMs, networkNowMs) ?: 0) <= latestSend
     }
 
+    /**
+     * Whether a ring wake received at [receiptMs] may be that of a call that entered the queue at [queuedAtMs] and that is read only now.
+     * Unlike in [wakeMatchesOffer] an unknown transit rules nothing out, and a wake that left before the call reached the queue is not its.
+     */
+    fun wakeMayBeOf(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
+        val sends = queuedAtMs - QUEUED_AT_ERROR_MS..queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS
+        val transit = transitOf(sentTimeMs, networkNowMs) ?: return receiptMs in sends.first..sends.last + CallConstants.RING_WAKE_FCM_TTL_MS
+        return receiptMs - transit in sends
+    }
+
     /** How long a wake was on its way, or null when either end of it is unknown. */
     private fun transitOf(sentTimeMs: Long, networkNowMs: Long?): Long? = if (networkNowMs == null || sentTimeMs <= 0) null else (networkNowMs - sentTimeMs).coerceAtLeast(0)
 
@@ -68,6 +78,9 @@ object CallFreshness {
      * the error of the network time against FCM's `sentTime`.
      */
     private const val RING_WAKE_MATCH_MARGIN_MS = 2_000L
+
+    /** How much later than it did a call can seem to have entered the queue: its frame's own way here, which over Tor takes seconds. */
+    private const val QUEUED_AT_ERROR_MS = 5_000L
 }
 
 /**

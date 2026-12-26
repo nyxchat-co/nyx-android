@@ -15,10 +15,11 @@ import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
-import com.nyx.nyxchat.domain.call.CallEventSink
 import com.nyx.nyxchat.domain.call.CallManager
 import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.CallRoute
+import com.nyx.nyxchat.domain.call.GenericRing
+import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
@@ -83,7 +84,7 @@ class CallRuntime @Inject constructor(
     private val videoPictures: dagger.Lazy<com.nyx.nyxchat.domain.call.CallVideo>,
     private val deviceSignals: CallDeviceSignals,
     @ApplicationScope private val scope: CoroutineScope,
-) : CallEventSink,
+) : GenericRingPort,
     CallController {
     private val manager = CallManager(clock, environment, seen, scope)
 
@@ -132,6 +133,7 @@ class CallRuntime @Inject constructor(
                 }
             }
         }
+        scope.launch { manager.state.map { it.ringsHere && it.call == null }.distinctUntilChanged().collect { engagement.genericRing = it } }
         scope.launch {
             manager.state.map { it.phase }.distinctUntilChanged().collect {
                 if (it == CallPhase.IDLE || it == CallPhase.ENDED) {
@@ -184,6 +186,12 @@ class CallRuntime @Inject constructor(
     }
 
     override suspend fun handle(event: CallEvent): Boolean = manager.handle(event)
+
+    override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = manager.claim(queuedAtMs)
+
+    override suspend fun besideStart(queuedAtMs: Long): GenericRingPort.Ring? = manager.besideStart(queuedAtMs)
+
+    override suspend fun look(ring: GenericRingPort.Ring, queuedAtMs: Long): GenericRing = manager.look(ring, queuedAtMs)
 
     override suspend fun peerAvatar(conversationId: String): AvatarRef? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it).avatarRef }
 
@@ -279,6 +287,7 @@ class CallRuntime @Inject constructor(
                 handle(CallEvent.EffectFinished())
             }
             CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
+            CallEffect.ClearMissedCall -> clearMissedCall()
             CallEffect.FetchCallLane -> surface.get().fetchCallLane()
             CallEffect.RaiseFullScreenRing -> surface.get().raiseNewRing(manager.state.value.ringsWithSound)
             else -> Unit

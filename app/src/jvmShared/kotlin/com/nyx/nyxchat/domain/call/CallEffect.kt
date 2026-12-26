@@ -126,6 +126,9 @@ sealed interface CallEffect {
     /** Post the generic "Missed call" notification on `calls_missed`; no name, no Room. */
     data object NotifyMissedCall : CallEffect
 
+    /** Take that notification back: the ring it stands for was a group call's, which says so itself or was joined after all. */
+    data object ClearMissedCall : CallEffect
+
     /**
      * Dial with IfOpen operations if the socket is down, and drain the call lane: `FETCHING`
      * from the visible `CallActivity`, or the foreground 5 s redial. The only dials a ring leads
