@@ -109,6 +109,8 @@ data class CallState(
     val endedCall: CallView? = null,
     /** A generic ring whose Answer was tapped: `CallActivity` shows the PIN pad. */
     val pinRequested: Boolean = false,
+    /** Answer was tapped and the app is open, on a device that uses Tor: the screen shows the IP warning while the call is fetched. */
+    val asksAddress: Boolean = false,
     /** The call is over, but its `end`, its TURN releases or its log write are still going out. */
     val finishing: Boolean = false,
     /** The mailbox links the calls in play hold: the current call, a waiting ring, and a call whose `end` or release is still going out. */
@@ -128,8 +130,8 @@ data class CallState(
     /** An incoming call, or a push-woken ring without its offer yet, that rings here and is not answered or over. */
     val ringsHere: Boolean get() = phase != CallPhase.IDLE && phase != CallPhase.ENDED && !phase.isEngaged && call?.direction != CallDirection.OUTGOING
 
-    /** A ring that still plays its ringtone: Answer was not tapped yet, so no PIN pad, unlock or fetch follows it. */
-    val ringsAloud: Boolean get() = ringsHere && (phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK) && !pinRequested
+    /** A ring that still plays its ringtone: Answer was not tapped yet, so no PIN pad, unlock, IP warning or fetch follows it. */
+    val ringsAloud: Boolean get() = ringsHere && (phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK) && !pinRequested && !asksAddress
 
     /** [ringsAloud], and the chat is not muted: the ringtone and the vibration play. A muted call still rings on screen and in its notification, with no sound. */
     val ringsWithSound: Boolean get() = ringsAloud && call?.muted != true
@@ -177,7 +179,7 @@ data class CallView(
     val connectedAtMs: Long? = null,
     /** The call's chat is muted: it rings with no sound. */
     val muted: Boolean = false,
-    /** The call's media leaves Tor (a mailbox chat, or the device uses Tor): answering shows the IP warning first. */
+    /** The call's media leaves Tor (a mailbox chat, or the device uses Tor) and the person has not confirmed that yet: answering shows the IP warning first. */
     val warns: Boolean = false,
 ) {
     override fun toString(): String = "CallView(direction=$direction, presentation=$presentation, requestedMedia=$requestedMedia, localMedia=$localMedia, remoteMedia=$remoteMedia, cameraEnabled=$cameraEnabled, remoteRinging=$remoteRinging, screenSharing=$screenSharing, remoteScreenSharing=$remoteScreenSharing)"

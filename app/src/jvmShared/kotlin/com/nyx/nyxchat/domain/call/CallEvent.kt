@@ -34,6 +34,9 @@ sealed interface CallEvent {
     /** The app PIN (or biometrics) succeeded in `CallActivity`; it sets the `KeyGate`. */
     data object PinVerified : CallEvent
 
+    /** The person confirmed the IP warning that an answered ring shows ([com.nyx.nyxchat.domain.call.model.CallState.asksAddress]). Refusing it is a [Decline]. */
+    data object AddressConfirmed : CallEvent
+
     /** Accept audio or Accept video on the named screen. A [callId] names the ring the person answered: another call that rings by then is not answered. */
     data class Accept(val media: CallMedia, val warned: Boolean = false, val callId: CallId? = null) : CallEvent
 

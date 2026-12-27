@@ -209,11 +209,14 @@ class GroupCallRingNotifierTest {
         for (goes in listOf(notifier::stop, notifier::ended)) {
             shadowOf(app).clearNextStartedActivities()
 
-            notifier.answered("c")
+            notifier.answered("c", confirmed = true)
 
             val way = shown().single()
             assertEquals(NotificationChannelSpec.CALLS_ONGOING.id, way.channelId)
-            assertTrue(shadowOf(app).nextStartedActivity.filterEquals(shadowOf(way.contentIntent).savedIntent))
+            val left = shadowOf(way.contentIntent).savedIntent
+            val opened = shadowOf(app).nextStartedActivity
+            assertTrue(opened.filterEquals(left))
+            assertEquals("only the window that opens now has the person's word on the address", listOf(true, false), listOf(opened, left).map { it.getBooleanExtra("com.nyx.nyxchat.gcall.CONFIRMED", false) })
             goes("c")
             assertTrue(shown().isEmpty())
         }

@@ -98,8 +98,8 @@ class GroupRingTakeoverTest {
                 seen += "group ring"
             }
 
-            override fun answered(callId: String) {
-                seen += "joined"
+            override fun answered(callId: String, confirmed: Boolean) {
+                seen += if (confirmed) "joined, confirmed" else "joined"
             }
 
             override fun missed(callId: String) {
@@ -156,6 +156,8 @@ class GroupRingTakeoverTest {
 
         suspend fun answer() = oneToOne.handle(CallEvent.AnswerTapped)
 
+        suspend fun confirm() = oneToOne.handle(CallEvent.AddressConfirmed)
+
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
 
         /** The Decline of the group call's own ring. */
@@ -195,6 +197,88 @@ class GroupRingTakeoverTest {
             assertEquals(row.case, row.got, phone.got())
             assertEquals(row.case, row.phase, phone.oneToOne.state.phase)
         }
+    }
+
+    @Test
+    fun `an answer at a Tor level joins once the person confirmed the address, with that word`() = check(
+        Row("confirmed before the start is read", listOf("joined, confirmed")) {
+            answersOverTor()
+            confirm()
+            ring()
+            pass(8_000)
+            start()
+            pass(250)
+        },
+        Row("confirmed after it", listOf("joined, confirmed")) {
+            answersOverTor()
+            ring()
+            start()
+            pass(20_000)
+            assertEquals(emptyList<String>(), got())
+            assertTrue(oneToOne.state.asksAddress)
+            confirm()
+            pass(250)
+        },
+        Row("declined", emptyList(), CallPhase.ENDED) {
+            answersOverTor()
+            ring()
+            decline()
+            start()
+            pass(12_000)
+        },
+        Row("the call ends while it is asked", emptyList(), CallPhase.ENDED) {
+            answersOverTor()
+            ring()
+            start()
+            pass(1_000)
+            ends()
+            pass(250)
+            assertFalse(oneToOne.state.asksAddress)
+            assertFalse(notFound)
+        },
+        Row("no start comes while it is asked", emptyList(), CallPhase.ENDED) {
+            answersOverTor()
+            ring()
+            pass(10_250)
+            assertFalse(oneToOne.state.asksAddress)
+            assertTrue(notFound)
+        },
+        Row("the app locks after it was confirmed: the next answer asks again", listOf("joined, confirmed")) {
+            answersOverTor()
+            confirm()
+            ring()
+            locks()
+            opens()
+            answer()
+            start()
+            pass(1_000)
+            assertEquals(emptyList<String>(), got())
+            confirm()
+            pass(250)
+        },
+        Row("the ring ran out before the call was found: its window asks again", listOf("joined")) {
+            answersOverTor()
+            confirm()
+            pass(15_000)
+            start()
+            ring()
+            pass(250)
+        },
+        Row("a level that needs no question", listOf("joined")) {
+            wake()
+            answer()
+            assertFalse(oneToOne.state.asksAddress)
+            ring()
+            start()
+            pass(250)
+        },
+    )
+
+    private suspend fun Phone.answersOverTor() {
+        oneToOne.environment.usesTor = true
+        wake()
+        answer()
+        assertTrue("asked before anything is read", oneToOne.state.asksAddress)
     }
 
     @Test

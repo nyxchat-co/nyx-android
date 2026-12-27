@@ -13,8 +13,8 @@ fun interface GroupCallRinger {
     /** The ring of [callId] stops, joined or declined, and so does what [missed] left. */
     fun stop(callId: String) = Unit
 
-    /** The person answered [callId] on the generic ring of its ring wake: it is joined, as from a ring. */
-    fun answered(callId: String) = Unit
+    /** The person answered [callId] on the generic ring of its ring wake, and [confirmed] the IP warning there: it is joined, as from a ring. */
+    fun answered(callId: String, confirmed: Boolean) = Unit
 
     /** [callId] ended while it did not ring: what [answered] left for a person who is elsewhere goes. */
     fun ended(callId: String) = Unit

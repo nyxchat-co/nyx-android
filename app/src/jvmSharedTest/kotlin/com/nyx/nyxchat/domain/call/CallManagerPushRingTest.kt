@@ -975,6 +975,92 @@ class CallManagerPushRingTest {
         assertNull(device.state.shownCall?.conversationId)
     }
 
+    // the IP warning of an answered push ring
+
+    /** A closed app whose ring is answered with the PIN, up to the fetch. */
+    private suspend fun answered(device: CallHarness) {
+        lockedWithoutKeys(device)
+        device.handle(wake())
+        device.handle(CallEvent.AnswerTapped)
+        device.environment.openKeys()
+        device.handle(CallEvent.PinVerified)
+    }
+
+    @Test
+    fun `should ask about the address right after the PIN and answer the call with that word, once`() = runTest {
+        class Row(val case: String, val phase: CallPhase, val asks: Boolean = false, val tor: Boolean = true, val asksAtOnce: Boolean = tor, val steps: suspend CallHarness.() -> Unit)
+        listOf(
+            Row("confirmed before the offer", CallPhase.ACCEPTING) {
+                assertTrue(handle(CallEvent.AddressConfirmed))
+                assertEquals(CallPhase.FETCHING, state.phase)
+                receive(offer(callId))
+            },
+            Row("confirmed after the offer", CallPhase.ACCEPTING) {
+                receive(offer(callId))
+                assertTrue(state.asksAddress)
+                assertFalse("it was answered, so it sounds no more", state.ringsAloud)
+                assertFalse("a headset does not answer for the person", handle(CallEvent.SystemAnswer))
+                handle(CallEvent.AddressConfirmed)
+            },
+            Row("declined before the offer", CallPhase.ENDED) {
+                handle(CallEvent.Decline)
+                receive(offer(callId), ageMs = 1_000)
+            },
+            Row("the ring is over before the person says it", CallPhase.ENDED) {
+                advance(CallConstants.FETCH_WAIT_MS)
+                assertFalse(handle(CallEvent.AddressConfirmed))
+            },
+            Row("the caller hangs up while it is asked", CallPhase.ENDED) {
+                receive(offer(callId))
+                receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED))
+            },
+            Row("confirmed, and the app locks before the offer", CallPhase.FETCHING, asks = true) {
+                handle(CallEvent.AddressConfirmed)
+                environment.closeKeys()
+                handle(CallEvent.AppLocked)
+                handle(CallEvent.SessionClosed)
+                assertFalse(state.asksAddress)
+                handle(CallEvent.AnswerTapped)
+                environment.openKeys()
+                handle(CallEvent.PinVerified)
+            },
+            Row("asked, and the phone locks: it rings again", CallPhase.RINGING) {
+                environment.keyguardLocked = false
+                receive(offer(callId))
+                environment.keyguardLocked = true
+                handle(CallEvent.LockStateChanged)
+                assertTrue(state.ringsAloud)
+            },
+            Row("confirmed for a group call's ring that an offer takes", CallPhase.RINGING, asks = true) {
+                claimed()
+                handle(CallEvent.AddressConfirmed)
+                receive(offer(callId))
+            },
+            Row("confirmed without the microphone: the named ring asks for that alone", CallPhase.RINGING) {
+                environment.microphoneGranted = false
+                handle(CallEvent.AddressConfirmed)
+                receive(offer(callId))
+                assertEquals(false, state.call?.warns)
+            },
+            Row("a level that needs no question", CallPhase.ACCEPTING, tor = false) { receive(offer(callId)) },
+            Row("a mailbox chat on a lower level: the named ring asks", CallPhase.RINGING, tor = false) {
+                receive(offer(callId), from = BOB.copy(mailbox = true))
+                assertEquals(true, state.call?.warns)
+            },
+        ).forEach { row ->
+            val device = CallHarness(this)
+            device.environment.usesTor = row.tor
+            answered(device)
+            assertEquals(row.case, row.asksAtOnce, device.state.asksAddress)
+
+            row.steps(device)
+
+            assertEquals(row.case, row.phase, device.state.phase)
+            assertEquals(row.case, row.asks, device.state.asksAddress)
+            assertEquals("${row.case}: nothing goes out before the answer", row.phase == CallPhase.ACCEPTING, device.take().any { it is CallEffect.RequestIceServers })
+        }
+    }
+
     // a group call's ring wake
 
     /** The generic ring, claimed for a group call that reached the queue now. */

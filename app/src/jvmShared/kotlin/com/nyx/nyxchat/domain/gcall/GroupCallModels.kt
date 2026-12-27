@@ -44,8 +44,11 @@ enum class GroupCallOrigin {
     RING,
 }
 
-/** The call [callId] the person asked to join; [video] when their own tap was on the video button, the only case that joins with the camera on. */
-data class GroupCallJoin(val callId: String, val origin: GroupCallOrigin, val video: Boolean = false)
+/**
+ * The call [callId] the person asked to join; [video] when their own tap was on the video button, the only case that joins with the camera
+ * on, and [confirmed] when they confirmed the IP warning for this call already.
+ */
+data class GroupCallJoin(val callId: String, val origin: GroupCallOrigin, val video: Boolean = false, val confirmed: Boolean = false)
 
 /** The members of a `gcall-start`. */
 class GroupCallStart(val groupId: String, val callId: String, val secret: ByteArray, val media: GroupCallMedia) {

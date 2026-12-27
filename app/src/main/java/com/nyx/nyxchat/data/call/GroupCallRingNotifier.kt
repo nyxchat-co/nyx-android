@@ -101,9 +101,9 @@ class GroupCallRingNotifier @Inject constructor(
     }
 
     /** The platform refuses the window without a word once the person left the app, so the way in is posted first; the window takes it back. */
-    override fun answered(callId: String) {
+    override fun answered(callId: String, confirmed: Boolean) {
         post(ANSWERED, callId, notifications.answeredGroup(callId, ANSWERED_KEPT_MS))
-        openScreen(GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING)))
+        openScreen(GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING, confirmed = confirmed)))
     }
 
     override fun ended(callId: String) = cancel(ANSWERED, callId)

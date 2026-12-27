@@ -124,6 +124,9 @@ class CallManager(
 
     /** The PIN step began with the user's tap on Answer, so a correct PIN answers the call. */
     private var answerOnPin = false
+
+    /** That answer waits for the person's word on the phone's address, asked for before the caller is known. */
+    private var askingAddress = false
     private var phaseDeadlineMs: Long? = null
 
     /** The keyguard as the last event left it, so that a lock that just happened is told from one that has held all along. */
@@ -171,6 +174,7 @@ class CallManager(
             CallEvent.HangUp -> hangUp()
             CallEvent.AnswerTapped -> answerTapped()
             CallEvent.PinVerified -> pinVerified()
+            CallEvent.AddressConfirmed -> addressConfirmed()
             is CallEvent.Accept -> accept(event.media, event.warned, event.callId)
             CallEvent.Decline -> decline()
             is CallEvent.DeclineWaiting -> declineWaiting(event.busy)
@@ -210,6 +214,8 @@ class CallManager(
 
     /** The call needs the IP warning: our DID in the chat is a mailbox, or the device uses Tor. Read fresh at each decision. */
     private fun leavesTor(peer: CallPeer): Boolean = peer.mailbox || environment.usesTor()
+
+    private fun needsWarning(record: CallRecord): Boolean = leavesTor(record.peer) && !record.addressConfirmed
 
     private suspend fun startCall(peer: CallPeer, media: CallMedia, warned: Boolean): Boolean {
         releaseHeldOffer()
@@ -328,29 +334,60 @@ class CallManager(
         }
     }
 
-    /** A PIN that the user's tap on Answer asked for answers the call, with audio: that tap was the consent. */
+    /** A PIN that the user's tap on Answer asked for answers the call, with audio: that tap was the consent. While the device uses Tor the IP warning comes first. */
     private fun answerAfterPin(record: CallRecord) {
-        val answer = answerOnPin
+        val answer = answerOnPin && presentation(record) == CallPresentation.NAMED && phase == CallPhase.RINGING && environment.keysOpen()
+        askingAddress = answer && environment.usesTor() && !record.addressConfirmed
+        if (askingAddress) return
         answerOnPin = false
-        if (answer && presentation(record) == CallPresentation.NAMED && phase == CallPhase.RINGING && environment.keysOpen()) acceptCall(record, CallMedia.AUDIO)
+        if (answer) acceptCall(record, CallMedia.AUDIO)
+    }
+
+    /** The answer goes on: at once with the offer here, else when it lands. */
+    private fun addressConfirmed(): Boolean {
+        if (!askingAddress) return false
+        askingAddress = false
+        pushRing?.addressConfirmed = true
+        current?.let {
+            it.addressConfirmed = true
+            answerAfterPin(it)
+        }
+        return true
+    }
+
+    private fun forgetAnswer() {
+        answerOnPin = false
+        askingAddress = false
+    }
+
+    /** A lock takes back what the person said for the calls here: the PIN that names them and the word on the phone's address. */
+    private fun takeBackPin() {
+        listOfNotNull(current, waiting, endedRecord).forEach {
+            it.pinUnlocked = false
+            it.addressConfirmed = false
+        }
+        pushRing?.pinUnlocked = false
+        pushRing?.addressConfirmed = false
+        askingAddress = false
     }
 
     private fun accept(media: CallMedia, warned: Boolean, callId: CallId?): Boolean {
         val record = current
         if (phase != CallPhase.RINGING || record == null || !environment.keysOpen()) return false
         if (callId != null && record.callId != callId) return false
-        if (leavesTor(record.peer) && !warned) return false
+        if (needsWarning(record) && !warned) return false
         if (presentation(record) != CallPresentation.NAMED) return false
         return acceptCall(record, media, warned)
     }
 
     /**
-     * [warned] is true only from [accept] with the person's confirmation: an answer from a headset or a notification never is.
+     * [warned] is true only from [accept] with the person's confirmation: an answer from a headset or a notification never is, and counts
+     * only where the person confirmed it for this call before.
      * Such an answer on a call that shows the IP warning answers nothing and raises the ring, where the warning is shown. So does any answer
      * while the microphone is not granted, as the ring's own Answer asks for it. Returns whether the call was answered.
      */
     private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false): Boolean {
-        if ((leavesTor(record.peer) && !warned) || !environment.microphoneGranted()) {
+        if ((needsWarning(record) && !warned) || !environment.microphoneGranted()) {
             emit(CallEffect.RaiseFullScreenRing)
             return false
         }
@@ -359,6 +396,7 @@ class CallManager(
         record.desiredMedia = local
         record.cameraEnabled = local == CallMedia.VIDEO
         pinRequested = false
+        askingAddress = false
         requestGrant(record)
         enter(CallPhase.ACCEPTING, acceptingDeadline(record))
         return true
@@ -556,6 +594,7 @@ class CallManager(
 
     private fun standingUp(): GenericRing = when {
         phase == CallPhase.UNLOCKING -> GenericRing.UNLOCKING
+        askingAddress -> GenericRing.ASKED
         // The app's PIN alone fetches too, and is no answer
         answerOnPin -> GenericRing.ANSWERED
         else -> GenericRing.WAITING
@@ -574,7 +613,7 @@ class CallManager(
         ring.end = if (over) GenericRing.NONE else GenericRing.TAKEN
         ringOutcomes.forget(ring.endedAtMs)
         if (over) {
-            if (seen == GenericRing.ANSWERED && !endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
+            if ((seen == GenericRing.ANSWERED || seen == GenericRing.ASKED) && !endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
             return true
         }
         // One that held a second wake speaks for that caller too
@@ -635,15 +674,17 @@ class CallManager(
             phase == CallPhase.RINGING && record != null -> {
                 // A call that only rings does not hold the keys: the decoded offer stays in memory.
                 record.pinUnlocked = false
+                record.addressConfirmed = false
                 pinRequested = false
-                answerOnPin = false
+                forgetAnswer()
                 enter(CallPhase.PENDING_UNLOCK, record.ringDeadlineMs)
                 true
             }
             phase == CallPhase.FETCHING -> {
                 pushRing?.pinUnlocked = false
+                pushRing?.addressConfirmed = false
                 pinRequested = false
-                answerOnPin = false
+                forgetAnswer()
                 // The generic ring goes on to the wake's own deadline.
                 enter(CallPhase.PENDING_UNLOCK, pushRing?.deadlineMs ?: now())
                 true
@@ -657,10 +698,7 @@ class CallManager(
     }
 
     private fun appLocked(): Boolean {
-        current?.pinUnlocked = false
-        waiting?.pinUnlocked = false
-        pushRing?.pinUnlocked = false
-        endedRecord?.pinUnlocked = false
+        takeBackPin()
         pinRequested = false
         answerOnPin = false
         // The PIN that opened the app for that answer does not count for the next one
@@ -670,12 +708,7 @@ class CallManager(
 
     /** The keyguard or the screen changed: a keyguard that just locked takes back the name an earlier PIN gave. */
     private fun lockStateChanged(): Boolean {
-        if (environment.keyguardLocked() && !keyguardWasLocked) {
-            current?.pinUnlocked = false
-            waiting?.pinUnlocked = false
-            pushRing?.pinUnlocked = false
-            endedRecord?.pinUnlocked = false
-        }
+        if (environment.keyguardLocked() && !keyguardWasLocked) takeBackPin()
         return true
     }
 
@@ -813,6 +846,8 @@ class CallManager(
             val adopted = incoming(peer, offer, deadline)
             adopted.pinUnlocked = pushRing?.pinUnlocked == true
             pushRing?.let { ring ->
+                // A ring known to be a group call's was confirmed for that call
+                adopted.addressConfirmed = ring.addressConfirmed && !ring.claimed
                 ring.end = GenericRing.TAKEN
                 ring.ringIds.forEach { settledRings[it] = now }
             }
@@ -1356,7 +1391,7 @@ class CallManager(
         current = null
         pushRing = null
         pinRequested = false
-        answerOnPin = false
+        forgetAnswer()
         ended = CallEnded(outcome, reason, failure)
         endedRecord = record
         lingering += record
@@ -1401,7 +1436,7 @@ class CallManager(
         endedRing = pushRing
         pushRing = null
         pinRequested = false
-        answerOnPin = false
+        forgetAnswer()
         ended = CallEnded(outcome, reason = null, failure = null)
         endedRecord = null
         enter(CallPhase.ENDED, null)
@@ -1451,6 +1486,7 @@ class CallManager(
 
     private fun startFetching() {
         cancel(Timer.FOREGROUND_REDIAL)
+        askingAddress = answerOnPin && environment.usesTor()
         enter(CallPhase.FETCHING, now() + CallConstants.FETCH_WAIT_MS)
         emit(CallEffect.FetchCallLane)
     }
@@ -1590,6 +1626,7 @@ class CallManager(
             ended = ended.takeIf { phase == CallPhase.ENDED },
             endedCall = endedRecord.takeIf { phase == CallPhase.ENDED }?.let(::view),
             pinRequested = pinRequested,
+            asksAddress = askingAddress,
             finishing = owedEffects > 0,
             linkHolds = LinkHolds((listOfNotNull(current, waiting) + lingering).filter { it.peer.mailbox }.mapTo(HashSet()) { it.peer.ourDid }),
             livePeers = LivePeers(listOfNotNull(current, waiting).map { it.peer }),
@@ -1617,7 +1654,7 @@ class CallManager(
             remoteScreenSharing = record.remoteScreenSharing,
             connectedAtMs = record.connectedAtMs,
             muted = record.peer.muted,
-            warns = leavesTor(record.peer),
+            warns = needsWarning(record),
         )
         CallPresentation.GENERIC -> CallView(
             callId = record.callId,
@@ -1647,6 +1684,9 @@ class CallManager(
     private class PushRing(val deadlineMs: Long, val ringIds: MutableSet<Long>) : GenericRingPort.Ring {
         val wakes = ArrayList<Wake>()
         var pinUnlocked: Boolean = false
+
+        @Volatile
+        override var addressConfirmed = false
 
         /** A group call's `gcall-ring` was read for it. */
         var claimed = false

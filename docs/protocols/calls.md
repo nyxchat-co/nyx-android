@@ -252,6 +252,13 @@ so nothing is restored or withdrawn afterwards. The app warns, once per call and
 is a mailbox or the device uses Tor (read fresh at each decision); the confirmation is held in memory, consumed by that call,
 and no TURN request or call signal leaves before it. A call link is held only for a mailbox DID, never for a main DID.
 
+When a push-woken ring is answered on Android at a Tor level, the warning comes at once after the PIN, before the offer or the group
+call is read, and the call is answered or joined as soon as it is. That confirmation is for this ring: a lock after it takes it
+back, it does not outlive the ring, and an offer that takes a ring which was a group call's asks again. Refusing it declines. A
+mailbox chat on a lower level shows the warning on the named ring, since only the offer tells. The media library is loaded while the
+call is fetched. Nothing goes to the room of a group call ahead of its join: a circuit built early would show the mediator when this
+phone read the start, and whether it joined.
+
 The mediator sees that an account relayed a call signal to a DID, its size, and the ring and TURN requests. The
 TURN provider sees both peers' public IP addresses and ports, that two allocations relay to each other, start and
 end times and byte counts, and that every allocation is a Nyx call; it never sees content, DIDs or accounts. A push

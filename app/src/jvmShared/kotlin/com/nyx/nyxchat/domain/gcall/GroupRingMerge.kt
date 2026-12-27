@@ -43,7 +43,7 @@ object GroupRingMerge {
     fun afterWait(generic: GenericRing, ofLaterCall: Boolean, wakes: Boolean): StartStep = when {
         generic == GenericRing.NONE -> StartStep.ANNOUNCE
         // Else the ring would run out as an ended call beside one that is on
-        generic == GenericRing.ANSWERED && wakes && !ofLaterCall -> StartStep.RING_AFTER_ANSWER
+        (generic == GenericRing.ANSWERED || generic == GenericRing.ASKED) && wakes && !ofLaterCall -> StartStep.RING_AFTER_ANSWER
         generic.isUp || generic == GenericRing.TAKEN || !wakes -> StartStep.NOTICE
         ofLaterCall -> StartStep.ANNOUNCE
         generic == GenericRing.CONSENTED -> StartStep.RING_AFTER_ANSWER
@@ -101,9 +101,8 @@ object GroupRingMerge {
     )
 
     fun outcome(facts: Facts): Outcome = with(facts) {
-        val answered = generic == GenericRing.UNLOCKING || generic == GenericRing.ANSWERED || generic == GenericRing.CONSENTED
         when {
-            call?.ownStart == true || settled || generic == GenericRing.OVER || (rang && !answered) -> Outcome.SILENT
+            call?.ownStart == true || settled || generic == GenericRing.OVER || (rang && !generic.isAnswered) -> Outcome.SILENT
             generic == GenericRing.TAKEN -> Outcome.NOTICE
             generic == GenericRing.MISSED -> Outcome.MISSED
             // The PIN pad is in front; the join after it needs the open app
@@ -111,7 +110,7 @@ object GroupRingMerge {
             call == null -> if (waitOver) Outcome.OVER else Outcome.WAIT
             call.status != GroupCallStatus.LIVE || call.groupId != groupId || starter != ringer -> Outcome.OVER
             busy || (finishing && waitOver) -> Outcome.NOTICE
-            finishing || (ending && !waitOver) -> Outcome.WAIT
+            finishing || (ending && !waitOver) || generic == GenericRing.ASKED -> Outcome.WAIT
             // However long the PIN took: age stops a ring, and there is none left to stop
             generic == GenericRing.ANSWERED -> Outcome.JOIN
             generic == GenericRing.CONSENTED -> Outcome.PEEK

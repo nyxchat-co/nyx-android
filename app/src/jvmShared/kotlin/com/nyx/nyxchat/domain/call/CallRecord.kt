@@ -52,6 +52,9 @@ internal class CallRecord(
     /** The app PIN was entered for this call, so `CallActivity` may name it over the keyguard. */
     var pinUnlocked: Boolean = false
 
+    /** The person confirmed the IP warning for this call before it was answered. */
+    var addressConfirmed: Boolean = false
+
     /** The call reached `ACTIVE` at least once. */
     var connected: Boolean = false
 

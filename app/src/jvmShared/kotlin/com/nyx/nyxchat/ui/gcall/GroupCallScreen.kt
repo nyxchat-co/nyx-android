@@ -92,7 +92,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
     val locked by viewModel.isLocked.collectAsState()
     var joinFailed by remember { mutableStateOf<Int?>(null) }
     var asking by remember { mutableStateOf(false) }
-    var confirmed by remember { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(join?.confirmed == true) }
     KeepScreenOn(enabled = state.showsVideo && !locked)
     LaunchedEffect(state.groupId, locked) { viewModel.loadTitle(state.groupId.takeUnless { locked }) }
 
@@ -121,7 +121,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
         }
         when (viewModel.needsWarning(join.callId)) {
             null -> joinFailed = R.string.gcall_error_gone
-            true -> asking = true
+            true -> if (confirmed) askPermissions() else asking = true
             false -> askPermissions()
         }
     }
@@ -167,7 +167,7 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
         when {
             failure != null -> Message(stringResource(failure))
             state.phase == GroupCallPhase.ENDED -> Message(stringResource(state.failure?.let(::groupCallFailureText) ?: R.string.call_ended))
-            state.phase == GroupCallPhase.IDLE -> Unit
+            state.phase == GroupCallPhase.IDLE -> if (confirmed) Message(stringResource(R.string.call_connecting))
             locked -> LockedCall(state, viewModel)
             else -> CallContent(state, title, viewModel)
         }
