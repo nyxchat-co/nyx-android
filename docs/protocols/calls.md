@@ -119,8 +119,8 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
   it goes on fetching for as long as the group call looks at it.
 - **A wake that comes after its call.** Every call has one wake. A call whose wake rang here, or came while another call held the phone,
   expects no other. For a call that the socket delivered first, one later wake rings nothing: one that left within 2 s of the relay when the
-  offer was read under 4 s old, and within 8 s when it was read later or the way of the push is unknown. The next wake is another call's and
-  rings, also within those seconds.
+  offer was read under 4 s old, or 5 s to 8 s after it, as when the acknowledgement was lost; and any within 8 s when it was read later or the
+  way of the push is unknown. The next wake is another call's and rings, also within those seconds.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that
   has no offer yet (`PENDING_UNLOCK` or `UNLOCKING`). A cancel wake removes its id; when none is left the ring ends
   as missed with one missed-call notice (Telecom call and ringtone end with it), and the outcome is remembered as at the

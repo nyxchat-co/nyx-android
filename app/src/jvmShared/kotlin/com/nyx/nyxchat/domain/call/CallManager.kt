@@ -505,13 +505,13 @@ class CallManager(
     }
 
     /** A call that entered the queue at [queuedAtMs] is read: its wake came before it, or is still to come and rings nothing then. */
-    private fun settleWake(queuedAtMs: Long, group: Boolean) {
+    private fun settleWake(offer: Boolean, queuedAtMs: Long) {
         val came = unreadWakes.indexOfFirst { it.mayBeOf(queuedAtMs) }
         if (came >= 0) {
             unreadWakes.removeAt(came)
             return
         }
-        lateWakes.addLast(LateWake(queuedAtMs, readAtMs = now(), group))
+        lateWakes.addLast(LateWake(offer, queuedAtMs, readAtMs = now()))
         if (lateWakes.size > MAX_OPEN_WAKES) lateWakes.removeFirst()
     }
 
@@ -520,7 +520,7 @@ class CallManager(
     override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = mutex.withLock {
         // One that ended is asked about first: the wake of a later call may fit as well
         val ring = unexplainedRing?.takeIf { it.mayBeOf(queuedAtMs) } ?: pushRing?.takeIf { it.mayBeOf(queuedAtMs) }
-        settleWake(queuedAtMs, group = true)
+        settleWake(offer = false, queuedAtMs)
         when {
             ring == null -> PushRing(deadlineMs = 0, mutableSetOf()).apply { end = GenericRing.TAKEN }.takeIf { ringOutcomes.match(queuedAtMs, now()) != null }
             ring.claimed -> null
@@ -726,7 +726,7 @@ class CallManager(
         if (offer.callId !in offersRead) {
             offersRead.addLast(offer.callId)
             if (offersRead.size > MAX_OPEN_WAKES) offersRead.removeFirst()
-            settleWake(queuedAt, group = false)
+            settleWake(offer = true, queuedAt)
         }
         releaseHeldOffer()
         val endedFirst = mark == CallSeenMark.ENDED && endedBeforeOffer.remove(offer.callId) != null
@@ -1661,12 +1661,8 @@ class CallManager(
         fun mayBeOf(queuedAtMs: Long) = CallFreshness.wakeMayBeOf(queuedAtMs, receiptMs, sentTimeMs, networkNowMs)
     }
 
-    private class LateWake(private val queuedAtMs: Long, private val readAtMs: Long, private val group: Boolean) {
-        fun matches(wake: Wake) = if (group) {
-            CallFreshness.wakeLeftBy(CallFreshness.latestWakeOf(queuedAtMs, readAtMs), wake.receiptMs, wake.sentTimeMs, wake.networkNowMs)
-        } else {
-            CallFreshness.wakeMatchesOffer(queuedAtMs, readAtMs, wake.receiptMs, wake.sentTimeMs, wake.networkNowMs)
-        }
+    private class LateWake(private val offer: Boolean, private val queuedAtMs: Long, private val readAtMs: Long) {
+        fun matches(wake: Wake) = CallFreshness.isLateWake(offer, queuedAtMs, readAtMs, wake.receiptMs, wake.sentTimeMs, wake.networkNowMs)
     }
 
     private sealed interface PendingWrite {

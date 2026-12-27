@@ -45,39 +45,27 @@ object CallFreshness {
     fun predates(queuedAtMs: Long, outcomeAtMs: Long): Boolean = queuedAtMs <= outcomeAtMs
 
     /**
-     * Whether a ring wake received at [receiptMs] may have been sent for an offer that entered
-     * the queue at [queuedAtMs] and already reached the device over the socket. The mediator
-     * sends the wake at once or after its 6 s presence check, so such a wake left by
-     * `queuedAt + 6 s + margin`, and FCM drops it once its 30 s TTL has passed.
+     * Whether a ring wake received at [receiptMs] may be the late one of a call that entered the queue at [queuedAtMs] and that the
+     * socket delivered at [readAtMs]. The mediator sends the wake at once or after its 6 s presence check, so it left by
+     * `queuedAt + 6 s + margin`, and FCM drops it once its 30 s TTL has passed. For a call read well before the check none is sent in
+     * between: only at once, or after the check when the acknowledgement was lost on its way.
      *
-     * With a send time and a network time, the wake left at `receipt − max(0, networkNow − sentTime)`. Without
-     * one of them, it is taken to have left when it arrived, the latest it can have, so only a wake that
-     * arrives by `queuedAt + 6 s + margin` matches: a later one may be another call's. When the send is known, an offer read at
-     * [readAtMs], well before the presence check, can only have a wake that was sent at once ([latestWakeOf]).
+     * With a send time and a network time, the wake left at `receipt − max(0, networkNow − sentTime)`. Without one of them, it is taken
+     * to have left when it arrived, the latest it can have. One that was sent at once may then seem to have left at any time before the
+     * check ends, which counts for an [offer] alone.
      */
-    fun wakeMatchesOffer(queuedAtMs: Long, readAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
-        val latest = if (transitOf(sentTimeMs, networkNowMs) == null) queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS else latestWakeOf(queuedAtMs, readAtMs)
-        return wakeLeftBy(latest, receiptMs, sentTimeMs, networkNowMs)
-    }
-
-    /** Whether a ring wake received at [receiptMs] can have left by [latestSendMs], by the rules of [wakeMatchesOffer]. */
-    fun wakeLeftBy(latestSendMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
-        if (receiptMs > latestSendMs + CallConstants.RING_WAKE_FCM_TTL_MS) return false
-        return receiptMs - (transitOf(sentTimeMs, networkNowMs) ?: 0) <= latestSendMs
-    }
-
-    /**
-     * The latest the wake of a ring that entered the queue at [queuedAtMs] and was read at [readAtMs] can have left. One that is read
-     * well before the presence check is acknowledged by then, so only a wake that was sent at once is on its way.
-     */
-    fun latestWakeOf(queuedAtMs: Long, readAtMs: Long): Long {
-        val check = if (readAtMs - queuedAtMs < READ_BEFORE_CHECK_MS) 0 else CallConstants.RING_WAKE_PRESENCE_CHECK_MS
-        return queuedAtMs + check + RING_WAKE_MATCH_MARGIN_MS
+    fun isLateWake(offer: Boolean, queuedAtMs: Long, readAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
+        val transit = transitOf(sentTimeMs, networkNowMs)
+        val leftAfter = receiptMs - (transit ?: 0) - queuedAtMs
+        val lastSend = CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS
+        if (leftAfter > lastSend || receiptMs - queuedAtMs > lastSend + CallConstants.RING_WAKE_FCM_TTL_MS) return false
+        val atAnyTime = readAtMs - queuedAtMs >= READ_BEFORE_CHECK_MS || (offer && transit == null)
+        return atAnyTime || leftAfter <= RING_WAKE_MATCH_MARGIN_MS || leftAfter >= CallConstants.RING_WAKE_PRESENCE_CHECK_MS - CHECK_ERROR_MS
     }
 
     /**
      * Whether a ring wake received at [receiptMs] may be that of a call that entered the queue at [queuedAtMs] and that is read only now.
-     * Unlike in [wakeMatchesOffer] an unknown transit rules nothing out, and a wake that left before the call reached the queue is not its.
+     * Unlike in [isLateWake] an unknown transit rules nothing out, and a wake that left before the call reached the queue is not its.
      */
     fun wakeMayBeOf(queuedAtMs: Long, receiptMs: Long, sentTimeMs: Long, networkNowMs: Long?): Boolean {
         val sends = queuedAtMs - QUEUED_AT_ERROR_MS..queuedAtMs + CallConstants.RING_WAKE_PRESENCE_CHECK_MS + RING_WAKE_MATCH_MARGIN_MS
@@ -89,13 +77,16 @@ object CallFreshness {
     private fun transitOf(sentTimeMs: Long, networkNowMs: Long?): Long? = if (networkNowMs == null || sentTimeMs <= 0) null else (networkNowMs - sentTimeMs).coerceAtLeast(0)
 
     /**
-     * Slack for [wakeMatchesOffer]: the mediator's presence check and its request to FCM, and
+     * Slack for [isLateWake]: the mediator's presence check and its request to FCM, and
      * the error of the network time against FCM's `sentTime`.
      */
     private const val RING_WAKE_MATCH_MARGIN_MS = 2_000L
 
     /** Leaves the acknowledgement two seconds to reach the mediator before its presence check. */
     private const val READ_BEFORE_CHECK_MS = 4_000L
+
+    /** How much earlier than 6 s after the call's own time the wake of the check can seem to have left. */
+    private const val CHECK_ERROR_MS = 1_000L
 
     /** How much later than it did a call can seem to have entered the queue: its frame's own way here, which over Tor takes seconds. */
     private const val QUEUED_AT_ERROR_MS = 5_000L

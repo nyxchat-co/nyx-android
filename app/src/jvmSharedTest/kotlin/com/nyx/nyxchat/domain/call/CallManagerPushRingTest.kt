@@ -779,6 +779,20 @@ class CallManagerPushRingTest {
     }
 
     @Test
+    fun `should not ring for a declined call that the mediator wakes for after its check, and ring for the next`() = runTest {
+        for (networkTime in listOf(true, false)) {
+            val device = CallHarness(this)
+            device.receive(offer(callId), ageMs = 400)
+            device.handle(CallEvent.Decline)
+            device.shutSession()
+            device.advance(6_000)
+
+            assertFalse("network time: $networkTime", device.handle(wakeNow(1, networkTime)))
+            assertTrue("the next, network time: $networkTime", device.handle(wakeNow(2, networkTime)))
+        }
+    }
+
+    @Test
     fun `should ring for the next call seconds after one that a locked phone rang for and never read, and answer it`() = runTest {
         val endings = mapOf<String, suspend CallHarness.() -> Unit>(
             "declined" to { handle(CallEvent.Decline) },
