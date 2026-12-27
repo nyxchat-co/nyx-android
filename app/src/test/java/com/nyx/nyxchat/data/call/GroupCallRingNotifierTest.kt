@@ -6,6 +6,8 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Vibrator
@@ -32,9 +34,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -158,6 +164,44 @@ class GroupCallRingNotifierTest {
         notifier.stop("c")
         notifier.screenShows("c", false)
         assertEquals(emptyList<String>(), rings())
+    }
+
+    @Test
+    fun `a ring goes on sounding at its screen when the other kind's screen closes, whichever showed first`() {
+        val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
+        fun direct(shows: Boolean) {
+            ringer.screenVisible = shows
+            ringer.follow(aloud = shows)
+        }
+        fun group(shows: Boolean) = notifier.screenShows("c", shows)
+        for ((first, second) in listOf(::direct to ::group, ::group to ::direct)) {
+            notifier.ring(call)
+            first(true)
+            second(true)
+
+            first(false)
+            assertTrue("${second.name} still rings", vibrator.isVibrating)
+
+            second(false)
+            assertFalse("${second.name} closed", vibrator.isVibrating)
+            notifier.stop("c")
+        }
+    }
+
+    @Test
+    @Config(sdk = [27])
+    fun `a ringtone that ends is played again where it cannot loop, until the ring stops`() {
+        val tone: Ringtone = mock()
+        Mockito.mockStatic(RingtoneManager::class.java).use { tones ->
+            tones.`when`<Ringtone> { RingtoneManager.getRingtone(any(), anyOrNull()) }.thenReturn(tone)
+            ringer.play(CallRinger.Screen.GROUP)
+            shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+            verify(tone, times(3)).play()
+
+            ringer.stop(CallRinger.Screen.GROUP)
+            shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+            verify(tone, times(3)).play()
+        }
     }
 
     @Test

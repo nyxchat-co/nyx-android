@@ -87,7 +87,7 @@ class GroupCallRingNotifier @Inject constructor(
             onScreen?.takeIf { it != callId }?.let(::sound)
             onScreen = callId
             cancel(RING, callId)
-            ringer.play()
+            ringer.play(CallRinger.Screen.GROUP)
         } else {
             silence(callId)
             sound(callId)
@@ -97,7 +97,7 @@ class GroupCallRingNotifier @Inject constructor(
     private fun silence(callId: String) {
         if (onScreen != callId) return
         onScreen = null
-        ringer.stop()
+        ringer.stop(CallRinger.Screen.GROUP)
     }
 
     /** The platform refuses the window without a word once the person left the app, so the way in is posted first; the window takes it back. */

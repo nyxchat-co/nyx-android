@@ -10,12 +10,16 @@ import com.nyx.nyxchat.data.gcall.GroupCallRuntime
 import com.nyx.nyxchat.data.repository.ProfilePictureRepositoryImpl
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.call.CallControls
+import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.CallVideo
+import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEnded
 import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
@@ -147,6 +151,7 @@ class CallWindowEndTest {
             Case("nothing happens", CallPhase.IDLE, then = {}, closes = false),
             Case("the ring ends", CallPhase.IDLE, then = { groupRings.value = emptySet() }, closes = true),
             Case("a one-to-one call begins to ring", CallPhase.IDLE, then = { call.value = CallState(CallPhase.RINGING) }, closes = true),
+            Case("one of a muted chat begins to ring", CallPhase.IDLE, then = { call.value = CallState(CallPhase.RINGING, CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.NAMED, null, null, null, null, null, false, muted = true)) }, closes = false),
             Case("one rang before", CallPhase.RINGING, then = {}, closes = false),
         ).forEach { case ->
             groupRings.value = setOf("c")

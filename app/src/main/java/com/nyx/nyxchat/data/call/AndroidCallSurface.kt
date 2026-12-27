@@ -135,7 +135,7 @@ class AndroidCallSurface @Inject constructor(
         callRefused = false
         handler.removeCallbacksAndMessages(null)
         ringer.launchedAt = 0L
-        ringer.stop()
+        ringer.stop(CallRinger.Screen.DIRECT)
         cancelRing()
     }
 
