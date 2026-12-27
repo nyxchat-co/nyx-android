@@ -97,6 +97,9 @@
 # so R8 may neither rename nor remove any of them, and the AAR ships no consumer rules of its own.
 -keep class livekit.org.webrtc.** { *; }
 
+# WebRtcRuntime sets this field by its name, so that LiveKit does not give libwebrtc a logger.
+-keep class io.livekit.android.dagger.RTCModule { private static boolean hasInitializedWebrtc; }
+
 # Tink (Ed25519 verification for the signed organisation directory).
 # Only com.google.crypto.tink.subtle.Ed25519Verify is used, so the keyset registry and its
 # reflective key managers are not needed; these rules just silence the optional compile-time

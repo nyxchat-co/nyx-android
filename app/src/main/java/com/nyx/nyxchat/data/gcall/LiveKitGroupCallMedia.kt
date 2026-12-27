@@ -128,7 +128,7 @@ class LiveKitGroupCallMedia @Inject constructor(
         close()
         // The key provider is native too: a group call that is the first call of the process loads the library first
         try {
-            runtime.preload()
+            runtime.prepareLiveKit()
         } catch (e: LinkageError) {
             mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
             return
