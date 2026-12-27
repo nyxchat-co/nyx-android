@@ -211,7 +211,15 @@ rows, never from a clock. It announces the end only if its own start was already
 
 A start opens the call window at once and waits there for a session with the mediator, 10 s at most. An open whose answer does not
 come (10 s) or whose connection is lost is sent again under the same frame id, three times in all. A join needs no session: it is
-an HTTP request and the SFU. Every refusal is one sentence:
+an HTTP request and the SFU.
+
+A join whose request got no answer in 10 s or a 5xx, or whose room did not connect, is tried again 1 s later, then after 2 s, then every
+3 s, until 30 s after it began; the window says "Connecting" meanwhile. Each attempt is a new pseudonym, and the room of the one before is
+closed first, so nobody is in the call twice. Over Tor the first request goes to the onion host that answered last and each one after a
+failure to the next. A 404, a 429 and a hang-up end it at once. Every request holds the room's circuit while it is on its way, so a peek
+or a ring that ends does not close it under a join. (Android.)
+
+Every refusal is one sentence:
 
 | Reason | The person reads |
 |---|---|

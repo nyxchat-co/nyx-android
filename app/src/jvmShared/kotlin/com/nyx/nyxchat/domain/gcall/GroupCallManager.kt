@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   once the starter's media has connected, so a peek of the room that follows the start finds someone in it, and a hang-up before
  *   that tells nobody anything. **Join** asks for a seat at once.
  * - **A seat** ([GroupCallEffect.RequestJoin]) is a new pseudonym every time. A seat that is refused as unknown
- *   ends the call; any other failure ends it too while joining, and is tried again for [RECONNECT_WINDOW_MS]
- *   after a drop.
+ *   ends the call. While joining, a request with no answer and a room that did not connect are tried again after [JOIN_RETRY_MS] for
+ *   [JOIN_WINDOW_MS], and any other failure ends the call; after a drop every one is tried again for [RECONNECT_WINDOW_MS].
  * - **Participants** are shown only after [GroupCallEvent.Proven], whenever it comes.
  * - **An empty room.** A row can outlive its call, so a joiner who meets nobody for [GroupCallRules.EMPTY_ROOM_MS] or
  *   [GroupCallRules.EMPTY_ROOM_JOIN_MS] ends the call for everyone, and a tap on a call button gets a new one ([GroupCallEffect.StartInstead]).
@@ -60,6 +60,12 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         var joinedMarked = false
         var deadline: Long? = null
         var retryAt: Long? = null
+
+        /** The seats that came to nothing before the first one that did. */
+        var failedSeats = 0
+
+        /** A seat was given and its room has not said yet whether it connects. */
+        var connecting = false
         var begunAt: Long = 0
         var cameraOn = video
         var micMuted = false
@@ -235,6 +241,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         val s = session ?: return false
         if (!current(token) || !phase.isLive()) return false
         s.retryAt = null
+        s.connecting = true
         emit(GroupCallEffect.ConnectMedia(token, s.callId))
         return true
     }
@@ -246,14 +253,24 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
             s.retryAt = clock() + RETRY_MS
             return true
         }
+        if (phase == GroupCallPhase.JOINING && event.failure == GroupCallFailure.UNAVAILABLE) return seatFailed(s)
         // A room we have just opened cannot have ended: the mediator does not know it yet, or any more
         val ownRoom = s.starter && s.connectedAt == null && event.failure == GroupCallFailure.GONE
         return end(if (ownRoom) GroupCallFailure.UNAVAILABLE else event.failure, tell = false)
     }
 
+    /** One lost packet or one bad circuit is not the end of a join. */
+    private fun seatFailed(s: Session): Boolean {
+        s.connecting = false
+        s.retryAt = clock() + JOIN_RETRY_MS[s.failedSeats.coerceAtMost(JOIN_RETRY_MS.lastIndex)]
+        s.failedSeats++
+        return true
+    }
+
     private fun connected(): Boolean {
         val s = session ?: return false
         if (phase != GroupCallPhase.JOINING && phase != GroupCallPhase.RECONNECTING) return false
+        s.connecting = false
         val first = s.connectedAt == null
         if (first) {
             s.connectedAt = clock()
@@ -357,7 +374,8 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
             emit(GroupCallEffect.RequestJoin(s.token, s.callId))
             return true
         }
-        return if (phase == GroupCallPhase.JOINING) end(why, tell = false) else false
+        // A room can say twice that it did not connect
+        return phase == GroupCallPhase.JOINING && s.connecting && seatFailed(s)
     }
 
     private fun proven(event: GroupCallEvent.Proven): Boolean {
@@ -470,8 +488,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         when {
             phase == GroupCallPhase.ACTIVE && s.alone && !s.met && s.emptyAt?.let { now >= it } == true -> return leaveEmptyRoom(s, tell = true)
             phase == GroupCallPhase.ACTIVE && !s.met && s.proofAt?.let { now >= it } == true -> return leaveUnproven(s)
-            phase == GroupCallPhase.JOINING && s.deadline?.let { now >= it } == true -> return end(GroupCallFailure.UNAVAILABLE, tell = false)
-            phase == GroupCallPhase.RECONNECTING -> {
+            phase == GroupCallPhase.JOINING || phase == GroupCallPhase.RECONNECTING -> {
                 if (s.deadline?.let { now >= it } == true) return end(GroupCallFailure.UNAVAILABLE, tell = false)
                 if (s.retryAt?.let { now >= it } == true) {
                     s.retryAt = null
@@ -536,6 +553,9 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         const val RECONNECT_WINDOW_MS = 30_000L
 
         const val RETRY_MS = 5_000L
+
+        /** The waits before each new seat of a join, the last one for all that follow. */
+        private val JOIN_RETRY_MS = listOf(1_000L, 2_000L, 3_000L)
 
         /** A start of ours this young, with no one else in it, gives way to a start of the same group with a lower call id. */
         const val OWN_START_MOVE_MS = 15_000L

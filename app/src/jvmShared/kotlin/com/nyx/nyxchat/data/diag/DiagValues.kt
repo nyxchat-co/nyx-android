@@ -26,6 +26,27 @@ object DiagDrop {
     const val CLOCK = 10
 }
 
+/**
+ * The `outcome` of `call.setup` for one failed attempt to enter a group call's room. 0 to 7 are a one-to-one call's: up, or 1 and the
+ * ordinal of what failed.
+ */
+object DiagGroupJoin {
+    /** The connection failed before any answer. */
+    const val NO_ANSWER = 8
+
+    /** Nothing came within the time one attempt has. */
+    const val TIMED_OUT = 9
+    const val TOR_NOT_RUNNING = 10
+    const val HTTP_4XX = 11
+    const val HTTP_5XX = 12
+
+    /** A 2xx whose grant could not be used, or a redirect. */
+    const val BAD_ANSWER = 13
+
+    /** The room did not connect, or was lost. */
+    const val MEDIA = 14
+}
+
 /** The `op` of `navia.err`: which call of the Navia layer failed. */
 object DiagNaviaOp {
     const val INIT = 0

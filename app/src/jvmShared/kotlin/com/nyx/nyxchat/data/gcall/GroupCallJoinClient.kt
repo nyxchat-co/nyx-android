@@ -3,6 +3,8 @@ package com.nyx.nyxchat.data.gcall
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.attachments.transfer.BlobHttpClientFactory
 import com.nyx.nyxchat.data.attachments.transfer.BlobUrlPolicy
+import com.nyx.nyxchat.data.diag.DiagGroupJoin
+import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.network.security.ClearnetGate
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
@@ -32,6 +34,8 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import uniffi.navia_core.DiagCode
+import uniffi.navia_core.DiagKey
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -48,11 +52,12 @@ import kotlin.coroutines.resume
  * Tor while it is Tor. A call that leaves the route, as the IP sheet says, is the media; this request follows the level.
  * Over Tor, the join and the peek of a room have a Tor isolation key of their own, [isolationKey], shared with nothing else:
  * the blob key is an account's, and a request on its circuit would tie the room to the account. The strip, the ring watch, a tap
- * and the call itself each [hold] the key while they ask about the room and [release] it after; the port closes when the last
- * holder gave it back, so no holder cuts the circuit from under another one's join. A request made with no holder closes the
- * port when it is done.
+ * and the call itself each [hold] the key while they ask about the room and [release] it after, and so does each request while it is
+ * on its way; the port closes when the last holder gave it back, so nobody cuts the circuit from under another one's join.
  *
- * A peek takes [PEEK_BUDGET_MS] at most: the request is cancelled then, and the answer is unknown.
+ * A peek takes [PEEK_BUDGET_MS] at most and a join [JOIN_ATTEMPT_MS]: the request is cancelled then, and the answer is unknown.
+ * The first join of a call goes to the onion host that answered last, and each one after a failure to the next host: the others are
+ * spares that may not be up, so a peek that failed does not send a join there.
  * Nothing here logs a URL, a room or a token.
  */
 @Singleton
@@ -63,6 +68,7 @@ class GroupCallJoinClient internal constructor(
     private val onionClient: suspend (isolationKey: String) -> OkHttpClient,
     private val releaseKey: (isolationKey: String) -> Unit,
     private val onionHosts: OnionHosts,
+    private val joinAttemptMs: Long = JOIN_ATTEMPT_MS,
 ) {
     @Inject
     constructor(
@@ -80,22 +86,42 @@ class GroupCallJoinClient internal constructor(
         onionHosts,
     )
 
-    private val hostIndex = AtomicInteger(0)
+    /** The onion host that answered last, and the one the next peek asks. */
+    private val answeredHost = AtomicInteger(0)
+    private val peekHost = AtomicInteger(0)
 
-    /** How many hold each room's key, and the rooms whose key has a port open. */
+    /** How many hold each room's key, the rooms whose key has a port open, and how many joins of each held room failed in a row. */
     private val holders = HashMap<String, Int>()
     private val opened = HashSet<String>()
+    private val failedJoins = HashMap<String, Int>()
 
     suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).put("pid", pid).toString().toRequestBody(JSON)
-        val answer = send(room, JOIN_PATH, body)
-        when {
-            answer == null -> GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
-            answer.code == 404 -> GroupCallJoinResult.Failed(GroupCallFailure.GONE)
-            answer.code == 429 -> GroupCallJoinResult.Failed(GroupCallFailure.RATE_LIMITED)
-            answer.code !in 200..299 -> GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
-            else -> parseGrant(answer.text)?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
+        val failed = synchronized(holders) { failedJoins[room] ?: 0 }
+        val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + failed) } ?: Answer.TIMED_OUT
+        val grant = if (answer.code in 200..299) parseGrant(answer.text) else null
+        if (grant != null) {
+            synchronized(holders) { failedJoins.remove(room) }
+            return@withContext GroupCallJoinResult.Granted(grant)
         }
+        synchronized(holders) { if (room in holders) failedJoins[room] = failed + 1 }
+        DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcomeOf(answer), DiagKey.ICE to 0)
+        GroupCallJoinResult.Failed(
+            when (answer.code) {
+                404 -> GroupCallFailure.GONE
+                429 -> GroupCallFailure.RATE_LIMITED
+                else -> GroupCallFailure.UNAVAILABLE
+            },
+        )
+    }
+
+    private fun outcomeOf(answer: Answer): Int = when {
+        answer === Answer.TIMED_OUT -> DiagGroupJoin.TIMED_OUT
+        answer === Answer.NO_TOR -> DiagGroupJoin.TOR_NOT_RUNNING
+        answer === Answer.NONE -> DiagGroupJoin.NO_ANSWER
+        answer.code >= 500 -> DiagGroupJoin.HTTP_5XX
+        answer.code >= 400 -> DiagGroupJoin.HTTP_4XX
+        else -> DiagGroupJoin.BAD_ANSWER
     }
 
     /**
@@ -105,7 +131,7 @@ class GroupCallJoinClient internal constructor(
      */
     suspend fun peek(room: String, auth: String): GroupCallPeek = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).toString().toRequestBody(JSON)
-        val answer = withTimeoutOrNull(PEEK_BUDGET_MS) { send(room, PEEK_PATH, body) } ?: return@withContext GroupCallPeek(null)
+        val answer = withTimeoutOrNull(PEEK_BUDGET_MS) { send(room, PEEK_PATH, body, peekHost.get()) } ?: return@withContext GroupCallPeek(null)
         when (answer.code) {
             in 200..299 -> GroupCallPeek(parseCount(answer.text))
             else -> GroupCallPeek(null, answer.retryAfterSeconds?.let { it * 1_000L }, notFound = answer.code == 404 && isNotFound(answer.text))
@@ -118,68 +144,77 @@ class GroupCallJoinClient internal constructor(
     }
 
     /** A holder of [room]'s key gives it back: the call ended, or it stopped asking. The last one closes the port. */
-    fun release(room: String) {
-        val close = synchronized(holders) {
-            val left = (holders[room] ?: 0) - 1
-            if (left > 0) {
-                holders[room] = left
-                false
-            } else {
-                holders.remove(room)
-                opened.remove(room)
-            }
+    fun release(room: String) = synchronized(holders) {
+        val left = (holders[room] ?: 0) - 1
+        if (left > 0) {
+            holders[room] = left
+        } else {
+            holders.remove(room)
+            failedJoins.remove(room)
+            // Under the lock: a holder that comes now opens the port after it closed, not before
+            if (opened.remove(room)) releaseKey(isolationKey(room))
         }
-        if (close) releaseKey(isolationKey(room))
     }
 
-    private class Answer(val code: Int, val text: String?, val retryAfterSeconds: Long? = null)
+    private class Answer(val code: Int, val text: String? = null, val retryAfterSeconds: Long? = null) {
+        companion object {
+            /** No server answered: the connection failed, the time was up, or Tor carries nothing now. */
+            val NONE = Answer(0)
+            val TIMED_OUT = Answer(0)
+            val NO_TOR = Answer(0)
+        }
+    }
 
-    /** The answer to [body] at [path] on the route of the level, or null when no server answered. */
-    private suspend fun send(room: String, path: String, body: okhttp3.RequestBody): Answer? = if (route.isTor) sendOnion(room, path, body) else sendClearnet(path, body)
+    /** The answer to [body] at [path] on the route of the level, over Tor from the onion host at [host], counted round. */
+    private suspend fun send(room: String, path: String, body: okhttp3.RequestBody, host: Int): Answer = if (route.isTor) sendOnion(room, path, body, host) else sendClearnet(path, body)
 
-    private suspend fun sendClearnet(path: String, body: okhttp3.RequestBody): Answer? {
-        val url = origin?.newBuilder()?.encodedPath(path)?.query(null)?.fragment(null)?.build() ?: return null
+    private suspend fun sendClearnet(path: String, body: okhttp3.RequestBody): Answer {
+        val url = origin?.newBuilder()?.encodedPath(path)?.query(null)?.fragment(null)?.build() ?: return Answer.NONE
         return post(clearnet, url, body)
     }
 
-    private suspend fun sendOnion(room: String, path: String, body: okhttp3.RequestBody): Answer? {
+    private suspend fun sendOnion(room: String, path: String, body: okhttp3.RequestBody, host: Int): Answer {
         val hosts = onionHosts.hosts
-        if (hosts.isEmpty()) return null
-        val client = try {
-            onionClient(isolationKey(room)).also { synchronized(holders) { opened.add(room) } }
-        } catch (e: TorNotRunningException) {
-            return null
-        } catch (e: TorEngineException) {
-            return null
-        }
+        if (hosts.isEmpty()) return Answer.NONE
+        hold(room)
+        var client: OkHttpClient? = null
         try {
-            val url = HttpUrl.Builder().scheme("http").host(hosts[Math.floorMod(hostIndex.get(), hosts.size)]).encodedPath(path).build()
-            val answer = post(client, url, body)
-            // A host that did not answer is followed by the next one on the next attempt
-            if (answer == null || (answer.code !in 200..299 && answer.code != 404 && answer.code != 429)) hostIndex.incrementAndGet()
+            client = onionClient(isolationKey(room))
+            synchronized(holders) { opened.add(room) }
+            val index = Math.floorMod(host, hosts.size)
+            val answer = post(client, HttpUrl.Builder().scheme("http").host(hosts[index]).encodedPath(path).build(), body)
+            if (answer.code in 200..299 || answer.code == 404 || answer.code == 429) {
+                answeredHost.set(index)
+                peekHost.set(index)
+            } else if (path == PEEK_PATH) {
+                peekHost.set(index + 1)
+            }
             return answer
+        } catch (e: TorNotRunningException) {
+            return Answer.NO_TOR
+        } catch (e: TorEngineException) {
+            return Answer.NO_TOR
         } finally {
-            client.dispatcher.executorService.shutdown()
-            client.connectionPool.evictAll()
-            val unheld = synchronized(holders) { room !in holders && opened.remove(room) }
-            if (unheld) releaseKey(isolationKey(room))
+            client?.dispatcher?.executorService?.shutdown()
+            client?.connectionPool?.evictAll()
+            release(room)
         }
     }
 
     /** The answer to [body] at [url]; the request is cancelled with the caller, the body read included. */
-    private suspend fun post(client: OkHttpClient, url: HttpUrl, body: okhttp3.RequestBody): Answer? {
+    private suspend fun post(client: OkHttpClient, url: HttpUrl, body: okhttp3.RequestBody): Answer {
         val call = client.newCall(Request.Builder().url(url).post(body).header("Accept", "application/json").build())
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(
                 object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = continuation.resume(null)
+                    override fun onFailure(call: Call, e: IOException) = continuation.resume(Answer.NONE)
 
                     override fun onResponse(call: Call, response: Response) {
                         val answer = try {
                             response.use(::answerOf)
                         } catch (e: IOException) {
-                            null
+                            Answer.NONE
                         }
                         continuation.resume(answer)
                     }
@@ -203,6 +238,9 @@ class GroupCallJoinClient internal constructor(
     companion object {
         /** The Tor isolation key of one room's join and peek; nothing else uses it. */
         internal fun isolationKey(room: String) = "nyx-gcall-$room"
+
+        /** How long one join may take; a circuit that is still being built goes on without it, for the next one. */
+        private const val JOIN_ATTEMPT_MS = 10_000L
 
         private const val JOIN_PATH = "/gcall/join"
         private const val PEEK_PATH = "/gcall/peek"

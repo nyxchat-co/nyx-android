@@ -4,6 +4,8 @@ import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.call.CallSurface
 import com.nyx.nyxchat.data.call.CallSystem
 import com.nyx.nyxchat.data.call.GroupCallHooks
+import com.nyx.nyxchat.data.diag.DiagGroupJoin
+import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
@@ -68,6 +70,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import uniffi.navia_core.DiagCode
+import uniffi.navia_core.DiagKey
 import java.util.UUID
 import java.util.concurrent.ConcurrentSkipListMap
 import javax.inject.Inject
@@ -281,17 +285,21 @@ class GroupCallRuntime @Inject constructor(
         // The last call's Disconnect may still be on its way: its room closes before this one opens
         live?.let { disconnect(it) }
         live = next
+        // Before the seat is asked for, so nobody who stops asking about the room closes its route under the request
+        next.holdsRoom = true
+        gate.hold(next.call)
         if (!manager.handle(event)) {
+            releaseRoom(next)
             live = null
             return GroupCallFailure.BUSY
         }
-        holdRoom(next)
         return null
     }
 
-    private fun holdRoom(current: Live) {
-        current.holdsRoom = true
-        gate.hold(current.call)
+    private fun releaseRoom(current: Live) {
+        if (!current.holdsRoom) return
+        current.holdsRoom = false
+        gate.release(current.call)
     }
 
     override fun setMuted(muted: Boolean) {
@@ -521,7 +529,9 @@ class GroupCallRuntime @Inject constructor(
             GroupCallMediaEvent.Connected -> manager.handle(GroupCallEvent.MediaConnected)
             GroupCallMediaEvent.Reconnecting -> manager.handle(GroupCallEvent.MediaReconnecting)
             GroupCallMediaEvent.Reconnected -> manager.handle(GroupCallEvent.MediaReconnected)
-            is GroupCallMediaEvent.Dropped -> manager.handle(GroupCallEvent.MediaDropped(event.failure))
+            is GroupCallMediaEvent.Dropped -> if (manager.handle(GroupCallEvent.MediaDropped(event.failure))) {
+                DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to DiagGroupJoin.MEDIA, DiagKey.ICE to 0)
+            }
             is GroupCallMediaEvent.RemotePresent -> appeared(current, keys, event.pid, event.existing)
             is GroupCallMediaEvent.RemoteLeft -> departed(current, keys, event.pid)
             is GroupCallMediaEvent.Data -> when (val result = keys.receive(event.pid, event.payload)) {
@@ -742,10 +752,7 @@ class GroupCallRuntime @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Group call room not closed (${e.javaClass.simpleName})")
         }
-        if (current.holdsRoom) {
-            current.holdsRoom = false
-            gate.release(current.call)
-        }
+        releaseRoom(current)
         current.keys = null
         current.sends = null
         live = null

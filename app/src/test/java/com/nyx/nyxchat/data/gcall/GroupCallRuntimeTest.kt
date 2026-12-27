@@ -2,6 +2,8 @@ package com.nyx.nyxchat.data.gcall
 
 import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.call.CallSystem
+import com.nyx.nyxchat.data.diag.DiagGroupJoin
+import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -56,13 +59,16 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import uniffi.navia_core.DiagCode
 import java.util.Base64
 
 /** How [GroupCallRuntime] tells the group of a call it starts (`docs/protocols/group-calls.md`, "Group frames"). */
@@ -119,7 +125,7 @@ class GroupCallRuntimeTest {
         override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = grant?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
     }
 
-    private class HoldingGate(grant: GroupCallGrant?) : Gate(grant) {
+    private open class HoldingGate(grant: GroupCallGrant?) : Gate(grant) {
         var held = 0
 
         override fun hold(room: String) {
@@ -139,6 +145,9 @@ class GroupCallRuntimeTest {
         var ownPid: String? = null
         var isOpen = false
 
+        /** How many of the next connects fail. */
+        var failures = 0
+
         /** What each connect was handed to ask whether its call is confirmed and on. */
         val confirmations = mutableListOf<() -> Boolean>()
         override val events = emitted
@@ -156,6 +165,10 @@ class GroupCallRuntimeTest {
 
         override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
             ownPid = pid
+            if (failures-- > 0) {
+                emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
+                return
+            }
             isOpen = true
             confirmations += confirmed
             emitted.emit(GroupCallMediaEvent.Connected)
@@ -636,6 +649,35 @@ class GroupCallRuntimeTest {
         assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
         assertTrue(room.isOpen)
         assertEquals("the first call gave its room back", 1, gate.held)
+    }
+
+    @Test
+    fun `a room that does not connect at first is entered once, under another pseudonym, and its route is held from before the first request`() = runTest(UnconfinedTestDispatcher()) {
+        val pids = mutableListOf<String>()
+        val heldAtJoin = mutableListOf<Int>()
+        val gate = object : HoldingGate(grant) {
+            override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult {
+                pids += pid
+                heldAtJoin += held
+                return super.join(room, auth, pid)
+            }
+        }
+        val room = Room().apply { failures = 1 }
+        val call = liveCall("call", ageMs = 0)
+        whenever(calls.get(call.callId)).thenReturn(call)
+        val runtime = runtime(RecordingOutbox(), gate, room)
+        DiagLog.drain()
+
+        assertNull(runtime.join(GroupCallJoin(call.callId, GroupCallOrigin.RING), warned = true))
+        assertEquals(GroupCallPhase.JOINING, runtime.state.value.phase)
+        advanceTimeBy(2_001)
+
+        assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+        assertEquals(2, pids.toSet().size)
+        assertEquals(pids.last(), room.ownPid)
+        assertEquals(listOf(1, 1), heldAtJoin)
+        verify(calls, times(1)).markJoined(eq(call.callId), any())
+        assertEquals(listOf(DiagGroupJoin.MEDIA), DiagLog.drain().first.filter { it.code == DiagCode.CALL_SETUP }.map { it.fields.first().value.toInt() })
     }
 
     @Test
