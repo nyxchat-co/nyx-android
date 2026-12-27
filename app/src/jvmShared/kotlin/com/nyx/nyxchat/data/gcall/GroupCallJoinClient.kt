@@ -56,8 +56,9 @@ import kotlin.coroutines.resume
  * on its way; the port closes when the last holder gave it back, so nobody cuts the circuit from under another one's join.
  *
  * A peek takes [PEEK_BUDGET_MS] at most and a join [JOIN_ATTEMPT_MS]: the request is cancelled then, and the answer is unknown.
- * The first join of a call goes to the onion host that answered last, and each one after a failure to the next host: the others are
- * spares that may not be up, so a peek that failed does not send a join there.
+ * The joins of a call go to the onion host that answered last, and every third one after failures to a spare, which may not be up. A
+ * peek that failed does not send a join there. After a failed join the room goes on under a key of its own again: Arti keeps a circuit
+ * it does not know to be dead, and a connection that is stuck, for the next request with the same key.
  * Nothing here logs a URL, a room or a token.
  */
 @Singleton
@@ -90,21 +91,33 @@ class GroupCallJoinClient internal constructor(
     private val answeredHost = AtomicInteger(0)
     private val peekHost = AtomicInteger(0)
 
-    /** How many hold each room's key, the rooms whose key has a port open, and how many joins of each held room failed in a row. */
-    private val holders = HashMap<String, Int>()
-    private val opened = HashSet<String>()
-    private val failedJoins = HashMap<String, Int>()
+    /** A room somebody asks about. */
+    private class HeldRoom {
+        var holders = 0
+        var failedJoins = 0
+        var failedInARow = 0
+
+        /** The keys whose port may be open. */
+        val opened = LinkedHashSet<String>()
+    }
+
+    private val held = HashMap<String, HeldRoom>()
 
     suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).put("pid", pid).toString().toRequestBody(JSON)
-        val failed = synchronized(holders) { failedJoins[room] ?: 0 }
-        val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + failed) } ?: Answer.TIMED_OUT
+        val failed = synchronized(held) { held[room]?.failedInARow ?: 0 }
+        val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + spareOf(failed)) } ?: Answer.TIMED_OUT
         val grant = if (answer.code in 200..299) parseGrant(answer.text) else null
         if (grant != null) {
-            synchronized(holders) { failedJoins.remove(room) }
+            synchronized(held) { held[room]?.failedInARow = 0 }
             return@withContext GroupCallJoinResult.Granted(grant)
         }
-        synchronized(holders) { if (room in holders) failedJoins[room] = failed + 1 }
+        synchronized(held) {
+            held[room]?.let {
+                it.failedJoins++
+                it.failedInARow++
+            }
+        }
         DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcomeOf(answer), DiagKey.ICE to 0)
         GroupCallJoinResult.Failed(
             when (answer.code) {
@@ -113,6 +126,12 @@ class GroupCallJoinClient internal constructor(
                 else -> GroupCallFailure.UNAVAILABLE
             },
         )
+    }
+
+    /** How many places after the host that answered last the join after [failed] others goes: none, but for each third one. */
+    private fun spareOf(failed: Int): Int {
+        val spares = onionHosts.hosts.size - 1
+        return if (spares < 1 || failed % 3 != 2) 0 else 1 + failed / 3 % spares
     }
 
     private fun outcomeOf(answer: Answer): Int = when {
@@ -140,19 +159,17 @@ class GroupCallJoinClient internal constructor(
 
     /** One more holder of [room]'s isolation key: it stays open until every holder gave it back. */
     fun hold(room: String) {
-        synchronized(holders) { holders[room] = (holders[room] ?: 0) + 1 }
+        synchronized(held) { held.getOrPut(room, ::HeldRoom).holders++ }
     }
 
     /** A holder of [room]'s key gives it back: the call ended, or it stopped asking. The last one closes the port. */
-    fun release(room: String) = synchronized(holders) {
-        val left = (holders[room] ?: 0) - 1
-        if (left > 0) {
-            holders[room] = left
-        } else {
-            holders.remove(room)
-            failedJoins.remove(room)
+    fun release(room: String) {
+        synchronized(held) {
+            val use = held[room] ?: return
+            if (--use.holders > 0) return
+            held.remove(room)
             // Under the lock: a holder that comes now opens the port after it closed, not before
-            if (opened.remove(room)) releaseKey(isolationKey(room))
+            use.opened.forEach(releaseKey)
         }
     }
 
@@ -179,8 +196,12 @@ class GroupCallJoinClient internal constructor(
         hold(room)
         var client: OkHttpClient? = null
         try {
-            client = onionClient(isolationKey(room))
-            synchronized(holders) { opened.add(room) }
+            // Noted before the port opens: a request that is cancelled meanwhile would leave it open
+            val key = synchronized(held) {
+                val use = held.getValue(room)
+                isolationKey(room, use.failedJoins).also(use.opened::add)
+            }
+            client = onionClient(key)
             val index = Math.floorMod(host, hosts.size)
             val answer = post(client, HttpUrl.Builder().scheme("http").host(hosts[index]).encodedPath(path).build(), body)
             if (answer.code in 200..299 || answer.code == 404 || answer.code == 429) {
@@ -236,8 +257,8 @@ class GroupCallJoinClient internal constructor(
     }
 
     companion object {
-        /** The Tor isolation key of one room's join and peek; nothing else uses it. */
-        internal fun isolationKey(room: String) = "nyx-gcall-$room"
+        /** The Tor isolation key of one room's join and peek after [failedJoins] of its joins failed; nothing else uses it. */
+        private fun isolationKey(room: String, failedJoins: Int) = "nyx-gcall-$room" + if (failedJoins > 0) "-$failedJoins" else ""
 
         /** How long one join may take; a circuit that is still being built goes on without it, for the next one. */
         private const val JOIN_ATTEMPT_MS = 10_000L

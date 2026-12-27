@@ -181,7 +181,7 @@ class GroupCallJoinClientTest {
     }
 
     @Test
-    fun `a join goes to the next onion host after each failure, and a new call begins with the one that answered`() = runBlocking {
+    fun `every third join of a call goes to the spare onion host, and a new call begins with the one that answered`() = runBlocking {
         val asked = CopyOnWriteArrayList<String>()
         val (live, spare) = OnionFixtures.hosts.hosts
         var up = setOf<String>()
@@ -189,9 +189,10 @@ class GroupCallJoinClientTest {
         fun asked() = asked.toList().also { asked.clear() }
 
         client.hold("room-a")
-        repeat(3) { client.join("room-a", "auth", "pid") }
+        // As many as the 30 s of a join hold
+        repeat(11) { client.join("room-a", "auth", "pid") }
         client.release("room-a")
-        assertEquals(listOf(live, spare, live), asked())
+        assertEquals(listOf(live, live, spare, live, live, spare, live, live, spare, live, live), asked())
 
         client.peek("room-b", "auth")
         client.join("room-b", "auth", "pid")
@@ -199,9 +200,35 @@ class GroupCallJoinClientTest {
 
         up = setOf(spare)
         client.hold("room-c")
-        repeat(3) { client.join("room-c", "auth", "pid") }
+        repeat(4) { client.join("room-c", "auth", "pid") }
         client.release("room-c")
-        assertEquals("it stays with the host that answered", listOf(live, spare, spare), asked())
+        assertEquals("it stays with the host that answered", listOf(live, live, spare, spare), asked())
+    }
+
+    @Test
+    fun `one dead circuit is left behind, so the second join is granted with the spare host down`() = runBlocking {
+        val made = mutableListOf<String>()
+        val released = mutableListOf<String>()
+        val dead = "nyx-gcall-room-a"
+        val client = GroupCallJoinClient(
+            routeStore(torForAll = true),
+            OkHttpClient(),
+            null,
+            { key ->
+                made += key
+                answering { key != dead && it.host == OnionFixtures.hosts.hosts.first() }
+            },
+            released::add,
+            OnionFixtures.hosts,
+        )
+        client.hold("room-a")
+
+        val granted = List(3) { client.join("room-a", "auth", "pid") is GroupCallJoinResult.Granted }
+        client.release("room-a")
+
+        assertEquals("the join after a drop does not go back to the dead one", listOf(false, true, true), granted)
+        assertEquals(listOf(dead, "$dead-1", "$dead-1"), made)
+        assertEquals(listOf(dead, "$dead-1"), released)
     }
 
     /** A client whose requests are answered with a grant where [up] says so, and fail else. */

@@ -215,9 +215,9 @@ an HTTP request and the SFU.
 
 A join whose request got no answer in 10 s or a 5xx, or whose room did not connect, is tried again 1 s later, then after 2 s, then every
 3 s, until 30 s after it began; the window says "Connecting" meanwhile. Each attempt is a new pseudonym, and the room of the one before is
-closed first, so nobody is in the call twice. Over Tor the first request goes to the onion host that answered last and each one after a
-failure to the next. A 404, a 429 and a hang-up end it at once. Every request holds the room's circuit while it is on its way, so a peek
-or a ring that ends does not close it under a join. (Android.)
+closed first, so nobody is in the call twice. Over Tor each attempt after a failure has a circuit of its own, and goes to the onion host
+that answered last, but for every third one, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
+holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join. (Android.)
 
 Every refusal is one sentence:
 
