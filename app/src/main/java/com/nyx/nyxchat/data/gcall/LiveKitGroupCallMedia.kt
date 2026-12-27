@@ -174,6 +174,8 @@ class LiveKitGroupCallMedia @Inject constructor(
             false
         }
         if (!connected) {
+            // The next attempt is under another pseudonym, and this one must not come up late beside it
+            if (room === next) close()
             mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
             return
         }

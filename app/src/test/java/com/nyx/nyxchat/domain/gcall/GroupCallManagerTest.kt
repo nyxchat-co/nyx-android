@@ -247,6 +247,52 @@ class GroupCallManagerTest {
     }
 
     @Test
+    fun `should ask for a seat again while joining, after each one that got no answer or no room, until the window ends`() {
+        val failures = mapOf<String, (Int) -> List<GroupCallEvent>>(
+            "no answer" to { token -> listOf(GroupCallEvent.JoinFailed(token, GroupCallFailure.UNAVAILABLE)) },
+            "the room does not connect, said twice" to { token -> listOf(GroupCallEvent.Granted(token)) + List(2) { GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE) } },
+        )
+        for ((name, fails) in failures) {
+            val m = GroupCallManager { now }
+            val began = now
+            m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, GroupCallOrigin.RING))
+            val asked = mutableListOf(0L)
+            fails(1).forEach(m::handle)
+            takeEffects(m)
+
+            while (now - began < GroupCallManager.JOIN_WINDOW_MS - 1_000) {
+                now += 1_000
+                m.handle(GroupCallEvent.Tick)
+                assertEquals(name, GroupCallPhase.JOINING, m.state.value.phase)
+                takeEffects(m).filterIsInstance<GroupCallEffect.RequestJoin>().forEach {
+                    asked += (now - began) / 1_000
+                    fails(it.token).forEach(m::handle)
+                }
+            }
+            now += 1_000
+            m.handle(GroupCallEvent.Tick)
+
+            assertEquals(name, listOf<Long>(0, 1, 3, 6, 9, 12, 15, 18, 21, 24, 27), asked)
+            assertEquals(name, GroupCallPhase.ENDED, m.state.value.phase)
+            assertEquals(name, GroupCallFailure.UNAVAILABLE, m.state.value.failure)
+        }
+    }
+
+    @Test
+    fun `should end a join at once when it is refused, its media may not run, or the person hangs up`() {
+        val refusals = listOf(GroupCallFailure.GONE, GroupCallFailure.RATE_LIMITED, GroupCallFailure.NEEDS_SUBSCRIPTION).map { GroupCallEvent.JoinFailed(1, it) to it }
+        for ((event, failure) in refusals + (GroupCallEvent.MediaDropped(GroupCallFailure.MEDIA) to GroupCallFailure.MEDIA) + (GroupCallEvent.HangUp to null)) {
+            val m = GroupCallManager { now }
+            m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, GroupCallOrigin.RING))
+
+            m.handle(event)
+
+            assertEquals("$event", GroupCallPhase.ENDED, m.state.value.phase)
+            assertEquals("$event", failure, m.state.value.failure)
+        }
+    }
+
+    @Test
     fun `should refuse a second call while one is live`() {
         // Given
         connected()

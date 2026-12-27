@@ -1,12 +1,18 @@
 package com.nyx.nyxchat.data.gcall
 
+import com.nyx.nyxchat.data.diag.DiagGroupJoin
+import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.tor.OnionFixtures
+import com.nyx.nyxchat.data.tor.TorNotRunningException
 import com.nyx.nyxchat.data.tor.routeStore
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
 import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -20,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
@@ -156,6 +163,82 @@ class GroupCallJoinClientTest {
         client.peek("room-a", "auth")
 
         assertEquals(listOf("nyx-gcall-room-a"), tor.released)
+    }
+
+    @Test
+    fun `a peek that is over does not close the key under a join that is on its way`() = runBlocking {
+        val tor = Tor(CountDownLatch(1))
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+        val join = async(Dispatchers.IO) { client.join("room-a", "auth", "pid") }
+        tor.entered.await()
+
+        client.peek("room-a", "auth")
+
+        assertEquals(emptyList<String>(), tor.released)
+        tor.proceed.countDown()
+        join.await()
+        assertEquals(listOf("nyx-gcall-room-a"), tor.released)
+    }
+
+    @Test
+    fun `a join goes to the next onion host after each failure, and a new call begins with the one that answered`() = runBlocking {
+        val asked = CopyOnWriteArrayList<String>()
+        val (live, spare) = OnionFixtures.hosts.hosts
+        var up = setOf<String>()
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, { answering { url -> url.host.also { asked += it } in up } }, {}, OnionFixtures.hosts)
+        fun asked() = asked.toList().also { asked.clear() }
+
+        client.hold("room-a")
+        repeat(3) { client.join("room-a", "auth", "pid") }
+        client.release("room-a")
+        assertEquals(listOf(live, spare, live), asked())
+
+        client.peek("room-b", "auth")
+        client.join("room-b", "auth", "pid")
+        assertEquals("a peek that failed moves only the peeks", listOf(live, live), asked())
+
+        up = setOf(spare)
+        client.hold("room-c")
+        repeat(3) { client.join("room-c", "auth", "pid") }
+        client.release("room-c")
+        assertEquals("it stays with the host that answered", listOf(live, spare, spare), asked())
+    }
+
+    /** A client whose requests are answered with a grant where [up] says so, and fail else. */
+    private fun answering(up: (HttpUrl) -> Boolean) = OkHttpClient.Builder().addInterceptor { chain ->
+        if (!up(chain.request().url)) throw IOException()
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("").body(grant().toResponseBody()).build()
+    }.build()
+
+    @Test
+    fun `each join that failed leaves why in the diagnostic log`() = runBlocking {
+        fun http(code: Int, body: String = "") = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
+        }.build()
+        val silent = CountDownLatch(1)
+        class Case(val outcome: Int?, val failure: GroupCallFailure?, val client: () -> OkHttpClient)
+        listOf(
+            Case(DiagGroupJoin.NO_ANSWER, GroupCallFailure.UNAVAILABLE) { answering { false } },
+            Case(DiagGroupJoin.TIMED_OUT, GroupCallFailure.UNAVAILABLE) {
+                OkHttpClient.Builder().addInterceptor { chain ->
+                    silent.await()
+                    chain.proceed(chain.request())
+                }.build()
+            },
+            Case(DiagGroupJoin.TOR_NOT_RUNNING, GroupCallFailure.UNAVAILABLE) { throw TorNotRunningException() },
+            Case(DiagGroupJoin.HTTP_4XX, GroupCallFailure.GONE) { http(404) },
+            Case(DiagGroupJoin.HTTP_4XX, GroupCallFailure.RATE_LIMITED) { http(429) },
+            Case(DiagGroupJoin.HTTP_5XX, GroupCallFailure.UNAVAILABLE) { http(503) },
+            Case(DiagGroupJoin.BAD_ANSWER, GroupCallFailure.UNAVAILABLE) { http(200, "<html>") },
+            Case(null, null) { answering { true } },
+        ).forEach { case ->
+            DiagLog.drain()
+            val result = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, { case.client() }, {}, OnionFixtures.hosts, joinAttemptMs = 300).join("room-a", "auth", "pid")
+
+            assertEquals("${case.outcome}", case.failure, (result as? GroupCallJoinResult.Failed)?.failure)
+            assertEquals(listOfNotNull(case.outcome), DiagLog.drain().first.map { it.fields.first().value.toInt() })
+        }
+        silent.countDown()
     }
 
     @Test
