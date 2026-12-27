@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -136,14 +137,15 @@ class CallRuntime @Inject constructor(
             }
         }
         scope.launch {
-            manager.state.map { it.ringsHere && it.call == null }.distinctUntilChanged().collectLatest { rings ->
+            // Idle or with an offer, the call that rang was read, and what waited beside it is read over the same connection
+            manager.state.map { (it.ringsHere && it.call == null) to (it.phase == CallPhase.IDLE || it.call != null) }.distinctUntilChangedBy { it.first }.collectLatest { (rings, read) ->
                 engagement.genericRing = rings
                 if (rings) {
                     surface.get().pushRingStarted()
                 } else {
-                    // The missed call of the ring goes out as an effect, on a way of its own
-                    delay(MISSED_CALL_POSTED_MS)
-                    surface.get().pushRingOver(opened = environment.keysOpen())
+                    // The missed call of the ring goes out on a way of its own, and the foreground holds for 700 ms after a call screen closes
+                    delay(PUSH_RING_SETTLED_MS)
+                    surface.get().pushRingOver(opened = read || (environment.inForeground() && control.connection.value?.session != null))
                 }
             }
         }
@@ -331,7 +333,7 @@ class CallRuntime @Inject constructor(
     private companion object {
         const val TAG = "CallRuntime"
         const val MS_PER_S = 1_000L
-        const val MISSED_CALL_POSTED_MS = 500L
+        const val PUSH_RING_SETTLED_MS = 1_000L
 
         /** A `seq` no live call of the dead process can have used, so the peer's redelivery window does not drop the `end`. */
         const val INTERRUPTED_END_SEQ = 1_000_000L
