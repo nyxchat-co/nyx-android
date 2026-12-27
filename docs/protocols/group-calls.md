@@ -90,7 +90,7 @@ Neither holds up the lane it came on.
 | The generic ring | The call | What the person gets |
 |---|---|---|
 | Rings | Live and younger than 45 s | The group call's own ring in its place |
-| Answered | Live | It joins, once the PIN is in. With the start alone it rings after the 10 s |
+| Answered | Live | It joins, once the PIN is in and, at the Tor levels, the IP sheet that comes right after it is confirmed. With the start alone it rings after the 10 s |
 | Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
 | Declined | Any | Nothing more |
 | Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
@@ -371,8 +371,8 @@ an empty one, which is the call the person asked for. A call that was not confir
 level is raised to Medium or Maximum during it.
 The selected local candidate must be a relay candidate, or the call is left.
 
-At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>`, on a client that shares
-no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
+At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins,
+on a client that shares no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
 circuit would tie the room to it. The banner, a ringing call's watch, a tap and the call itself each hold the key while they ask
 about the room; the port is opened at the first request and closed when the last holder gives it back, so the banner that stops
 asking never cuts the circuit of a join in flight. Every peek has a hard budget of 3 s: the request is cancelled then and the

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +87,18 @@ class GroupCallRootTest {
             ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock { on { observeOwn() } doReturn flowOf(null) }), null, onClose = {}) } }.use { host ->
                 assertEquals(name, staysOn, host.keepsScreenOn)
             }
+        }
+    }
+
+    @Test
+    fun `a call whose sheet was confirmed at its ring is joined without another one`() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowDialog.reset()
+        ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock()), GroupCallJoin("asked", GroupCallOrigin.RING, confirmed = true), onClose = {}) } }.use { host ->
+            host.settle()
+
+            assertNull(ShadowDialog.getLatestDialog())
+            assertEquals(listOf("asked" to true), joined)
         }
     }
 

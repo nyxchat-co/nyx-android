@@ -194,7 +194,8 @@ class GroupRingTakeover @Inject constructor(
             when (outcome) {
                 Outcome.JOIN -> {
                     settled(ring.callId)
-                    ringer.answered(ring.callId)
+                    // An answer whose ring went before the call was found is asked again
+                    ringer.answered(ring.callId, confirmed = seen == GenericRing.ANSWERED && claimed.addressConfirmed)
                 }
                 Outcome.RING -> call?.let { show(it.aged(if (seen.isUp) monotonic.elapsedRealtimeMs() - queuedAt else CallConstants.QUEUED_OFFER_MIN_AGE_MS), true) }
                 Outcome.NOTICE -> showWithoutRing(ring.callId, show)
@@ -214,10 +215,7 @@ class GroupRingTakeover @Inject constructor(
      * The start is the newest message of the queue and the ring overtakes all of it, so the wait counts from where the queue went quiet.
      * A queue that never does ends it when a ring would end: 45 s from its sending, or from the takeover once the person answered.
      */
-    private fun startWaitOver(waited: Long, ageMs: Long, seen: GenericRing): Boolean {
-        val answered = seen == GenericRing.UNLOCKING || seen == GenericRing.ANSWERED || seen == GenericRing.CONSENTED
-        return (if (answered) waited else ageMs) >= GroupCallRules.RING_MAX_AGE_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
-    }
+    private fun startWaitOver(waited: Long, ageMs: Long, seen: GenericRing): Boolean = (if (seen.isAnswered) waited else ageMs) >= GroupCallRules.RING_MAX_AGE_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
 
     private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen))
 

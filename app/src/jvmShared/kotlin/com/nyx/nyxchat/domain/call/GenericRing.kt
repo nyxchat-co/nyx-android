@@ -10,6 +10,9 @@ enum class GenericRing {
     /** Answered, and the app's PIN is asked for. */
     UNLOCKING,
 
+    /** Answered, the app is open, and the person is asked whether the call may show the phone's IP address. */
+    ASKED,
+
     /** Answered, and the app is open. */
     ANSWERED,
 
@@ -27,13 +30,18 @@ enum class GenericRing {
 
     ;
 
-    val isUp: Boolean get() = this == WAITING || this == UNLOCKING || this == ANSWERED
+    val isUp: Boolean get() = this == WAITING || this == UNLOCKING || this == ASKED || this == ANSWERED
+
+    val isAnswered: Boolean get() = this == UNLOCKING || this == ASKED || this == ANSWERED || this == CONSENTED
 }
 
 /** The part of the 1:1 call machine a group call's ring talks to. Times are on [CallClock]. */
 interface GenericRingPort : CallEventSink {
     /** One generic ring, told apart from any that comes after it. */
-    interface Ring
+    interface Ring {
+        /** The person confirmed the IP warning for the answer to this ring. A lock takes that back. */
+        val addressConfirmed: Boolean
+    }
 
     /**
      * A `gcall-ring` that reached the mediator at [queuedAtMs] was read, so its wake, if it is still on the way, rings no more. Returns

@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -79,6 +82,16 @@ fun CallRoot(
             else -> Unit
         }
     }
+    if (state.asksAddress) {
+        CallIpSheet(
+            confirmLabel = stringResource(R.string.call_ip_answer),
+            onConfirm = { viewModel.send(CallEvent.AddressConfirmed) },
+            onDismiss = { viewModel.send(CallEvent.Decline) },
+        )
+    }
+    // A group call that took the ring opens its own window over this one, which shows the same until it is gone
+    var shown by remember { mutableStateOf(state) }
+    if (state.phase != CallPhase.IDLE) shown = state
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -87,8 +100,8 @@ fun CallRoot(
     ) {
         when {
             state.showsPinPad -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
-            state.phase == CallPhase.IDLE -> Unit
-            else -> CallContent(state, controls, name, avatar, viewModel, compact)
+            shown.phase == CallPhase.IDLE -> Unit
+            else -> CallContent(shown, controls, name, avatar, viewModel, compact)
         }
     }
 }
@@ -203,10 +216,11 @@ private fun CallActions(state: CallState, controls: CallControls, viewModel: Cal
     val call = state.call
     when (state.phase) {
         CallPhase.PENDING_UNLOCK -> IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)
-        CallPhase.RINGING -> if (call?.presentation == CallPresentation.NAMED && call.direction == CallDirection.INCOMING) {
-            AcceptActions(call.callId, call.requestedMedia == CallMedia.VIDEO, call.warns, viewModel, reducedMotion)
-        } else {
-            IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)
+        CallPhase.RINGING -> when {
+            state.asksAddress -> HangUp(glass = false) { viewModel.send(CallEvent.HangUp) }
+            call?.presentation == CallPresentation.NAMED && call.direction == CallDirection.INCOMING ->
+                AcceptActions(call.callId, call.requestedMedia == CallMedia.VIDEO, call.warns, viewModel, reducedMotion)
+            else -> IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)
         }
         CallPhase.FETCHING, CallPhase.PREPARING, CallPhase.OFFERED, CallPhase.ACCEPTING, CallPhase.CONNECTING ->
             HangUp(glass = false) { viewModel.send(CallEvent.HangUp) }
@@ -222,6 +236,7 @@ private fun statusText(state: CallState, name: String?): String {
         CallPhase.PREPARING, CallPhase.OFFERED -> stringResource(if (call?.remoteRinging == true) R.string.call_ringing else R.string.call_calling)
         CallPhase.PENDING_UNLOCK -> stringResource(R.string.call_notification_incoming)
         CallPhase.RINGING -> when {
+            state.asksAddress -> stringResource(R.string.call_connecting)
             call?.presentation != CallPresentation.NAMED -> stringResource(R.string.call_notification_incoming)
             call.requestedMedia == CallMedia.VIDEO -> stringResource(R.string.call_incoming_video)
             else -> stringResource(R.string.call_is_calling)

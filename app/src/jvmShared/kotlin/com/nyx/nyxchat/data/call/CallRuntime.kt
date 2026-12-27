@@ -303,7 +303,10 @@ class CallRuntime @Inject constructor(
             }
             CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
             CallEffect.ClearMissedCall -> surface.get().takeBackMissedCall()
-            CallEffect.FetchCallLane -> surface.get().fetchCallLane()
+            CallEffect.FetchCallLane -> {
+                surface.get().fetchCallLane()
+                engine.get().preload()
+            }
             CallEffect.RaiseFullScreenRing -> surface.get().raiseNewRing(manager.state.value.ringsWithSound)
             else -> Unit
         }

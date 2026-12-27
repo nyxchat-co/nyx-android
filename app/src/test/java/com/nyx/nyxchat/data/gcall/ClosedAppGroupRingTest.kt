@@ -97,6 +97,8 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -265,11 +267,12 @@ class ClosedAppGroupRingTest {
         private val notifications = CallNotifications(app, strings, callRinger, NotificationIntents(app))
         private val engagement = CallEngagement()
         private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock(), notifier)
+        val engine: CallMediaEngine = mock()
         private val runtime = CallRuntime(
             environment = environment,
             clock = { test.testScheduler.currentTime },
             seen = mock(),
-            engine = { mock<CallMediaEngine>() },
+            engine = { engine },
             sender = mock(),
             ice = mock(),
             log = mock { onBlocking { failInterrupted() } doReturn emptyList() },
@@ -412,7 +415,9 @@ class ClosedAppGroupRingTest {
 
         phone.wake(1)
         phone.answer()
+        verify(phone.engine, never()).preload()
         phone.pin()
+        verify(phone.engine).preload()
         phone.callArrives(FIRST)
 
         assertEquals("the ring and the start are settled", listOf("ring $FIRST", "start $FIRST"), phone.mediator.acked)

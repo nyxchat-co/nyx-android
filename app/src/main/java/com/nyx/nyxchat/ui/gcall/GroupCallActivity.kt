@@ -202,6 +202,7 @@ class GroupCallActivity : ComponentActivity() {
         private const val EXTRA_JOIN = "com.nyx.nyxchat.gcall.JOIN"
         private const val EXTRA_ORIGIN = "com.nyx.nyxchat.gcall.ORIGIN"
         private const val EXTRA_VIDEO = "com.nyx.nyxchat.gcall.VIDEO"
+        private const val EXTRA_CONFIRMED = "com.nyx.nyxchat.gcall.CONFIRMED"
 
         /** Shows the call that is on. */
         fun intent(context: Context): Intent = Intent(context, GroupCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -214,10 +215,16 @@ class GroupCallActivity : ComponentActivity() {
             .putExtra(EXTRA_JOIN, join.callId)
             .putExtra(EXTRA_ORIGIN, join.origin.name)
             .putExtra(EXTRA_VIDEO, join.video)
+            .putExtra(EXTRA_CONFIRMED, join.confirmed)
 
         private fun joinOf(start: Intent): GroupCallJoin? {
             val callId = start.getStringExtra(EXTRA_JOIN) ?: return null
-            return GroupCallJoin(callId, GroupCallOrigin.valueOf(start.getStringExtra(EXTRA_ORIGIN)!!), start.getBooleanExtra(EXTRA_VIDEO, false))
+            return GroupCallJoin(
+                callId,
+                GroupCallOrigin.valueOf(start.getStringExtra(EXTRA_ORIGIN)!!),
+                start.getBooleanExtra(EXTRA_VIDEO, false),
+                start.getBooleanExtra(EXTRA_CONFIRMED, false),
+            )
         }
     }
 }
