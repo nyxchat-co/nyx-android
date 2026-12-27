@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import com.nyx.nyxchat.domain.call.CallController
+import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
@@ -43,8 +44,10 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.applyWindowTheme
 import com.nyx.nyxchat.ui.theme.nyxColorsFor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -99,8 +102,8 @@ class GroupCallActivity : ComponentActivity() {
         }
         lifecycleScope.launch { ringer.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
         lifecycleScope.launch {
-            // A 1:1 ring that begins now has the screen, and this one goes on in its notification
-            directCalls.state.map { it.ringsHere }.distinctUntilChanged().drop(1).collect { if (it && rungFor != null) finishAndRemoveTask() }
+            // It has the screen, and this one goes on in its notification
+            directCalls.state.newRingsWithSound().collect { if (rungFor != null) finishAndRemoveTask() }
         }
         // As the 1:1 call's: the paywall is asked for by the ended screen
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
@@ -218,6 +221,9 @@ class GroupCallActivity : ComponentActivity() {
         }
     }
 }
+
+/** Each 1:1 ring that begins to sound from now on. One of a muted chat opens no screen. */
+internal fun Flow<CallState>.newRingsWithSound(): Flow<Boolean> = map { it.ringsWithSound }.distinctUntilChanged().drop(1).filter { it }
 
 /** A ring takes the window unless a call is on in it or the join it was [asked] for still waits for the person: its sheets are in front then, and the ring stays a notification. */
 internal fun ringTakesWindow(state: GroupCallState, asked: GroupCallJoin?): Boolean = !state.isEngaged && (asked == null || state.callId == asked.callId)

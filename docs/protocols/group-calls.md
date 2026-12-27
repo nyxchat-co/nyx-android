@@ -70,20 +70,21 @@ key is taken back and the DID says `call: false`; below it a new key goes out.
 On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and
 a `gcall-ring` from the DID that sent the call's start takes it over. It rings as "Group call" once the start is known, unless
 the chat is muted or hidden, the call is ours or was declined here, it is older than 45 s, the group has more than 8 members,
-or another call is on. In all of those cases, and when the start is not there within 10 s, the call is ended at once. Do Not
+or another call is on. In all of those cases, and when the start does not come in time, the call is ended at once. Do Not
 Disturb filters the report itself. Answer joins, Decline only stops this phone, and the ring stops on the call's end and at
 45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN, and the call then joins.
+
+Both apps wait for the start in the same way. The ring overtakes the mediator's queue and the start is its newest message, so the wait is
+10 s from where the queue is drained, and starts again when the queue moves. It lasts 45 s at most, from the ring's sending, or from the
+takeover once the person answered.
 
 ### One ring on Android
 
 On Android the ring wake is the generic ring of a 1:1 call until the call lane says otherwise. A `gcall-ring`, which is ACKed as it is read,
 claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
 or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
-nothing. The claimed ring waits up to 10 s for the start, counted only while the app is unlocked and from where the mediator's queue went
-quiet, since the ring overtakes that queue and the start is its newest message. A queue that does not go quiet ends the wait at 15 s. The ring
-goes on through an app lock. The PIN on the call screen registers every message handler, so the start is read in a process where nothing but
-that screen was opened. The start
-of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
+nothing. The wait for the start counts only while the app is unlocked, and the ring goes on through an app lock. The PIN on the call screen
+registers every message handler, so the start is read in a process where nothing but that screen was opened. The start of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
 Neither holds up the lane it came on.
 
 | The generic ring | The call | What the person gets |
@@ -102,7 +103,7 @@ Neither holds up the lane it came on.
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
 | Rings | Rings here already from its start | The generic ring ends |
-| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s when the ring was read under 4 s old, does not ring, once for each such call: the group may call again within those seconds |
+| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s or 5 s to 8 s when the ring was read under 4 s old, does not ring, once for each such call: the group may call again within those seconds |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
 
 A join after an answer opens the call's window. Android refuses that without a word when the person has left the app meanwhile, so a silent

@@ -9,6 +9,8 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -76,17 +78,25 @@ class CallRinger @Inject constructor(
     /** The notification stays quiet while the screen shows or its launch is still pending. */
     fun screenOwnsRing(): Boolean = ringQuiet(screenVisible, launchedAt, SystemClock.elapsedRealtime())
 
+    /** Whose screen a ring sounds at. One screen can close while the other already shows. */
+    enum class Screen { DIRECT, GROUP }
+
+    /** The screens the ringtone plays for; it goes on until the last of them stops it. */
+    private val sounding = mutableSetOf<Screen>()
     private var ringtone: Ringtone? = null
     private var focus: AudioFocusRequest? = null
+    private val handler = Handler(Looper.getMainLooper())
 
-    /** Plays while a ring is [aloud] under a visible screen, and stops otherwise. */
+    /** Plays while a 1:1 ring is [aloud] under a visible screen, and stops otherwise. */
     @Synchronized
     fun follow(aloud: Boolean) {
-        if (aloud && screenVisible) play() else stop()
+        if (aloud && screenVisible) play(Screen.DIRECT) else stop(Screen.DIRECT)
     }
 
     @Synchronized
-    fun stop() {
+    fun stop(screen: Screen) {
+        if (!sounding.remove(screen) || sounding.isNotEmpty()) return
+        handler.removeCallbacksAndMessages(null)
         ringtone?.stop()
         ringtone = null
         focus?.let { context.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(it) }
@@ -96,10 +106,9 @@ class CallRinger @Inject constructor(
 
     @Suppress("DEPRECATION")
     @Synchronized
-    fun play() {
-        if (ringtone != null || focus != null) return
+    fun play(screen: Screen) {
         val doNotDisturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        if (doNotDisturb) return
+        if (doNotDisturb || !sounding.add(screen) || sounding.size > 1) return
         val audio = context.getSystemService(AudioManager::class.java)
         val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
         val attributes = AudioAttributes.Builder()
@@ -110,7 +119,7 @@ class CallRinger @Inject constructor(
         if (mode == AudioManager.RINGER_MODE_NORMAL) {
             ringtone = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))?.apply {
                 audioAttributes = attributes
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isLooping = true
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isLooping = true else handler.postDelayed(::playAgain, REPLAY_CHECK_MS)
                 play()
             }
         }
@@ -119,7 +128,17 @@ class CallRinger @Inject constructor(
         }
     }
 
+    /** Before Android 9 a ringtone cannot loop, and some are shorter than a ring. */
+    @Synchronized
+    private fun playAgain() {
+        val tone = ringtone ?: return
+        if (!tone.isPlaying) tone.play()
+        handler.postDelayed(::playAgain, REPLAY_CHECK_MS)
+    }
+
     companion object {
+        private const val REPLAY_CHECK_MS = 500L
+
         /** How long a launched call screen may take to show before the heads-up comes back. */
         const val LAUNCH_TIMEOUT_MS = 1_500L
 

@@ -10,7 +10,7 @@ interface PushRingNotices {
 
     /**
      * The ring is over. A withheld "New message" may have been about a real one, and the mediator sends no second wake for it: it is
-     * posted without a sound, unless the app was [opened] or the ring left a missed call. Never throws.
+     * posted without a sound, unless the app is [opened] and connected, or read the call that rang, or the ring left a missed call. Never throws.
      */
     fun pushRingOver(opened: Boolean)
 }

@@ -267,10 +267,27 @@ class GroupRingTakeoverTest {
             wake()
             answer()
             ring()
-            backlog(14_750)
+            backlog(44_750)
             assertEquals(CallPhase.FETCHING, oneToOne.state.phase)
             backlog(500)
             assertTrue(notFound)
+        },
+        Row("answered, behind a queue of 30 s", listOf("joined")) {
+            wake()
+            answer()
+            ring()
+            backlog(30_000)
+            pass(9_000)
+            start()
+            pass(250)
+        },
+        Row("not answered, behind a queue that does not end: 45 s from its sending", listOf("missed"), CallPhase.ENDED) {
+            pass(10_000)
+            wake()
+            ring()
+            backlog(34_750)
+            assertEquals(emptyList<String>(), got())
+            backlog(500)
         },
         Row("over when it is read, not answered", listOf("missed"), CallPhase.ENDED) {
             wake()
@@ -649,6 +666,18 @@ class GroupRingTakeoverTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a ring that comes twice before its wake silences that wake alone`() = runTest {
+        val phone = Phone(this)
+        phone.callBegins()
+        phone.start()
+        repeat(2) { phone.ring() }
+        phone.declinesGroupRing()
+
+        assertFalse("its own wake", phone.wake(id = 1))
+        assertTrue("the next call's", phone.wake(id = 2))
     }
 
     @Test

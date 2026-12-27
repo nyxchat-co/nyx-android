@@ -123,6 +123,7 @@ class ClosedAppGroupRingTest {
     private class Mediator : MediatorSocketDialer {
         /** The deliveries the phone settled. */
         val acked = mutableListOf<String>()
+        var reachable = true
         private lateinit var toPhone: WebSocketListener
         private val socket: WebSocket = mock { on { send(any<String>()) } doAnswer { received(JSONObject(it.getArgument<String>(0))) } }
 
@@ -131,6 +132,7 @@ class ClosedAppGroupRingTest {
 
             override fun open(listener: WebSocketListener): WebSocket {
                 toPhone = listener
+                if (!reachable) return socket
                 listener.onOpen(socket, mock())
                 write("""{"type":"https://didcomm.org/navia/1.0/hello","challenge":"Y2hhbGxlbmdlLTE"}""")
                 return socket
@@ -146,6 +148,8 @@ class ClosedAppGroupRingTest {
         }
 
         fun write(frame: String) = toPhone.onMessage(socket, frame)
+
+        fun closes() = toPhone.onFailure(socket, java.io.IOException(), null)
     }
 
     /** A process that a push started. */
@@ -351,6 +355,13 @@ class ClosedAppGroupRingTest {
             pass(1_000)
         }
 
+        /** The connection is lost, and none comes after it. */
+        fun socketGoes() {
+            mediator.reachable = false
+            mediator.closes()
+            pass(0)
+        }
+
         /** The categories of the notices in the shade. */
         fun notices(): List<String> = app.getSystemService(NotificationManager::class.java).activeNotifications.map { it.notification.category }.filter { it != Notification.CATEGORY_CALL }
 
@@ -428,6 +439,12 @@ class ClosedAppGroupRingTest {
                 pin()
                 callArrives(FIRST)
             },
+            ("answered, and never connected" to listOf(message)) to {
+                mediator.reachable = false
+                answer()
+                pin()
+                pass(20_000)
+            },
         )
         for ((end, comesToIt) in ends) {
             for (wakeFirst in listOf(true, false)) {
@@ -444,6 +461,31 @@ class ClosedAppGroupRingTest {
                     assertEquals(case, end.second, phone.notices())
                     RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java).cancelAll()
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `the message wake beside a declined ring of an open session is left, but for an app in front that is connected`() {
+        class Case(val name: String, val behind: Boolean, val connected: Boolean, val left: Boolean)
+        listOf(
+            Case("behind, not connected", behind = true, connected = false, left = true),
+            Case("behind, connected", behind = true, connected = true, left = true),
+            Case("in front, not connected", behind = false, connected = false, left = true),
+            Case("in front, connected", behind = false, connected = true, left = false),
+        ).forEach { case ->
+            runTest {
+                val phone = Phone(this)
+                phone.pin()
+                if (case.behind) phone.goesBehind()
+                if (!case.connected) phone.socketGoes()
+                phone.wake(1)
+                phone.messageWake()
+
+                phone.decline()
+
+                assertEquals(case.name, if (case.left) listOf(Notification.CATEGORY_MESSAGE) else emptyList(), phone.notices())
+                RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java).cancelAll()
             }
         }
     }
