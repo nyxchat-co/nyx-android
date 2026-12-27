@@ -73,6 +73,9 @@ class GroupRingTakeover @Inject constructor(
     /** Of [taken], those whose start was still to come when it was decided that it does not ring. */
     private val unrung = ConcurrentHashMap.newKeySet<String>()
 
+    /** The calls whose `gcall-ring` was read: one that is delivered again asks for no other ring. */
+    private val claims = ConcurrentHashMap.newKeySet<String>()
+
     /** The calls whose `gcall-ring` found no generic ring that could be theirs. */
     private val ofLaterCalls = ConcurrentHashMap.newKeySet<String>()
 
@@ -151,7 +154,7 @@ class GroupRingTakeover @Inject constructor(
     fun received(ring: GroupRingFrame, show: ShowStart) {
         val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), ring.ageMs)
         launchGuarded {
-            if (members.get().getOurGroupDid(ring.groupId) != ring.to || !wakes(ring.groupId) || ring.callId in taken) return@launchGuarded
+            if (members.get().getOurGroupDid(ring.groupId) != ring.to || !wakes(ring.groupId) || !claims.add(ring.callId)) return@launchGuarded
             val claimed = generic.get().claim(queuedAt)
             if (claimed == null) {
                 ofLaterCalls += ring.callId
@@ -170,7 +173,7 @@ class GroupRingTakeover @Inject constructor(
             val open = environment.keysOpen()
             val call = if (open) calls.get(ring.callId) else null
             var outcome = when {
-                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, waitOver = startWaitOver(waited)))
+                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, waitOver = startWaitOver(waited, monotonic.elapsedRealtimeMs() - queuedAt, seen)))
                 seen.isUp || seen == GenericRing.CONSENTED -> Outcome.WAIT
                 seen == GenericRing.MISSED && ring.callId !in rang -> Outcome.MISSED
                 else -> return
@@ -209,9 +212,12 @@ class GroupRingTakeover @Inject constructor(
 
     /**
      * The start is the newest message of the queue and the ring overtakes all of it, so the wait counts from where the queue went quiet.
-     * A queue that never does ends it when an answered ring gives up as well.
+     * A queue that never does ends it when a ring would end: 45 s from its sending, or from the takeover once the person answered.
      */
-    private fun startWaitOver(waited: Long): Boolean = waited >= CallConstants.FETCH_WAIT_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
+    private fun startWaitOver(waited: Long, ageMs: Long, seen: GenericRing): Boolean {
+        val answered = seen == GenericRing.UNLOCKING || seen == GenericRing.ANSWERED || seen == GenericRing.CONSENTED
+        return (if (answered) waited else ageMs) >= GroupCallRules.RING_MAX_AGE_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
+    }
 
     private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen))
 
