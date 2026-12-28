@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -21,10 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
@@ -116,19 +121,25 @@ fun CallRoot(
                 )
             }
             shown.phase == CallPhase.IDLE -> Unit
-            else -> Column(modifier = Modifier.fillMaxSize()) {
+            else -> {
+                var cardHeight by remember { mutableIntStateOf(0) }
                 // Here before anyone calls, so that a screen reader says what comes into it
-                Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Box(
+                    modifier = Modifier.zIndex(1f).align(Alignment.TopCenter)
+                        .onSizeChanged { cardHeight = it.height }
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
                     second?.let {
                         SecondCaller(it, answered = it.callId == answered, onAnswer = { answered = it.callId }, onAsked = { answered = null }, viewModel)
                     }
                 }
-                Box(modifier = Modifier.weight(1f)) { CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null) }
+                CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null, cardHeight = with(LocalDensity.current) { cardHeight.toDp() })
             }
         }
     }
 }
 
+/** The call itself, under a second caller's card of [cardHeight]: a picture of the peer stays where it is, and everything else moves below the card. */
 @Composable
 private fun CallContent(
     state: CallState,
@@ -138,6 +149,7 @@ private fun CallContent(
     viewModel: CallViewModel,
     compact: Boolean,
     crowded: Boolean,
+    cardHeight: Dp,
 ) {
     val video = viewModel.video
     val remote by video.remoteVideoLive.collectAsState()
@@ -153,7 +165,7 @@ private fun CallContent(
     when {
         compact -> if (inCall) VideoStage(video, named, remote, local, remoteScreen, Modifier.fillMaxSize())
         inCall && remote -> Column(modifier = Modifier.fillMaxSize()) {
-            VideoStage(video, named, remote, local, remoteScreen, Modifier.weight(1f).fillMaxWidth())
+            VideoStage(video, named, remote, local, remoteScreen, Modifier.weight(1f).fillMaxWidth(), selfViewTop = cardHeight)
             Column(
                 modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).navigationBarsPadding().padding(vertical = Dimensions.spacingLarge),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -164,6 +176,7 @@ private fun CallContent(
             }
         }
         else -> CallFigure(
+            modifier = Modifier.padding(top = cardHeight),
             avatar = { AvatarHalo(title, avatarSeed, avatar, ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED, reducedMotion) },
             heading = { Heading(title, state, controls, name) },
             between = { if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize()) },

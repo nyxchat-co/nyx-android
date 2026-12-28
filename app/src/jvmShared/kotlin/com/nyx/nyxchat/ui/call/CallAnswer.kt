@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
@@ -58,7 +62,7 @@ import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.ui.components.GlassButton
-import com.nyx.nyxchat.ui.icons.NyxGlyph
+import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
@@ -93,6 +97,10 @@ private val HintLift = 16.dp
 private val HintChevron = 20.dp
 private val HandleSize = ActionSize + ActionOuterRing * 2
 private val HandleBottomGap = 120.dp
+private val SmallCircle = 48.dp
+private val SmallGlyph = 24.dp
+private val CircleGap = 16.dp
+private val CardPadding = 12.dp
 
 /** The person's confirmation of the IP warning, good for one answer: taking it clears it, so a later call that rings on the same screen asks again. */
 internal class WarningConsent {
@@ -164,8 +172,8 @@ private fun rememberAnswer(warns: Boolean, onAnswer: (media: CallMedia, warned: 
 }
 
 /**
- * The strip of a second caller above the running call, which names nobody. The person's Answer comes back as [answered] once the phone is
- * unlocked for it, and is asked through then; [onAsked] takes it back, so that a refusal leaves the strip to be tapped again.
+ * The card of a second caller at the top of the call screen, which names nobody. The person's Answer comes back as [answered] once the phone is
+ * unlocked for it, and is asked through then; [onAsked] takes it back, so that a refusal leaves the card to be tapped again.
  */
 @Composable
 internal fun SecondCaller(call: CallView, answered: Boolean, onAnswer: () -> Unit, onAsked: () -> Unit, viewModel: CallViewModel) {
@@ -177,25 +185,27 @@ internal fun SecondCaller(call: CallView, answered: Boolean, onAnswer: () -> Uni
                 ask(CallMedia.AUDIO)
             }
         }
-        val announced = stringResource(R.string.call_notification_incoming)
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(Dimensions.spacingLarge),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // The circles stand beside the text while its longest word leaves them room, and under it otherwise
+        FlowRow(
+            modifier = Modifier
+                .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall)
+                .widthIn(max = Dimensions.contentMaxWidth)
+                .fillMaxWidth()
+                .glassFill(RoundedCornerShape(Dimensions.modalCornerRadius))
+                .padding(horizontal = Dimensions.spacingMedium, vertical = CardPadding),
+            horizontalArrangement = Arrangement.spacedBy(CircleGap, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.call_caller_generic),
-                modifier = Modifier.semantics { contentDescription = announced },
+                text = stringResource(R.string.call_notification_incoming),
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 color = NyxTheme.colors.content,
             )
-            // Large text puts the two under each other
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Dimensions.buttonGap, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
-            ) {
-                GlassButton(stringResource(R.string.call_answer), onAnswer, ButtonSize.Small, icon = NyxIcons.Phone)
-                GlassButton(stringResource(R.string.call_decline), { viewModel.send(CallEvent.DeclineWaiting) }, ButtonSize.Small, icon = null)
+            Row(horizontalArrangement = Arrangement.spacedBy(CircleGap)) {
+                AnswerCircle(onAnswer, SmallCircle, SmallGlyph)
+                DeclineCircle({ viewModel.send(CallEvent.DeclineWaiting) }, SmallCircle, SmallGlyph)
             }
         }
     }
@@ -368,15 +378,14 @@ private fun HintChevrons(reducedMotion: Boolean) {
 
 @Composable
 private fun AnswerButtons(onDecline: () -> Unit, onAccept: () -> Unit, onAcceptAudioOnly: (() -> Unit)?) {
-    val green = NyxTheme.colors.onlineGreen
     val acceptAt = if (onAcceptAudioOnly == null) 1f / 3 else 1f / 4
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         ActionSlot(
             label = stringResource(R.string.call_answer),
-            ring = Modifier.acceptGlow(green),
+            ring = Modifier.acceptGlow(NyxTheme.colors.onlineGreen),
             modifier = Modifier.offset(x = maxWidth * acceptAt - ActionColumnWidth / 2),
         ) {
-            ActionCircle(Modifier.background(green, CircleShape), stringResource(R.string.call_answer), onAccept, NyxIcons.PhoneFilled, NyxTheme.colors.onContent)
+            AnswerCircle(onAccept)
         }
         if (onAcceptAudioOnly != null) {
             ActionSlot(label = null, ring = Modifier, modifier = Modifier.offset(x = maxWidth / 2 - ActionColumnWidth / 2)) {
@@ -395,7 +404,7 @@ private fun AnswerButtons(onDecline: () -> Unit, onAccept: () -> Unit, onAcceptA
             ring = Modifier,
             modifier = Modifier.offset(x = maxWidth * (1f - acceptAt) - ActionColumnWidth / 2),
         ) {
-            ActionCircle(Modifier.background(NyxTheme.colors.danger, CircleShape), stringResource(R.string.call_decline), onDecline, NyxIcons.PhoneOff, NyxTheme.colors.content)
+            DeclineCircle(onDecline)
         }
     }
 }
@@ -420,9 +429,16 @@ private fun ActionSlot(label: String?, ring: Modifier, modifier: Modifier, conte
 }
 
 @Composable
-private fun ActionCircle(fill: Modifier, description: String, onClick: () -> Unit, glyph: NyxGlyph, tint: Color) {
-    CircleButton(fill = fill, description = description, onClick = onClick) {
-        NyxIcon(glyph = glyph, contentDescription = null, modifier = Modifier.size(ControlGlyph), tint = tint)
+private fun AnswerCircle(onClick: () -> Unit, size: Dp = ActionSize, glyphSize: Dp = ControlGlyph) {
+    CircleButton(Modifier.background(NyxTheme.colors.onlineGreen, CircleShape), stringResource(R.string.call_answer), onClick, size) {
+        NyxIcon(NyxIcons.PhoneFilled, contentDescription = null, modifier = Modifier.size(glyphSize), tint = NyxTheme.colors.onContent)
+    }
+}
+
+@Composable
+private fun DeclineCircle(onClick: () -> Unit, size: Dp = ActionSize, glyphSize: Dp = ControlGlyph) {
+    CircleButton(Modifier.background(NyxTheme.colors.danger, CircleShape), stringResource(R.string.call_decline), onClick, size) {
+        NyxIcon(NyxIcons.PhoneOff, contentDescription = null, modifier = Modifier.size(glyphSize), tint = NyxTheme.colors.content)
     }
 }
 

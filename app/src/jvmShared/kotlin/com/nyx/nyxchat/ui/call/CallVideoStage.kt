@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.domain.call.CallVideo
@@ -27,7 +28,7 @@ private val SelfViewInset = 16.dp
  * media keeps running underneath (`docs/protocols/calls.md`, "State machine").
  */
 @Composable
-internal fun VideoStage(video: CallVideo, named: Boolean, remote: Boolean, local: Boolean, remoteScreen: Boolean, modifier: Modifier) {
+internal fun VideoStage(video: CallVideo, named: Boolean, remote: Boolean, local: Boolean, remoteScreen: Boolean, modifier: Modifier, selfViewTop: Dp = 0.dp) {
     Box(modifier = modifier) {
         if (!named) {
             if (remote || local) Box(modifier = Modifier.fillMaxSize().background(NyxTheme.colors.content.copy(alpha = 0.06f)))
@@ -43,7 +44,7 @@ internal fun VideoStage(video: CallVideo, named: Boolean, remote: Boolean, local
                 video,
                 VideoSlot.LOCAL,
                 whole = false,
-                Modifier.align(Alignment.TopEnd).padding(SelfViewInset).size(SelfViewSize).clip(RoundedCornerShape(16.dp)),
+                Modifier.align(Alignment.TopEnd).padding(top = selfViewTop).padding(SelfViewInset).size(SelfViewSize).clip(RoundedCornerShape(16.dp)),
             )
         }
     }
