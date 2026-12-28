@@ -17,6 +17,7 @@ import java.io.File
  * - The APK carries the two ABIs Navia ships, arm64-v8a and x86_64, and no other: the 32-bit
  *   WebRTC libraries are not 16 KB aligned, and no 32-bit Navia library exists beside them.
  * - The catalog pins `io.github.webrtc-sdk:android` at the reviewed version.
+ * - Nothing gives libwebrtc a logger, since any logger makes it write to logcat (`WebRtcRuntime`).
  * - No STUN URL is ever configured, so no `stun:` or `stuns:` appears in the main sources.
  * - `livekit.org.webrtc` is named only under `data/call/webrtc`, the adapter only a device exercises.
  * - `data/call` names nothing under `data.local`, `data.navia`, `data.crypto` or
@@ -32,6 +33,15 @@ class CallMediaBuildTest {
         assertTrue("proguard-rules.pro has no `$KEEP_RULE`", index >= 0)
         val above = lines.subList(0, index).lastOrNull { it.isNotEmpty() }.orEmpty()
         assertTrue("the line above `$KEEP_RULE` is not its reason comment: `$above`", above.startsWith("#"))
+    }
+
+    @Test
+    fun `should give libwebrtc no logger, and keep the field that stops LiveKit from giving it one`() {
+        val loggers = LayerSources.scanLayer(ALL, WEBRTC_LOGGER)
+        val rules = repoFile("androidApp/proguard-rules.pro").readLines().map { it.trim() }
+
+        assertEquals("a libwebrtc logger in the main sources:\n" + loggers.joinToString("\n"), emptyList<SourceReference>(), loggers)
+        assertTrue("proguard-rules.pro has no `$LIVEKIT_KEEP_RULE`", LIVEKIT_KEEP_RULE in rules)
     }
 
     @Test
@@ -102,6 +112,8 @@ class CallMediaBuildTest {
         const val WEBRTC_MODULE = "io.github.webrtc-sdk:android-prefixed"
         const val KEEP_RULE = "-keep class livekit.org.webrtc.** { *; }"
 
+        const val LIVEKIT_KEEP_RULE = "-keep class io.livekit.android.dagger.RTCModule { private static boolean hasInitializedWebrtc; }"
+
         /** The whole main source set; [LayerSources] reports paths relative to it. */
         const val ALL = ""
         const val ENGINE = "data/call"
@@ -117,6 +129,7 @@ class CallMediaBuildTest {
         val ABI_FILTERS = Regex("""\babiFilters\b[^\n]*?listOf\(([^)]*)\)""")
         val QUOTED = Regex(""""([^"]*)"""")
         val STUN_URL = Regex("""\bstuns?:""", RegexOption.IGNORE_CASE)
+        val WEBRTC_LOGGER = Regex("""\b(?:setInjectableLogger|enableLogToDebugOutput|enableWebRTCLogging|CallSessionFileRotatingLogSink)\b""")
         val WEBRTC = Regex("""\blivekit\.org\.webrtc\b""")
         val KEYED_PACKAGES = Regex("""\bcom\.nyx\.nyxchat\.data\.(?:local|navia|crypto|websocket)\b""")
     }

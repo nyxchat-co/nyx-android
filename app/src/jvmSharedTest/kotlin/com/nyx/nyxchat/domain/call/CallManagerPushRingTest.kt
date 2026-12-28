@@ -246,6 +246,55 @@ class CallManagerPushRingTest {
     }
 
     @Test
+    fun `should want the way to the mediator from the person's Answer on, and not once the ring is over or locked`() = runTest {
+        data class End(val name: String, val end: suspend CallHarness.() -> Unit)
+        listOf(
+            End("declined") { handle(CallEvent.Decline) },
+            End("cancelled") { handle(CallEvent.RingCancelled(1)) },
+            End("ran out") { advance(CallConstants.RING_WAKE_MAX_MS) },
+            End("locked") { handle(CallEvent.AppLocked) },
+            End("nothing found") {
+                environment.openKeys()
+                handle(CallEvent.PinVerified)
+                assertTrue("while it is fetched", state.wantsRoute)
+                advance(CallConstants.FETCH_WAIT_MS)
+            },
+            End("read") {
+                environment.openKeys()
+                handle(CallEvent.PinVerified)
+                receive(offer(callId))
+            },
+        ).forEach { (name, end) ->
+            val device = CallHarness(this, FakeCallEnvironment().apply { closeKeys() })
+            device.handle(wake())
+            device.handle(CallEvent.SystemAnswer)
+            assertFalse("$name: it only rings, whoever but the person answers", device.state.wantsRoute)
+
+            device.handle(CallEvent.AnswerTapped)
+            assertTrue("$name: answered", device.state.wantsRoute)
+            device.end()
+
+            assertFalse(name, device.state.wantsRoute)
+        }
+    }
+
+    @Test
+    fun `should wait 30 s for a connection over Tor and 15 s after it`() = runTest {
+        val device = CallHarness(this)
+        device.environment.usesTor = true
+        device.handle(wake())
+        device.handle(CallEvent.AnswerTapped)
+
+        device.advance(CallConstants.FETCH_WAIT_TOR_MS - 1)
+        device.handle(CallEvent.Authenticated)
+        device.advance(CallConstants.FETCH_WAIT_MS - 1)
+        assertEquals(CallPhase.FETCHING, device.state.phase)
+
+        device.advance(1)
+        assertEquals(CallPhase.ENDED, device.state.phase)
+    }
+
+    @Test
     fun `should end FETCHING as missed 15 s after AUTH without an offer and file a late offer queued before it`() = runTest {
         // Given
         val device = CallHarness(this)
@@ -1007,7 +1056,7 @@ class CallManagerPushRingTest {
                 receive(offer(callId), ageMs = 1_000)
             },
             Row("the ring is over before the person says it", CallPhase.ENDED) {
-                advance(CallConstants.FETCH_WAIT_MS)
+                advance(CallConstants.FETCH_WAIT_TOR_MS)
                 assertFalse(handle(CallEvent.AddressConfirmed))
             },
             Row("the caller hangs up while it is asked", CallPhase.ENDED) {

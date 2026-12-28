@@ -1,10 +1,12 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.diag.DiagRingWait
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.tor.RingTorWarmup
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
@@ -81,6 +83,7 @@ class CallRuntime @Inject constructor(
     private val auth: dagger.Lazy<AuthenticationStateManager>,
     private val control: MediatorControlClient,
     private val routeStore: MediatorRouteStore,
+    private val torWarmup: RingTorWarmup,
     private val navia: NaviaManager,
     mailboxes: dagger.Lazy<MailboxLinks>,
     private val system: dagger.Lazy<CallSystem>,
@@ -150,6 +153,17 @@ class CallRuntime @Inject constructor(
             }
         }
         scope.launch {
+            manager.state.map { it.wantsRoute }.distinctUntilChanged().collect { if (it) torWarmup.start() else torWarmup.end() }
+        }
+        scope.launch {
+            var fetching = false
+            manager.state.collect {
+                // A group call that takes the ring leaves nothing on, an offer is the call, and a ring that found neither has ended
+                if (fetching && (it.phase == CallPhase.IDLE || it.call != null)) reportWait(DiagRingWait.READ)
+                fetching = it.phase == CallPhase.FETCHING
+            }
+        }
+        scope.launch {
             manager.state.map { it.phase }.distinctUntilChanged().collect {
                 if (it == CallPhase.IDLE || it == CallPhase.ENDED) {
                     mutableControls.value = CallControls()
@@ -176,7 +190,9 @@ class CallRuntime @Inject constructor(
                 .collect { mutableControls.value = mutableControls.value.copy(quality = it) }
         }
         scope.launch {
-            control.connection.map { it?.session != null }.distinctUntilChanged().collect { if (it) handle(CallEvent.Authenticated) }
+            control.connection.map { it?.session != null }.distinctUntilChanged().collect {
+                if (it && handle(CallEvent.Authenticated) && manager.state.value.phase == CallPhase.FETCHING) reportWait(DiagRingWait.CONNECTED)
+            }
         }
         scope.launch { auth.get().isLocked.collect { if (it) handle(CallEvent.AppLocked) } }
         scope.launch {
@@ -311,6 +327,8 @@ class CallRuntime @Inject constructor(
             else -> Unit
         }
     }
+
+    private fun reportWait(outcome: Int) = DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcome, DiagKey.ICE to 0)
 
     private suspend fun reportSignal(effect: CallEffect.SendSignal, outcome: RelayOutcome) {
         handle(

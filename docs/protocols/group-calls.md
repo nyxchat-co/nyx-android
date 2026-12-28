@@ -84,7 +84,8 @@ On Android the ring wake is the generic ring of a 1:1 call until the call lane s
 claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
 or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
 nothing. The wait for the start counts only while the app is unlocked, and the ring goes on through an app lock. The PIN on the call screen
-registers every message handler, so the start is read in a process where nothing but that screen was opened. The start of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
+registers every message handler, so the start is read in a process where nothing but that screen was opened. Tor starts at the tap on
+Answer and the wait for the connection is 30 s over it, both as for a 1:1 call. The start of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
 Neither holds up the lane it came on.
 
 | The generic ring | The call | What the person gets |

@@ -111,7 +111,7 @@ message carries the same JSON as its body.
 no socket; `PrePinInjectionGraphTest` and `KeyFreeProcessStartTest` enforce it). The handler decrypts `p` under
 either key alias, then for each kind bit posts a notification: "New message" or "New connection", on the
 `messages` channel, one fixed id per kind, re-alerting at most once per 30 minutes. A payload that does not open,
-has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. The start of a group call wakes the phone beside its ring, up to
+has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A ring wake rings and starts no connection, Tor included: only the person's Answer does (see [calls](calls.md)). A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. The start of a group call wakes the phone beside its ring, up to
 3 s before or after it. While the generic ring is up, a "New message" is withheld and every other kind posts without a sound, and one that a wake posted at most
 8 s before the ring is taken back; how old it is comes from the notification itself, as each push may start its own process. The mediator may send no other
 wake for a real message, so when the ring is over a withheld one is posted without a sound, unless the app is in front and connected by then, the call

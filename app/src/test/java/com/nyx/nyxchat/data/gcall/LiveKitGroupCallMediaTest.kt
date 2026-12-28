@@ -25,7 +25,7 @@ class LiveKitGroupCallMediaTest {
     @Test
     fun `a group call that is the first call since start loads the library before its key provider`() = runTest(UnconfinedTestDispatcher()) {
         // No native library on the JVM: anything native that runs before the load fails as on a fresh process
-        val runtime: WebRtcRuntime = mock { on { preload() } doThrow UnsatisfiedLinkError("not loaded") }
+        val runtime: WebRtcRuntime = mock { on { prepareLiveKit() } doThrow UnsatisfiedLinkError("not loaded") }
         val media = LiveKitGroupCallMedia(RuntimeEnvironment.getApplication(), runtime, mock())
         val dropped = backgroundScope.launch { assertEquals(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA), media.events.first()) }
 

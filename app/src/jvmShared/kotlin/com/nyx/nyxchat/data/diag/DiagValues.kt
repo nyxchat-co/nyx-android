@@ -27,8 +27,19 @@ object DiagDrop {
 }
 
 /**
- * The `outcome` of `call.setup` for one failed attempt to enter a group call's room. 0 to 7 are a one-to-one call's: up, or 1 and the
- * ordinal of what failed.
+ * The `outcome` of `call.setup` for the wait of an answered push ring, so that the log shows where its time went. 0 to 6 are a one-to-one
+ * call's media: up, or 1 and the ordinal of what failed.
+ */
+object DiagRingWait {
+    /** The call that rang was read: an offer or the start of a group call. */
+    const val READ = 7
+
+    /** The mediator took the connection. */
+    const val CONNECTED = 15
+}
+
+/**
+ * The `outcome` of `call.setup` for one failed attempt to enter a group call's room. 15 is taken ([DiagRingWait]), and the table ends there.
  */
 object DiagGroupJoin {
     /** The connection failed before any answer. */

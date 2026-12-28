@@ -55,7 +55,7 @@ import java.util.EnumMap
  * [CallEnvironment.keysOpen]; the writes wait in memory until then.
  *
  * Readings this code takes where the calls protocol leaves room, each written down so the design can settle it:
- * - `FETCHING` gives up 15 s after it starts, and again 15 s after AUTH: the dial before AUTH
+ * - `FETCHING` gives up 15 s after it starts, 30 s over Tor, and again 15 s after AUTH: the dial before AUTH
  *   needs a bound too. A drained offer there that is stale, or whose `end` arrived first, is "the
  *   offer is stale or ended": it is filed as missed and `FETCHING` ends at once, with no outcome
  *   kept, so a fresh offer drained after it still rings.
@@ -1486,8 +1486,9 @@ class CallManager(
 
     private fun startFetching() {
         cancel(Timer.FOREGROUND_REDIAL)
-        askingAddress = answerOnPin && environment.usesTor()
-        enter(CallPhase.FETCHING, now() + CallConstants.FETCH_WAIT_MS)
+        val tor = environment.usesTor()
+        askingAddress = answerOnPin && tor
+        enter(CallPhase.FETCHING, now() + if (tor) CallConstants.FETCH_WAIT_TOR_MS else CallConstants.FETCH_WAIT_MS)
         emit(CallEffect.FetchCallLane)
     }
 

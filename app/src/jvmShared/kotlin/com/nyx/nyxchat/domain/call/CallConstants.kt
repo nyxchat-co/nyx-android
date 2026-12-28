@@ -35,8 +35,11 @@ object CallConstants {
     /** The FCM TTL of a ring wake: FCM drops one it could not deliver within this. */
     const val RING_WAKE_FCM_TTL_MS = 30_000L
 
-    /** `FETCHING` gives up this long after AUTH. */
+    /** `FETCHING` gives up this long after it starts, and again this long after AUTH. */
     const val FETCH_WAIT_MS = 15_000L
+
+    /** The first of the two waits when the dial goes over Tor, which has to start and find the onion service. */
+    const val FETCH_WAIT_TOR_MS = 30_000L
 
     /** A ring wake in the foreground with a usable session and no offer redials after this. */
     const val FOREGROUND_REDIAL_MS = 5_000L

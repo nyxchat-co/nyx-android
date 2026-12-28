@@ -136,6 +136,12 @@ data class CallState(
     /** [ringsAloud], and the chat is not muted: the ringtone and the vibration play. A muted call still rings on screen and in its notification, with no sound. */
     val ringsWithSound: Boolean get() = ringsAloud && call?.muted != true
 
+    /**
+     * The person tapped Answer on a ring whose call is not read yet, so the way to the mediator is wanted. Never true for a ring that only
+     * rings, nor after a lock took the answer back.
+     */
+    val wantsRoute: Boolean get() = (phase == CallPhase.UNLOCKING && pinRequested) || phase == CallPhase.FETCHING
+
     /** `CallActivity` shows the PIN pad: after Answer on a generic ring, whether it came from the push ring or an offer. */
     val showsPinPad: Boolean get() = phase == CallPhase.UNLOCKING || (pinRequested && phase == CallPhase.RINGING)
 }

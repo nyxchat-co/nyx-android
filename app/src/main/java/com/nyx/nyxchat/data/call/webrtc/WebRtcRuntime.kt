@@ -3,13 +3,14 @@ package com.nyx.nyxchat.data.call.webrtc
 import android.content.Context
 import android.media.AudioAttributes
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.livekit.android.LiveKit
 import livekit.org.webrtc.EglBase
-import livekit.org.webrtc.Loggable
-import livekit.org.webrtc.Logging
 import livekit.org.webrtc.PeerConnectionFactory
 import livekit.org.webrtc.SoftwareVideoDecoderFactory
 import livekit.org.webrtc.SoftwareVideoEncoderFactory
 import livekit.org.webrtc.audio.JavaAudioDeviceModule
+import java.util.logging.Level
+import java.util.logging.Logger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,11 +19,12 @@ import javax.inject.Singleton
  * on first use. Construction does nothing; [preload] loads the library and [factory] builds the
  * factory on the first offer or answer, and keeps it for the life of the process.
  *
- * - Logging is off in every build type, debug included (`docs/protocols/calls.md`, "Mediator control plane"): a silent [Loggable] is
- *   injected at `LS_NONE`, so `livekit.org.webrtc.Logging` drops every line before any sink, and the
- *   native log sink is registered at `LS_NONE` too. Only the one fixed line libwebrtc writes
- *   while it loads the library, before the logger is in place, goes to `java.util.logging`; no
- *   call exists at that point. The internal tracer stays off.
+ * - Logging is off in every build type, debug included (`docs/protocols/calls.md`, "Media"). The native library
+ *   starts silent and stays so only while nobody gives it a logger: injecting a `Loggable` or calling
+ *   `Logging.enableLogToDebugOutput`, at any severity and `LS_NONE` too, lowers its threshold to INFO for the rest
+ *   of the process, and candidates and addresses go to logcat. So none is injected here, and LiveKit's own
+ *   initialization, which injects one, is skipped ([prepareLiveKit]). The Java half writes to `java.util.logging`,
+ *   where its logger is off. The internal tracer stays off.
  * - [microphoneRecording] follows the module's `AudioRecord` from its own start and stop callbacks.
  * - The audio device module plays and records as a voice call (`USAGE_VOICE_COMMUNICATION`,
  *   `CONTENT_TYPE_SPEECH`) with the platform's echo canceller and noise suppressor where the
@@ -37,12 +39,19 @@ class WebRtcRuntime @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val initialization = lazy {
+        muteJavaLog()
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(context)
-                .setInjectableLogger(SilentLoggable, Logging.Severity.LS_NONE)
                 .setEnableInternalTracer(false)
                 .createInitializationOptions(),
         )
+    }
+
+    private val liveKit = lazy {
+        preload()
+        PeerConnectionFactory.initializeFieldTrials(LIVEKIT_FIELD_TRIALS)
+        skipLiveKitInitialization()
+        LiveKit.logger = null
     }
 
     private val factory = lazy {
@@ -64,6 +73,11 @@ class WebRtcRuntime @Inject constructor(
     /** Loads the native library; throws a [LinkageError] when it cannot. */
     fun preload() {
         initialization.value
+    }
+
+    /** Stands in for LiveKit's own libwebrtc initialization, so it must run before the first `LiveKit.create`; throws like [preload]. */
+    fun prepareLiveKit() {
+        liveKit.value
     }
 
     /** The process's factory, built on first use. */
@@ -104,8 +118,22 @@ class WebRtcRuntime @Inject constructor(
         }
     }
 
-    /** Takes every libwebrtc log line and keeps none. */
-    private object SilentLoggable : Loggable {
-        override fun onLogMessage(message: String, severity: Logging.Severity, tag: String) = Unit
+    internal companion object {
+        /** The class `livekit.org.webrtc.Logging` and its `java.util.logging` logger carry the same name. */
+        const val JAVA_LOGGER = "livekit.org.webrtc.Logging"
+
+        /** What LiveKit's own initialization sets (`RTCModule.DEFAULT_FIELD_TRIALS`). */
+        const val LIVEKIT_FIELD_TRIALS = "WebRTC-IceHandshakeDtls/Enabled/"
+
+        /** `Logging` sets its logger to ALL while the class loads, so the class loads first. */
+        fun muteJavaLog() {
+            Class.forName(JAVA_LOGGER)
+            Logger.getLogger(JAVA_LOGGER).level = Level.OFF
+        }
+
+        /** LiveKit has no option for it; `proguard-rules.pro` keeps the field. */
+        fun skipLiveKitInitialization() {
+            Class.forName("io.livekit.android.dagger.RTCModule").getDeclaredField("hasInitializedWebrtc").apply { isAccessible = true }.setBoolean(null, true)
+        }
     }
 }
