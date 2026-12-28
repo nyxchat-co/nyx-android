@@ -230,6 +230,12 @@ The desktop app shares a screen or one window; the phones only view it.
   row that opens the system screen, and the first missed call puts up a one-time sheet that asks for the same, never
   during a call, under Do Not Disturb, while a call rings or behind the app lock. The pending offer and the sheet are
   remembered in the no-backup directory (`LockScreenCallsOffer`).
+- A ring that a locked ColorOS phone kept off its lock screen is noticed by its effect, as no app can read those switches: it rang aloud
+  for 3 s and no call screen came up (`HiddenRings`). It does not count under Do Not Disturb, from a muted chat or one known to be hidden,
+  on a phone that was or got unlocked, or while full-screen calls are off for the app. Only that it happened is kept, in the same no-backup
+  directory, with no time, caller or chat, and an erase takes it. The same sheet then comes once more, after the PIN and with no call on,
+  names the switches (Lock screen, Banner, Ring, Vibrate) and opens the app's notification settings, where they are; from then on the
+  Settings row says and opens the same.
 - The call signals go out one at a time, and an `end` on a lane of its own, so a hang-up during "Calling…" goes out at
   once (`CallSendLanes`). An `end` never overtakes a signal of its own call, as the mediator refuses a non-ring relay
   before the callee took the ring and the offer would then ring with its `end` lost: the send of that call still going

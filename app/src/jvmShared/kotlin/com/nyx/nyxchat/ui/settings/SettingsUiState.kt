@@ -65,6 +65,8 @@ data class SettingsUiState(
     // A ring could not take the full screen (API 34+), so the row that opens Android's setting shows.
     val showFullScreenIntentOffer: Boolean = false,
     val showLockScreenCallsOffer: Boolean = false,
+    // The phone kept a ring off its lock screen: that row then names and opens its notification switches
+    val ringHidden: Boolean = false,
     // ColorOS stops a swiped-away app unless its "Auto launch" switch is on, and no app can read that switch.
     val onColorOs: Boolean = false,
     // Neither Android settings screen opened, so the user was sent nowhere and needs telling.

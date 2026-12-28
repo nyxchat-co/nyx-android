@@ -68,7 +68,7 @@ class GroupCallRingNotifierTest {
     private val directCall = MutableStateFlow(CallState())
     private val directCalls: CallController = mock { on { state } doReturn directCall }
 
-    private fun notifier() = GroupCallRingNotifier(app, calls, ringer) { directCalls }
+    private fun notifier() = GroupCallRingNotifier(app, calls, ringer, mock()) { directCalls }
 
     private val notifier = notifier()
 
@@ -149,7 +149,7 @@ class GroupCallRingNotifierTest {
                 val background = object : ContextWrapper(app) {
                     override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
                 }
-                val notifier = GroupCallRingNotifier(background, calls, ringer) { directCalls }
+                val notifier = GroupCallRingNotifier(background, calls, ringer, mock()) { directCalls }
                 shadowOf(app).clearNextStartedActivities()
 
                 notifier.ring(call)

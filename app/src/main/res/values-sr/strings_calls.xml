@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">Delite svoj ekran</string>
     <string name="lock_screen_calls_title">Prikaži pozive na zaključanom ekranu</string>
     <string name="lock_screen_calls_message">Vaš telefon skriva Nyx pozive iza zaključanog ekrana. Dozvolite aplikaciji Nyx da se prikazuje preko drugih aplikacija da bi se pozivi prikazivali preko celog ekrana.</string>
+    <string name="lock_screen_calls_hidden_title">Pozivi ostaju skriveni na zaključanom ekranu</string>
+    <string name="lock_screen_calls_hidden_message">Neko je zvao dok je telefon bio zaključan, ali telefon to nije prikazao. Uključite ove četiri stavke za Nyx: Zaključan ekran, Baner, Zvono, Vibracija.</string>
     <string name="lock_screen_calls_open">Otvori podešavanja</string>
     <string name="lock_screen_calls_not_now">Ne sada</string>
     <string name="auto_launch_title">Primajte pozive kada je Nyx zatvoren</string>

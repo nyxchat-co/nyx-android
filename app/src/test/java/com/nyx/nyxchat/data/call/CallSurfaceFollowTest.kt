@@ -274,7 +274,7 @@ class CallSurfaceFollowTest {
             shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             val context = BackgroundContext(app, manager)
             val ringer = CallRinger(context)
-            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer, NotificationIntents(context)) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")), mock())
+            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer, NotificationIntents(context)) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, mock(), mock(), mock())
         }
 
         val ring: Notification get() = shadowOf(manager).getNotification(CallNotifications.RING_ID)
@@ -365,7 +365,7 @@ class CallSurfaceFollowTest {
         }
         val engagement = CallEngagement().apply { setGroup(true) }
         val ringer = CallRinger(context)
-        val surface = AndroidCallSurface(context, dagger.Lazy { error("unused") }, dagger.Lazy { error("unused") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")), mock())
+        val surface = AndroidCallSurface(context, dagger.Lazy { error("unused") }, dagger.Lazy { error("unused") }, ringer, engagement, mock(), mock(), mock())
         surface.hostGroupCall()
 
         // When - a 1:1 call is cleared, and a screen shows with the platform now allowing the start

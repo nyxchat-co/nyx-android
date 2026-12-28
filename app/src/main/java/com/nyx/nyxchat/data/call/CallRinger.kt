@@ -49,10 +49,12 @@ class CallRinger @Inject constructor(
      * counts only [withCallScreen].
      */
     fun appInForeground(withCallScreen: Boolean = false): Boolean = (StartedActivities.any || (withCallScreen && StartedActivities.onlyCall)) &&
-        context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+        !keyguardLocked()
+
+    fun keyguardLocked(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
     /** The lock screen shows or the screen is off: where the platform shows a ring's full-screen intent instead of a heads-up. */
-    fun lockedOrDark(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true ||
+    fun lockedOrDark(): Boolean = keyguardLocked() ||
         context.getSystemService(PowerManager::class.java)?.isInteractive == false
 
     /**

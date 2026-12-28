@@ -50,12 +50,14 @@ import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import com.nyx.nyxchat.ui.security.typePin
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -927,6 +929,21 @@ class SettingsViewModelTest {
         // Then
         assertFalse(vm.uiState.first().notificationsEnabled)
         assertEquals(listOf(SettingsEvent.OpenNotificationSettings), events)
+    }
+
+    @Test
+    fun `should open the notification switches for calls on the lock screen once a ring was hidden`() = runTest {
+        val opened = listOf(false, true).map { hidden ->
+            whenever(getNotificationAccessUseCase()).thenReturn(NotificationAccess(notificationsEnabled = true, fullScreenIntentBlocked = false, lockScreenCallsBlocked = true, ringHidden = hidden))
+            val vm = viewModel()
+            advanceUntilIdle()
+            val event = async { vm.events.first() }
+            runCurrent()
+            vm.onAllowLockScreenCallsClicked()
+            event.await()
+        }
+
+        assertEquals(listOf(SettingsEvent.OpenOverlaySettings, SettingsEvent.OpenNotificationSettings), opened)
     }
 
     @Test

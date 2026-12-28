@@ -9,12 +9,14 @@ package com.nyx.nyxchat.domain.notification.model
  *   Android does not let it use them (API 34+), so Settings offers the system screen that allows it.
  * @property lockScreenCallsBlocked the phone is an OPPO, OnePlus or Realme one, whose system lowers the ring below
  *   what the full-screen intent needs, and Nyx may not display over other apps, the permission that opens the
- *   call screen over the lock screen anyway.
+ *   call screen over the lock screen anyway, or a ring was hidden there.
+ * @property ringHidden the phone kept a ring off its lock screen, so its own notification switches for Nyx are what to turn on.
  * @property onColorOs the phone runs ColorOS, which stops a swiped-away app unless its "Auto launch" switch is on.
  */
 data class NotificationAccess(
     val notificationsEnabled: Boolean,
     val fullScreenIntentBlocked: Boolean,
     val lockScreenCallsBlocked: Boolean = false,
+    val ringHidden: Boolean = false,
     val onColorOs: Boolean = false,
 )

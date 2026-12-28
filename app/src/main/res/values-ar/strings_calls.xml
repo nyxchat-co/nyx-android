@@ -74,6 +74,8 @@
     <string name="call_screen_sharing">تتم مشاركة شاشتك</string>
     <string name="lock_screen_calls_title">عرض المكالمات على شاشة القفل</string>
     <string name="lock_screen_calls_message">يخفي هاتفك مكالمات Nyx خلف شاشة القفل. اسمح لتطبيق Nyx بالعرض فوق التطبيقات الأخرى لتظهر المكالمات بملء الشاشة.</string>
+    <string name="lock_screen_calls_hidden_title">المكالمات تبقى مخفية على شاشة القفل</string>
+    <string name="lock_screen_calls_hidden_message">اتصل بك أحدهم وهاتفك مقفل، لكن الهاتف لم يعرض المكالمة. فعّل هذه الخيارات الأربعة لتطبيق Nyx: شاشة القفل، واللافتة، والرنين، والاهتزاز.</string>
     <string name="lock_screen_calls_open">فتح الإعدادات</string>
     <string name="lock_screen_calls_not_now">ليس الآن</string>
     <string name="auto_launch_title">استقبل المكالمات حتى عند إغلاق Nyx</string>

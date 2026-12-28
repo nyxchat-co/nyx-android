@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.data.call.onColorOs
 import com.nyx.nyxchat.di.IoDispatcher
+import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.domain.notification.model.NotificationAccess
 import com.nyx.nyxchat.domain.notification.repository.NotificationAccessRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,12 +34,14 @@ class NotificationAccessRepositoryImpl internal constructor(
     private val canUseFullScreenIntent: () -> Boolean,
     private val isColorOs: () -> Boolean,
     private val canDrawOverlays: () -> Boolean,
+    private val ringHidden: () -> Boolean,
     noBackupDir: () -> File,
 ) : NotificationAccessRepository {
     @Inject
     constructor(
         @ApplicationContext context: Context,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        lockScreenCalls: LockScreenCallsPrompt,
     ) : this(
         context = context,
         ioDispatcher = ioDispatcher,
@@ -46,6 +49,7 @@ class NotificationAccessRepositoryImpl internal constructor(
         canUseFullScreenIntent = { context.canUseFullScreenIntent() },
         isColorOs = { onColorOs() },
         canDrawOverlays = { Settings.canDrawOverlays(context) },
+        ringHidden = { lockScreenCalls.ringHidden.value },
         noBackupDir = { context.noBackupFilesDir },
     )
 
@@ -70,7 +74,8 @@ class NotificationAccessRepositoryImpl internal constructor(
             fullScreenIntentBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
                 declaresFullScreenIntent() &&
                 !canUseFullScreenIntent(),
-            lockScreenCallsBlocked = isColorOs() && !canDrawOverlays(),
+            lockScreenCallsBlocked = isColorOs() && (ringHidden() || !canDrawOverlays()),
+            ringHidden = ringHidden(),
             onColorOs = isColorOs(),
         )
     }

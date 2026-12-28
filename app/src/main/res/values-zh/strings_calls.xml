@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">正在共享你的屏幕</string>
     <string name="lock_screen_calls_title">在锁屏上显示来电</string>
     <string name="lock_screen_calls_message">你的手机会把 Nyx 来电隐藏在锁屏后面。允许 Nyx 显示在其他应用的上层，来电即可全屏显示。</string>
+    <string name="lock_screen_calls_hidden_title">来电未在锁屏上显示</string>
+    <string name="lock_screen_calls_hidden_message">手机锁定时有人来电，但手机没有显示。请为 Nyx 打开这四项：锁屏、横幅、响铃、振动。</string>
     <string name="lock_screen_calls_open">打开设置</string>
     <string name="lock_screen_calls_not_now">以后再说</string>
     <string name="auto_launch_title">Nyx 关闭时也能收到来电</string>

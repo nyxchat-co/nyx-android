@@ -18,11 +18,14 @@ import android.os.Vibrator
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.domain.call.model.LivePeers
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
@@ -45,6 +48,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -105,8 +109,10 @@ class CallServiceRingTest {
             on { controls } doReturn MutableStateFlow(CallControls())
         }
         private val engagement = CallEngagement()
-        val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, ringer, engagement, mock(), mock())
-        val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, ringer) { calls }
+        val offer: LockScreenCallsPrompt = mock()
+        private val hiddenRings = HiddenRings(app, ringer, offer) { calls }
+        val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, ringer, engagement, offer, hiddenRings, mock())
+        val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, ringer, hiddenRings) { calls }
 
         private fun started(): ServiceController<CallService> = Robolectric.buildService(CallService::class.java).also {
             it.get().let { service ->
@@ -120,9 +126,9 @@ class CallServiceRingTest {
             }
         }
 
-        fun rings(phase: CallPhase, muted: Boolean = false) {
+        fun rings(phase: CallPhase, muted: Boolean = false, hidden: Boolean = false) {
             val view = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = muted)
-            call.value = CallState(phase, call = view)
+            call.value = CallState(phase, call = view, livePeers = LivePeers(listOf(CallPeer("c", "did:peer:2.us", "did:peer:2.them", hidden = hidden))))
             surface.follow(call.value)
             settle()
         }
@@ -236,6 +242,65 @@ class CallServiceRingTest {
         phone.settle()
         assertEquals(emptyList<String>(), shown())
         assertFalse(phone.vibrates)
+    }
+
+    @Test
+    fun `a ring counts as hidden once it rang on a locked ColorOS phone with no screen, and nothing the person chose explains it`() {
+        class Case(val name: String, val hidden: Boolean, val maker: String = "OnePlus", val locked: Boolean = true, val filter: Int = NotificationManager.INTERRUPTION_FILTER_ALL, val ring: (Phone) -> Unit = { it.rings(CallPhase.RINGING) }, val then: (Phone) -> Unit = {})
+        val group: (Phone) -> Unit = { it.group.ring(groupCall("c")) }
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        listOf(
+            Case("one-to-one", true),
+            Case("from a push, before its call is read", true, ring = { it.rings(CallPhase.PENDING_UNLOCK) }),
+            Case("group", true, ring = group),
+            Case("another phone", false, maker = "Google"),
+            Case("unlocked", false, locked = false),
+            Case("unlocked while it rang", false, then = { keyguard.setKeyguardLocked(false) }),
+            Case("Do Not Disturb", false, filter = NotificationManager.INTERRUPTION_FILTER_PRIORITY),
+            Case("muted", false, ring = { it.rings(CallPhase.RINGING, muted = true) }),
+            Case("hidden chat", false, ring = { it.rings(CallPhase.RINGING, hidden = true) }),
+            Case("its screen came up", false, then = { it.screen(true) }),
+            Case("its screen came up and went", false, then = {
+                it.screen(true)
+                it.screen(false)
+            }),
+            Case("the group's screen came up and went", false, ring = group, then = {
+                it.group.screenShows("c", true)
+                it.group.screenShows("c", false)
+            }),
+            Case("over before", false, then = { it.rings(CallPhase.ENDED) }),
+            Case("the group's over before", false, ring = group, then = { it.group.stop("c") }),
+        ).forEach { case ->
+            ShadowBuild.setManufacturer(case.maker)
+            keyguard.setKeyguardLocked(case.locked)
+            manager.setInterruptionFilter(case.filter)
+            val phone = Phone()
+
+            case.ring(phone)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(HiddenRings.NOTICE_MS - 1))
+            verify(phone.offer, never()).onHiddenRing()
+            case.then(phone)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+
+            verify(phone.offer, times(if (case.hidden) 1 else 0).description(case.name)).onHiddenRing()
+            phone.rings(CallPhase.ENDED)
+            phone.group.stop("c")
+            phone.settle()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `a ring does not count as hidden while full-screen calls are off for the app`() {
+        ShadowBuild.setManufacturer("OnePlus")
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        val phone = Phone()
+        assertFalse(phone.ringer.mayUseFullScreen())
+
+        phone.rings(CallPhase.RINGING)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(HiddenRings.NOTICE_MS))
+
+        verify(phone.offer, never()).onHiddenRing()
     }
 
     private fun groupCall(id: String): GroupCall = System.currentTimeMillis().let { GroupCall(id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), it, it, null, ownStart = false, joinedAtMs = null) }

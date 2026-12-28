@@ -40,6 +40,7 @@ class GroupCallRingNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notifications: CallNotifications,
     private val ringer: CallRinger,
+    private val hiddenRings: HiddenRings,
     private val directCalls: dagger.Lazy<CallController>,
 ) : GroupCallRinger {
     private val rings = MutableStateFlow(emptySet<String>())
@@ -77,6 +78,7 @@ class GroupCallRingNotifier @Inject constructor(
         endsAt[call.callId] = end
         rings.update { it + call.callId }
         ringer.wakeScreen()
+        if (onScreen == null) hiddenRings.began(CallRinger.Screen.GROUP)
         val screen = GroupCallActivity.ring(context, call.callId)
         when {
             !opensScreen -> sound(call.callId)
@@ -154,6 +156,7 @@ class GroupCallRingNotifier @Inject constructor(
         if (visible) {
             onScreen?.takeIf { it != callId }?.let(::sound)
             onScreen = callId
+            hiddenRings.over(CallRinger.Screen.GROUP)
             cancelRing(callId)
             ringer.play(CallRinger.Screen.GROUP)
             letGo(callId)
@@ -183,6 +186,7 @@ class GroupCallRingNotifier @Inject constructor(
     override fun stop(callId: String) {
         endsAt -= callId
         rings.update { it - callId }
+        if (rings.value.isEmpty()) hiddenRings.over(CallRinger.Screen.GROUP)
         silence(callId)
         letGo(callId)
         cancelRing(callId)

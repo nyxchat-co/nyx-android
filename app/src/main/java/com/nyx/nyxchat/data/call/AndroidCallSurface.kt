@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.domain.notification.PushRingNotices
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.utils.logging.Logger
@@ -34,7 +35,8 @@ class AndroidCallSurface @Inject constructor(
     private val socket: dagger.Lazy<WebSocketManager>,
     private val ringer: CallRinger,
     private val engagement: CallEngagement,
-    private val lockScreenOffer: LockScreenCallsOffer,
+    private val lockScreenOffer: LockScreenCallsPrompt,
+    private val hiddenRings: HiddenRings,
     private val notices: PushRingNotices,
 ) : CallSurface {
     private val handler = Handler(Looper.getMainLooper())
@@ -91,7 +93,10 @@ class AndroidCallSurface @Inject constructor(
         // Read before the wake below turns the screen on; a user who turned off full-screen calls keeps the notification
         val overLockScreen = loud && ringer.mayOpenOverLockScreen()
         // A muted chat or Do Not Disturb never lights the screen
-        if (!ringRaised && loud) ringer.wakeScreen()
+        if (!ringRaised && loud) {
+            ringer.wakeScreen()
+            hiddenRings.began(CallRinger.Screen.DIRECT)
+        }
         ringRaised = true
         val foreground = (loud || opening == ScreenOpening.REFUSED_ANSWER) && ringer.appInForeground()
         if (opensCallScreen(foreground, ringer.screenVisible, opening != ScreenOpening.NEVER, overLockScreen)) launchScreen(aloud, waits = ringer.mayWaitForScreen(foreground))
@@ -138,6 +143,7 @@ class AndroidCallSurface @Inject constructor(
 
     override fun clearRing() {
         ringRaised = false
+        hiddenRings.over(CallRinger.Screen.DIRECT)
         callRefused = false
         handler.removeCallbacksAndMessages(null)
         ringer.launchedAt = 0L
@@ -150,6 +156,7 @@ class AndroidCallSurface @Inject constructor(
         // A visible activity is an exemption from the background start rules: the service the background refused starts now
         if (visible) retryHost()
         if (visible) {
+            hiddenRings.over(CallRinger.Screen.DIRECT)
             ringer.launchedAt = 0L
             handler.removeCallbacksAndMessages(null)
         }
