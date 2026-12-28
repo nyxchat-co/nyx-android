@@ -942,6 +942,32 @@ class TorControllerTest {
     }
 
     @Test
+    fun `an answered ring goes to the remembered bridge first, and leaves direct its try at the next session`() = runTest {
+        bridgeStore.rememberBridgeNeeded(true)
+        val controller = controller(scope = backgroundScope)
+
+        controller.start({ TorBridgeChoice() }, TorHold.RING)
+        controller.release(TorHold.RING)
+        controller.start({ TorBridgeChoice() }, TorHold.MAIN)
+
+        assertEquals(listOf(false, true), started)
+    }
+
+    @Test
+    fun `the dial behind an answered ring goes on with the client the ring started, awake after a background`() = runTest {
+        val controller = controller()
+        controller.setDormant(true)
+        controller.start({ TorBridgeChoice() }, TorHold.RING)
+        controller.start({ TorBridgeChoice() }, TorHold.MAIN)
+
+        controller.release(TorHold.RING)
+
+        assertEquals(listOf("listener:set", "start"), engine.calls.filterNot { it == "dormant:false" })
+        controller.release(TorHold.MAIN)
+        assertEquals(TorStatus.Off, controller.status.value)
+    }
+
+    @Test
     fun `a session held only by the wake pass starts on the remembered bridge`() = runTest {
         bridgeStore.rememberBridgeNeeded(true)
         val controller = controller(scope = backgroundScope)

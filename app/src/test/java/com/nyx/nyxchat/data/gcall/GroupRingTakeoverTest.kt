@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallHarness
@@ -259,7 +260,7 @@ class GroupRingTakeoverTest {
         Row("the ring ran out before the call was found: its window asks again", listOf("joined")) {
             answersOverTor()
             confirm()
-            pass(15_000)
+            pass(CallConstants.FETCH_WAIT_TOR_MS)
             start()
             ring()
             pass(250)

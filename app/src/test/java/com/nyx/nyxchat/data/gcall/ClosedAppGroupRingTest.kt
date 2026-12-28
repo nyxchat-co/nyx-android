@@ -18,6 +18,8 @@ import com.nyx.nyxchat.data.call.CallRuntime
 import com.nyx.nyxchat.data.call.CallSignalCodec
 import com.nyx.nyxchat.data.call.CallSystem
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
+import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.diag.DiagRingWait
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.InboxAdmission
@@ -28,6 +30,7 @@ import com.nyx.nyxchat.data.repository.WebSocketRepositoryImpl
 import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.data.tor.MediatorRoute
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.tor.RingTorWarmup
 import com.nyx.nyxchat.data.websocket.AckTracker
 import com.nyx.nyxchat.data.websocket.MediatorDial
 import com.nyx.nyxchat.data.websocket.MediatorSocketDialer
@@ -93,6 +96,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -104,6 +108,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
+import uniffi.navia_core.DiagCode
 import java.time.Duration
 
 /**
@@ -268,6 +273,7 @@ class ClosedAppGroupRingTest {
         private val engagement = CallEngagement()
         private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock(), notifier)
         val engine: CallMediaEngine = mock()
+        val torWarmup: RingTorWarmup = mock()
         private val runtime = CallRuntime(
             environment = environment,
             clock = { test.testScheduler.currentTime },
@@ -282,6 +288,7 @@ class ClosedAppGroupRingTest {
             auth = { session },
             control = MediatorControlClient(correlator, { socket }, navia, mediatorDids) { false },
             routeStore = MediatorRouteStore(FakeKeyValueStore()),
+            torWarmup = torWarmup,
             navia = navia,
             mailboxes = { mock() },
             system = {
@@ -414,14 +421,23 @@ class ClosedAppGroupRingTest {
         val phone = Phone(this)
 
         phone.wake(1)
+        verify(phone.torWarmup, never()).start()
         phone.answer()
+        verify(phone.torWarmup).start()
         verify(phone.engine, never()).preload()
+        clearInvocations(phone.torWarmup)
+        DiagLog.drain()
         phone.pin()
         verify(phone.engine).preload()
         phone.callArrives(FIRST)
 
         assertEquals("the ring and the start are settled", listOf("ring $FIRST", "start $FIRST"), phone.mediator.acked)
         assertEquals("the call is joined", listOf(FIRST), phone.joins())
+        verify(phone.torWarmup).end()
+        assertEquals(
+            listOf(DiagRingWait.CONNECTED, DiagRingWait.READ),
+            DiagLog.drain().first.filter { it.code == DiagCode.CALL_SETUP }.map { it.fields.first().value.toInt() },
+        )
 
         phone.goesBehind()
         phone.wake(2)

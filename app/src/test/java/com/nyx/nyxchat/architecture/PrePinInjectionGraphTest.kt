@@ -105,6 +105,15 @@ class PrePinInjectionGraphTest {
     }
 
     @Test
+    fun `what an answered ring starts before the PIN reaches Tor and no Navia, database, DAO, key derivation, socket or registrar`() {
+        val graph = InjectionGraph.of(mainSources)
+        val warmup = "$PACKAGE.data.tor.RingTorWarmup"
+
+        assertNull(graph.pathTo(warmup, wakeForbidden(graph)))
+        assertNotNull(graph.pathTo(warmup, setOf("$PACKAGE.data.tor.TorController")))
+    }
+
+    @Test
     fun `the wake roots reach the Tor controller, the log client, the wake store and the notifier, so the walk follows real edges`() {
         val graph = InjectionGraph.of(mainSources)
 

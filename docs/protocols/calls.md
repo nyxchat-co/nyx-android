@@ -99,9 +99,15 @@ clock. At most one call is non-terminal per device; a second valid offer becomes
 
 Caller: `IDLE`, `PREPARING` (mint `call_id`, request TURN, gather for at most 1.5 s), `OFFERED` (60 s ring timer),
 `CONNECTING` (20 s), `ACTIVE`, `RECONNECTING`, `ENDED`. Callee: a ring wake without keys gives `PENDING_UNLOCK`
-(a generic Telecom incoming call named "Nyx", in memory only), the PIN gives `UNLOCKING` then `FETCHING` (dial, AUTH
-and drain the call lane within 15 s), the first fresh offer gives `RINGING`, accepting gives `ACCEPTING` then
+(a generic Telecom incoming call named "Nyx", in memory only), the PIN gives `UNLOCKING` then `FETCHING` (dial and AUTH
+within 15 s, then drain the call lane within another 15 s), the first fresh offer gives `RINGING`, accepting gives `ACCEPTING` then
 `CONNECTING`. With the session already usable and the keyguard unlocked, Answer skips the PIN.
+
+On Android at a Tor level the wait for AUTH is 30 s, and the person's tap on Answer starts the Tor client while the PIN is
+typed. Only the client starts: no port, no onion descriptor, no socket, key or database before the PIN, so the mediator hears
+nothing, and there is no other route. A bridge that worked last time is tried first. A ring starts nothing, however often it
+rings, nor does a headset or the system answering, which only brings the ring to the front. The client stops with the ring
+(a decline, a cancel, the deadline, a lock), unless something else needs it.
 
 - **Freshness.** An offer rings only if it passes the checks above, its `call_id` is not in `call_seen`, and
   `age_ms < 50 000`; it rings until `receipt + (50 000 - age_ms)`. An offer with `age_ms` of 2 000 or more that would

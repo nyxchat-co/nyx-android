@@ -154,7 +154,7 @@ class TorController internal constructor(
     @Volatile
     private var dormant = false
 
-    // Direct is tried again once per process, at the first session that is more than a wake pass
+    // Direct is tried again once per process, at the first session that is more than a wake pass or an answered ring
     private var coldStartDone = false
 
     // When direct was last judged blocked, in memory only: it keeps a flapping network from a direct attempt at every switch
@@ -182,10 +182,11 @@ class TorController internal constructor(
         if (onionHosts.isEmpty) return@withLock fail(CODE_NO_ONION_HOSTS)
         val trigger = when {
             holds.isNotEmpty() && holds.all { it == TorHold.WAKE } -> RouteTrigger.WAKE_ONLY
-            !coldStartDone -> RouteTrigger.COLD_START
-            else -> RouteTrigger.START
+            // A caller waits for this one: the route that worked last goes first, and direct has its try at the next session
+            TorHold.RING in holds || coldStartDone -> RouteTrigger.START
+            else -> RouteTrigger.COLD_START
         }
-        if (trigger != RouteTrigger.WAKE_ONLY) coldStartDone = true
+        if (trigger == RouteTrigger.COLD_START) coldStartDone = true
         val carry = carried
         val chosen = choice()
         launch(Plan(chosen, policy.ladder(chosen, trigger), rung = 0, patience = carry?.patience ?: 1, unreachable = carry?.unreachable == true))
@@ -357,6 +358,7 @@ class TorController internal constructor(
             )
             val started = Session(generation, route, transportsRun, plan)
             session = started
+            DiagLog.event(DiagCode.TOR_BOOTSTRAP, DiagKey.PCT to 0, DiagKey.TRANSPORT to torTransport(route))
             carried = null
             completed = true
             publishRoute()
@@ -592,7 +594,7 @@ class TorController internal constructor(
         private const val FULL_PERCENT = 100
 
         /** The holds that keep a client awake in the background: a pass of the closed app must not read the log through a sleeping client. */
-        val AWAKE_HOLDS = setOf(TorHold.MAIN, TorHold.PAY, TorHold.WAKE, TorHold.WAKE_STREAM, TorHold.DIAG)
+        val AWAKE_HOLDS = setOf(TorHold.MAIN, TorHold.PAY, TorHold.WAKE, TorHold.WAKE_STREAM, TorHold.DIAG, TorHold.RING)
     }
 }
 
@@ -644,6 +646,9 @@ enum class TorHold {
 
     /** The upload of a diagnostic report the person sent ([com.nyx.nyxchat.data.diag.DiagUploader]), for the length of one pass. */
     DIAG,
+
+    /** A ring the person answered ([RingTorWarmup]), from the tap until the call is read or the ring is over. */
+    RING,
 }
 
 /**
