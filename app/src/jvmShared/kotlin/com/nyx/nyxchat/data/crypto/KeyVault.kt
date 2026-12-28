@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.crypto
 import com.google.crypto.tink.subtle.Hkdf
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
 import com.nyx.nyxchat.data.security.BiometricOpenFailure
+import com.nyx.nyxchat.data.security.KeystoreLockStateStaleException
 import com.nyx.nyxchat.data.security.UnlockedDeviceBindingRefusedException
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.domain.auth.KeyGate
@@ -130,7 +131,7 @@ internal constructor(
          * the phone was unlocked in a way that left the Keystore locked (a fingerprint, on some
          * phones). Says nothing about the PIN; an unlock of the phone with its PIN or pattern lets
          * the next try through, and the vault then moves to the unbound key ([moveToUnboundKeyIfDue]),
-         * unless only the lock state the Keystore keeps was stale ([UnlockedDeviceBindingRefusedException.lockStateStale]).
+         * unless only the lock state the Keystore keeps was stale ([KeystoreLockStateStaleException]).
          */
         data object DeviceUnlockNeeded : Unlock
 
@@ -334,12 +335,14 @@ internal constructor(
                 throw e
             } catch (e: UnlockedDeviceBindingRefusedException) {
                 logger.security("Vault KEK key refused: the phone is unlocked but its Keystore is not")
-                if (e.lockStateStale) return Unlock.DeviceUnlockNeeded
                 try {
                     unboundMoveMarker.createNewFile()
                 } catch (markerFailure: IOException) {
                     logger.security("Vault KEK move could not be scheduled: ${markerFailure.javaClass.simpleName}")
                 }
+                return Unlock.DeviceUnlockNeeded
+            } catch (e: KeystoreLockStateStaleException) {
+                logger.security("Vault KEK key refused: the Keystore takes the unlocked phone for locked")
                 return Unlock.DeviceUnlockNeeded
             } catch (e: Exception) {
                 // A Keystore that cannot be used (a key needing an unlocked device, an OEM bug, a

@@ -11,14 +11,16 @@ import kotlinx.coroutines.flow.Flow
 interface GroupRingKeyDao {
 
     /**
-     * Keeps [key] for [did] in [groupId] unless a key with an [n] as high or higher is already there. One that is taken owes the DID ours
-     * again, as an app too old to have a key of its own dropped the one it was sent. That is a `sent_n` of 0, which no key has: the row
-     * still says that the DID may hold ours, so a member that leaves meanwhile has it made anew.
+     * Keeps [key] for [did] in [groupId] unless a key with an [n] as high or higher is already there. The first one taken owes the
+     * DID ours again, as an app too old to have a key of its own dropped the one it was sent. That is a `sent_n` of 0, which no key has:
+     * the row still says that the DID may hold ours, so a member that leaves meanwhile has it made anew. A later one owes nothing: a
+     * member could send one after another to see when this phone answers.
      */
     @Query(
         "INSERT INTO group_ring_keys (group_id, did, `key`, n) VALUES (:groupId, :did, :key, :n) " +
             "ON CONFLICT(group_id, did) DO UPDATE SET `key` = excluded.`key`, n = excluded.n, " +
-            "sent_n = CASE WHEN group_ring_keys.sent_n IS NULL THEN NULL ELSE 0 END WHERE group_ring_keys.n IS NULL OR excluded.n > group_ring_keys.n",
+            "sent_n = CASE WHEN group_ring_keys.sent_n IS NULL THEN NULL WHEN group_ring_keys.n IS NULL THEN 0 ELSE group_ring_keys.sent_n END " +
+            "WHERE group_ring_keys.n IS NULL OR excluded.n > group_ring_keys.n",
     )
     suspend fun store(groupId: String, did: String, key: ByteArray, n: Long)
 
@@ -75,7 +77,7 @@ interface GroupRingKeyDao {
     @Query("UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (SELECT group_did FROM group_members WHERE is_self = 1)")
     suspend fun withdraw(): Int
 
-    /** A line for each DID that is owed our key again since it handed us a new one of its own. */
+    /** A line for each DID that is owed our key again since it handed us its first one. */
     @Query("SELECT group_id || ' ' || did FROM group_ring_keys WHERE sent_n = 0 ORDER BY 1")
     fun observeOwedAgain(): Flow<List<String>>
 

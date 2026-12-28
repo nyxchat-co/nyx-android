@@ -396,6 +396,12 @@ constructor(
         if (unlocked) validatePin(pin, mayAskPhone = false)
     }
 
+    override fun onCleared() {
+        pinOnHold = null
+        typedPin = ""
+        super.onCleared()
+    }
+
     private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean) {
         // The unlock and the start of the session are one step, so the close of a lock cannot
         // zero the keys between them. Navia initialises for returning users inside it.
@@ -621,13 +627,15 @@ constructor(
             )
     }
 
-    /** Raises the one enrolment prompt after a PIN login; without a cipher biometrics go off. */
+    /** Raises the one enrolment prompt after a PIN login; without a cipher biometrics go off, unless it is refused for now only. */
     private suspend fun startBiometricEnrol() {
         biometricEnrolDue = false
         when (val prepared = prepareBiometricEnrolCipher()) {
             is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
                 _uiState.value = _uiState.value.copy(biometricEnrolCipher = prepared.cipher)
             PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.Unsupported -> declineBiometricEnrol()
+            // The setting stays on, so the next PIN login offers it again
+            PrepareBiometricEnrolCipherUseCase.Result.NotNow -> finishLogin()
         }
     }
 

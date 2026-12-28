@@ -62,8 +62,9 @@ followed by the DID, 32 bytes. A DID that handed us no key is not rung. The ring
 `gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
 to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
-left, only a 32-byte key and only over a lower `n`. A key it takes from a member it had sent its own makes it send its own once more, since an
-app older than 1.0.2 dropped it; the same key again is not taken and sends nothing. It forgets the key of a DID that leaves the roster; keys are never part of a
+left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
+since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
+member that set Nyx up anew under the same DID is sent the key again over its new session. It forgets the key of a DID that leaves the roster; keys are never part of a
 backup. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
 message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring

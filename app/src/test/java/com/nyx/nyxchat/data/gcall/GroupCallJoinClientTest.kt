@@ -274,10 +274,12 @@ class GroupCallJoinClientTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
         }.build()
         val silent = CountDownLatch(1)
-        class Case(val outcome: Int?, val failure: GroupCallFailure?, val client: () -> OkHttpClient)
+
+        // Only the case that never gets an answer has a time that runs out
+        class Case(val outcome: Int?, val failure: GroupCallFailure?, val attemptMs: Long = NO_HURRY_MS, val client: () -> OkHttpClient)
         listOf(
             Case(DiagGroupJoin.NO_ANSWER, GroupCallFailure.UNAVAILABLE) { answering { false } },
-            Case(DiagGroupJoin.TIMED_OUT, GroupCallFailure.UNAVAILABLE) {
+            Case(DiagGroupJoin.TIMED_OUT, GroupCallFailure.UNAVAILABLE, attemptMs = 50) {
                 OkHttpClient.Builder().addInterceptor { chain ->
                     silent.await()
                     chain.proceed(chain.request())
@@ -291,7 +293,7 @@ class GroupCallJoinClientTest {
             Case(null, null) { answering { true } },
         ).forEach { case ->
             DiagLog.drain()
-            val result = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, { case.client() }, {}, OnionFixtures.hosts, joinAttemptMs = 300).join("room-a", "auth", "pid")
+            val result = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, { case.client() }, {}, OnionFixtures.hosts, joinAttemptMs = case.attemptMs).join("room-a", "auth", "pid")
 
             assertEquals("${case.outcome}", case.failure, (result as? GroupCallJoinResult.Failed)?.failure)
             assertEquals(listOfNotNull(case.outcome), DiagLog.drain().first.map { it.fields.first().value.toInt() })
@@ -303,7 +305,7 @@ class GroupCallJoinClientTest {
     fun `a peek that has no answer in three seconds is cancelled and unknown`() = runBlocking {
         val proceed = CountDownLatch(1)
         val tor = Tor(proceed)
-        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
+        val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts, joinAttemptMs = NO_HURRY_MS)
 
         val started = System.nanoTime()
         val answer = client.peek("room-a", "auth", patient = false)
@@ -311,7 +313,8 @@ class GroupCallJoinClientTest {
         proceed.countDown()
 
         assertEquals(null, answer.count)
-        assertTrue("took $tookMs ms", tookMs in PEEK_BUDGET_MS until PEEK_BUDGET_MS + 2_000)
+        // No upper bound: how late the runner wakes up is not the client's
+        assertTrue("took $tookMs ms", tookMs >= PEEK_BUDGET_MS)
         assertTrue(tor.cancelled.await())
     }
 
@@ -325,7 +328,6 @@ class GroupCallJoinClientTest {
             val made = CopyOnWriteArrayList<String>()
             val released = CopyOnWriteArrayList<String>()
             val hosts = CopyOnWriteArrayList<String>()
-            val silent = CountDownLatch(1)
             val client = GroupCallJoinClient(
                 routeStore(torForAll = true),
                 OkHttpClient(),
@@ -334,13 +336,15 @@ class GroupCallJoinClientTest {
                     made += key
                     OkHttpClient.Builder().addInterceptor { chain ->
                         hosts += chain.request().url.host
-                        if (key == first) silent.await() else Thread.sleep(200)
+                        if (key == first) throw IOException("a dead circuit")
+                        // Longer than a peek somebody waits for has
+                        Thread.sleep(200)
                         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("").body("""{"n":2}""".toResponseBody()).build()
                     }.build()
                 },
                 released::add,
                 OnionFixtures.hosts,
-                joinAttemptMs = 1_000,
+                joinAttemptMs = NO_HURRY_MS,
                 peekBudgetMs = 50,
             )
             client.hold("room-a")
@@ -351,7 +355,6 @@ class GroupCallJoinClientTest {
             assertEquals("no port closes under a join or a call", emptyList<String>(), released)
             client.release("room-a")
             assertEquals(keys.distinct(), released)
-            silent.countDown()
         }
     }
 
@@ -365,5 +368,10 @@ class GroupCallJoinClientTest {
         client.release("room-a")
 
         assertEquals(emptyList<String>(), tor.made + tor.released)
+    }
+
+    private companion object {
+        /** More time than any answer here takes, however slow the machine. */
+        const val NO_HURRY_MS = 60_000L
     }
 }

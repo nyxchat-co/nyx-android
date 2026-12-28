@@ -501,7 +501,7 @@ class ControlOutboxQuietTest {
     }
 
     @Test
-    fun `a member's first key or a higher one has ours go to it once more, the same key again does not, and one that leaves meanwhile has ours made anew`() = runTest {
+    fun `only a member's first key has ours go to it once more, a new session has it go again, and a member that leaves meanwhile has ours made anew`() = runTest {
         val keys = database.groupRingKeyDao()
         suspend fun sentAfter(n: Long): Int {
             keys.store(OWN_GROUP, MEMBER_A, ByteArray(32), n)
@@ -515,15 +515,23 @@ class ControlOutboxQuietTest {
         repo.releaseBehind(MEMBER_A)
         assertEquals(1, sent.size)
 
-        assertEquals(listOf(2, 2, 2, 3, 3), listOf(5L, 5L, 4L, 6L, 6L).map { sentAfter(it) })
+        assertEquals(listOf(2, 2, 2, 2, 2), listOf(5L, 5L, 4L, 6L, 7L).map { sentAfter(it) })
         assertEquals(emptyList<String>(), keys.observeOwedAgain().first())
 
-        keys.store(OWN_GROUP, MEMBER_A, ByteArray(32), 7)
+        // It set Nyx up anew under the same DID: its new session is what says that ours is gone there
+        keys.clearSent(MEMBER_A)
+        assertEquals(listOf(3, 3), listOf(8L, 9L).map { sentAfter(it) })
+
+        keys.delete(OWN_GROUP, listOf(MEMBER_A))
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(4, sent.size)
+        keys.store(OWN_GROUP, MEMBER_A, ByteArray(32), 10)
         assertEquals(listOf("$OWN_GROUP $MEMBER_A"), keys.observeOwedAgain().first())
         database.groupMemberDao().markLeft(OWN_GROUP, MEMBER_A, now, "LEFT")
         assertTrue(repo.reconcileGroupRingKey(OWN_GROUP))
         repo.releaseBehind(MEMBER_A)
-        assertEquals("nothing for a member that left", 3, sent.size)
+        assertEquals("nothing for a member that left", 4, sent.size)
     }
 
     @Test

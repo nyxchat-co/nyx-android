@@ -175,7 +175,7 @@ class CallActivity : ComponentActivity() {
     private fun dismissKeyguardForPin() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.map { it.showsPinPad }.distinctUntilChanged().collect { shows ->
+                viewModel.showsPinPad.distinctUntilChanged().collect { shows ->
                     val keyguard = getSystemService(KeyguardManager::class.java)
                     if (shows && keyguard?.isKeyguardLocked == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         keyguard.requestDismissKeyguard(this@CallActivity, null)

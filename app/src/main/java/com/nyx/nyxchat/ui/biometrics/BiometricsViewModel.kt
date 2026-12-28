@@ -89,7 +89,7 @@ constructor(
             when (val prepared = prepareBiometricEnrolCipher()) {
                 is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
                     _uiState.value = _uiState.value.copy(enrolCipher = prepared.cipher)
-                PrepareBiometricEnrolCipherUseCase.Result.Error ->
+                PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.NotNow ->
                     _uiState.value = _uiState.value.copy(enrolFailed = true)
                 PrepareBiometricEnrolCipherUseCase.Result.Unsupported ->
                     _uiState.value = _uiState.value.copy(enrolFailed = true, enrolUnsupported = true)
