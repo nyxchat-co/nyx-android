@@ -82,7 +82,7 @@ class GroupCallGate @Inject constructor(
         return GroupCallOpenResult.Failed(GroupCallFailure.UNAVAILABLE)
     }
 
-    override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = joiner.join(room, auth, pid)
+    override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult = joiner.join(room, auth, pid, failed)
 
     override suspend fun peek(room: String, auth: String): GroupCallPeek = joiner.peek(room, auth)
 

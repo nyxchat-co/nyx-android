@@ -115,6 +115,9 @@ class GroupCallRuntime @Inject constructor(
     private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String, val confirmed: Boolean) {
         var pid: String? = null
         var grant: GroupCallGrant? = null
+
+        /** The requests for a seat that failed since the last one that was granted. */
+        var failedJoins = 0
         var keys: GroupCallKeys? = null
         var held = false
 
@@ -159,6 +162,9 @@ class GroupCallRuntime @Inject constructor(
     /** Gives the session back when the end of a call takes too long. */
     private var releaseJob: Job? = null
     private var requestJob: Job? = null
+
+    /** Enters the room of the last seat. Under [lock]. */
+    private var connectJob: Job? = null
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
     private var rosterJob: Job? = null
@@ -411,7 +417,12 @@ class GroupCallRuntime @Inject constructor(
                 requestJob?.cancel()
                 requestJob = scope.launch { requestJoin(effect, c) }
             }
-            is GroupCallEffect.ConnectMedia -> liveOf(effect.callId)?.let { c -> scope.launch { connect(c) } }
+            is GroupCallEffect.ConnectMedia -> lock.withLock {
+                liveOf(effect.callId)?.let { c ->
+                    stopConnecting()
+                    connectJob = scope.launch { connect(c) }
+                }
+            }
             is GroupCallEffect.Disconnect -> lock.withLock { liveOf(effect.callId)?.let { disconnect(it) } }
             is GroupCallEffect.SetMicrophone -> media.setMicrophone(enabled = effect.enabled && live?.held != true)
             is GroupCallEffect.SetCamera -> media.setCamera(effect.enabled)
@@ -471,12 +482,16 @@ class GroupCallRuntime @Inject constructor(
         current.pid = pid
         val room = GroupCallSecrets.room(current.secret)
         val auth = Base64Url.encode(GroupCallSecrets.joinToken(current.secret))
-        when (val result = gate.join(room, auth, pid)) {
+        when (val result = gate.join(room, auth, pid, current.failedJoins)) {
             is GroupCallJoinResult.Granted -> {
+                current.failedJoins = 0
                 current.grant = result.grant
                 manager.handle(GroupCallEvent.Granted(effect.token))
             }
-            is GroupCallJoinResult.Failed -> manager.handle(GroupCallEvent.JoinFailed(effect.token, result.failure))
+            is GroupCallJoinResult.Failed -> {
+                current.failedJoins++
+                manager.handle(GroupCallEvent.JoinFailed(effect.token, result.failure))
+            }
         }
     }
 
@@ -729,11 +744,23 @@ class GroupCallRuntime @Inject constructor(
 
     private suspend fun isLive(call: GroupCall): Boolean = calls.get(call.callId)?.status == GroupCallStatus.LIVE
 
+    /**
+     * Gives up the connect that is still on its way, so that it can neither enter its room after we left nor speak for the next one. A
+     * native call does not stop when it is told to: the media layer lets go of what such a connect makes later.
+     */
+    private suspend fun stopConnecting() {
+        val connecting = connectJob ?: return
+        connectJob = null
+        connecting.cancel()
+        withTimeoutOrNull(CONNECT_STOP_MS) { connecting.join() }
+    }
+
     /** Closes the room of [current] and forgets the call, under [lock]. */
     private suspend fun disconnect(current: Live) {
         leftConfirmed = current.confirmed
         screenShares.reset()
         requestJob?.cancel()
+        stopConnecting()
         mediaJob?.cancel()
         planJob?.cancel()
         sendJob?.cancel()
@@ -770,5 +797,8 @@ class GroupCallRuntime @Inject constructor(
         /** How long after its end a call may hold the session of a locked app. */
         const val END_HOLD_MS = 5_000L
         const val MIN_PLAN_WAIT_MS = 10L
+
+        /** Long enough for the call library to load on a slow phone. */
+        const val CONNECT_STOP_MS = 3_000L
     }
 }

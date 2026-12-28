@@ -36,6 +36,7 @@ import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,6 +48,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -122,7 +124,7 @@ class GroupCallRuntimeTest {
     private open class Gate(private val grant: GroupCallGrant?) : GroupCallGatePort {
         override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Opened
 
-        override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = grant?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
+        override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult = grant?.let { GroupCallJoinResult.Granted(it) } ?: GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
     }
 
     private open class HoldingGate(grant: GroupCallGrant?) : Gate(grant) {
@@ -277,7 +279,7 @@ class GroupCallRuntimeTest {
         assertNull(runtime.start(GROUP_ID, video = false, warned = true))
         runCurrent()
         room.emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
-        runCurrent()
+        advanceTimeBy(2_001)
         assertEquals(listOf(true, true), room.confirmations.map { it() })
 
         runtime.hangUp()
@@ -656,10 +658,10 @@ class GroupCallRuntimeTest {
         val pids = mutableListOf<String>()
         val heldAtJoin = mutableListOf<Int>()
         val gate = object : HoldingGate(grant) {
-            override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult {
+            override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult {
                 pids += pid
                 heldAtJoin += held
-                return super.join(room, auth, pid)
+                return super.join(room, auth, pid, failed)
             }
         }
         val room = Room().apply { failures = 1 }
@@ -681,10 +683,36 @@ class GroupCallRuntimeTest {
     }
 
     @Test
+    fun `the requests that failed are counted for one call, and from its last seat`() = runTest {
+        val counts = mutableListOf<Int>()
+        var up = false
+        val gate = object : Gate(grant) {
+            override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult {
+                counts += failed
+                return if (up) super.join(room, auth, pid, failed) else GroupCallJoinResult.Failed(GroupCallFailure.UNAVAILABLE)
+            }
+        }
+        val room = Room()
+        val runtime = runtime(RecordingOutbox(), gate, room)
+        assertNull(runtime.start(GROUP_ID, video = false))
+        advanceTimeBy(4_001)
+        runtime.hangUp()
+        runCurrent()
+        assertNull(runtime.start(GROUP_ID, video = false))
+        runCurrent()
+        up = true
+        advanceTimeBy(2_001)
+        room.emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
+        advanceTimeBy(4_001)
+
+        assertEquals(listOf(0, 1, 2, 0, 1, 0), counts)
+    }
+
+    @Test
     fun `hanging up while the seat is asked for frees the phone and drops the request`() = runTest {
         var dropped = false
         val gate = object : Gate(null) {
-            override suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = try {
+            override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult = try {
                 awaitCancellation()
             } finally {
                 dropped = true
@@ -701,6 +729,45 @@ class GroupCallRuntimeTest {
 
         assertFalse(engagement.groupEngaged)
         assertTrue(dropped)
+    }
+
+    /** A room whose connects last until they are given up, and [stuck] ones even longer, as inside a native call. */
+    private class SlowRoom(private val stuck: Boolean) : GroupCallMediaPort by mock() {
+        val steps = mutableListOf<String>()
+        override val events = MutableSharedFlow<GroupCallMediaEvent>()
+        override val frameKeys: GroupCallFrameKeys = mock()
+
+        override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
+            steps += "connect"
+            try {
+                if (stuck) withContext(NonCancellable) { delay(60_000) } else awaitCancellation()
+            } finally {
+                steps += "given up"
+            }
+        }
+
+        override suspend fun disconnect() {
+            steps += "disconnect"
+        }
+    }
+
+    @Test
+    fun `hanging up while the room connects gives the connect up first, and does not wait for one that is stuck`() {
+        for ((stuck, steps) in listOf(false to listOf("connect", "given up", "disconnect", "connect"), true to listOf("connect", "disconnect", "connect"))) {
+            runTest {
+                val room = SlowRoom(stuck)
+                val runtime = runtime(RecordingOutbox(), Gate(grant), room)
+                assertNull(runtime.start(GROUP_ID, video = false))
+                runCurrent()
+
+                runtime.hangUp()
+                advanceTimeBy(5_000)
+                assertNull(runtime.start(GROUP_ID, video = false))
+                runCurrent()
+
+                assertEquals("stuck: $stuck", steps, room.steps)
+            }
+        }
     }
 
     @Test
