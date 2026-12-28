@@ -129,6 +129,13 @@ data class CallState(
      */
     val secondCaller: CallView? get() = waiting.takeIf { isEngaged || call?.presentation == CallPresentation.NAMED }
 
+    /**
+     * Another call took the place of the one in [before], which ended. After glare it did not: the peer's call that won is, to the person,
+     * the call they placed.
+     */
+    fun replaces(before: CallState): Boolean = call != null && before.call != null && call.callId != before.call.callId &&
+        (phase == CallPhase.RINGING || livePeers.peers.first().conversationId != before.livePeers.peers.first().conversationId)
+
     /** The value of the app lock's engaged-call hook. */
     val isEngaged: Boolean get() = phase.isEngaged
 

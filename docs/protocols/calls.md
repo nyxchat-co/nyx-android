@@ -140,7 +140,8 @@ the next at once; those after it wait as always.
   call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends `end{declined}`, never `busy`.
   "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
   one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
-  the microphone, and the current call goes on until all of it is there. A push-woken ring that holds no offer yet stands for every wake
+  the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
+  strip or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
   that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
   cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
   unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
