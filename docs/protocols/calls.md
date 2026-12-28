@@ -214,8 +214,11 @@ The desktop app shares a screen or one window; the phones only view it.
   row and the one-time sheet described below; where the user has granted it, the first raise of a new ring that sounds
   on a locked or dark device opens `CallActivity` directly, unless the user turned off full-screen notifications for the
   app (Android 14 and later). A push ring and the offer it turns into are one ring. Without the permission the ring
-  stays a notification. On the ColorOS test phone WhatsApp and Viber keep high importance, while
-  Nyx, Spark and Proton Mail are lowered.
+  stays a notification. ColorOS 17 refuses that start even with the permission, and tells the app nothing, so on such a phone
+  the ring is a notification on the lock screen at best. The start is still tried there, but the ring does not wait for it: over
+  the lock screen the first post is the loud one with its full-screen intent. Elsewhere the ring is quiet for the 1.5 s its
+  screen may take to show. A group call's ring follows the same rule. On the ColorOS test phone WhatsApp and Viber keep
+  high importance, while Nyx, Spark and Proton Mail are lowered.
   On OPPO, OnePlus and Realme phones without the permission, Settings (Privacy) has a "Show calls on the lock screen"
   row that opens the system screen, and the first missed call puts up a one-time sheet that asks for the same, never
   during a call, under Do Not Disturb, while a call rings or behind the app lock. The pending offer and the sheet are

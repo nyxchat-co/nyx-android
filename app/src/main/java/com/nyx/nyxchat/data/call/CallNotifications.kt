@@ -39,14 +39,13 @@ class CallNotifications @Inject constructor(
      * The generic incoming ring. A [loud] ring loops the channel's ringtone until the ring is answered,
      * declined or over, with its full-screen intent. Any other ring (muted chat, Do Not Disturb, after Answer) goes on the silent
      * incoming channel with its heads-up but no full-screen intent: a muted chat or Do Not Disturb never lights the screen, and `setSilent` would drop the heads-up.
-     * While the call screen is up the ring goes on
+     * While the call screen is up, or opening ([onScreen]), the ring goes on
      * the quiet ongoing channel with no full-screen intent, so no heads-up covers the screen, and
      * [CallRinger] rings in its place. [timeoutMs] takes a ring posted without the call service away
      * by itself, so it cannot outlive the call in a process that froze or died.
      */
-    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null): Notification {
+    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null, onScreen: Boolean = ringer.screenOwnsRing()): Notification {
         val open = activity(CallActivity.ACTION_SHOW, REQUEST_SHOW)
-        val onScreen = ringer.screenOwnsRing()
         val loud = isLoud(aloud) && !onScreen
         val channel = when {
             onScreen -> NotificationChannelSpec.CALLS_ONGOING
@@ -157,11 +156,13 @@ class CallNotifications @Inject constructor(
         const val RING_ID = 3_003
 
         /**
-         * The service's ring on the loud channel and on the silent one. Each kind has an id of its own, so the service moves from
-         * one to the next with a `startForeground` while it is still in the foreground, and never leaves it in between.
+         * The service's ring on the loud channel, on the silent one, and the quiet one while the call screen is up or opening. Each kind
+         * has an id of its own, so the service moves from one to the next with a `startForeground` while it is still in the foreground,
+         * and never leaves it in between. The loud one is always a new notification: the system opens no full-screen intent for an update.
          */
         const val LOUD_RING_FOREGROUND_ID = 3_004
         const val QUIET_RING_FOREGROUND_ID = 3_005
+        const val SCREEN_RING_FOREGROUND_ID = 3_006
 
         private const val REQUEST_SHOW = 1
         private const val REQUEST_ANSWER = 2

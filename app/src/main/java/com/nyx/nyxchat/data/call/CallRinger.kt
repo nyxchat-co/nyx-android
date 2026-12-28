@@ -64,6 +64,12 @@ class CallRinger @Inject constructor(
     fun mayOpenOverLockScreen(): Boolean = lockedOrDark() && mayStartFromBackground() && mayUseFullScreen()
 
     /**
+     * Whether a ring may keep quiet until the screen it opens shows. ColorOS refuses the start from the background even with
+     * [mayStartFromBackground], without a word, so there the ring sounds at once and the start is only tried.
+     */
+    fun mayWaitForScreen(foreground: Boolean): Boolean = foreground || !onColorOs()
+
+    /**
      * Turns the screen on for a ring on a sleeping device. The full-screen intent does that by itself, but some OEM
      * builds lower the ring's importance below high and the system then drops the intent, leaving a phone that rings
      * with its screen dark.

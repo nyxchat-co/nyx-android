@@ -21,8 +21,8 @@ import javax.inject.Singleton
  * foreground start (a ring outside the foreground that no HIGH-priority wake brought), the same
  * notification is posted on its own, under [CallNotifications.RING_ID], and [clearRing] takes it
  * back once the call is answered or over. While the call screen shows, or has just been launched
- * for a new ring, the ring is re-posted quietly and [CallRinger] rings instead; when the screen
- * goes, the notification rings again, and the screen is never reopened from that path.
+ * for a new ring and [CallRinger.mayWaitForScreen], the ring is re-posted quietly and [CallRinger] rings
+ * instead; when the screen goes, the notification rings again, and the screen is never reopened from that path.
  *
  * The socket manager and the notification builder are [dagger.Lazy], so a ring wake without keys
  * builds neither.
@@ -42,7 +42,7 @@ class AndroidCallSurface @Inject constructor(
     /** A ring has been raised since the last [clearRing]: only its first raise turns the screen on. */
     private var ringRaised = false
 
-    /** The ring posted on [CallNotifications.RING_ID] is on the loud channel, so it may still be sounding. */
+    /** The ring posted on [CallNotifications.RING_ID] is the loud one, so it may still be sounding. */
     private var ringLoud = false
 
     /** The last missed call was posted over one that still stood: the two share [CallNotifications.MISSED_ID]. */
@@ -94,7 +94,7 @@ class AndroidCallSurface @Inject constructor(
         if (!ringRaised && loud) ringer.wakeScreen()
         ringRaised = true
         val foreground = (loud || opening == ScreenOpening.REFUSED_ANSWER) && ringer.appInForeground()
-        if (opensCallScreen(foreground, ringer.screenVisible, opening != ScreenOpening.NEVER, overLockScreen)) launchScreen(aloud)
+        if (opensCallScreen(foreground, ringer.screenVisible, opening != ScreenOpening.NEVER, overLockScreen)) launchScreen(aloud, waits = ringer.mayWaitForScreen(foreground))
         if (CallService.start(context) || ringer.screenVisible) {
             cancelRing()
         } else {
@@ -104,16 +104,17 @@ class AndroidCallSurface @Inject constructor(
 
     override fun postRingWithoutService(aloud: Boolean) {
         // No ring outlives the answerable window of its offer, whatever becomes of this process
-        val loud = notifications.get().isLoud(aloud)
-        // A sounding ring cannot be silenced in place: it is taken down and posted again on the silent channel
-        if (ringLoud && !loud) cancelRing()
-        notify(CallNotifications.RING_ID, notifications.get().incoming(fullScreenAllowed = true, aloud = aloud, timeoutMs = CallConstants.ANSWERABLE_OFFER_AGE_MS))
+        val onScreen = ringer.screenOwnsRing()
+        val loud = notifications.get().isLoud(aloud) && !onScreen
+        // A sounding ring cannot be silenced in place, and the system opens a full-screen intent only for a new notification
+        if (ringLoud != loud) cancelRing()
+        notify(CallNotifications.RING_ID, notifications.get().incoming(fullScreenAllowed = true, aloud = aloud, timeoutMs = CallConstants.ANSWERABLE_OFFER_AGE_MS, onScreen = onScreen))
         ringLoud = loud
     }
 
-    /** The screen is opened quietly; if it has not shown within the timeout, the heads-up comes back. */
-    private fun launchScreen(aloud: Boolean) {
-        ringer.launchedAt = SystemClock.elapsedRealtime()
+    /** Where the ring [waits] for it, the screen is opened quietly; if it has not shown within the timeout, the heads-up comes back. */
+    private fun launchScreen(aloud: Boolean, waits: Boolean) {
+        if (waits) ringer.launchedAt = SystemClock.elapsedRealtime()
         try {
             context.startActivity(CallActivity.intent(context))
         } catch (e: RuntimeException) {
@@ -121,6 +122,7 @@ class AndroidCallSurface @Inject constructor(
             ringer.launchedAt = 0L
             return
         }
+        if (!waits) return
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
             if (ringer.launchedAt != 0L && !ringer.screenVisible) {

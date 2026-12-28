@@ -31,7 +31,8 @@ import javax.inject.Singleton
  * The ring of a group call that started (`docs/protocols/group-calls.md`, "Announcing"), in the shape of a 1:1 ring: the same
  * notification, the same channel and, by the same rule ([opensCallScreen]), its own screen ([GroupCallActivity]). Generic text only. It stops
  * on Join and on Decline, turns into one missed call when nobody answered, and goes by itself once the start is
- * [GroupCallRules.RING_MAX_AGE_MS] old. While that screen shows, or has just been launched, [CallRinger] rings in the notification's place.
+ * [GroupCallRules.RING_MAX_AGE_MS] old. While that screen shows, or has just been launched and [CallRinger.mayWaitForScreen], [CallRinger]
+ * rings in the notification's place.
  */
 @Singleton
 class GroupCallRingNotifier @Inject constructor(
@@ -56,9 +57,10 @@ class GroupCallRingNotifier @Inject constructor(
         val end = call.receivedAtMs + GroupCallRules.RING_MAX_AGE_MS
         // The notification is what sounds, so without it there is no ring to light the screen for
         if (end <= System.currentTimeMillis() || !NotificationManagerCompat.from(context).areNotificationsEnabled() || !notifications.isLoud(aloud = true)) return
+        // The 1:1 screen may still be closing, when its generic ring became this one
+        val foreground = ringer.appInForeground(withCallScreen = true)
         val opensScreen = opensCallScreen(
-            // The 1:1 screen may still be closing, when its generic ring became this one
-            foreground = ringer.appInForeground(withCallScreen = true),
+            foreground = foreground,
             holdsScreen = directCalls.get().state.value.ringsHere,
             newRing = rings.value.isEmpty(),
             overLockScreen = ringer.mayOpenOverLockScreen(),
@@ -66,10 +68,16 @@ class GroupCallRingNotifier @Inject constructor(
         endsAt[call.callId] = end
         rings.update { it + call.callId }
         ringer.wakeScreen()
-        if (opensScreen && openScreen(GroupCallActivity.ring(context, call.callId))) {
-            handler.postDelayed({ if (onScreen != call.callId) sound(call.callId) }, CallRinger.LAUNCH_TIMEOUT_MS)
-        } else {
-            sound(call.callId)
+        val screen = GroupCallActivity.ring(context, call.callId)
+        when {
+            !opensScreen -> sound(call.callId)
+            !ringer.mayWaitForScreen(foreground) -> {
+                // Before the screen, which takes the notification back once it shows
+                sound(call.callId)
+                openScreen(screen)
+            }
+            openScreen(screen) -> handler.postDelayed({ if (onScreen != call.callId) sound(call.callId) }, CallRinger.LAUNCH_TIMEOUT_MS)
+            else -> sound(call.callId)
         }
     }
 
