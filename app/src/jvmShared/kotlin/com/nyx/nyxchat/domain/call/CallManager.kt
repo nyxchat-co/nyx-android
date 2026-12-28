@@ -289,9 +289,9 @@ class CallManager(
                 answerOnPin = true
                 startFetching()
             } else {
-                enter(CallPhase.UNLOCKING, phaseDeadlineMs)
                 pinRequested = true
                 answerOnPin = true
+                enter(CallPhase.UNLOCKING, phaseDeadlineMs?.let(::answerableUntil))
             }
             true
         }
@@ -310,7 +310,7 @@ class CallManager(
                 // The PIN pad takes the screen; the user chose to answer, so the PIN answers
                 pinRequested = true
                 answerOnPin = true
-                enter(CallPhase.UNLOCKING, record.ringDeadlineMs)
+                enter(CallPhase.UNLOCKING, answerableUntil(record.ringDeadlineMs))
                 true
             }
         }
@@ -324,7 +324,7 @@ class CallManager(
                 val record = current
                 if (record != null) {
                     record.pinUnlocked = true
-                    enter(CallPhase.RINGING, record.ringDeadlineMs)
+                    enter(CallPhase.RINGING, answerableUntil(record.ringDeadlineMs))
                     answerAfterPin(record)
                 } else {
                     pushRing?.pinUnlocked = true
@@ -557,7 +557,7 @@ class CallManager(
 
     /** A ring that waits for Answer or the PIN lasts as long as the latest of its callers may still call. */
     private fun followOpenWakes(ring: PushRing) {
-        if (phase != CallPhase.FETCHING) enter(phase, ring.deadlineMs)
+        if (phase != CallPhase.FETCHING) enter(phase, ring.deadlineMs?.let(::answerableUntil))
     }
 
     /** A call that entered the queue at [queuedAtMs] is read: its wake came before it and is returned, or is still to come and rings nothing then. */
@@ -798,7 +798,9 @@ class CallManager(
             fileOffer(peer, offer, outcome, notify = false)
             return true
         }
-        if (endedFirst || !CallFreshness.isFresh(ageMs)) return fileUnrungOffer(peer, offer, wake).also { explainedBy(queuedAt) }
+        // The Answer to a ring that is a group call's says nothing of this offer
+        val answered = current == null && answerOnPin && pushRing?.claimed != true
+        if (endedFirst || !CallFreshness.isFresh(ageMs, answered)) return fileUnrungOffer(peer, offer, wake).also { explainedBy(queuedAt) }
         val deadline = CallFreshness.ringDeadline(now, ageMs)
         if (phase.isIdle && ageMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && !environment.otherCallEngaged()) {
             holdOffer(peer, offer, deadline, now)
@@ -878,7 +880,7 @@ class CallManager(
             pushRing = null
             cancel(Timer.FOREGROUND_REDIAL)
             adopt(adopted)
-            enter(if (phase == CallPhase.UNLOCKING) CallPhase.UNLOCKING else CallPhase.RINGING, deadline)
+            enter(if (phase == CallPhase.UNLOCKING) CallPhase.UNLOCKING else CallPhase.RINGING, answerableUntil(deadline))
             if (phase == CallPhase.RINGING) answerAfterPin(adopted)
             return true
         }
@@ -1516,7 +1518,10 @@ class CallManager(
         emit(CallEffect.FetchCallLane)
     }
 
-    private fun acceptingDeadline(record: CallRecord): Long = maxOf(record.ringDeadlineMs, now()) + (CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS)
+    /** Once Answer was tapped the PIN and the offer may take as long as the caller rings, past the [ringDeadlineMs] of this phone. */
+    private fun answerableUntil(ringDeadlineMs: Long): Long = if (answerOnPin) ringDeadlineMs + ANSWERED_EXTRA_MS else ringDeadlineMs
+
+    private fun acceptingDeadline(record: CallRecord): Long = maxOf(record.ringDeadlineMs, now()) + ANSWERED_EXTRA_MS
 
     private fun enter(next: CallPhase, deadlineMs: Long?) {
         phase = next
@@ -1756,6 +1761,9 @@ class CallManager(
 
     private companion object {
         const val TAG = "CallManager"
+
+        /** How much longer the caller rings than the callee. */
+        const val ANSWERED_EXTRA_MS = CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS
 
         /** How often a timer re-reads the monotonic clock, so a deadline passed in deep sleep fires soon after waking. */
         const val TIMER_RECHECK_MS = 5_000L

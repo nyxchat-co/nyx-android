@@ -10,8 +10,8 @@ package com.nyx.nyxchat.domain.call
  */
 object CallFreshness {
 
-    /** Whether an offer that sat [ageMs] in the queue may still ring: `age_ms < 50 000`. */
-    fun isFresh(ageMs: Long): Boolean = ageMs.coerceAtLeast(0) < CallConstants.ANSWERABLE_OFFER_AGE_MS
+    /** Whether an offer that sat [ageMs] in the queue may still ring: `age_ms < 50 000`, or `< 60 000` for a ring the person has [answered]. */
+    fun isFresh(ageMs: Long, answered: Boolean = false): Boolean = ageMs.coerceAtLeast(0) < if (answered) CallConstants.CALLER_RING_TIMEOUT_MS else CallConstants.ANSWERABLE_OFFER_AGE_MS
 
     /** When a fresh offer received at [receiptMs] stops ringing: `receipt + (50 000 − age_ms)`. */
     fun ringDeadline(receiptMs: Long, ageMs: Long): Long = receiptMs + (CallConstants.ANSWERABLE_OFFER_AGE_MS - ageMs.coerceAtLeast(0))
