@@ -181,8 +181,8 @@ class CallManager(
             CallEvent.AddressConfirmed -> addressConfirmed()
             is CallEvent.Accept -> accept(event.media, event.warned, event.callId)
             CallEvent.Decline -> decline()
-            is CallEvent.DeclineWaiting -> declineWaiting(event.busy)
-            CallEvent.EndAndAnswerWaiting -> endAndAnswerWaiting()
+            CallEvent.DeclineWaiting -> declineWaiting()
+            is CallEvent.EndAndAnswerWaiting -> endAndAnswerWaiting(event.callId, event.warned)
             is CallEvent.SetVideo -> setVideo(event.enabled)
             is CallEvent.SetScreenShare -> setScreenShare(event.sourceId)
             is CallEvent.ScreenShareChanged -> screenShareChanged(event.callId, event.sharing)
@@ -411,17 +411,19 @@ class CallManager(
         return true
     }
 
-    private suspend fun declineWaiting(busy: Boolean): Boolean {
+    private suspend fun declineWaiting(): Boolean {
         val call = waiting ?: return false
-        val reason = if (busy) CallEndReason.BUSY else CallEndReason.DECLINED
-        endWaiting(call, if (busy) CallOutcome.BUSY else CallOutcome.DECLINED, send = reason, notify = false)
+        endWaiting(call, CallOutcome.DECLINED, send = CallEndReason.DECLINED, notify = false)
         return true
     }
 
-    private suspend fun endAndAnswerWaiting(): Boolean {
-        if (waiting == null || current == null) return false
-        // Ending the current call promotes the waiting one to the ringing call.
-        return hangUp()
+    private suspend fun endAndAnswerWaiting(callId: CallId, warned: Boolean): Boolean {
+        val next = waiting?.takeIf { it.callId == callId } ?: return false
+        if (!environment.keysOpen() || !environment.microphoneGranted()) return false
+        if (presentation(next) != CallPresentation.NAMED || (needsWarning(next) && !warned)) return false
+        // Ending the current call promotes the waiting one to the ringing call
+        hangUp()
+        return current === next && acceptCall(next, CallMedia.AUDIO, warned)
     }
 
     private fun setVideo(enabled: Boolean): Boolean {

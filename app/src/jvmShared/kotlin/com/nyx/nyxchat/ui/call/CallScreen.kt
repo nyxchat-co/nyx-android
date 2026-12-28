@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
@@ -29,6 +32,7 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallFailure
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -39,6 +43,7 @@ import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.login.LogInViewModel
 import com.nyx.nyxchat.ui.login.PinInputSection
+import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.utils.elapsedRealtimeMs
@@ -93,11 +98,24 @@ fun CallRoot(
     // A group call that took the ring opens its own window over this one, which shows the same until it is gone
     var shown by remember { mutableStateOf(state) }
     if (state.phase != CallPhase.IDLE) shown = state
+    // An Answer to the second caller. On a locked phone the PIN comes before it, as it does for a ring
+    var answered by remember { mutableStateOf<CallId?>(null) }
+    val second = state.secondCaller.takeUnless { compact }
+    val unlocksSecond = second?.callId == answered && second?.presentation == CallPresentation.GENERIC
+    BackHandler(enabled = unlocksSecond) { answered = null }
     Box(modifier = Modifier.callBackdrop()) {
         when {
-            state.showsPinPad -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
+            state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
             shown.phase == CallPhase.IDLE -> Unit
-            else -> CallContent(shown, controls, name, avatar, viewModel, compact)
+            else -> Column(modifier = Modifier.fillMaxSize()) {
+                // Here before anyone calls, so that a screen reader says what comes into it
+                Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    second?.let {
+                        SecondCaller(it, answered = it.callId == answered, onAnswer = { answered = it.callId }, onAsked = { answered = null }, viewModel)
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) { CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null) }
+            }
         }
     }
 }
@@ -110,6 +128,7 @@ private fun CallContent(
     avatar: AvatarRef?,
     viewModel: CallViewModel,
     compact: Boolean,
+    crowded: Boolean,
 ) {
     val video = viewModel.video
     val remote by video.remoteVideoLive.collectAsState()
@@ -139,6 +158,7 @@ private fun CallContent(
             avatar = { AvatarHalo(title, avatarSeed, avatar, ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED, reducedMotion) },
             heading = { Heading(title, state, controls, name) },
             between = { if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize()) },
+            crowded = crowded,
             actions = { CallActions(state, controls, viewModel, glassHangUp = false, reducedMotion = reducedMotion) },
         )
     }

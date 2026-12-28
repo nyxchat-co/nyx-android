@@ -123,6 +123,12 @@ data class CallState(
     /** The call a screen shows: the current one, or the one that just ended. */
     val shownCall: CallView? get() = call ?: endedCall
 
+    /**
+     * The second caller the call screen offers beside the call: while that call is on, or rings on an unlocked phone. The PIN of a ring that
+     * still needs one is that ring's, so the second caller waits behind it.
+     */
+    val secondCaller: CallView? get() = waiting.takeIf { isEngaged || call?.presentation == CallPresentation.NAMED }
+
     /** The value of the app lock's engaged-call hook. */
     val isEngaged: Boolean get() = phase.isEngaged
 

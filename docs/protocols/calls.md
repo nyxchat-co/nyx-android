@@ -95,7 +95,7 @@ as audio only, a candidate with no `sdp_mid` is accepted.
 
 `CallManager` is a pure state machine (events in, effects out) driven by `CallRuntime`; timers use the monotonic
 clock. At most one call is non-terminal per device; a second valid offer becomes call waiting, with "Decline" and
-"End & answer" and nothing sent automatically. See "Several calls at once" below.
+"Answer" and nothing sent automatically. See "Several calls at once" below.
 
 Caller: `IDLE`, `PREPARING` (mint `call_id`, request TURN, gather for at most 1.5 s), `OFFERED` (60 s ring timer),
 `CONNECTING` (20 s), `ACTIVE`, `RECONNECTING`, `ENDED`. Callee: a ring wake without keys gives `PENDING_UNLOCK`
@@ -137,7 +137,10 @@ the next at once; those after it wait as always.
   The cancel path reads no database, Navia or other PIN-gated store.
 - **Several calls at once.** A caller learns nothing from a person who is on another call: what goes out is what goes out from a phone that is
   off or not answered, which is nothing, and the caller's own 60 s end the call. An offer that comes during a group call is filed as a missed
-  call with its notice; so is a third one beside a call and a waiting one. A push-woken ring that holds no offer yet stands for every wake
+  call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends `end{declined}`, never `busy`.
+  "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
+  one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
+  the microphone, and the current call goes on until all of it is there. A push-woken ring that holds no offer yet stands for every wake
   that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
   cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
   unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
@@ -209,6 +212,11 @@ The desktop app shares a screen or one window; the phones only view it.
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. The iPhone does the same.
+- A second caller shows as a strip at the top of the call screen, with Answer and Decline and the name "Nyx", also
+  for a muted chat; a screen reader says "Incoming call". It makes no sound and does not vibrate. It goes when the caller gives up, at the
+  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the strip
+  shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no strip, and with the call screen
+  closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
 - The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
   notification answers calls only from outside the app. A group call's ring opens its own screen by the same rule. A ring of a muted chat or under Do Not Disturb stays a notification.
