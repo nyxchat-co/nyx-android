@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.crypto
 
 import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.JcaPinMacKey
+import com.nyx.nyxchat.data.security.UnlockedDeviceBindingRefusedException
 import com.nyx.nyxchat.domain.auth.UnwrappedKeys
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -89,6 +90,22 @@ class KeyVaultKekMoveTest {
 
         assertFalse(header().kekUnbound)
         assertEquals(0, unbound.keysGenerated)
+    }
+
+    @Test
+    fun `a refused bound key asks for the phone's unlock, and moves the vault only when it was not a stale lock state`() {
+        for (stale in listOf(true, false)) {
+            boundVault()
+            bound.retired = false
+            bound.onMac = { throw UnlockedDeviceBindingRefusedException(IllegalStateException(), lockStateStale = stale) }
+
+            assertEquals(KeyVault.Unlock.DeviceUnlockNeeded, process().unlock())
+            assertEquals(!stale, marker.exists())
+
+            bound.onMac = {}
+            assertEquals(KeyVault.Unlock.Opened, process().unlock())
+            assertEquals(!stale, unbound.hasKey)
+        }
     }
 
     @Test

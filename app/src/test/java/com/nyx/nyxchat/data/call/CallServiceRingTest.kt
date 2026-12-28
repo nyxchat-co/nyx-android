@@ -126,6 +126,11 @@ class CallServiceRingTest {
             }
         }
 
+        fun restarted(notification: Notification): CallService {
+            manager.cancelAll()
+            return started().get().also { it.startForeground(CallNotifications.QUIET_RING_FOREGROUND_ID, notification) }
+        }
+
         fun rings(phase: CallPhase, muted: Boolean = false, hidden: Boolean = false) {
             val view = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = muted)
             call.value = CallState(phase, call = view, livePeers = LivePeers(listOf(CallPeer("c", "did:peer:2.us", "did:peer:2.them", hidden = hidden))))
@@ -301,6 +306,40 @@ class CallServiceRingTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(HiddenRings.NOTICE_MS))
 
         verify(phone.offer, never()).onHiddenRing()
+    }
+
+    @Test
+    fun `a window swiped away ends no ring and no call, and what a killed process left on the screen goes`() {
+        val hosted = mapOf<String, (Phone) -> Unit>(
+            "ring" to { it.rings(CallPhase.RINGING) },
+            "call" to { it.rings(CallPhase.ACTIVE) },
+            "group ring" to { phone ->
+                phone.group.ring(groupCall("c"))
+                phone.settle()
+            },
+        )
+        hosted.forEach { (what, begins) ->
+            ShadowBuild.setManufacturer("OnePlus")
+            val before = Phone()
+            begins(before)
+            val left = checkNotNull(before.shown)
+
+            before.controller!!.get().onTaskRemoved(Intent())
+            before.settle()
+            assertEquals("the $what goes on", left.channelId, before.shown?.channelId)
+
+            // The system shows the old notification again under the new service, and gives it the swipe but no start
+            val after = Phone()
+            val service = after.restarted(left)
+            assertEquals(left.channelId, after.shown?.channelId)
+            service.onTaskRemoved(Intent())
+            assertEquals("the $what is gone", null, after.shown)
+            assertTrue(what, shadowOf(service).isStoppedBySelf)
+
+            before.rings(CallPhase.ENDED)
+            before.group.stop("c")
+            before.settle()
+        }
     }
 
     private fun groupCall(id: String): GroupCall = System.currentTimeMillis().let { GroupCall(id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), it, it, null, ownStart = false, joinedAtMs = null) }

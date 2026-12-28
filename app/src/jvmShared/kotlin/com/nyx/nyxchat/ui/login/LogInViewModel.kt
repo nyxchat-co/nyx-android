@@ -59,6 +59,8 @@ data class LogInUiState(
     val pinFirst: Boolean = false,
     /** The encrypt cipher of the one-time enrolment prompt that follows a PIN login; null when none is due. */
     val biometricEnrolCipher: Cipher? = null,
+    /** The Keystore still takes the unlocked phone for locked, so the system is to ask for the phone's own PIN or pattern. */
+    val phoneUnlockDue: Boolean = false,
     /** This build cannot read the chats on the phone, and the person is asked to update. */
     val chatsUnreadable: Boolean = false,
     /** The database with the chats is damaged, found at this PIN or in the session it opened. */
@@ -102,6 +104,9 @@ constructor(
      */
     var typedPin: String = ""
         private set
+
+    /** The PIN whose check waits for the phone's own ([LogInUiState.phoneUnlockDue]), in memory until that is answered. */
+    private var pinOnHold: String? = null
 
     // The biometric prompt opens by itself once per visit to this screen. Dismissing it leaves
     // the fingerprint button to open it again, and a reload must not reopen it uninvited.
@@ -365,15 +370,16 @@ constructor(
     /**
      * Starts the check of a PIN unless one is already running: every check counts an attempt, so a
      * second call during the Argon2 check would burn a second attempt for the one PIN typed. The
-     * flag is set before the launch, so a second call in the same frame is turned away too.
+     * flag is set before the launch, so a second call in the same frame is turned away too. The phone's
+     * own unlock is asked for once per typed PIN ([mayAskPhone]).
      */
-    private fun validatePin(enteredPin: String) {
+    private fun validatePin(enteredPin: String, mayAskPhone: Boolean = true) {
         if (isValidating) return
         isValidating = true
         typedPin = ""
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
-                checkPin(enteredPin)
+                checkPin(enteredPin, mayAskPhone)
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -382,7 +388,15 @@ constructor(
         }
     }
 
-    private suspend fun checkPin(enteredPin: String) {
+    /** The system's prompt for the phone's own PIN has ended; once it passed, the Keystore opens and the PIN on hold is checked again. */
+    fun onPhoneUnlockAnswered(unlocked: Boolean) {
+        val pin = pinOnHold ?: return
+        pinOnHold = null
+        _uiState.value = _uiState.value.copy(phoneUnlockDue = false)
+        if (unlocked) validatePin(pin, mayAskPhone = false)
+    }
+
+    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean) {
         // The unlock and the start of the session are one step, so the close of a lock cannot
         // zero the keys between them. Navia initialises for returning users inside it.
         // It runs before loginSuccess, which navigates to HOME: the session is open
@@ -448,12 +462,15 @@ constructor(
                     ValidatePinUseCase.Result.ErrorType.VALIDATION_ERROR -> R.string.login_pin_check_failed
                     ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED -> R.string.login_unlock_phone_first
                 }
+                val asksPhone = mayAskPhone && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
+                if (asksPhone) pinOnHold = enteredPin
                 _uiState.value =
                     _uiState.value.copy(
                         showError = true,
                         errorMessage = strings.getString(errorRes),
                         pinLength = 0,
                         shouldResetPin = true,
+                        phoneUnlockDue = asksPhone,
                     )
             }
         }

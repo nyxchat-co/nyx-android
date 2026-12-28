@@ -35,6 +35,10 @@ class BindingVerdictTest {
             Case("use refused, first", UserNotAuthenticatedException(), null, deviceUnlocked = true, strike = 1, verdict = BindingVerdict.RETRY),
             Case("use refused, second", UserNotAuthenticatedException(), null, deviceUnlocked = true, strike = 2, verdict = BindingVerdict.REFUSED),
             Case("use refused, wrapped", InvalidKeyException("init failed", UserNotAuthenticatedException()), null, deviceUnlocked = true, strike = 2, verdict = BindingVerdict.REFUSED),
+            Case("use refused by Android 15 and later, first", InvalidKeyException("Keystore operation failed"), locked, deviceUnlocked = true, strike = 1, verdict = BindingVerdict.RETRY),
+            Case("use refused by Android 15 and later, second", InvalidKeyException("Keystore operation failed"), locked, deviceUnlocked = true, strike = 2, verdict = BindingVerdict.REFUSED),
+            Case("use refused by Android 15 and later, device locked", InvalidKeyException("Keystore operation failed"), locked, deviceUnlocked = false, strike = 1, verdict = BindingVerdict.RETHROW),
+            Case("use failed otherwise", InvalidKeyException("Keystore operation failed"), KeyStoreException.ERROR_KEY_CORRUPTED, deviceUnlocked = true, strike = 1, verdict = BindingVerdict.RETHROW),
             Case("generation refused, device locked", generation, locked, deviceUnlocked = false, strike = 1, verdict = BindingVerdict.RETHROW),
             Case("use refused, device locked by the retry", UserNotAuthenticatedException(), null, deviceUnlocked = false, strike = 2, verdict = BindingVerdict.RETHROW),
             Case("generation failed in the Keystore", generation, KeyStoreException.ERROR_INTERNAL_SYSTEM_ERROR, deviceUnlocked = true, strike = 1, verdict = BindingVerdict.RETHROW),
@@ -67,5 +71,24 @@ class BindingVerdictTest {
         assertThrows(UserNotAuthenticatedException::class.java) {
             withBindingRetry(deviceUnlocked = { false }, settle = {}) { throw UserNotAuthenticatedException() }
         }
+    }
+
+    @Test
+    fun `DEVICE_LOCKED on an unlocked phone is a stale lock state, not a key that cannot be used`() {
+        val deviceLocked = KeyStoreException::class.java.getConstructor(Int::class.java, String::class.java).newInstance(KM_ERROR_DEVICE_LOCKED, "device is locked")
+        val stale = mapOf(
+            InvalidKeyException("Keystore operation failed", deviceLocked) to true,
+            UserNotAuthenticatedException() to false,
+        )
+        for ((error, expected) in stale) {
+            val refusal = assertThrows(UnlockedDeviceBindingRefusedException::class.java) {
+                withBindingRetry(deviceUnlocked = { true }, settle = {}) { throw error }
+            }
+            assertEquals(error.toString(), expected, refusal.lockStateStale)
+        }
+    }
+
+    private companion object {
+        const val KM_ERROR_DEVICE_LOCKED = -72
     }
 }

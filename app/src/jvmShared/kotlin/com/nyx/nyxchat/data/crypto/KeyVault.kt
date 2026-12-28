@@ -129,7 +129,8 @@ internal constructor(
          * The Keystore refuses the KEK key's unlocked-device binding while the phone is unlocked:
          * the phone was unlocked in a way that left the Keystore locked (a fingerprint, on some
          * phones). Says nothing about the PIN; an unlock of the phone with its PIN or pattern lets
-         * the next try through, and the vault then moves to the unbound key ([moveToUnboundKeyIfDue]).
+         * the next try through, and the vault then moves to the unbound key ([moveToUnboundKeyIfDue]),
+         * unless only the lock state the Keystore keeps was stale ([UnlockedDeviceBindingRefusedException.lockStateStale]).
          */
         data object DeviceUnlockNeeded : Unlock
 
@@ -333,6 +334,7 @@ internal constructor(
                 throw e
             } catch (e: UnlockedDeviceBindingRefusedException) {
                 logger.security("Vault KEK key refused: the phone is unlocked but its Keystore is not")
+                if (e.lockStateStale) return Unlock.DeviceUnlockNeeded
                 try {
                     unboundMoveMarker.createNewFile()
                 } catch (markerFailure: IOException) {

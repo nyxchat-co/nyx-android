@@ -42,6 +42,7 @@ import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.login.LogInViewModel
+import com.nyx.nyxchat.ui.login.PhoneUnlockEffect
 import com.nyx.nyxchat.ui.login.PinInputSection
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -172,6 +173,7 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
     val ui by login.uiState.collectAsState()
     LaunchedEffect(Unit) { login.loadUserData() }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
+    PhoneUnlockEffect(ui.phoneUnlockDue, login)
     PinInputSection(
         isError = ui.showError,
         errorMessage = ui.errorMessage,
