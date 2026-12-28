@@ -5,12 +5,14 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
+import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,16 +64,12 @@ class LockScreenCallsOffer internal constructor(
     }
 
     override fun onHiddenRing() {
-        hiddenMarker.parentFile?.mkdirs()
-        hiddenMarker.createNewFile()
-        _ringHidden.value = true
+        if (record(hiddenMarker)) _ringHidden.value = true
     }
 
     override fun onMissedCall() {
         if (marker.exists() || !isColorOs() || canDrawOverlays()) return
-        pending.value = true
-        pendingMarker.parentFile?.mkdirs()
-        pendingMarker.createNewFile()
+        if (record(pendingMarker)) pending.value = true
     }
 
     override fun recheck() {
@@ -80,14 +78,26 @@ class LockScreenCallsOffer internal constructor(
 
     override fun shown() {
         _shownInProcess.value = true
-        val record = if (_ringHidden.value) switchesMarker else marker
-        record.parentFile?.mkdirs()
-        record.createNewFile()
+        record(if (_ringHidden.value) switchesMarker else marker)
+    }
+
+    /** False when the phone could not store [file], as with a full disk: a sheet is not worth a crash in the middle of a ring. */
+    private fun record(file: File): Boolean = try {
+        file.parentFile?.mkdirs()
+        file.createNewFile()
+        true
+    } catch (e: IOException) {
+        Logger.w(TAG, "Call sheet not recorded: ${e.javaClass.simpleName}")
+        false
     }
 
     override fun dismiss() {
         if (_ringHidden.value) switchesOffered.value = true
         pending.value = false
         pendingMarker.delete()
+    }
+
+    private companion object {
+        const val TAG = "LockScreenCallsOffer"
     }
 }

@@ -62,6 +62,20 @@ class LockScreenCallsOfferTest {
     }
 
     @Test
+    fun `should show no sheet and not fail where nothing can be stored`() = runTest {
+        // Given - a directory that cannot be made, as on a full disk
+        val offer = newOffer(File(folder.newFile("not-a-directory"), "offered"))
+
+        // When
+        offer.onMissedCall()
+        offer.onHiddenRing()
+        offer.shown()
+
+        // Then
+        assertEquals(listOf(false, false), listOf(offer.visible.first(), offer.ringHidden.value))
+    }
+
+    @Test
     fun `should not show the sheet off ColorOS or with the permission granted`() = runTest {
         // Given
         colorOs = false
