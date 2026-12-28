@@ -239,7 +239,7 @@ class GroupCallRuntime @Inject constructor(
 
     override fun callsOf(groupId: String): Flow<List<GroupCall>> = calls.observeFor(groupId)
 
-    override suspend fun peek(call: GroupCall): GroupCallPeek = gate.peek(call)
+    override suspend fun peek(call: GroupCall): GroupCallPeek = gate.peek(call, patient = true)
 
     override suspend fun callToJoin(groupId: String, except: String?): String? {
         val open = openCalls(calls.observeFor(groupId).firstOrNull().orEmpty(), sightings.hidden.value).filter { it.callId != except }

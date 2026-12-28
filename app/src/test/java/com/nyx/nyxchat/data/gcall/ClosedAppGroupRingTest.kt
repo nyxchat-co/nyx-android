@@ -317,7 +317,7 @@ class ClosedAppGroupRingTest {
         }
         private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
         private val controller: GroupCallController = mock { on { state } doReturn MutableStateFlow(GroupCallState()) }
-        private val gate: GroupCallGatePort = mock { onBlocking { peek(any(), any()) } doReturn GroupCallPeek(2) }
+        private val gate: GroupCallGatePort = mock { onBlocking { peek(any(), any(), any()) } doReturn GroupCallPeek(2) }
         private val endCheck = GroupCallEndCheck({ controller }, test.backgroundScope)
         private val clock = StorageClock { now }
         private val ringer = GroupCallRingNotifier(app, notifications, callRinger) { runtime }

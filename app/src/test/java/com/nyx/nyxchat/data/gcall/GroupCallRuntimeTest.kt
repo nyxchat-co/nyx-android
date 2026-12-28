@@ -322,6 +322,21 @@ class GroupCallRuntimeTest {
     }
 
     @Test
+    fun `only the strip's peek has the time of a join`() = runTest {
+        val patience = mutableListOf<Boolean>()
+        val gate = object : Gate(grant) {
+            override suspend fun peek(room: String, auth: String, patient: Boolean) = GroupCallPeek(1).also { patience += patient }
+        }
+        val runtime = runtime(RecordingOutbox(), gate, Room())
+        val call = liveCall("0", ageMs = 0)
+
+        runtime.peek(call)
+        runtime.peekOnce(call)
+
+        assertEquals(listOf(true, false), patience)
+    }
+
+    @Test
     fun `the lower of two calls started at once is joined by itself only where no sheet is needed`() {
         listOf(false to 2, true to 1).forEach { (tor, rooms) ->
             runTest {
@@ -331,7 +346,7 @@ class GroupCallRuntimeTest {
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 whenever(calls.get(lower.callId)).thenReturn(lower)
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(1)
+                    override suspend fun peek(room: String, auth: String, patient: Boolean) = GroupCallPeek(1)
                 }
                 val runtime = runtime(RecordingOutbox(), gate, room, tor = MutableStateFlow(tor))
                 assertNull(runtime.start(GROUP_ID, video = false, warned = tor))
@@ -364,7 +379,7 @@ class GroupCallRuntimeTest {
                 val known = MutableStateFlow(emptyList<GroupCall>())
                 var asked = 0
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String) = case.answers[asked++]
+                    override suspend fun peek(room: String, auth: String, patient: Boolean) = case.answers[asked++]
                 }
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 whenever(calls.get(lower.callId)).thenReturn(lower)
@@ -403,7 +418,7 @@ class GroupCallRuntimeTest {
                 val rows = MutableStateFlow(emptyList<GroupCall>())
                 var asked = 0
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String): GroupCallPeek {
+                    override suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek {
                         if (room != GroupCallSecrets.room(lowest.secret!!)) return GroupCallPeek(1)
                         delay(2_000)
                         return GroupCallPeek(case.lowest[asked++])
@@ -439,7 +454,7 @@ class GroupCallRuntimeTest {
                 val lower = liveCall("00000", ageMs = case.clockOffMs)
                 val rows = MutableStateFlow(if (case.inBaseline) listOf(lower) else emptyList())
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(1)
+                    override suspend fun peek(room: String, auth: String, patient: Boolean) = GroupCallPeek(1)
                 }
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(rows)
                 whenever(calls.get(lower.callId)).thenReturn(lower)
@@ -560,7 +575,7 @@ class GroupCallRuntimeTest {
                 val known = MutableStateFlow(listOfNotNull(left.takeIf { case.leftIsLive }, other))
                 var count = case.peek
                 val gate = object : Gate(grant) {
-                    override suspend fun peek(room: String, auth: String) = GroupCallPeek(count)
+                    override suspend fun peek(room: String, auth: String, patient: Boolean) = GroupCallPeek(count)
                 }
                 whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
                 listOfNotNull(left, other, lower).forEach { whenever(calls.get(it.callId)).thenReturn(it) }
@@ -598,7 +613,7 @@ class GroupCallRuntimeTest {
     fun `hanging up while the open calls are asked ends everything`() = runTest {
         val answer = CompletableDeferred<GroupCallPeek>()
         val gate = object : Gate(grant) {
-            override suspend fun peek(room: String, auth: String) = answer.await()
+            override suspend fun peek(room: String, auth: String, patient: Boolean) = answer.await()
         }
         val left = liveCall("0dead", ageMs = 0)
         whenever(calls.observeFor(GROUP_ID)).thenReturn(flowOf(listOf(left, liveCall("1other", ageMs = 0))))

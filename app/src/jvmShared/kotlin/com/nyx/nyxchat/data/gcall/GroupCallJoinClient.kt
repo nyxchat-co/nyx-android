@@ -55,11 +55,11 @@ import kotlin.coroutines.resume
  * and the call itself each [hold] the key while they ask about the room and [release] it after, and so does each request while it is
  * on its way; the port closes when the last holder gave it back, so nobody cuts the circuit from under another one's join.
  *
- * A peek takes [PEEK_BUDGET_MS] at most and a join [JOIN_ATTEMPT_MS]: the request is cancelled then, and the answer is unknown.
- * The joins of a call go to the onion host that answered last, and every third one after failures to a spare, which may not be up. A
- * peek that failed does not send a join there. After a failed join the room goes on under a key of its own again: Arti keeps a circuit
- * it does not know to be dead, and a connection that is stuck, for the next request with the same key. After [KEYS_PER_ROOM] keys the
- * first one comes round again.
+ * A peek takes [PEEK_BUDGET_MS] at most, and a patient one, as a join, [JOIN_ATTEMPT_MS]: the request is cancelled then, and the
+ * answer is unknown. The joins of a call go to the onion host that answered last, and every third one after failures to a spare, which
+ * may not be up; so do the peeks, counted apart. After a failed join, and a patient peek that got no answer, the room goes on under a
+ * key of its own again: Arti keeps a circuit it does not know to be dead, and a connection that is stuck, for the next request with the
+ * same key. After [KEYS_PER_ROOM] keys the first one comes round again.
  * Nothing here logs a URL, a room or a token.
  */
 @Singleton
@@ -71,6 +71,7 @@ class GroupCallJoinClient internal constructor(
     private val releaseKey: (isolationKey: String) -> Unit,
     private val onionHosts: OnionHosts,
     private val joinAttemptMs: Long = JOIN_ATTEMPT_MS,
+    private val peekBudgetMs: Long = PEEK_BUDGET_MS,
 ) {
     @Inject
     constructor(
@@ -88,14 +89,18 @@ class GroupCallJoinClient internal constructor(
         onionHosts,
     )
 
-    /** The onion host that answered last, and the one the next peek asks. */
+    /** The onion host that answered last. */
     private val answeredHost = AtomicInteger(0)
-    private val peekHost = AtomicInteger(0)
+
+    /** The peeks in a row that failed. */
+    private val failedPeeks = AtomicInteger(0)
 
     /** A room somebody asks about. */
     private class HeldRoom {
         var holders = 0
-        var failedJoins = 0
+
+        /** The joins that failed and the patient peeks without an answer. */
+        var lostRequests = 0
 
         /** The keys whose port may be open. */
         val opened = LinkedHashSet<String>()
@@ -109,7 +114,7 @@ class GroupCallJoinClient internal constructor(
         val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + spareOf(failed)) } ?: Answer.TIMED_OUT
         val grant = if (answer.code in 200..299) parseGrant(answer.text) else null
         if (grant != null) return@withContext GroupCallJoinResult.Granted(grant)
-        synchronized(held) { held[room]?.let { it.failedJoins++ } }
+        synchronized(held) { held[room]?.let { it.lostRequests++ } }
         DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcomeOf(answer), DiagKey.ICE to 0)
         GroupCallJoinResult.Failed(
             when (answer.code) {
@@ -120,7 +125,7 @@ class GroupCallJoinClient internal constructor(
         )
     }
 
-    /** How many places after the host that answered last the join after [failed] others goes: none, but for each third one. */
+    /** How many places after the host that answered last the request after [failed] others goes: none, but for each third one. */
     private fun spareOf(failed: Int): Int {
         val spares = onionHosts.hosts.size - 1
         return if (spares < 1 || failed % 3 != 2) 0 else 1 + failed / 3 % spares
@@ -138,11 +143,16 @@ class GroupCallJoinClient internal constructor(
     /**
      * How many are in [room] now (`POST /gcall/peek`), with the same proof as a join and no pseudonym. Only a whole `{"n": k}` is a
      * count, and anything else is unknown, with its `Retry-After` when it gave one. A 404 with the mediator's own body says that it
-     * holds no such room; a proxy or a mediator without the route answers with another body.
+     * holds no such room; a proxy or a mediator without the route answers with another body. A [patient] one has the time of a join,
+     * in which a new circuit can come up, and leaves a circuit that gave no answer.
      */
-    suspend fun peek(room: String, auth: String): GroupCallPeek = withContext(Dispatchers.IO) {
+    suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).toString().toRequestBody(JSON)
-        val answer = withTimeoutOrNull(PEEK_BUDGET_MS) { send(room, PEEK_PATH, body, peekHost.get()) } ?: return@withContext GroupCallPeek(null)
+        val host = answeredHost.get() + spareOf(failedPeeks.get())
+        val answer = withTimeoutOrNull(if (patient) joinAttemptMs else peekBudgetMs) { send(room, PEEK_PATH, body, host) } ?: Answer.TIMED_OUT
+        val lost = answer === Answer.TIMED_OUT || answer === Answer.NONE
+        if (lost || answer.code >= 500) failedPeeks.incrementAndGet()
+        if (lost && patient) synchronized(held) { held[room]?.let { it.lostRequests++ } }
         when (answer.code) {
             in 200..299 -> GroupCallPeek(parseCount(answer.text))
             else -> GroupCallPeek(null, answer.retryAfterSeconds?.let { it * 1_000L }, notFound = answer.code == 404 && isNotFound(answer.text))
@@ -191,16 +201,14 @@ class GroupCallJoinClient internal constructor(
             // Noted before the port opens: a request that is cancelled meanwhile would leave it open
             val key = synchronized(held) {
                 val use = held.getValue(room)
-                isolationKey(room, use.failedJoins % KEYS_PER_ROOM).also(use.opened::add)
+                isolationKey(room, use.lostRequests % KEYS_PER_ROOM).also(use.opened::add)
             }
             client = onionClient(key)
             val index = Math.floorMod(host, hosts.size)
             val answer = post(client, HttpUrl.Builder().scheme("http").host(hosts[index]).encodedPath(path).build(), body)
             if (answer.code in 200..299 || answer.code == 404 || answer.code == 429) {
                 answeredHost.set(index)
-                peekHost.set(index)
-            } else if (path == PEEK_PATH) {
-                peekHost.set(index + 1)
+                failedPeeks.set(0)
             }
             return answer
         } catch (e: TorNotRunningException) {

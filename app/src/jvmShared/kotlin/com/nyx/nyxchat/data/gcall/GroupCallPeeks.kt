@@ -7,10 +7,10 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** How many are in [call]'s room now, on the route a join of it takes; a call whose secret is gone has an empty room. */
-internal suspend fun GroupCallGatePort.peek(call: GroupCall): GroupCallPeek {
+/** How many are in [call]'s room now, on the route a join of it takes; a call whose secret is gone has an empty room. [patient] when nobody waits for the answer. */
+internal suspend fun GroupCallGatePort.peek(call: GroupCall, patient: Boolean = false): GroupCallPeek {
     val secret = call.secret ?: return GroupCallPeek(0)
-    return peek(GroupCallSecrets.room(secret), Base64Url.encode(GroupCallSecrets.joinToken(secret)))
+    return peek(GroupCallSecrets.room(secret), Base64Url.encode(GroupCallSecrets.joinToken(secret)), patient)
 }
 
 /** The same as [peek] for a decision that cannot wait: null when it does not come back within [CallConstants.QUEUED_OFFER_HOLD_MS], and a room the mediator does not hold is empty. */

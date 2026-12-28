@@ -84,7 +84,7 @@ class GroupCallGate @Inject constructor(
 
     override suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult = joiner.join(room, auth, pid, failed)
 
-    override suspend fun peek(room: String, auth: String): GroupCallPeek = joiner.peek(room, auth)
+    override suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek = joiner.peek(room, auth, patient)
 
     override fun hold(room: String) = joiner.hold(room)
 

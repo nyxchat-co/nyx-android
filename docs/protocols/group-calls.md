@@ -230,7 +230,7 @@ closed first, so nobody is in the call twice; the SFU can show our earlier seat 
 whose rooms do not connect or are lost within 30 s, and then ends. A call that loses its room later than that asks for the next seat at once,
 and one that loses it earlier after the same waits. Over Tor each attempt after a failure has another circuit, and goes to the onion host
 that answered last, but for every third one of the call, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
-holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join. (Android.)
+holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join.
 
 Every refusal is one sentence:
 
@@ -375,9 +375,11 @@ an empty one, which is the call the person asked for. A call that was not confir
 level is raised to Medium or Maximum during it.
 The selected local candidate must be a relay candidate, or the call is left.
 
-At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins, counted round to 7,
+At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins and unanswered peeks of the banner, counted round to 7,
 on a client that shares no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
 circuit would tie the room to it. The banner, a ringing call's watch, a tap and the call itself each hold the key while they ask
 about the room; the port is opened at the first request and closed when the last holder gives it back, so the banner that stops
-asking never cuts the circuit of a join in flight. Every peek has a hard budget of 3 s: the request is cancelled then and the
-answer is unknown. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.
+asking never cuts the circuit of a join in flight. A peek for a tap, a ring or the check of an end has a hard budget of 3 s, and one for
+the banner, which nobody waits for, 10 s, as a join: the request is cancelled then and the answer is unknown. A peek of the banner without
+an answer moves the room to its next key, so to a new circuit; the port before stays open for a join or a call that uses it, and the peek
+does not count towards the tries of a call. Every third peek after failures in a row asks the spare onion host. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.

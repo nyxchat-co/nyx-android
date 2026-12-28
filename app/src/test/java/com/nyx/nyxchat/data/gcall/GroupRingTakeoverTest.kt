@@ -77,7 +77,7 @@ class GroupRingTakeoverTest {
         }
         private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
         private val gate: GroupCallGatePort = mock {
-            onBlocking { peek(any(), any()) } doSuspendableAnswer {
+            onBlocking { peek(any(), any(), any()) } doSuspendableAnswer {
                 delay(peekTakes)
                 GroupCallPeek(inRoom)
             }

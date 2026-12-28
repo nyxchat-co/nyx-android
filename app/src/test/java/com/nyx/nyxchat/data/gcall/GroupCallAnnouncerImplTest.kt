@@ -54,7 +54,7 @@ class GroupCallAnnouncerImplTest {
 
         override suspend fun join(room: String, auth: String, pid: String, failed: Int) = error("not asked")
 
-        override suspend fun peek(room: String, auth: String): GroupCallPeek {
+        override suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek {
             peeks++
             kotlinx.coroutines.delay(takes)
             return answer

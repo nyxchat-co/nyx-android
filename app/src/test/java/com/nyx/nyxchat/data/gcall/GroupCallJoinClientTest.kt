@@ -90,7 +90,7 @@ class GroupCallJoinClientTest {
             val http = OkHttpClient.Builder().addInterceptor { chain ->
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
             }.build()
-            val answer = GroupCallJoinClient(routeStore(torForAll = false), http, "https://mediator.example.org".toHttpUrl(), Tor().client, {}, OnionFixtures.hosts).peek("room-a", "auth")
+            val answer = GroupCallJoinClient(routeStore(torForAll = false), http, "https://mediator.example.org".toHttpUrl(), Tor().client, {}, OnionFixtures.hosts).peek("room-a", "auth", patient = false)
 
             assertEquals("$code $body", notFound, answer.notFound)
             assertEquals("$code $body", null, answer.count)
@@ -126,8 +126,8 @@ class GroupCallJoinClientTest {
         client.hold("room-a")
         client.hold("room-b")
 
-        client.peek("room-a", "auth")
-        client.peek("room-b", "auth")
+        client.peek("room-a", "auth", patient = false)
+        client.peek("room-b", "auth", patient = false)
         client.join("room-a", "auth", "pid")
         client.release("room-a")
 
@@ -160,7 +160,7 @@ class GroupCallJoinClientTest {
         val tor = Tor()
         val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
 
-        client.peek("room-a", "auth")
+        client.peek("room-a", "auth", patient = false)
 
         assertEquals(listOf("nyx-gcall-room-a"), tor.released)
     }
@@ -172,7 +172,7 @@ class GroupCallJoinClientTest {
         val join = async(Dispatchers.IO) { client.join("room-a", "auth", "pid") }
         tor.entered.await()
 
-        client.peek("room-a", "auth")
+        client.peek("room-a", "auth", patient = false)
 
         assertEquals(emptyList<String>(), tor.released)
         tor.proceed.countDown()
@@ -200,7 +200,7 @@ class GroupCallJoinClientTest {
         client.release("room-a")
         assertEquals("the next tap, while the chat still shows the call", listOf(live, live, live), asked())
 
-        client.peek("room-b", "auth")
+        client.peek("room-b", "auth", patient = false)
         client.join("room-b", "auth", "pid")
         assertEquals("a peek that failed moves only the peeks", listOf(live, live), asked())
 
@@ -306,7 +306,7 @@ class GroupCallJoinClientTest {
         val client = GroupCallJoinClient(routeStore(torForAll = true), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
 
         val started = System.nanoTime()
-        val answer = client.peek("room-a", "auth")
+        val answer = client.peek("room-a", "auth", patient = false)
         val tookMs = (System.nanoTime() - started) / 1_000_000
         proceed.countDown()
 
@@ -316,12 +316,52 @@ class GroupCallJoinClientTest {
     }
 
     @Test
+    fun `a peek nobody waits for has the time of a join, and leaves a circuit that gave no answer to whoever is on it`() = runBlocking {
+        val first = "nyx-gcall-room-a"
+        listOf(
+            Triple(true, listOf(null, 2), listOf(first, "$first-1")),
+            Triple(false, listOf(null, null), listOf(first, first)),
+        ).forEach { (patient, counts, keys) ->
+            val made = CopyOnWriteArrayList<String>()
+            val released = CopyOnWriteArrayList<String>()
+            val hosts = CopyOnWriteArrayList<String>()
+            val silent = CountDownLatch(1)
+            val client = GroupCallJoinClient(
+                routeStore(torForAll = true),
+                OkHttpClient(),
+                null,
+                { key ->
+                    made += key
+                    OkHttpClient.Builder().addInterceptor { chain ->
+                        hosts += chain.request().url.host
+                        if (key == first) silent.await() else Thread.sleep(200)
+                        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("").body("""{"n":2}""".toResponseBody()).build()
+                    }.build()
+                },
+                released::add,
+                OnionFixtures.hosts,
+                joinAttemptMs = 1_000,
+                peekBudgetMs = 50,
+            )
+            client.hold("room-a")
+
+            assertEquals("patient: $patient", counts, List(2) { client.peek("room-a", "auth", patient).count })
+            assertEquals("patient: $patient", keys, made)
+            assertEquals("the same host", 1, hosts.toSet().size)
+            assertEquals("no port closes under a join or a call", emptyList<String>(), released)
+            client.release("room-a")
+            assertEquals(keys.distinct(), released)
+            silent.countDown()
+        }
+    }
+
+    @Test
     fun `off Tor a request opens no isolation key and there is none to give back`() = runBlocking {
         val tor = Tor()
         val client = GroupCallJoinClient(routeStore(torForAll = false), OkHttpClient(), null, tor.client, tor.released::add, OnionFixtures.hosts)
 
         client.hold("room-a")
-        client.peek("room-a", "auth")
+        client.peek("room-a", "auth", patient = false)
         client.release("room-a")
 
         assertEquals(emptyList<String>(), tor.made + tor.released)
