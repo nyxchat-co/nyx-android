@@ -36,9 +36,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import livekit.LivekitModels
@@ -66,12 +70,19 @@ import javax.inject.Singleton
  * - **VP8 only**, software codecs, as in the 1:1 engine, and no automatic audio routing: the call service owns the route.
  */
 @Singleton
-class LiveKitGroupCallMedia @Inject constructor(
-    @ApplicationContext private val context: Context,
+class LiveKitGroupCallMedia internal constructor(
     private val runtime: WebRtcRuntime,
-    private val http: GroupCallHttpClient,
+    private val makeRoom: (ratchetSalt: ByteArray, confirmed: () -> Boolean) -> KeyedRoom,
 ) : GroupCallMediaPort,
     GroupCallVideo {
+    @Inject
+    constructor(@ApplicationContext context: Context, runtime: WebRtcRuntime, http: GroupCallHttpClient) : this(
+        runtime,
+        { ratchetSalt, confirmed -> liveKitRoom(context, runtime, http, ratchetSalt, confirmed) },
+    )
+
+    /** A room that is not connected yet, and the provider its frame cryptors take their keys from. */
+    internal class KeyedRoom(val room: Room, val keys: BaseKeyProvider)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -126,44 +137,23 @@ class LiveKitGroupCallMedia @Inject constructor(
 
     override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
         close()
-        // The key provider is native too: a group call that is the first call of the process loads the library first
-        try {
-            runtime.prepareLiveKit()
+        val made = try {
+            makeRoom(ratchetSalt, confirmed)
         } catch (e: LinkageError) {
-            mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
+            null
+        } catch (e: Exception) {
+            Logger.w(TAG, "Group call room not made: ${e.javaClass.simpleName}")
+            null
+        }
+        if (made == null) {
+            dropped(GroupCallFailure.MEDIA)
             return
         }
-        val provider = BaseKeyProvider(
-            ratchetSalt = String(ratchetSalt, Charsets.UTF_8),
-            uncryptedMagicBytes = MAGIC,
-            ratchetWindowSize = RATCHET_WINDOW,
-            enableSharedKey = false,
-            failureTolerance = -1,
-            keyRingSize = KEY_RING,
-            discardFrameWhenCryptorNotReady = true,
-            keyDerivationAlgorithm = GroupCallWebRtc.hkdf,
-            keySize = KeyProviderKeySize.BITS_256,
-        )
-        synchronized(keyProviderLock) {
-            keyProvider = provider
-            latestKeys.replay { id, key, index -> provider.rtcKeyProvider.setKey(id, index, key) }
-        }
-        localPid = pid
-        val overrides = LiveKitOverrides(
-            okHttpClient = http.create(confirmed),
-            videoEncoderFactory = GroupCallWebRtc.encoderFactory(),
-            videoDecoderFactory = GroupCallWebRtc.decoderFactory(),
-            audioOptions = AudioOptions(audioHandler = NoAudioHandler()),
-            eglBase = runtime.eglBase,
-        )
-        val next = try {
-            LiveKit.create(context, RoomOptions(adaptiveStream = false, dynacast = false, e2eeOptions = E2EEOptions(keyProvider = provider)), overrides)
-        } catch (e: LinkageError) {
-            mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
+        val next = made.room
+        if (!open(made, pid, attempt = currentCoroutineContext().job)) {
+            next.release()
             return
         }
-        room = next
-        job = scope.launch { listen(next) }
         val connected = try {
             next.connect(grant.sfuUrl, grant.token, ConnectOptions(autoSubscribe = false, rtcConfig = GroupCallWebRtc.relayConfig(grant.iceServers)))
             true
@@ -176,16 +166,39 @@ class LiveKitGroupCallMedia @Inject constructor(
         if (!connected) {
             // The next attempt is under another pseudonym, and this one must not come up late beside it
             if (room === next) close()
-            mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
+            dropped(GroupCallFailure.UNAVAILABLE)
             return
         }
-        if (!relayOnly(next)) {
+        val relayed = relayOnly(next)
+        // Its own event told of the loss, and the call may be on its way into another room
+        if (room !== next || next.state == Room.State.DISCONNECTED) return
+        if (!relayed) {
             close()
-            mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
+            dropped(GroupCallFailure.MEDIA)
             return
         }
         withContext(Dispatchers.Main.immediate) { next.remoteParticipants.values.forEach { announce(it, existing = true) } }
         mutableEvents.tryEmit(GroupCallMediaEvent.Connected)
+    }
+
+    /** Says why the attempt came to nothing, unless it was given up: the call is over then, or in another room. */
+    private suspend fun dropped(failure: GroupCallFailure) {
+        currentCoroutineContext().ensureActive()
+        mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(failure))
+    }
+
+    /** Makes [made] the room of the call, but not for an [attempt] given up while it was being made: [close] found no room then. */
+    @Synchronized
+    private fun open(made: KeyedRoom, pid: String, attempt: Job): Boolean {
+        if (!attempt.isActive) return false
+        synchronized(keyProviderLock) {
+            keyProvider = made.keys
+            latestKeys.replay { id, key, index -> made.keys.rtcKeyProvider.setKey(id, index, key) }
+        }
+        localPid = pid
+        room = made.room
+        job = scope.launch { listen(made.room) }
+        return true
     }
 
     override suspend fun disconnect() {
@@ -197,19 +210,19 @@ class LiveKitGroupCallMedia @Inject constructor(
     }
 
     private suspend fun close() {
-        synchronized(this) {
+        val old = synchronized(this) {
             facing.reset()
             views.filterValues { it == null }.keys.forEach { it.setMirror(true) }
-        }
-        val old = room ?: return
-        room = null
-        job?.cancel()
-        job = null
+            job?.cancel()
+            job = null
+            room.also { room = null }
+        } ?: return
         old.disconnect()
         old.release()
         synchronized(keyProviderLock) { keyProvider = null }
         localPid = null
-        withContext(Dispatchers.Main.immediate) { sids.clear() }
+        // Also for an attempt that is given up here: the next room would take the sessions of this one for its own
+        withContext(NonCancellable + Dispatchers.Main.immediate) { sids.clear() }
     }
 
     override fun setMicrophone(enabled: Boolean) {
@@ -421,5 +434,29 @@ class LiveKitGroupCallMedia @Inject constructor(
         const val RATCHET_WINDOW = 16
         const val GUARD_LOOKS = 15
         const val GUARD_WAIT_MS = 1_000L
+
+        fun liveKitRoom(context: Context, runtime: WebRtcRuntime, http: GroupCallHttpClient, ratchetSalt: ByteArray, confirmed: () -> Boolean): KeyedRoom {
+            // The key provider is native too: a group call that is the first call of the process loads the library first
+            runtime.prepareLiveKit()
+            val provider = BaseKeyProvider(
+                ratchetSalt = String(ratchetSalt, Charsets.UTF_8),
+                uncryptedMagicBytes = MAGIC,
+                ratchetWindowSize = RATCHET_WINDOW,
+                enableSharedKey = false,
+                failureTolerance = -1,
+                keyRingSize = KEY_RING,
+                discardFrameWhenCryptorNotReady = true,
+                keyDerivationAlgorithm = GroupCallWebRtc.hkdf,
+                keySize = KeyProviderKeySize.BITS_256,
+            )
+            val overrides = LiveKitOverrides(
+                okHttpClient = http.create(confirmed),
+                videoEncoderFactory = GroupCallWebRtc.encoderFactory(),
+                videoDecoderFactory = GroupCallWebRtc.decoderFactory(),
+                audioOptions = AudioOptions(audioHandler = NoAudioHandler()),
+                eglBase = runtime.eglBase,
+            )
+            return KeyedRoom(LiveKit.create(context, RoomOptions(adaptiveStream = false, dynacast = false, e2eeOptions = E2EEOptions(keyProvider = provider)), overrides), provider)
+        }
     }
 }

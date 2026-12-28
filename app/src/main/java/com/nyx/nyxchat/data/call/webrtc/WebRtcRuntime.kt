@@ -2,6 +2,8 @@ package com.nyx.nyxchat.data.call.webrtc
 
 import android.content.Context
 import android.media.AudioAttributes
+import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.diag.DiagNaviaOp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.livekit.android.LiveKit
 import livekit.org.webrtc.EglBase
@@ -9,6 +11,8 @@ import livekit.org.webrtc.PeerConnectionFactory
 import livekit.org.webrtc.SoftwareVideoDecoderFactory
 import livekit.org.webrtc.SoftwareVideoEncoderFactory
 import livekit.org.webrtc.audio.JavaAudioDeviceModule
+import uniffi.navia_core.DiagCode
+import uniffi.navia_core.DiagKey
 import java.util.logging.Level
 import java.util.logging.Logger
 import javax.inject.Inject
@@ -125,15 +129,28 @@ class WebRtcRuntime @Inject constructor(
         /** What LiveKit's own initialization sets (`RTCModule.DEFAULT_FIELD_TRIALS`). */
         const val LIVEKIT_FIELD_TRIALS = "WebRTC-IceHandshakeDtls/Enabled/"
 
+        private const val LIVEKIT_INITIALIZED = "hasInitializedWebrtc"
+
         /** `Logging` sets its logger to ALL while the class loads, so the class loads first. */
         fun muteJavaLog() {
             Class.forName(JAVA_LOGGER)
             Logger.getLogger(JAVA_LOGGER).level = Level.OFF
         }
 
-        /** LiveKit has no option for it; `proguard-rules.pro` keeps the field. */
-        fun skipLiveKitInitialization() {
-            Class.forName("io.livekit.android.dagger.RTCModule").getDeclaredField("hasInitializedWebrtc").apply { isAccessible = true }.setBoolean(null, true)
+        /**
+         * LiveKit has no option for it; `proguard-rules.pro` keeps the field. A version without the field initializes itself as it would
+         * without us, with its logger: calls go on, and the diagnostic log says so.
+         */
+        fun skipLiveKitInitialization(flag: String = LIVEKIT_INITIALIZED) {
+            try {
+                Class.forName("io.livekit.android.dagger.RTCModule").getDeclaredField(flag).apply { isAccessible = true }.setBoolean(null, true)
+            } catch (e: ReflectiveOperationException) {
+                reportLiveKitInitialization()
+            } catch (e: RuntimeException) {
+                reportLiveKitInitialization()
+            }
         }
+
+        private fun reportLiveKitInitialization() = DiagLog.event(DiagCode.NAVIA_ERR, DiagKey.OP to DiagNaviaOp.LIVEKIT_INIT, DiagKey.ERR to 0)
     }
 }

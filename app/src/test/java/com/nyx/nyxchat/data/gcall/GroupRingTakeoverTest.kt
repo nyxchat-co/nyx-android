@@ -237,6 +237,20 @@ class GroupRingTakeoverTest {
             assertFalse(oneToOne.state.asksAddress)
             assertFalse(notFound)
         },
+        Row("nobody answers the question for 45 s, counted from the question", emptyList(), CallPhase.ENDED) {
+            answersOverTor()
+            ring()
+            start()
+            pass(20_000)
+            locks()
+            pass(250)
+            opens()
+            answer()
+            pass(44_500)
+            assertTrue(oneToOne.state.asksAddress)
+            pass(750)
+            assertTrue(notFound)
+        },
         Row("no start comes while it is asked", emptyList(), CallPhase.ENDED) {
             answersOverTor()
             ring()

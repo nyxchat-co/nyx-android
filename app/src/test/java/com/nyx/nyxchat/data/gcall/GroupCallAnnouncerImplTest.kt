@@ -52,7 +52,7 @@ class GroupCallAnnouncerImplTest {
 
         override suspend fun open(ourDid: String, room: String, roomAuth: String) = error("not asked")
 
-        override suspend fun join(room: String, auth: String, pid: String) = error("not asked")
+        override suspend fun join(room: String, auth: String, pid: String, failed: Int) = error("not asked")
 
         override suspend fun peek(room: String, auth: String): GroupCallPeek {
             peeks++

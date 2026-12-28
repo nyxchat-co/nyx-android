@@ -190,9 +190,15 @@ class GroupCallJoinClientTest {
 
         client.hold("room-a")
         // As many as the 30 s of a join hold
-        repeat(11) { client.join("room-a", "auth", "pid") }
+        repeat(11) { client.join("room-a", "auth", "pid", failed = it) }
         client.release("room-a")
         assertEquals(listOf(live, live, spare, live, live, spare, live, live, spare, live, live), asked())
+
+        client.hold("room-a")
+        repeat(2) { client.join("room-a", "auth", "pid", failed = it) }
+        client.join("room-a", "auth", "pid")
+        client.release("room-a")
+        assertEquals("the next tap, while the chat still shows the call", listOf(live, live, live), asked())
 
         client.peek("room-b", "auth")
         client.join("room-b", "auth", "pid")
@@ -200,7 +206,7 @@ class GroupCallJoinClientTest {
 
         up = setOf(spare)
         client.hold("room-c")
-        repeat(4) { client.join("room-c", "auth", "pid") }
+        listOf(0, 1, 2, 0).forEach { client.join("room-c", "auth", "pid", failed = it) }
         client.release("room-c")
         assertEquals("it stays with the host that answered", listOf(live, live, spare, spare), asked())
     }
@@ -229,6 +235,31 @@ class GroupCallJoinClientTest {
         assertEquals("the join after a drop does not go back to the dead one", listOf(false, true, true), granted)
         assertEquals(listOf(dead, "$dead-1", "$dead-1"), made)
         assertEquals(listOf(dead, "$dead-1"), released)
+    }
+
+    @Test
+    fun `however many joins of a room fail, it opens eight keys at most, no two in a row the same, and gives each back once`() = runBlocking {
+        val made = mutableListOf<String>()
+        val released = mutableListOf<String>()
+        val client = GroupCallJoinClient(
+            routeStore(torForAll = true),
+            OkHttpClient(),
+            null,
+            { key ->
+                made += key
+                answering { false }
+            },
+            released::add,
+            OnionFixtures.hosts,
+        )
+        client.hold("room-a")
+
+        repeat(20) { client.join("room-a", "auth", "pid") }
+        client.release("room-a")
+
+        assertEquals(8, made.toSet().size)
+        assertTrue(made.zipWithNext().none { (before, after) -> before == after })
+        assertEquals(made.toSet().toList(), released)
     }
 
     /** A client whose requests are answered with a grant where [up] says so, and fail else. */

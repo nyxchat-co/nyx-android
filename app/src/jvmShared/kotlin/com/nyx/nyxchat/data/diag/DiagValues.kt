@@ -62,6 +62,9 @@ object DiagGroupJoin {
 object DiagNaviaOp {
     const val INIT = 0
     const val PACK = 1
+
+    /** The group call library set libwebrtc up by itself. It is no call of Navia's, but the table has no row for the library. */
+    const val LIVEKIT_INIT = 2
 }
 
 /**

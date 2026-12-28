@@ -100,6 +100,7 @@ Neither holds up the lane it came on.
 | Rings | Over, not started by the member that rang, or no start in time | One missed call |
 | Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
 | Answered | Over | "Call ended" |
+| Answered, and the IP sheet stands unanswered for 45 s | Live | "The group call is not available right now"; the call stays in its chat |
 | Answered | Not started by the member that rang, or no start in time | "The group call is not available right now"; a start that still comes has its own rule |
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
@@ -216,8 +217,10 @@ an HTTP request and the SFU.
 
 A join whose request got no answer in 10 s or a 5xx, or whose room did not connect, is tried again 1 s later, then after 2 s, then every
 3 s, until 30 s after it began; the window says "Connecting" meanwhile. Each attempt is a new pseudonym, and the room of the one before is
-closed first, so nobody is in the call twice. Over Tor each attempt after a failure has a circuit of its own, and goes to the onion host
-that answered last, but for every third one, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
+closed first, so nobody is in the call twice. The mediator gives a room 240 seats for its whole life, so a call takes four in a row at most
+whose rooms do not connect or are lost within 30 s, and then ends. A call that loses its room later than that asks for the next seat at once,
+and one that loses it earlier after the same waits. Over Tor each attempt after a failure has another circuit, and goes to the onion host
+that answered last, but for every third one of the call, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
 holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join. (Android.)
 
 Every refusal is one sentence:
@@ -372,7 +375,7 @@ an empty one, which is the call the person asked for. A call that was not confir
 level is raised to Medium or Maximum during it.
 The selected local candidate must be a relay candidate, or the call is left.
 
-At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins,
+At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins, counted round to 7,
 on a client that shares no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
 circuit would tie the room to it. The banner, a ringing call's watch, a tap and the call itself each hold the key while they ask
 about the room; the port is opened at the first request and closed when the last holder gives it back, so the banner that stops

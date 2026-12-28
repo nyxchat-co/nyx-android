@@ -82,6 +82,7 @@ object GroupRingMerge {
      * @property busy a group call holds the phone
      * @property finishing a 1:1 call that is over still holds it, until its end went out
      * @property ending a member said that the call is over, and its room is being asked
+     * @property askedMs how long the person has been asked about the phone's address
      * @property ageMs how long ago the call reached the mediator, by its ring
      * @property waitOver the start was waited for long enough
      */
@@ -96,6 +97,7 @@ object GroupRingMerge {
         val busy: Boolean,
         val finishing: Boolean,
         val ending: Boolean,
+        val askedMs: Long,
         val ageMs: Long,
         val waitOver: Boolean,
     )
@@ -110,6 +112,8 @@ object GroupRingMerge {
             call == null -> if (waitOver) Outcome.OVER else Outcome.WAIT
             call.status != GroupCallStatus.LIVE || call.groupId != groupId || starter != ringer -> Outcome.OVER
             busy || (finishing && waitOver) -> Outcome.NOTICE
+            // Nobody is there to answer, and the wait holds Tor and the call screen
+            askedMs >= GroupCallRules.RING_MAX_AGE_MS -> Outcome.OVER
             finishing || (ending && !waitOver) || generic == GenericRing.ASKED -> Outcome.WAIT
             // However long the PIN took: age stops a ring, and there is none left to stop
             generic == GenericRing.ANSWERED -> Outcome.JOIN

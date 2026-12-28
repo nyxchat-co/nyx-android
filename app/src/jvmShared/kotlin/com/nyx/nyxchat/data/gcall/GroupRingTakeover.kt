@@ -168,12 +168,15 @@ class GroupRingTakeover @Inject constructor(
     /** Follows a claimed ring to its end, through an app lock too, where nothing can be read: the ring still waits for its answer. */
     private suspend fun decide(ring: GroupRingFrame, claimed: GenericRingPort.Ring, queuedAt: Long, show: ShowStart) {
         var waited = 0L
+        var askedAt: Long? = null
         while (true) {
             val seen = generic.get().look(claimed, queuedAt)
+            val now = monotonic.elapsedRealtimeMs()
+            askedAt = if (seen == GenericRing.ASKED) askedAt ?: now else null
             val open = environment.keysOpen()
             val call = if (open) calls.get(ring.callId) else null
             var outcome = when {
-                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, waitOver = startWaitOver(waited, monotonic.elapsedRealtimeMs() - queuedAt, seen)))
+                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, askedMs = askedAt?.let { now - it } ?: 0, waitOver = startWaitOver(waited, now - queuedAt, seen)))
                 seen.isUp || seen == GenericRing.CONSENTED -> Outcome.WAIT
                 seen == GenericRing.MISSED && ring.callId !in rang -> Outcome.MISSED
                 else -> return
@@ -229,7 +232,7 @@ class GroupRingTakeover @Inject constructor(
         call?.let { show(it, false) }
     }
 
-    private suspend fun factsOf(ring: GroupRingFrame, call: GroupCall?, queuedAt: Long, seen: GenericRing, waitOver: Boolean) = GroupRingMerge.Facts(
+    private suspend fun factsOf(ring: GroupRingFrame, call: GroupCall?, queuedAt: Long, seen: GenericRing, askedMs: Long, waitOver: Boolean) = GroupRingMerge.Facts(
         generic = seen,
         call = call,
         groupId = ring.groupId,
@@ -240,6 +243,7 @@ class GroupRingTakeover @Inject constructor(
         busy = engagement.groupEngaged,
         finishing = engagement.oneToOneEngaged,
         ending = endCheck.isUndecided(ring.callId),
+        askedMs = askedMs,
         ageMs = monotonic.elapsedRealtimeMs() - queuedAt,
         waitOver = waitOver,
     )

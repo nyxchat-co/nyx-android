@@ -58,7 +58,8 @@ import kotlin.coroutines.resume
  * A peek takes [PEEK_BUDGET_MS] at most and a join [JOIN_ATTEMPT_MS]: the request is cancelled then, and the answer is unknown.
  * The joins of a call go to the onion host that answered last, and every third one after failures to a spare, which may not be up. A
  * peek that failed does not send a join there. After a failed join the room goes on under a key of its own again: Arti keeps a circuit
- * it does not know to be dead, and a connection that is stuck, for the next request with the same key.
+ * it does not know to be dead, and a connection that is stuck, for the next request with the same key. After [KEYS_PER_ROOM] keys the
+ * first one comes round again.
  * Nothing here logs a URL, a room or a token.
  */
 @Singleton
@@ -95,7 +96,6 @@ class GroupCallJoinClient internal constructor(
     private class HeldRoom {
         var holders = 0
         var failedJoins = 0
-        var failedInARow = 0
 
         /** The keys whose port may be open. */
         val opened = LinkedHashSet<String>()
@@ -103,21 +103,13 @@ class GroupCallJoinClient internal constructor(
 
     private val held = HashMap<String, HeldRoom>()
 
-    suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult = withContext(Dispatchers.IO) {
+    /** A seat in [room], after [failed] requests of the same call in a row: a call that begins knows of no failure of the one before. */
+    suspend fun join(room: String, auth: String, pid: String, failed: Int = 0): GroupCallJoinResult = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).put("pid", pid).toString().toRequestBody(JSON)
-        val failed = synchronized(held) { held[room]?.failedInARow ?: 0 }
         val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + spareOf(failed)) } ?: Answer.TIMED_OUT
         val grant = if (answer.code in 200..299) parseGrant(answer.text) else null
-        if (grant != null) {
-            synchronized(held) { held[room]?.failedInARow = 0 }
-            return@withContext GroupCallJoinResult.Granted(grant)
-        }
-        synchronized(held) {
-            held[room]?.let {
-                it.failedJoins++
-                it.failedInARow++
-            }
-        }
+        if (grant != null) return@withContext GroupCallJoinResult.Granted(grant)
+        synchronized(held) { held[room]?.let { it.failedJoins++ } }
         DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcomeOf(answer), DiagKey.ICE to 0)
         GroupCallJoinResult.Failed(
             when (answer.code) {
@@ -199,7 +191,7 @@ class GroupCallJoinClient internal constructor(
             // Noted before the port opens: a request that is cancelled meanwhile would leave it open
             val key = synchronized(held) {
                 val use = held.getValue(room)
-                isolationKey(room, use.failedJoins).also(use.opened::add)
+                isolationKey(room, use.failedJoins % KEYS_PER_ROOM).also(use.opened::add)
             }
             client = onionClient(key)
             val index = Math.floorMod(host, hosts.size)
@@ -257,8 +249,11 @@ class GroupCallJoinClient internal constructor(
     }
 
     companion object {
-        /** The Tor isolation key of one room's join and peek after [failedJoins] of its joins failed; nothing else uses it. */
-        private fun isolationKey(room: String, failedJoins: Int) = "nyx-gcall-$room" + if (failedJoins > 0) "-$failedJoins" else ""
+        /** The Tor isolation key of one room's join and peek; nothing else uses it. */
+        private fun isolationKey(room: String, index: Int) = "nyx-gcall-$room" + if (index > 0) "-$index" else ""
+
+        /** Every key has a port open until the last holder of the room lets go, and all of Tor shares one session's ports. */
+        private const val KEYS_PER_ROOM = 8
 
         /** How long one join may take; a circuit that is still being built goes on without it, for the next one. */
         private const val JOIN_ATTEMPT_MS = 10_000L
