@@ -89,6 +89,15 @@ class CallService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * A window swiped away ends no ring and no call. A process killed by that swipe leaves it to the next one: the system then
+     * makes a new service under the old one's notification and calls this in place of [onStartCommand].
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!hosting(runtime.get().state.value)) leave()
+    }
+
     override fun onDestroy() {
         scope?.cancel()
         scope = null
