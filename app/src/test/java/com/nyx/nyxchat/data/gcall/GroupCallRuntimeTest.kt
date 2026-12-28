@@ -146,6 +146,8 @@ class GroupCallRuntimeTest {
         val keys = HashMap<String, ByteArray>()
         var ownPid: String? = null
         var isOpen = false
+        val pids = mutableListOf<String>()
+        var inRoom = emptySet<String>()
 
         /** How many of the next connects fail. */
         var failures = 0
@@ -167,6 +169,7 @@ class GroupCallRuntimeTest {
 
         override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
             ownPid = pid
+            pids += pid
             if (failures-- > 0) {
                 emitted.emit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
                 return
@@ -180,6 +183,7 @@ class GroupCallRuntimeTest {
             isOpen = false
         }
 
+        override fun participants() = inRoom
         override fun setMicrophone(enabled: Boolean) = Unit
         override fun setCamera(enabled: Boolean) = Unit
 
@@ -782,6 +786,36 @@ class GroupCallRuntimeTest {
         runCurrent()
 
         assertEquals(listOf("end", "flush"), outbox.asked)
+    }
+
+    @Test
+    fun `our own seat of a try before stands for nobody in the room`() {
+        val told = mapOf<String, suspend Room.() -> Unit>(
+            "there before us" to { emitted.emit(GroupCallMediaEvent.RemotePresent(pids.first(), existing = true)) },
+            "its keys are missing" to { emitted.emit(GroupCallMediaEvent.FrameFailure(pids.first(), failing = true)) },
+            "found when the room came back" to {
+                inRoom = setOf(pids.first())
+                emitted.emit(GroupCallMediaEvent.Reconnecting)
+                emitted.emit(GroupCallMediaEvent.Reconnected)
+            },
+        )
+        for ((case, tell) in told) {
+            runTest {
+                val outbox = RecordingOutbox()
+                val room = Room().apply { failures = 1 }
+                val runtime = runtime(outbox, Gate(grant), room)
+                assertNull(runtime.start(GROUP_ID, video = false))
+                advanceTimeBy(2_001)
+
+                room.tell()
+                advanceTimeBy(5_000)
+                runtime.hangUp()
+                runCurrent()
+
+                assertEquals(case, emptyList<String>(), room.sent.map { it.first })
+                assertTrue("$case: we were alone, so the call ends for all", "end" in outbox.asked)
+            }
+        }
     }
 
     @Test

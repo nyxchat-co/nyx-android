@@ -217,7 +217,7 @@ an HTTP request and the SFU.
 
 A join whose request got no answer in 10 s or a 5xx, or whose room did not connect, is tried again 1 s later, then after 2 s, then every
 3 s, until 30 s after it began; the window says "Connecting" meanwhile. Each attempt is a new pseudonym, and the room of the one before is
-closed first, so nobody is in the call twice. The mediator gives a room 240 seats for its whole life, so a call takes four in a row at most
+closed first, so nobody is in the call twice; the SFU can show our earlier seat until its own timeout, and it counts as nobody. The mediator gives a room 240 seats for its whole life, so a call takes four in a row at most
 whose rooms do not connect or are lost within 30 s, and then ends. A call that loses its room later than that asks for the next seat at once,
 and one that loses it earlier after the same waits. Over Tor each attempt after a failure has another circuit, and goes to the onion host
 that answered last, but for every third one of the call, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
