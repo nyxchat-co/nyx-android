@@ -247,34 +247,36 @@ class GroupCallManagerTest {
     }
 
     @Test
-    fun `should ask for a seat again while joining, after each one that got no answer or no room, until the window ends`() {
-        val failures = mapOf<String, (Int) -> List<GroupCallEvent>>(
-            "no answer" to { token -> listOf(GroupCallEvent.JoinFailed(token, GroupCallFailure.UNAVAILABLE)) },
-            "the room does not connect, said twice" to { token -> listOf(GroupCallEvent.Granted(token)) + List(2) { GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE) } },
-        )
-        for ((name, fails) in failures) {
+    fun `should ask for a seat again after each one that got no answer until the window ends, and after three more whose room was lost no longer`() {
+        val unanswered = { token: Int -> listOf(GroupCallEvent.JoinFailed(token, GroupCallFailure.UNAVAILABLE)) }
+        val lost = { token: Int -> listOf(GroupCallEvent.Granted(token)) + List(2) { GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE) } }
+        val lostAtOnce = { token: Int -> listOf(GroupCallEvent.Granted(token), GroupCallEvent.MediaConnected, GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE)) }
+        class Case(val name: String, val asked: List<Long>, val endsAt: Long, val fails: (Int) -> List<GroupCallEvent>)
+        listOf(
+            Case("no answer", listOf(0, 1, 3, 6, 9, 12, 15, 18, 21, 24, 27), endsAt = 30, unanswered),
+            Case("the room does not connect, said twice", listOf(0, 1, 3, 6), endsAt = 6, lost),
+            Case("the room connects and is gone again", listOf(0, 1, 3, 6), endsAt = 6, lostAtOnce),
+            Case("one or the other", listOf(0, 1, 3, 6, 9, 12, 15), endsAt = 15) { if (it % 2 == 0) unanswered(it) else lost(it) },
+        ).forEach { case ->
             val m = GroupCallManager { now }
             val began = now
             m.handle(GroupCallEvent.Join(liveCall(callId), ourDid, roster, GroupCallOrigin.RING))
             val asked = mutableListOf(0L)
-            fails(1).forEach(m::handle)
+            case.fails(1).forEach(m::handle)
             takeEffects(m)
 
-            while (now - began < GroupCallManager.JOIN_WINDOW_MS - 1_000) {
+            while (m.state.value.isEngaged && now - began < 60_000) {
                 now += 1_000
                 m.handle(GroupCallEvent.Tick)
-                assertEquals(name, GroupCallPhase.JOINING, m.state.value.phase)
                 takeEffects(m).filterIsInstance<GroupCallEffect.RequestJoin>().forEach {
                     asked += (now - began) / 1_000
-                    fails(it.token).forEach(m::handle)
+                    case.fails(it.token).forEach(m::handle)
                 }
             }
-            now += 1_000
-            m.handle(GroupCallEvent.Tick)
 
-            assertEquals(name, listOf<Long>(0, 1, 3, 6, 9, 12, 15, 18, 21, 24, 27), asked)
-            assertEquals(name, GroupCallPhase.ENDED, m.state.value.phase)
-            assertEquals(name, GroupCallFailure.UNAVAILABLE, m.state.value.failure)
+            assertEquals(case.name, case.asked, asked)
+            assertEquals(case.name, case.endsAt, (now - began) / 1_000)
+            assertEquals(case.name, GroupCallFailure.UNAVAILABLE, m.state.value.failure)
         }
     }
 
@@ -417,20 +419,24 @@ class GroupCallManagerTest {
     }
 
     @Test
-    fun `should ask for a new seat after a drop and give up after the window`() {
-        // Given
-        connected()
+    fun `should ask for a new seat after a drop, at once only when the call had been up for a while, and give up after the window`() {
+        for ((up, waits) in listOf(29_999L to 1_000L, 30_000L to 0L)) {
+            val m = started()
+            now += up
+            repeat(2) { m.handle(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE)) }
+            val droppedAt = now
 
-        // When
-        handle(GroupCallEvent.MediaDropped(GroupCallFailure.UNAVAILABLE))
+            assertEquals("up $up", GroupCallPhase.RECONNECTING, m.state.value.phase)
+            assertEquals("up $up", if (waits == 0L) 1 else 0, takeEffects(m).filterIsInstance<GroupCallEffect.RequestJoin>().size)
+            now += 1_000
+            m.handle(GroupCallEvent.Tick)
+            assertEquals("up $up", if (waits == 0L) 0 else 1, takeEffects(m).filterIsInstance<GroupCallEffect.RequestJoin>().size)
 
-        // Then
-        assertEquals(GroupCallPhase.RECONNECTING, manager.state.value.phase)
-        assertTrue(effects.any { it is GroupCallEffect.RequestJoin })
-        now += GroupCallManager.RECONNECT_WINDOW_MS
-        handle(GroupCallEvent.Tick)
-        assertEquals(GroupCallPhase.ENDED, manager.state.value.phase)
-        assertEquals(GroupCallFailure.UNAVAILABLE, manager.state.value.failure)
+            now = droppedAt + GroupCallManager.RECONNECT_WINDOW_MS
+            m.handle(GroupCallEvent.Tick)
+            assertEquals("up $up", GroupCallPhase.ENDED, m.state.value.phase)
+            assertEquals("up $up", GroupCallFailure.UNAVAILABLE, m.state.value.failure)
+        }
     }
 
     @Test
