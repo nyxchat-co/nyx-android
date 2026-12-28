@@ -666,22 +666,6 @@ class CallManagerIncomingTest {
     }
 
     @Test
-    fun `should answer a held offer as busy when a group call started during the hold`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.receive(offer(callId), ageMs = 3_000)
-        device.take()
-
-        // When
-        device.environment.otherCallEngaged = true
-        device.advance(1_500)
-
-        // Then
-        assertEquals(CallPhase.IDLE, device.state.phase)
-        assertEquals(listOf(CallSignal.End(callId, 2, CallEndReason.BUSY)), device.sent())
-    }
-
-    @Test
     fun `should drop a redelivered offer while it rings, after it ended, and after a process restart`() = runTest {
         // Given
         val device = CallHarness(this)

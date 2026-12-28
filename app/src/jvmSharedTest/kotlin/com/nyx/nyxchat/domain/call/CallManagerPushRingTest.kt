@@ -329,7 +329,7 @@ class CallManagerPushRingTest {
         // Given
         val device = CallHarness(this)
         device.environment.inForeground = false
-        device.handle(wake())
+        device.handle(wake(transitMs = 48_000))
         device.handle(CallEvent.AnswerTapped)
         device.take()
 
@@ -459,6 +459,79 @@ class CallManagerPushRingTest {
         assertEquals(CallPhase.PENDING_UNLOCK, afterFirst)
         assertEquals(CallPhase.ENDED, device.state.phase)
         assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), device.take())
+    }
+
+    @Test
+    fun `should ring until the latest deadline of the wakes whose caller still calls`() = runTest {
+        // The transits put a wake's own deadline at 50 s after it came, or at 10 s
+        class Case(val name: String, val second: CallEvent.RingWake, val secondAt: Long, val cancelled: Long?, val pinPad: Boolean = false, val endsAt: Long)
+        val cases = listOf(
+            Case("both call", wake(0, ringId = 6), secondAt = 40_000, cancelled = null, endsAt = 90_000),
+            Case("both call, under the PIN pad", wake(0, ringId = 6), secondAt = 40_000, cancelled = null, pinPad = true, endsAt = 90_000),
+            Case("the first gave up", wake(0, ringId = 6), secondAt = 40_000, cancelled = 5, endsAt = 90_000),
+            Case("the second gave up", wake(0, ringId = 6), secondAt = 40_000, cancelled = 6, endsAt = 50_000),
+            Case("the second ends sooner", wake(40_000, ringId = 6), secondAt = 20_000, cancelled = null, endsAt = 50_000),
+            Case("the second ends sooner and the first gave up", wake(40_000, ringId = 6), secondAt = 20_000, cancelled = 5, endsAt = 30_000),
+        )
+        for (case in cases) {
+            // Given
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            val start = device.now
+            device.handle(wake(0, ringId = 5))
+            if (case.pinPad) device.handle(CallEvent.AnswerTapped)
+
+            // When
+            device.advance(case.secondAt)
+            device.handle(case.second)
+            device.advance(1_000)
+            case.cancelled?.let { device.handle(CallEvent.RingCancelled(it)) }
+            device.advance(start + case.endsAt - 1 - device.now)
+            val before = device.state.phase
+            device.advance(1)
+
+            // Then
+            assertEquals(case.name, if (case.pinPad) CallPhase.UNLOCKING else CallPhase.PENDING_UNLOCK, before)
+            assertEquals(case.name, CallPhase.ENDED, device.state.phase)
+        }
+    }
+
+    @Test
+    fun `should end an answered ring only for a stale offer of its own last caller`() = runTest {
+        class Case(val name: String, val offerAge: Long, val second: Boolean = false, val cancelled: Long? = null, val ends: Boolean)
+        // The first wake came 60 s ago and the second 20 s ago
+        val cases = listOf(
+            Case("its own", offerAge = 60_000, ends = true),
+            Case("its own, given up", offerAge = 60_000, cancelled = 5, ends = true),
+            Case("one from hours before", offerAge = 6 * 3_600_000, ends = false),
+            Case("the first caller's, and a second calls", offerAge = 60_000, second = true, ends = false),
+            Case("the first caller's who gave up, and a second calls", offerAge = 60_000, second = true, cancelled = 5, ends = false),
+        )
+        for (case in cases) {
+            // Given
+            val device = CallHarness(this)
+            device.environment.inForeground = false
+            device.handle(wake(0, ringId = 5))
+            device.advance(40_000)
+            if (case.second) device.handle(wake(0, ringId = 6))
+            device.handle(CallEvent.AnswerTapped)
+            case.cancelled?.let { device.handle(CallEvent.RingCancelled(it)) }
+            device.advance(14_000)
+            device.handle(CallEvent.Authenticated)
+            device.advance(6_000)
+            device.take()
+
+            // When
+            device.receive(offer(callId), ageMs = case.offerAge)
+            val phase = device.state.phase
+            val notices = device.take().count { it is CallEffect.NotifyMissedCall }
+            device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 1_000)
+
+            // Then
+            assertEquals(case.name, if (case.ends) CallPhase.ENDED else CallPhase.FETCHING, phase)
+            assertEquals("${case.name}: the screen says it, or a notice", if (case.ends) 0 else 1, notices)
+            assertEquals("${case.name}: the live call needs no second Answer", if (case.ends) CallPhase.RINGING else CallPhase.ACCEPTING, device.state.phase)
+        }
     }
 
     @Test
@@ -1188,10 +1261,12 @@ class CallManagerPushRingTest {
         for (claimed in listOf(false, true)) {
             val device = CallHarness(this)
             device.handle(wake(transitMs = 0))
-            device.handle(CallEvent.AnswerTapped)
             if (claimed) device.claimed()
+            device.advance(45_000)
+            device.handle(CallEvent.AnswerTapped)
+            device.advance(6_000)
 
-            device.receive(offer(callId), ageMs = 3_600_000)
+            device.receive(offer(callId), ageMs = 51_000)
 
             assertEquals("claimed=$claimed", if (claimed) CallPhase.FETCHING else CallPhase.ENDED, device.state.phase)
         }
