@@ -154,7 +154,8 @@ rings, nor does a headset or the system answering, which only brings the ring to
 
 - WebRTC is libwebrtc through `io.github.webrtc-sdk:android-prefixed` (package `livekit.org.webrtc`), isolated in
   `data/call/webrtc`. It writes nothing to the system log in any build, in a one-to-one or a group call: libwebrtc is
-  never given a logger, because with one at any severity it prints candidates and addresses.
+  never given a logger, because with one at any severity it prints candidates and addresses. A LiveKit version whose own
+  set-up cannot be skipped does it by itself, with its logger, and leaves a `navia.err` with `op` 2 in the diagnostic log.
 - ICE servers are the `turn:` and `turns:` URLs only, never STUN; `iceTransportsType = RELAY`, max-bundle,
   rtcp-mux required, Unified Plan, no candidate pool, continual gathering for network handover, secure TLS policy.
 - Codecs: Opus for audio, VP8 only for video, set on the transceivers with a factory that registers nothing else.

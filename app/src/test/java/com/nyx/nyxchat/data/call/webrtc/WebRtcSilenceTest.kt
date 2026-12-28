@@ -2,14 +2,18 @@ package com.nyx.nyxchat.data.call.webrtc
 
 import android.os.Build
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.diag.DiagLog
 import io.livekit.android.LiveKit
 import livekit.org.webrtc.Logging
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import uniffi.navia_core.DiagCode
+import java.util.concurrent.ExecutionException
 import java.util.logging.Handler
 import java.util.logging.LogRecord
 import java.util.logging.Logger
@@ -58,6 +62,18 @@ class WebRtcSilenceTest {
         } finally {
             rtcModule.getDeclaredField("hasInitializedWebrtc").apply { isAccessible = true }.setBoolean(null, false)
         }
+    }
+
+    @Test
+    fun `should leave LiveKit its own initialization, and one line in the diagnostic log, when it cannot be skipped`() {
+        for (flag in listOf("aFieldThatIsGone", "DEFAULT_FIELD_TRIALS")) {
+            DiagLog.drain()
+
+            WebRtcRuntime.skipLiveKitInitialization(flag)
+
+            assertEquals(flag, listOf(DiagCode.NAVIA_ERR), DiagLog.drain().first.map { it.code })
+        }
+        assertThrows(ExecutionException::class.java) { LiveKit.init(RuntimeEnvironment.getApplication()) }
     }
 
     @Test
