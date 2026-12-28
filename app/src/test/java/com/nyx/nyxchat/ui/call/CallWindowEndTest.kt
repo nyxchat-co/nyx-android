@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.os.Looper
 import android.provider.Settings
+import androidx.lifecycle.ViewModelProvider
 import com.nyx.nyxchat.data.call.CallRuntime
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.data.gcall.GroupCallAnnouncerImpl
@@ -16,6 +17,7 @@ import com.nyx.nyxchat.domain.call.CallVideo
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEnded
 import com.nyx.nyxchat.domain.call.model.CallFailure
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -51,6 +53,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowKeyguardManager
 import javax.inject.Inject
 
 /** When the window of a call, one-to-one or group, goes once the call is over. */
@@ -187,6 +192,42 @@ class CallWindowEndTest {
             assertEquals(case.name, "ana".takeIf { case.opens }, chatRequests.claim())
             val started = shadowOf(app).nextStartedActivity
             if (case.opens) assertEquals(case.name, MainActivity::class.java.name, started.component?.className) else assertNull(case.name, started)
+        }
+    }
+
+    @Test
+    @Config(shadows = [AskedKeyguard::class])
+    fun `the phone's unlock is asked for with each PIN pad, the ring's and the second caller's`() {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        fun view(id: CallId) = CallView(id, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false)
+        val talking = CallState(CallPhase.ACTIVE, view(CallIds.LOW_ID), waiting = view(CallIds.MID_ID))
+        listOf(
+            Triple("the ring", CallState(CallPhase.UNLOCKING, view(CallIds.LOW_ID)), null),
+            Triple("a second caller", talking, CallIds.MID_ID),
+        ).forEach { (case, state, answered) ->
+            AskedKeyguard.asked = 0
+            call.value = CallState(CallPhase.ACTIVE, view(CallIds.LOW_ID))
+            val window = Robolectric.buildActivity(CallActivity::class.java).setup()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("no pad", 0, AskedKeyguard.asked)
+
+            call.value = state
+            ViewModelProvider(window.get())[CallViewModel::class.java].setAnsweredSecond(answered)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(case, 1, AskedKeyguard.asked)
+            window.pause().stop().destroy()
+        }
+    }
+
+    @Implements(KeyguardManager::class)
+    class AskedKeyguard : ShadowKeyguardManager() {
+        @Implementation
+        override fun requestDismissKeyguard(activity: Activity, callback: KeyguardManager.KeyguardDismissCallback?) {
+            asked++
+        }
+
+        companion object {
+            var asked = 0
         }
     }
 

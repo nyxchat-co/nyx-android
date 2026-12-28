@@ -37,7 +37,6 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallFailure
-import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -105,11 +104,10 @@ fun CallRoot(
     // A group call that took the ring opens its own window over this one, which shows the same until it is gone
     var shown by remember { mutableStateOf(state) }
     if (state.phase != CallPhase.IDLE) shown = state
-    // An Answer to the second caller. On a locked phone the PIN comes before it, as it does for a ring
-    var answered by remember { mutableStateOf<CallId?>(null) }
+    val answered by viewModel.answeredSecond.collectAsState()
     val second = state.secondCaller.takeUnless { compact }
-    val unlocksSecond = second?.callId == answered && second?.presentation == CallPresentation.GENERIC
-    BackHandler(enabled = unlocksSecond) { answered = null }
+    val unlocksSecond = second != null && state.asksPinForSecond(answered)
+    BackHandler(enabled = unlocksSecond) { viewModel.setAnsweredSecond(null) }
     Box(modifier = Modifier.callBackdrop()) {
         when {
             state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) {
@@ -130,7 +128,7 @@ fun CallRoot(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     second?.let {
-                        SecondCaller(it, answered = it.callId == answered, onAnswer = { answered = it.callId }, onAsked = { answered = null }, viewModel)
+                        SecondCaller(it, answered = it.callId == answered, onAnswer = { viewModel.setAnsweredSecond(it.callId) }, onAsked = { viewModel.setAnsweredSecond(null) }, viewModel)
                     }
                 }
                 CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null, cardHeight = with(LocalDensity.current) { cardHeight.toDp() })
