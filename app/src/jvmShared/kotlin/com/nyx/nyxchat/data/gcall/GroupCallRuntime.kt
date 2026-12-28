@@ -102,6 +102,7 @@ class GroupCallRuntime @Inject constructor(
     private val sightings: GroupCallSightings,
     private val roots: dagger.Lazy<RootAccess>,
     private val auth: dagger.Lazy<AuthenticationStateManager>,
+    private val rings: dagger.Lazy<GroupRingSender>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
@@ -415,6 +416,8 @@ class GroupCallRuntime @Inject constructor(
                     } catch (e: Exception) {
                         Logger.w(TAG, "Group call end not sent yet (${e.javaClass.simpleName})")
                     }
+                    // They wait a moment of their own, and need the session as the end does
+                    rings.get().awaitCancels(effect.callId)
                 }
             }
             is GroupCallEffect.RequestJoin -> liveOf(effect.callId)?.let { c ->

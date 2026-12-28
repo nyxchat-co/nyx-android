@@ -111,7 +111,7 @@ class CallSignalSender @Inject constructor(
      * attempt otherwise: the start's own wake still reaches the member. A mailbox DID never rings, as its main socket must not
      * speak for it.
      *
-     * @return whether the mediator took the ring
+     * @return whether the mediator took the ring, or may have: a ring whose answer was lost can sound too, and is cancelled as one
      */
     suspend fun ringGroup(ring: GroupRingSender.Ring, ttlS: Long): Boolean {
         val members = groupRelay(ring, DidCommTypes.GCALL_RING, ttlS, wake = "ring") ?: return false
@@ -119,7 +119,7 @@ class CallSignalSender @Inject constructor(
         var paid = false
         while (true) {
             val result = control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members, id = UUID.randomUUID().toString())
-            if (result == ControlResult.Acked) return true
+            if (result == ControlResult.Acked || result == ControlResult.TimedOut || result == ControlResult.ConnectionLost) return true
             val code = (result as? ControlResult.Nacked)?.code ?: return false
             when {
                 code == NackCode.REPLAYED -> return true
@@ -136,11 +136,27 @@ class CallSignalSender @Inject constructor(
     /**
      * Ends [ring] on a phone that was woken and has not read it: a `gcall-end` on the call lane with `wake: cancel`, which the
      * mediator turns into a push only while the ring it follows is unread, and never into a VoIP one. The frame itself is of no
-     * use to an app that reads it there, so it is gone within [GROUP_CANCEL_TTL_S]. One attempt.
+     * use to an app that reads it there, so it is gone within [GROUP_CANCEL_TTL_S]. Without a connection or an answer the same frame goes
+     * again under the same id while it is [wanted], which is asked before each attempt; an answer of the mediator ends it, but for one
+     * `stale_session`.
      */
-    suspend fun cancelGroupRing(ring: GroupRingSender.Ring) {
+    suspend fun cancelGroupRing(ring: GroupRingSender.Ring, wanted: suspend () -> Boolean) {
+        if (!wanted()) return
         val members = groupRelay(ring, DidCommTypes.GCALL_END, GROUP_CANCEL_TTL_S, wake = "cancel") ?: return
-        control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members, id = UUID.randomUUID().toString())
+        var id = UUID.randomUUID().toString()
+        var staleRetried = false
+        while (wanted()) {
+            when (val result = control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members, id = id)) {
+                ControlResult.TimedOut, ControlResult.ConnectionLost -> awaitConnection()
+                is ControlResult.NotSent -> if (result.reason == ControlResult.NotSent.Reason.NAVIA_CLOSED) return else awaitConnection()
+                is ControlResult.Nacked -> {
+                    if (result.code != NackCode.STALE_SESSION || staleRetried) return
+                    staleRetried = true
+                    id = UUID.randomUUID().toString()
+                }
+                else -> return
+            }
+        }
     }
 
     private suspend fun groupRelay(ring: GroupRingSender.Ring, type: String, ttlS: Long, wake: String): JSONObject? = try {

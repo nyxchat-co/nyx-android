@@ -71,7 +71,7 @@ class IncomingGroupCallHandlerTest {
 
         override suspend fun get(callId: String) = known[callId]
 
-        override suspend fun liveOf(groupId: String): GroupCall? = null
+        override suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long) = false
 
         override fun observeFor(groupId: String): Flow<List<GroupCall>> = emptyFlow()
 

@@ -13,6 +13,7 @@ import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
@@ -54,7 +55,8 @@ fun interface GroupStartRings {
  * Rings each member whose `gcall-start` went out, so a phone whose app sleeps is woken as by a one-to-one ring
  * (`docs/protocols/group-calls.md`, "Ring wake"): only in a group of at most [GroupCallRules.RING_MAX_MEMBERS] members, for a
  * start queued at most [GroupCallRules.RING_MAX_AGE_MS] ago and a call still live here, never to a device of our own, only to a
- * DID that handed us its ring key, and only for what is left of the 45 s. A call that ends while its rings last cancels them.
+ * DID that handed us its ring key, and only for what is left of the 45 s. A call that ends while its rings last cancels them, unless
+ * a later call of the group is live: the mediator holds one ring for each token, whoever sent it, so that would cancel the later ring.
  *
  * Each ring and each cancel leaves after a wait of its own, so the members' phones are not woken at one moment, which would show
  * the push service that they belong together.
@@ -64,10 +66,10 @@ class GroupRingSender internal constructor(
     private val memberCount: suspend (String) -> Int,
     private val rootOf: suspend (String) -> String,
     private val isLive: suspend (callId: String) -> Boolean,
-    private val anotherLive: suspend (groupId: String, callId: String) -> Boolean,
+    private val laterLive: suspend (groupId: String, callId: String, sinceMs: Long) -> Boolean,
     private val ringKeyOf: suspend (groupId: String, did: String) -> ByteArray?,
     private val ring: suspend (Ring, ttlS: Long) -> Boolean,
-    private val cancel: suspend (Ring) -> Unit,
+    private val cancel: suspend (Ring, wanted: suspend () -> Boolean) -> Unit,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val spreadMs: () -> Long = { Random.nextLong(SPREAD_MAX_MS + 1) },
@@ -88,10 +90,10 @@ class GroupRingSender internal constructor(
         memberCount = members::getMemberCount,
         rootOf = { devices.get().rootOf(it) },
         isLive = { calls.get().get(it)?.status == GroupCallStatus.LIVE },
-        anotherLive = { groupId, callId -> calls.get().liveOf(groupId).let { it != null && it.callId != callId } },
+        laterLive = { groupId, callId, sinceMs -> calls.get().hasLaterLive(groupId, callId, sinceMs) },
         ringKeyOf = { groupId, did -> calls.get().ringKeyOf(groupId, did) },
         ring = { ring, ttlS -> signals.get().ringGroup(ring, ttlS) },
-        cancel = { signals.get().cancelGroupRing(it) },
+        cancel = { ring, wanted -> signals.get().cancelGroupRing(ring, wanted) },
         scope = scope,
         clock = clock::nowMillis,
     )
@@ -100,9 +102,12 @@ class GroupRingSender internal constructor(
     private val rung = ConcurrentHashMap<String, ConcurrentLinkedQueue<Pair<Ring, Long>>>()
     private val over = ConcurrentHashMap.newKeySet<String>()
 
+    /** The rings and cancels on their way, by call. */
+    private val underWay = ConcurrentHashMap<String, ConcurrentLinkedQueue<Job>>()
+
     override fun started(groupId: String, callId: String, ourRoot: String, recipient: String, queuedAt: Long) {
         if (clock() - queuedAt > GroupCallRules.RING_MAX_AGE_MS) return
-        guarded {
+        guarded(callId) {
             delay(spreadMs())
             if (memberCount(groupId) > GroupCallRules.RING_MAX_MEMBERS || rootOf(recipient) == rootOf(ourRoot) || !rings(callId)) return@guarded
             val ringKey = ringKeyOf(groupId, recipient) ?: return@guarded
@@ -125,18 +130,23 @@ class GroupRingSender internal constructor(
         cancelRings(callId)
     }
 
+    /** Returns once the cancels of [callId] are done, those of its rings that were still on their way too. */
+    suspend fun awaitCancels(callId: String) {
+        while (true) (underWay[callId]?.poll() ?: break).join()
+        underWay -= callId
+    }
+
     private suspend fun rings(callId: String) = callId !in over && isLive(callId)
 
     private fun cancelRings(callId: String) = rung.remove(callId).orEmpty().forEach { (ring, queuedAt) ->
-        guarded {
+        guarded(callId) {
             delay(spreadMs())
-            // The mediator holds one ring for each token, whoever sent it, so this would cancel the ring of the group's next call
-            if (clock() - queuedAt <= GroupCallRules.RING_MAX_AGE_MS && !anotherLive(ring.groupId, callId)) cancel(ring)
+            cancel(ring) { clock() - queuedAt <= GroupCallRules.RING_MAX_AGE_MS && !laterLive(ring.groupId, callId, queuedAt) }
         }
     }
 
-    private fun guarded(work: suspend () -> Unit) {
-        scope.launch {
+    private fun guarded(callId: String, work: suspend () -> Unit) {
+        underWay.computeIfAbsent(callId) { ConcurrentLinkedQueue() } += scope.launch {
             try {
                 work()
             } catch (e: CancellationException) {

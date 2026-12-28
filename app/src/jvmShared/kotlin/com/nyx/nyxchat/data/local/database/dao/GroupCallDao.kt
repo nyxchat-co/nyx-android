@@ -18,9 +18,8 @@ interface GroupCallDao {
     @Query("SELECT * FROM group_calls WHERE call_id = :callId")
     suspend fun get(callId: String): GroupCallEntity?
 
-    /** The calls of [groupId] still open, the lowest call id first: the banner follows the first. */
-    @Query("SELECT * FROM group_calls WHERE group_id = :groupId AND status = 'LIVE' ORDER BY call_id ASC")
-    suspend fun live(groupId: String): List<GroupCallEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM group_calls WHERE group_id = :groupId AND call_id != :callId AND status = 'LIVE' AND received_at >= :since)")
+    suspend fun hasLaterLive(groupId: String, callId: String, since: Long): Boolean
 
     @Query("SELECT * FROM group_calls WHERE group_id = :groupId ORDER BY started_at ASC")
     fun observeFor(groupId: String): Flow<List<GroupCallEntity>>
