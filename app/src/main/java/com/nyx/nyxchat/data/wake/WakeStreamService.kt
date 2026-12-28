@@ -56,16 +56,22 @@ class WakeStreamService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (stream?.isActive != true) {
-            stream = scope.launch {
-                // follow() returns at once while the open app's own follower runs; the service takes over when that ends
-                while (isActive) {
-                    follower.follow()
-                    delay(FOLLOW_RETAKE_MS)
-                }
+        followStream()
+        return START_STICKY
+    }
+
+    /** After a swipe that killed the process, the next one gets this and no [onStartCommand], and is already in the foreground. */
+    override fun onTaskRemoved(rootIntent: Intent?) = followStream()
+
+    private fun followStream() {
+        if (stream?.isActive == true) return
+        stream = scope.launch {
+            // follow() returns at once while the open app's own follower runs; the service takes over when that ends
+            while (isActive) {
+                follower.follow()
+                delay(FOLLOW_RETAKE_MS)
             }
         }
-        return START_STICKY
     }
 
     override fun onDestroy() {

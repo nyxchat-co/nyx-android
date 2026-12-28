@@ -32,9 +32,13 @@ class TransferService : Service() {
     @Inject
     lateinit var strings: AppLanguageStrings
 
+    /** A session of this process asked for the service. */
+    private var started = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        started = true
         val sending = intent?.getBooleanExtra(EXTRA_SENDING, true) ?: true
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(sending), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -44,6 +48,11 @@ class TransferService : Service() {
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** After a swipe that killed the process, the next one gets this and no [onStartCommand]: its session went with the old one. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!started) stopSelf()
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
