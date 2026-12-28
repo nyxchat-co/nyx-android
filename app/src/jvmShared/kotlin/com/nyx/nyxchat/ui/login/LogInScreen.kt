@@ -139,6 +139,8 @@ fun LogInScreen(
         }
     }
 
+    PhoneUnlockEffect(uiState.phoneUnlockDue, viewModel)
+
     if (uiState.isLoading) {
         Box(
             modifier =

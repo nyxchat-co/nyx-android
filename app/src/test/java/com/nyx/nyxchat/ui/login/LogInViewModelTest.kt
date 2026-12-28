@@ -599,6 +599,46 @@ class LogInViewModelTest {
     }
 
     @Test
+    fun `a PIN the Keystore could not check is checked again once the phone's own PIN passed, and asks for that once`() = runTest {
+        val unlockNeeded = ValidatePinUseCase.Result.Error(ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED)
+        val viewModel = viewModel(profileWithBiometrics(enabled = false))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        var refusals = 1
+        whenever(validatePinUseCase.invoke(any())).thenAnswer {
+            if (refusals-- > 0) return@thenAnswer unlockNeeded
+            keyGate.load(testKeys())
+            ValidatePinUseCase.Result.Success
+        }
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phoneUnlockDue)
+        assertEquals("string:${R.string.login_unlock_phone_first}", viewModel.uiState.value.errorMessage)
+
+        viewModel.onPhoneUnlockAnswered(unlocked = false)
+        viewModel.onPhoneUnlockAnswered(unlocked = true)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.phoneUnlockDue)
+        verify(validatePinUseCase, times(1)).invoke(any())
+
+        refusals = 2
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        viewModel.onPhoneUnlockAnswered(unlocked = true)
+        advanceUntilIdle()
+        assertFalse("still refused after the phone's PIN: the pad says so and asks no more", viewModel.uiState.value.phoneUnlockDue)
+        assertFalse(viewModel.uiState.value.loginSuccess)
+
+        refusals = 1
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        viewModel.onPhoneUnlockAnswered(unlocked = true)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+    }
+
+    @Test
     fun `should show the authentication failure and clear the pad when the check fails as authentication`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = false))
         viewModel.loadUserData()

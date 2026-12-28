@@ -126,7 +126,9 @@ device is unlocked; on Android 12 to 14 it is made without that restriction. A v
 restriction moves to a key without it on Android 12 to 14, and on other versions once the Keystore
 refused its key on an unlocked phone; the move runs at unlocks with the PIN, not with a fingerprint,
 so while a step of it is due the login shows the PIN pad before the fingerprint prompt, for up to
-five such unlocks. The old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
+five such unlocks. From Android 15 the Keystore keeps its own note of whether the phone is locked, and a
+fingerprint unlock under a window over the lock screen can leave that note wrong: the system is then asked
+for the phone's own PIN or pattern, which corrects it, and the vault keeps its key. The old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
 AES-GCM PIN block: the GCM tag is the check.
 A PIN is exactly six digits and the salt is in the vault header, so the Argon2id output of all 10^6
 PINs can be computed anywhere: neither the PIN's length nor the Argon2id cost protects it. What does
