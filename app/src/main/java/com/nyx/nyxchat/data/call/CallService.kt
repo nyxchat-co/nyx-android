@@ -79,7 +79,8 @@ class CallService : Service() {
         if (!hosting(state)) {
             // Started with nothing to host: still owed a foreground notification, which rings nobody
             enterForeground(state)
-            stopSelf()
+            // Not over a start that is already on its way, which looks at the state itself
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         if (!enterForeground(state)) return START_NOT_STICKY
