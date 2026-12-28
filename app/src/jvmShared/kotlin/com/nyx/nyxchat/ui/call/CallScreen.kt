@@ -165,10 +165,10 @@ private fun CallContent(
 }
 
 @Composable
-private fun PinStep(onVerified: () -> Unit) {
+internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String) -> LogInViewModel = { hiltViewModel(key = it) }) {
     // A pad takes only the PIN typed on it, not one that opened this window before
     val pad = rememberSaveable { UUID.randomUUID().toString() }
-    val login: LogInViewModel = hiltViewModel(key = pad)
+    val login = loginFor(pad)
     val ui by login.uiState.collectAsState()
     LaunchedEffect(Unit) { login.loadUserData() }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }

@@ -167,13 +167,22 @@ class CallRuntime @Inject constructor(
             manager.state.map { it.phase }.distinctUntilChanged().collect {
                 if (it == CallPhase.IDLE || it == CallPhase.ENDED) {
                     mutableControls.value = CallControls()
-                    if (onHold) {
-                        onHold = false
-                        videoPictures.get().setOnHold(false)
-                    }
+                    clearHold()
                     // The next call starts unmuted, as the controls now show; the link of the call that ended is left to its close
                     if (it == CallPhase.ENDED) engine.get().resetMicrophone()
                 }
+            }
+        }
+        scope.launch {
+            // So does a second caller's, which takes the place of the first call with no end shown in between
+            var before = manager.state.value
+            manager.state.collect {
+                if (it.replaces(before)) {
+                    mutableControls.value = mutableControls.value.copy(muted = false)
+                    clearHold()
+                    engine.get().resetMicrophone()
+                }
+                before = it
             }
         }
         scope.launch {
@@ -238,6 +247,12 @@ class CallRuntime @Inject constructor(
         onHold = held
         applyMicrophone()
         videoPictures.get().setOnHold(held)
+    }
+
+    private fun clearHold() {
+        if (!onHold) return
+        onHold = false
+        videoPictures.get().setOnHold(false)
     }
 
     private fun applyMicrophone() = engine.get().setMicrophoneEnabled(!mutableControls.value.muted && !onHold)
