@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">화면을 공유하는 중</string>
     <string name="lock_screen_calls_title">잠금 화면에 통화 표시</string>
     <string name="lock_screen_calls_message">휴대전화가 잠금 화면 뒤에 Nyx 통화를 숨깁니다. Nyx가 다른 앱 위에 표시되도록 허용하면 통화가 전체 화면으로 표시됩니다.</string>
+    <string name="lock_screen_calls_hidden_title">잠금 화면에 통화가 표시되지 않습니다</string>
+    <string name="lock_screen_calls_hidden_message">휴대전화가 잠겨 있을 때 전화가 왔지만 휴대전화에 표시되지 않았습니다. Nyx에 대해 다음 네 가지를 켜세요: 잠금 화면, 배너, 벨소리, 진동.</string>
     <string name="lock_screen_calls_open">설정 열기</string>
     <string name="lock_screen_calls_not_now">나중에</string>
     <string name="auto_launch_title">Nyx가 닫혀 있어도 통화 받기</string>

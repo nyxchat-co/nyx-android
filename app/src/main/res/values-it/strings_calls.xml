@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">Stai condividendo lo schermo</string>
     <string name="lock_screen_calls_title">Mostra le chiamate nella schermata di blocco</string>
     <string name="lock_screen_calls_message">Il telefono nasconde le chiamate di Nyx dietro la schermata di blocco. Consenti a Nyx di mostrarsi sopra le altre app, così le chiamate appaiono a schermo intero.</string>
+    <string name="lock_screen_calls_hidden_title">Le chiamate restano nascoste nella schermata di blocco</string>
+    <string name="lock_screen_calls_hidden_message">Qualcuno ha chiamato mentre il telefono era bloccato, ma il telefono non l\'ha mostrato. Attiva queste quattro opzioni per Nyx: Schermata di blocco, Banner, Suoneria, Vibrazione.</string>
     <string name="lock_screen_calls_open">Apri impostazioni</string>
     <string name="lock_screen_calls_not_now">Non ora</string>
     <string name="auto_launch_title">Ricevi le chiamate quando Nyx è chiuso</string>

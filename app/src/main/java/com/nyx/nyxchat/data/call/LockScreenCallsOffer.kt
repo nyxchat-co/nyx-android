@@ -18,10 +18,15 @@ import javax.inject.Singleton
 internal fun onColorOs(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): Boolean = listOf("oppo", "oneplus", "realme").any { manufacturer.equals(it, ignoreCase = true) || brand.equals(it, ignoreCase = true) }
 
 /**
- * The one-time sheet that asks a ColorOS phone for Display over other apps after its first missed call. The first
+ * The one-time sheet that asks a ColorOS phone to show calls on its lock screen, in one of two forms.
+ *
+ * After the first missed call it asks for Display over other apps. The first
  * missed call, while the permission is missing, makes the offer pending; [visible] holds it back during a call and under Do
  * Not Disturb, and [shown] records that it was put up, in the no-backup directory, so it never comes again. The pending offer is
  * kept beside that record, so a missed call that woke a process which then died still brings the sheet up at the next start.
+ *
+ * Once a [ringHidden] it asks for the notification switches of the phone instead, once more and with a record of its own. What is kept is
+ * that it happened, with no time, caller or chat.
  */
 @Singleton
 class LockScreenCallsOffer internal constructor(
@@ -42,15 +47,27 @@ class LockScreenCallsOffer internal constructor(
 
     private val pendingMarker = File(marker.parentFile, "${marker.name}_pending")
     private val pending = MutableStateFlow(pendingMarker.exists() && !marker.exists())
+    private val hiddenMarker = File(marker.parentFile, "ring_hidden")
+    private val switchesMarker = File(marker.parentFile, "ring_hidden_offered")
+    private val _ringHidden = MutableStateFlow(hiddenMarker.exists())
+    override val ringHidden: StateFlow<Boolean> = _ringHidden
+    private val switchesOffered = MutableStateFlow(switchesMarker.exists())
     private val recheck = MutableStateFlow(0)
     private val _shownInProcess = MutableStateFlow(false)
     override val shownInProcess: StateFlow<Boolean> = _shownInProcess
 
-    override val visible: Flow<Boolean> = combine(pending, inCall, recheck) { pending, inCall, _ ->
-        pending && !inCall && !doNotDisturb() && !canDrawOverlays()
+    override val visible: Flow<Boolean> = combine(pending, _ringHidden, switchesOffered, inCall, recheck) { pending, ringHidden, switchesOffered, inCall, _ ->
+        val due = if (ringHidden) !switchesOffered else pending && !canDrawOverlays()
+        due && !inCall && !doNotDisturb()
     }
 
-    fun onMissedCall() {
+    override fun onHiddenRing() {
+        hiddenMarker.parentFile?.mkdirs()
+        hiddenMarker.createNewFile()
+        _ringHidden.value = true
+    }
+
+    override fun onMissedCall() {
         if (marker.exists() || !isColorOs() || canDrawOverlays()) return
         pending.value = true
         pendingMarker.parentFile?.mkdirs()
@@ -63,11 +80,13 @@ class LockScreenCallsOffer internal constructor(
 
     override fun shown() {
         _shownInProcess.value = true
-        marker.parentFile?.mkdirs()
-        marker.createNewFile()
+        val record = if (_ringHidden.value) switchesMarker else marker
+        record.parentFile?.mkdirs()
+        record.createNewFile()
     }
 
     override fun dismiss() {
+        if (_ringHidden.value) switchesOffered.value = true
         pending.value = false
         pendingMarker.delete()
     }

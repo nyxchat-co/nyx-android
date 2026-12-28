@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">Sharing your screen</string>
     <string name="lock_screen_calls_title">Show calls on the lock screen</string>
     <string name="lock_screen_calls_message">Your phone hides Nyx calls behind the lock screen. Allow Nyx to display over other apps so calls show full screen.</string>
+    <string name="lock_screen_calls_hidden_title">Calls stay hidden on your lock screen</string>
+    <string name="lock_screen_calls_hidden_message">Someone called while your phone was locked, but your phone did not show it. Turn on these four for Nyx: Lock screen, Banner, Ring, Vibrate.</string>
     <string name="lock_screen_calls_open">Open settings</string>
     <string name="lock_screen_calls_not_now">Not now</string>
     <string name="auto_launch_title">Get calls when Nyx is closed</string>

@@ -10,10 +10,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface GroupRingKeyDao {
 
-    /** Keeps [key] for [did] in [groupId] unless a key with an [n] as high or higher is already there. */
+    /**
+     * Keeps [key] for [did] in [groupId] unless a key with an [n] as high or higher is already there. One that is taken owes the DID ours
+     * again, as an app too old to have a key of its own dropped the one it was sent. That is a `sent_n` of 0, which no key has: the row
+     * still says that the DID may hold ours, so a member that leaves meanwhile has it made anew.
+     */
     @Query(
         "INSERT INTO group_ring_keys (group_id, did, `key`, n) VALUES (:groupId, :did, :key, :n) " +
-            "ON CONFLICT(group_id, did) DO UPDATE SET `key` = excluded.`key`, n = excluded.n WHERE group_ring_keys.n IS NULL OR excluded.n > group_ring_keys.n",
+            "ON CONFLICT(group_id, did) DO UPDATE SET `key` = excluded.`key`, n = excluded.n, " +
+            "sent_n = CASE WHEN group_ring_keys.sent_n IS NULL THEN NULL ELSE 0 END WHERE group_ring_keys.n IS NULL OR excluded.n > group_ring_keys.n",
     )
     suspend fun store(groupId: String, did: String, key: ByteArray, n: Long)
 
@@ -69,6 +74,10 @@ interface GroupRingKeyDao {
     /** Takes our own keys back while their `n` stays, so the next one is above it. Returns how many groups had one. */
     @Query("UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (SELECT group_did FROM group_members WHERE is_self = 1)")
     suspend fun withdraw(): Int
+
+    /** A line for each DID that is owed our key again since it handed us a new one of its own. */
+    @Query("SELECT group_id || ' ' || did FROM group_ring_keys WHERE sent_n = 0 ORDER BY 1")
+    fun observeOwedAgain(): Flow<List<String>>
 
     /** A line for each current member of a group and each device a member's list names, after any of them changed: what the recipients of a group's frames are made of. */
     @Query(

@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">Вы показываете свой экран</string>
     <string name="lock_screen_calls_title">Показывать звонки на экране блокировки</string>
     <string name="lock_screen_calls_message">Ваш телефон скрывает звонки Nyx за экраном блокировки. Разрешите Nyx отображаться поверх других приложений, чтобы звонки показывались на весь экран.</string>
+    <string name="lock_screen_calls_hidden_title">Звонки не видны на экране блокировки</string>
+    <string name="lock_screen_calls_hidden_message">Вам звонили, когда телефон был заблокирован, но телефон этого не показал. Включите для Nyx эти четыре пункта: Экран блокировки, Баннер, Звонок, Вибрация.</string>
     <string name="lock_screen_calls_open">Открыть настройки</string>
     <string name="lock_screen_calls_not_now">Не сейчас</string>
     <string name="auto_launch_title">Получайте звонки, когда Nyx закрыт</string>

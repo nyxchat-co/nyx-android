@@ -32,13 +32,15 @@ import javax.inject.Singleton
  * notification, the same channel and, by the same rule ([opensCallScreen]), its own screen ([GroupCallActivity]). Generic text only. It stops
  * on Join and on Decline, turns into one missed call when nobody answered, and goes by itself once the start is
  * [GroupCallRules.RING_MAX_AGE_MS] old. While that screen shows, or has just been launched and [CallRinger.mayWaitForScreen], [CallRinger]
- * rings in the notification's place.
+ * rings in the notification's place. Where [CallRinger.ringsItself], the call service holds the ring ([hosted]) and [CallRinger] rings
+ * from there until the screen shows; the notification sounds only if the service may not start.
  */
 @Singleton
 class GroupCallRingNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notifications: CallNotifications,
     private val ringer: CallRinger,
+    private val hiddenRings: HiddenRings,
     private val directCalls: dagger.Lazy<CallController>,
 ) : GroupCallRinger {
     private val rings = MutableStateFlow(emptySet<String>())
@@ -50,8 +52,16 @@ class GroupCallRingNotifier @Inject constructor(
     /** When each ring runs out, by the phone's clock. */
     private val endsAt = ConcurrentHashMap<String, Long>()
 
+    /** The rings whose notification is up. */
+    private val posted = mutableSetOf<String>()
+
     /** The ring that sounds at its own screen. */
     private var onScreen: String? = null
+
+    private val held = MutableStateFlow<String?>(null)
+
+    /** The ring the call service holds the foreground for. */
+    val hosted: StateFlow<String?> = held.asStateFlow()
 
     override fun ring(call: GroupCall) {
         val end = call.receivedAtMs + GroupCallRules.RING_MAX_AGE_MS
@@ -68,6 +78,7 @@ class GroupCallRingNotifier @Inject constructor(
         endsAt[call.callId] = end
         rings.update { it + call.callId }
         ringer.wakeScreen()
+        if (onScreen == null) hiddenRings.began(CallRinger.Screen.GROUP)
         val screen = GroupCallActivity.ring(context, call.callId)
         when {
             !opensScreen -> sound(call.callId)
@@ -84,8 +95,59 @@ class GroupCallRingNotifier @Inject constructor(
     /** Has the notification of [callId] ring, for as long as the ring has left. */
     @Synchronized
     private fun sound(callId: String) {
-        val left = (endsAt[callId] ?: return) - System.currentTimeMillis()
-        if (left > 0 && notifications.isLoud(aloud = true)) post(RING, callId, notifications.incomingGroup(callId, left))
+        val left = leftOf(callId)
+        if (left <= 0 || held.value == callId || callId in posted || !notifications.isLoud(aloud = true)) return
+        val itself = ringer.ringsItself()
+        if (itself && held.value == null) {
+            held.value = callId
+            if (!CallService.start(context)) hostRefused()
+        } else {
+            postRing(callId, left, rungByApp = itself)
+        }
+    }
+
+    private fun postRing(callId: String, left: Long, rungByApp: Boolean) {
+        posted += callId
+        post(RING, callId, notifications.incomingGroup(callId, left, rungByApp))
+    }
+
+    private fun cancelRing(callId: String) {
+        posted -= callId
+        cancel(RING, callId)
+    }
+
+    private fun leftOf(callId: String): Long = (endsAt[callId] ?: 0) - System.currentTimeMillis()
+
+    /** The notification of the ring that is [hosted], for the service. */
+    fun hostedNotification(): Notification? = held.value?.let { notifications.incomingGroup(it, leftOf(it).coerceAtLeast(1), rungByApp = true) }
+
+    /**
+     * The service is in the foreground and holds the ring that is [hosted]: under its notification, or, where that is a 1:1 call's
+     * ([besideCall]), with one of its own. An [engaged] call is not rung over.
+     */
+    @Synchronized
+    fun hostStarted(besideCall: Boolean, engaged: Boolean) {
+        val callId = held.value ?: return
+        if (!besideCall) {
+            cancelRing(callId)
+        } else if (callId !in posted) {
+            postRing(callId, leftOf(callId), rungByApp = true)
+        }
+        if (engaged) ringer.stopHosted(CallRinger.Screen.GROUP) else ringer.host(CallRinger.Screen.GROUP)
+    }
+
+    /** The service may not start, and the notification rings instead. */
+    @Synchronized
+    fun hostRefused() {
+        val callId = held.value ?: return
+        letGo(callId)
+        postRing(callId, leftOf(callId), rungByApp = false)
+    }
+
+    /** The service is not to hold the ring of [callId] any more; one that sounds at its screen goes on there. */
+    private fun letGo(callId: String) {
+        if (!held.compareAndSet(callId, null)) return
+        if (onScreen == null) ringer.stop(CallRinger.Screen.GROUP)
     }
 
     @Synchronized
@@ -94,18 +156,21 @@ class GroupCallRingNotifier @Inject constructor(
         if (visible) {
             onScreen?.takeIf { it != callId }?.let(::sound)
             onScreen = callId
-            cancel(RING, callId)
+            hiddenRings.over(CallRinger.Screen.GROUP)
+            cancelRing(callId)
             ringer.play(CallRinger.Screen.GROUP)
+            letGo(callId)
         } else {
-            silence(callId)
+            // First, so a ring that the service takes up again does not stop in between
             sound(callId)
+            silence(callId)
         }
     }
 
     private fun silence(callId: String) {
         if (onScreen != callId) return
         onScreen = null
-        ringer.stop(CallRinger.Screen.GROUP)
+        if (held.value == null) ringer.stop(CallRinger.Screen.GROUP)
     }
 
     /** The platform refuses the window without a word once the person left the app, so the way in is posted first; the window takes it back. */
@@ -121,8 +186,16 @@ class GroupCallRingNotifier @Inject constructor(
     override fun stop(callId: String) {
         endsAt -= callId
         rings.update { it - callId }
+        if (rings.value.isEmpty()) hiddenRings.over(CallRinger.Screen.GROUP)
         silence(callId)
-        listOf(RING, MISSED, ANSWERED).forEach { cancel(it, callId) }
+        letGo(callId)
+        cancelRing(callId)
+        // Another that rang beside it has only a silent notification where the app rings itself
+        rings.value.firstOrNull()?.takeIf { held.value == null && onScreen == null && ringer.ringsItself() }?.let {
+            cancelRing(it)
+            sound(it)
+        }
+        listOf(MISSED, ANSWERED).forEach { cancel(it, callId) }
     }
 
     /** Under a tag of its own: the ring's timeout would take down whatever replaced it. */

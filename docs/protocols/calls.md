@@ -217,12 +217,25 @@ The desktop app shares a screen or one window; the phones only view it.
   stays a notification. ColorOS 17 refuses that start even with the permission, and tells the app nothing, so on such a phone
   the ring is a notification on the lock screen at best. The start is still tried there, but the ring does not wait for it: over
   the lock screen the first post is the loud one with its full-screen intent. Elsewhere the ring is quiet for the 1.5 s its
-  screen may take to show. A group call's ring follows the same rule. On the ColorOS test phone WhatsApp and Viber keep
-  high importance, while Nyx, Spark and Proton Mail are lowered.
-  On OPPO, OnePlus and Realme phones without the permission, Settings (Privacy) has a "Show calls on the lock screen"
+  screen may take to show. A group call's ring follows the same rule. ColorOS keeps a list of apps: one that is not on it, as Nyx, starts
+  with its banner, lock screen, sound and vibration off, whatever its channels say, and only the person can turn them on.
+- On such a phone the app rings itself, one-to-one and group: `CallRinger` plays the ringtone and vibrates from the call service, by the
+  ringer switch, and goes on as it is while a call screen comes and goes. The notification is then on `calls_incoming_silent`, with its
+  full-screen intent, so there is one ring also where the person turned its sound on. Where the service may not start, the notification
+  is the loud one, as on other phones, and so it is once the person turned off the ring's channel or its sound. A mute and Do Not Disturb
+  hold for this ring as for any other.
+- A loud ring is posted once, however often it is raised: Android 15 and later mute a second post that comes soon after, and stop the
+  sound of the first with it.
+- On OPPO, OnePlus and Realme phones without the permission, Settings (Privacy) has a "Show calls on the lock screen"
   row that opens the system screen, and the first missed call puts up a one-time sheet that asks for the same, never
   during a call, under Do Not Disturb, while a call rings or behind the app lock. The pending offer and the sheet are
   remembered in the no-backup directory (`LockScreenCallsOffer`).
+- A ring that a locked ColorOS phone kept off its lock screen is noticed by its effect, as no app can read those switches: it rang aloud
+  for 3 s and no call screen came up (`HiddenRings`). It does not count under Do Not Disturb, from a muted chat or one known to be hidden,
+  on a phone that was or got unlocked, or while full-screen calls are off for the app. Only that it happened is kept, in the same no-backup
+  directory, with no time, caller or chat, and an erase takes it. The same sheet then comes once more, after the PIN and with no call on,
+  names the switches (Lock screen, Banner, Ring, Vibrate) and opens the app's notification settings, where they are; from then on the
+  Settings row says and opens the same.
 - The call signals go out one at a time, and an `end` on a lane of its own, so a hang-up during "Calling…" goes out at
   once (`CallSendLanes`). An `end` never overtakes a signal of its own call, as the mediator refuses a non-ring relay
   before the callee took the ring and the offer would then ring with its `end` lost: the send of that call still going

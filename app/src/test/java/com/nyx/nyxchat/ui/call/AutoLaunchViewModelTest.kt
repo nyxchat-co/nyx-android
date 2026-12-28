@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.call.AutoLaunchPrompt
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -49,16 +50,26 @@ class AutoLaunchViewModelTest {
     }
 
     @Test
-    fun `should keep the lock-screen sheet away once the auto-launch sheet came up in this visit`() = runTest {
+    fun `should keep the lock-screen sheet away once the auto-launch sheet came up in this visit, unless a ring was hidden`() = runTest {
         val shown = MutableStateFlow(false)
         val autoLaunch = mock<AutoLaunchPrompt> { on { shownInProcess } doReturn shown }
-        val lockScreen = mock<LockScreenCallsPrompt> { on { visible } doReturn MutableStateFlow(true) }
-        val viewModel = LockScreenCallsViewModel(lockScreen, autoLaunch, auth, calls)
+        val hidden = MutableStateFlow(false)
+        val lockScreen = mock<LockScreenCallsPrompt> {
+            on { visible } doReturn MutableStateFlow(true)
+            on { ringHidden } doReturn hidden
+        }
+        val rings = MutableStateFlow(emptySet<String>())
+        val ringer = mock<GroupCallRinger> { on { ringing } doReturn rings }
+        val viewModel = LockScreenCallsViewModel(lockScreen, autoLaunch, auth, calls, ringer)
 
         val before = viewModel.visible.first()
         shown.value = true
         val after = viewModel.visible.first()
+        hidden.value = true
+        val afterAHiddenRing = viewModel.visible.first()
+        rings.value = setOf("c")
+        val whileAGroupRings = viewModel.visible.first()
 
-        assertEquals(listOf(true, false), listOf(before, after))
+        assertEquals(listOf(true, false, true, false), listOf(before, after, afterAHiddenRing, whileAGroupRings))
     }
 }

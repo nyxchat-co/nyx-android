@@ -189,6 +189,7 @@ constructor(
                     notificationsEnabled = notificationAccess.notificationsEnabled,
                     showFullScreenIntentOffer = notificationAccess.fullScreenIntentBlocked,
                     showLockScreenCallsOffer = notificationAccess.lockScreenCallsBlocked,
+                    ringHidden = notificationAccess.ringHidden,
                     onColorOs = notificationAccess.onColorOs,
                     isLinkPreviewEnabled = linkPreviewEnabled,
                     isIncognitoKeyboardEnabled = incognitoKeyboardEnabled,
@@ -624,6 +625,7 @@ constructor(
                     notificationsEnabled = access.notificationsEnabled,
                     showFullScreenIntentOffer = access.fullScreenIntentBlocked,
                     showLockScreenCallsOffer = access.lockScreenCallsBlocked,
+                    ringHidden = access.ringHidden,
                     // Stale once the user is back: the rows above now say what changed.
                     systemSettingsLaunchFailed = false,
                 )
@@ -643,7 +645,7 @@ constructor(
 
     fun onAllowLockScreenCallsClicked() {
         _uiState.update { it.copy(systemSettingsLaunchFailed = false) }
-        _events.tryEmit(SettingsEvent.OpenOverlaySettings)
+        _events.tryEmit(if (_uiState.value.ringHidden) SettingsEvent.OpenNotificationSettings else SettingsEvent.OpenOverlaySettings)
     }
 
     /** No activity on this device could handle the Android settings screen that was asked for. */
