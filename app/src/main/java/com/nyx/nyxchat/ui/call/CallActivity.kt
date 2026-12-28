@@ -75,7 +75,7 @@ class CallActivity : ComponentActivity() {
         if (savedInstanceState == null) act(intent)
         dismissKeyguardForPin()
         // The ended screen of a call that needs a subscription asks for the paywall, so it stays until it is seen
-        closeWhenEndedUnseen(viewModel.state.map { it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION }, ::finishAndRemoveTask)
+        closeWhenEndedUnseen(viewModel.state.map { (it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION) || it.handOver != null }, ::finishAndRemoveTask)
         setContent {
             val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
@@ -115,6 +115,8 @@ class CallActivity : ComponentActivity() {
         super.onStop()
         viewModel.video.setScreenVisible(false)
         if (!isChangingConfigurations) viewModel.onScreenVisible(false)
+        // The group call's window has covered this one
+        if (viewModel.state.value.handOver != null) finishAndRemoveTask()
     }
 
     /** Home or recents during a video call shrinks it to a window; an audio call just goes on in its notification. */

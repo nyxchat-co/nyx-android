@@ -3,15 +3,11 @@ package com.nyx.nyxchat.ui.call
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,10 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
@@ -51,7 +44,9 @@ import com.nyx.nyxchat.utils.elapsedRealtimeMs
 import kotlinx.coroutines.delay
 
 private const val ENDED_SHOWN_MS = 2_500L
-internal const val AVATAR_CENTRE_FRACTION = 0.3f
+
+/** How long the window waits for the group call's to cover it. */
+private const val HAND_OVER_MS = 3_000L
 
 /** The screen of the one call: every phase of `docs/protocols/calls.md`, "State machine", generic until the PIN or an unlocked session says otherwise. */
 @Composable
@@ -72,9 +67,13 @@ fun CallRoot(
     LaunchedEffect(state.ended?.failure) {
         if (state.ended?.failure == CallFailure.NEEDS_SUBSCRIPTION) viewModel.askPaywall()
     }
-    LaunchedEffect(state.phase) {
+    LaunchedEffect(state.phase, state.handOver) {
         when (state.phase) {
-            CallPhase.IDLE -> onClose()
+            CallPhase.IDLE -> {
+                // Closed first, it would uncover what is behind it before the group call's window is up
+                if (state.handOver?.hungUp == false) delay(HAND_OVER_MS)
+                onClose()
+            }
             CallPhase.ENDED -> {
                 delay(ENDED_SHOWN_MS)
                 onClose()
@@ -92,12 +91,7 @@ fun CallRoot(
     // A group call that took the ring opens its own window over this one, which shows the same until it is gone
     var shown by remember { mutableStateOf(state) }
     if (state.phase != CallPhase.IDLE) shown = state
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NyxTheme.colors.background, NyxTheme.colors.mediaScrim)))
-            .statusBarsPadding(),
-    ) {
+    Box(modifier = Modifier.callBackdrop()) {
         when {
             state.showsPinPad -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
             shown.phase == CallPhase.IDLE -> Unit
@@ -139,19 +133,12 @@ private fun CallContent(
                 CallActions(state, controls, viewModel, glassHangUp = true, reducedMotion = reducedMotion)
             }
         }
-        else -> BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val avatarTop = maxHeight * AVATAR_CENTRE_FRACTION - HaloRadius
-            val ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED
-            Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(avatarTop.coerceAtLeast(0.dp)))
-                AvatarHalo(title, avatarSeed, avatar, ripples, reducedMotion)
-                Heading(title, state, controls, name)
-            }
-            if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize())
-            Box(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Dimensions.spacingXLarge)) {
-                CallActions(state, controls, viewModel, glassHangUp = false, reducedMotion = reducedMotion)
-            }
-        }
+        else -> CallFigure(
+            avatar = { AvatarHalo(title, avatarSeed, avatar, ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED, reducedMotion) },
+            heading = { Heading(title, state, controls, name) },
+            between = { if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize()) },
+            actions = { CallActions(state, controls, viewModel, glassHangUp = false, reducedMotion = reducedMotion) },
+        )
     }
 }
 
@@ -175,14 +162,7 @@ private fun PinStep(onVerified: () -> Unit) {
 
 @Composable
 private fun Heading(title: String, state: CallState, controls: CallControls, name: String?) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimensions.textGap)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = NyxTheme.colors.content,
-            textAlign = TextAlign.Center,
-        )
-        StatusLine(state, name)
+    CallHeading(title, callStatus(state, name)) {
         if (state.phase == CallPhase.ACTIVE && controls.quality != CallQuality.GOOD) {
             Text(
                 text = stringResource(R.string.call_poor_connection),
@@ -193,8 +173,9 @@ private fun Heading(title: String, state: CallState, controls: CallControls, nam
     }
 }
 
+/** How long the call has lasted, or what it waits for. */
 @Composable
-private fun StatusLine(state: CallState, name: String?) {
+private fun callStatus(state: CallState, name: String?): String {
     val connectedAt = state.call?.connectedAtMs
     val elapsed by produceState(0L, connectedAt) {
         if (connectedAt == null) return@produceState
@@ -203,12 +184,7 @@ private fun StatusLine(state: CallState, name: String?) {
             delay(1_000 - value % 1_000)
         }
     }
-    Text(
-        text = if (state.phase == CallPhase.ACTIVE) "%02d:%02d".format(elapsed / 60_000, elapsed / 1_000 % 60) else statusText(state, name),
-        style = MaterialTheme.typography.bodyLarge,
-        color = NyxTheme.colors.content.copy(alpha = 0.7f),
-        textAlign = TextAlign.Center,
-    )
+    return if (state.phase == CallPhase.ACTIVE) "%02d:%02d".format(elapsed / 60_000, elapsed / 1_000 % 60) else statusText(state, name)
 }
 
 @Composable

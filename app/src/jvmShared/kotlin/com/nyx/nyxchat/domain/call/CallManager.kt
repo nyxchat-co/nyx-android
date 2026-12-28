@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.domain.call.model.GroupHandOver
 import com.nyx.nyxchat.domain.call.model.IceCandidate
 import com.nyx.nyxchat.domain.call.model.IceServersGrant
 import com.nyx.nyxchat.domain.call.model.LinkHolds
@@ -101,6 +102,9 @@ class CallManager(
     val effects: Flow<CallEffect> = effectChannel.receiveAsFlow()
 
     private var phase = CallPhase.IDLE
+
+    /** See [CallState.handOver]. */
+    private var handOver: GroupHandOver? = null
     private var current: CallRecord? = null
     private var waiting: CallRecord? = null
     private var pushRing: PushRing? = null
@@ -185,7 +189,7 @@ class CallManager(
             CallEvent.SystemAnswer -> systemAnswer()
             is CallEvent.RingWake -> ringWake(event.sentTimeMs, event.networkNowMs, event.ringId)
             is CallEvent.RingCancelled -> ringCancelled(event.ringId)
-            is CallEvent.GroupRingSettled -> groupRingSettled(event.ring as PushRing, event.seen, event.over, event.endSeen)
+            is CallEvent.GroupRingSettled -> groupRingSettled(event.ring as PushRing, event)
             CallEvent.SessionOpened -> sessionOpened()
             CallEvent.Authenticated -> authenticated()
             CallEvent.SessionClosed -> sessionClosed()
@@ -236,7 +240,12 @@ class CallManager(
     private suspend fun hangUp(): Boolean {
         val record = current
         return when (phase) {
-            CallPhase.IDLE, CallPhase.ENDED -> false
+            CallPhase.IDLE -> {
+                val given = handOver?.takeUnless { it.hungUp } ?: return false
+                handOver = given.copy(hungUp = true)
+                true
+            }
+            CallPhase.ENDED -> false
             CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING, CallPhase.RINGING -> decline()
             CallPhase.PREPARING -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = null)
             CallPhase.OFFERED -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = CallEndReason.CANCELLED)
@@ -601,7 +610,8 @@ class CallManager(
     }
 
     /** Nothing is remembered: the ring was no offer's, so an offer that drains later is not filed by it and has a notice of its own. */
-    private fun groupRingSettled(ring: PushRing, seen: GenericRing, over: Boolean, endSeen: Boolean): Boolean {
+    private fun groupRingSettled(ring: PushRing, settled: CallEvent.GroupRingSettled): Boolean {
+        val seen = settled.seen
         val stands = when (ring.end) {
             null -> standingUp() == seen
             GenericRing.TAKEN -> false
@@ -610,10 +620,10 @@ class CallManager(
         }
         if (!stands) return false
         if (ring === pushRing) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
-        ring.end = if (over) GenericRing.NONE else GenericRing.TAKEN
+        ring.end = if (settled.over) GenericRing.NONE else GenericRing.TAKEN
         ringOutcomes.forget(ring.endedAtMs)
-        if (over) {
-            if ((seen == GenericRing.ANSWERED || seen == GenericRing.ASKED) && !endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
+        if (settled.over) {
+            if ((seen == GenericRing.ANSWERED || seen == GenericRing.ASKED) && !settled.endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
             return true
         }
         // One that held a second wake speaks for that caller too
@@ -622,6 +632,7 @@ class CallManager(
             // The group call goes on in its own window, so this one closes and does not say that the call ended
             ended = null
             enter(CallPhase.IDLE, null)
+            handOver = settled.joins?.let(::GroupHandOver)
         }
         return true
     }
@@ -1496,6 +1507,7 @@ class CallManager(
 
     private fun enter(next: CallPhase, deadlineMs: Long?) {
         phase = next
+        handOver = null
         phaseDeadlineMs = deadlineMs
         if (deadlineMs == null) cancel(Timer.PHASE) else schedule(Timer.PHASE, deadlineMs)
     }
@@ -1631,6 +1643,7 @@ class CallManager(
             finishing = owedEffects > 0,
             linkHolds = LinkHolds((listOfNotNull(current, waiting) + lingering).filter { it.peer.mailbox }.mapTo(HashSet()) { it.peer.ourDid }),
             livePeers = LivePeers(listOfNotNull(current, waiting).map { it.peer }),
+            handOver = handOver,
         )
         keyguardWasLocked = environment.keyguardLocked()
     }

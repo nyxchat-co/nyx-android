@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.GroupHandOver
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
@@ -31,15 +33,20 @@ import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
+import com.nyx.nyxchat.ui.StartedActivities
+import com.nyx.nyxchat.ui.call.ConnectingCall
+import com.nyx.nyxchat.ui.call.callBackdrop
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.call.showOverLockScreen
 import com.nyx.nyxchat.ui.components.ModalHazeWindow
+import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
 import com.nyx.nyxchat.ui.platform.afterUnlock
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
 import com.nyx.nyxchat.ui.security.excludeFromAutofill
 import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
+import com.nyx.nyxchat.ui.share.ShareIntake
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.applyWindowTheme
 import com.nyx.nyxchat.ui.theme.nyxColorsFor
@@ -77,6 +84,9 @@ class GroupCallActivity : ComponentActivity() {
     @Inject
     lateinit var lockObserver: AppLockObserver
 
+    @Inject
+    lateinit var chatRequests: PendingChatRequestStore
+
     private val viewModel: GroupCallViewModel by viewModels()
 
     /** The join the window was started for, or null when it only shows the call that is on. */
@@ -87,6 +97,9 @@ class GroupCallActivity : ComponentActivity() {
 
     /** A join waits for the phone to be unlocked, so there is no call to show yet. */
     private var unlocking by mutableStateOf(false)
+
+    /** The call was answered from its ring while the app had no window of its own to go back to. */
+    private var answeredClosed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,6 +118,12 @@ class GroupCallActivity : ComponentActivity() {
             // It has the screen, and this one goes on in its notification
             directCalls.state.newRingsWithSound().collect { if (rungFor != null) finishAndRemoveTask() }
         }
+        lifecycleScope.launch {
+            directCalls.state.filter { it.handOver.endsJoin(asked) }.collect {
+                if (!viewModel.hangUp()) finishAndRemoveTask()
+                asked = null
+            }
+        }
         // As the 1:1 call's: the paywall is asked for by the ended screen
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
             viewModel.dismiss()
@@ -119,7 +138,8 @@ class GroupCallActivity : ComponentActivity() {
                             val rung = rungFor
                             when {
                                 rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
-                                !unlocking -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::finishAndRemoveTask)
+                                unlocking -> Box(Modifier.callBackdrop()) { ConnectingCall(onHangUp = ::finishAndRemoveTask) }
+                                else -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::close)
                             }
                         }
                     }
@@ -162,7 +182,10 @@ class GroupCallActivity : ComponentActivity() {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return false
         }
+        // Hung up while this window was on its way
+        if (directCalls.state.value.handOver.endsJoin(join)) return false
         asked = join
+        answeredClosed = join.origin == GroupCallOrigin.RING && !StartedActivities.appIsOpen
         return true
     }
 
@@ -181,6 +204,20 @@ class GroupCallActivity : ComponentActivity() {
             }
         }
         return true
+    }
+
+    private fun close() {
+        chatAfterCall(
+            viewModel.state.value,
+            answeredClosed = answeredClosed && !StartedActivities.appIsOpen,
+            inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+            phoneLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true,
+        )?.let { chat ->
+            // Kept in memory as a notification's chat is, so the intent names nothing, and the app's own lock comes first
+            chatRequests.offer(chat)
+            startActivity(ShareIntake.launchOf(this, null))
+        }
+        finishAndRemoveTask()
     }
 
     override fun onStart() {
@@ -228,6 +265,12 @@ class GroupCallActivity : ComponentActivity() {
         }
     }
 }
+
+/** The chat to open as the window of [call] closes, or null when the person goes back to where they were: only after a call that had connected and has ended. */
+internal fun chatAfterCall(call: GroupCallState, answeredClosed: Boolean, inFront: Boolean, phoneLocked: Boolean): String? = call.groupId?.takeIf { call.phase == GroupCallPhase.ENDED && call.connectedAtElapsedMs != null && answeredClosed && inFront && !phoneLocked }
+
+/** The person hung up on the ring's own screen before this window had the call they answered there. */
+private fun GroupHandOver?.endsJoin(join: GroupCallJoin?): Boolean = this?.hungUp == true && join?.origin == GroupCallOrigin.RING && join.callId == callId
 
 /** Each 1:1 ring that begins to sound from now on. One of a muted chat opens no screen. */
 internal fun Flow<CallState>.newRingsWithSound(): Flow<Boolean> = map { it.ringsWithSound }.distinctUntilChanged().drop(1).filter { it }

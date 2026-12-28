@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.call.model.GroupHandOver
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1137,6 +1138,24 @@ class CallManagerPushRingTest {
             device.receive(offer(callId), ageMs = 1_000)
             assertEquals("answered=$answered", CallPhase.RINGING, device.state.phase)
         }
+    }
+
+    @Test
+    fun `should hand an answered ring over to the group call it joins, take a hang-up in between once, and forget it with the next ring`() = runTest {
+        val device = CallHarness(this)
+        device.handle(wake(transitMs = 0))
+        device.handle(CallEvent.AnswerTapped)
+        val ring = device.claimed()
+        assertTrue(device.handle(CallEvent.GroupRingSettled(ring, GenericRing.ANSWERED, over = false, joins = "group call")))
+        assertEquals(GroupHandOver("group call"), device.state.handOver)
+
+        assertTrue(device.handle(CallEvent.HangUp))
+        assertEquals(GroupHandOver("group call", hungUp = true), device.state.handOver)
+        assertFalse(device.handle(CallEvent.HangUp))
+
+        device.receive(offer(callId), ageMs = 1_000)
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertNull(device.state.handOver)
     }
 
     @Test

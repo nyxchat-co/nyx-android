@@ -107,7 +107,8 @@ On Android at a Tor level the wait for AUTH is 30 s, and the person's tap on Ans
 typed. Only the client starts: no port, no onion descriptor, no socket, key or database before the PIN, so the mediator hears
 nothing, and there is no other route. A bridge that worked last time is tried first. A ring starts nothing, however often it
 rings, nor does a headset or the system answering, which only brings the ring to the front. The client stops with the ring
-(a decline, a cancel, the deadline, a lock), unless something else needs it.
+(a decline, a cancel, the deadline, a lock), unless something else needs it. The first dial of the answered ring that fails is followed by
+the next at once; those after it wait as always.
 
 - **Freshness.** An offer rings only if it passes the checks above, its `call_id` is not in `call_seen`, and
   `age_ms < 50 000`; it rings until `receipt + (50 000 - age_ms)`. An offer with `age_ms` of 2 000 or more that would

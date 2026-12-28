@@ -117,6 +117,8 @@ data class CallState(
     val linkHolds: LinkHolds = LinkHolds(),
     /** The peers of the calls in play, so a signal of a live call still finds its peer after the chat's DIDs moved. */
     val livePeers: LivePeers = LivePeers(),
+    /** The group call that took the answered ring; set in [CallPhase.IDLE] only, until the next call. */
+    val handOver: GroupHandOver? = null,
 ) {
     /** The call a screen shows: the current one, or the one that just ended. */
     val shownCall: CallView? get() = call ?: endedCall
@@ -145,6 +147,12 @@ data class CallState(
     /** `CallActivity` shows the PIN pad: after Answer on a generic ring, whether it came from the push ring or an offer. */
     val showsPinPad: Boolean get() = phase == CallPhase.UNLOCKING || (pinRequested && phase == CallPhase.RINGING)
 }
+
+/**
+ * An answered ring that goes on as the group call [callId] in that call's own window. [hungUp]: the person hung up before that window
+ * had the call, so it does not join.
+ */
+data class GroupHandOver(val callId: String, val hungUp: Boolean = false)
 
 /** The peers of the current call and of a waiting one. [toString] leaves them out: a DID in a log links a relationship. */
 data class LivePeers(val peers: List<CallPeer> = emptyList()) {

@@ -112,6 +112,15 @@ A join after an answer opens the call's window. Android refuses that without a w
 "Ongoing call" notification that opens the window stands until it has opened, the call is over or 5 minutes have passed. The microphone opens
 only in the window.
 
+The two windows are one screen to the person. The group call's opens with no starting window and no animation over the ring's, which shows
+"Connecting" until it is covered, 3 s at most, and it shows the same, naming nobody, until the call is up. A hang-up meanwhile counts whichever
+of the two takes it: nothing is joined, and a join on its way is taken back.
+
+A call that was answered from its ring while the app had no window of its own, in the background or not, ends in the group's chat, so that the
+person is not left on the home screen; Back leads to the chat list. That is for a call that had connected and ended with its window in front on
+an unlocked phone. The app's own lock still comes first, and the PIN of the call opens what it did before. After a ring that was declined,
+missed or failed, with another app in front, behind the phone's lock, or with Nyx open before the call, the person is back where they were.
+
 The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or
 larger group claims nothing. A chat notification beside a generic ring makes no sound.
 
@@ -221,7 +230,7 @@ closed first, so nobody is in the call twice; the SFU can show our earlier seat 
 whose rooms do not connect or are lost within 30 s, and then ends. A call that loses its room later than that asks for the next seat at once,
 and one that loses it earlier after the same waits. Over Tor each attempt after a failure has another circuit, and goes to the onion host
 that answered last, but for every third one of the call, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
-holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join. (Android.)
+holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join.
 
 Every refusal is one sentence:
 
@@ -375,9 +384,11 @@ an empty one, which is the call the person asked for. A call that was not confir
 level is raised to Medium or Maximum during it.
 The selected local candidate must be a relay candidate, or the call is left.
 
-At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins, counted round to 7,
+At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins and unanswered peeks of the banner, counted round to 7,
 on a client that shares no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
 circuit would tie the room to it. The banner, a ringing call's watch, a tap and the call itself each hold the key while they ask
 about the room; the port is opened at the first request and closed when the last holder gives it back, so the banner that stops
-asking never cuts the circuit of a join in flight. Every peek has a hard budget of 3 s: the request is cancelled then and the
-answer is unknown. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.
+asking never cuts the circuit of a join in flight. A peek for a tap, a ring or the check of an end has a hard budget of 3 s, and one for
+the banner, which nobody waits for, 10 s, as a join: the request is cancelled then and the answer is unknown. A peek of the banner without
+an answer moves the room to its next key, so to a new circuit; the port before stays open for a join or a call that uses it, and the peek
+does not count towards the tries of a call. Every third peek after failures in a row asks the spare onion host. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.

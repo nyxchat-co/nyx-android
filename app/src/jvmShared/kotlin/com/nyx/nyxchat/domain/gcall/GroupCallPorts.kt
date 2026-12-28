@@ -14,8 +14,8 @@ interface GroupCallGatePort {
     /** Asks for a seat in [room] under the pseudonym [pid], proving knowledge of the secret with [auth], after [failed] requests of this call in a row. */
     suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult
 
-    /** How many are in [room] now, with the same proof and no pseudonym. */
-    suspend fun peek(room: String, auth: String): GroupCallPeek = GroupCallPeek(null)
+    /** How many are in [room] now, with the same proof and no pseudonym. A [patient] one has the time of a join and leaves a way that gave no answer. */
+    suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek = GroupCallPeek(null)
 
     /** One more party asks about [room]: what the route keeps apart for it stays until every party called [release]. */
     fun hold(room: String) = Unit

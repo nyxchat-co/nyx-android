@@ -21,23 +21,36 @@ object StartedActivities {
     @Volatile
     private var app = 0
 
+    @Volatile
+    private var appCreated = 0
+
     /** One other than the 1:1 call screen. */
     val any: Boolean get() = app > 0 || groupCall > 0
 
     /** A call's own window, 1:1 or group, and none of the app's others. */
     val onlyCall: Boolean get() = app == 0 && (call > 0 || groupCall > 0)
 
+    /** The app has a window of its own besides a call's, on screen or not. */
+    val appIsOpen: Boolean get() = appCreated > 0
+
     fun install(application: Application) {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) = count(activity, 1)
             override fun onActivityStopped(activity: Activity) = count(activity, -1)
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                if (!activity.isCallWindow) appCreated++
+            }
+
             override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                if (!activity.isCallWindow) appCreated--
+            }
         })
     }
+
+    private val Activity.isCallWindow: Boolean get() = this is CallActivity || this is GroupCallActivity
 
     private fun count(activity: Activity, change: Int) {
         when (activity) {

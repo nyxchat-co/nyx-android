@@ -25,7 +25,7 @@ interface GroupCallController {
     /** The calls of [groupId], live ones first; the chat's rows and strip read this. */
     fun callsOf(groupId: String): Flow<List<GroupCall>>
 
-    /** How many are in [call]'s room now, on the route a join of it takes. */
+    /** How many are in [call]'s room now, on the route a join of it takes, for the strip, which can wait as long as a join does. */
     suspend fun peek(call: GroupCall): GroupCallPeek
 
     /** One peek of [call]'s room by someone who asks no further: its route is kept apart meanwhile, and no answer within [PEEK_BUDGET_MS] is unknown. */

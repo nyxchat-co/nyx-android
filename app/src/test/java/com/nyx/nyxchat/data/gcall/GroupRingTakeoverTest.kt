@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.call.CallHarness
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.GroupHandOver
 import com.nyx.nyxchat.domain.call.offer
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
@@ -76,7 +77,7 @@ class GroupRingTakeoverTest {
         }
         private val groups: GroupRepository = mock { on { getGroupMembers(GROUP) } doReturn flowOf(listOf(mock(), mock(), mock())) }
         private val gate: GroupCallGatePort = mock {
-            onBlocking { peek(any(), any()) } doSuspendableAnswer {
+            onBlocking { peek(any(), any(), any()) } doSuspendableAnswer {
                 delay(peekTakes)
                 GroupCallPeek(inRoom)
             }
@@ -209,6 +210,7 @@ class GroupRingTakeoverTest {
             pass(8_000)
             start()
             pass(250)
+            assertEquals(GroupHandOver(CALL), oneToOne.state.handOver)
         },
         Row("confirmed after it", listOf("joined, confirmed")) {
             answersOverTor()

@@ -172,7 +172,7 @@ class AndroidCallSurface @Inject constructor(
 
     /** From the foreground only: `FETCHING` dials with the session the PIN just opened. */
     override fun fetchCallLane() {
-        socket.get().connect()
+        socket.get().connectForRing()
     }
 
     @SuppressLint("MissingPermission")
