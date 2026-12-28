@@ -8,6 +8,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Vibrator
@@ -46,7 +47,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSettings
 import java.util.concurrent.TimeUnit
 
 /** What a ringing group call puts on the phone, and what it leaves there. */
@@ -130,6 +133,30 @@ class GroupCallRingNotifierTest {
             manager.cancelAll()
             case.front?.let(callbacks::onActivityStopped)
         }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `a ring over the lock screen sounds at once on a ColorOS phone, and elsewhere once its screen did not show, and never beside its screen`() {
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        ShadowSettings.setCanDrawOverlays(true)
+        for ((manufacturer, atOnce) in listOf("OnePlus" to 1, "Google" to 0)) {
+            for (screenShows in listOf(true, false)) {
+                ShadowBuild.setManufacturer(manufacturer)
+                val notifier = notifier()
+                shadowOf(app).clearNextStartedActivities()
+
+                notifier.ring(call)
+
+                assertEquals(manufacturer, GroupCallActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+                assertEquals(manufacturer, atOnce, shown().size)
+                if (screenShows) notifier.screenShows("c", true)
+                shadowOf(Looper.getMainLooper()).idleFor(CallRinger.LAUNCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                assertEquals("$manufacturer, screen: $screenShows", if (screenShows) 0 else 1, shown().size)
+                notifier.stop("c")
+            }
+        }
+        ShadowSettings.setCanDrawOverlays(false)
     }
 
     @Test

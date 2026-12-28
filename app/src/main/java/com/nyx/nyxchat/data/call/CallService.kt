@@ -36,7 +36,7 @@ import javax.inject.Inject
  * foreground, so that its `microphone` type is granted while-in-use. Both calls reach
  * [onStartCommand], which reads the state and sets the type: the state decides, the intent only
  * wakes the service. It holds no keys and builds no database; it reads [CallRuntime] through a
- * [dagger.Lazy] and everything else it needs is the notification builder.
+ * [dagger.Lazy] and everything else it needs is the ring and its notification builder.
  */
 @AndroidEntryPoint
 class CallService : Service() {
@@ -46,6 +46,9 @@ class CallService : Service() {
 
     @Inject
     lateinit var notifications: CallNotifications
+
+    @Inject
+    lateinit var ringer: CallRinger
 
     @Inject
     lateinit var telecom: TelecomCallAdapter
@@ -145,12 +148,14 @@ class CallService : Service() {
     private fun enterForeground(state: CallState): Boolean {
         // A sounding ring cannot be silenced in place, and an answered ring must not stay beside the ongoing call: each kind has its own id,
         // and the service switches to the new one before the old one is cancelled, as a stop and a new start would meet the background rules again
+        val onScreen = ringer.screenOwnsRing()
         val id = when {
             !state.ringsHere -> CallNotifications.FOREGROUND_ID
+            onScreen -> CallNotifications.SCREEN_RING_FOREGROUND_ID
             notifications.isLoud(state.ringsWithSound) -> CallNotifications.LOUD_RING_FOREGROUND_ID
             else -> CallNotifications.QUIET_RING_FOREGROUND_ID
         }
-        val notification = if (state.ringsHere) notifications.incoming(fullScreenAllowed(), aloud = state.ringsWithSound) else notifications.ongoing(group = !hasCall(state))
+        val notification = if (state.ringsHere) notifications.incoming(fullScreenAllowed(), aloud = state.ringsWithSound, onScreen = onScreen) else notifications.ongoing(group = !hasCall(state))
         val microphone = (state.phase.isEngaged || engagement.groupEngaged) && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val phoneCall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
         val withMicrophone = if (microphone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) phoneCall or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else phoneCall
