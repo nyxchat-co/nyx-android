@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallSeenMark
 import com.nyx.nyxchat.domain.call.CallSeenStore
 import com.nyx.nyxchat.domain.call.InterruptedCalls
+import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallOutcome
@@ -80,13 +81,14 @@ class CallLogStore @Inject constructor(
 
     /**
      * At the first start with keys open: a call still in progress from before the process died is over.
-     * Returns the ones young enough to get the best-effort `end{failed}` ([InterruptedCalls.shouldSendEnd]).
+     * Returns the ones young enough to get the best-effort `end{failed}` ([InterruptedCalls.shouldSendEnd]): those we placed or that had
+     * connected. For a call that only rang here an `end` would tell its caller that this phone is on and saw it.
      */
     suspend fun failInterrupted(): List<CallEntity> {
         val now = wallClockMs.nowMs()
         val interrupted = dao.get().inProgress()
         dao.get().failInterrupted(now)
-        return interrupted.filter { InterruptedCalls.shouldSendEnd(it.createdAt, now) }
+        return interrupted.filter { (it.direction == CallDirection.OUTGOING.name || it.connectedAt != null) && InterruptedCalls.shouldSendEnd(it.createdAt, now) }
     }
 
     /** The daily prune of the calls protocol: log rows past 90 days and `call_seen` rows past their expiry. */

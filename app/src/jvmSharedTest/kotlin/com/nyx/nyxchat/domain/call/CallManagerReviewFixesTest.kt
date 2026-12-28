@@ -23,7 +23,7 @@ class CallManagerReviewFixesTest {
 
     private val callId = CallIds.MID_ID
 
-    private fun wake() = CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = 1_700_000_002_000, ringId = 1L)
+    private fun wake(transitMs: Long = 2_000) = CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = 1_700_000_000_000 + transitMs, ringId = 1L)
 
     // the PIN pad and the lock state
 
@@ -255,7 +255,7 @@ class CallManagerReviewFixesTest {
         // Given a ring wake with the socket still live
         val device = CallHarness(this)
         device.environment.keyguardLocked = true
-        device.handle(wake())
+        device.handle(wake(transitMs = 48_000))
 
         // When
         device.receive(offer(callId), ageMs = 50_000)

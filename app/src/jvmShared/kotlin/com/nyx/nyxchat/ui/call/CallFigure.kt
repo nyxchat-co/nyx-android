@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,14 +33,25 @@ private const val AVATAR_CENTRE_FRACTION = 0.3f
 @Composable
 internal fun Modifier.callBackdrop(): Modifier = fillMaxSize().background(Brush.verticalGradient(listOf(NyxTheme.colors.background, NyxTheme.colors.mediaScrim))).statusBarsPadding()
 
-/** A call with no picture yet: the [avatar] with its [heading] at one height, and the [actions] at the bottom. [between] lies over the first two and under the actions. */
+/**
+ * A call with no picture yet: the [avatar] with its [heading] at one height, and the [actions] at the bottom. [between] lies over the first two
+ * and under the actions. One that is [crowded] goes without the avatar where the heading would run into the actions.
+ */
 @Composable
-internal fun CallFigure(avatar: @Composable () -> Unit, heading: @Composable () -> Unit, between: @Composable BoxScope.() -> Unit = {}, actions: @Composable () -> Unit) {
+internal fun CallFigure(
+    avatar: @Composable () -> Unit,
+    heading: @Composable () -> Unit,
+    between: @Composable BoxScope.() -> Unit = {},
+    crowded: Boolean = false,
+    actions: @Composable () -> Unit,
+) {
+    val headingHeight = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.lineHeight.toDp() + MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + Dimensions.textGap
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val avatarTop = maxHeight * AVATAR_CENTRE_FRACTION - HaloRadius
+        val avatarFits = !crowded || maxHeight >= HaloRadius * 2 + headingHeight + ActionSize + Dimensions.spacingXLarge
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(avatarTop.coerceAtLeast(0.dp)))
-            avatar()
+            if (avatarFits) avatar()
             heading()
         }
         between()

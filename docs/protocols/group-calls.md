@@ -48,8 +48,8 @@ attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark 
 An Android starter lets each ring wait 0 to 3 s, drawn at random for each member, so the phones are not woken at one moment, which would
 show the push service that they belong together. The start itself does not wait, and the time counts against the 45 s. A call that ends
 first rings nobody. One that ends within the 45 s cancels each ring the mediator took, after a wait of the same kind and unless a later call
-of the group is live by then, one whose start came after this one's, whose ring the mediator holds under the same token; an older call
-still open here says nothing, as its end may never have come. A ring whose answer was lost counts as taken. The cancel is a `call-relay` with
+of the group is live by then, one whose start came after this one's or another member's from up to 3 s before it, whose ring the mediator
+may hold under the same token; an older call still open here says nothing, as its end may never have come. A ring whose answer was lost counts as taken. The cancel is a `call-relay` with
 `wake: {"kind": "cancel"}`, the same `auth`, `ttl_s` 60 and as `json` a direct pack of a `gcall-end`. The mediator pushes a cancel only for
 a ring whose wake went out and whose `gcall-ring` is still unread, always as a message wake and never as a VoIP push (see
 [calls](calls.md), "Cancel wake"). The frame is for no one: an app that reads a `gcall-end` on the call lane ACKs and drops it, and the end that

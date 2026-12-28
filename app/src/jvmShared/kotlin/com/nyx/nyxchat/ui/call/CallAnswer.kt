@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +56,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -110,6 +113,18 @@ internal fun AcceptActions(callId: CallId, video: Boolean, warns: Boolean, viewM
 
 @Composable
 private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, viewModel: CallViewModel, reducedMotion: Boolean) {
+    val ask = rememberAnswer(warns) { media, warned -> viewModel.accept(media, warned, callId) }
+    IncomingActions(
+        onDecline = { viewModel.send(CallEvent.Decline) },
+        onAccept = { ask(if (video) CallMedia.VIDEO else CallMedia.AUDIO) },
+        onAcceptAudioOnly = if (video) ({ ask(CallMedia.AUDIO) }) else null,
+        reducedMotion = reducedMotion,
+    )
+}
+
+/** What an answer asks before it goes to [onAnswer]: the IP warning where the call [warns], then the permissions. */
+@Composable
+private fun rememberAnswer(warns: Boolean, onAnswer: (media: CallMedia, warned: Boolean) -> Unit): (CallMedia) -> Unit {
     var wanted by remember { mutableStateOf(CallMedia.AUDIO) }
     var confirming by remember { mutableStateOf<CallMedia?>(null) }
     val consent = remember { WarningConsent() }
@@ -124,15 +139,7 @@ private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, vie
             notifier.show(callPermissionNotice(R.string.call_permission_microphone, outcome.canAskAgain, context))
             return@rememberPermissionRequest
         }
-        viewModel.accept(if (wanted == CallMedia.VIDEO && outcome.granted[AppPermission.Camera] != false) CallMedia.VIDEO else CallMedia.AUDIO, warned, callId)
-    }
-    val ask = { media: CallMedia ->
-        if (warns) {
-            confirming = media
-        } else {
-            wanted = media
-            askPermissions(callPermissions(media))
-        }
+        onAnswer(if (wanted == CallMedia.VIDEO && outcome.granted[AppPermission.Camera] != false) CallMedia.VIDEO else CallMedia.AUDIO, warned)
     }
     confirming?.let { media ->
         CallIpSheet(
@@ -146,12 +153,52 @@ private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, vie
             onDismiss = { confirming = null },
         )
     }
-    IncomingActions(
-        onDecline = { viewModel.send(CallEvent.Decline) },
-        onAccept = { ask(if (video) CallMedia.VIDEO else CallMedia.AUDIO) },
-        onAcceptAudioOnly = if (video) ({ ask(CallMedia.AUDIO) }) else null,
-        reducedMotion = reducedMotion,
-    )
+    return { media ->
+        if (warns) {
+            confirming = media
+        } else {
+            wanted = media
+            askPermissions(callPermissions(media))
+        }
+    }
+}
+
+/**
+ * The strip of a second caller above the running call, which names nobody. The person's Answer comes back as [answered] once the phone is
+ * unlocked for it, and is asked through then; [onAsked] takes it back, so that a refusal leaves the strip to be tapped again.
+ */
+@Composable
+internal fun SecondCaller(call: CallView, answered: Boolean, onAnswer: () -> Unit, onAsked: () -> Unit, viewModel: CallViewModel) {
+    key(call.callId) {
+        val ask = rememberAnswer(call.warns) { _, warned -> viewModel.send(CallEvent.EndAndAnswerWaiting(call.callId, warned)) }
+        LaunchedEffect(answered) {
+            if (answered) {
+                onAsked()
+                ask(CallMedia.AUDIO)
+            }
+        }
+        val announced = stringResource(R.string.call_notification_incoming)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(Dimensions.spacingLarge),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+        ) {
+            Text(
+                text = stringResource(R.string.call_caller_generic),
+                modifier = Modifier.semantics { contentDescription = announced },
+                style = MaterialTheme.typography.bodyLarge,
+                color = NyxTheme.colors.content,
+            )
+            // Large text puts the two under each other
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Dimensions.buttonGap, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+            ) {
+                GlassButton(stringResource(R.string.call_answer), onAnswer, ButtonSize.Small, icon = NyxIcons.Phone)
+                GlassButton(stringResource(R.string.call_decline), { viewModel.send(CallEvent.DeclineWaiting) }, ButtonSize.Small, icon = null)
+            }
+        }
+    }
 }
 
 @Composable

@@ -39,21 +39,25 @@ class GroupCallRepositoryImplTest {
     @After
     fun tearDown() = database.close()
 
-    private suspend fun record(callId: String, receivedAt: Long, groupId: String = GROUP) {
-        calls.record(GroupCallStart(groupId, callId, ByteArray(32), GroupCallMedia.AUDIO), "did:peer:2.EzBob", receivedAt, receivedAt, ownStart = false)
+    private suspend fun record(callId: String, receivedAt: Long, groupId: String = GROUP, ownStart: Boolean = false) {
+        calls.record(GroupCallStart(groupId, callId, ByteArray(32), GroupCallMedia.AUDIO), "did:peer:2.EzBob", receivedAt, receivedAt, ownStart)
     }
 
     @Test
-    fun `only another open call of the group that came at the same time or after is a later one`() = runTest {
-        record("ours", NOW)
-        record("older", NOW - 1)
+    fun `only another open call of the group whose ring may have followed ours is a later one`() = runTest {
+        record("ours", NOW, ownStart = true)
+        record("our older one", NOW - 1, ownStart = true)
+        record("older", NOW - GroupCallRules.RING_SPREAD_MAX_MS - 1)
         record("other group", NOW + 1, groupId = "group-2")
         record("ended", NOW + 1)
         calls.end("ended", NOW + 2)
         assertEquals(false, calls.hasLaterLive(GROUP, "ours", NOW))
 
-        record("later", NOW)
-        assertEquals(true, calls.hasLaterLive(GROUP, "ours", NOW))
+        for ((later, receivedAt) in listOf("after" to NOW, "within the spread" to NOW - GroupCallRules.RING_SPREAD_MAX_MS)) {
+            record(later, receivedAt)
+            assertEquals(later, true, calls.hasLaterLive(GROUP, "ours", NOW))
+            calls.end(later, NOW + 2)
+        }
     }
 
     @Test

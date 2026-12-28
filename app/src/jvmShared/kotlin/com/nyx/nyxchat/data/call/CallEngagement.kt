@@ -20,7 +20,7 @@ class CallEngagement @Inject constructor() : EngagedCallHook {
     /** A group call began, and what its end leaves to do is not done yet. */
     private var groupUnfinished = false
 
-    /** A group call holds the device; a 1:1 call is answered busy and cannot start meanwhile. */
+    /** A group call holds the device; a 1:1 call neither rings nor starts meanwhile. */
     val groupEngaged: Boolean get() = group.value
 
     /** A 1:1 call holds the device; a group call cannot start meanwhile. */

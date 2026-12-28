@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.call
 
+import android.app.Dialog
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.node.RootForTest
@@ -55,7 +56,7 @@ class CallIpQuestionTest {
                 val sheet = ShadowDialog.getLatestDialog()
                 assertTrue(sheet.isShowing)
 
-                click(sheet.window!!.decorView, button)
+                sheet.click(button)
                 host.settle()
                 assertEquals(listOf(event), events)
 
@@ -72,13 +73,12 @@ class CallIpQuestionTest {
             }
         }
     }
+}
 
-    private fun click(window: View, label: String) {
-        val root = views(window).filterIsInstance<RootForTest>().single().semanticsOwner.rootSemanticsNode
-        nodes(root).single { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }.config[SemanticsActions.OnClick].action!!()
-    }
-
-    private fun views(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }.orEmpty())
-
-    private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+/** Taps the button [label] of a sheet, which is a window of its own. */
+internal fun Dialog.click(label: String) {
+    fun views(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }.orEmpty())
+    fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+    val root = views(window!!.decorView).filterIsInstance<RootForTest>().single().semanticsOwner.rootSemanticsNode
+    nodes(root).single { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }.config[SemanticsActions.OnClick].action!!()
 }

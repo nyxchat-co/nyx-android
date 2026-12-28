@@ -142,6 +142,9 @@ object GroupCallRules {
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
 
+    /** A starter's ring to a member leaves up to this long after the start. */
+    const val RING_SPREAD_MAX_MS = 3_000L
+
     /** How long a joiner stays alone in a room before it takes the call for over, after a tap on a call button. */
     const val EMPTY_ROOM_MS = 8_000L
 

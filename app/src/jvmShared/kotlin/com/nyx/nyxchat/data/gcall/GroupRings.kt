@@ -72,7 +72,7 @@ class GroupRingSender internal constructor(
     private val cancel: suspend (Ring, wanted: suspend () -> Boolean) -> Unit,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
-    private val spreadMs: () -> Long = { Random.nextLong(SPREAD_MAX_MS + 1) },
+    private val spreadMs: () -> Long = { Random.nextLong(GroupCallRules.RING_SPREAD_MAX_MS + 1) },
 ) : GroupStartRings {
 
     /** One member's ring: [token] is what the mediator takes it and its cancel for. */
@@ -159,6 +159,5 @@ class GroupRingSender internal constructor(
 
     private companion object {
         const val TAG = "GroupRing"
-        const val SPREAD_MAX_MS = 3_000L
     }
 }

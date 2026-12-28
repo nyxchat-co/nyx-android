@@ -84,7 +84,7 @@ is at most 32 768 characters, an `ice` batch at most 16 candidates of 512 charac
 | `answer` | callee | `rev` (the offer or renegotiate it answers), `media`, `sdp` | 60 |
 | `ice` | either | `ufrag`, `candidates` (`candidate`, `sdp_mid`, `sdp_m_line_index`), `complete` | 60 |
 | `renegotiate` | either | `rev`, `reason` (`ice_restart` or `media`), `media`, `sdp` | 60 |
-| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare` | 86 400 |
+| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare`; `busy` is read and no longer sent | 86 400 |
 | `screen_share` | either | `sharing` (boolean, required) | 60 |
 | `ringing` | reserved | v1 never sends it, because it would reveal that the callee's device is online | 60 |
 
@@ -95,7 +95,7 @@ as audio only, a candidate with no `sdp_mid` is accepted.
 
 `CallManager` is a pure state machine (events in, effects out) driven by `CallRuntime`; timers use the monotonic
 clock. At most one call is non-terminal per device; a second valid offer becomes call waiting, with "Decline" and
-"End & answer" and nothing sent automatically.
+"Answer" and nothing sent automatically. See "Several calls at once" below.
 
 Caller: `IDLE`, `PREPARING` (mint `call_id`, request TURN, gather for at most 1.5 s), `OFFERED` (60 s ring timer),
 `CONNECTING` (20 s), `ACTIVE`, `RECONNECTING`, `ENDED`. Callee: a ring wake without keys gives `PENDING_UNLOCK`
@@ -135,6 +135,16 @@ the next at once; those after it wait as always.
   `RINGING` or after the ring ended is ignored: the lane's `end` decides. A cancel whose id no ring holds is kept 60 s,
   and a ring wake with a cancelled or finished id does not ring (a cancel that overtook its ring, or a provider replay).
   The cancel path reads no database, Navia or other PIN-gated store.
+- **Several calls at once.** A caller learns nothing from a person who is on another call: what goes out is what goes out from a phone that is
+  off or not answered, which is nothing, and the caller's own 60 s end the call. An offer that comes during a group call is filed as a missed
+  call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends `end{declined}`, never `busy`.
+  "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
+  one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
+  the microphone, and the current call goes on until all of it is there. A push-woken ring that holds no offer yet stands for every wake
+  that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
+  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
+  unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
+  An offer that fits no wake of the ring is filed with its notice and changes nothing about the ring, answered or not.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,
@@ -142,7 +152,8 @@ the next at once; those after it wait as always.
 - **Reconnection.** ICE `disconnected` for 3 s, ICE `failed` or a default-network change starts an ICE restart
   (`renegotiate{ice_restart}`); giving up takes 30 s without a connection or 3 restarts in 60 s, with `end{failed}`.
   A fresh offer from the same peer during a call ends the old call as failed and rings the new one. After a process
-  death, an unfinished call becomes `FAILED`, and a best-effort `end{failed}` is sent if it is under 2 minutes old.
+  death, an unfinished call becomes `FAILED`, and a best-effort `end{failed}` is sent if it is under 2 minutes old and we placed it or it
+  had connected; the caller of one that only rang here is told nothing.
 - **What the callee withholds.** Before accepting, the callee sends no answer, no `ice`, no `ringing`, no TURN
   request, creates no PeerConnection and opens neither microphone nor camera, so nothing is gathered and the TURN
   provider learns nothing. A decline from a generic ring without keys sends nothing; the caller sees no answer. More
@@ -201,6 +212,11 @@ The desktop app shares a screen or one window; the phones only view it.
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. The iPhone does the same.
+- A second caller shows as a strip at the top of the call screen, with Answer and Decline and the name "Nyx", also
+  for a muted chat; a screen reader says "Incoming call". It makes no sound and does not vibrate. It goes when the caller gives up, at the
+  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the strip
+  shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no strip, and with the call screen
+  closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
 - The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
   notification answers calls only from outside the app. A group call's ring opens its own screen by the same rule. A ring of a muted chat or under Do Not Disturb stays a notification.

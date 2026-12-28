@@ -43,11 +43,14 @@ sealed interface CallEvent {
     /** Decline the ringing call. */
     data object Decline : CallEvent
 
-    /** Decline the call-waiting ring; [busy] is the "Busy" action, never automatic. */
-    data class DeclineWaiting(val busy: Boolean) : CallEvent
+    /** Decline the call-waiting ring. Its caller sees an ordinary decline, never that the person is on another call. */
+    data object DeclineWaiting : CallEvent
 
-    /** "End & answer": the current call ends and the call-waiting ring becomes the ringing call. */
-    data object EndAndAnswerWaiting : CallEvent
+    /**
+     * "End & answer": the current call ends and the call-waiting ring [callId] is answered, with audio. [warned]: the person confirmed the
+     * IP warning for it. Refused, with the current call left alone, where the answer would not go through.
+     */
+    data class EndAndAnswerWaiting(val callId: CallId, val warned: Boolean) : CallEvent
 
     /** Camera on or off. Turning it on in an audio call upgrades the call to video. */
     data class SetVideo(val enabled: Boolean) : CallEvent
