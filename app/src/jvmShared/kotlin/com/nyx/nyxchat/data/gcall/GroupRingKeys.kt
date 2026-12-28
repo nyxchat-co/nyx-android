@@ -29,8 +29,8 @@ import javax.inject.Singleton
  * a member who starts a call can ring this phone while the app is closed.
  *
  * A change to a roster or to a member's devices reconciles every group, the first look included, and a new ratchet session with a
- * DID owes it the key again, as the frames before it may never have been read. So does a new key of a member's own: the app it had
- * before may have dropped ours. The same key again is not taken, so two phones do not go on answering each other. Only the main
+ * DID owes it the key again, as the frames before it may never have been read. So does the first key of a member's
+ * own: the app it had before may have dropped ours. No later one does. Only the main
  * device has keys, since a linked one joins no group call, and a group on a mailbox has none. At Maximum our keys are taken back and
  * each group DID is advertised once more, now as not callable; the way back down makes new ones.
  */
