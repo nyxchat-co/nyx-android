@@ -7,8 +7,10 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
+import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
 import com.nyx.nyxchat.ui.security.excludeFromAutofill
@@ -60,9 +63,16 @@ class CallActivity : ComponentActivity() {
     @Inject
     lateinit var observeScreenSecurity: ObserveScreenSecurityUseCase
 
+    @Inject
+    lateinit var chatRequests: PendingChatRequestStore
+
     private val viewModel: CallViewModel by viewModels()
+    private val chatAfterCall: ChatAfterCall by viewModels()
     private val notifier = InAppNotifier()
     private var inPip by mutableStateOf(false)
+
+    /** The phone was locked or its screen went off over this window, so the person did not leave it for another app. */
+    private var stoppedByLock = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,10 +82,13 @@ class CallActivity : ComponentActivity() {
         window.excludeFromAutofill()
         hideRecentsThumbnail()
         lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
+        // Before the notification's Answer is sent, so that it sees the call answered
+        lifecycleScope.launch { viewModel.state.collect(chatAfterCall::follow) }
         if (savedInstanceState == null) act(intent)
         dismissKeyguardForPin()
         // The ended screen of a call that needs a subscription asks for the paywall, so it stays until it is seen
-        closeWhenEndedUnseen(viewModel.state.map { (it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION) || it.handOver != null }, ::finishAndRemoveTask)
+        closeWhenEndedUnseen(viewModel.state.map { (it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION) || it.handOver != null }, ::close)
+        onBackPressedDispatcher.addCallback(this) { close() }
         setContent {
             val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
             MyApplicationTheme(themeMode = ThemeMode.DARK) {
@@ -86,7 +99,8 @@ class CallActivity : ComponentActivity() {
                             CompositionLocalProvider(LocalInAppNotifier provides notifier) {
                                 CallRoot(
                                     viewModel = viewModel,
-                                    onClose = ::finishAndRemoveTask,
+                                    onClose = ::close,
+                                    onPinAccepted = chatAfterCall::onPinAccepted,
                                     compact = inPip,
                                 )
                             }
@@ -106,6 +120,7 @@ class CallActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        stoppedByLock = false
         viewModel.video.setScreenVisible(true)
         viewModel.onScreenVisible(true)
     }
@@ -113,6 +128,7 @@ class CallActivity : ComponentActivity() {
     // Outgoing video pauses while the screen is not showing (`docs/protocols/calls.md`, "On the device"); a picture-in-picture window still shows it
     override fun onStop() {
         super.onStop()
+        stoppedByLock = !inPip && (isPhoneLocked || getSystemService(PowerManager::class.java)?.isInteractive == false)
         viewModel.video.setScreenVisible(false)
         if (!isChangingConfigurations) viewModel.onScreenVisible(false)
         // The group call's window has covered this one
@@ -134,6 +150,16 @@ class CallActivity : ComponentActivity() {
         inPip = isInPictureInPictureMode
         // The service holds no camera type, so the local camera stops in the small window
         viewModel.video.setPictureInPicture(isInPictureInPictureMode)
+    }
+
+    private val isPhoneLocked: Boolean get() = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    private fun close() {
+        if (isFinishing) return
+        // Behind the phone's lock the chat waits for the unlock: only this window shows over it
+        val inFront = stoppedByLock || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        chatAfterCall.chat(viewModel.state.value, inFront)?.let { openChatAfterCall(it, chatRequests) }
+        finishAndRemoveTask()
     }
 
     /** The notification's action, taken once when it arrives. A plain open changes nothing. */

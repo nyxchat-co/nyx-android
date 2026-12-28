@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.call
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.os.Looper
 import android.provider.Settings
 import com.nyx.nyxchat.data.call.CallRuntime
@@ -16,15 +17,19 @@ import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEnded
 import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.domain.call.model.LivePeers
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
+import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
+import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
 import com.nyx.nyxchat.ui.security.AppLockObserver
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -32,6 +37,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +51,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import javax.inject.Inject
 
 /** When the window of a call, one-to-one or group, goes once the call is over. */
 @HiltAndroidTest
@@ -94,6 +101,9 @@ class CallWindowEndTest {
     @BindValue
     val pictures: ProfilePictureRepositoryImpl = mock()
 
+    @Inject
+    lateinit var chatRequests: PendingChatRequestStore
+
     @Before
     fun setUp() {
         hilt.inject()
@@ -141,6 +151,42 @@ class CallWindowEndTest {
             assertEquals(window.name, false, closes(window) {})
             assertEquals("${window.name}, picture in picture", false, closes(window) { pause() })
             assertEquals("${window.name}, back", false, closes(window) { pause().stop().restart().start().resume() })
+        }
+    }
+
+    @Test
+    fun `the window of a call answered with Nyx closed opens the chat as it closes, but for one left for another app`() {
+        val app = RuntimeEnvironment.getApplication()
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        class Case(val name: String, val opens: Boolean, val stopped: Boolean, val then: ActivityController<CallActivity>.() -> Unit)
+        listOf(
+            Case("Back closed it early", opens = true, stopped = false) { get().onBackPressedDispatcher.onBackPressed() },
+            Case("the phone was locked during the call", opens = true, stopped = true) {
+                keyguard.setKeyguardLocked(true)
+                pause().stop()
+            },
+            Case("another app is in front", opens = false, stopped = true) { pause().stop() },
+        ).forEach { case ->
+            keyguard.setKeyguardLocked(false)
+            shadowOf(app).clearNextStartedActivities()
+            val view = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.NAMED, "ana", null, null, null, null, false)
+            val peers = LivePeers(listOf(CallPeer("ana", "ours", "theirs")))
+            call.value = CallState(CallPhase.RINGING, view, livePeers = peers)
+            val window = Robolectric.buildActivity(CallActivity::class.java).setup()
+            call.value = CallState(CallPhase.ACTIVE, view.copy(connectedAtMs = 1), livePeers = peers)
+            shadowOf(Looper.getMainLooper()).idle()
+            val ends = { call.value = CallState(CallPhase.ENDED, ended = CallEnded(CallOutcome.ANSWERED, null, null)) }
+            if (!case.stopped) ends()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            window.apply(case.then)
+            if (case.stopped) ends()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(case.name, true, window.get().isFinishing)
+            assertEquals(case.name, "ana".takeIf { case.opens }, chatRequests.claim())
+            val started = shadowOf(app).nextStartedActivity
+            if (case.opens) assertEquals(case.name, MainActivity::class.java.name, started.component?.className) else assertNull(case.name, started)
         }
     }
 

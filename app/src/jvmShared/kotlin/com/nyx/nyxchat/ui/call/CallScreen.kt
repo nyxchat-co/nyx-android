@@ -62,6 +62,7 @@ fun CallRoot(
     viewModel: CallViewModel,
     onClose: () -> Unit,
     compact: Boolean = false,
+    onPinAccepted: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val controls by viewModel.controls.collectAsState()
@@ -106,7 +107,14 @@ fun CallRoot(
     BackHandler(enabled = unlocksSecond) { answered = null }
     Box(modifier = Modifier.callBackdrop()) {
         when {
-            state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) { PinStep(onVerified = { viewModel.send(CallEvent.PinVerified) }) }
+            state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) {
+                PinStep(
+                    onVerified = {
+                        onPinAccepted()
+                        viewModel.send(CallEvent.PinVerified)
+                    },
+                )
+            }
             shown.phase == CallPhase.IDLE -> Unit
             else -> Column(modifier = Modifier.fillMaxSize()) {
                 // Here before anyone calls, so that a screen reader says what comes into it

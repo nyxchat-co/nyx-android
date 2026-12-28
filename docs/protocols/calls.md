@@ -210,6 +210,10 @@ The desktop app shares a screen or one window; the phones only view it.
 - A window swiped away ends no ring and no call; both go on in the service's notification, and the caller is told
   nothing. Where the system kills the app for that swipe, it makes a new service under the old notification, and that
   service takes it down (`CallService.onTaskRemoved`).
+- A one-to-one call that was answered here while Nyx was closed or locked, and connected, opens the chat with that person when it ends, as a
+  group call opens its group's (`docs/protocols/group-calls.md`), and behind the same lock: for a hidden, blocked or deleted chat it is the
+  chat list, a phone locked meanwhile shows nothing until it is unlocked, a second caller's ring comes first, and after any other ring, with another
+  app in front or with Nyx opened in the meantime the person stays where they were.
 - No path answers a call before the app may use the microphone. Answer on the notification, the PIN after it and a
   headset leave the ring going on the named screen, whose own Answer asks for the permission, after the device is
   unlocked, as the system's question cannot show over the keyguard. A refusal is told on that screen, with a way to the
