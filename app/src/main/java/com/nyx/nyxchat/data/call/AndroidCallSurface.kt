@@ -103,9 +103,13 @@ class AndroidCallSurface @Inject constructor(
     }
 
     override fun postRingWithoutService(aloud: Boolean) {
+        // Without the service the process may be frozen, so the notification sounds and not the app
+        ringer.stopHosted(CallRinger.Screen.DIRECT)
         // No ring outlives the answerable window of its offer, whatever becomes of this process
         val onScreen = ringer.screenOwnsRing()
         val loud = notifications.get().isLoud(aloud) && !onScreen
+        // A second post soon after a loud one stops its sound on Android 15 and later
+        if (ringLoud && loud) return
         // A sounding ring cannot be silenced in place, and the system opens a full-screen intent only for a new notification
         if (ringLoud != loud) cancelRing()
         notify(CallNotifications.RING_ID, notifications.get().incoming(fullScreenAllowed = true, aloud = aloud, timeoutMs = CallConstants.ANSWERABLE_OFFER_AGE_MS, onScreen = onScreen))

@@ -16,7 +16,9 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import com.nyx.nyxchat.ui.StartedActivities
+import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +28,9 @@ import javax.inject.Singleton
  * its channel until the screen shows; from then on it posts silently, with no heads-up over the
  * screen, and this plays the device's ringtone and the vibration in its place until the ring is
  * answered, declined or over. It follows the ringer switch: silent plays nothing, vibrate only shakes.
+ *
+ * Where the system does not sound the notification of a ring ([ringsItself]), this rings from the call service too, and its notification
+ * is a silent one. The ring then goes on as it is while a screen comes and goes.
  */
 @Singleton
 class CallRinger @Inject constructor(
@@ -93,14 +98,44 @@ class CallRinger @Inject constructor(
     private var focus: AudioFocusRequest? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    /** Plays while a 1:1 ring is [aloud] under a visible screen, and stops otherwise. */
+    /** The rings that go on from the call service while no screen shows. */
+    private val hosted = mutableSetOf<Screen>()
+
+    /**
+     * ColorOS lowers the notification of a ring and neither sounds nor vibrates for it, so there the app rings itself, unless the person
+     * turned off the ring's notification or its sound.
+     */
+    fun ringsItself(): Boolean {
+        if (!onColorOs()) return false
+        val manager = NotificationManagerCompat.from(context)
+        fun importanceOf(channel: NotificationChannelSpec) = manager.getNotificationChannelCompat(channel.id)?.importance ?: NotificationManagerCompat.IMPORTANCE_NONE
+        return manager.areNotificationsEnabled() &&
+            importanceOf(NotificationChannelSpec.CALLS_INCOMING) >= NotificationManagerCompat.IMPORTANCE_DEFAULT &&
+            importanceOf(NotificationChannelSpec.CALLS_INCOMING_SILENT) > NotificationManagerCompat.IMPORTANCE_NONE
+    }
+
+    /** Plays while a 1:1 ring is [aloud] under a visible screen or from the call service, and stops otherwise. */
     @Synchronized
     fun follow(aloud: Boolean) {
-        if (aloud && screenVisible) play(Screen.DIRECT) else stop(Screen.DIRECT)
+        if (aloud && (screenVisible || Screen.DIRECT in hosted)) play(Screen.DIRECT) else stop(Screen.DIRECT)
+    }
+
+    /** Rings for [screen] from the call service, which holds the foreground: no process that is frozen or gone rings on. */
+    @Synchronized
+    fun host(screen: Screen) {
+        hosted += screen
+        play(screen)
+    }
+
+    /** The call service rings no more for [screen]. */
+    @Synchronized
+    fun stopHosted(screen: Screen) {
+        if (screen in hosted) stop(screen)
     }
 
     @Synchronized
     fun stop(screen: Screen) {
+        hosted -= screen
         if (!sounding.remove(screen) || sounding.isNotEmpty()) return
         handler.removeCallbacksAndMessages(null)
         ringtone?.stop()

@@ -41,15 +41,16 @@ class CallNotifications @Inject constructor(
      * incoming channel with its heads-up but no full-screen intent: a muted chat or Do Not Disturb never lights the screen, and `setSilent` would drop the heads-up.
      * While the call screen is up, or opening ([onScreen]), the ring goes on
      * the quiet ongoing channel with no full-screen intent, so no heads-up covers the screen, and
-     * [CallRinger] rings in its place. [timeoutMs] takes a ring posted without the call service away
+     * [CallRinger] rings in its place. A ring that is [rungByApp] sounds from [CallRinger] too, so it goes on the silent incoming
+     * channel, with its full-screen intent: `setSilent` would lose that as well as the heads-up. [timeoutMs] takes a ring posted without the call service away
      * by itself, so it cannot outlive the call in a process that froze or died.
      */
-    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null, onScreen: Boolean = ringer.screenOwnsRing()): Notification {
+    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null, onScreen: Boolean = ringer.screenOwnsRing(), rungByApp: Boolean = false): Notification {
         val open = activity(CallActivity.ACTION_SHOW, REQUEST_SHOW)
         val loud = isLoud(aloud) && !onScreen
         val channel = when {
             onScreen -> NotificationChannelSpec.CALLS_ONGOING
-            loud -> NotificationChannelSpec.CALLS_INCOMING
+            loud && !rungByApp -> NotificationChannelSpec.CALLS_INCOMING
             else -> NotificationChannelSpec.CALLS_INCOMING_SILENT
         }
         return ring(channel, R.string.call_notification_incoming, open, decline(), activity(CallActivity.ACTION_ANSWER, REQUEST_ANSWER))
@@ -60,25 +61,27 @@ class CallNotifications @Inject constructor(
             .apply { if (fullScreenAllowed && loud) setFullScreenIntent(open, true) }
             .apply { timeoutMs?.let(::setTimeoutAfter) }
             .build()
-            .apply { if (loud) flags = flags or Notification.FLAG_INSISTENT }
+            .apply { if (loud && !rungByApp) flags = flags or Notification.FLAG_INSISTENT }
     }
 
     /**
      * The ring of the group call [callId], always loud: a group call that may not sound does not ring. It has the 1:1 ring's shape and
-     * says only that a group call started. No service posts it, so it goes by itself after [timeoutMs].
+     * says only that a group call started. It goes by itself after [timeoutMs], as no service posts it but where it is [rungByApp].
      */
-    fun incomingGroup(callId: String, timeoutMs: Long): Notification {
+    fun incomingGroup(callId: String, timeoutMs: Long, rungByApp: Boolean = false): Notification {
         val request = callId.hashCode()
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(context, request, GroupCallActivity.ring(context, callId), flags)
         val decline = PendingIntent.getBroadcast(context, request, GroupCallNotificationReceiver.declineRing(context, callId), flags)
-        return ring(NotificationChannelSpec.CALLS_INCOMING, R.string.gcall_ring_title, open, decline, groupJoin(callId))
+        val channel = if (rungByApp) NotificationChannelSpec.CALLS_INCOMING_SILENT else NotificationChannelSpec.CALLS_INCOMING
+        return ring(channel, R.string.gcall_ring_title, open, decline, groupJoin(callId))
             .setContentText(strings.getString(R.string.gcall_ring_title))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setFullScreenIntent(open, true)
             .setTimeoutAfter(timeoutMs)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-            .apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
+            .apply { if (!rungByApp) this.flags = this.flags or Notification.FLAG_INSISTENT }
     }
 
     /**
@@ -163,6 +166,9 @@ class CallNotifications @Inject constructor(
         const val LOUD_RING_FOREGROUND_ID = 3_004
         const val QUIET_RING_FOREGROUND_ID = 3_005
         const val SCREEN_RING_FOREGROUND_ID = 3_006
+
+        /** The service's ring of a group call, where the app rings itself. */
+        const val GROUP_RING_FOREGROUND_ID = 3_007
 
         private const val REQUEST_SHOW = 1
         private const val REQUEST_ANSWER = 2

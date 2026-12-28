@@ -2,86 +2,368 @@ package com.nyx.nyxchat.data.call
 
 import android.Manifest
 import android.app.Application
+import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.ContextWrapper
+import android.content.Intent
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
+import android.os.Vibrator
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallControls
+import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
 import com.nyx.nyxchat.ui.notification.NotificationIntents
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.MockedStatic
+import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowSettings
+import java.time.Duration
 
-/** The notification the service holds the foreground with while a call rings. */
+/** The notification the service holds the foreground with while a call rings, and the ring of the app itself beside it. */
+// Before Android 14: Robolectric has no switch for the full-screen intent permission, whose check is the platform's own
 @RunWith(RobolectricTestRunner::class)
-@Config(application = TestNyxChatApplication::class)
+@Config(application = TestNyxChatApplication::class, sdk = [Build.VERSION_CODES.TIRAMISU])
 class CallServiceRingTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val manager = app.getSystemService(NotificationManager::class.java)
+    private val audio = app.getSystemService(AudioManager::class.java)
+    private val tone: Ringtone = mock()
+    private lateinit var tones: MockedStatic<RingtoneManager>
 
-    // Before Android 14: Robolectric has no switch for the full-screen intent permission, whose check is the platform's own
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
-    fun `the ring that waits for its screen, the loud one and the one under the screen follow each other as new notifications, one at a time`() {
-        val strings = AppLanguageStrings(app)
-        NotificationChannelRegistry(app, strings).register()
+    private val ongoing = NotificationChannelSpec.CALLS_ONGOING.id
+    private val loud = NotificationChannelSpec.CALLS_INCOMING.id
+    private val silent = NotificationChannelSpec.CALLS_INCOMING_SILENT.id
+
+    @Before
+    fun setUp() {
+        NotificationChannelRegistry(app, AppLanguageStrings(app)).register()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        tones = Mockito.mockStatic(RingtoneManager::class.java)
+        tones.`when`<Ringtone> { RingtoneManager.getRingtone(any(), anyOrNull()) }.thenReturn(tone)
+    }
+
+    @After
+    fun tearDown() = tones.close()
+
+    /** The surface, the service and the group ring as the app has them, with a service that starts at once unless [refused]. */
+    private inner class Phone(refused: Boolean = false) {
+        private val context = object : ContextWrapper(app) {
+            override fun startForegroundService(service: Intent): ComponentName {
+                if (refused) throw IllegalStateException("not allowed from the background")
+                gone()
+                if (controller == null) controller = started()
+                controller?.startCommand(0, 0)
+                return ComponentName(app, CallService::class.java)
+            }
+        }
+        var controller: ServiceController<CallService>? = null
         val ringer = CallRinger(app)
-        val call = MutableStateFlow(CallState(CallPhase.RINGING))
-        val calls: CallRuntime = mock {
+        val notifications = spy(CallNotifications(app, AppLanguageStrings(app), ringer, NotificationIntents(app)))
+        val call = MutableStateFlow(CallState())
+        private val calls: CallRuntime = mock {
             on { state } doReturn call
             on { controls } doReturn MutableStateFlow(CallControls())
         }
-        val controller = Robolectric.buildService(CallService::class.java)
-        val service = controller.get().apply {
-            runtime = dagger.Lazy { calls }
-            notifications = CallNotifications(app, strings, ringer, NotificationIntents(app))
-            this.ringer = ringer
-            telecom = mock()
-            engagement = CallEngagement()
-            surface = mock()
+        private val engagement = CallEngagement()
+        val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, ringer, engagement, mock(), mock())
+        val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, ringer) { calls }
+
+        private fun started(): ServiceController<CallService> = Robolectric.buildService(CallService::class.java).also {
+            it.get().let { service ->
+                service.runtime = dagger.Lazy { calls }
+                service.notifications = notifications
+                service.ringer = ringer
+                service.groupRings = dagger.Lazy { group }
+                service.telecom = mock()
+                service.engagement = engagement
+                service.surface = surface
+            }
         }
-        val ongoing = NotificationChannelSpec.CALLS_ONGOING.id
-        val loud = NotificationChannelSpec.CALLS_INCOMING.id
+
+        fun rings(phase: CallPhase, muted: Boolean = false) {
+            val view = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = muted)
+            call.value = CallState(phase, call = view)
+            surface.follow(call.value)
+            settle()
+        }
+
+        fun screen(shows: Boolean) {
+            surface.setScreenVisible(shows)
+            surface.follow(call.value)
+            settle()
+        }
+
+        fun settle() {
+            shadowOf(Looper.getMainLooper()).idle()
+            gone()
+        }
+
+        /** The system destroys a service that stopped itself. */
+        private fun gone() {
+            controller?.takeIf { shadowOf(it.get()).isStoppedBySelf }?.let {
+                it.destroy()
+                controller = null
+            }
+        }
+
+        val vibrates get() = shadowOf(app.getSystemService(Vibrator::class.java)).isVibrating
+        val shown: Notification? get() = manager.activeNotifications.also { assertTrue("one at a time", it.size <= 1) }.firstOrNull()?.notification
+
+        fun assertSilent(case: String) {
+            assertFalse(case, vibrates)
+            assertEquals(case, null, shown?.takeIf { it.channelId == loud })
+        }
+    }
+
+    @Test
+    fun `the ring that waits for its screen, the loud one and the one under the screen follow each other as new notifications, one at a time`() {
+        val phone = Phone()
+        phone.call.value = CallState(CallPhase.RINGING)
         val steps = listOf<Triple<String, String, () -> Unit>>(
-            Triple("its screen is opening", ongoing) { ringer.launchedAt = SystemClock.elapsedRealtime() },
-            Triple("the screen did not show", loud) { ringer.launchedAt = 0L },
-            Triple("the screen shows after all", ongoing) { ringer.screenVisible = true },
-            Triple("the screen went", loud) { ringer.screenVisible = false },
+            Triple("its screen is opening", ongoing) { phone.ringer.launchedAt = SystemClock.elapsedRealtime() },
+            Triple("the screen did not show", loud) { phone.ringer.launchedAt = 0L },
+            Triple("the screen shows after all", ongoing) { phone.ringer.screenVisible = true },
+            Triple("the screen went", loud) { phone.ringer.screenVisible = false },
         )
         var before: Int? = null
         steps.forEach { (step, channel, change) ->
             change()
-            controller.startCommand(0, 0)
+            phone.surface.follow(phone.call.value)
 
             val shown = manager.activeNotifications.single()
             assertEquals(step, channel, shown.notification.channelId)
             assertEquals(step, channel == loud, shown.notification.fullScreenIntent != null)
             assertTrue("$step: a new notification", shown.id != before)
-            assertEquals(step, shown.id, shadowOf(service).lastForegroundNotificationId)
-            assertFalse(step, shadowOf(service).isForegroundStopped)
+            val service = shadowOf(phone.controller!!.get())
+            assertEquals(step, shown.id, service.lastForegroundNotificationId)
+            assertFalse(step, service.isForegroundStopped)
             before = shown.id
         }
 
-        call.value = CallState(CallPhase.IDLE)
-        shadowOf(Looper.getMainLooper()).idle()
+        phone.call.value = CallState(CallPhase.IDLE)
+        phone.settle()
         assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun `a loud ring is posted once, with the service, without it and for a group call, however often it is raised`() {
+        for (refused in listOf(false, true)) {
+            val phone = Phone(refused)
+            phone.rings(CallPhase.PENDING_UNLOCK)
+            phone.rings(CallPhase.RINGING)
+            phone.surface.raiseNewRing(aloud = true)
+            phone.settle()
+            assertEquals(loud, phone.shown?.channelId)
+            verify(phone.notifications, times(1)).incoming(any(), any(), anyOrNull(), any(), any())
+            phone.rings(CallPhase.ENDED)
+        }
+
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        ShadowSettings.setCanDrawOverlays(true)
+        val phone = Phone()
+        phone.group.ring(groupCall("c"))
+        phone.group.screenShows("c", true)
+        phone.group.screenShows("c", false)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CallRinger.LAUNCH_TIMEOUT_MS))
+        ShadowSettings.setCanDrawOverlays(false)
+        assertEquals(loud, phone.shown?.channelId)
+        verify(phone.notifications, times(1)).incomingGroup(any(), any(), any())
+    }
+
+    @Test
+    fun `a group ring beside a one-to-one ring keeps a notification of its own, is quiet once that is answered and takes the service back`() {
+        ShadowBuild.setManufacturer("OnePlus")
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        val phone = Phone()
+        fun shown() = manager.activeNotifications.map { it.notification.channelId }.sorted()
+
+        phone.rings(CallPhase.RINGING)
+        phone.group.ring(groupCall("c"))
+        phone.settle()
+        assertEquals(listOf(silent, silent), shown())
+
+        phone.rings(CallPhase.ACTIVE)
+        assertEquals(listOf(silent, ongoing), shown())
+        assertFalse(phone.vibrates)
+
+        phone.call.value = CallState(CallPhase.IDLE)
+        phone.surface.follow(phone.call.value)
+        phone.settle()
+        assertEquals(listOf(silent), shown())
+        assertTrue(phone.vibrates)
+
+        phone.group.stop("c")
+        phone.settle()
+        assertEquals(emptyList<String>(), shown())
+        assertFalse(phone.vibrates)
+    }
+
+    private fun groupCall(id: String): GroupCall = System.currentTimeMillis().let { GroupCall(id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), it, it, null, ownStart = false, joinedAtMs = null) }
+
+    @Test
+    fun `on a ColorOS phone the app rings beside a silent notification, once from the ring to its answer, whatever the screen does`() {
+        ShadowBuild.setManufacturer("OnePlus")
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        val phone = Phone()
+
+        phone.rings(CallPhase.PENDING_UNLOCK)
+        assertEquals(silent, phone.shown?.channelId)
+        assertNotNull(phone.shown?.fullScreenIntent)
+        assertTrue(phone.vibrates)
+
+        phone.rings(CallPhase.RINGING)
+        for (shows in listOf(true, false, true)) {
+            phone.screen(shows)
+            assertEquals(if (shows) ongoing else silent, phone.shown?.channelId)
+            assertTrue(phone.vibrates)
+        }
+        verify(tone, times(1)).play()
+        verify(tone, times(0)).stop()
+
+        phone.rings(CallPhase.ACCEPTING)
+        assertFalse(phone.vibrates)
+        verify(tone, times(1)).stop()
+    }
+
+    @Test
+    fun `the app's own ring ends with the call, a mute and Do Not Disturb, and does not come back for the same call`() {
+        ShadowBuild.setManufacturer("OnePlus")
+        val ends = mapOf<String, (Phone) -> Unit>(
+            "declined or cancelled" to { it.call.value = CallState(CallPhase.ENDED) },
+            "taken by a group call" to { it.call.value = CallState(CallPhase.IDLE) },
+            "answered, for the PIN" to { it.rings(CallPhase.UNLOCKING) },
+            "its chat is muted" to { it.rings(CallPhase.RINGING, muted = true) },
+            "Do Not Disturb" to {
+                manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                it.surface.follow(it.call.value)
+            },
+        )
+        ends.forEach { (end, happens) ->
+            manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            val phone = Phone()
+            phone.rings(CallPhase.RINGING)
+            assertTrue(end, phone.vibrates)
+
+            happens(phone)
+            phone.settle()
+            phone.assertSilent(end)
+
+            phone.surface.follow(phone.call.value)
+            phone.settle()
+            phone.assertSilent("$end, raised again")
+            phone.call.value = CallState(CallPhase.IDLE)
+            phone.surface.follow(phone.call.value)
+            phone.settle()
+        }
+    }
+
+    @Test
+    fun `who rings follows the phone, the service, the ringer switch, the mute, Do Not Disturb and the ring's channel`() {
+        class Case(val name: String, val channel: String, val vibrates: Boolean, val plays: Boolean, val maker: String = "OnePlus", val mode: Int = AudioManager.RINGER_MODE_NORMAL, val muted: Boolean = false, val filter: Int = NotificationManager.INTERRUPTION_FILTER_ALL, val refused: Boolean = false, val importance: Int = NotificationManager.IMPORTANCE_HIGH)
+        listOf(
+            Case("normal", silent, vibrates = true, plays = true),
+            Case("vibrate", silent, vibrates = true, plays = false, mode = AudioManager.RINGER_MODE_VIBRATE),
+            Case("silent", silent, vibrates = false, plays = false, mode = AudioManager.RINGER_MODE_SILENT),
+            Case("muted", silent, vibrates = false, plays = false, muted = true),
+            Case("Do Not Disturb", silent, vibrates = false, plays = false, filter = NotificationManager.INTERRUPTION_FILTER_PRIORITY),
+            Case("no service", loud, vibrates = false, plays = false, refused = true),
+            Case("the person turned the channel's sound off", loud, vibrates = false, plays = false, importance = NotificationManager.IMPORTANCE_LOW),
+            Case("another phone", loud, vibrates = false, plays = false, maker = "Google"),
+        ).forEach { case ->
+            Mockito.clearInvocations(tone)
+            ShadowBuild.setManufacturer(case.maker)
+            audio.ringerMode = case.mode
+            manager.setInterruptionFilter(case.filter)
+            manager.getNotificationChannel(loud).importance = case.importance
+            val phone = Phone(case.refused)
+
+            phone.rings(CallPhase.RINGING, case.muted)
+
+            assertEquals(case.name, case.channel, phone.shown?.channelId)
+            assertEquals(case.name, case.vibrates, phone.vibrates)
+            verify(tone, times(if (case.plays) 1 else 0)).play()
+            phone.rings(CallPhase.ENDED)
+            assertEquals(case.name, null, phone.shown)
+        }
+    }
+
+    @Test
+    fun `a group call rings the same way, from the service until its screen shows and again when that goes`() {
+        ShadowBuild.setManufacturer("OnePlus")
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        val phone = Phone()
+
+        phone.group.ring(groupCall("c"))
+        phone.settle()
+        assertEquals(silent, phone.shown?.channelId)
+        assertNotNull(phone.shown?.fullScreenIntent)
+        assertTrue(phone.vibrates)
+
+        phone.group.screenShows("c", true)
+        phone.settle()
+        assertEquals(null, phone.shown)
+        assertEquals("the service has gone", null, phone.controller)
+        assertTrue(phone.vibrates)
+
+        phone.group.screenShows("c", false)
+        phone.settle()
+        assertEquals(silent, phone.shown?.channelId)
+        verify(tone, times(1)).play()
+
+        phone.group.ring(groupCall("second"))
+        phone.group.stop("c")
+        phone.settle()
+        assertEquals("the other one rings on", silent, phone.shown?.channelId)
+        assertTrue(phone.vibrates)
+
+        phone.group.stop("second")
+        phone.settle()
+        assertEquals(null, phone.shown)
+        assertFalse(phone.vibrates)
+
+        val refused = Phone(refused = true)
+        refused.group.ring(groupCall("c"))
+        assertEquals(loud, refused.shown?.channelId)
+        assertFalse(refused.vibrates)
     }
 }

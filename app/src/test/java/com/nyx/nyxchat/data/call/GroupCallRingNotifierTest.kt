@@ -6,6 +6,9 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.ContextWrapper
+import android.content.Intent
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
@@ -143,7 +146,10 @@ class GroupCallRingNotifierTest {
         for ((manufacturer, atOnce) in listOf("OnePlus" to 1, "Google" to 0)) {
             for (screenShows in listOf(true, false)) {
                 ShadowBuild.setManufacturer(manufacturer)
-                val notifier = notifier()
+                val background = object : ContextWrapper(app) {
+                    override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
+                }
+                val notifier = GroupCallRingNotifier(background, calls, ringer) { directCalls }
                 shadowOf(app).clearNextStartedActivities()
 
                 notifier.ring(call)
