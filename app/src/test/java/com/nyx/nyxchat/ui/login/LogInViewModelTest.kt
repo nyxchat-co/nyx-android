@@ -6,6 +6,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.BiometricNotNowException
 import com.nyx.nyxchat.domain.auth.BiometricVault
 import com.nyx.nyxchat.domain.auth.ChatsDamagedException
 import com.nyx.nyxchat.domain.auth.ChatsUnreadableException
@@ -1075,6 +1076,23 @@ class LogInViewModelTest {
 
         // Then
         verify(setBiometricsEnabled).invoke(SetBiometricsEnabledUseCase.Params(false))
+        assertTrue(viewModel.uiState.value.loginSuccess)
+    }
+
+    @Test
+    fun `an enrolment the Keystore refuses for now goes to HOME and leaves biometrics on`() = runTest {
+        vault.block = false
+        vault.prepareEnrolFailure = BiometricNotNowException(IllegalStateException())
+        manager.setSetupCompletedState(true)
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        verify(setBiometricsEnabled, never()).invoke(any())
+        assertEquals(0, vault.removed)
         assertTrue(viewModel.uiState.value.loginSuccess)
     }
 

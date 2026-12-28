@@ -418,7 +418,7 @@ constructor(
                         when (val prepared = prepareBiometricEnrolCipherUseCase()) {
                             is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
                                 _events.tryEmit(SettingsEvent.RequestBiometricAuthentication(prepared.cipher))
-                            PrepareBiometricEnrolCipherUseCase.Result.Error ->
+                            PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.NotNow ->
                                 _uiState.update { it.copy(biometricError = true) }
                             PrepareBiometricEnrolCipherUseCase.Result.Unsupported ->
                                 _uiState.update { it.copy(biometricAvailability = GetBiometricAvailabilityUseCase.Result.KEYS_UNSUPPORTED) }

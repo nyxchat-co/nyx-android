@@ -44,8 +44,8 @@ internal fun bindingVerdict(e: Exception, keystoreCode: Int?, deviceUnlocked: Bo
 
 /**
  * Runs [op] on a key bound to an unlocked device. A first refusal of the binding is tried once
- * more after [settle]; a second one is thrown as [UnlockedDeviceBindingRefusedException]. Any
- * other failure is thrown as it is.
+ * more after [settle]; a second one is thrown as [UnlockedDeviceBindingRefusedException], or as
+ * [KeystoreLockStateStaleException] where it came as `DEVICE_LOCKED`. Any other failure is thrown as it is.
  */
 internal fun <T> withBindingRetry(deviceUnlocked: () -> Boolean, settle: () -> Unit, op: () -> T): T {
     try {
@@ -57,8 +57,8 @@ internal fun <T> withBindingRetry(deviceUnlocked: () -> Boolean, settle: () -> U
     try {
         return op()
     } catch (e: Exception) {
-        if (bindingVerdict(e, keystoreErrorCode(e), deviceUnlocked(), strike = 2) == BindingVerdict.REFUSED) throw UnlockedDeviceBindingRefusedException(e, lockStateStale = e is InvalidKeyException && e.cause is KeyStoreException)
-        throw e
+        if (bindingVerdict(e, keystoreErrorCode(e), deviceUnlocked(), strike = 2) != BindingVerdict.REFUSED) throw e
+        throw if (e is InvalidKeyException && e.cause is KeyStoreException) KeystoreLockStateStaleException(e) else UnlockedDeviceBindingRefusedException(e)
     }
 }
 

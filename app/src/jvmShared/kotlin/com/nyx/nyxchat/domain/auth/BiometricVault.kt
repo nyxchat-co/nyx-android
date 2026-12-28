@@ -55,6 +55,7 @@ interface BiometricVault {
      *
      * @throws BiometricUnsupportedException when an earlier enrolment found this device's biometric
      *   keys unusable
+     * @throws BiometricNotNowException when the Keystore refuses for the moment only
      * @throws Exception when the Keystore cannot make it
      */
     suspend fun prepareEnrol(): Cipher
@@ -86,3 +87,6 @@ interface BiometricVault {
  * auth tokens are not accepted), so biometric unlock cannot be offered on it; the PIN stays.
  */
 class BiometricUnsupportedException(cause: Throwable? = null) : Exception("Biometric keys do not work on this device", cause)
+
+/** The Keystore refuses the biometric key for now, and takes it again once the phone was unlocked with its own PIN or pattern. */
+class BiometricNotNowException(cause: Throwable) : Exception("Biometric keys cannot be used for now", cause)

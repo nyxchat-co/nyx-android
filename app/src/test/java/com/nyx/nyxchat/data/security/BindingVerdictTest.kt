@@ -77,14 +77,13 @@ class BindingVerdictTest {
     fun `DEVICE_LOCKED on an unlocked phone is a stale lock state, not a key that cannot be used`() {
         val deviceLocked = KeyStoreException::class.java.getConstructor(Int::class.java, String::class.java).newInstance(KM_ERROR_DEVICE_LOCKED, "device is locked")
         val stale = mapOf(
-            InvalidKeyException("Keystore operation failed", deviceLocked) to true,
-            UserNotAuthenticatedException() to false,
+            InvalidKeyException("Keystore operation failed", deviceLocked) to KeystoreLockStateStaleException::class.java,
+            UserNotAuthenticatedException() to UnlockedDeviceBindingRefusedException::class.java,
         )
         for ((error, expected) in stale) {
-            val refusal = assertThrows(UnlockedDeviceBindingRefusedException::class.java) {
+            assertThrows(error.toString(), expected) {
                 withBindingRetry(deviceUnlocked = { true }, settle = {}) { throw error }
             }
-            assertEquals(error.toString(), expected, refusal.lockStateStale)
         }
     }
 

@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.crypto
 
 import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.JcaPinMacKey
+import com.nyx.nyxchat.data.security.KeystoreLockStateStaleException
 import com.nyx.nyxchat.data.security.UnlockedDeviceBindingRefusedException
 import com.nyx.nyxchat.domain.auth.UnwrappedKeys
 import kotlinx.coroutines.CoroutineStart
@@ -11,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -93,11 +95,25 @@ class KeyVaultKekMoveTest {
     }
 
     @Test
+    fun `a stale lock state fails a new vault, and the next try makes it under the bound key`() {
+        val fx = process()
+        bound.onMac = { throw KeystoreLockStateStaleException(IllegalStateException()) }
+        assertThrows(KeystoreLockStateStaleException::class.java) { runBlocking { fx.vault.create(PIN) } }
+        assertFalse(vaultFile.exists())
+        assertEquals(0, unbound.keysGenerated)
+
+        bound.onMac = {}
+        runBlocking { fx.vault.create(PIN) }
+        assertFalse(header().kekUnbound)
+        assertOpens("a new vault", fx.heldKeys())
+    }
+
+    @Test
     fun `a refused bound key asks for the phone's unlock, and moves the vault only when it was not a stale lock state`() {
         for (stale in listOf(true, false)) {
             boundVault()
             bound.retired = false
-            bound.onMac = { throw UnlockedDeviceBindingRefusedException(IllegalStateException(), lockStateStale = stale) }
+            bound.onMac = { throw if (stale) KeystoreLockStateStaleException(IllegalStateException()) else UnlockedDeviceBindingRefusedException(IllegalStateException()) }
 
             assertEquals(KeyVault.Unlock.DeviceUnlockNeeded, process().unlock())
             assertEquals(!stale, marker.exists())
