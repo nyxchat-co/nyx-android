@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.utils.elapsedRealtimeMs
 import kotlinx.coroutines.delay
+import java.util.UUID
 
 private const val ENDED_SHOWN_MS = 2_500L
 
@@ -144,7 +146,9 @@ private fun CallContent(
 
 @Composable
 private fun PinStep(onVerified: () -> Unit) {
-    val login: LogInViewModel = hiltViewModel()
+    // A pad takes only the PIN typed on it, not one that opened this window before
+    val pad = rememberSaveable { UUID.randomUUID().toString() }
+    val login: LogInViewModel = hiltViewModel(key = pad)
     val ui by login.uiState.collectAsState()
     LaunchedEffect(Unit) { login.loadUserData() }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
