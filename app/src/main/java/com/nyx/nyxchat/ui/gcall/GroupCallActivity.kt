@@ -37,6 +37,7 @@ import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.ui.call.ConnectingCall
 import com.nyx.nyxchat.ui.call.callBackdrop
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
+import com.nyx.nyxchat.ui.call.openChatAfterCall
 import com.nyx.nyxchat.ui.call.showOverLockScreen
 import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
@@ -46,7 +47,6 @@ import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.security.applyScreenSecurity
 import com.nyx.nyxchat.ui.security.excludeFromAutofill
 import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
-import com.nyx.nyxchat.ui.share.ShareIntake
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.applyWindowTheme
 import com.nyx.nyxchat.ui.theme.nyxColorsFor
@@ -212,11 +212,7 @@ class GroupCallActivity : ComponentActivity() {
             answeredClosed = answeredClosed && !StartedActivities.appIsOpen,
             inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
             phoneLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true,
-        )?.let { chat ->
-            // Kept in memory as a notification's chat is, so the intent names nothing, and the app's own lock comes first
-            chatRequests.offer(chat)
-            startActivity(ShareIntake.launchOf(this, null))
-        }
+        )?.let { openChatAfterCall(it, chatRequests) }
         finishAndRemoveTask()
     }
 

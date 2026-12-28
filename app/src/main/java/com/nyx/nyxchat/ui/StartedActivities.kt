@@ -33,9 +33,18 @@ object StartedActivities {
     /** The app has a window of its own besides a call's, on screen or not. */
     val appIsOpen: Boolean get() = appCreated > 0
 
+    /** How many times a window of the app besides a call's has come on screen. */
+    @Volatile
+    var appStarts = 0
+        private set
+
     fun install(application: Application) {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) = count(activity, 1)
+            override fun onActivityStarted(activity: Activity) {
+                count(activity, 1)
+                if (!activity.isCallWindow) appStarts++
+            }
+
             override fun onActivityStopped(activity: Activity) = count(activity, -1)
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 if (!activity.isCallWindow) appCreated++

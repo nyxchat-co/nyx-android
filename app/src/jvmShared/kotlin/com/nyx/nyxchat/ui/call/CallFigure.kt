@@ -41,12 +41,13 @@ internal fun Modifier.callBackdrop(): Modifier = fillMaxSize().background(Brush.
 internal fun CallFigure(
     avatar: @Composable () -> Unit,
     heading: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     between: @Composable BoxScope.() -> Unit = {},
     crowded: Boolean = false,
     actions: @Composable () -> Unit,
 ) {
     val headingHeight = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.lineHeight.toDp() + MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + Dimensions.textGap
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val avatarTop = maxHeight * AVATAR_CENTRE_FRACTION - HaloRadius
         val avatarFits = !crowded || maxHeight >= HaloRadius * 2 + headingHeight + ActionSize + Dimensions.spacingXLarge
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {

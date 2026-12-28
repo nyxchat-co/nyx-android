@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
@@ -50,10 +51,10 @@ internal val ControlTarget = 56.dp
 internal val ControlGlyph = 28.dp
 
 @Composable
-internal fun CircleButton(fill: Modifier, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun CircleButton(fill: Modifier, description: String, onClick: () -> Unit, size: Dp = ActionSize, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
-            .size(ActionSize)
+            .size(size)
             .clip(CircleShape)
             .then(fill)
             .clickable(role = Role.Button, onClick = onClick)

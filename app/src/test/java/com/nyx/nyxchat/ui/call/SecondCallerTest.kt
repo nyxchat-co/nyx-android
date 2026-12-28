@@ -70,7 +70,7 @@ class SecondCallerTest {
 
     private val announced = "Incoming call"
 
-    private fun ComposeSemanticsHost.showsStrip() = nodes().any { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(announced) }
+    private fun ComposeSemanticsHost.showsStrip() = hasText(announced)
 
     @Test
     fun `the strip names nobody, is announced, and goes with the second caller`() {
@@ -81,8 +81,7 @@ class SecondCallerTest {
             call.value = talking()
             host.settle()
             assertTrue(host.showsStrip())
-            assertTrue(host.hasText("Nyx"))
-            assertEquals(LiveRegionMode.Polite, host.nodeWithContentDescription(announced).parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
+            assertEquals(LiveRegionMode.Polite, generateSequence(host.nodeWithText(announced)) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.LiveRegion) })
 
             call.value = talking().copy(waiting = null)
             host.settle()
@@ -98,8 +97,8 @@ class SecondCallerTest {
             call.value = talking(warns)
             events.clear()
             screen().use { host ->
-                host.click(host.nodeWithText("Decline"))
-                host.click(host.nodeWithText("Answer"))
+                host.click(host.nodeWithContentDescription("Decline"))
+                host.click(host.nodeWithContentDescription("Answer"))
                 if (warns) {
                     assertEquals("nothing goes out before the warning", listOf<CallEvent>(CallEvent.DeclineWaiting), events)
                     ShadowDialog.getLatestDialog().click("Answer anyway")

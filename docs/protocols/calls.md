@@ -141,7 +141,7 @@ the next at once; those after it wait as always.
   "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
   one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
   the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
-  strip or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
+  card or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
   that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
   cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
   unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
@@ -210,16 +210,20 @@ The desktop app shares a screen or one window; the phones only view it.
 - A window swiped away ends no ring and no call; both go on in the service's notification, and the caller is told
   nothing. Where the system kills the app for that swipe, it makes a new service under the old notification, and that
   service takes it down (`CallService.onTaskRemoved`).
+- A one-to-one call that was answered here while Nyx was closed or locked, and connected, opens the chat with that person when it ends, as a
+  group call opens its group's (`docs/protocols/group-calls.md`), and behind the same lock: for a hidden, blocked or deleted chat it is the
+  chat list, a phone locked meanwhile shows nothing until it is unlocked, a second caller's ring comes first, and after any other ring, with another
+  app in front or with Nyx opened in the meantime the person stays where they were.
 - No path answers a call before the app may use the microphone. Answer on the notification, the PIN after it and a
   headset leave the ring going on the named screen, whose own Answer asks for the permission, after the device is
   unlocked, as the system's question cannot show over the keyguard. A refusal is told on that screen, with a way to the
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. The iPhone does the same.
-- A second caller shows as a strip at the top of the call screen, with Answer and Decline and the name "Nyx", also
-  for a muted chat; a screen reader says "Incoming call". It makes no sound and does not vibrate. It goes when the caller gives up, at the
-  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the strip
-  shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no strip, and with the call screen
+- A second caller shows as a card at the top of the call screen that says "Incoming call" and names nobody, with Answer and
+  Decline, also for a muted chat. It lies over the picture in a video call. It makes no sound and does not vibrate. It goes when the caller gives up, at the
+  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the card
+  shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no card, and with the call screen
   closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
 - The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
