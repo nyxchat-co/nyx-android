@@ -73,6 +73,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.navia_core.DiagCode
 import uniffi.navia_core.DiagKey
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentSkipListMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -114,6 +115,9 @@ class GroupCallRuntime @Inject constructor(
     /** @property confirmed the person confirmed the IP sheet for this very call */
     private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String, val confirmed: Boolean) {
         var pid: String? = null
+
+        /** Our pseudonyms of earlier seats, which the SFU can keep in the room until it notices that they are gone. */
+        val leftPids: MutableSet<String> = ConcurrentHashMap.newKeySet()
         var grant: GroupCallGrant? = null
 
         /** The requests for a seat that failed since the last one that was granted. */
@@ -479,6 +483,7 @@ class GroupCallRuntime @Inject constructor(
 
     private suspend fun requestJoin(effect: GroupCallEffect.RequestJoin, current: Live) {
         val pid = GroupCallSecrets.newPid(current.secret, current.ourDid)
+        current.pid?.let(current.leftPids::add)
         current.pid = pid
         val room = GroupCallSecrets.room(current.secret)
         val auth = Base64Url.encode(GroupCallSecrets.joinToken(current.secret))
@@ -540,6 +545,14 @@ class GroupCallRuntime @Inject constructor(
     private fun GroupMember.entry() = RosterEntry(shownName, picture, chatId, firstDid)
 
     private suspend fun onMedia(event: GroupCallMediaEvent, current: Live, keys: GroupCallKeys) {
+        val about = when (event) {
+            is GroupCallMediaEvent.RemotePresent -> event.pid
+            is GroupCallMediaEvent.RemoteLeft -> event.pid
+            is GroupCallMediaEvent.Data -> event.pid
+            is GroupCallMediaEvent.FrameFailure -> event.pid
+            else -> null
+        }
+        if (about != null && about in current.leftPids) return
         when (event) {
             GroupCallMediaEvent.Connected -> manager.handle(GroupCallEvent.MediaConnected)
             GroupCallMediaEvent.Reconnecting -> manager.handle(GroupCallEvent.MediaReconnecting)
@@ -605,7 +618,7 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun resend(current: Live) {
         val keys = current.keys ?: return
         current.keysLock.withLock {
-            val room = media.participants()
+            val room = media.participants() - current.leftPids
             (current.present + current.unmapped.keys).filter { it !in room }.forEach { departed(current, keys, it) }
             room.filter { it !in current.present && it !in current.unmapped }.forEach { appeared(current, keys, it, existing = false) }
             step(current, keys, GroupCallKeyPlan.Event.Resend(clock.elapsedRealtimeMs()))
