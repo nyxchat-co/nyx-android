@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.nyx.nyxchat.data.local.database.entity.GroupCallEntity
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import kotlinx.coroutines.flow.Flow
 
 /** The group calls of the group chats: their rows, the secrets of the live ones, and what the chat shows. */
@@ -18,7 +19,10 @@ interface GroupCallDao {
     @Query("SELECT * FROM group_calls WHERE call_id = :callId")
     suspend fun get(callId: String): GroupCallEntity?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM group_calls WHERE group_id = :groupId AND call_id != :callId AND status = 'LIVE' AND received_at >= :since)")
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM group_calls WHERE group_id = :groupId AND call_id != :callId AND status = 'LIVE' " +
+            "AND (received_at >= :since OR (own_start = 0 AND received_at >= :since - ${GroupCallRules.RING_SPREAD_MAX_MS})))",
+    )
     suspend fun hasLaterLive(groupId: String, callId: String, since: Long): Boolean
 
     @Query("SELECT * FROM group_calls WHERE group_id = :groupId ORDER BY started_at ASC")
