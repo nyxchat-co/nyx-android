@@ -39,7 +39,7 @@ class GroupCallRepositoryImpl @Inject constructor(
 
     override suspend fun get(callId: String): GroupCall? = dao.get().get(callId)?.let(::domainOf)
 
-    override suspend fun liveOf(groupId: String): GroupCall? = dao.get().live(groupId).firstNotNullOfOrNull(::domainOf)
+    override suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long): Boolean = dao.get().hasLaterLive(groupId, callId, sinceMs)
 
     override fun observeFor(groupId: String): Flow<List<GroupCall>> = dao.get().observeFor(groupId).endOnLock().map { rows -> rows.mapNotNull(::domainOf) }
 

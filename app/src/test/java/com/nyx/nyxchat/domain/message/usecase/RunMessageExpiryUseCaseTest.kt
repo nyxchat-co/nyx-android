@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.domain.message.usecase
 
+import com.nyx.nyxchat.domain.auth.EngagedCallHook
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.repository.ExpiryResult
 import com.nyx.nyxchat.domain.repository.MessageLifetimeRepository
@@ -17,6 +19,11 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 
 /**
  * The in-process timer behind disappearing messages ([RunMessageExpiryUseCase]), in virtual time with
@@ -73,12 +80,15 @@ class RunMessageExpiryUseCaseTest {
     }
 
     private val pendingFrames = FakeFrames()
+    private val groupCalls: GroupCallRepository = mock()
+    private val inCall = MutableStateFlow(false)
+    private val engagedCall: EngagedCallHook = mock { on { isCallEngaged } doReturn inCall }
 
     private fun TestScope.clock() = StorageClock { START + testScheduler.currentTime }
 
     private fun TestScope.useCase(repo: FakeLifetimes, usable: () -> Boolean = { true }): RunMessageExpiryUseCase {
         repo.clock = { START + testScheduler.currentTime }
-        return RunMessageExpiryUseCase({ }, { usable() }, dagger.Lazy { repo }, clock(), dagger.Lazy { pendingFrames })
+        return RunMessageExpiryUseCase({ }, { usable() }, dagger.Lazy { repo }, clock(), dagger.Lazy { pendingFrames }, dagger.Lazy { groupCalls }, engagedCall)
     }
 
     @Test
@@ -88,6 +98,17 @@ class RunMessageExpiryUseCaseTest {
 
         assertEquals(1, pendingFrames.pruned)
         job.cancel()
+    }
+
+    @Test
+    fun `should end the group calls older than twelve hours when the session opens, but not during a call`() = runTest {
+        inCall.value = true
+        launch { useCase(FakeLifetimes())() }.also { runCurrent() }.cancel()
+        verify(groupCalls, never()).expire(any(), any())
+
+        inCall.value = false
+        launch { useCase(FakeLifetimes())() }.also { runCurrent() }.cancel()
+        verify(groupCalls).expire(START - 12 * 60 * MINUTE, START)
     }
 
     @Test
@@ -166,7 +187,7 @@ class RunMessageExpiryUseCaseTest {
         // The phone slept through the deadline: the wall clock jumps while the virtual timer stands still
         var jump = 0L
         repo.clock = { START + testScheduler.currentTime + jump }
-        backgroundScope.launch { RunMessageExpiryUseCase({ }, { true }, dagger.Lazy { repo }, StorageClock { START + testScheduler.currentTime + jump }, dagger.Lazy { pendingFrames })() }
+        backgroundScope.launch { RunMessageExpiryUseCase({ }, { true }, dagger.Lazy { repo }, StorageClock { START + testScheduler.currentTime + jump }, dagger.Lazy { pendingFrames }, dagger.Lazy { groupCalls }, engagedCall)() }
         runCurrent()
         assertTrue(repo.passes.isEmpty())
 

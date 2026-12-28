@@ -61,6 +61,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -234,6 +235,7 @@ class GroupCallRuntimeTest {
         main: Boolean = true,
         tor: MutableStateFlow<Boolean> = MutableStateFlow(false),
         locked: Boolean = false,
+        rings: GroupRingSender = mock(),
     ): GroupCallRuntime {
         val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
         val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
@@ -258,6 +260,7 @@ class GroupCallRuntimeTest {
             sightings = sightings,
             roots = { rootAccess(main) },
             auth = { auth },
+            rings = { rings },
             control = control,
             scope = backgroundScope,
         ).also { runCurrent() }
@@ -916,17 +919,19 @@ class GroupCallRuntimeTest {
 
     @Test
     fun `the session is held from a call's start until its end was written down and tried once, five seconds at most`() {
-        class Case(val name: String, val withOthers: Boolean = false, val hangs: Boolean = false, val asked: List<String>, val releasedAt: Long)
+        class Case(val name: String, val withOthers: Boolean = false, val hangs: Boolean = false, val asked: List<String>, val releasedAt: Long, val cancelsTake: Long = 0)
         listOf(
             Case("hang up alone", asked = listOf("end", "flush"), releasedAt = 2_000),
             Case("hang up with others in the room", withOthers = true, asked = emptyList(), releasedAt = 0),
+            Case("the ring's cancels go last", asked = listOf("end", "flush"), releasedAt = 4_000, cancelsTake = 2_000),
             Case("flush hangs", hangs = true, asked = listOf("end", "flush"), releasedAt = 5_000),
         ).forEach { case ->
             runTest {
                 val outbox = RecordingOutbox()
                 val room = Room()
                 val engagement = CallEngagement()
-                val runtime = runtime(outbox, Gate(grant), room, engagement = engagement)
+                val rings: GroupRingSender = mock { onBlocking { awaitCancels(any()) } doSuspendableAnswer { delay(case.cancelsTake) } }
+                val runtime = runtime(outbox, Gate(grant), room, engagement = engagement, rings = rings)
                 assertNull(runtime.start(GROUP_ID, video = false))
                 runCurrent()
                 if (case.withOthers) room.emitted.emit(GroupCallMediaEvent.RemotePresent("0123456789abcdef0123456789abcdef", existing = true))

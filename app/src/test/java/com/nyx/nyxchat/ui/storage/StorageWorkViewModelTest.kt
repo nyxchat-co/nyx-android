@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.mock
 import java.util.concurrent.TimeUnit
 
 /**
@@ -73,7 +74,7 @@ class StorageWorkViewModelTest {
             AutoDeleteJob({ true }) { RunAutoDeleteUseCase(settings, repository, clock) },
         ),
         // A locked session: the message lifetimes end at once and reach no repository
-        RunMessageExpiryUseCase({ }, { false }, dagger.Lazy { error("The lifetimes are not reached while the session is locked") }, clock, dagger.Lazy { error("The held frames are not reached while the session is locked") }),
+        RunMessageExpiryUseCase({ }, { false }, dagger.Lazy { error("The lifetimes are not reached while the session is locked") }, clock, dagger.Lazy { error("The held frames are not reached while the session is locked") }, dagger.Lazy { error("The group calls are not reached while the session is locked") }, mock()),
         dispatcher,
     )
 
