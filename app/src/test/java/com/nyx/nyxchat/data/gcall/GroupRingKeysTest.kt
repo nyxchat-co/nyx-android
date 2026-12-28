@@ -33,6 +33,7 @@ class GroupRingKeysTest {
     }
 
     private val rosters = MutableStateFlow(listOf("g1 a"))
+    private val owedAgain = MutableStateFlow(emptyList<String>())
     private val sessions = MutableSharedFlow<SessionReady>()
     private val level = MutableStateFlow(PrivacyLevel.STANDARD)
 
@@ -44,6 +45,7 @@ class GroupRingKeysTest {
         keys = {
             mock<GroupRingKeyDao> {
                 on { observeRosters() } doReturn rosters
+                on { observeOwedAgain() } doReturn owedAgain
                 onBlocking { clearSent(any()) } doAnswer { if (it.getArgument<String>(0) == "known") 1 else 0 }
                 onBlocking { withdraw() } doAnswer {
                     done += "withdraw"
@@ -80,7 +82,7 @@ class GroupRingKeysTest {
     private fun taken(): List<String> = done.toList().also { done.clear() }
 
     @Test
-    fun `a session, a roster and a new session with a DID that holds the key reconcile the groups off a mailbox, a changed key is advertised`() = runTest {
+    fun `a session, a roster, a new session with a DID that holds the key and a new key of a member reconcile the groups off a mailbox, a changed key is advertised`() = runTest {
         val keys = started()
         advanceTimeBy(SETTLED)
         assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
@@ -96,6 +98,13 @@ class GroupRingKeysTest {
         sessions.emit(SessionReady("ours", "known"))
         runCurrent()
         assertEquals(listOf("reconcile g1"), taken())
+
+        owedAgain.value = listOf("g1 b")
+        runCurrent()
+        assertEquals("a member handed us a new key", listOf("reconcile g1"), taken())
+        owedAgain.value = emptyList()
+        runCurrent()
+        assertEquals(emptyList<String>(), taken())
 
         keys.stop()
         rosters.value = emptyList()

@@ -25,6 +25,7 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -497,6 +498,32 @@ class ControlOutboxQuietTest {
 
         assertFalse("the key itself stays", repo.reconcileGroupRingKey(OWN_GROUP))
         assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+    }
+
+    @Test
+    fun `a member's first key or a higher one has ours go to it once more, the same key again does not, and one that leaves meanwhile has ours made anew`() = runTest {
+        val keys = database.groupRingKeyDao()
+        suspend fun sentAfter(n: Long): Int {
+            keys.store(OWN_GROUP, MEMBER_A, ByteArray(32), n)
+            repeat(2) {
+                assertFalse("our key stays", repo.reconcileGroupRingKey(OWN_GROUP))
+                repo.releaseBehind(MEMBER_A)
+            }
+            return sent.size
+        }
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        repo.releaseBehind(MEMBER_A)
+        assertEquals(1, sent.size)
+
+        assertEquals(listOf(2, 2, 2, 3, 3), listOf(5L, 5L, 4L, 6L, 6L).map { sentAfter(it) })
+        assertEquals(emptyList<String>(), keys.observeOwedAgain().first())
+
+        keys.store(OWN_GROUP, MEMBER_A, ByteArray(32), 7)
+        assertEquals(listOf("$OWN_GROUP $MEMBER_A"), keys.observeOwedAgain().first())
+        database.groupMemberDao().markLeft(OWN_GROUP, MEMBER_A, now, "LEFT")
+        assertTrue(repo.reconcileGroupRingKey(OWN_GROUP))
+        repo.releaseBehind(MEMBER_A)
+        assertEquals("nothing for a member that left", 3, sent.size)
     }
 
     @Test
