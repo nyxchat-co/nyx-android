@@ -83,9 +83,9 @@ sealed interface CallEvent {
     /**
      * A group call is done with the generic [ring]: the call is [over], or what is left of the ring gives way to the group call's own
      * window, ring or notification. It applies only while the ring still stands as [seen], so never to one that a 1:1 offer took. A call
-     * that is over with no [endSeen] was not found, and may still be on.
+     * that is over with no [endSeen] was not found, and may still be on. [joins] is the call the answer joins, if it joins one.
      */
-    data class GroupRingSettled(val ring: GenericRingPort.Ring, val seen: GenericRing, val over: Boolean, val endSeen: Boolean = true) : CallEvent
+    data class GroupRingSettled(val ring: GenericRingPort.Ring, val seen: GenericRing, val over: Boolean, val endSeen: Boolean = true, val joins: String? = null) : CallEvent
 
     /** Navia and the database were opened by a user-driven session start (login or a PIN). */
     data object SessionOpened : CallEvent

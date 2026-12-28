@@ -112,6 +112,15 @@ A join after an answer opens the call's window. Android refuses that without a w
 "Ongoing call" notification that opens the window stands until it has opened, the call is over or 5 minutes have passed. The microphone opens
 only in the window.
 
+The two windows are one screen to the person. The group call's opens with no starting window and no animation over the ring's, which shows
+"Connecting" until it is covered, 3 s at most, and it shows the same, naming nobody, until the call is up. A hang-up meanwhile counts whichever
+of the two takes it: nothing is joined, and a join on its way is taken back.
+
+A call that was answered from its ring while the app had no window of its own, in the background or not, ends in the group's chat, so that the
+person is not left on the home screen; Back leads to the chat list. That is for a call that had connected and ended with its window in front on
+an unlocked phone. The app's own lock still comes first, and the PIN of the call opens what it did before. After a ring that was declined,
+missed or failed, with another app in front, behind the phone's lock, or with Nyx open before the call, the person is back where they were.
+
 The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or
 larger group claims nothing. A chat notification beside a generic ring makes no sound.
 

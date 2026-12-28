@@ -189,7 +189,7 @@ class GroupRingTakeover @Inject constructor(
             }
             if (outcome == Outcome.PEEK && call != null) outcome = GroupRingMerge.onPeek(gate.countSoon(call), environment.inForeground())
             // Refused when the person answered or declined meanwhile or an offer took the ring, which changes the outcome
-            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER, endSeen = call != null && call.status != GroupCallStatus.LIVE)) {
+            if (seen != GenericRing.TAKEN && seen != GenericRing.OVER && !settle(claimed, seen, over = outcome == Outcome.OVER, endSeen = call != null && call.status != GroupCallStatus.LIVE, joins = ring.callId.takeIf { outcome == Outcome.JOIN })) {
                 delay(POLL_MS)
                 continue
             }
@@ -220,7 +220,7 @@ class GroupRingTakeover @Inject constructor(
      */
     private fun startWaitOver(waited: Long, ageMs: Long, seen: GenericRing): Boolean = (if (seen.isAnswered) waited else ageMs) >= GroupCallRules.RING_MAX_AGE_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
 
-    private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen))
+    private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true, joins: String? = null): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen, joins))
 
     /** Announces the start without a ring, here when it was read and by itself when it is still to come. */
     private suspend fun showWithoutRing(callId: String, show: ShowStart) {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,16 +42,19 @@ import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.call.CallControl
 import com.nyx.nyxchat.ui.call.CallDeviceMenu
 import com.nyx.nyxchat.ui.call.CallIpSheet
+import com.nyx.nyxchat.ui.call.ConnectingCall
 import com.nyx.nyxchat.ui.call.ControlButton
 import com.nyx.nyxchat.ui.call.HangUp
 import com.nyx.nyxchat.ui.call.ScreenShareControl
 import com.nyx.nyxchat.ui.call.SpeakerControl
+import com.nyx.nyxchat.ui.call.callBackdrop
 import com.nyx.nyxchat.ui.call.controlLook
 import com.nyx.nyxchat.ui.call.rememberCameraToggle
 import com.nyx.nyxchat.ui.components.AvatarGradient
@@ -144,8 +145,9 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
         when (state.phase) {
             GroupCallPhase.ENDED -> {
                 delay(ENDED_SHOWN_MS)
-                viewModel.dismiss()
+                // The window still reads how the call ended as it closes
                 onClose()
+                viewModel.dismiss()
             }
             GroupCallPhase.IDLE -> if (join == null || joinFailed != null) onClose()
             else -> Unit
@@ -157,16 +159,13 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
             onClose()
         }
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NyxTheme.colors.background, NyxTheme.colors.mediaScrim)))
-            .statusBarsPadding(),
-    ) {
+    Box(modifier = Modifier.callBackdrop()) {
         val failure = joinFailed
         when {
             failure != null -> Message(stringResource(failure))
             state.phase == GroupCallPhase.ENDED -> Message(stringResource(state.failure?.let(::groupCallFailureText) ?: R.string.call_ended))
+            join?.origin == GroupCallOrigin.RING && (state.phase == GroupCallPhase.IDLE || state.phase == GroupCallPhase.JOINING) ->
+                ConnectingCall(onHangUp = { if (!viewModel.hangUp()) onClose() })
             state.phase == GroupCallPhase.IDLE -> if (confirmed) Message(stringResource(R.string.call_connecting))
             locked -> LockedCall(state, viewModel)
             else -> CallContent(state, title, viewModel)

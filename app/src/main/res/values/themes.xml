@@ -42,6 +42,11 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
+    <!-- The window an answered ring goes on in: with no starting window, the ring's own screen stands until the first frame -->
+    <style name="Theme.NyxKotlin.GroupCall" parent="Theme.NyxKotlin">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
     <!-- Splash Screen Theme (base for API < 31) -->
     <style name="Theme.NyxKotlin.SplashScreen" parent="Theme.SplashScreen">
         <!-- The splash screen is dark on every phone (see values/colors.xml) -->

@@ -103,7 +103,8 @@ class GroupCallRingNotifier @Inject constructor(
     /** The platform refuses the window without a word once the person left the app, so the way in is posted first; the window takes it back. */
     override fun answered(callId: String, confirmed: Boolean) {
         post(ANSWERED, callId, notifications.answeredGroup(callId, ANSWERED_KEPT_MS))
-        openScreen(GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING, confirmed = confirmed)))
+        // The window of the generic ring shows the same picture, so nothing is to move between the two
+        openScreen(GroupCallActivity.join(context, GroupCallJoin(callId, GroupCallOrigin.RING, confirmed = confirmed)).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
 
     override fun ended(callId: String) = cancel(ANSWERED, callId)
