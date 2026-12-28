@@ -423,6 +423,9 @@ class WebSocketManager internal constructor(
      */
     private val powRedialed = AtomicBoolean(false)
 
+    /** An answered ring waits for this connection, and no dial for it has failed yet. Guarded by [stateLock]. */
+    private var ringWaits = false
+
     /**
      * What the collaborators read of this connection and report back to it. Each answer is a
      * snapshot of state this class guards; the state itself stays private to it.
@@ -593,6 +596,15 @@ class WebSocketManager internal constructor(
     }
 
     /**
+     * [connect] for a ring the person answered: the first dial of the onion route that fails is followed by the next one at once,
+     * as a wait would come on top of another connection through Tor. The ones after it wait as always.
+     */
+    fun connectForRing() {
+        synchronized(stateLock) { ringWaits = !_isConnected.value }
+        connect()
+    }
+
+    /**
      * The account delete: the mediator ends this connection after the frame about to go out, so no
      * reconnect, liveness redial or network redial may follow it. Control frames still go out on the
      * open connection. With [expected] false (the frame failed) the mark is taken back and a fresh
@@ -692,6 +704,7 @@ class WebSocketManager internal constructor(
             livenessJob = null
             inbound.cancelPrune()
             reconnectAttempts = 0
+            ringWaits = false
             _isDialling.value = false
             // The session is over: what the onion route held (Tor's hold, the isolated ports) goes with it
             dialer.endSession()
@@ -986,8 +999,7 @@ class WebSocketManager internal constructor(
                     // A newer dial can cancel this one between its failed attempt and this lock.
                     // It reset the backoff, and stepping it here would lengthen its first wait.
                     if (!isActive) return@launch
-                    dialWaitingInBackoff = true
-                    calculateReconnectDelay()
+                    calculateReconnectDelay().also { dialWaitingInBackoff = it > 0 }
                 }
                 Logger.d(TAG, "Dial failed - retrying in ${wait}ms")
             }
@@ -1135,6 +1147,7 @@ class WebSocketManager internal constructor(
                     }
                     _isConnected.value = true
                     reconnectAttempts = 0
+                    ringWaits = false
                     Logger.i(TAG, "🎉 WEBSOCKET AUTHENTICATED - Ready to send and receive")
                     Logger.i(
                         TAG,
@@ -1288,11 +1301,13 @@ class WebSocketManager internal constructor(
     }
 
     /**
-     * Calculate reconnect delay with exponential backoff and jitter ([reconnectDelayMs]). Caller
-     * holds [stateLock].
+     * Calculate reconnect delay with exponential backoff and jitter ([reconnectDelayMs]), or none for the
+     * first failed dial of an answered ring ([connectForRing]). Caller holds [stateLock].
      */
     private fun calculateReconnectDelay(): Long {
-        val delay = reconnectDelayMs(reconnectAttempts, reconnectRandom())
+        val atOnce = ringWaits && currentRoute() == MediatorRoute.ONION
+        ringWaits = false
+        val delay = if (atOnce) 0 else reconnectDelayMs(reconnectAttempts, reconnectRandom())
         reconnectAttempts++
         return delay
     }
