@@ -92,6 +92,14 @@ class PrepareService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * After a swipe that killed the process, the next one gets this and no [onStartCommand]. It has no session to prepare
+     * with, and the PIN schedules what is left ([TransferManager.rescheduleAfterPin]).
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (passes == 0) stopSelf()
+    }
+
     /** A `mediaProcessing` or `dataSync` service that ran out of its daily time stops at once. */
     override fun onTimeout(startId: Int, fgsType: Int) {
         Logger.w(TAG, "Preparation ran out of foreground time")
