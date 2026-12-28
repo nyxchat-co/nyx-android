@@ -142,8 +142,8 @@ class CallFrameHandlerTest {
         val body = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1}"""
         val cases = mapOf(
             frame to 1840L,
-            """{"delivery_id":"d1","lane":"call","json":{"protected":"x"}}""" to CallConstants.ANSWERABLE_OFFER_AGE_MS,
-            """{"delivery_id":"d1","lane":"call","age_ms":"soon","json":{"protected":"x"}}""" to CallConstants.ANSWERABLE_OFFER_AGE_MS,
+            """{"delivery_id":"d1","lane":"call","json":{"protected":"x"}}""" to CallConstants.CALLER_RING_TIMEOUT_MS,
+            """{"delivery_id":"d1","lane":"call","age_ms":"soon","json":{"protected":"x"}}""" to CallConstants.CALLER_RING_TIMEOUT_MS,
         )
         for ((raw, expected) in cases) {
             handOver(raw, body)

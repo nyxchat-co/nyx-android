@@ -319,6 +319,21 @@ class CallManagerIncomingTest {
     }
 
     @Test
+    fun `the PIN pad of an answered ring stays for as long as its caller rings`() = runTest {
+        for ((pinAtMs, phase) in listOf(50_000L to CallPhase.ACCEPTING, 59_999L to CallPhase.ACCEPTING, 60_000L to CallPhase.ENDED)) {
+            val device = CallHarness(this)
+            device.environment.keyguardLocked = true
+            device.receive(offer(callId))
+            device.handle(CallEvent.AnswerTapped)
+
+            device.advance(pinAtMs)
+            device.handle(CallEvent.PinVerified)
+
+            assertEquals("PIN after $pinAtMs ms", phase, device.state.phase)
+        }
+    }
+
+    @Test
     fun `should keep a ring named and unanswered while the microphone is not granted, and answer it once it is`() = runTest {
         val answers = mapOf<String, suspend CallHarness.() -> Unit>(
             "Answer on a named ring" to { handle(CallEvent.AnswerTapped) },

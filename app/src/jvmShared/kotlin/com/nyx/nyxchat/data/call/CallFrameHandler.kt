@@ -105,12 +105,12 @@ class CallFrameHandler @Inject constructor(
         Logger.w(TAG, "Call frame dropped: $reason")
     }
 
-    /** Only the mediator sets `age_ms`; a frame without it cannot be shown to be fresh, so it counts as too old to ring. */
+    /** Only the mediator sets `age_ms`; a frame without it cannot be shown to be fresh, so it counts as too old to ring or to be answered. */
     private fun ageOf(frame: String): Long = try {
         val json = JsonText.objectOf(frame)
-        if (json?.has("age_ms") == true) json.getLong("age_ms") else CallConstants.ANSWERABLE_OFFER_AGE_MS
+        if (json?.has("age_ms") == true) json.getLong("age_ms") else CallConstants.CALLER_RING_TIMEOUT_MS
     } catch (e: Exception) {
-        CallConstants.ANSWERABLE_OFFER_AGE_MS
+        CallConstants.CALLER_RING_TIMEOUT_MS
     }
 
     private companion object {

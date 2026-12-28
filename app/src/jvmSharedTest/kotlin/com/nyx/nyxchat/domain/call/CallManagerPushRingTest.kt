@@ -252,7 +252,7 @@ class CallManagerPushRingTest {
         listOf(
             End("declined") { handle(CallEvent.Decline) },
             End("cancelled") { handle(CallEvent.RingCancelled(1)) },
-            End("ran out") { advance(CallConstants.RING_WAKE_MAX_MS) },
+            End("ran out") { advance(CallConstants.CALLER_RING_TIMEOUT_MS) },
             End("locked") { handle(CallEvent.AppLocked) },
             End("nothing found") {
                 environment.openKeys()
@@ -329,12 +329,12 @@ class CallManagerPushRingTest {
         // Given
         val device = CallHarness(this)
         device.environment.inForeground = false
-        device.handle(wake(transitMs = 48_000))
+        device.handle(wake(transitMs = 58_000))
         device.handle(CallEvent.AnswerTapped)
         device.take()
 
         // When
-        device.receive(offer(callId), ageMs = 50_000)
+        device.receive(offer(callId), ageMs = 60_000)
         val afterStale = device.state
         val staleEffects = device.take()
         device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 3_000)
@@ -467,7 +467,7 @@ class CallManagerPushRingTest {
         class Case(val name: String, val second: CallEvent.RingWake, val secondAt: Long, val cancelled: Long?, val pinPad: Boolean = false, val endsAt: Long)
         val cases = listOf(
             Case("both call", wake(0, ringId = 6), secondAt = 40_000, cancelled = null, endsAt = 90_000),
-            Case("both call, under the PIN pad", wake(0, ringId = 6), secondAt = 40_000, cancelled = null, pinPad = true, endsAt = 90_000),
+            Case("both call, under the PIN pad", wake(0, ringId = 6), secondAt = 40_000, cancelled = null, pinPad = true, endsAt = 100_000),
             Case("the first gave up", wake(0, ringId = 6), secondAt = 40_000, cancelled = 5, endsAt = 90_000),
             Case("the second gave up", wake(0, ringId = 6), secondAt = 40_000, cancelled = 6, endsAt = 50_000),
             Case("the second ends sooner", wake(40_000, ringId = 6), secondAt = 20_000, cancelled = null, endsAt = 50_000),
@@ -723,6 +723,37 @@ class CallManagerPushRingTest {
         assertEquals("Answer asked for the PIN, so the held offer is answered", CallPhase.ACCEPTING, device.state.phase)
         assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
         assertTrue(device.effects.none { it == CallEffect.FetchCallLane })
+    }
+
+    @Test
+    fun `an answered call is taken for as long as its caller rings, and one nobody answered only until 50 s`() = runTest {
+        data class Case(val answered: Boolean, val pinAtAgeMs: Long, val readAtAgeMs: Long, val phase: CallPhase)
+        val wakeTransitMs = 3_000L
+        for (case in listOf(
+            Case(answered = true, pinAtAgeMs = 49_000, readAtAgeMs = 50_000, phase = CallPhase.ACCEPTING),
+            Case(answered = true, pinAtAgeMs = 55_000, readAtAgeMs = 55_000, phase = CallPhase.ACCEPTING),
+            Case(answered = true, pinAtAgeMs = 59_999, readAtAgeMs = 59_999, phase = CallPhase.ACCEPTING),
+            Case(answered = true, pinAtAgeMs = 59_000, readAtAgeMs = 60_000, phase = CallPhase.ENDED),
+            Case(answered = true, pinAtAgeMs = 60_000, readAtAgeMs = 60_000, phase = CallPhase.ENDED),
+            Case(answered = false, pinAtAgeMs = 49_000, readAtAgeMs = 49_999, phase = CallPhase.RINGING),
+            Case(answered = false, pinAtAgeMs = 49_000, readAtAgeMs = 50_000, phase = CallPhase.ENDED),
+            Case(answered = false, pinAtAgeMs = 50_000, readAtAgeMs = 50_000, phase = CallPhase.ENDED),
+        )) {
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake(wakeTransitMs))
+            if (case.answered) device.handle(CallEvent.AnswerTapped)
+
+            device.advance(case.pinAtAgeMs - wakeTransitMs)
+            device.handle(CallEvent.PinVerified)
+            device.environment.openKeys()
+            device.handle(CallEvent.SessionOpened)
+            device.handle(CallEvent.Authenticated)
+            device.advance(case.readAtAgeMs - case.pinAtAgeMs)
+            device.receive(offer(callId), ageMs = case.readAtAgeMs)
+
+            assertEquals("$case", case.phase, device.state.phase)
+        }
     }
 
     // a wake after its offer
@@ -1258,15 +1289,15 @@ class CallManagerPushRingTest {
 
     @Test
     fun `should keep a claimed ring when a stale offer drains, and end it when no group call has it`() = runTest {
-        for (claimed in listOf(false, true)) {
+        for ((claimed, ageMs) in listOf(false to 60_000L, true to 51_000L)) {
             val device = CallHarness(this)
             device.handle(wake(transitMs = 0))
             if (claimed) device.claimed()
-            device.advance(45_000)
+            device.advance(ageMs - 14_000)
             device.handle(CallEvent.AnswerTapped)
-            device.advance(6_000)
+            device.advance(14_000)
 
-            device.receive(offer(callId), ageMs = 51_000)
+            device.receive(offer(callId), ageMs = ageMs)
 
             assertEquals("claimed=$claimed", if (claimed) CallPhase.FETCHING else CallPhase.ENDED, device.state.phase)
         }
