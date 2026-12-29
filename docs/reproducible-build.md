@@ -7,42 +7,35 @@ guarantee.
 
 ## What is published
 
-Each release (tag `<VERSION_NAME>`) on GitHub carries `app-release.apk`, `app-release.aab` and their SHA-256 files.
-The release workflow builds both from the tagged commit. Google Play delivers APKs it generates from the AAB and
-signs them with its own key, so a phone that installed Nyx from Play does not hold the GitHub APK. The GitHub APK
-is the artifact to verify.
+Each release has the tag `v<VERSION_NAME>`. The APK to verify is the one in our F-Droid repository: it is the `foss`
+flavour, with no Google code in it, signed with our own key. Google Play delivers APKs it generates from a bundle and
+signs them with its own key, so those cannot be compared with a build.
 
 ## What you need
 
 | Input | Value | Where it is set |
 |---|---|---|
-| Source | the tag `<VERSION_NAME>` of the app repository | the release page |
+| Source | the tag `v<VERSION_NAME>` of the app repository | the release page |
 | JDK | Temurin 17 | `setup-android-build` (`java-version: 17`, distribution `temurin`) |
 | Gradle | 8.13, through the wrapper | `gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle Plugin | 8.13.2 | `gradle/libs.versions.toml` |
 | Android SDK | platform 36 and the build-tools AGP selects | `compileSdk = 36` |
 | Dependencies | the versions in `gradle/libs.versions.toml`, including the Navia AARs `com.nyx:navia` and `com.nyx:navia-pt`, release 6.2.1, checked against `gradle/verification-metadata.xml` | version catalog |
 | Version | `VERSION_NAME` and `VERSION_CODE` from `gradle.properties`, passed as `-PVERSION_NAME` and `-PVERSION_CODE` | `gradle.properties` |
-| Build configuration | `BASE_URL_WEBSOCKET`, `FIXED_MEDIATOR_DID`, `MEDIATOR_ONION_HOSTS` | `.env` or `-P` properties; they become `BuildConfig` fields |
-| Firebase configuration | `androidApp/google-services.json` | the release workflow takes it from a secret |
-| Signing | the upload key | secrets; you do not need it to compare |
-
-The three build configuration values and the Firebase configuration are inside the published APK, so you can read
-them from it: unzip the APK and read the `BuildConfig` class from the dex files, and `res/values` or the compiled
-`resources.arsc` for the Firebase values. Rebuilding with different values gives a different APK.
+| Build configuration | `BASE_URL_WEBSOCKET`, `FIXED_MEDIATOR_DID`, `MEDIATOR_ONION_HOSTS` | the three `PROD_` values of `config/release.env`, written to `.env`; they become `BuildConfig` fields |
+| Signing | our F-Droid key | you do not need it to compare |
 
 ## Build
 
 ```bash
-git checkout <VERSION_NAME>
+git checkout v<VERSION_NAME>
 # local.properties: sdk.dir
-# .env: BASE_URL_WEBSOCKET, FIXED_MEDIATOR_DID, MEDIATOR_ONION_HOSTS  (the published values)
-# androidApp/google-services.json: the published Firebase configuration
-./gradlew assemblePlayRelease --no-daemon \
+# .env: BASE_URL_WEBSOCKET, FIXED_MEDIATOR_DID, MEDIATOR_ONION_HOSTS, from config/release.env
+./gradlew assembleFossRelease --no-daemon \
   -PVERSION_NAME=<VERSION_NAME> -PVERSION_CODE=<VERSION_CODE>
 ```
 
-Without a signing key the build produces `androidApp/build/outputs/apk/play/release/app-play-release-unsigned.apk`. That is what
+Without a signing key the build produces `androidApp/build/outputs/apk/foss/release/app-foss-release-unsigned.apk`. That is what
 you compare. The build is deterministic only if every input above is the same; in particular the Navia AARs must
 be the ones the version catalog names.
 
@@ -56,21 +49,21 @@ Compare the content instead.
    published file, the builds are identical.
 
    ```bash
-   apksigcopier compare app-release.apk --unsigned app-play-release-unsigned.apk
+   apksigcopier compare published.apk --unsigned app-foss-release-unsigned.apk
    ```
 
 2. **If that fails, find the difference.** Unzip both and compare the trees:
 
    ```bash
-   mkdir a b && unzip -q app-release.apk -d a && unzip -q app-play-release-unsigned.apk -d b
+   mkdir a b && unzip -q published.apk -d a && unzip -q app-foss-release-unsigned.apk -d b
    diff -r a b
    ```
 
    `META-INF/` can differ only in the signature files; everything else, the dex files, `resources.arsc`, the native
    libraries and the assets, must match. Because `minSdk` is 26, the app uses APK signature scheme v2 and later,
    which signs the whole file from outside the zip entries and adds no digests to `META-INF`.
-3. Check the published signer: `apksigner verify --print-certs app-release.apk` shows the certificate. It should
-   match the certificate of the app on Play.
+3. Check the published signer: `apksigner verify --print-certs published.apk` shows the certificate. It should
+   match the certificate of the version you have installed from F-Droid.
 
 ## What is not reproducible yet
 
@@ -84,10 +77,8 @@ Compare the content instead.
   "latest Temurin 17", the SDK build-tools are whatever AGP selects, and the CI runner image is not fixed, so two
   builds months apart may use different patch levels. `gradle/verification-metadata.xml` pins every artifact by SHA-256 but does not verify signatures, and there
   is no lock file. Versions come from the catalog.
-- **Secrets are inputs.** The Firebase configuration comes from a repository secret and the mediator address from
-  build variables. You must recover them from the published APK.
 - **Absolute paths and timestamps.** The build sets no explicit source-date or path-prefix mapping. AGP and R8
   normally produce stable output, but this has not been tested here, and a difference there would show up in step 2.
 - **Dependency metadata.** AGP includes dependency information in the signing block by default. It is covered by
   step 1, which copies the whole block, but it means the unsigned and signed files differ by more than a signature.
-- **The AAB is not covered.** Play re-signs and splits it. Only the APK is compared.
+- **The Google Play version is not covered.** Play splits the bundle and signs the parts itself.

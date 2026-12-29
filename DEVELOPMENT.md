@@ -210,7 +210,9 @@ Gradle as `-PVERSION_NAME` and `-PVERSION_CODE`.
    stops at a version that has a tag.
 2. Write what is new in `release-notes/<language>.txt`, at most 500 characters each.
 3. Merge to `main` and approve the `release` gate.
-4. In the Play Console, press Publish once Google has reviewed the version. Managed publishing keeps it back until then.
+4. With `PLAY_TRACK` at `internal`, promote the version to production in the Play Console: a version code goes up only
+   once, so the workflow cannot send the same version again. With `production` it is already there.
+5. Press Publish once Google has reviewed the version. Managed publishing keeps it back until then.
 
 How to rebuild a release and compare it: [docs/reproducible-build.md](docs/reproducible-build.md).
 

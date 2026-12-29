@@ -54,8 +54,6 @@ jobs:
     if: needs.plan.outputs.released == 'false' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.RUNNER_LINUX_X64 || 'ubuntu-24.04' }}
     timeout-minutes: 90
-    permissions:
-      contents: write
     # Holds the signing and Google Play secrets, for main only, and asks its reviewer before the first step
     environment: release
     env:
@@ -95,6 +93,11 @@ jobs:
           release-key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
           release-key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
 
+      - name: Give the Kotlin daemon its own heap
+        run: |
+          mkdir -p ~/.gradle
+          echo 'kotlin.daemon.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
       # The tests ran on the pull request
       - name: Build the bundle
         run: ./gradlew :androidApp:bundlePlayRelease --no-daemon -PVERSION_NAME="$VERSION_NAME" -PVERSION_CODE="$VERSION_CODE"
@@ -114,8 +117,22 @@ jobs:
           TRACK: ${{ vars.PLAY_TRACK || 'internal' }}
         run: scripts/release/play_upload.py "$BUNDLE" "$VERSION_NAME" "$TRACK"
 
-      # Last, so a version that never reached Google Play keeps its number
-      - name: Tag the version
+  # After the upload, so a version that never reached Google Play keeps its number, and a job of its own, so it can
+  # be repeated: Google Play takes a version code only once
+  tag:
+    name: Tag the version
+    needs: [plan, release]
+    runs-on: ${{ vars.RUNNER_LINUX_ARM64 || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Create the release on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.plan.outputs.name }}
         run: gh release create "v$VERSION_NAME" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nyx $VERSION_NAME for Android" --notes-file release-notes/en-US.txt
