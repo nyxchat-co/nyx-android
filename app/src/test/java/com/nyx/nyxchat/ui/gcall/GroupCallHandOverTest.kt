@@ -63,7 +63,10 @@ class GroupCallHandOverTest {
     private val call = MutableStateFlow(GroupCallState())
     private var closed = false
 
-    private fun ringWindow() = ComposeSemanticsHost { MyApplicationTheme { CallRoot(CallViewModel({ calls }, mock()), onClose = { closed = true }) } }
+    private fun ringWindow(): ComposeSemanticsHost {
+        val viewModel = CallViewModel({ calls }, mock())
+        return ComposeSemanticsHost { MyApplicationTheme { CallRoot(viewModel, onClose = { closed = true }) } }
+    }
 
     private fun groupWindow(controller: GroupCallController): ComposeSemanticsHost {
         val viewModel = GroupCallViewModel({ controller }, mock(), mock { on { isLocked } doReturn MutableStateFlow(false) }, mock())

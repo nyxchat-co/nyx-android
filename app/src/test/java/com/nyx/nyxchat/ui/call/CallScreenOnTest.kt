@@ -52,7 +52,8 @@ class CallScreenOnTest {
                 on { controls } doReturn MutableStateFlow(CallControls())
                 on { video } doReturn pictures
             }
-            ComposeSemanticsHost { MyApplicationTheme { CallRoot(CallViewModel({ controller }, mock()), onClose = {}) } }.use { host ->
+            val viewModel = CallViewModel({ controller }, mock())
+            ComposeSemanticsHost { MyApplicationTheme { CallRoot(viewModel, onClose = {}) } }.use { host ->
                 assertEquals("remote=${case.remote} local=${case.local} ${case.phase} ${case.presentation}", case.staysOn, host.keepsScreenOn)
             }
         }

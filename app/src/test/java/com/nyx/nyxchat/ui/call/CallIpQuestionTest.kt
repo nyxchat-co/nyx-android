@@ -52,7 +52,8 @@ class CallIpQuestionTest {
                 onBlocking { handle(any()) } doAnswer { events.add(it.getArgument(0)) }
             }
             var closed = false
-            ComposeSemanticsHost { MyApplicationTheme { CallRoot(CallViewModel({ controller }, mock()), onClose = { closed = true }) } }.use { host ->
+            val viewModel = CallViewModel({ controller }, mock())
+            ComposeSemanticsHost { MyApplicationTheme { CallRoot(viewModel, onClose = { closed = true }) } }.use { host ->
                 val sheet = ShadowDialog.getLatestDialog()
                 assertTrue(sheet.isShowing)
 
