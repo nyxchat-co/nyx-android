@@ -54,10 +54,13 @@ class SecondCallerTest {
         onBlocking { handle(any()) } doAnswer { events.add(it.getArgument(0)) }
     }
 
-    private fun screen(compact: Boolean = false) = ComposeSemanticsHost {
-        FakePermissionDialog(mapOf(Manifest.permission.RECORD_AUDIO to true)).Provide {
-            CompositionLocalProvider(LocalInAppNotifier provides InAppNotifier()) {
-                MyApplicationTheme { CallRoot(CallViewModel({ controller }, mock()), onClose = {}, compact = compact) }
+    private fun screen(compact: Boolean = false): ComposeSemanticsHost {
+        val viewModel = CallViewModel({ controller }, mock())
+        return ComposeSemanticsHost {
+            FakePermissionDialog(mapOf(Manifest.permission.RECORD_AUDIO to true)).Provide {
+                CompositionLocalProvider(LocalInAppNotifier provides InAppNotifier()) {
+                    MyApplicationTheme { CallRoot(viewModel, onClose = {}, compact = compact) }
+                }
             }
         }
     }

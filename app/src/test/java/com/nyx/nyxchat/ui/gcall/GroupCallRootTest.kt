@@ -84,7 +84,8 @@ class GroupCallRootTest {
                 on { video } doReturn pictures
             }
             val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
-            ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock { on { observeOwn() } doReturn flowOf(null) }), null, onClose = {}) } }.use { host ->
+            val viewModel = GroupCallViewModel({ controller }, mock(), auth, mock { on { observeOwn() } doReturn flowOf(null) })
+            ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(viewModel, null, onClose = {}) } }.use { host ->
                 assertEquals(name, staysOn, host.keepsScreenOn)
             }
         }
@@ -94,7 +95,8 @@ class GroupCallRootTest {
     fun `a call whose sheet was confirmed at its ring is joined without another one`() {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         ShadowDialog.reset()
-        ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(GroupCallViewModel({ controller }, mock(), auth, mock()), GroupCallJoin("asked", GroupCallOrigin.RING, confirmed = true), onClose = {}) } }.use { host ->
+        val viewModel = GroupCallViewModel({ controller }, mock(), auth, mock())
+        ComposeSemanticsHost { MyApplicationTheme { GroupCallRoot(viewModel, GroupCallJoin("asked", GroupCallOrigin.RING, confirmed = true), onClose = {}) } }.use { host ->
             host.settle()
 
             assertNull(ShadowDialog.getLatestDialog())

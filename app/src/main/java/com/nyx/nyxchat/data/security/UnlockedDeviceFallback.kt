@@ -58,7 +58,7 @@ internal fun <T> withBindingRetry(deviceUnlocked: () -> Boolean, settle: () -> U
         return op()
     } catch (e: Exception) {
         if (bindingVerdict(e, keystoreErrorCode(e), deviceUnlocked(), strike = 2) != BindingVerdict.REFUSED) throw e
-        throw if (e is InvalidKeyException && e.cause is KeyStoreException) KeystoreLockStateStaleException(e) else UnlockedDeviceBindingRefusedException(e)
+        throw if (e is InvalidKeyException && keystoreErrorCode(e) != null) KeystoreLockStateStaleException(e) else UnlockedDeviceBindingRefusedException(e)
     }
 }
 
