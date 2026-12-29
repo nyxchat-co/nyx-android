@@ -20,6 +20,7 @@ import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.call.CallViewModel
 import com.nyx.nyxchat.ui.contactinfo.ContactInfoViewModel
+import com.nyx.nyxchat.ui.duress.DuressPinDroppedViewModel
 import com.nyx.nyxchat.ui.duress.DuressPinViewModel
 import com.nyx.nyxchat.ui.gcall.ChatGroupCallViewModel
 import com.nyx.nyxchat.ui.gcall.GroupCallViewModel
@@ -195,6 +196,11 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(DuressPinViewModel::class)
     fun duressPin(viewModel: DuressPinViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(DuressPinDroppedViewModel::class)
+    fun duressPinDropped(viewModel: DuressPinDroppedViewModel): ViewModel
 
     @Binds
     @IntoMap
