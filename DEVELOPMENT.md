@@ -160,13 +160,13 @@ Voice and video calls ([protocol](docs/protocols/calls.md)) are split like this:
 
 - `pr-validation.yml`: on every pull request to `main`. Compile and lint, `./gradlew check`, the release
   `DirectoryTrustAnchorsTest`, and an OWASP dependency vulnerability check.
-- `release-and-publish.yml`: on a change to `gradle.properties` on `main`, or by hand. Builds the release APK
-  and AAB, verifies signing, tags `<VERSION_NAME>` and creates the GitHub Release with the APK, the AAB and
-  their SHA-256 checksums.
+- `release-and-publish.yml`: on a change to `gradle.properties` on `main`, or by hand. Builds and signs the bundle,
+  sends it to Google Play with the texts of `release-notes/`, and tags `v<VERSION_NAME>`.
 - `security-update.yml`: weekly, refreshes the CVE database and scans.
 
-Secrets: `GOOGLE_SERVICES_JSON` (Firebase config); the four signing secrets
-`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. A pull
+Secrets, all in the `release` environment: `GOOGLE_SERVICES_JSON` (Firebase config); the four signing secrets
+`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`; and
+`PLAY_SERVICE_ACCOUNT_JSON`, the key of the account that uploads to Google Play. A pull
 request needs none of them: it builds without Firebase and unsigned. The production mediator values (`PROD_WEBSOCKET_URL`,
 `PROD_MEDIATOR_DID`, `PROD_MEDIATOR_ONION_HOSTS`) are not secrets, since they are inside every APK; they live in
 `config/release.env`, which the release job writes into `.env`.
@@ -178,9 +178,9 @@ version above it that has no migration in `Migrations.kt`, and gitleaks scans th
 Runner labels come from the repository variables `RUNNER_LINUX_X64`, `RUNNER_LINUX_ARM64`, `RUNNER_MAC`,
 `RUNNER_WINDOWS` and `RUNNER_LINUX_BWRAP`; a fork without them runs on GitHub-hosted runners.
 
-The release job declares `environment: release`. An environment with no rules blocks nothing, so add required
-reviewers under Settings, Environments, release. Approval is requested before the first step, which is why
-the workflow triggers only on `gradle.properties`.
+The release job declares `environment: release`, which gives its secrets to `main` only and asks its reviewer before
+the first step. The repository variable `PLAY_TRACK` names the track, `internal` when it is not set. `production` also
+needs the account's permission to release to production in the Play Console.
 
 ## Release signing
 
@@ -199,23 +199,18 @@ other `RELEASE_*` values work instead, and the file wins when both exist. With a
 
 For CI, encode the keystore with `base64` and store it with the three passwords as the four secrets above.
 `setup-android-build` decodes it to `androidApp/release.keystore` and checks that the password and alias open it.
-`release-and-publish.yml` re-verifies the finished APK (`apksigner verify`) and AAB (`keytool -printcert -jarfile`)
-and fails the release if signing was requested but the artifacts are unsigned. Without the secrets the workflow
-builds and verifies but does not tag or release: it uploads the unsigned artifacts to the run for 14 days, so a
-version number is never spent on something nobody can ship.
+The release job checks that the bundle is signed before it goes to Google Play.
 
 ## Cutting a release
 
 `VERSION_NAME` and `VERSION_CODE` in the root `gradle.properties` are the single source of truth, passed to
 Gradle as `-PVERSION_NAME` and `-PVERSION_CODE`.
 
-1. Raise both. `VERSION_CODE` must exceed the last uploaded build; `VERSION_NAME` must be new or the tag exists
-   and the workflow does nothing.
-2. Commit and merge to `main`.
-3. Approve the `release` gate. The workflow builds `assemblePlayRelease` and `bundlePlayRelease`, verifies signing, tags
-   and publishes the release.
-4. Check the run's Signing summary: `APK signed` and `AAB signed` must both read `true`.
-5. Upload the AAB to the Play Console internal track first, then promote.
+1. Raise both. `VERSION_CODE` must exceed the last uploaded build; `VERSION_NAME` must be new, since the workflow
+   stops at a version that has a tag.
+2. Write what is new in `release-notes/<language>.txt`, at most 500 characters each.
+3. Merge to `main` and approve the `release` gate.
+4. In the Play Console, press Publish once Google has reviewed the version. Managed publishing keeps it back until then.
 
 How to rebuild a release and compare it: [docs/reproducible-build.md](docs/reproducible-build.md).
 
