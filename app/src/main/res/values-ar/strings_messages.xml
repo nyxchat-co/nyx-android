@@ -71,6 +71,7 @@
     <string name="forward_empty">لم يتم العثور على محادثات</string>
     <string name="forward_started">جارٍ إعادة التوجيه…</string>
     <string name="forward_refused">لا يمكن إعادة توجيه هذه الرسائل</string>
+    <string name="forward_refused_not_here">توجد في هذه الرسائل صورة أو ملف غير محفوظ على هذا الجهاز. نزّله أولًا.</string>
     <string name="forward_refused_targets">لا تقبل أيٌّ من هذه المحادثات إعادة التوجيه</string>
     <plurals name="message_delete_title">
         <item quantity="zero">حذف %d رسالة؟</item>

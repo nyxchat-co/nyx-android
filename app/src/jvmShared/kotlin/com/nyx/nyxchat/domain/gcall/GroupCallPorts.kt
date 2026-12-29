@@ -11,11 +11,11 @@ interface GroupCallGatePort {
      */
     suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult
 
-    /** Asks for a seat in [room] under the pseudonym [pid], proving knowledge of the secret with [auth]. */
-    suspend fun join(room: String, auth: String, pid: String): GroupCallJoinResult
+    /** Asks for a seat in [room] under the pseudonym [pid], proving knowledge of the secret with [auth], after [failed] requests of this call in a row. */
+    suspend fun join(room: String, auth: String, pid: String, failed: Int): GroupCallJoinResult
 
-    /** How many are in [room] now, with the same proof and no pseudonym. */
-    suspend fun peek(room: String, auth: String): GroupCallPeek = GroupCallPeek(null)
+    /** How many are in [room] now, with the same proof and no pseudonym. A [patient] one has the time of a join and leaves a way that gave no answer. */
+    suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek = GroupCallPeek(null)
 
     /** One more party asks about [room]: what the route keeps apart for it stays until every party called [release]. */
     fun hold(room: String) = Unit
@@ -74,8 +74,9 @@ interface GroupCallMediaPort {
 
     val frameKeys: GroupCallFrameKeys
 
-    /** Connects to the SFU of [grant] as [pid], with the call's frame keys ratcheting under [ratchetSalt] (the call id). Throws nothing: the outcome is an event. */
-    suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray)
+    /** Connects to the SFU of [grant] as [pid], with the call's frame keys ratcheting under [ratchetSalt] (the call id). Throws nothing: the outcome is an event.
+     * [confirmed] says, at any moment, whether the person agreed to show this device's address for this call and the call still lasts. */
+    suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean)
 
     suspend fun disconnect()
 

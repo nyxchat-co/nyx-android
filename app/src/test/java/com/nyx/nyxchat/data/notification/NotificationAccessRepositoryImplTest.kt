@@ -45,6 +45,7 @@ class NotificationAccessRepositoryImplTest {
         canUseFullScreenIntent: Boolean = true,
         colorOs: Boolean = false,
         canDrawOverlays: Boolean = false,
+        ringHidden: Boolean = false,
     ) = NotificationAccessRepositoryImpl(
         context = context,
         ioDispatcher = dispatcher,
@@ -52,6 +53,7 @@ class NotificationAccessRepositoryImplTest {
         canUseFullScreenIntent = { canUseFullScreenIntent },
         isColorOs = { colorOs },
         canDrawOverlays = { canDrawOverlays },
+        ringHidden = { ringHidden },
         noBackupDir = { dir },
     )
 
@@ -59,16 +61,17 @@ class NotificationAccessRepositoryImplTest {
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM])
-    fun `should offer showing calls on the lock screen only on ColorOS without the overlay permission`() = test {
+    fun `should offer showing calls on the lock screen only on ColorOS, without the overlay permission or after a hidden ring`() = test {
         // Given
         val offered = listOf(
             repository(colorOs = true, canDrawOverlays = false),
             repository(colorOs = true, canDrawOverlays = true),
+            repository(colorOs = true, canDrawOverlays = true, ringHidden = true),
             repository(colorOs = false, canDrawOverlays = false),
         ).map { it.getAccess().lockScreenCallsBlocked }
 
         // Then
-        assertEquals(listOf(true, false, false), offered)
+        assertEquals(listOf(true, false, true, false), offered)
         assertEquals(listOf(true, false), listOf(repository(colorOs = true), repository(colorOs = false)).map { it.getAccess().onColorOs })
     }
 

@@ -199,6 +199,7 @@
     <string name="login_touch_fingerprint_instruction">Touch the fingerprint sensor below\nto verify your fingerprint.</string>
     <string name="login_use_pin_instead">Use PIN instead</string>
     <string name="login_enter_passcode_instruction">Enter your passcode to log in.</string>
+    <string name="login_pin_first">Enter your PIN to finish the update. Biometric unlock comes back after that.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Set a PIN</string>
@@ -350,6 +351,7 @@
     <string name="qr_generate_subtitle">Let the other person scan the QR code, share a link or enter the words to connect.</string>
     <string name="qr_generate_share_link">Share link</string>
     <string name="qr_generate_valid_for">Works once · expires in 24 h</string>
+    <string name="qr_generate_free_note">If you both use Nyx for free, one of you needs a subscription or the free month.</string>
     <string name="invite_link_share_text">Open this link in Nyx to connect with me: %1$s\n\nIt works once and expires in 24 hours. Don\'t forward it.</string>
     <string name="invite_link_confirm_title">Add %1$s?</string>
     <string name="invite_link_confirm_body">Only add people you expect this from.</string>
@@ -429,6 +431,7 @@
     <string name="group_leave_action">Leave group</string>
     <string name="group_leave_confirm_title">Leave this group?</string>
     <string name="group_leave_confirm_body">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again.</string>
+    <string name="group_leave_confirm_body_creator">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again. You created this group: after you leave, nobody can remove members or rename it.</string>
     <string name="group_leave_confirm_confirm">Leave</string>
     <string name="group_leave_confirm_cancel">Cancel</string>
     <string name="group_left_banner">You left this group. You can still read it, but you cannot send anything more.</string>
@@ -530,7 +533,7 @@
     <string name="chat_menu_unblock">Unblock</string>
     <string name="chat_menu_report">Report</string>
     <string name="chat_block_title">Block %1$s?</string>
-    <string name="chat_block_message">They won\'t be able to message or call you, and they won\'t be told.</string>
+    <string name="chat_block_message">They won\'t be able to message or call you, and they won\'t be told. In groups you share, you still see each other\'s messages.</string>
     <string name="chat_blocked_bar">You blocked %1$s.</string>
     <string name="chat_blocked_subtitle">Blocked</string>
     <string name="chat_report_title">Report %1$s</string>
@@ -586,6 +589,7 @@
     <string name="paywall_reason_group">New groups need a subscription.</string>
     <string name="paywall_reason_call">Calls need a subscription.</string>
     <string name="paywall_reason_contact">One of you needs a subscription</string>
+    <string name="paywall_reason_contact_note">You both use Nyx for free. If one of you subscribes or starts the free month, you can chat. The other stays free.</string>
     <string name="paywall_reason_linked">Linked devices need the account’s subscription.</string>
     <string name="paywall_reason_settings">Pick a plan.</string>
     <string name="paywall_reason_arrival_code">Buy an activation code at nyxchat.co and redeem it here, or continue free.</string>

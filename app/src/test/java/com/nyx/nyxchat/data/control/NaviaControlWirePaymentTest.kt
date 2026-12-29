@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.routed
@@ -25,12 +26,12 @@ class NaviaControlWirePaymentTest {
     private val socket: WebSocketRepository = mock()
     private val whistles: WhistleWire = mock()
 
-    private class Funding(private val funds: Boolean) : PayFunding {
+    private class Funding(private val result: (Collection<String>) -> FundResult) : PayFunding {
         val asked = mutableListOf<Triple<List<String>, MarkKind, String?>>()
 
         override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult {
             asked += Triple(dids.toList(), kind, ownDid)
-            return if (funds) FundResult(dids.toSet(), emptySet(), emptySet()) else FundResult.allWithoutToken(dids)
+            return result(dids)
         }
 
         override suspend fun renewVia(mailbox: String) = Unit
@@ -38,17 +39,18 @@ class NaviaControlWirePaymentTest {
         override suspend fun moveMarks(peer: String, oldOwn: String, via: String?) = Unit
     }
 
-    private class Case(val name: String, val funds: Boolean, val stillRefused: Boolean, val expected: WireResult, val sends: Int)
+    private class Case(val name: String, val funded: (Collection<String>) -> FundResult, val stillRefused: Boolean, val expected: WireResult, val sends: Int)
 
     @Test
-    fun `a nack for payment funds the recipient and resends once, and without a token the row is held`() = runTest {
+    fun `a nack for payment funds the recipient and resends once, and only a missing token leaves the recipient unpaid`() = runTest {
         whenever(whistles.carries(any())).thenReturn(false)
         whenever(navia.packRoutedIfOpen(any(), any(), any())).thenReturn(routed("packed"))
 
         listOf(
-            Case("funded, then accepted", funds = true, stillRefused = false, expected = WireResult.ACKED, sends = 2),
-            Case("funded, but refused again", funds = true, stillRefused = true, expected = WireResult.HELD, sends = 2),
-            Case("no token", funds = false, stillRefused = false, expected = WireResult.HELD, sends = 1),
+            Case("funded, then accepted", funded = ::paid, stillRefused = false, expected = WireResult.ACKED, sends = 2),
+            Case("funded, but refused again", funded = ::paid, stillRefused = true, expected = WireResult.UNCONFIRMED, sends = 2),
+            Case("no token", funded = { FundResult.allWithoutToken(it) }, stillRefused = false, expected = WireResult.UNPAID, sends = 1),
+            Case("funding out of reach", funded = { FundResult(emptySet(), emptySet(), it.toSet()) }, stillRefused = false, expected = WireResult.HELD, sends = 1),
         ).forEach { case ->
             val socket: WebSocketRepository = mock()
             val nack = MediatorNackedException(NackCode.PAYMENT_REQUIRED, null)
@@ -58,7 +60,7 @@ class NaviaControlWirePaymentTest {
                 var calls = 0
                 whenever(socket.sendRouted(any())).thenAnswer { if (calls++ == 0) throw nack }
             }
-            val funding = Funding(case.funds)
+            val funding = Funding(case.funded)
 
             val result = NaviaControlWire(navia, socket, whistles, funding).send("{}", "did:me", "did:peer")
 
@@ -69,11 +71,21 @@ class NaviaControlWirePaymentTest {
     }
 
     @Test
+    fun `a mailbox's link that asks for payment leaves the recipient unpaid`() = runTest {
+        whenever(whistles.carries(any())).thenReturn(true)
+        whenever(whistles.send(any(), any(), any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null))
+
+        assertEquals(WireResult.UNPAID, NaviaControlWire(navia, socket, whistles, Funding(::paid)).send("{}", "did:mailbox", "did:peer"))
+    }
+
+    private fun paid(dids: Collection<String>) = FundResult(dids.toSet(), emptySet(), emptySet())
+
+    @Test
     fun `a rate limit holds the frame and asks for no token`() = runTest {
         whenever(whistles.carries(any())).thenReturn(false)
         whenever(navia.packRoutedIfOpen(any(), any(), any())).thenReturn(routed("packed"))
         whenever(socket.sendRouted(any())).thenThrow(MediatorNackedException(NackCode.RATE_LIMITED, null))
-        val funding = Funding(funds = true)
+        val funding = Funding(::paid)
 
         assertEquals(WireResult.HELD, NaviaControlWire(navia, socket, whistles, funding).send("{}", "did:me", "did:peer"))
         assertEquals(emptyList<Any>(), funding.asked)

@@ -59,8 +59,8 @@ All frames below are control frames from the socket DID to the mediator with the
   sent and the callee has no live connection, it sends one ordinary message wake whose `kinds` carry `0x10` and the
   ring id, with the kinds already woken in the offline period (so a coalesced message wake is not lost). It sends
   nothing when the key is gone (no ring wake sent, the offer ACKed, another sender, older than 50 s), when the
-  callee has no registration, or for a mailbox DID. A second cancel sends nothing, so the ring caps are enough. A
-  group ring is never cancelled.
+  callee has no registration, or for a mailbox DID. A second cancel sends nothing, so the ring caps are enough. The
+  starter of a group call cancels its rings the same way (see [group calls](group-calls.md), "Ring wake").
 - **Limits.** Ring relays: 60 a minute per sender-recipient pair, 120 a minute per sender; ring wakes 600 an
   hour per recipient (over it the relay is queued and the wake suppressed, with no NACK, so callers learn
   nothing about others); any `call-relay` 1 200 a minute per account and 20 a second per socket;
@@ -84,7 +84,7 @@ is at most 32 768 characters, an `ice` batch at most 16 candidates of 512 charac
 | `answer` | callee | `rev` (the offer or renegotiate it answers), `media`, `sdp` | 60 |
 | `ice` | either | `ufrag`, `candidates` (`candidate`, `sdp_mid`, `sdp_m_line_index`), `complete` | 60 |
 | `renegotiate` | either | `rev`, `reason` (`ice_restart` or `media`), `media`, `sdp` | 60 |
-| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare` | 86 400 |
+| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare`; `busy` is read and no longer sent | 86 400 |
 | `screen_share` | either | `sharing` (boolean, required) | 60 |
 | `ringing` | reserved | v1 never sends it, because it would reveal that the callee's device is online | 60 |
 
@@ -95,26 +95,40 @@ as audio only, a candidate with no `sdp_mid` is accepted.
 
 `CallManager` is a pure state machine (events in, effects out) driven by `CallRuntime`; timers use the monotonic
 clock. At most one call is non-terminal per device; a second valid offer becomes call waiting, with "Decline" and
-"End & answer" and nothing sent automatically.
+"Answer" and nothing sent automatically. See "Several calls at once" below.
 
 Caller: `IDLE`, `PREPARING` (mint `call_id`, request TURN, gather for at most 1.5 s), `OFFERED` (60 s ring timer),
 `CONNECTING` (20 s), `ACTIVE`, `RECONNECTING`, `ENDED`. Callee: a ring wake without keys gives `PENDING_UNLOCK`
-(a generic Telecom incoming call named "Nyx", in memory only), the PIN gives `UNLOCKING` then `FETCHING` (dial, AUTH
-and drain the call lane within 15 s), the first fresh offer gives `RINGING`, accepting gives `ACCEPTING` then
+(a generic Telecom incoming call named "Nyx", in memory only), the PIN gives `UNLOCKING` then `FETCHING` (dial and AUTH
+within 15 s, then drain the call lane within another 15 s), the first fresh offer gives `RINGING`, accepting gives `ACCEPTING` then
 `CONNECTING`. With the session already usable and the keyguard unlocked, Answer skips the PIN.
+
+On Android at a Tor level the wait for AUTH is 30 s, and the person's tap on Answer starts the Tor client while the PIN is
+typed. Only the client starts: no port, no onion descriptor, no socket, key or database before the PIN, so the mediator hears
+nothing, and there is no other route. A bridge that worked last time is tried first. A ring starts nothing, however often it
+rings, nor does a headset or the system answering, which only brings the ring to the front. The client stops with the ring
+(a decline, a cancel, the deadline, a lock), unless something else needs it. The first dial of the answered ring that fails is followed by
+the next at once; those after it wait as always.
 
 - **Freshness.** An offer rings only if it passes the checks above, its `call_id` is not in `call_seen`, and
   `age_ms < 50 000`; it rings until `receipt + (50 000 - age_ms)`. An offer with `age_ms` of 2 000 or more that would
   start a new ring from an idle device is held for 1 500 ms first: an `end` of the same call and peer that arrives in
   that time files it as a missed call with no ring, and anything else for the call waits and applies once it rings. The
-  deadline does not move. An older valid offer is filed as a missed call with no ring. After a ring wake, the local deadline is `receipt + max(10 s, 50 s - clamp(transit, 0, 40 s))`,
-  with network time when available and 40 s otherwise. `call_seen` holds `sha256(call_id)` for 30 days, separately
+  deadline does not move. An older valid offer is filed as a missed call with no ring. Once the person tapped Answer, the PIN pad and the offer it waits for
+  have until 60 s, as long as the caller rings. After a ring wake, the local deadline is `receipt + max(10 s, 50 s - clamp(transit, 0, 40 s))`,
+  with network time and the push's send time when both are known and 40 s otherwise (UnifiedPush names no send time). `call_seen` holds `sha256(call_id)` for 30 days, separately
   from the visible call log (kept 90 days). A seq seen before is dropped (each call keeps the last 256). An `end`
   for an unknown call is recorded so a later offer with that id does not ring.
 - **Tying a push-woken ring to its offer.** The wake has no token, so the device matches by time on its own
   monotonic clock: the first drained offer that passes the checks is the call that rang. A decline or a missed ring
   made without keys is kept in memory with its time; after the PIN, a drained offer queued before that moment is
-  filed with that outcome and does not ring.
+  filed with that outcome and does not ring. A `gcall-ring` may claim the ring for a group call first (see
+  [group calls](group-calls.md), "One ring on Android"): an offer that rings still takes it, one that is stale does not end it, and
+  it goes on fetching for as long as the group call looks at it.
+- **A wake that comes after its call.** Every call has one wake. A call whose wake rang here, or came while another call held the phone,
+  expects no other. For a call that the socket delivered first, one later wake rings nothing: one that left within 2 s of the relay when the
+  offer was read under 4 s old, or 5 s to 8 s after it, as when the acknowledgement was lost; and any within 8 s when it was read later or the
+  way of the push is unknown. The next wake is another call's and rings, also within those seconds.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that
   has no offer yet (`PENDING_UNLOCK` or `UNLOCKING`). A cancel wake removes its id; when none is left the ring ends
   as missed with one missed-call notice (Telecom call and ringtone end with it), and the outcome is remembered as at the
@@ -122,6 +136,17 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
   `RINGING` or after the ring ended is ignored: the lane's `end` decides. A cancel whose id no ring holds is kept 60 s,
   and a ring wake with a cancelled or finished id does not ring (a cancel that overtook its ring, or a provider replay).
   The cancel path reads no database, Navia or other PIN-gated store.
+- **Several calls at once.** A caller learns nothing from a person who is on another call: what goes out is what goes out from a phone that is
+  off or not answered, which is nothing, and the caller's own 60 s end the call. An offer that comes during a group call is filed as a missed
+  call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends `end{declined}`, never `busy`.
+  "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
+  one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
+  the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
+  card or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
+  that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
+  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
+  unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
+  An offer that fits no wake of the ring is filed with its notice and changes nothing about the ring, answered or not.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,
@@ -129,7 +154,8 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
 - **Reconnection.** ICE `disconnected` for 3 s, ICE `failed` or a default-network change starts an ICE restart
   (`renegotiate{ice_restart}`); giving up takes 30 s without a connection or 3 restarts in 60 s, with `end{failed}`.
   A fresh offer from the same peer during a call ends the old call as failed and rings the new one. After a process
-  death, an unfinished call becomes `FAILED`, and a best-effort `end{failed}` is sent if it is under 2 minutes old.
+  death, an unfinished call becomes `FAILED`, and a best-effort `end{failed}` is sent if it is under 2 minutes old and we placed it or it
+  had connected; the caller of one that only rang here is told nothing.
 - **What the callee withholds.** Before accepting, the callee sends no answer, no `ice`, no `ringing`, no TURN
   request, creates no PeerConnection and opens neither microphone nor camera, so nothing is gathered and the TURN
   provider learns nothing. A decline from a generic ring without keys sends nothing; the caller sees no answer. More
@@ -141,7 +167,9 @@ and drain the call lane within 15 s), the first fresh offer gives `RINGING`, acc
 ## Media
 
 - WebRTC is libwebrtc through `io.github.webrtc-sdk:android-prefixed` (package `livekit.org.webrtc`), isolated in
-  `data/call/webrtc`.
+  `data/call/webrtc`. It writes nothing to the system log in any build, in a one-to-one or a group call: libwebrtc is
+  never given a logger, because with one at any severity it prints candidates and addresses. A LiveKit version whose own
+  set-up cannot be skipped does it by itself, with its logger, and leaves a `navia.err` with `op` 2 in the diagnostic log.
 - ICE servers are the `turn:` and `turns:` URLs only, never STUN; `iceTransportsType = RELAY`, max-bundle,
   rtcp-mux required, Unified Plan, no candidate pool, continual gathering for network handover, secure TLS policy.
 - Codecs: Opus for audio, VP8 only for video, set on the transceivers with a factory that registers nothing else.
@@ -180,8 +208,27 @@ The desktop app shares a screen or one window; the phones only view it.
   surface shows the caller only when the session is usable and the keyguard is unlocked; otherwise the ring is
   generic. A Telecom answer from a car or a headset on a locked device is refused and the full-screen ring is
   raised again so the person reaches the PIN.
+- A window swiped away ends no ring and no call; both go on in the service's notification, and the caller is told
+  nothing. Where the system kills the app for that swipe, it makes a new service under the old notification, and that
+  service takes it down (`CallService.onTaskRemoved`).
+- A one-to-one call that was answered here while Nyx was closed or locked, and connected, opens the chat with that person when it ends, as a
+  group call opens its group's (`docs/protocols/group-calls.md`), and behind the same lock: for a hidden, blocked or deleted chat it is the
+  chat list, a phone locked meanwhile shows nothing until it is unlocked, a second caller's ring comes first, and after any other ring, with another
+  app in front or with Nyx opened in the meantime the person stays where they were.
+- No path answers a call before the app may use the microphone. Answer on the notification, the PIN after it and a
+  headset leave the ring going on the named screen, whose own Answer asks for the permission, after the device is
+  unlocked, as the system's question cannot show over the keyguard. A refusal is told on that screen, with a way to the
+  app's settings once the system no longer asks.
+- The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
+  group, with an ordinary hang-up. The iPhone does the same.
+- A second caller shows as a card at the top of the call screen that says "Incoming call" and names nobody, with Answer and
+  Decline, also for a muted chat. It lies over the picture in a video call. It makes no sound and does not vibrate. It goes when the caller gives up, at the
+  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the card
+  shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no card, and with the call screen
+  closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
+- The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
-  notification answers calls only from outside the app. A ring of a muted chat or under Do Not Disturb stays a notification.
+  notification answers calls only from outside the app. A group call's ring opens its own screen by the same rule. A ring of a muted chat or under Do Not Disturb stays a notification.
 - The first raise of a ring that sounds turns a sleeping screen on with a short wake lock. The full-screen intent
   does that by itself, but some OEM builds (ColorOS) lower a high-importance channel to default for apps whose
   banners are off, and SystemUI then drops the intent as not important enough. The wake lock is taken only for a ring
@@ -192,12 +239,28 @@ The desktop app shares a screen or one window; the phones only view it.
   row and the one-time sheet described below; where the user has granted it, the first raise of a new ring that sounds
   on a locked or dark device opens `CallActivity` directly, unless the user turned off full-screen notifications for the
   app (Android 14 and later). A push ring and the offer it turns into are one ring. Without the permission the ring
-  stays a notification. On the ColorOS test phone WhatsApp and Viber keep high importance, while
-  Nyx, Spark and Proton Mail are lowered.
-  On OPPO, OnePlus and Realme phones without the permission, Settings (Privacy) has a "Show calls on the lock screen"
+  stays a notification. ColorOS 17 refuses that start even with the permission, and tells the app nothing, so on such a phone
+  the ring is a notification on the lock screen at best. The start is still tried there, but the ring does not wait for it: over
+  the lock screen the first post is the loud one with its full-screen intent. Elsewhere the ring is quiet for the 1.5 s its
+  screen may take to show. A group call's ring follows the same rule. ColorOS keeps a list of apps: one that is not on it, as Nyx, starts
+  with its banner, lock screen, sound and vibration off, whatever its channels say, and only the person can turn them on.
+- On such a phone the app rings itself, one-to-one and group: `CallRinger` plays the ringtone and vibrates from the call service, by the
+  ringer switch, and goes on as it is while a call screen comes and goes. The notification is then on `calls_incoming_silent`, with its
+  full-screen intent, so there is one ring also where the person turned its sound on. Where the service may not start, the notification
+  is the loud one, as on other phones, and so it is once the person turned off the ring's channel or its sound. A mute and Do Not Disturb
+  hold for this ring as for any other.
+- A loud ring is posted once, however often it is raised: Android 15 and later mute a second post that comes soon after, and stop the
+  sound of the first with it.
+- On OPPO, OnePlus and Realme phones without the permission, Settings (Privacy) has a "Show calls on the lock screen"
   row that opens the system screen, and the first missed call puts up a one-time sheet that asks for the same, never
   during a call, under Do Not Disturb, while a call rings or behind the app lock. The pending offer and the sheet are
   remembered in the no-backup directory (`LockScreenCallsOffer`).
+- A ring that a locked ColorOS phone kept off its lock screen is noticed by its effect, as no app can read those switches: it rang aloud
+  for 3 s and no call screen came up (`HiddenRings`). It does not count under Do Not Disturb, from a muted chat or one known to be hidden,
+  on a phone that was or got unlocked, or while full-screen calls are off for the app. Only that it happened is kept, in the same no-backup
+  directory, with no time, caller or chat, and an erase takes it. The same sheet then comes once more, after the PIN and with no call on,
+  names the switches (Lock screen, Banner, Ring, Vibrate) and opens the app's notification settings, where they are; from then on the
+  Settings row says and opens the same.
 - The call signals go out one at a time, and an `end` on a lane of its own, so a hang-up during "Calling…" goes out at
   once (`CallSendLanes`). An `end` never overtakes a signal of its own call, as the mediator refuses a non-ring relay
   before the callee took the ring and the offer would then ring with its `end` lost: the send of that call still going
@@ -225,7 +288,8 @@ The desktop app shares a screen or one window; the phones only view it.
   notification; a muted chat posts no missed-call notification and keeps its call-log entry. A chat muted for a
   time still rings while the app is in the background or closed: PushKit requires the CallKit report before the
   chat is known, and no per-DID timed-mute attribute is advertised, as that would leak to the mediator.
-- When the app lock fires during a call, the session is deferred while the call is engaged.
+- When the app lock fires during a call, the session is deferred while the call is engaged. After a
+  group call it is deferred until the room is closed and the end is written down and tried once, 5 s at most.
 - Rows go in `calls` and `call_seen` of the database; neither table is exported in a backup.
 
 ## Privacy
@@ -237,6 +301,13 @@ to the account or mailbox and the contact. The other peer never sees it (relay-o
 so nothing is restored or withdrawn afterwards. The app warns, once per call and on both sides, when our DID in the chat
 is a mailbox or the device uses Tor (read fresh at each decision); the confirmation is held in memory, consumed by that call,
 and no TURN request or call signal leaves before it. A call link is held only for a mailbox DID, never for a main DID.
+
+When a push-woken ring is answered on Android at a Tor level, the warning comes at once after the PIN, before the offer or the group
+call is read, and the call is answered or joined as soon as it is. That confirmation is for this ring: a lock after it takes it
+back, it does not outlive the ring, and an offer that takes a ring which was a group call's asks again. Refusing it declines. A
+mailbox chat on a lower level shows the warning on the named ring, since only the offer tells. The media library is loaded while the
+call is fetched. Nothing goes to the room of a group call ahead of its join: a circuit built early would show the mediator when this
+phone read the start, and whether it joined.
 
 The mediator sees that an account relayed a call signal to a DID, its size, and the ring and TURN requests. The
 TURN provider sees both peers' public IP addresses and ports, that two allocations relay to each other, start and

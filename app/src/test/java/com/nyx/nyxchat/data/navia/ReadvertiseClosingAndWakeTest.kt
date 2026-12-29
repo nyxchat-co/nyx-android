@@ -18,6 +18,7 @@ import com.nyx.nyxchat.data.push.PushStateStore
 import com.nyx.nyxchat.data.push.PushTokenClient
 import com.nyx.nyxchat.data.push.PushTokens
 import com.nyx.nyxchat.data.push.newPushRegistrar
+import com.nyx.nyxchat.data.repository.ContactVerificationRepositoryImpl
 import com.nyx.nyxchat.data.repository.MediatorRoutingRepositoryImpl
 import com.nyx.nyxchat.data.repository.ReceiveDidAttributesReader
 import com.nyx.nyxchat.data.websocket.WebSocketManager
@@ -40,6 +41,7 @@ import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.usecase.ReadvertiseReceiveDidsUseCase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -50,12 +52,14 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
@@ -70,7 +74,9 @@ import java.io.File
  * - turning background delivery on again runs one more pass on a `push/1` connection, whose
  *   advertises carry `wake: ["message"]` again, and none on any other connection;
  * - a PENDING DIRECT row that aged out of the invite TTL gets the closing advertise from the pass,
- *   `wake: []` with no class, on a `push/1` connection only.
+ *   `wake: []` with no class, on a `push/1` connection only;
+ * - a chat that goes ACTIVE beside that closing advertise ends up advertised as the live chat,
+ *   whichever of the two is first.
  *
  * Real: the switch (over a temporary no-backup directory), the pass, the routing repository, the
  * attribute reader, the advertise writer and the control plane. Mocked: Room's DAOs, the socket and
@@ -216,11 +222,75 @@ class ReadvertiseClosingAndWakeTest {
         assertEquals(listOf(setOf("session")), frames.map { it.getJSONObject("body").keys().asSequence().toSet() })
     }
 
+    // a waiting scan that goes live beside its closing advertise
+
+    @Test
+    fun `an accept that lands while the closing advertise is in flight is followed by the live one`() = runTest {
+        connected(MediatorFeature.PUSH)
+        val world = world()
+        val scan = agedOutScan()
+        // Given the closing advertise on the wire, not answered yet
+        val unanswered = mutableListOf<String>()
+        whenever(webSocketManager.sendOnConnection(any(), any())).thenAnswer { unanswered.add(frames.last().getString("id")) }
+        backgroundScope.launch { world.pass() }
+        runCurrent()
+        assertEquals(listOf(mapOf("wake" to emptyList<String>())), frames.map(::attributesOf))
+
+        // When the accept lands
+        assertTrue(world.contacts().activateScan(scan, shown = false, pair = null))
+        runCurrent()
+
+        // Then the live advertise waits for the answer and is the last one of the DID
+        assertEquals(1, frames.size)
+        correlator.onAck(CONNECTION_ID, unanswered.toList())
+        runCurrent()
+        assertEquals(listOf(AGED_OUT_DID, AGED_OUT_DID), frames.map { it.getString("from") })
+        assertEquals(mapOf("class" to "chat", "wake" to listOf("message")), attributesOf(frames.last()))
+    }
+
+    @Test
+    fun `an accept that lands before the closing advertise is written leaves nothing to close`() = runTest {
+        connected(MediatorFeature.PUSH)
+        val world = world()
+        val scan = agedOutScan()
+        // Given a pass that has listed the DID as aged out, with the accept landing right after
+        whenever(webSocketRepository.isConnected).thenAnswer {
+            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { world.contacts().activateScan(scan, shown = false, pair = null) }
+            MutableStateFlow(true)
+        }
+
+        // When
+        world.pass()
+        runCurrent()
+
+        // Then every advertise of the DID is the live one
+        assertEquals(List(2) { mapOf("class" to "chat", "wake" to listOf("message")) }, frames.map(::attributesOf))
+        assertEquals(setOf(AGED_OUT_DID), frames.map { it.getString("from") }.toSet())
+    }
+
+    /** A scan past the invite TTL as the only row, which [ConversationDao.activateScan] turns ACTIVE; returns its id. */
+    private suspend fun agedOutScan(): String {
+        var row = direct(AGED_OUT_DID, ConversationStatus.PENDING, createdAt = System.currentTimeMillis() - AppConstants.Invite.PENDING_REQUEST_TTL_MS - 60_000L)
+        whenever(conversationDao.getConversationsByType(ConversationType.DIRECT.name)).thenAnswer { listOf(row) }
+        whenever(conversationDao.findAnyConversationCandidates(AGED_OUT_DID)).thenAnswer { listOf(row) }
+        whenever(conversationDao.getConversationById(row.id)).thenAnswer { row }
+        whenever(conversationDao.activateScan(any(), any(), any(), any(), anyOrNull())).thenAnswer {
+            if (row.status == ConversationStatus.ACTIVE.name) return@thenAnswer 0
+            row = row.copy(status = ConversationStatus.ACTIVE.name)
+            1
+        }
+        return row.id
+    }
+
+    private data class World(val pass: ReadvertiseReceiveDidsUseCase, val registrar: PushRegistrar, val advertiser: MediatorAuthAdvertiser)
+
+    private fun World.contacts() = ContactVerificationRepositoryImpl(conversationDao, mock(), mock(), mock(), mock(), advertiser, naviaManager, mock(), { inviteRepository })
+
     /**
      * The pass over the real chain, with the switch it reads and listens to, and the registrar that
      * moves the switch. The registrar's mediator lists no push, so it sends no push frame of its own.
      */
-    private fun TestScope.world(): Pair<ReadvertiseReceiveDidsUseCase, PushRegistrar> {
+    private fun TestScope.world(): World {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val keystore = JcaPushKeystore()
         val store = PushStateStore(keystore) { File(folder.root, "no_backup") }
@@ -295,7 +365,7 @@ class ReadvertiseClosingAndWakeTest {
             mailboxDids = NoMailboxDids,
             settleMainSocket = { mock() },
         )
-        return pass to registrar
+        return World(pass, registrar, advertiser)
     }
 
     private fun connected(vararg features: MediatorFeature) {

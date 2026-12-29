@@ -141,6 +141,7 @@ class ControlOutboxReactionEditTest {
         database.accountDao(),
         database.avatarDao(),
         database.chatDeleteOutboxDao(),
+        database.groupRingKeyDao(),
         InlineTransactionRunner,
         wire,
         removePacked = { id ->

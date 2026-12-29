@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%2$d件中%1$d件のチャットを移行済み</string>
     <string name="max_anonymity_progress_waiting">相手が Nyx を開くのを待っています。</string>
     <string name="max_anonymity_progress_next">残りのチャットは数日かけて 1 件ずつ移行します。</string>
+    <string name="max_anonymity_progress_quiet">残りのチャットは自動で移行します。操作は必要ありません。</string>
     <string name="max_anonymity_progress_back">%2$d件中%1$d件のチャットを戻しました</string>
     <string name="max_anonymity_progress_back_next">残りのチャットは Nyx を開いている間に 1 件ずつ戻します。</string>
     <string name="max_anonymity_list_banner">チャットを非公開のメールボックスへ移動中:%1$d/%2$d。意図的に、今後数日かけて1件ずつ移します。</string>

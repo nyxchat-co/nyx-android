@@ -8,8 +8,10 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.nyx.nyxchat.data.diag.QuietRefusals
 import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -297,6 +300,7 @@ class SessionOpenHelperRoomTest {
             workHold = BackupWorkHold(),
             stayConnected = FakeStayConnectedRepository(),
             chooseInitialLevel = { chosenLevel() },
+            webSocketInitializer = { mock() },
         )
         val login: NavigationHandler = mock()
         val watching = launch { AppLockObserver(session, AppLockPolicy(), login, mock(), mock(), mock()).lockWhenChatsAreDamaged() }
@@ -389,6 +393,8 @@ class SessionOpenHelperRoomTest {
         val uncaught = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
+        // As the app does at start: a refresh of Room's own may already be on its way when the lock closes the database
+        QuietRefusals.install()
         try {
             val dao = database.contactDao()
             dao.insertContact(contact("a"))
@@ -402,12 +408,14 @@ class SessionOpenHelperRoomTest {
             dao.getAllContacts().onEach { }.launchIn(scope)
             kotlinx.coroutines.delay(1_000)
 
-            // Then - nothing Room runs on its own threads died uncaught; the new collector, which
-            // is this test's own, got the key gate's refusal
+            // Then - nothing Room runs on its own threads reached the crash handler; the new collector,
+            // which is this test's own, got the key gate's refusal
             assertEquals(emptyList<Throwable>(), uncaught.toList())
             assertTrue(collectorFailures.all { f -> f.rootOf(KeyGateClosedException::class.java) != null })
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(previous)
+            // kotlinx-coroutines-test keeps what no coroutine caught, and would fail the next test of the process with it
+            runCatching { runTest { } }
         }
     }
 
@@ -472,6 +480,25 @@ class SessionOpenHelperRoomTest {
         factory.closeForLock()
         val failure = assertThrows(IllegalStateException::class.java) { underAnOpenGate.moveToFirst() }
         assertEquals(null, failure.rootOf(KeyGateClosedException::class.java))
+    }
+
+    @Test
+    fun `what Room asks of a transaction as the lock closes the database is the key gate's refusal`() {
+        val callback = object : SupportSQLiteOpenHelper.Callback(1) {
+            override fun onCreate(db: SupportSQLiteDatabase) = Unit
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val inMemory = SupportSQLiteOpenHelper.Configuration.builder(context).callback(callback).build()
+        val helper = SessionOpenHelper(inMemory, keyGate) { FrameworkSQLiteOpenHelperFactory() }
+        val held = helper.writableDatabase
+        assertFalse(held.inTransaction())
+
+        keyGate.close()
+        helper.closeForLock()
+
+        assertThrows(KeyGateClosedException::class.java) { held.inTransaction() }
+        assertThrows(KeyGateClosedException::class.java) { held.setTransactionSuccessful() }
     }
 
     /** Overwrites a part of [page] in the closed file and opens it again; returns what the file then holds. */

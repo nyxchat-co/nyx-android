@@ -56,6 +56,7 @@
     <string name="forward_empty">채팅을 찾을 수 없습니다</string>
     <string name="forward_started">전달하는 중…</string>
     <string name="forward_refused">이 메시지는 전달할 수 없습니다</string>
+    <string name="forward_refused_not_here">이 기기에 없는 사진이나 파일이 있습니다. 먼저 다운로드하세요.</string>
     <string name="forward_refused_targets">전달을 받을 수 있는 채팅이 없습니다</string>
     <plurals name="message_delete_title">
         <item quantity="other">메시지 %d개를 삭제할까요?</item>

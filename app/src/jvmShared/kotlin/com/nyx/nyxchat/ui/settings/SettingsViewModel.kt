@@ -189,6 +189,7 @@ constructor(
                     notificationsEnabled = notificationAccess.notificationsEnabled,
                     showFullScreenIntentOffer = notificationAccess.fullScreenIntentBlocked,
                     showLockScreenCallsOffer = notificationAccess.lockScreenCallsBlocked,
+                    ringHidden = notificationAccess.ringHidden,
                     onColorOs = notificationAccess.onColorOs,
                     isLinkPreviewEnabled = linkPreviewEnabled,
                     isIncognitoKeyboardEnabled = incognitoKeyboardEnabled,
@@ -417,7 +418,7 @@ constructor(
                         when (val prepared = prepareBiometricEnrolCipherUseCase()) {
                             is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
                                 _events.tryEmit(SettingsEvent.RequestBiometricAuthentication(prepared.cipher))
-                            PrepareBiometricEnrolCipherUseCase.Result.Error ->
+                            PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.NotNow ->
                                 _uiState.update { it.copy(biometricError = true) }
                             PrepareBiometricEnrolCipherUseCase.Result.Unsupported ->
                                 _uiState.update { it.copy(biometricAvailability = GetBiometricAvailabilityUseCase.Result.KEYS_UNSUPPORTED) }
@@ -624,6 +625,7 @@ constructor(
                     notificationsEnabled = access.notificationsEnabled,
                     showFullScreenIntentOffer = access.fullScreenIntentBlocked,
                     showLockScreenCallsOffer = access.lockScreenCallsBlocked,
+                    ringHidden = access.ringHidden,
                     // Stale once the user is back: the rows above now say what changed.
                     systemSettingsLaunchFailed = false,
                 )
@@ -643,7 +645,7 @@ constructor(
 
     fun onAllowLockScreenCallsClicked() {
         _uiState.update { it.copy(systemSettingsLaunchFailed = false) }
-        _events.tryEmit(SettingsEvent.OpenOverlaySettings)
+        _events.tryEmit(if (_uiState.value.ringHidden) SettingsEvent.OpenNotificationSettings else SettingsEvent.OpenOverlaySettings)
     }
 
     /** No activity on this device could handle the Android settings screen that was asked for. */

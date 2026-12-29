@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
@@ -304,6 +305,21 @@ class IncomingChatMessageHandlerTest {
         order.verify(receipts).enqueue(conversationId = DIRECT_CONVERSATION_ID, senderDid = PEER_PAIRWISE_DID, id = MESSAGE_ID)
         // ...and queued only: the handler sends no frame of its own
         verify(messageRepository, never()).sendDeliveredReceipt(any(), any(), any())
+    }
+
+    @Test
+    fun `should store a text at the budget and nothing of one over it, plain or in a reply`() = runTest {
+        whenever(messageRepository.findConversationByParticipantDid(PEER_PAIRWISE_DID))
+            .thenReturn(conversation(DIRECT_CONVERSATION_ID, ConversationType.DIRECT))
+        val atBudget = "x".repeat(MessageText.MAX_CHAT_TEXT_BYTES)
+        val reply = JSONObject().put("text", atBudget + "x").put("reply_to", JSONObject().put("id", MESSAGE_ID).put("from", PEER_PAIRWISE_DID).put("kind", "text"))
+
+        handler.handleMessage(chatMessage(from = PEER_PAIRWISE_DID, body = atBudget + "x"))
+        handler.handleMessage(chatMessage(from = PEER_PAIRWISE_DID, body = reply.toString()))
+        verify(receipts, never()).enqueue(any(), any(), any())
+        handler.handleMessage(chatMessage(from = PEER_PAIRWISE_DID, body = atBudget))
+
+        assertEquals(atBudget, savedMessage().content)
     }
 
     @Test

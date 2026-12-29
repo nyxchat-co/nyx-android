@@ -55,15 +55,21 @@ data class GroupCallState(
 ) {
     /** The call holds the device: a second call cannot start and the session stays open. */
     val isEngaged: Boolean get() = phase == GroupCallPhase.JOINING || phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING
+
+    /** Someone's camera is on, ours included, or a screen is shared. */
+    val showsVideo: Boolean get() = isEngaged && (self.cameraOn || screenSharer != null || participants.any { it.camera })
 }
 
 /** What happens to a group call. */
 sealed interface GroupCallEvent {
-    /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. */
-    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>) : GroupCallEvent
+    /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. It may take the place of the call [replaces]. */
+    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>, val replaces: String? = null) : GroupCallEvent
 
-    /** The person joins [call], from the chat's strip, the notification or the in-app ring ([fromRing]). */
-    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val fromRing: Boolean = false) : GroupCallEvent
+    /** The person joins [call], as [GroupCallJoin] says. It may take the place of the call [replaces]. */
+    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false, val replaces: String? = null) : GroupCallEvent
+
+    /** Nothing took the place of the call [callId]. */
+    data class NotReplaced(val callId: String) : GroupCallEvent
 
     data class Opened(val token: Int) : GroupCallEvent
 
@@ -83,6 +89,9 @@ sealed interface GroupCallEvent {
     data class MediaDropped(val failure: GroupCallFailure) : GroupCallEvent
 
     data class RemoteJoined(val pid: String) : GroupCallEvent
+
+    /** Someone whose pseudonym belongs to no one on the roster is in the room: not shown, but the room is not empty. */
+    data class StrangerJoined(val pid: String) : GroupCallEvent
 
     data class RemoteLeft(val pid: String) : GroupCallEvent
 
@@ -104,7 +113,10 @@ sealed interface GroupCallEvent {
     data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
 
     /** A lower call id of the same group was seen while this call is ours. */
-    data class LowerCallSeen(val call: GroupCall) : GroupCallEvent
+    data class LowerCallSeen(val call: GroupCall, val seenAtMs: Long) : GroupCallEvent
+
+    /** A member said that the call [callId] is over. */
+    data class EndSeen(val callId: String) : GroupCallEvent
 
     data class SetMuted(val muted: Boolean) : GroupCallEvent
 
@@ -148,7 +160,7 @@ sealed interface GroupCallEffect {
     /** Connects the media with what the grant of attempt [token] says. */
     data class ConnectMedia(val token: Int, val callId: String) : GroupCallEffect
 
-    data object Disconnect : GroupCallEffect
+    data class Disconnect(val callId: String) : GroupCallEffect
 
     data class SetMicrophone(val enabled: Boolean) : GroupCallEffect
 
@@ -162,8 +174,17 @@ sealed interface GroupCallEffect {
     /** This device took part in the call: the chat's row says so. */
     data class MarkJoined(val callId: String) : GroupCallEffect
 
-    /** The call this one gives way to, when two were started at once: join it next. */
-    data class JoinLower(val call: GroupCall) : GroupCallEffect
+    /** No strip, header or tap of this run of the app follows [callId] again. */
+    data class Hide(val callId: String) : GroupCallEffect
+
+    /** The call this one gives way to, when two were started at once: join it next, [muted] as the person left this one. */
+    data class JoinLower(val call: GroupCall, val muted: Boolean) : GroupCallEffect
+
+    /** The call [callId], which a tap on a call button joined, had nobody in it: another open call of [groupId] is joined in its place, or one is started. */
+    data class StartInstead(val callId: String, val groupId: String) : GroupCallEffect
+
+    /** The call is over and every effect of its end came before this one. */
+    data object Concluded : GroupCallEffect
 
     /** The media came back after a drop: keys go out again and are asked for. */
     data object Rekey : GroupCallEffect

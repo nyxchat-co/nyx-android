@@ -4,6 +4,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.crypto.Argon2Kdf
 import com.nyx.nyxchat.domain.crypto.Argon2Params
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.utils.Base64Url
 import org.json.JSONObject
@@ -49,11 +50,7 @@ class InviteCodePayload(val did: String, val nonce: String, val keys: InviteKeys
          * and no name. Null for anything else.
          */
         fun parse(bytes: ByteArray): InviteCodePayload? {
-            val json = try {
-                JSONObject(String(bytes, Charsets.UTF_8))
-            } catch (e: org.json.JSONException) {
-                return null
-            }
+            val json = JsonText.objectOf(String(bytes, Charsets.UTF_8)) ?: return null
             val did = json.optString("did")
             if (!did.startsWith(AppConstants.Invite.DID_PEER_PREFIX) || did.length <= AppConstants.Invite.DID_PEER_PREFIX.length) return null
             val nonce = json.optString("nonce")

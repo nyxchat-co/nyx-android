@@ -59,6 +59,7 @@
     <string name="forward_empty">No se encontraron chats</string>
     <string name="forward_started">Reenviando…</string>
     <string name="forward_refused">Estos mensajes no se pueden reenviar</string>
+    <string name="forward_refused_not_here">Una foto o un archivo de estos mensajes no está en este dispositivo. Descárgalo primero.</string>
     <string name="forward_refused_targets">Ninguno de estos chats admite reenvíos</string>
     <plurals name="message_delete_title">
         <item quantity="one">¿Eliminar mensaje?</item>

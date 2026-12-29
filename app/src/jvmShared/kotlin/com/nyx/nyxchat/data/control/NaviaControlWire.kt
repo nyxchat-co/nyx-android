@@ -32,7 +32,8 @@ import javax.inject.Singleton
  *
  * A NACK of a kind that repeating does not change ends the row ([WireResult.REFUSED]); one that
  * asks to wait, or a connection that is not there, ends the pass ([WireResult.HELD]) without a
- * sleep on the server's `retry_after`, which would hold every other row behind it.
+ * sleep on the server's `retry_after`, which would hold every other row behind it. A recipient
+ * nobody pays for is neither: its frames wait ([WireResult.UNPAID]) and the pass goes on.
  */
 @Singleton
 class NaviaControlWire @Inject constructor(
@@ -50,8 +51,10 @@ class NaviaControlWire @Inject constructor(
     private suspend fun funded(envelope: String, from: String, to: String): WireResult {
         val result = pay.fund(listOf(to), MarkKind.IN, from, group = false)
         // No token is no refusal: the row waits for one
+        if (to in result.noToken) return WireResult.UNPAID
         if (to !in result.funded) return WireResult.HELD
-        return sendOnce(envelope, from, to) ?: WireResult.HELD
+        // Asked for payment again though a token was just spent: an attempt that counts, or every pass would spend one
+        return sendOnce(envelope, from, to) ?: WireResult.UNCONFIRMED
     }
 
     /** One try on the wire; null when the mediator asks for payment. */
@@ -123,7 +126,8 @@ class NaviaControlWire @Inject constructor(
         // The id was processed before: an earlier send of this frame did get through
         NackCode.REPLAYED -> WireResult.ACKED
         NackCode.STALE_SESSION -> WireResult.UNCONFIRMED
-        NackCode.RATE_LIMITED, NackCode.UPDATE_REQUIRED, NackCode.UNAVAILABLE, NackCode.PAYMENT_REQUIRED -> WireResult.HELD
+        NackCode.PAYMENT_REQUIRED -> WireResult.UNPAID
+        NackCode.RATE_LIMITED, NackCode.UPDATE_REQUIRED, NackCode.UNAVAILABLE -> WireResult.HELD
     }
 
     private companion object {

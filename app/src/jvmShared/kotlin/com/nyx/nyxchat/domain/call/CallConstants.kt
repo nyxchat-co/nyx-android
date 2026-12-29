@@ -35,8 +35,11 @@ object CallConstants {
     /** The FCM TTL of a ring wake: FCM drops one it could not deliver within this. */
     const val RING_WAKE_FCM_TTL_MS = 30_000L
 
-    /** `FETCHING` gives up this long after AUTH. */
+    /** `FETCHING` gives up this long after it starts, and again this long after AUTH. */
     const val FETCH_WAIT_MS = 15_000L
+
+    /** The first of the two waits when the dial goes over Tor, which has to start and find the onion service. */
+    const val FETCH_WAIT_TOR_MS = 30_000L
 
     /** A ring wake in the foreground with a usable session and no offer redials after this. */
     const val FOREGROUND_REDIAL_MS = 5_000L
@@ -114,6 +117,12 @@ object CallConstants {
 
     /** How long a cancelled or finished ring id is remembered: past the 50 s a ring wake can still be redelivered. */
     const val SETTLED_RING_KEPT_MS = 60_000L
+
+    /** How long an answer to a generic ring that ended with no call found still stands for a group call's, and that ring keeps a start from ringing. */
+    const val UNEXPLAINED_RING_KEPT_MS = 60_000L
+
+    /** How long one look of a group call at the ring it claimed keeps an answered one waiting. */
+    const val CLAIM_HOLD_MS = 2_000L
 
     /** The relay `ttl_s` for [signal]: a constant per message type, never a clock. */
     fun relayTtlSeconds(signal: CallSignal): Int = when (signal) {

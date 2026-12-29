@@ -46,14 +46,19 @@ class SystemIncomingNotifierTest {
     private val strings = AppLanguageStrings(context)
 
     private var inForeground = false
+    private var onlyCallShows = false
     private var now = 10_000_000L
 
-    private val notifier = SystemIncomingNotifier(
+    private val notifier = newProcess()
+
+    private fun newProcess() = SystemIncomingNotifier(
         context = context,
         intents = intents,
         strings = strings,
         isInForeground = { inForeground },
+        onlyCallShows = { onlyCallShows },
         elapsedRealtime = { now },
+        wallClock = { WALL + now },
     )
 
     @Before
@@ -168,6 +173,28 @@ class SystemIncomingNotifierTest {
 
         // Then
         assertEquals(0, shadowOf(manager).size())
+    }
+
+    @Test
+    fun `should post one silent notification while only a call window is in front, and alert for the next message after the call`() {
+        // Given
+        inForeground = true
+        onlyCallShows = true
+
+        // When
+        repeat(2) { notifier.notifyChatIncoming("chat-1") }
+
+        // Then
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, posted().groupAlertBehavior)
+
+        // When - the call is over
+        inForeground = false
+        onlyCallShows = false
+        notifier.notifyChatIncoming("chat-1")
+
+        // Then
+        assertEquals(Notification.GROUP_ALERT_ALL, posted().groupAlertBehavior)
+        assertFalse(posted().onlyAlertsOnce())
     }
 
     @Test
@@ -624,6 +651,83 @@ class SystemIncomingNotifierTest {
         assertFalse(notifier.canShowMessageWakes())
     }
 
+    @Test
+    fun `should withhold the New message of a wake beside the ring of a push, and leave any other`() {
+        class Case(val name: String, val shows: List<String>, val steps: () -> Unit)
+        val wake = setOf(NotificationKind.CHAT)
+        listOf(
+            Case("2 s before the ring", emptyList()) {
+                notifier.notifyWake(wake)
+                now += 2_000
+                notifier.pushRingStarted()
+            },
+            Case("2 s before the ring, posted by a process that died", emptyList()) {
+                newProcess().notifyWake(wake)
+                now += 2_000
+                notifier.pushRingStarted()
+            },
+            Case("20 s before the ring", listOf("New message")) {
+                notifier.notifyWake(wake)
+                now += 20_000
+                notifier.pushRingStarted()
+            },
+            Case("beside an older one", listOf("New message")) {
+                notifier.notifyWake(wake)
+                now += 20_000
+                notifier.notifyWake(wake)
+                now += 2_000
+                notifier.pushRingStarted()
+            },
+            Case("a message that is stored here", listOf("New message")) {
+                notifier.notifyIncoming(NotificationKind.CHAT)
+                now += 2_000
+                notifier.pushRingStarted()
+            },
+            Case("while it rings", emptyList()) {
+                notifier.pushRingStarted()
+                notifier.notifyWake(wake)
+                notifier.notifyQuietWake(wake)
+            },
+            Case("a connection while it rings", listOf("New connection")) {
+                notifier.pushRingStarted()
+                notifier.notifyWake(wake + NotificationKind.CONNECTION)
+            },
+        ).forEach { case ->
+            case.steps()
+
+            assertEquals(case.name, case.shows, manager.activeNotifications.map { it.notification.title() })
+            manager.cancelAll()
+            notifier.pushRingOver(opened = true)
+        }
+    }
+
+    @Test
+    fun `should post a withheld New message without a sound once the ring is over, unless the app was opened or a missed call says so`() {
+        class Case(val name: String, val posts: Boolean, val opened: Boolean = false, val woken: Boolean = true, val missedAt: Long? = null)
+        listOf(
+            Case("nothing else is left", posts = true),
+            Case("an earlier missed call", posts = true, missedAt = -60_000),
+            Case("the missed call of the ring", posts = false, missedAt = 30_000),
+            Case("the app was opened", posts = false, opened = true),
+            Case("no wake came", posts = false, woken = false),
+        ).forEach { case ->
+            if (case.woken) notifier.notifyWake(setOf(NotificationKind.CHAT))
+            now += 2_000
+            notifier.pushRingStarted()
+            case.missedAt?.let {
+                manager.notify(OTHER_NOTIFICATION_ID, Notification.Builder(context, "calls_missed").setSmallIcon(R.drawable.logo).setCategory(Notification.CATEGORY_MISSED_CALL).setWhen(WALL + now + it).build())
+            }
+            now += 30_000
+
+            notifier.pushRingOver(case.opened)
+
+            val messages = manager.activeNotifications.map { it.notification }.filter { it.category == Notification.CATEGORY_MESSAGE }
+            assertEquals(case.name, if (case.posts) listOf("New message") else emptyList<String>(), messages.map { it.title() })
+            assertTrue(case.name, messages.all { it.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY })
+            manager.cancelAll()
+        }
+    }
+
     private fun posted(): Notification = manager.activeNotifications.single().notification
 
     private fun group(kind: NotificationKind): String = when (kind) {
@@ -637,6 +741,7 @@ class SystemIncomingNotifierTest {
 
     private companion object {
         const val MINUTE = 60_000L
+        const val WALL = 1_800_000_000_000L
 
         /** The kinds an open socket stores; the neutral [NotificationKind.MESSAGE] comes only from a wake. */
         val STORED_KINDS = listOf(NotificationKind.CHAT, NotificationKind.WHISTLE, NotificationKind.CONNECTION)

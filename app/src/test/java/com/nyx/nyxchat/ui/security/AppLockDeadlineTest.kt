@@ -105,6 +105,7 @@ class AppLockDeadlineTest {
         workHold = BackupWorkHold(),
         stayConnected = com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository(),
         chooseInitialLevel = Provider { com.nyx.nyxchat.domain.tor.chosenLevel() },
+        webSocketInitializer = { mock() },
     )
 
     /** The system alarm, as the observer asks for it. */

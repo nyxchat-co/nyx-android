@@ -83,6 +83,7 @@ constructor(
         get() = when (this) {
             NotificationRoute.CHAT_LIST, NotificationRoute.CHAT, NotificationRoute.NEW_MESSAGE -> BottomNavItem.CHATS
             NotificationRoute.WHISTLES -> BottomNavItem.WHISTLES
+            NotificationRoute.CALLS -> BottomNavItem.CALLS
         }
 
     private companion object {

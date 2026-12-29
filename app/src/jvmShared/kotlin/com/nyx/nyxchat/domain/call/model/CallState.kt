@@ -87,6 +87,9 @@ enum class CallFailure {
 
     /** Media could not be established, re-established or kept relay-only. */
     MEDIA,
+
+    /** The group call an answered ring was for was not found: "The group call is not available right now". */
+    GROUP_CALL_UNAVAILABLE,
 }
 
 /**
@@ -106,15 +109,34 @@ data class CallState(
     val endedCall: CallView? = null,
     /** A generic ring whose Answer was tapped: `CallActivity` shows the PIN pad. */
     val pinRequested: Boolean = false,
+    /** Answer was tapped and the app is open, on a device that uses Tor: the screen shows the IP warning while the call is fetched. */
+    val asksAddress: Boolean = false,
     /** The call is over, but its `end`, its TURN releases or its log write are still going out. */
     val finishing: Boolean = false,
     /** The mailbox links the calls in play hold: the current call, a waiting ring, and a call whose `end` or release is still going out. */
     val linkHolds: LinkHolds = LinkHolds(),
     /** The peers of the calls in play, so a signal of a live call still finds its peer after the chat's DIDs moved. */
     val livePeers: LivePeers = LivePeers(),
+    /** The group call that took the answered ring; set in [CallPhase.IDLE] only, until the next call. */
+    val handOver: GroupHandOver? = null,
 ) {
     /** The call a screen shows: the current one, or the one that just ended. */
     val shownCall: CallView? get() = call ?: endedCall
+
+    /**
+     * The second caller the call screen offers beside the call: while that call is on, or rings on an unlocked phone. The PIN of a ring that
+     * still needs one is that ring's, so the second caller waits behind it.
+     */
+    val secondCaller: CallView? get() = waiting.takeIf { isEngaged || call?.presentation == CallPresentation.NAMED }
+
+    /**
+     * Another call took the place of the one in [before], which ended. After glare it did not: the peer's call that won is, to the person,
+     * the call they placed.
+     */
+    fun replaces(before: CallState): Boolean = call != null &&
+        before.call != null &&
+        call.callId != before.call.callId &&
+        (phase == CallPhase.RINGING || livePeers.peers.first().conversationId != before.livePeers.peers.first().conversationId)
 
     /** The value of the app lock's engaged-call hook. */
     val isEngaged: Boolean get() = phase.isEngaged
@@ -125,15 +147,27 @@ data class CallState(
     /** An incoming call, or a push-woken ring without its offer yet, that rings here and is not answered or over. */
     val ringsHere: Boolean get() = phase != CallPhase.IDLE && phase != CallPhase.ENDED && !phase.isEngaged && call?.direction != CallDirection.OUTGOING
 
-    /** A ring that still plays its ringtone: Answer was not tapped yet, so no PIN pad, unlock or fetch follows it. */
-    val ringsAloud: Boolean get() = ringsHere && (phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK) && !pinRequested
+    /** A ring that still plays its ringtone: Answer was not tapped yet, so no PIN pad, unlock, IP warning or fetch follows it. */
+    val ringsAloud: Boolean get() = ringsHere && (phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK) && !pinRequested && !asksAddress
 
     /** [ringsAloud], and the chat is not muted: the ringtone and the vibration play. A muted call still rings on screen and in its notification, with no sound. */
     val ringsWithSound: Boolean get() = ringsAloud && call?.muted != true
 
+    /**
+     * The person tapped Answer on a ring whose call is not read yet, so the way to the mediator is wanted. Never true for a ring that only
+     * rings, nor after a lock took the answer back.
+     */
+    val wantsRoute: Boolean get() = (phase == CallPhase.UNLOCKING && pinRequested) || phase == CallPhase.FETCHING
+
     /** `CallActivity` shows the PIN pad: after Answer on a generic ring, whether it came from the push ring or an offer. */
     val showsPinPad: Boolean get() = phase == CallPhase.UNLOCKING || (pinRequested && phase == CallPhase.RINGING)
 }
+
+/**
+ * An answered ring that goes on as the group call [callId] in that call's own window. [hungUp]: the person hung up before that window
+ * had the call, so it does not join.
+ */
+data class GroupHandOver(val callId: String, val hungUp: Boolean = false)
 
 /** The peers of the current call and of a waiting one. [toString] leaves them out: a DID in a log links a relationship. */
 data class LivePeers(val peers: List<CallPeer> = emptyList()) {
@@ -174,7 +208,7 @@ data class CallView(
     val connectedAtMs: Long? = null,
     /** The call's chat is muted: it rings with no sound. */
     val muted: Boolean = false,
-    /** The call's media leaves Tor (a mailbox chat, or the device uses Tor): answering shows the IP warning first. */
+    /** The call's media leaves Tor (a mailbox chat, or the device uses Tor) and the person has not confirmed that yet: answering shows the IP warning first. */
     val warns: Boolean = false,
 ) {
     override fun toString(): String = "CallView(direction=$direction, presentation=$presentation, requestedMedia=$requestedMedia, localMedia=$localMedia, remoteMedia=$remoteMedia, cameraEnabled=$cameraEnabled, remoteRinging=$remoteRinging, screenSharing=$screenSharing, remoteScreenSharing=$remoteScreenSharing)"

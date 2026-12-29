@@ -58,10 +58,11 @@ class CallLogRoomTest {
     }
 
     @Test
-    fun `should fail every call in progress after a restart and return only those young enough for an end`() = runTest {
+    fun `should fail every call in progress after a restart and return only the young ones we placed or that had connected`() = runTest {
         // Given
-        dao.put(call("young", "conv-open", createdAt = now - 60_000, outcome = "IN_PROGRESS"))
-        dao.put(call("old", "conv-open", createdAt = now - CallConstants.INTERRUPTED_END_WINDOW_MS - 1, outcome = "IN_PROGRESS"))
+        dao.put(call("young", "conv-open", createdAt = now - 60_000, outcome = "IN_PROGRESS").copy(direction = "OUTGOING"))
+        dao.put(call("rang only", "conv-open", createdAt = now - 60_000, outcome = "IN_PROGRESS"))
+        dao.put(call("old", "conv-open", createdAt = now - CallConstants.INTERRUPTED_END_WINDOW_MS - 1, outcome = "IN_PROGRESS").copy(direction = "OUTGOING"))
         dao.put(call("done", "conv-open", createdAt = now - 1_000, outcome = "ANSWERED"))
         dao.put(call("talking", "conv-open", createdAt = now - 90_000, outcome = "IN_PROGRESS", connectedAt = now - 80_000))
 

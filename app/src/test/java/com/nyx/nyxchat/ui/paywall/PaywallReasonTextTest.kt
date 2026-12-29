@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.paywall
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import org.junit.Assert.assertEquals
@@ -46,5 +47,12 @@ class PaywallReasonTextTest {
         listOf(PaywallReason.GROUP, PaywallReason.CALL, PaywallReason.FIRST_CONTACT).forEach { reason ->
             assertEquals("$reason", text(reason, codesOnly = true), context.getString(reasonText(reason, codesOnly = true, trial = true)))
         }
+    }
+
+    @Test
+    fun `the contact reason is followed by a note that both use Nyx for free`() {
+        val note = context.getString(R.string.paywall_reason_contact_note)
+        assertTrue(note, note.startsWith("You both use Nyx for free.") && note.endsWith("The other stays free."))
+        assertTrue(context.getString(R.string.paywall_reason_contact).startsWith("One of you needs a subscription"))
     }
 }

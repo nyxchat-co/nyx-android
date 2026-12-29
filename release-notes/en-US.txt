@@ -1,0 +1,7 @@
+- Calls you can count on: they ring when Nyx is closed or the phone is locked, group calls too, and a second caller can be answered during a call.
+- New avatars in colour, and contact photos everywhere your contacts are listed.
+- Free contacts can answer an invite from a subscriber.
+- Groups work on your linked devices.
+- Moving to a new phone or restoring a backup keeps your groups in order.
+- Clear messages when something goes wrong.
+- Better texts in many languages, and many smaller fixes.

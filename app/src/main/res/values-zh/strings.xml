@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">请触摸下方的指纹传感器\n来验证您的指纹。</string>
     <string name="login_use_pin_instead">改用PIN码</string>
     <string name="login_enter_passcode_instruction">输入您的密码以登录。</string>
+    <string name="login_pin_first">请输入 PIN 码以完成更新。之后会恢复生物识别解锁。</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">设置 PIN 码</string>
@@ -333,6 +334,7 @@
     <string name="qr_generate_subtitle">让对方扫描二维码、分享链接或输入这些单词即可连接。</string>
     <string name="qr_generate_share_link">分享链接</string>
     <string name="qr_generate_valid_for">仅限一次 · 24 小时后过期</string>
+    <string name="qr_generate_free_note">如果你们两人都免费使用 Nyx，其中一人需要订阅或免费一个月。</string>
     <string name="invite_link_share_text">在 Nyx 中打开此链接，即可与我联系：%1$s\n\n链接仅可使用一次，24 小时后过期。请勿转发。</string>
     <string name="invite_link_confirm_title">添加 %1$s？</string>
     <string name="invite_link_confirm_body">仅添加你预期会收到其邀请的人。</string>
@@ -412,6 +414,7 @@
     <string name="group_leave_action">退出群组</string>
     <string name="group_leave_confirm_title">退出这个群组？</string>
     <string name="group_leave_confirm_body">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。</string>
+    <string name="group_leave_confirm_body_creator">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。这个群组是你创建的：你离开后，没有人能移除成员或更改群组名称。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">取消</string>
     <string name="group_left_banner">你已退出这个群组。你仍可以阅读，但无法再发送内容。</string>
@@ -493,7 +496,7 @@
     <string name="chat_menu_unblock">取消屏蔽</string>
     <string name="chat_menu_report">举报</string>
     <string name="chat_block_title">要屏蔽%1$s吗？</string>
-    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。</string>
+    <string name="chat_block_message">对方将无法给你发消息或打电话，也不会收到通知。在你们共同的群组中，仍会看到彼此的消息。</string>
     <string name="chat_blocked_bar">你已屏蔽%1$s。</string>
     <string name="chat_blocked_subtitle">已屏蔽</string>
     <string name="chat_report_title">举报%1$s</string>
@@ -549,6 +552,7 @@
     <string name="paywall_reason_group">新建群组需要订阅。</string>
     <string name="paywall_reason_call">通话需要订阅。</string>
     <string name="paywall_reason_contact">你们两人中有一人需要订阅</string>
+    <string name="paywall_reason_contact_note">你们两人都免费使用 Nyx。只要其中一人订阅或开始免费一个月，你们就可以聊天。另一人仍然免费使用。</string>
     <string name="paywall_reason_linked">已关联的设备需要账户订阅</string>
     <string name="paywall_reason_settings">选择套餐。</string>
     <string name="paywall_reason_arrival_code">在 nyxchat.co 购买激活码，并在此兑换，或继续免费使用。</string>

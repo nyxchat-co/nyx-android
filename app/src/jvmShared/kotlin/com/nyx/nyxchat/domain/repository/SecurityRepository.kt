@@ -54,6 +54,16 @@ interface SecurityRepository {
     suspend fun isDuressPinSet(): Boolean
 
     /**
+     * True when the app turned the duress PIN off by itself, in the vault's move to another key, and
+     * the person has not confirmed it yet. False while the session holds no data keys, and in a session
+     * that a fingerprint opened until the PIN is typed.
+     */
+    suspend fun isDuressPinDropped(): Boolean
+
+    /** The person confirmed that the duress PIN is off. */
+    suspend fun acknowledgeDuressPinDropped()
+
+    /**
      * Sets the duress PIN: a second PIN that, typed where a PIN is checked, erases the app on this
      * phone for good. [currentPin] is re-verified, and counts toward the same lockout as any PIN.
      */

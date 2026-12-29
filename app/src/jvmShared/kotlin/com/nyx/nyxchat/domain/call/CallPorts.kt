@@ -38,6 +38,12 @@ interface CallEnvironment {
     /** The device uses Tor for the main account, so a call's media leaves it. */
     fun usesTor(): Boolean
 
+    /**
+     * The app may use the microphone. Without it no call is answered: the ring stays, and answering on the named screen asks for it.
+     * True where that screen is the only way to answer.
+     */
+    fun microphoneGranted(): Boolean = true
+
     /** A group call holds the device: a 1:1 offer is answered busy, and a 1:1 call cannot start. */
     fun otherCallEngaged(): Boolean = false
 }

@@ -181,6 +181,7 @@
     <string name="login_touch_fingerprint_instruction">المس مستشعر البصمة أدناه\nللتحقق من بصمتك.</string>
     <string name="login_use_pin_instead">استخدم رمز PIN بدلًا من ذلك</string>
     <string name="login_enter_passcode_instruction">أدخل رمز المرور لتسجيل الدخول.</string>
+    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود الفتح بالبصمة الحيوية.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">عيّن رمز PIN</string>
@@ -332,6 +333,7 @@
     <string name="qr_generate_subtitle">دع الشخص الآخر يمسح رمز QR، أو شارك رابطًا، أو أدخل الكلمات للاتصال.</string>
     <string name="qr_generate_share_link">مشاركة الرابط</string>
     <string name="qr_generate_valid_for">يعمل مرة واحدة · ينتهي خلال 24 ساعة</string>
+    <string name="qr_generate_free_note">إذا كنتما تستخدمان Nyx مجانًا، فأحدكما يحتاج إلى اشتراك أو إلى الشهر المجاني.</string>
     <string name="invite_link_share_text">افتح هذا الرابط في Nyx للتواصل معي: %1$s\n\nيعمل مرة واحدة وتنتهي صلاحيته خلال 24 ساعة. لا تعد توجيهه.</string>
     <string name="invite_link_confirm_title">إضافة %1$s؟</string>
     <string name="invite_link_confirm_body">أضف فقط الأشخاص الذين تتوقع أن تصلك منهم هذه الدعوة.</string>
@@ -411,6 +413,7 @@
     <string name="group_leave_action">مغادرة المجموعة</string>
     <string name="group_leave_confirm_title">مغادرة هذه المجموعة؟</string>
     <string name="group_leave_confirm_body">ستتوقف عن تلقي رسائل هذه المجموعة. يبقى سجلها على هذا الجهاز، ولن تتمكن من العودة إلا إذا دعاك أحدهم مرة أخرى.</string>
+    <string name="group_leave_confirm_body_creator">ستتوقف عن تلقي رسائل هذه المجموعة. يبقى سجلها على هذا الجهاز، ولن تتمكن من العودة إلا إذا دعاك أحدهم مرة أخرى. أنت من أنشأ هذه المجموعة: بعد مغادرتك لن يتمكن أحد من إزالة الأعضاء أو تغيير اسمها.</string>
     <string name="group_leave_confirm_confirm">مغادرة</string>
     <string name="group_leave_confirm_cancel">إلغاء</string>
     <string name="group_left_banner">لقد غادرت هذه المجموعة. يمكنك قراءتها، لكن لا يمكنك إرسال المزيد.</string>
@@ -510,7 +513,7 @@
     <string name="chat_menu_unblock">إلغاء الحظر</string>
     <string name="chat_menu_report">إبلاغ</string>
     <string name="chat_block_title">حظر %1$s؟</string>
-    <string name="chat_block_message">لن يتمكنوا من مراسلتك أو الاتصال بك، ولن يتم إبلاغهم.</string>
+    <string name="chat_block_message">لن يتمكنوا من مراسلتك أو الاتصال بك، ولن يتم إبلاغهم. وفي المجموعات المشتركة بينكما، يظل كل منكما يرى رسائل الآخر.</string>
     <string name="chat_blocked_bar">لقد حظرت %1$s.</string>
     <string name="chat_blocked_subtitle">محظور</string>
     <string name="chat_report_title">إبلاغ عن %1$s</string>
@@ -566,6 +569,7 @@
     <string name="paywall_reason_group">المجموعات الجديدة تحتاج إلى اشتراك.</string>
     <string name="paywall_reason_call">المكالمات تحتاج إلى اشتراك.</string>
     <string name="paywall_reason_contact">أحدكما يحتاج إلى اشتراك</string>
+    <string name="paywall_reason_contact_note">كلاكما يستخدم Nyx مجانًا. إذا اشترك أحدكما أو بدأ الشهر المجاني، يمكنكما الدردشة. ويواصل الآخر استخدامه مجانًا.</string>
     <string name="paywall_reason_linked">الأجهزة المرتبطة تحتاج إلى اشتراك الحساب</string>
     <string name="paywall_reason_settings">اختر خطة.</string>
     <string name="paywall_reason_arrival_code">اشترِ رمز تفعيل من nyxchat.co واستخدمه هنا، أو تابع مجانًا.</string>

@@ -4,12 +4,15 @@ import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.call.CallSurface
 import com.nyx.nyxchat.data.call.CallSystem
 import com.nyx.nyxchat.data.call.GroupCallHooks
+import com.nyx.nyxchat.data.diag.DiagGroupJoin
+import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallRoute
@@ -18,8 +21,10 @@ import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEffect
 import com.nyx.nyxchat.domain.gcall.GroupCallEvent
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallJoinResult
 import com.nyx.nyxchat.domain.gcall.GroupCallKeyPlan
 import com.nyx.nyxchat.domain.gcall.GroupCallManager
@@ -27,6 +32,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaEvent
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallOpenResult
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
@@ -36,7 +42,10 @@ import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.GroupCallVideo
+import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
 import com.nyx.nyxchat.domain.gcall.RosterEntry
+import com.nyx.nyxchat.domain.gcall.firstOnOf
+import com.nyx.nyxchat.domain.gcall.openCalls
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
@@ -44,20 +53,28 @@ import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import uniffi.navia_core.DiagCode
+import uniffi.navia_core.DiagKey
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentSkipListMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,19 +101,28 @@ class GroupCallRuntime @Inject constructor(
     private val conversations: dagger.Lazy<ConversationDao>,
     private val sightings: GroupCallSightings,
     private val roots: dagger.Lazy<RootAccess>,
+    private val auth: dagger.Lazy<AuthenticationStateManager>,
+    private val rings: dagger.Lazy<GroupRingSender>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
-    private val manager = GroupCallManager(clock::elapsedRealtimeMs)
+    private val manager = GroupCallManager(atPhone = { screenVisible && !auth.get().isLocked.value }, clock = clock::elapsedRealtimeMs)
     override val state: StateFlow<GroupCallState> = manager.state
 
     override val available: StateFlow<Boolean> = control.connection
         .map { it?.lists(MediatorFeature.GCALL) == true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String) {
+    /** @property confirmed the person confirmed the IP sheet for this very call */
+    private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String, val confirmed: Boolean) {
         var pid: String? = null
+
+        /** Our pseudonyms of earlier seats, which the SFU can keep in the room until it notices that they are gone. */
+        val leftPids: MutableSet<String> = ConcurrentHashMap.newKeySet()
         var grant: GroupCallGrant? = null
+
+        /** The requests for a seat that failed since the last one that was granted. */
+        var failedJoins = 0
         var keys: GroupCallKeys? = null
         var held = false
 
@@ -124,7 +150,26 @@ class GroupCallRuntime @Inject constructor(
     private val systemHooks = GroupCallHooks(hangUp = ::hangUp, held = ::setHeld)
 
     private val lock = Mutex()
+
+    @Volatile
     private var live: Live? = null
+
+    @Volatile
+    private var screenVisible = false
+
+    /** The person had confirmed the IP sheet for the call we left last. */
+    private var leftConfirmed = false
+    private var replaceJob: Job? = null
+
+    /** Sends the end of the call that ended last. */
+    private var endJob: Job? = null
+
+    /** Gives the session back when the end of a call takes too long. */
+    private var releaseJob: Job? = null
+    private var requestJob: Job? = null
+
+    /** Enters the room of the last seat. Under [lock]. */
+    private var connectJob: Job? = null
     private var mediaJob: Job? = null
     private var watchJob: Job? = null
     private var rosterJob: Job? = null
@@ -143,28 +188,38 @@ class GroupCallRuntime @Inject constructor(
     )
 
     init {
-        scope.launch { manager.effects.collect { carryOut(it) } }
+        scope.launch { manager.effects.collect { attempt(it) } }
         scope.launch {
             manager.state.map { it.isEngaged }.distinctUntilChanged().collect { engaged ->
                 engagement.setGroup(engaged)
+                releaseJob?.cancel()
                 if (engaged) {
                     startTicking()
                     surface.get().hostGroupCall()
                 } else {
                     tickJob?.cancel()
+                    replaceJob?.cancel()
+                    releaseJob = scope.launch {
+                        delay(END_HOLD_MS)
+                        engagement.groupFinished()
+                    }
                 }
             }
         }
         scope.launch {
-            manager.state.map { it.phase to it.video }.distinctUntilChanged().collect { (phase, video) ->
+            manager.state.map { Triple(it.phase, it.callId, it.video) }.distinctUntilChanged().collect { (phase, callId, video) ->
                 when (phase) {
-                    GroupCallPhase.JOINING, GroupCallPhase.ACTIVE, GroupCallPhase.RECONNECTING -> system.get().followGroup(manager.state.value.callId, video, systemHooks)
+                    GroupCallPhase.JOINING, GroupCallPhase.ACTIVE, GroupCallPhase.RECONNECTING -> system.get().followGroup(callId, video, systemHooks)
                     else -> system.get().endGroup()
                 }
             }
         }
         scope.launch {
             system.get().audio.collect { manager.handle(GroupCallEvent.RouteChanged(it.current, it.routes)) }
+        }
+        scope.launch {
+            // The media of a call goes from the phone's own address: at the Tor levels only a confirmed one lasts
+            routeStore.torForAll.collect { tor -> if (tor && live?.confirmed == false) hangUp() }
         }
         scope.launch {
             // A call we leave with others still in it stays joinable for a while, though no peek may say so
@@ -185,7 +240,14 @@ class GroupCallRuntime @Inject constructor(
 
     override fun callsOf(groupId: String): Flow<List<GroupCall>> = calls.observeFor(groupId)
 
-    override suspend fun peek(call: GroupCall): GroupCallPeek = gate.peek(call)
+    override suspend fun peek(call: GroupCall): GroupCallPeek = gate.peek(call, patient = true)
+
+    override suspend fun callToJoin(groupId: String, except: String?): String? {
+        val open = openCalls(calls.observeFor(groupId).firstOrNull().orEmpty(), sightings.hidden.value).filter { it.callId != except }
+        return firstOnOf(open, sightings::leftLiveAt, ::now, ::peekOnce)?.callId
+    }
+
+    override suspend fun peekOnce(call: GroupCall): GroupCallPeek = gate.holding(call) { withTimeoutOrNull(PEEK_BUDGET_MS) { gate.peek(call) } } ?: GroupCallPeek(null)
 
     override fun startPeeking(call: GroupCall) = gate.hold(call)
 
@@ -198,37 +260,57 @@ class GroupCallRuntime @Inject constructor(
 
     override suspend fun canCall(groupId: String): Boolean = groups.get().getOurGroupDid(groupId) != null && groups.get().getOtherMemberDids(groupId).isNotEmpty()
 
-    override suspend fun start(groupId: String, video: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
-        if (needsWarning(groupId) && !warned) return false
-        val ourDid = groups.get().getOurGroupDid(groupId) ?: return false
-        if (groups.get().getOtherMemberDids(groupId).isEmpty()) return false
+    override suspend fun start(groupId: String, video: Boolean, warned: Boolean): GroupCallFailure? = start(groupId, video, warned, replaces = null)
+
+    private suspend fun start(groupId: String, video: Boolean, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
+        refusal(replaces)?.let { return it }
+        val ourDid = groups.get().getOurGroupDid(groupId)
+        if (ourDid == null || groups.get().getOtherMemberDids(groupId).isEmpty()) return GroupCallFailure.UNAVAILABLE
+        if (needsWarning(groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
+        val before = calls.observeFor(groupId).firstOrNull().orEmpty().map { it.callId }
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
-        val next = Live(record, secret, ourDid)
+        val next = Live(record, secret, ourDid, warned)
+        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid), replaces)).also { if (it == null) watch(next, before) }
+    }
+
+    override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
+
+    private suspend fun join(join: GroupCallJoin, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
+        refusal(replaces)?.let { return it }
+        val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
+        val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
+        if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
+        begin(Live(call, call.secret!!, ourDid, warned), GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), join.origin, join.video, replaces))
+    }
+
+    /** What stands in the way of any group call on this device now, or null; the call [replaces], whose room is left already, does not. */
+    private suspend fun refusal(replaces: String?): GroupCallFailure? = when {
+        !worksHere() -> GroupCallFailure.MAIN_DEVICE_ONLY
+        manager.state.value.let { it.isEngaged && it.callId != replaces } || engagement.oneToOneEngaged -> GroupCallFailure.BUSY
+        else -> null
+    }
+
+    private suspend fun begin(next: Live, event: GroupCallEvent): GroupCallFailure? {
+        // The last call's Disconnect may still be on its way: its room closes before this one opens
+        live?.let { disconnect(it) }
         live = next
-        manager.handle(GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid))).also {
-            if (it) {
-                holdRoom(next)
-                watch(next)
-            }
+        // Before the seat is asked for, so nobody who stops asking about the room closes its route under the request
+        next.holdsRoom = true
+        gate.hold(next.call)
+        if (!manager.handle(event)) {
+            releaseRoom(next)
+            live = null
+            return GroupCallFailure.BUSY
         }
+        return null
     }
 
-    override suspend fun join(callId: String, fromRing: Boolean, warned: Boolean): Boolean = lock.withLock {
-        if (!worksHere() || !available.value || manager.state.value.isEngaged || engagement.oneToOneEngaged) return false
-        val call = calls.get(callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return false
-        val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return false
-        if (needsWarning(call.groupId) && !warned) return false
-        val next = Live(call, call.secret!!, ourDid)
-        live = next
-        manager.handle(GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), fromRing)).also { if (it) holdRoom(next) }
-    }
-
-    private fun holdRoom(current: Live) {
-        current.holdsRoom = true
-        gate.hold(current.call)
+    private fun releaseRoom(current: Live) {
+        if (!current.holdsRoom) return
+        current.holdsRoom = false
+        gate.release(current.call)
     }
 
     override fun setMuted(muted: Boolean) {
@@ -255,11 +337,18 @@ class GroupCallRuntime @Inject constructor(
         manager.handle(GroupCallEvent.HangUp)
     }
 
+    override fun onEndSeen(callId: String) {
+        manager.handle(GroupCallEvent.EndSeen(callId))
+    }
+
     override fun dismiss() {
         manager.handle(GroupCallEvent.Dismissed)
     }
 
-    override fun onScreenVisible() = surface.get().retryHost()
+    override fun onScreenVisible(visible: Boolean) {
+        screenVisible = visible
+        if (visible) surface.get().retryHost()
+    }
 
     override fun showVideoOf(visible: Set<String>, focused: String?) = media.showVideoOf(visible, focused)
 
@@ -280,12 +369,27 @@ class GroupCallRuntime @Inject constructor(
         }
     }
 
+    /** One effect that fails, as one that writes does once the lock has closed the database, is not the end of the others: the next call needs them all. */
+    private suspend fun attempt(effect: GroupCallEffect) {
+        try {
+            carryOut(effect)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "Group call ${effect.javaClass.simpleName} not carried out (${e.javaClass.simpleName})")
+            // Nobody was told of the call, so nobody would ever come
+            if (effect is GroupCallEffect.AnnounceStart && liveOf(effect.start.callId) != null) hangUp()
+        }
+    }
+
+    /** The call [callId] while it is the one we are in: an effect of the last one can still be on its way when the next begins. */
+    private fun liveOf(callId: String): Live? = live?.takeIf { it.call.callId == callId }
+
     private suspend fun carryOut(effect: GroupCallEffect) {
-        val current = live
         when (effect) {
-            is GroupCallEffect.OpenRoom -> current?.let { c -> scope.launch { open(effect, c) } }
-            is GroupCallEffect.AnnounceStart -> current?.let {
-                calls.record(effect.start, it.ourDid, now(), now(), ownStart = true)
+            is GroupCallEffect.OpenRoom -> liveOf(effect.callId)?.let { c -> scope.launch { open(effect, c) } }
+            is GroupCallEffect.AnnounceStart -> groups.get().getOurGroupDid(effect.start.groupId)?.let { ourDid ->
+                calls.record(effect.start, ourDid, now(), now(), ownStart = true)
                 // A start is a waking frame: it leaves now, not with whatever next flushes the outbox. One that does not
                 // leave stays owed, and the next connect sends it.
                 if (outbox.get().startGroupCall(effect.start)) {
@@ -303,8 +407,8 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.AnnounceEnd -> {
                 outbox.get().endGroupCall(effect.groupId, effect.callId)
                 calls.end(effect.callId, now())
-                // The end stops the ring of every member online now; left for the next flush, it rang on to its timeout
-                scope.launch {
+                // Right after the start this stops the ring of every member; later the end waits for another frame to each of them
+                endJob = scope.launch {
                     try {
                         outbox.get().flush()
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -312,22 +416,63 @@ class GroupCallRuntime @Inject constructor(
                     } catch (e: Exception) {
                         Logger.w(TAG, "Group call end not sent yet (${e.javaClass.simpleName})")
                     }
+                    // They wait a moment of their own, and need the session as the end does
+                    rings.get().awaitCancels(effect.callId)
                 }
             }
-            is GroupCallEffect.RequestJoin -> current?.let { c -> scope.launch { requestJoin(effect, c) } }
-            is GroupCallEffect.ConnectMedia -> current?.let { c -> scope.launch { connect(c) } }
-            GroupCallEffect.Disconnect -> disconnect()
+            is GroupCallEffect.RequestJoin -> liveOf(effect.callId)?.let { c ->
+                requestJob?.cancel()
+                requestJob = scope.launch { requestJoin(effect, c) }
+            }
+            is GroupCallEffect.ConnectMedia -> lock.withLock {
+                liveOf(effect.callId)?.let { c ->
+                    stopConnecting()
+                    connectJob = scope.launch { connect(c) }
+                }
+            }
+            is GroupCallEffect.Disconnect -> lock.withLock { liveOf(effect.callId)?.let { disconnect(it) } }
             is GroupCallEffect.SetMicrophone -> media.setMicrophone(enabled = effect.enabled && live?.held != true)
             is GroupCallEffect.SetCamera -> media.setCamera(effect.enabled)
             GroupCallEffect.FlipCamera -> media.flipCamera()
             is GroupCallEffect.SetScreenShare -> screenShares.request(effect.sourceId)
             is GroupCallEffect.MarkJoined -> calls.markJoined(effect.callId, now())
+            is GroupCallEffect.Hide -> sightings.hide(effect.callId)
             is GroupCallEffect.JoinLower -> {
-                disconnectIdle()
-                join(effect.call.callId, fromRing = false, warned = true)
+                // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
+                val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)
+                if (refused == null && effect.muted) setMuted(true)
             }
-            GroupCallEffect.Rekey -> current?.let { resend(it) }
+            is GroupCallEffect.StartInstead -> {
+                // The person was asked about this very group a moment ago
+                val warned = leftConfirmed
+                replaceJob = scope.launch { replace(effect, warned) }
+            }
+            GroupCallEffect.Concluded -> {
+                val ending = endJob
+                endJob = null
+                scope.launch {
+                    ending?.join()
+                    // Another call may have begun, which holds the session until its own end
+                    if (!manager.state.value.isEngaged) engagement.groupFinished()
+                }
+            }
+            GroupCallEffect.Rekey -> live?.let { resend(it) }
         }
+    }
+
+    /** Another call of the group may have begun while the person waited in an empty one: it is joined, else a new one starts. */
+    private suspend fun replace(left: GroupCallEffect.StartInstead, warned: Boolean) {
+        val refused = try {
+            val other = callToJoin(left.groupId, except = left.callId)
+            val video = manager.state.value.self.cameraOn
+            if (other != null) join(GroupCallJoin(other, GroupCallOrigin.CALL_BUTTON, video), warned, left.callId) else start(left.groupId, video, warned, left.callId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "Group call not replaced (${e.javaClass.simpleName})")
+            GroupCallFailure.UNAVAILABLE
+        }
+        if (refused != null) manager.handle(GroupCallEvent.NotReplaced(left.callId))
     }
 
     private suspend fun open(effect: GroupCallEffect.OpenRoom, current: Live) {
@@ -341,15 +486,20 @@ class GroupCallRuntime @Inject constructor(
 
     private suspend fun requestJoin(effect: GroupCallEffect.RequestJoin, current: Live) {
         val pid = GroupCallSecrets.newPid(current.secret, current.ourDid)
+        current.pid?.let(current.leftPids::add)
         current.pid = pid
         val room = GroupCallSecrets.room(current.secret)
         val auth = Base64Url.encode(GroupCallSecrets.joinToken(current.secret))
-        when (val result = gate.join(room, auth, pid)) {
+        when (val result = gate.join(room, auth, pid, current.failedJoins)) {
             is GroupCallJoinResult.Granted -> {
+                current.failedJoins = 0
                 current.grant = result.grant
                 manager.handle(GroupCallEvent.Granted(effect.token))
             }
-            is GroupCallJoinResult.Failed -> manager.handle(GroupCallEvent.JoinFailed(effect.token, result.failure))
+            is GroupCallJoinResult.Failed -> {
+                current.failedJoins++
+                manager.handle(GroupCallEvent.JoinFailed(effect.token, result.failure))
+            }
         }
     }
 
@@ -380,7 +530,8 @@ class GroupCallRuntime @Inject constructor(
         planJob?.cancel()
         planJob = scope.launch { runPlan(current, keys) }
         watchRoster(current, keys)
-        media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8))
+        if (live !== current) return
+        media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8)) { current.confirmed && live === current && manager.state.value.isEngaged }
     }
 
     @Volatile
@@ -397,11 +548,21 @@ class GroupCallRuntime @Inject constructor(
     private fun GroupMember.entry() = RosterEntry(shownName, picture, chatId, firstDid)
 
     private suspend fun onMedia(event: GroupCallMediaEvent, current: Live, keys: GroupCallKeys) {
+        val about = when (event) {
+            is GroupCallMediaEvent.RemotePresent -> event.pid
+            is GroupCallMediaEvent.RemoteLeft -> event.pid
+            is GroupCallMediaEvent.Data -> event.pid
+            is GroupCallMediaEvent.FrameFailure -> event.pid
+            else -> null
+        }
+        if (about != null && about in current.leftPids) return
         when (event) {
             GroupCallMediaEvent.Connected -> manager.handle(GroupCallEvent.MediaConnected)
             GroupCallMediaEvent.Reconnecting -> manager.handle(GroupCallEvent.MediaReconnecting)
             GroupCallMediaEvent.Reconnected -> manager.handle(GroupCallEvent.MediaReconnected)
-            is GroupCallMediaEvent.Dropped -> manager.handle(GroupCallEvent.MediaDropped(event.failure))
+            is GroupCallMediaEvent.Dropped -> if (manager.handle(GroupCallEvent.MediaDropped(event.failure))) {
+                DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to DiagGroupJoin.MEDIA, DiagKey.ICE to 0)
+            }
             is GroupCallMediaEvent.RemotePresent -> appeared(current, keys, event.pid, event.existing)
             is GroupCallMediaEvent.RemoteLeft -> departed(current, keys, event.pid)
             is GroupCallMediaEvent.Data -> when (val result = keys.receive(event.pid, event.payload)) {
@@ -428,6 +589,7 @@ class GroupCallRuntime @Inject constructor(
         val member = keys.memberOf(pid)
         if (member == null) {
             current.unmapped[pid] = existing
+            manager.handle(GroupCallEvent.StrangerJoined(pid))
         } else {
             seen(current, pid)
         }
@@ -455,11 +617,11 @@ class GroupCallRuntime @Inject constructor(
         step(current, keys, GroupCallKeyPlan.Event.PeerLeft(pid, clock.elapsedRealtimeMs()))
     }
 
-    /** The room came back with the same pseudonym: who is in it is looked at again, and our key and a `need` go to everyone proven. */
+    /** The room came back with the same pseudonym: who is in it is looked at again, our key goes to everyone proven and a `need` to all. */
     private suspend fun resend(current: Live) {
         val keys = current.keys ?: return
         current.keysLock.withLock {
-            val room = media.participants()
+            val room = media.participants() - current.leftPids
             (current.present + current.unmapped.keys).filter { it !in room }.forEach { departed(current, keys, it) }
             room.filter { it !in current.present && it !in current.unmapped }.forEach { appeared(current, keys, it, existing = false) }
             step(current, keys, GroupCallKeyPlan.Event.Resend(clock.elapsedRealtimeMs()))
@@ -559,32 +721,68 @@ class GroupCallRuntime @Inject constructor(
     }
 
     /**
-     * While our start is young, a start of the same group with a lower call id that arrives is the call two simultaneous starts agree on.
-     * A row that was there before ours is not one: a tap would have joined it.
+     * While our start is young, a start of the same group with a lower call id that arrives is the call simultaneous starts agree on, if
+     * someone is in it. Of several the lowest one that is on is followed, so each is given up only once those below it have answered. A
+     * call whose id was among those [before] our start is not one: a tap would have joined it.
      */
-    private fun watch(current: Live) {
+    private fun watch(current: Live, before: List<String>) {
         watchJob?.cancel()
         watchJob = scope.launch {
+            val startedAt = clock.elapsedRealtimeMs()
+            val known = before.toHashSet()
+            val asked = ConcurrentSkipListMap<String, Deferred<Boolean>>()
             calls.observeFor(current.call.groupId).collect { all ->
-                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && it.receivedAtMs >= current.call.startedAtMs }
-                    .minByOrNull { it.callId }
-                    ?.let { manager.handle(GroupCallEvent.LowerCallSeen(it)) }
+                val seenAt = clock.elapsedRealtimeMs()
+                if (seenAt - startedAt >= GroupCallManager.OWN_START_MOVE_MS) return@collect
+                all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && known.add(it.callId) }.sortedBy { it.callId }.forEach { lower ->
+                    val on = async { isOn(lower) }
+                    asked[lower.callId] = on
+                    launch {
+                        if (on.await() && asked.headMap(lower.callId).values.toList().awaitAll().none { it } && isLive(lower)) manager.handle(GroupCallEvent.LowerCallSeen(lower, seenAt))
+                    }
+                }
             }
         }
     }
 
-    private suspend fun disconnect() {
-        disconnectIdle()
-        live = null
+    /**
+     * Whether someone is in the room of [lower]. An empty room or no answer is asked again [LOWER_AGAIN_MS] later: its starter may be between
+     * two seats. A room that answers nothing both times counts as on, one the mediator does not hold never does.
+     */
+    private suspend fun isOn(lower: GroupCall): Boolean {
+        val first = peekOnce(lower)
+        if (first.notFound) return false
+        if ((first.count ?: 0) > 0) return isLive(lower)
+        delay(LOWER_AGAIN_MS)
+        val again = peekOnce(lower)
+        return !again.notFound && (again.count ?: first.count) != 0 && isLive(lower)
     }
 
-    private suspend fun disconnectIdle() {
+    private suspend fun isLive(call: GroupCall): Boolean = calls.get(call.callId)?.status == GroupCallStatus.LIVE
+
+    /**
+     * Gives up the connect that is still on its way, so that it can neither enter its room after we left nor speak for the next one. A
+     * native call does not stop when it is told to: the media layer lets go of what such a connect makes later.
+     */
+    private suspend fun stopConnecting() {
+        val connecting = connectJob ?: return
+        connectJob = null
+        connecting.cancel()
+        withTimeoutOrNull(CONNECT_STOP_MS) { connecting.join() }
+    }
+
+    /** Closes the room of [current] and forgets the call, under [lock]. */
+    private suspend fun disconnect(current: Live) {
+        leftConfirmed = current.confirmed
         screenShares.reset()
+        requestJob?.cancel()
+        stopConnecting()
         mediaJob?.cancel()
         planJob?.cancel()
         sendJob?.cancel()
         watchJob?.cancel()
         rosterJob?.cancel()
+        requestJob = null
         mediaJob = null
         planJob = null
         sendJob = null
@@ -597,21 +795,26 @@ class GroupCallRuntime @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Group call room not closed (${e.javaClass.simpleName})")
         }
-        live?.let {
-            if (it.holdsRoom) {
-                it.holdsRoom = false
-                gate.release(it.call)
-            }
-            it.keys = null
-            it.sends = null
-        }
+        releaseRoom(current)
+        current.keys = null
+        current.sends = null
+        live = null
     }
 
     private fun now(): Long = System.currentTimeMillis()
 
     private companion object {
+        /** How long the room of a lower call nobody was found in is given before it is asked again. */
+        const val LOWER_AGAIN_MS = 4_000L
+
         const val TAG = "GroupCallRuntime"
         const val TICK_MS = 1_000L
+
+        /** How long after its end a call may hold the session of a locked app. */
+        const val END_HOLD_MS = 5_000L
         const val MIN_PLAN_WAIT_MS = 10L
+
+        /** Long enough for the call library to load on a slow phone. */
+        const val CONNECT_STOP_MS = 3_000L
     }
 }

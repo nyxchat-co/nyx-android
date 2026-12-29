@@ -392,6 +392,8 @@ class RatchetService internal constructor(
             }
         } catch (e: Undone) {
             e.step
+        } catch (e: StackOverflowError) {
+            Step.Failed(DropReason.MALFORMED, askReset = false)
         }
         // After the commit: a collector that reads the outbox on the nudge finds the session
         made?.let(ready::tryEmit)

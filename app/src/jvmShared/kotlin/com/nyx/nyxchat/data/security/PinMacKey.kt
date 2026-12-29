@@ -15,6 +15,9 @@ interface PinMacKey {
      */
     val deviceBound: Boolean get() = true
 
+    /** True when this platform version should keep no vault under this key; a vault already under it still opens. */
+    val retired: Boolean get() = false
+
     /**
      * HMAC-SHA256 of [data] under the PIN key, generating the key first when there is none.
      *

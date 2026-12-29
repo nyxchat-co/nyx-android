@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.auth.chatsDamage
 import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.MessageId
+import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
@@ -133,6 +134,7 @@ internal class InboundPipeline(
     private val decoder: FrameDecoder,
     private val connection: ConnectionView,
     private val sender: MediatorSender,
+    private val drain: InboundDrain,
     private val inboxJournalDao: dagger.Lazy<InboxJournalDao>,
     private val keyGate: KeyGate,
     private val ratchet: dagger.Lazy<RatchetService>?,
@@ -207,6 +209,7 @@ internal class InboundPipeline(
     private fun launchAck(message: DecodedMessage, ackTarget: String) {
         val origin = message.origin
         if (origin == null) {
+            message.frameDigest?.let { drain.onSettled(message.generation, it) }
             launchAck(ackTarget, message.generation)
         } else if (origin.isRetired()) {
             Logger.d(INVITE_FLOW_TAG, "ACK dropped: its whistle link was retired")
@@ -333,6 +336,8 @@ internal class InboundPipeline(
             Logger.e(TAG, "Inbound $step step raised a stray ${e.javaClass.simpleName} - continuing")
         } catch (e: Exception) {
             Logger.e(TAG, "Inbound $step step failed: ${e.javaClass.simpleName}")
+        } catch (e: StackOverflowError) {
+            Logger.e(TAG, "Inbound $step step failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -389,7 +394,8 @@ internal class InboundPipeline(
      *     [AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS]th failure marks the row DEAD, logs it
      *     and ACKs, so one frame cannot hold a delivery slot for good. Handlers that met a closed
      *     key gate, or a connection `disconnect` ended, are interrupted rather than failed: the row
-     *     stays PENDING and gives its attempt back. So does one that met a damaged page, and it is
+     *     stays PENDING and gives its attempt back. So does one that met a disk that takes no write, and
+     *     the mediator's next delivery tries it again. So does one that met a damaged page, and it is
      *     set aside until the next start of the process: run again first at every PIN, it would meet
      *     the page every time. It is not ACKed, and the messages after it go on.
      *
@@ -489,6 +495,8 @@ internal class InboundPipeline(
             Logger.d(TAG, "Message set aside over a damaged page - left for redelivery")
             return
         }
+        // Another run would spend an attempt on top of the one the disk has not let us give back
+        if (candidate.frameDigest in unreleased) return
         // The run is counted here, as the row is taken in, so a run that never settles still
         // spends its attempt; a row whose attempts are all spent comes back DEAD.
         val row = settingAside(candidate.frameDigest) { admit(message, candidate) } ?: return
@@ -537,6 +545,9 @@ internal class InboundPipeline(
         query()
     }
 
+    /** Whether the run was cut short by the state of the phone, the session or the disk, and not by the message. */
+    private fun Exception.isInterruption(): Boolean = isLockRefusal() || isDiskFailure()
+
     /** Gives the attempts back that a refusing database did not take; what it refuses again stays owed. */
     private suspend fun releaseOwedAttempts() {
         for (digest in unreleased.toList()) {
@@ -544,7 +555,7 @@ internal class InboundPipeline(
                 onSharedConnection { inboxJournalDao.get().releaseAttempt(digest) }
                 unreleased -= digest
             } catch (e: Exception) {
-                if (!e.isLockRefusal()) throw e
+                if (!e.isInterruption()) throw e
                 noteRefusal(e, digest = null)
                 return
             }
@@ -619,14 +630,14 @@ internal class InboundPipeline(
         try {
             if (settingAside(digest) { blocked?.drops(handlerJson) } == true) return HandlerOutcome.COMPLETED
         } catch (e: Exception) {
-            if (!e.isLockRefusal()) throw e
+            if (!e.isInterruption()) throw e
             return HandlerOutcome.INTERRUPTED
         }
         val refusalsBefore = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN)
         var failures = handlers.mapNotNull { runHandler(it, handlerJson) }
         // The page belongs to another query: every handler may see the message again, as after a redelivery
         if (failures.any { it.chatsDamage()?.elsewhere == true }) failures = handlers.mapNotNull { runHandler(it, handlerJson) }
-        val refused = failures.any { it.isLockRefusal() }
+        val interrupted = failures.any { it.isInterruption() }
         val gateRefused = keyGate.refusalCount(KeyGate.Site.NAVIA_OPEN) != refusalsBefore
         failures.firstOrNull { it.chatsDamage() != null }?.let { noteRefusal(it, digest) }
         // A refused Navia open says nothing of the database
@@ -635,7 +646,7 @@ internal class InboundPipeline(
             Logger.w(TAG, "Inbound message handlers met the closed key gate - message left incomplete")
         }
         return when {
-            refused || gateRefused || (message != null && connection.isRetired(message)) -> HandlerOutcome.INTERRUPTED
+            interrupted || gateRefused || (message != null && connection.isRetired(message)) -> HandlerOutcome.INTERRUPTED
             failures.isNotEmpty() -> HandlerOutcome.FAILED
             else -> HandlerOutcome.COMPLETED
         }
@@ -658,6 +669,9 @@ internal class InboundPipeline(
     } catch (e: Exception) {
         Logger.e(TAG, "Inbound handler failed: ${e.javaClass.simpleName}")
         e
+    } catch (e: StackOverflowError) {
+        Logger.e(TAG, "Inbound handler failed: ${e.javaClass.simpleName}")
+        IllegalStateException(e)
     }
 
     /**
@@ -670,7 +684,7 @@ internal class InboundPipeline(
     private suspend fun settle(row: InboxJournalEntity, outcome: HandlerOutcome): Boolean = try {
         settingAside(row.frameDigest) { record(row, outcome) }
     } catch (e: Exception) {
-        if (!e.isLockRefusal()) throw e
+        if (!e.isInterruption()) throw e
         unreleased += row.frameDigest
         false
     }
@@ -694,7 +708,7 @@ internal class InboundPipeline(
             }
             HandlerOutcome.INTERRUPTED -> {
                 // The run said nothing about the frame, so it gives its attempt back: a session
-                // that closes under the handlers, or a damaged page, must not walk a message to DEAD.
+                // that closes under the handlers, a full disk or a damaged page must not walk a message to DEAD.
                 journal.releaseAttempt(row.frameDigest)
                 Logger.d(TAG, "Inbound handlers interrupted - message left PENDING")
                 return false
@@ -727,7 +741,7 @@ internal class InboundPipeline(
                     Logger.d(TAG, "No message handler registered - journal replay skipped")
                     return@runIsolated
                 }
-                val pending = onSharedConnection { inboxJournalDao.get().pending() }.filter { it.frameDigest !in setAside }
+                val pending = onSharedConnection { inboxJournalDao.get().pending() }.filter { it.frameDigest !in setAside && it.frameDigest !in unreleased }
                 if (pending.isNotEmpty()) Logger.i(TAG, "Replaying ${pending.size} pending inbound message(s)")
                 for (pendingRow in pending) {
                     if (databaseClosed) break

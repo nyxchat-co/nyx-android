@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">O que o servidor guarda para si e tudo o que está no Nyx neste telemóvel desaparecem para sempre.</string>
     <string name="delete_account_step_up_subtitle">Introduza o seu PIN para apagar tudo.</string>
     <string name="delete_account_progress">A apagar…</string>
-    <string name="delete_account_failed">O Nyx não conseguiu contactar o servidor, por isso o que ele guarda para si continua lá. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
+    <string name="delete_account_failed">O Nyx não conseguiu apagar tudo do servidor. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
     <string name="delete_account_retry">Tentar novamente</string>
     <string name="delete_account_erase_only">Apagar só este telemóvel</string>
     <string name="delete_account_wipe_failed">O servidor já não guarda nada para si, mas o Nyx não conseguiu apagar este telemóvel. Apague-o agora.</string>

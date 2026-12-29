@@ -60,12 +60,18 @@ class MainRouteIsolationTest {
     }
 
     @Test
-    fun `the group call's LiveKit room takes its client from the gated factory`() {
+    fun `the group call's LiveKit room takes its client from the gated factory, which passes only a confirmed call`() {
         val factory = LayerSources.file("data/gcall/GroupCallHttpClient.kt").readText()
         val media = LayerSources.file("data/gcall/LiveKitGroupCallMedia.kt").readText()
 
-        assertTrue("GroupCallHttpClient adds the gate", Regex("""addInterceptor\(gate\)""").containsMatchIn(factory))
-        assertTrue("LiveKitGroupCallMedia hands LiveKit the factory's client", media.contains("okHttpClient = http.create()"))
+        assertTrue("GroupCallHttpClient asks the gate", factory.contains("if (confirmed()) chain.proceed(chain.request()) else gate.intercept(chain)"))
+        assertEquals("one way past the gate", 1, Regex("""chain\.proceed""").findAll(factory).count())
+        assertTrue("LiveKitGroupCallMedia hands LiveKit the factory's client", media.contains("okHttpClient = http.create(confirmed)"))
+        assertEquals(
+            "only the LiveKit room takes a client of the factory",
+            setOf("data/gcall/GroupCallHttpClient.kt", "data/gcall/LiveKitGroupCallMedia.kt"),
+            LayerSources.scanLayer("", Regex("""\bGroupCallHttpClient\b""")).map { it.path }.toSet() - "data/network/security/ClearnetGate.kt",
+        )
     }
 
     @Test

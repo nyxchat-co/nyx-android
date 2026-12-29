@@ -370,7 +370,7 @@ class SyncOutbox internal constructor(
             val envelope = DeviceFrames.frameOf(SyncWire.TYPE, body.toString(), ourDid, peerDid)
             when (wire.send(envelope, ourDid, peerDid)) {
                 WireResult.ACKED, WireResult.REFUSED -> batch.forEach { dao.removeSyncItem(it.id) }
-                WireResult.NO_SESSION, WireResult.UNCONFIRMED -> return true
+                WireResult.NO_SESSION, WireResult.UNCONFIRMED, WireResult.UNPAID -> return true
                 WireResult.HELD -> return false
             }
         }

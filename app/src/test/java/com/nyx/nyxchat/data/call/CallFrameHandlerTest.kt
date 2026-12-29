@@ -6,6 +6,8 @@ import com.nyx.nyxchat.data.websocket.InboundOrigin
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.unpackedOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -36,7 +39,8 @@ class CallFrameHandlerTest {
     private val navia: NaviaManager = mock()
     private val peers: CallPeerResolver = mock()
     private val runtime: CallRuntime = mock()
-    private val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime })
+    private val announcer: GroupCallAnnouncer = mock()
+    private val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer })
     private val acked = mutableListOf<String>()
     private companion object {
         const val BOX = "did:peer:2.EzBox"
@@ -55,19 +59,41 @@ class CallFrameHandlerTest {
     }
 
     @Test
-    fun `should ack a frame that is no call message, a group ring included, and pass it no further`() = runTest {
-        // Android rings a group call from its start; a gcall-ring on the call lane must not raise a second, one-to-one ring
-        for (type in listOf("https://didcomm.org/basicmessage/2.0/message", DidCommTypes.GCALL_RING)) {
-            acked.clear()
-            whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", type))
+    fun `should ack a frame that is no call message and pass it no further`() = runTest {
+        whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", "https://didcomm.org/basicmessage/2.0/message"))
 
-            handler.onCallFrame(frame, null) { acked += it }
+        handler.onCallFrame(frame, null) { acked += it }
 
-            assertEquals(type, listOf("d1"), acked)
-        }
+        assertEquals(listOf("d1"), acked)
         verify(peers, never()).inbound(any(), any())
+        verifyNoInteractions(runtime, announcer)
+    }
+
+    @Test
+    fun `should ack a group ring and hand it to the group call's announcer with its queue age, and never to the one-to-one call`() = runTest {
+        val callId = "6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"
+        val link = LinkOrigin(BOX, isMailbox = true)
+        for ((case, body, origin, handed) in listOf(
+            Ring("whole", """{"group_id":"g1","call_id":"$callId"}""", null, handed = true),
+            Ring("no call id", """{"group_id":"g1"}""", null, handed = false),
+            Ring("no group id", """{"call_id":"$callId"}""", null, handed = false),
+            Ring("on a mailbox link", """{"group_id":"g1","call_id":"$callId"}""", link, handed = false),
+        )) {
+            acked.clear()
+            clearInvocations(announcer)
+            whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", DidCommTypes.GCALL_RING, body = body))
+
+            handler.onCallFrame(frame, origin) { acked += it }
+
+            assertEquals(case, listOf("d1"), acked)
+            val rings = argumentCaptor<GroupRingFrame>()
+            verify(announcer, times(if (handed) 1 else 0)).rang(rings.capture())
+            if (handed) assertEquals(case, listOf("g1", callId, 1840L), rings.firstValue.let { listOf(it.groupId, it.callId, it.ageMs) })
+        }
         verifyNoInteractions(runtime)
     }
+
+    private data class Ring(val case: String, val body: String, val origin: InboundOrigin?, val handed: Boolean)
 
     private class LinkOrigin(override val whistleDid: String, override val isMailbox: Boolean) : InboundOrigin {
         override fun isRetired() = false
@@ -116,14 +142,22 @@ class CallFrameHandlerTest {
         val body = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1}"""
         val cases = mapOf(
             frame to 1840L,
-            """{"delivery_id":"d1","lane":"call","json":{"protected":"x"}}""" to CallConstants.ANSWERABLE_OFFER_AGE_MS,
-            """{"delivery_id":"d1","lane":"call","age_ms":"soon","json":{"protected":"x"}}""" to CallConstants.ANSWERABLE_OFFER_AGE_MS,
+            """{"delivery_id":"d1","lane":"call","json":{"protected":"x"}}""" to CallConstants.CALLER_RING_TIMEOUT_MS,
+            """{"delivery_id":"d1","lane":"call","age_ms":"soon","json":{"protected":"x"}}""" to CallConstants.CALLER_RING_TIMEOUT_MS,
         )
         for ((raw, expected) in cases) {
             handOver(raw, body)
             verify(runtime).onSignal(any(), any(), eq(expected))
             clearInvocations(runtime)
         }
+    }
+
+    @Test
+    fun `should drop an unreadable signal after its ACK`() = runTest {
+        handOver(frame, """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"pad":""" + "[".repeat(100_000))
+
+        assertEquals(listOf("d1"), acked)
+        verify(runtime, never()).onSignal(any(), any(), any())
     }
 
     @Test
@@ -167,7 +201,7 @@ class CallFrameHandlerTest {
         clearInvocations(runtime)
 
         val routes = CallRoutes().also { it.placed(callId) }
-        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, routes)
+        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, routes)
         placing.onCallFrame(frame, null) { acked += it }
 
         verify(runtime).releaseOtherDevices(any(), eq(callId))
@@ -177,7 +211,7 @@ class CallFrameHandlerTest {
     fun `should not release the other devices for an answer the call did not take`() = runTest {
         whenever(runtime.onSignal(any(), any(), any())).thenReturn(false)
         val callId = requireNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
-        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, CallRoutes().also { it.placed(callId) })
+        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, CallRoutes().also { it.placed(callId) })
         answerFrom("did:peer:2.EzPhone")
 
         placing.onCallFrame(frame, null) { acked += it }

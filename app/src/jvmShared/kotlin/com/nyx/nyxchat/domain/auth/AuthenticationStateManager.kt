@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.push.usecase.RemovePushRegistrationUseCase
 import com.nyx.nyxchat.domain.tor.usecase.ChooseInitialPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.usecase.navia.NaviaInitializer
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
+import com.nyx.nyxchat.domain.websocket.WebSocketInitializer
 import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CompletableDeferred
@@ -94,6 +95,7 @@ constructor(
     private val workHold: BackupWorkHold,
     private val stayConnected: StayConnectedRepository,
     private val chooseInitialLevel: Provider<ChooseInitialPrivacyLevelUseCase>,
+    private val webSocketInitializer: Provider<WebSocketInitializer>,
 ) : SessionOpenWaiting {
     companion object {
         private const val TAG = "AuthStateManager"
@@ -383,7 +385,7 @@ constructor(
      *   transfers' PIN after it, and the notification permission request. Cancelled here rather
      *   than in the close, so an initialise queued before the close never starts;
      * - starts the [AppLockCleanup] set and, without waiting for it to finish, [onSessionClosed]:
-     *   at once, or, while [EngagedCallHook.isCallEngaged] or [BackupWorkHold.isActive] is true, the moment both turn false. A PIN
+     *   at once, or, while [EngagedCallHook.holdsSession] or [BackupWorkHold.isActive] is true, the moment both turn false. A PIN
      *   entered or a logout in the meantime drops that close, and any cleanup still running.
      *
      * The message notifications stay in the shade through the lock, its cleanups and its close
@@ -474,7 +476,7 @@ constructor(
     private suspend fun closeSessionAfterLock() {
         // One wait over both: a backup that ends while a call is engaged, or the reverse, must not
         // be waited out twice in sequence, and a hold taken while the other was waited for counts.
-        val busy = combine(engagedCallHook.isCallEngaged, workHold.isActive) { call, work -> call || work }
+        val busy = combine(engagedCallHook.holdsSession, workHold.isActive) { call, work -> call || work }
         if (busy.first()) Logger.i(TAG, "Session close deferred while a call is engaged or a backup or transfer runs")
         busy.first { stillBusy -> !stillBusy }
 
@@ -557,6 +559,9 @@ constructor(
      * A database that does not open closes the gate again and gives its passphrase back. The
      * session stays unauthenticated, and one that a call had kept open past the lock ends.
      *
+     * The message handlers are registered here too, whichever screen took the PIN: the call screen dials by itself, in a process that may
+     * never have built [WebSocketInitializer].
+     *
      * Every PIN flow comes through here: the login PIN and biometrics ([onLoginSuccess]), the end of
      * setup ([onSetupCompleted]), and any later PIN pad that calls [onLoginSuccess]. The setup state turns
      * true with the start and goes back to what it was when the start fails.
@@ -588,6 +593,8 @@ constructor(
             throw e
         }
         _isAuthenticated.value = true
+        // After the flag: an initializer built before it would first see a closed session, and take down the socket a call dials now
+        webSocketInitializer.get().registerHandlers()
     }
 
     private fun cancelLockTeardown() {
@@ -818,7 +825,7 @@ constructor(
      * closing or closed, and nothing new should start on it.
      * Navia plays no part, so a session at login, with Navia still opening, is not closing.
      */
-    fun isClosingAfterLock(): Boolean = _isLocked.value && !engagedCallHook.isCallEngaged.value && !workHold.isActive.value
+    fun isClosingAfterLock(): Boolean = _isLocked.value && !engagedCallHook.holdsSession.value && !workHold.isActive.value
 
     /**
      * Sets the setup completed state.

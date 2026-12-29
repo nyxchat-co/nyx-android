@@ -9,6 +9,8 @@ import com.nyx.nyxchat.domain.crypto.Argon2Kdf
 import com.nyx.nyxchat.domain.crypto.Argon2Params
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.security.KeyStoreException
 import java.security.MessageDigest
@@ -35,6 +37,7 @@ class FakeArgon2Kdf : Argon2Kdf {
 
     override suspend fun derive(secret: ByteArray, salt: ByteArray, params: Argon2Params): ByteArray {
         failure?.let { throw it }
+        currentCoroutineContext().ensureActive()
         secrets += secret
         this.params += params
         val digest = MessageDigest.getInstance("SHA-256")
@@ -96,6 +99,8 @@ class KeyVaultFixture(
     val bioWrap: SoftwareBiometricKeyWrap = SoftwareBiometricKeyWrap(),
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     random: SecureRandom = SecureRandom(),
+    val unboundMac: JcaPinMacKey = kekMac,
+    clockMs: () -> Long = { 0 },
 ) {
     /** The stores a `create` without keys deletes. */
     val strayFiles = listOf(File(dir, "nyx_encrypted.db"), File(dir, "nyx_encrypted.db-wal"), File(dir, "navia.db"), File(dir, "navia.db-shm"))
@@ -105,10 +110,13 @@ class KeyVaultFixture(
 
     val vaultFile = File(dir, KeyVault.FILE_NAME)
 
-    /** When set, the next directory syncs throw it, as a file system that fails does. */
-    var syncFailure: Exception? = null
+    /** When true, a directory sync fails, which the platforms' own sync swallows: nothing is recorded and nothing thrown. */
+    var syncFails = false
 
-    val pinKek = PinKek(argon2, kekMac)
+    /** Runs at each directory sync, when the vault file has just been replaced. */
+    var onSync: () -> Unit = {}
+
+    val pinKek = PinKek(argon2, kekMac, unboundMac)
 
     var onCreatedCalls = 0
 
@@ -120,9 +128,10 @@ class KeyVaultFixture(
         keyGate = gate,
         ioDispatcher = dispatcher,
         syncDirectory = { directory ->
-            syncFailure?.let { throw it }
-            directorySyncs += directory to vaultFile.isFile
+            onSync()
+            if (!syncFails) directorySyncs += directory to vaultFile.isFile
         },
+        clockMs = clockMs,
         random = random,
         onCreated = { onCreatedCalls++ },
     )

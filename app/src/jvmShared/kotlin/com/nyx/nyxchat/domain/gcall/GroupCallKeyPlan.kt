@@ -6,16 +6,20 @@ package com.nyx.nyxchat.domain.gcall
  * with the same constants.
  *
  * - **Proven.** A participant is proven once a message from it opened in the pair session of the member its pseudonym belongs to; a
- *   `need` proves as a key does. Rotation, welcome, resend and `need` answers go to proven participants only.
- * - **Blind sends.** Our key to a participant already there when we arrived, and a `need` to one that appeared later, go out before any
- *   proof. A member gets at most [BLIND_BUDGET] of them per connect; a further pseudonym of that member gets a cover packet.
- * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step.
+ *   `need` proves as a key does. Our key, in whatever message, goes to proven participants only.
+ * - **Blind sends.** A `need` is all that goes out before any proof: one to each participant when it appears. A member has at most
+ *   [BLIND_BUDGET] of them out per connect and one participant at most [BLIND_PER_PID]; a further pseudonym of that member gets a cover
+ *   packet. What a participant cost its member is given back when it is proven, and after a reconnect.
+ * - **Hello.** A participant that was there when we arrived is sent our key as it is, at once, when it is proven.
+ * - **Welcome.** A proven newcomer is sent our key ratcheted one step; proofs within [JOIN_BATCH_MS] share the step. While a rotation is
+ *   waiting it is sent none: the fresh key comes to it with the others.
  * - **Leave.** When someone who held our key leaves, everyone makes a fresh key, sends it to the proven participants for index 0, where it
  *   replaces the old key in place, and switches its own encryption [ACTIVATE_DELAY_MS] later. Leaves within [LEAVE_BATCH_MS] share one
  *   rotation, deferred at most [LEAVE_MAX_DEFER_MS]. The leaver's key is dropped at once.
  * - **Missing key.** A participant whose key has not arrived [MISSING_KEY_MS] after it appeared is sent `need`, again every
  *   [NEED_REPEAT_MS]; an unproven one only while its member has blind sends left. A `need` is answered at most once per [NEED_ANSWER_MS]
- *   per asker.
+ *   per asker. A proven participant whose frames cannot be opened counts as one whose key has not arrived; the frames of an unproven one
+ *   ask for nothing.
  *
  * Every batch is one packet to every other identity in the room: a cover packet goes to those who get nothing real.
  */
@@ -41,7 +45,7 @@ class GroupCallKeyPlan {
         /** Frames of [pid] cannot be opened: its key is missing or wrong. */
         data class KeyMissing(val pid: String, val now: Long) : Event
 
-        /** The room came back after a drop and the plan has been brought up to date with it: our key and a `need` go to every proven participant. */
+        /** The room came back after a drop and the plan has been brought up to date with it: our key goes to every proven participant and a `need` to each. */
         data class Resend(val now: Long) : Event
 
         data class Tick(val now: Long) : Event
@@ -72,6 +76,9 @@ class GroupCallKeyPlan {
         var sentKey = false
         var lastNeed: Long? = null
         var lastAnswer: Long? = null
+
+        /** The blind sends it cost its member. */
+        var charged = 0
     }
 
     private class Early(val member: String, val hasKey: Boolean)
@@ -117,9 +124,13 @@ class GroupCallKeyPlan {
             peer.hasKey = it.hasKey
             peer.member = it.member
         }
-        if (peer.proven) return if (late) welcome(pid, now) else give(pid, peer)
         peer.lastNeed = now.takeIf { late }
-        return blindSend(pid, peer, need = late)
+        return when {
+            !peer.proven -> blindNeed(pid, peer)
+            !late -> give(pid, peer, now)
+            // It proved itself before we saw it. Our own `need` proves us to it, so its keys, this one and the next, do not wait for the welcome
+            else -> welcome(pid, peer, now) + Effect.SendNeed(pid)
+        }
     }
 
     private fun mapped(event: Event.Mapped): List<Effect> {
@@ -128,22 +139,20 @@ class GroupCallKeyPlan {
         peer.member = event.member
         if (peer.proven) return emptyList()
         peer.lastNeed = event.now
-        return blindSend(event.pid, peer, need = peer.late)
+        return blindNeed(event.pid, peer)
     }
 
-    private fun blindSend(pid: String, peer: Peer, need: Boolean): List<Effect> {
-        if (!spend(peer.member)) return listOf(Effect.SendCover(pid))
-        if (need) return listOf(Effect.SendNeed(pid))
+    private fun blindNeed(pid: String, peer: Peer): List<Effect> = listOf(if (spend(peer)) Effect.SendNeed(pid) else Effect.SendCover(pid))
+
+    private fun give(pid: String, peer: Peer, now: Long): List<Effect> {
         peer.sentKey = true
+        peer.lastAnswer = now
         return listOf(Effect.SendOwn(listOf(pid)))
     }
 
-    private fun give(pid: String, peer: Peer): List<Effect> {
-        peer.sentKey = true
-        return listOf(Effect.SendOwn(listOf(pid)))
-    }
-
-    private fun welcome(pid: String, now: Long): List<Effect> {
+    private fun welcome(pid: String, peer: Peer, now: Long): List<Effect> {
+        if (leaveFirst != null) return emptyList()
+        peer.lastAnswer = now
         joiners.add(pid)
         if (joinDue == null) joinDue = now + JOIN_BATCH_MS
         return emptyList()
@@ -166,29 +175,26 @@ class GroupCallKeyPlan {
             early[pid] = Early(member, key || early[pid]?.hasKey == true)
             return emptyList()
         }
+        val first = !peer.proven
+        if (first) refund(peer)
         peer.member = member
         if (key) peer.hasKey = true
-        val first = !peer.proven
         peer.proven = true
-        if (first && !peer.sentKey) {
-            peer.lastAnswer = now
-            return if (peer.late) welcome(pid, now) else give(pid, peer)
-        }
+        if (first) return if (peer.late) welcome(pid, peer, now) else give(pid, peer, now)
         if (key || pid in joiners || peer.lastAnswer?.let { now - it < NEED_ANSWER_MS } == true) return emptyList()
-        peer.lastAnswer = now
-        return listOf(Effect.SendOwn(listOf(pid)))
+        return give(pid, peer, now)
     }
 
     private fun resend(now: Long): List<Effect> {
         val to = proven
-        if (to.isEmpty()) return emptyList()
-        to.forEach {
-            peers.getValue(it).apply {
-                sentKey = true
-                lastNeed = now
-            }
+        to.forEach { peers.getValue(it).sentKey = true }
+        val needs = peers.flatMap { (pid, peer) ->
+            peer.lastNeed = now
+            // What it was sent before the drop may never have reached it
+            refund(peer)
+            if (peer.proven) listOf(Effect.SendNeed(pid)) else blindNeed(pid, peer)
         }
-        return listOf(Effect.SendOwn(to, coversFor(to))) + to.map { Effect.SendNeed(it) }
+        return if (to.isEmpty()) needs else listOf(Effect.SendOwn(to, coversFor(to))) + needs
     }
 
     private fun tick(now: Long): List<Effect> {
@@ -228,28 +234,32 @@ class GroupCallKeyPlan {
         for ((pid, peer) in peers) {
             if (peer.hasKey) continue
             val due = peer.lastNeed?.let { it + NEED_REPEAT_MS } ?: (peer.since + MISSING_KEY_MS)
-            if (now >= due) ask(pid, peer, now)?.let(effects::add)
+            if (now < due) continue
+            peer.lastNeed = now
+            if (peer.proven || spend(peer)) effects.add(Effect.SendNeed(pid))
         }
     }
 
     private fun keyMissing(pid: String, now: Long): List<Effect> {
-        val peer = peers[pid] ?: return emptyList()
+        val peer = peers[pid]?.takeIf { it.proven } ?: return emptyList()
+        // Also when it was asked a moment ago: the `need` then repeats until a key comes
+        peer.hasKey = false
         if (peer.lastNeed?.let { now - it < NEED_REPEAT_MS } == true) return emptyList()
-        return listOfNotNull(ask(pid, peer, now))
-    }
-
-    /** A `need` for [pid]: free once it is proven, else it costs one of its member's blind sends. */
-    private fun ask(pid: String, peer: Peer, now: Long): Effect? {
         peer.lastNeed = now
-        if (peer.proven) return Effect.SendNeed(pid)
-        return Effect.SendNeed(pid).takeIf { spend(peer.member) }
+        return listOf(Effect.SendNeed(pid))
     }
 
-    private fun spend(member: String?): Boolean {
-        val used = blind[member ?: return false] ?: 0
-        if (used >= BLIND_BUDGET) return false
-        blind[member] = used + 1
+    private fun spend(peer: Peer): Boolean {
+        val used = blind[peer.member ?: return false] ?: 0
+        if (used >= BLIND_BUDGET || peer.charged >= BLIND_PER_PID) return false
+        blind[peer.member!!] = used + 1
+        peer.charged++
         return true
+    }
+
+    private fun refund(peer: Peer) {
+        peer.member?.let { blind[it] = (blind[it] ?: 0) - peer.charged }
+        peer.charged = 0
     }
 
     private fun leaveDue(): Long? {
@@ -263,7 +273,8 @@ class GroupCallKeyPlan {
     companion object {
         const val RING_SIZE = 16
         const val KEY_INDEX = 0
-        const val BLIND_BUDGET = 2
+        const val BLIND_BUDGET = 8
+        const val BLIND_PER_PID = 3
         const val JOIN_BATCH_MS = 500L
         const val LEAVE_BATCH_MS = 3_000L
         const val LEAVE_MAX_DEFER_MS = 10_000L

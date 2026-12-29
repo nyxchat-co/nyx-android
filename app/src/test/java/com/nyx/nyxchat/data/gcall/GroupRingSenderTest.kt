@@ -2,8 +2,11 @@ package com.nyx.nyxchat.data.gcall
 
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,15 +30,18 @@ class GroupRingSenderTest {
             memberCount = { members },
             rootOf = { if (it == OUR_LAPTOP) OURS else it },
             isLive = { live },
+            laterLive = { _, _, _ -> false },
             ringKeyOf = { group, did -> KEY.takeIf { group == GROUP && (keyed == null || did in keyed) } },
-            ring = { _, _, from, to, token, ttlS ->
-                assertEquals("rung from the DID the start went from", ourDid, from)
-                assertEquals("the token of the DID's own ring key", Base64Url.encode(GroupRingToken.of(KEY, to)), Base64Url.encode(token))
-                rung += to to ttlS
+            ring = { ring, ttlS ->
+                assertEquals("rung from the DID the start went from", ourDid, ring.ourRoot)
+                assertEquals("the token of the DID's own ring key", Base64Url.encode(GroupRingToken.of(KEY, ring.to)), Base64Url.encode(ring.token))
+                rung += ring.to to ttlS
                 true
             },
+            cancel = { _, _ -> },
             scope = TestScope(UnconfinedTestDispatcher()),
             clock = { NOW },
+            spreadMs = { 0 },
         )
         recipients.forEach { sender.started(GROUP, CALL, ourDid, it, NOW - ageMs) }
         return rung
@@ -59,12 +65,83 @@ class GroupRingSenderTest {
         for (case in cases) assertEquals(case.name, case.rung, rung(case.members, case.recipients, case.ageMs, case.live, case.ourDid, case.keyed))
     }
 
-    @Test
-    fun `the ring token of a member matches the vector iOS checks`() {
-        val token = GroupRingToken.of(ByteArray(32) { it.toByte() }, "did:peer:2.EzMemberGroupDid")
-        val verifier = java.security.MessageDigest.getInstance("SHA-256").digest("navia/call-verifier/1".toByteArray() + token)
+    /** What leaves for two members, with the second of the call each left in, when the call ends at [endsAt] ms. */
+    private fun sentWhenItEndsAt(endsAt: Long, ringTakes: Long = 0, laterAt: Long? = null): List<String> {
+        val scope = TestScope()
+        val out = mutableListOf<String>()
+        fun left(what: String, to: String) {
+            out += "$what $to ${scope.testScheduler.currentTime / 1_000}"
+        }
+        val waits = ArrayDeque(listOf(1_000L, 3_000L, 0L, 2_000L))
+        val sender = GroupRingSender(
+            memberCount = { 3 },
+            rootOf = { it },
+            isLive = { true },
+            laterLive = { group, call, since -> laterAt != null && group == GROUP && call == CALL && NOW + laterAt >= since },
+            ringKeyOf = { _, _ -> KEY },
+            ring = { ring, ttlS ->
+                delay(ringTakes)
+                left("ring for $ttlS s", ring.to)
+                true
+            },
+            cancel = { ring, wanted -> if (wanted()) left("cancel", ring.to) },
+            scope = scope,
+            clock = { NOW + scope.testScheduler.currentTime },
+            spreadMs = { waits.removeFirst() },
+        )
+        listOf("a", "b").forEach { sender.started(GROUP, CALL, OURS, it, NOW) }
+        scope.advanceTimeBy(endsAt)
+        sender.ended(CALL)
+        scope.advanceTimeBy(60_000)
+        return out
+    }
 
-        assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", Base64Url.encode(token))
-        assertEquals("5zAzu7QKmPge68bE91nXW0zmdCPNBJt3Ezpa164gEgw", Base64Url.encode(verifier))
+    @Test
+    fun `rings leave apart, stop leaving when the call ends, and those that left are cancelled while they last`() {
+        val both = listOf("ring for 44 s a 1", "ring for 42 s b 3")
+        assertEquals("ended before the first left", emptyList<String>(), sentWhenItEndsAt(500))
+        assertEquals("ended between the two", listOf("ring for 44 s a 1", "cancel a 2"), sentWhenItEndsAt(2_500))
+        assertEquals("ended after both", both + listOf("cancel a 10", "cancel b 12"), sentWhenItEndsAt(10_000))
+        assertEquals("ended, and a later call of the group is live", both, sentWhenItEndsAt(10_000, laterAt = 5_000))
+        assertEquals("ended, and only an older call of the group is live", both + listOf("cancel a 10", "cancel b 12"), sentWhenItEndsAt(10_000, laterAt = -1))
+        assertEquals("ended when no ring lasts any more", both, sentWhenItEndsAt(45_001))
+        assertEquals("ended while the first was on its way", listOf("ring for 44 s a 3", "cancel a 3"), sentWhenItEndsAt(1_500, ringTakes = 2_000))
+    }
+
+    @Test
+    fun `the wait for the cancels lasts until the one of a ring still on its way is done`() {
+        val scope = TestScope()
+        val cancelled = mutableListOf<Long>()
+        val sender = GroupRingSender(
+            memberCount = { 2 },
+            rootOf = { it },
+            isLive = { true },
+            laterLive = { _, _, _ -> false },
+            ringKeyOf = { _, _ -> KEY },
+            ring = { _, _ ->
+                delay(2_000)
+                true
+            },
+            cancel = { _, _ ->
+                delay(1_000)
+                cancelled += scope.testScheduler.currentTime
+            },
+            scope = scope,
+            clock = { NOW + scope.testScheduler.currentTime },
+            spreadMs = { 0 },
+        )
+        sender.started(GROUP, CALL, OURS, "a", NOW)
+        scope.advanceTimeBy(500)
+        sender.ended(CALL)
+
+        var waitedUntil = 0L
+        scope.launch {
+            sender.awaitCancels(CALL)
+            waitedUntil = scope.testScheduler.currentTime
+        }
+        scope.advanceTimeBy(10_000)
+
+        assertEquals(listOf(3_000L), cancelled)
+        assertEquals(3_000L, waitedUntil)
     }
 }

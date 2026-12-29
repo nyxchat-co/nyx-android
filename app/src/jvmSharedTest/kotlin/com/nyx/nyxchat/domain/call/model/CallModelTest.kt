@@ -56,6 +56,20 @@ class CallModelTest {
     }
 
     @Test
+    fun `should offer a second caller beside a call that is on or rings unlocked, and never beside a ring that needs the PIN`() {
+        fun view(presentation: CallPresentation) = CallView(id, CallDirection.INCOMING, presentation, null, null, null, null, null, false)
+        val waiting = view(CallPresentation.GENERIC)
+
+        CallPhase.entries.forEach { phase ->
+            for (first in CallPresentation.entries) {
+                val offered = phase.isEngaged || first == CallPresentation.NAMED
+                assertEquals("$phase, $first", waiting.takeIf { offered }, CallState(phase, call = view(first), waiting = waiting).secondCaller)
+            }
+            assertNull("nobody waits in $phase", CallState(phase, call = view(CallPresentation.NAMED)).secondCaller)
+        }
+    }
+
+    @Test
     fun `should ring here for an incoming call or a push ring until it is answered or over, aloud until Answer`() {
         fun view(direction: CallDirection) = CallView(id, direction, CallPresentation.GENERIC, null, null, null, null, null, false)
         val incoming = view(CallDirection.INCOMING)

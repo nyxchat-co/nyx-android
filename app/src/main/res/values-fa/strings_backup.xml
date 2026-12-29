@@ -53,6 +53,7 @@
     <string name="backup_error_newer">این پشتیبان از نسخهٔ جدیدتری از Nyx است. اول Nyx را به‌روزرسانی کنید.</string>
     <string name="backup_error_not_fresh">این گوشی از قبل حساب دارد. بازیابی فقط روی نصب تازه کار می‌کند.</string>
     <string name="backup_error_io">پشتیبان خوانده نشد. دوباره امتحان کنید.</string>
+    <string name="backup_error_no_space">فضای خالی این دستگاه کافی نیست. کمی فضا آزاد کنید و دوباره امتحان کنید.</string>
     <!-- Welcome: restore or transfer -->
     <string name="welcome_restore">بازیابی</string>
     <string name="welcome_restore_choice_title">حسابتان را به اینجا بیاورید</string>

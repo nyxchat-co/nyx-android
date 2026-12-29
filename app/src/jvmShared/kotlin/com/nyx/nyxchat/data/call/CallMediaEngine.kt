@@ -128,6 +128,11 @@ class CallMediaEngine @Inject constructor(
         return media && commands.trySend(Command.Effect(effect)).isSuccess
     }
 
+    /** Loads the media library ahead of a call, 1:1 or group, that is being fetched. It opens no device. */
+    fun preload() {
+        scope.launch { links.preload() }
+    }
+
     /** Mutes or unmutes the microphone of the call that holds media. */
     fun setMicrophoneEnabled(enabled: Boolean) {
         commands.trySend(Command.Microphone(enabled))

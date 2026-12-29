@@ -26,10 +26,45 @@ object DiagDrop {
     const val CLOCK = 10
 }
 
+/**
+ * The `outcome` of `call.setup` for the wait of an answered push ring, so that the log shows where its time went. 0 to 6 are a one-to-one
+ * call's media: up, or 1 and the ordinal of what failed.
+ */
+object DiagRingWait {
+    /** The call that rang was read: an offer or the start of a group call. */
+    const val READ = 7
+
+    /** The mediator took the connection. */
+    const val CONNECTED = 15
+}
+
+/**
+ * The `outcome` of `call.setup` for one failed attempt to enter a group call's room. 15 is taken ([DiagRingWait]), and the table ends there.
+ */
+object DiagGroupJoin {
+    /** The connection failed before any answer. */
+    const val NO_ANSWER = 8
+
+    /** Nothing came within the time one attempt has. */
+    const val TIMED_OUT = 9
+    const val TOR_NOT_RUNNING = 10
+    const val HTTP_4XX = 11
+    const val HTTP_5XX = 12
+
+    /** A 2xx whose grant could not be used, or a redirect. */
+    const val BAD_ANSWER = 13
+
+    /** The room did not connect, or was lost. */
+    const val MEDIA = 14
+}
+
 /** The `op` of `navia.err`: which call of the Navia layer failed. */
 object DiagNaviaOp {
     const val INIT = 0
     const val PACK = 1
+
+    /** The group call library set libwebrtc up by itself. It is no call of Navia's, but the table has no row for the library. */
+    const val LIVEKIT_INIT = 2
 }
 
 /**

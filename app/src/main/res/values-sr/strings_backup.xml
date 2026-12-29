@@ -49,6 +49,7 @@
     <string name="backup_error_newer">Ova rezervna kopija je iz novije verzije Nyx-a. Prvo ažurirajte Nyx.</string>
     <string name="backup_error_not_fresh">Ovaj telefon već ima nalog. Vraćanje radi samo na novoj instalaciji.</string>
     <string name="backup_error_io">Rezervna kopija nije mogla da se pročita. Pokušajte ponovo.</string>
+    <string name="backup_error_no_space">Na ovom uređaju nema dovoljno slobodnog prostora. Oslobodite prostor i pokušajte ponovo.</string>
     <string name="welcome_restore">Vrati</string>
     <string name="welcome_restore_choice_title">Prebacite nalog ovde</string>
     <string name="welcome_restore_choice_message">Prvo birate PIN za ovaj telefon. Za prenos oba telefona moraju biti na istoj Wi-Fi mreži.</string>

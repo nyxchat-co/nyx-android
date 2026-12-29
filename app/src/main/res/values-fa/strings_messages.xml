@@ -59,6 +59,7 @@
     <string name="forward_empty">چتی پیدا نشد</string>
     <string name="forward_started">در حال هدایت…</string>
     <string name="forward_refused">این پیام‌ها را نمی‌توان هدایت کرد</string>
+    <string name="forward_refused_not_here">عکس یا فایلی از این پیام‌ها روی این دستگاه نیست. اول آن را بارگیری کنید.</string>
     <string name="forward_refused_targets">هیچ‌کدام از این چت‌ها پیام هدایت‌شده نمی‌پذیرد</string>
     <plurals name="message_delete_title">
         <item quantity="one">%d پیام حذف شود؟</item>

@@ -12,11 +12,11 @@ Types are under `https://didcomm.org/`. Constants are `domain/gcall/GroupCallMod
 - The SFU (LiveKit) carries media and the key messages between participants, and nothing else. It never receives a
   DID, an account, a name, a group id or a media key.
 - A start is an ordinary group message: the same wake, the same mute and Do Not Disturb rules. On Android the start's own
-  wake rings, in front of the app or behind it; an iPhone is woken by a ring wake (see "Ring wake"). Either rings for a group of at most 8 members and a start younger than 45 s,
-  with Join and Decline. A muted chat, a hidden one, Do Not Disturb and another call on never ring, and the starter's own
+  wake rings, in front of the app or behind it; a phone whose app is closed is woken by a ring wake (see "Ring wake"). Either rings for a group of at most 8 members and a start younger than 45 s,
+  in the shape of a 1:1 ring that names nobody (see "Ring"). A muted chat, a hidden one, Do Not Disturb and another call on never ring, and the starter's own
   devices never do. The ring stops on Join, on Decline (which tells the group nothing), on the call's end, when the app locks,
   when its room is found empty (see "Ring"), and at 45 s. A Join while the app is locked asks for the PIN first, and the chat's
-  banner joins after it. Nothing is ever pushed to cancel a ring.
+  banner joins after it. A ring wake is cancelled when the call ends while it can still ring (see "Ring wake").
 
 ## Mediator
 
@@ -32,37 +32,101 @@ All of this is on a connection whose session lists `gcall/1`. A whistle's sessio
   The app takes the answer only whole, with the policy `relay` and a `wss://` address. At the Tor levels the request goes
   to the mediator's onion listener, otherwise to the pinned clearnet origin, with the blob client's rules.
 - **`POST /gcall/peek`** (public, no authentication, same listeners and rules as a join): `{room, auth}`, the join's proof without
-  a pid. The answer is `{n}`, how many are in the room now; a room that is gone or expired is the 404 of a bad proof, which the
-  app takes as unknown. It names nobody, and it is the same
+  a pid. The answer is `{n}`, how many are in the room now; a room that is gone or expired is the 404 of a bad proof,
+  `{"error":"not_found"}`, which the app takes as unknown but for a ring ("Ring"). It names nobody, and it is the same
   proof a join already gives, so it tells the asker nothing it could not learn by joining.
 
 ## Ring wake
 
-An iPhone cannot ring from a message wake, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
+A message wake shows a notification and cannot ring, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
 is ACKed, the starter sends that DID a `call-relay` with `wake: {"kind": "ring"}`, `ttl_s` = `max(0, 45 - age)` with the age of
 the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from our
 group DID: the root group DID the start went from, never a linked device's DID. Only for a group of at most 8 members, a start
 queued less than 45 s ago, a call that has not ended here, never to a DID whose root is ours and never from a mailbox DID. One
 attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark and sends once more.
 
+An Android starter lets each ring wait 0 to 3 s, drawn at random for each member, so the phones are not woken at one moment, which would
+show the push service that they belong together. The start itself does not wait, and the time counts against the 45 s. A call that ends
+first rings nobody. One that ends within the 45 s cancels each ring the mediator took, after a wait of the same kind and unless a later call
+of the group is live by then, one whose start came after this one's or another member's from up to 3 s before it, whose ring the mediator
+may hold under the same token; an older call still open here says nothing, as its end may never have come. A ring whose answer was lost counts as taken. The cancel is a `call-relay` with
+`wake: {"kind": "cancel"}`, the same `auth`, `ttl_s` 60 and as `json` a direct pack of a `gcall-end`. The mediator pushes a cancel only for
+a ring whose wake went out and whose `gcall-ring` is still unread, always as a message wake and never as a VoIP push (see
+[calls](calls.md), "Cancel wake"). The frame is for no one: an app that reads a `gcall-end` on the call lane ACKs and drops it, and the end that
+counts is the group frame. Without a connection or an answer the same frame goes again under the same id while the 45 s last and no later call is
+live; a refusal ends it. A session held for the end of the call is held for the cancels too, within the same 5 s.
+
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
 followed by the DID, 32 bytes. A DID that handed us no key is not rung. The ring key is 32 random bytes and an `n`
-(`max(now_ms, previous n + 1)`) that an iPhone makes for each group DID it advertises, never a mailbox DID. It goes in a quiet
+(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises, never a mailbox DID and never on a linked device. It goes in a quiet
 `gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
-to leaves the roster, so a member who left cannot ring. A receiver keeps it per group and DID, only from a member that has not
-left, only a 32-byte key and only over a lower `n`, and forgets the key of a DID that leaves the roster; keys are never part of a
-backup. iOS advertises each group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` whenever it has a
-key, and `ring` beside the message wake only while the group has at most 8 members, is not muted (for good or for now) and not
-hidden. Android does not: it rings from the start's own wake, so a group ring to it is `not_callable` and its phone never gets a
-second ring. A `gcall-ring` that reaches Android on the call lane is ACKed and dropped. A ring with a key the DID has already
-replaced is `not_callable`, a missed ring and never a wrong one.
+to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
+another DID. A receiver keeps it per group and DID, only from a member that has not
+left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
+since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
+member that set Nyx up anew under the same DID is sent the key again over its new session. It forgets the key of a DID that leaves the roster; keys are never part of a
+backup. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
+message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
+advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
+and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the
+key is taken back and the DID says `call: false`; below it a new key goes out.
 
 On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and
 a `gcall-ring` from the DID that sent the call's start takes it over. It rings as "Group call" once the start is known, unless
 the chat is muted or hidden, the call is ours or was declined here, it is older than 45 s, the group has more than 8 members,
-or another call is on. In all of those cases, and when the start is not there within 10 s, the call is ended at once. Do Not
+or another call is on. In all of those cases, and when the start does not come in time, the call is ended at once. Do Not
 Disturb filters the report itself. Answer joins, Decline only stops this phone, and the ring stops on the call's end and at
 45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN, and the call then joins.
+
+Both apps wait for the start in the same way. The ring overtakes the mediator's queue and the start is its newest message, so the wait is
+10 s from where the queue is drained, and starts again when the queue moves. It lasts 45 s at most, from the ring's sending, or from the
+takeover once the person answered.
+
+### One ring on Android
+
+On Android the ring wake is the generic ring of a 1:1 call until the call lane says otherwise. A `gcall-ring`, which is ACKed as it is read,
+claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
+or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
+nothing. The wait for the start counts only while the app is unlocked, and the ring goes on through an app lock. The PIN on the call screen
+registers every message handler, so the start is read in a process where nothing but that screen was opened. Tor starts at the tap on
+Answer and the wait for the connection is 30 s over it, both as for a 1:1 call. The start of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
+Neither holds up the lane it came on.
+
+| The generic ring | The call | What the person gets |
+|---|---|---|
+| Rings | Live and younger than 45 s | The group call's own ring in its place |
+| Answered | Live | It joins, once the PIN is in and, at the Tor levels, the IP sheet that comes right after it is confirmed. With the start alone it rings after the 10 s |
+| Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
+| Declined | Any | Nothing more |
+| Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
+| Answered, and the app locked or another call rings since | Any | One missed call |
+| Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
+| Rings | Over, not started by the member that rang, or no start in time | One missed call |
+| Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
+| Answered | Over | "Call ended" |
+| Answered, and the IP sheet stands unanswered for 45 s | Live | "The group call is not available right now"; the call stays in its chat |
+| Answered | Not started by the member that rang, or no start in time | "The group call is not available right now"; a start that still comes has its own rule |
+| Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
+| Any | Ours, or joined or declined here | Nothing more |
+| Rings | Rings here already from its start | The generic ring ends |
+| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s or 5 s to 8 s when the ring was read under 4 s old, does not ring, once for each such call: the group may call again within those seconds |
+| Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
+
+A join after an answer opens the call's window. Android refuses that without a word when the person has left the app meanwhile, so a silent
+"Ongoing call" notification that opens the window stands until it has opened, the call is over or 5 minutes have passed. The microphone opens
+only in the window.
+
+The two windows are one screen to the person. The group call's opens with no starting window and no animation over the ring's, which shows
+"Connecting" until it is covered, 3 s at most, and it shows the same, naming nobody, until the call is up. A hang-up meanwhile counts whichever
+of the two takes it: nothing is joined, and a join on its way is taken back.
+
+A call that was answered from its ring while the app had no window of its own, in the background or not, ends in the group's chat, so that the
+person is not left on the home screen; Back leads to the chat list. That is for a call that had connected and ended with its window in front on
+an unlocked phone. The app's own lock still comes first, and the PIN of the call opens what it did before. After a ring that was declined,
+missed or failed, with another app in front, behind the phone's lock, or with Nyx open before the call, the person is back where they were.
+
+The age of the call is the relay's `age_ms` and the time since on the monotonic clock, not what the phone's own clock says. A muted, hidden or
+larger group claims nothing. A chat notification beside a generic ring makes no sound.
 
 ## Group frames
 
@@ -72,11 +136,28 @@ to the group the frame names as a member that has not left.
 | Type | Body | Sent |
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
-| `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, never alone |
-| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By an iPhone, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
+| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By a phone, for the DID it sends from, to each DID a start fans out to. Quiet |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.
+
+An end must be true, since it takes the call from everyone who is not in it. So a participant says it only when nobody else is in the
+room, whoever they are, and not while it is reconnecting to a room it lost with others in it. A receiver that is in the call with at
+least one proven member ignores the end; the last of them to leave says it again. One that is alone in the room leaves too, at once or,
+if it was reconnecting, when it is back and still alone, and announces nothing: the call's Join is gone for everyone. After a tap on a
+call button that met no member, a new call takes its place as below.
+
+Out of the call, the starter's end counts at once: it is the hang-up that stops a ring. An end from any other member is checked against
+the room, peeked once for at most 3 s. With someone in it the receiver asks again 11 s later, since the mediator keeps a count for 10 s,
+and drops the end if someone is still there. Any other answer, or none, makes the end count. A call has one such check at a time, and
+joining the call stops it. The check is kept in memory only.
+
+The end stops a ring, so it is worth sending by itself only while the phones may ring. Within 60 s of the start's ACK the member is
+online or still in the offline period the start already woke, and the mediator wakes nobody twice for it. Any later end could bring a
+wake of its own, and stays quiet. The minute is kept in memory, per call and member: after a restart of the app every end is quiet.
+A phone whose app locked during the call keeps its session until the end is queued and was tried once, 5 s at most; the device itself is
+free for another call at once. An end that was not sent by then waits in the outbox for the next session.
 
 A `call_id` seen before is ignored. A start makes one row of `group_calls`; the banner of the chat follows the lowest `call_id`
 of the open ones that no banner has hidden since the app started, and shows only while someone is in its room. A call the
@@ -92,20 +173,81 @@ counts as an answer that found someone. A call we leave while others are still i
 against answers that are unknown, so a member who stepped out sees Join and goes back to the same room. The room is peeked once,
 3 to 5 s after we leave, and one `{n: 0}` in that window hides the banner at once, even within the first 15 s: we just saw the call. The end of the call hides the banner whenever it comes, as the call stops being live. A start or an end older
 than 12 hours is dropped from the outbox. A call whose end is queued before its start left removes the start and sends nothing.
+A start that a restart of the app finds unsent is dropped too, since the starter is no longer in that call.
 
 ### Join, never a second call
 
 While a call of the group is on, the banner and the call's row offer one Join of the call the banner follows (Return for the call
 this device is in, which wins over the others). The voice and video entries of the chat menu stay, and each joins that call instead of
-starting one, the video entry too, in the way the banner's Join does. A start tapped before the banner
+starting one, the video entry with the camera on. A start tapped before the banner
 shows a call joins the open call instead, if there is one: the call this device is in, else the open calls (as the banner takes
 them) in `call_id` order, each peeked once for at most 3 s with the clock read before the peek, and the first that has someone in
 its room, is younger than 15 s, has no answer and is younger than 2 minutes, or was left by us with others in it less than
-2 minutes ago and answers nothing known, is joined. Only if none is, a new call starts. A tap while that peek runs does nothing.
+2 minutes ago and answers nothing known, is joined. Only if none is, a new call starts. While that peek runs the banner says
+"Connecting…", with nothing to tap, and a second tap on a call button does nothing.
+
+### An empty room
+
+A row can outlive its call: the end is quiet, and a phone that died sends none. So a joiner who is alone in the room gives it up. The
+time runs from its own media connection (and again from each reconnection): 8 s after a tap on a call button, 20 s after Join on the
+banner, the call's row or the ring, so a member who is reconnecting has time to be back. Anyone in the room stops it, on the roster or
+not. If they leave without having proved themself, it runs again from their leave; once a member has proved to be there, the
+joiner stays until the person hangs up. A starter waits without end.
+
+A second time runs beside it for a room that is not empty: a joiner to whom no member has proved to be there 30 s after its own media
+connection, or after its last reconnection, leaves, whoever sits in the room. Nobody who comes or goes restarts it, and the first proof
+stops it for good. The joiner does not mark the call ended and announces nothing, since others may be in it; the banner and a tap do not
+follow that call again while the app runs. A starter waits without end here too.
+
+When the first time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
+After a tap on a call button another call takes its place, after either time, with the microphone and the camera as they were and under the
+same answer to the IP sheet, since the person asked to call this group. It does so only while the call screen is in front of them and the
+app is unlocked, and only once per tap: the second empty call ends for good. A member may have begun a call meanwhile, so the open calls
+of the group, without the one just left, are asked first as a tap asks them ("The banner"), and the one that is on is joined; a new call
+starts when none is. The screen says "Connecting…" while they are asked, and a hang-up there ends everything. Otherwise the screen says
+that the call has ended.
+
+### Microphone and camera
+
+Everyone starts and joins with the microphone on, from the ring, the banner, the row or a call button. Without the microphone
+permission the app asks first, and a refusal says so and joins nothing. The camera is on only when the person's own tap was on the
+video entry. While the microphone is off, the call screen says "Your microphone is off" above its controls. A call that takes the place
+of another one (see above and below) keeps the microphone off if the person had turned it off.
 
 Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room,
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
-lower one. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
+lower one, if someone is in it: the lower room is peeked for at most 3 s. A `not_found` is never given way to. A room that is empty or
+answers nothing is asked again 4 s later, since its starter may be between two seats; it is given way to if someone is in it then, or if
+it answered nothing both times. Of several lower calls the lowest that is on is followed, so a higher one waits until those below it
+have answered. The 15 s are those between our own start and the arrival of the other. A call whose row was there when ours began is not one of the two; which came first is read from the
+rows, never from a clock. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
+
+### When a call is not started or joined
+
+A start opens the call window at once and waits there for a session with the mediator, 10 s at most. An open whose answer does not
+come (10 s) or whose connection is lost is sent again under the same frame id, three times in all. A join needs no session: it is
+an HTTP request and the SFU.
+
+A join whose request got no answer in 10 s or a 5xx, or whose room did not connect, is tried again 1 s later, then after 2 s, then every
+3 s, until 30 s after it began; the window says "Connecting" meanwhile. Each attempt is a new pseudonym, and the room of the one before is
+closed first, so nobody is in the call twice; the SFU can show our earlier seat until its own timeout, and it counts as nobody. The mediator gives a room 240 seats for its whole life, so a call takes four in a row at most
+whose rooms do not connect or are lost within 30 s, and then ends. A call that loses its room later than that asks for the next seat at once,
+and one that loses it earlier after the same waits. Over Tor each attempt after a failure has another circuit, and goes to the onion host
+that answered last, but for every third one of the call, which asks the spare. A 404, a 429 and a hang-up end it at once. Every request
+holds the room's circuit while it is on its way, so a peek or a ring that ends does not close it under a join.
+
+Every refusal is one sentence:
+
+| Reason | The person reads |
+|---|---|
+| The call's end was seen, its row is gone, the join is the mediator's 404, or the room stayed empty (see "An empty room") | This group call has ended |
+| `rate_limited` on the open, or a 429 on the join | Too many group call attempts, try again later |
+| A one-to-one or another group call is on | You are already in a call |
+| Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
+| The media did not connect over a relay | The call could not be connected |
+| No `room` token to spend | Starting a group call needs a subscription, then the paywall |
+| A linked device | Group calls work on your main device |
+| The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
 "Group calls work on your main device" before a room is named or a mark is funded.
@@ -113,12 +255,26 @@ A linked device starts and joins no call: the members seal the call's keys to th
 ### Ring
 
 A ring is watched. The room is peeked, on the route a join takes, 4 to 6 s after the ring began and then every 4 to 6 s (each wait
-drawn at random, so members' peeks do not line up). An answer of `{n: 0}` stops the ring at once. Any other answer, including an
-unknown one (offline, 404, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After`
-waits at least that long. The 45 s cap stays as the fallback. A start that is already 10 s old when it would ring is peeked once
-first, for at most 3 s: an empty room gives the plain new-message notification and no ring; an unknown or late answer rings. The
+drawn at random, so members' peeks do not line up). An answer of `{n: 0}` stops the ring at once. A 404 with the mediator's own body,
+`{"error":"not_found"}`, is asked again 2 s later, and a second one in a row stops the ring as an empty room does: a starter leaves only
+after its room was opened, so the room of a ring is not late, it is gone. Any other answer, including an unknown one (offline, a 404 with
+another body, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After` waits at least that
+long. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once first, for at most 1.5 s: an
+empty room or one `not_found` gives the plain new-message notification and no ring; an unknown or late answer rings. The
 watch ends with the ring: when the person joins or declines, when the app locks and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
 the last participant left.
+
+On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen
+intent, and "Nyx" with "Group call started" for a name. A tap on it, a locked phone or a dark screen opens the ring's own screen, which
+the app opens itself where it may draw over other apps, as for a 1:1 call. With the app in front on an unlocked phone the first group ring
+opens that screen by itself, unless a 1:1 call rings; Back leaves the ring in its notification, and so does a 1:1 ring that begins.
+While that screen shows it rings and its notification is away, as for a 1:1 call. It shows over the lock screen and closes with the
+ring. Answer asks to unlock the phone first, then for the PIN if the app is locked; a call that was joined never shows over the
+lock screen. Do Not Disturb, a mute, a hidden chat and a call that is on keep the ring away as before.
+
+A ring that nobody answered, however it stopped (the end, an empty room, the 45 s, the app lock), leaves one silent-under-Do-Not-Disturb
+"Missed call" that opens the Chats tab, since the Calls tab lists no group call. A join or a decline leaves nothing, and a later join
+takes the notice away. A start that did not ring has its "New message" and never a missed call as well.
 
 From `secret`, HKDF-SHA256 with an empty salt and 32 bytes of output: `join_token` = info `navia/gcall-join/1`; `room` = hex of
 the first 16 bytes of info `navia/gcall-room/1`; `pid_key` = `navia/gcall-pid/1`; `ratchet_salt` = `navia/gcall-salt/1`;
@@ -156,8 +312,8 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 - **Proven.** A pid is proven when a message from it opened in the ratchet session of the member its tag maps to, with matching `call`
   and `pid`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
   join token is shared by everyone who has the secret, so anyone with it can pick any pid.
-- **Shown only when proven.** A participant appears only after it is proven. After 20 s without proof it is ignored for good. A pid
-  that maps to no one on the roster is looked at again when the roster grows.
+- **Shown only when proven.** A participant appears only after it is proven, whenever that is. A pid that maps to no one on the
+  roster is looked at again when the roster grows.
 - **Heard only when proven.** Nothing is subscribed by itself. A remote track is subscribed only when it is published with GCM
   encryption and its pid holds a key, which only a proof sets; a track published with no encryption is never subscribed, since the
   SDKs play it as it comes. A camera is subscribed only while it is shown.
@@ -182,11 +338,16 @@ The key provider is given the raw key bytes (not hex), per-participant keys (`sh
 (both livekit-android 2.32.0 and the Swift SDK 2.21.0 offer it), 256-bit keys, ratchet window 16, key ring 16, frames dropped
 while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
 
-- **Hello.** When we connect, our key goes to each pid already in the room. This and a first `need` are the only sends made
-  before proof, and a member gets at most two of them per connect: a further pseudonym of that member gets a cover packet, so a
-  ghost holding many pids costs the others nothing.
+- **Before a proof.** Our key, in whatever message, is sealed only for a pid that is proven. A pid of a member gets one `need` when it
+  appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. At most eight of
+  these blind sends to one member are out per connect, and three to one pid; a further pseudonym of that member gets a cover packet, so a
+  ghost holding many pids costs the others nothing. When a pid is proven, what was sent to it blind no longer counts.
+- **Hello.** A pid that was in the room when we connected is sent our key at once when it is proven, by its `need` or by its key: the
+  key as it is, or the pending one while a switch is under way. The 1.0 apps send theirs on connect, before any proof; a room may have
+  both, and each side then hears the other in the same time or one hop later.
 - **Join.** A newcomer is sent our key only once it is proven. Proofs within 500 ms share one ratchet step, which the others follow by
-  ratchet within the window. A newcomer that is never proven causes no ratchet step.
+  ratchet within the window. A newcomer that is never proven causes no ratchet step. While a rotation waits for more leaves a newcomer
+  is not welcomed: it gets the fresh key with the others, or the current one when it asks.
 - **Leave or removal.** On a leave of someone who held our key, or a `group-remove`/`group-leave` seen during the call, the sender
   waits 3 s for more leaves (at most 10 s in all), then draws one fresh key, sends it to the proven participants that stay, replacing
   the old key in place at index 0, and uses it for its own frames 250 ms later, after the others have it. No timer runs while a
@@ -197,14 +358,18 @@ while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
   the one removed from the group, the call ends and nobody is told. There is no room-level kick: a removed member holding the
   secret can keep a seat and see the shape of the traffic until the room lapses.
 - **Reconnect.** When the room comes back under the same pseudonym, who is in it is compared with who we thought was: a missing
-  participant is a leave, an unknown one a join. Then our current key and one `need` go to every proven participant. If the seat is
+  participant is a leave, an unknown one a join. Then our current key goes to every proven participant and one `need` to
+  each participant. The blind sends of the unproven ones start again from none, since those before the drop may be lost. If the seat is
   lost and a new pseudonym is asked for, the call starts over with a new key and a hello.
-- **Early keys.** A newcomer sends its key the moment it connects, which can be before the room has told the others of it. A key
-  from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
-  does not know yet).
-- **`need`.** A newcomer is sent `need` when it appears. A participant whose key has not come 3 s after it appeared, or whose frames
-  fail to open, is sent `need`, again every 5 s until it comes; an unproven one only while its member has blind sends left. A `need`
-  is answered with the pending key if a switch is pending, otherwise with the current key, at most once per 5 s per asker.
+- **Early messages.** What a newcomer sends the moment it connects can come before the room has told the others of it. A key or a
+  `need` from a pid that is not present yet is kept and counts once that pid appears (as ringrtc keeps a media key from a device it
+  does not know yet). That pid is then sent a `need` as any other: it has no proof of us yet, and without one its next key would not
+  come to us.
+- **`need`.** A participant whose key has not come is sent `need` again, 3 s after it appeared if it was there when we connected and
+  5 s if it came later, then every 5 s until the key comes; an unproven one only while its member has blind sends left. When the frames
+  of a proven one fail to open, its key counts as not come, and it is asked at once unless that was done less than 5 s ago; the frames of
+  an unproven one ask for nothing. A `need` is answered with the pending key if a switch is pending, otherwise with the
+  current key, at most once per 5 s per asker.
 
 Media keys live in memory only; the call's `secret` is kept in `group_calls` until the call ends or 12 hours pass,
 and neither is part of a backup.
@@ -217,11 +382,17 @@ the property of sender keys, and is stated, not fixed.
 Standard: everything direct. Medium and Maximum, and a mailbox group DID: `gcall-open` goes on the Tor socket or the mailbox's own
 link, `/gcall/join` and `/gcall/peek` through the onion listener, then the per-call IP sheet of 1:1 calls is confirmed, and media and the SFU's
 signalling go from the phone's own address to the media node. Nothing is sent to the media node before the sheet is confirmed,
-for starting and for joining. The selected local candidate must be a relay candidate, or the call is left.
+for starting and for joining. The confirmation is for that one call: it ends with the call, is kept in memory only, and does not
+pass to the lower call of two started at once, which is then joined from the banner. It does pass to the call that takes the place of
+an empty one, which is the call the person asked for. A call that was not confirmed is left when the
+level is raised to Medium or Maximum during it.
+The selected local candidate must be a relay candidate, or the call is left.
 
-At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>`, on a client that shares
-no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
+At the Tor levels the join and the peek of a room use a Tor isolation key of their own, `nyx-gcall-<room>` and with `-<n>` after `n` failed joins and unanswered peeks of the banner, counted round to 7,
+on a client that shares no connection with anything else; the account's blob key is never used for them, since blob grants are issued to an account and its
 circuit would tie the room to it. The banner, a ringing call's watch, a tap and the call itself each hold the key while they ask
 about the room; the port is opened at the first request and closed when the last holder gives it back, so the banner that stops
-asking never cuts the circuit of a join in flight. Every peek has a hard budget of 3 s: the request is cancelled then and the
-answer is unknown. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.
+asking never cuts the circuit of a join in flight. A peek for a tap, a ring or the check of an end has a hard budget of 3 s, and one for
+the banner, which nobody waits for, 10 s, as a join: the request is cancelled then and the answer is unknown. A peek of the banner without
+an answer moves the room to its next key, so to a new circuit; the port before stays open for a join or a call that uses it, and the peek
+does not count towards the tries of a call. Every third peek after failures in a row asks the spare onion host. At Standard nothing changes: the clearnet address is known to the mediator from the socket anyway.

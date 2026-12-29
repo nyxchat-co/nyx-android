@@ -5,10 +5,16 @@ import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
+import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEnd
+import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
+import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
+import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.GroupRingKey
 import com.nyx.nyxchat.domain.model.Conversation
@@ -19,13 +25,20 @@ import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -58,7 +71,7 @@ class IncomingGroupCallHandlerTest {
 
         override suspend fun get(callId: String) = known[callId]
 
-        override suspend fun liveOf(groupId: String): GroupCall? = null
+        override suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long) = false
 
         override fun observeFor(groupId: String): Flow<List<GroupCall>> = emptyFlow()
 
@@ -77,7 +90,10 @@ class IncomingGroupCallHandlerTest {
         override suspend fun ringKeyOf(groupId: String, did: String): ByteArray? = null
     }
 
-    private val handler = IncomingGroupCallHandler(
+    private val callState = MutableStateFlow(GroupCallState())
+    private val controller: GroupCallController = mock { on { state } doReturn callState }
+
+    private fun handler(endCheck: GroupCallEndCheck = mock()) = IncomingGroupCallHandler(
         sender,
         calls,
         object : GroupCallAnnouncer {
@@ -86,13 +102,17 @@ class IncomingGroupCallHandlerTest {
                 return null
             }
 
-            override fun stopRing(callId: String) {
+            override fun callEnded(callId: String) {
                 unrung += callId
             }
         },
+        { controller },
+        endCheck,
         mock(),
         StorageClock { NOW },
     )
+
+    private val handler = handler()
 
     private fun conversation(type: ConversationType, id: String = GROUP) = Conversation(id, "Group", emptyList(), null, 0, false, 0, 0, type, ConversationStatus.ACTIVE, null)
 
@@ -139,6 +159,22 @@ class IncomingGroupCallHandlerTest {
     }
 
     @Test
+    fun `an end of the call this device is in counts only while nobody else is in it`() = runTest {
+        resolvesTo(ConversationType.GROUP)
+        handler.handleMessage(start)
+        val other = GroupCallParticipant("pid", MEMBER, "Member", null, muted = false, camera = false, speaking = false, proven = true)
+
+        callState.value = GroupCallState(GroupCallPhase.ACTIVE, callId = CALL, groupId = GROUP, participants = listOf(other))
+        handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
+        assertEquals(emptyList<String>(), ended)
+
+        callState.value = callState.value.copy(participants = emptyList())
+        handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
+        assertEquals(listOf(CALL), ended)
+        verify(controller, times(1)).onEndSeen(CALL)
+    }
+
+    @Test
     fun `an end closes the call of its group and stops its ring, and one for another call or group changes nothing`() = runTest {
         resolvesTo(ConversationType.GROUP)
         handler.handleMessage(start)
@@ -151,6 +187,50 @@ class IncomingGroupCallHandlerTest {
         handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), MEMBER, OUR))
         assertEquals(listOf(CALL), ended)
         assertEquals(listOf(CALL), unrung)
+    }
+
+    @Test
+    fun `an end counts at once from the starter, and from another member once nobody is in the room`() {
+        val another = "did:peer:2.another"
+        val unknown = GroupCallPeek(null)
+        class Case(val name: String, val from: String, val peeks: List<GroupCallPeek>, val closedAt: Long?, val joinsAt: Long? = null)
+        listOf(
+            Case("end from the starter", MEMBER, emptyList(), closedAt = 0),
+            Case("end from another member, 0", another, listOf(GroupCallPeek(0)), closedAt = 0),
+            Case("end from another member, 1, then 0", another, listOf(GroupCallPeek(1), GroupCallPeek(0)), closedAt = 11_000),
+            Case("end from another member, 1, then 1", another, listOf(GroupCallPeek(1), GroupCallPeek(1)), closedAt = null),
+            Case("end from another member, timeout", another, listOf(unknown), closedAt = 0),
+            Case("end from another member, 1, then unknown", another, listOf(GroupCallPeek(1), unknown), closedAt = 11_000),
+            Case("joined meanwhile", another, listOf(GroupCallPeek(1)), closedAt = null, joinsAt = 5_000),
+        ).forEach { case ->
+            runTest {
+                resolvesTo(ConversationType.GROUP)
+                whenever(sender.resolve(another)).thenReturn(ControlFrameSender.Resolved(conversation(ConversationType.GROUP), OUR))
+                known.clear()
+                ended.clear()
+                unrung.clear()
+                callState.value = GroupCallState()
+                var asked = 0
+                whenever(controller.peekOnce(any())).thenAnswer { case.peeks[asked++] }
+                val handler = handler(GroupCallEndCheck({ controller }, backgroundScope))
+                handler.handleMessage(start)
+
+                // The second says nothing new while the first is looked into
+                repeat(2) { handler.handleMessage(GroupCallCodec.endFrameOf(GroupCallEnd(GROUP, CALL), case.from, OUR)) }
+                val closed = mutableListOf<Long>()
+                for (at in 0L..30_000L step 1_000) {
+                    if (at == case.joinsAt) callState.value = GroupCallState(GroupCallPhase.JOINING, callId = CALL, groupId = GROUP)
+                    if (at == case.joinsAt?.plus(1_000)) callState.value = GroupCallState()
+                    runCurrent()
+                    if (ended.isNotEmpty() && closed.isEmpty()) closed += at
+                    advanceTimeBy(1_000)
+                }
+
+                assertEquals(case.name, listOfNotNull(case.closedAt), closed)
+                assertEquals(case.name, case.peeks.size, asked)
+                assertEquals(case.name, ended, unrung)
+            }
+        }
     }
 
     private fun ringKey(key: Any?, n: Any?, group: String = GROUP) = JSONObject()

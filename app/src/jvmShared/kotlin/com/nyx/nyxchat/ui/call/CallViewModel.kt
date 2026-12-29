@@ -8,13 +8,17 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallPresentation
+import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.pay.PaywallRequests
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,6 +31,14 @@ class CallViewModel @Inject constructor(
     val state get() = controller.get().state
     val controls get() = controller.get().controls
 
+    private val mutableAnsweredSecond = MutableStateFlow<CallId?>(null)
+
+    /** The second caller whose Answer was tapped, until it is asked through. */
+    val answeredSecond: StateFlow<CallId?> = mutableAnsweredSecond.asStateFlow()
+
+    /** The PIN pad is up, for the ring or for the second caller. */
+    val showsPinPad: Flow<Boolean> get() = combine(state, answeredSecond) { state, answered -> state.showsPinPad || state.asksPinForSecond(answered) }
+
     private val mutableName = MutableStateFlow<String?>(null)
     val name: StateFlow<String?> = mutableName.asStateFlow()
 
@@ -34,6 +46,10 @@ class CallViewModel @Inject constructor(
     val avatar: StateFlow<AvatarRef?> = mutableAvatar.asStateFlow()
 
     private var namedFor: String? = null
+
+    fun setAnsweredSecond(callId: CallId?) {
+        mutableAnsweredSecond.value = callId
+    }
 
     fun askPaywall() = paywall.open(PaywallReason.CALL)
 
@@ -71,3 +87,6 @@ class CallViewModel @Inject constructor(
 
     fun setRoute(route: CallRoute) = controller.get().setRoute(route)
 }
+
+/** The second caller, [answered] on a locked phone: the PIN comes before the answer, as it does for a ring. */
+internal fun CallState.asksPinForSecond(answered: CallId?): Boolean = secondCaller?.let { it.callId == answered && it.presentation == CallPresentation.GENERIC } == true

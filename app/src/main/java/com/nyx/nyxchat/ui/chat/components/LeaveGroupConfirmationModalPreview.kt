@@ -13,6 +13,7 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 private fun LeaveGroupConfirmationPreview() {
     MyApplicationTheme {
         LeaveGroupConfirmationContent(
+            isCreator = true,
             onConfirm = {},
             onDismiss = {},
         )

@@ -1,8 +1,8 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
-import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -66,30 +66,19 @@ object LinkCodec {
         .toString()
 
     /** Whether [text] is JSON that calls itself a link code, however well formed: what every other scanner refuses. */
-    fun isLink(text: String): Boolean {
-        if (text.length > MAX_CODE) return false
-        return try {
-            JSONObject(text).opt("kind") == KIND
-        } catch (e: JSONException) {
-            false
-        }
-    }
+    fun isLink(text: String): Boolean = text.length <= MAX_CODE && JsonText.objectOf(text)?.opt("kind") == KIND
 
     /** The code [text] holds, or null for anything that is not exactly one. */
     fun parse(text: String): LinkCode? {
         if (text.length > MAX_CODE) return null
-        return try {
-            val json = JSONObject(text)
-            if (json.opt("v") != VERSION || json.opt("kind") != KIND) return null
-            val did = (json.opt("did") as? String)?.takeIf { it.startsWith("did:") && it.length <= MAX_DID && '#' !in it } ?: return null
-            val nonce = (json.opt("nonce") as? String)?.takeIf { NONCE.matches(it) } ?: return null
-            val level = levelOf(json.opt("level") as? String) ?: return null
-            val platform = (json.opt("platform") as? String)?.takeIf { PLATFORM.matches(it) } ?: return null
-            val keys = InviteKeys.decode(json.optJSONObject("rk")) ?: return null
-            LinkCode(did, nonce, level, platform, keys)
-        } catch (e: JSONException) {
-            null
-        }
+        val json = JsonText.objectOf(text) ?: return null
+        if (json.opt("v") != VERSION || json.opt("kind") != KIND) return null
+        val did = (json.opt("did") as? String)?.takeIf { it.startsWith("did:") && it.length <= MAX_DID && '#' !in it } ?: return null
+        val nonce = (json.opt("nonce") as? String)?.takeIf { NONCE.matches(it) } ?: return null
+        val level = levelOf(json.opt("level") as? String) ?: return null
+        val platform = (json.opt("platform") as? String)?.takeIf { PLATFORM.matches(it) } ?: return null
+        val keys = InviteKeys.decode(json.optJSONObject("rk")) ?: return null
+        return LinkCode(did, nonce, level, platform, keys)
     }
 
     fun levelName(level: PrivacyLevel): String = when (level) {

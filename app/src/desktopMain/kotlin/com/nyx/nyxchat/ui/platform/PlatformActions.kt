@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.platform
 
 import androidx.compose.runtime.Composable
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.ui.gcall.GroupCallJoins
 import com.nyx.nyxchat.utils.PlatformContext
 import java.awt.Toolkit
@@ -14,8 +15,8 @@ val systemConfirmsCopy: Boolean get() = false
 
 fun openExactAlarmSettings(context: PlatformContext): Boolean = false
 
-fun showGroupCall(context: PlatformContext, joining: String? = null) {
-    if (joining != null) GroupCallJoins.request(joining, fromRing = false)
+fun showGroupCall(context: PlatformContext, join: GroupCallJoin? = null) {
+    if (join != null) GroupCallJoins.request(join)
 }
 
 fun shareText(context: PlatformContext, text: String) {

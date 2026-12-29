@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Dodirnite senzor za otisak prsta ispod\nda biste verifikovali svoj otisak.</string>
     <string name="login_use_pin_instead">Koristi PIN umesto toga</string>
     <string name="login_enter_passcode_instruction">Unesite svoju lozinku za prijavu.</string>
+    <string name="login_pin_first">Unesite PIN da biste završili ažuriranje. Posle toga se vraća biometrijsko otključavanje.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Postavite PIN</string>
@@ -333,6 +334,7 @@
     <string name="qr_generate_subtitle">Neka druga osoba skenira QR kod, podeli link ili unese reči da se povežete.</string>
     <string name="qr_generate_share_link">Podeli link</string>
     <string name="qr_generate_valid_for">Radi jednom · ističe za 24 h</string>
+    <string name="qr_generate_free_note">Ako oboje koristite Nyx besplatno, jednom od vas je potrebna pretplata ili besplatan mesec.</string>
     <string name="invite_link_share_text">Otvori ovaj link u Nyx-u da se povežeš sa mnom: %1$s\n\nRadi samo jednom i ističe za 24 sata. Nemoj ga prosleđivati.</string>
     <string name="invite_link_confirm_title">Dodati %1$s?</string>
     <string name="invite_link_confirm_body">Dodaj samo osobe od kojih to očekuješ.</string>
@@ -412,6 +414,7 @@
     <string name="group_leave_action">Napusti grupu</string>
     <string name="group_leave_confirm_title">Napustiti ovu grupu?</string>
     <string name="group_leave_confirm_body">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove.</string>
+    <string name="group_leave_confirm_body_creator">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove. Vi ste napravili ovu grupu: kada je napustite, niko neće moći da uklanja članove ni da joj promeni ime.</string>
     <string name="group_leave_confirm_confirm">Napusti</string>
     <string name="group_leave_confirm_cancel">Otkaži</string>
     <string name="group_left_banner">Napustili ste ovu grupu. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
@@ -493,7 +496,7 @@
     <string name="chat_menu_unblock">Odblokiraj</string>
     <string name="chat_menu_report">Prijavi</string>
     <string name="chat_block_title">Blokirati kontakt %1$s?</string>
-    <string name="chat_block_message">Neće moći da ti šalje poruke ni da te zove, niti će saznati za blokadu.</string>
+    <string name="chat_block_message">Neće moći da ti šalje poruke ni da te zove, niti će saznati za blokadu. U zajedničkim grupama i dalje vidite poruke jedno drugog.</string>
     <string name="chat_blocked_bar">Kontakt %1$s je blokiran.</string>
     <string name="chat_blocked_subtitle">Blokiran</string>
     <string name="chat_report_title">Prijavi %1$s</string>
@@ -549,6 +552,7 @@
     <string name="paywall_reason_group">Nove grupe zahtevaju pretplatu.</string>
     <string name="paywall_reason_call">Pozivi zahtevaju pretplatu.</string>
     <string name="paywall_reason_contact">Jednom od vas je potrebna pretplata</string>
+    <string name="paywall_reason_contact_note">Oboje koristite Nyx besplatno. Ako jedno od vas uzme pretplatu ili započne besplatan mesec, možete da ćaskate. Drugom ostaje besplatno.</string>
     <string name="paywall_reason_linked">Povezanim uređajima je potrebna pretplata naloga.</string>
     <string name="paywall_reason_settings">Izaberite paket.</string>
     <string name="paywall_reason_arrival_code">Kupite aktivacioni kod na nyxchat.co i unesite ga ovde ili nastavite besplatno.</string>

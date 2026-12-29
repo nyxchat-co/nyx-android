@@ -59,8 +59,9 @@ class CallFreshnessTest {
     }
 
     @Test
-    fun `should ring 40 s without a network time`() {
+    fun `should ring 40 s without a network time or, from a transport that names none, a send time`() {
         assertEquals(5_000L + 40_000, CallFreshness.ringWakeDeadline(receiptMs = 5_000, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
+        assertEquals(5_000L + 40_000, CallFreshness.ringWakeDeadline(receiptMs = 5_000, sentTimeMs = 0, networkNowMs = 1_700_000_000_000))
     }
 
     @Test
@@ -78,32 +79,34 @@ class CallFreshnessTest {
         assertEquals(100L + 10_000, CallFreshness.ringWakeDeadline(receiptMs = 100, sentTimeMs = sent, networkNowMs = fastDeviceNow))
     }
 
-    // a wake after its offer
+    // a wake after its call
 
     @Test
-    fun `should match a wake that left by the offer's queue time plus the 6 s presence check and 2 s`() {
-        // Given: the offer entered the queue at 10 000, so its wake left by 18 000
+    fun `should take a wake for the late one of a call by when it left the mediator and when the call was read`() {
+        class Case(val name: String, val late: Boolean, val leftAfterMs: Long, val readAfterMs: Long = 1_000, val offer: Boolean = true, val transitMs: Long? = 1_000)
         val sent = 1_700_000_000_000
-
-        // Then
-        assertTrue("sent at once", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 11_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertTrue("sent after the check", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 19_000, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertFalse("sent later", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 19_001, sentTimeMs = sent, networkNowMs = sent + 1_000))
-        assertFalse("a network clock behind FCM's reads as no transit", CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = sent, networkNowMs = sent - 5_000))
-    }
-
-    @Test
-    fun `should never match a wake past FCM's 30 s TTL, however long the network clock says it travelled`() {
-        val sent = 1_700_000_000_000
-
-        assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 48_000, sentTimeMs = sent, networkNowMs = sent + 40_000))
-        assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 48_001, sentTimeMs = sent, networkNowMs = sent + 3_600_000))
-    }
-
-    @Test
-    fun `should take a wake without a network time to have left when it arrived`() {
-        assertTrue(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_000, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
-        assertFalse(CallFreshness.wakeMatchesOffer(queuedAtMs = 10_000, receiptMs = 18_001, sentTimeMs = 1_700_000_000_000, networkNowMs = null))
+        listOf(
+            Case("sent at once", late = true, leftAfterMs = 0),
+            Case("sent at once, at the edge", late = true, leftAfterMs = 2_000),
+            Case("sent before the check", late = false, leftAfterMs = 2_001),
+            Case("sent before the check, at the edge", late = false, leftAfterMs = 4_999),
+            Case("sent after the check, as for a lost acknowledgement", late = true, leftAfterMs = 6_000),
+            Case("sent after the check, at the edge", late = true, leftAfterMs = 8_000),
+            Case("sent later", late = false, leftAfterMs = 8_001),
+            Case("sent before the check, for a call read late", late = true, leftAfterMs = 3_000, readAfterMs = 4_000),
+            Case("sent later, for a call read late", late = false, leftAfterMs = 8_001, readAfterMs = 4_000),
+            Case("an unknown way", late = true, leftAfterMs = 3_000, transitMs = null),
+            Case("an unknown way, for a group", late = false, leftAfterMs = 3_000, offer = false, transitMs = null),
+            Case("an unknown way, for a group, after the check", late = true, leftAfterMs = 6_000, offer = false, transitMs = null),
+            Case("an unknown way, later", late = false, leftAfterMs = 8_001, transitMs = null),
+            Case("on its way for all of FCM's 30 s", late = true, leftAfterMs = 8_000, transitMs = 30_000),
+            Case("on its way for longer", late = false, leftAfterMs = 7_000, transitMs = 31_001),
+        ).forEach { case ->
+            val receipt = 10_000 + case.leftAfterMs + (case.transitMs ?: 0)
+            assertEquals(case.name, case.late, CallFreshness.isLateWake(case.offer, 10_000, 10_000 + case.readAfterMs, receipt, sent, case.transitMs?.let { sent + it }))
+        }
+        assertFalse("a network clock behind FCM's reads as no transit", CallFreshness.isLateWake(true, 10_000, 14_000, 18_001, sent, sent - 5_000))
+        assertFalse("no send time reads as an unknown way", CallFreshness.isLateWake(true, 10_000, 14_000, 18_001, 0, sent))
     }
 
     // process death

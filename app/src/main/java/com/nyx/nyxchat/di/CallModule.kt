@@ -19,6 +19,7 @@ import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEventSink
+import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import dagger.Binds
 import dagger.Module
@@ -32,6 +33,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class CallModule {
     @Binds
     abstract fun bindCallEventSink(runtime: CallRuntime): CallEventSink
+
+    @Binds
+    abstract fun bindGenericRing(runtime: CallRuntime): GenericRingPort
 
     @Binds
     abstract fun bindCallController(runtime: CallRuntime): CallController

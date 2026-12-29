@@ -15,12 +15,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,22 +53,26 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.ui.components.GlassButton
-import com.nyx.nyxchat.ui.icons.NyxGlyph
+import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.platform.AppPermission
 import com.nyx.nyxchat.ui.platform.rememberPermissionRequest
 import com.nyx.nyxchat.ui.platform.rememberScreenReaderOn
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.utils.rememberPlatformContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -88,6 +97,10 @@ private val HintLift = 16.dp
 private val HintChevron = 20.dp
 private val HandleSize = ActionSize + ActionOuterRing * 2
 private val HandleBottomGap = 120.dp
+private val SmallCircle = 48.dp
+private val SmallGlyph = 24.dp
+private val CircleGap = 16.dp
+private val CardPadding = 12.dp
 
 /** The person's confirmation of the IP warning, good for one answer: taking it clears it, so a later call that rings on the same screen asks again. */
 internal class WarningConsent {
@@ -108,23 +121,33 @@ internal fun AcceptActions(callId: CallId, video: Boolean, warns: Boolean, viewM
 
 @Composable
 private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, viewModel: CallViewModel, reducedMotion: Boolean) {
+    val ask = rememberAnswer(warns) { media, warned -> viewModel.accept(media, warned, callId) }
+    IncomingActions(
+        onDecline = { viewModel.send(CallEvent.Decline) },
+        onAccept = { ask(if (video) CallMedia.VIDEO else CallMedia.AUDIO) },
+        onAcceptAudioOnly = if (video) ({ ask(CallMedia.AUDIO) }) else null,
+        reducedMotion = reducedMotion,
+    )
+}
+
+/** What an answer asks before it goes to [onAnswer]: the IP warning where the call [warns], then the permissions. */
+@Composable
+private fun rememberAnswer(warns: Boolean, onAnswer: (media: CallMedia, warned: Boolean) -> Unit): (CallMedia) -> Unit {
     var wanted by remember { mutableStateOf(CallMedia.AUDIO) }
     var confirming by remember { mutableStateOf<CallMedia?>(null) }
     val consent = remember { WarningConsent() }
+    val context = rememberPlatformContext()
+    val notifier = LocalInAppNotifier.current
     // Microphone first; a refused camera answers with audio only (`docs/protocols/calls.md`, "On the device")
     val askPermissions = rememberPermissionRequest { outcome ->
         // Taken first, so a refusal below does not leave a confirmation for the next call that rings here
         val warned = consent.take()
-        if (outcome.granted[AppPermission.Microphone] == false) return@rememberPermissionRequest
-        viewModel.accept(if (wanted == CallMedia.VIDEO && outcome.granted[AppPermission.Camera] != false) CallMedia.VIDEO else CallMedia.AUDIO, warned, callId)
-    }
-    val ask = { media: CallMedia ->
-        if (warns) {
-            confirming = media
-        } else {
-            wanted = media
-            askPermissions(callPermissions(media))
+        // An interrupted question names no permission at all, and is no grant
+        if (outcome.granted[AppPermission.Microphone] != true) {
+            notifier.show(callPermissionNotice(R.string.call_permission_microphone, outcome.canAskAgain, context))
+            return@rememberPermissionRequest
         }
+        onAnswer(if (wanted == CallMedia.VIDEO && outcome.granted[AppPermission.Camera] != false) CallMedia.VIDEO else CallMedia.AUDIO, warned)
     }
     confirming?.let { media ->
         CallIpSheet(
@@ -138,12 +161,54 @@ private fun AcceptActionsFor(callId: CallId, video: Boolean, warns: Boolean, vie
             onDismiss = { confirming = null },
         )
     }
-    IncomingActions(
-        onDecline = { viewModel.send(CallEvent.Decline) },
-        onAccept = { ask(if (video) CallMedia.VIDEO else CallMedia.AUDIO) },
-        onAcceptAudioOnly = if (video) ({ ask(CallMedia.AUDIO) }) else null,
-        reducedMotion = reducedMotion,
-    )
+    return { media ->
+        if (warns) {
+            confirming = media
+        } else {
+            wanted = media
+            askPermissions(callPermissions(media))
+        }
+    }
+}
+
+/**
+ * The card of a second caller at the top of the call screen, which names nobody. The person's Answer comes back as [answered] once the phone is
+ * unlocked for it, and is asked through then; [onAsked] takes it back, so that a refusal leaves the card to be tapped again.
+ */
+@Composable
+internal fun SecondCaller(call: CallView, answered: Boolean, onAnswer: () -> Unit, onAsked: () -> Unit, viewModel: CallViewModel) {
+    key(call.callId) {
+        val ask = rememberAnswer(call.warns) { _, warned -> viewModel.send(CallEvent.EndAndAnswerWaiting(call.callId, warned)) }
+        LaunchedEffect(answered) {
+            if (answered) {
+                onAsked()
+                ask(CallMedia.AUDIO)
+            }
+        }
+        // The circles stand beside the text while its longest word leaves them room, and under it otherwise
+        FlowRow(
+            modifier = Modifier
+                .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall)
+                .widthIn(max = Dimensions.contentMaxWidth)
+                .fillMaxWidth()
+                .glassFill(RoundedCornerShape(Dimensions.modalCornerRadius))
+                .padding(horizontal = Dimensions.spacingMedium, vertical = CardPadding),
+            horizontalArrangement = Arrangement.spacedBy(CircleGap, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.call_notification_incoming),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = NyxTheme.colors.content,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(CircleGap)) {
+                AnswerCircle(onAnswer, SmallCircle, SmallGlyph)
+                DeclineCircle({ viewModel.send(CallEvent.DeclineWaiting) }, SmallCircle, SmallGlyph)
+            }
+        }
+    }
 }
 
 @Composable
@@ -313,15 +378,14 @@ private fun HintChevrons(reducedMotion: Boolean) {
 
 @Composable
 private fun AnswerButtons(onDecline: () -> Unit, onAccept: () -> Unit, onAcceptAudioOnly: (() -> Unit)?) {
-    val green = NyxTheme.colors.onlineGreen
     val acceptAt = if (onAcceptAudioOnly == null) 1f / 3 else 1f / 4
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         ActionSlot(
             label = stringResource(R.string.call_answer),
-            ring = Modifier.acceptGlow(green),
+            ring = Modifier.acceptGlow(NyxTheme.colors.onlineGreen),
             modifier = Modifier.offset(x = maxWidth * acceptAt - ActionColumnWidth / 2),
         ) {
-            ActionCircle(Modifier.background(green, CircleShape), stringResource(R.string.call_answer), onAccept, NyxIcons.PhoneFilled, NyxTheme.colors.onContent)
+            AnswerCircle(onAccept)
         }
         if (onAcceptAudioOnly != null) {
             ActionSlot(label = null, ring = Modifier, modifier = Modifier.offset(x = maxWidth / 2 - ActionColumnWidth / 2)) {
@@ -340,7 +404,7 @@ private fun AnswerButtons(onDecline: () -> Unit, onAccept: () -> Unit, onAcceptA
             ring = Modifier,
             modifier = Modifier.offset(x = maxWidth * (1f - acceptAt) - ActionColumnWidth / 2),
         ) {
-            ActionCircle(Modifier.background(NyxTheme.colors.danger, CircleShape), stringResource(R.string.call_decline), onDecline, NyxIcons.PhoneOff, NyxTheme.colors.content)
+            DeclineCircle(onDecline)
         }
     }
 }
@@ -365,9 +429,16 @@ private fun ActionSlot(label: String?, ring: Modifier, modifier: Modifier, conte
 }
 
 @Composable
-private fun ActionCircle(fill: Modifier, description: String, onClick: () -> Unit, glyph: NyxGlyph, tint: Color) {
-    CircleButton(fill = fill, description = description, onClick = onClick) {
-        NyxIcon(glyph = glyph, contentDescription = null, modifier = Modifier.size(ControlGlyph), tint = tint)
+private fun AnswerCircle(onClick: () -> Unit, size: Dp = ActionSize, glyphSize: Dp = ControlGlyph) {
+    CircleButton(Modifier.background(NyxTheme.colors.onlineGreen, CircleShape), stringResource(R.string.call_answer), onClick, size) {
+        NyxIcon(NyxIcons.PhoneFilled, contentDescription = null, modifier = Modifier.size(glyphSize), tint = NyxTheme.colors.onContent)
+    }
+}
+
+@Composable
+private fun DeclineCircle(onClick: () -> Unit, size: Dp = ActionSize, glyphSize: Dp = ControlGlyph) {
+    CircleButton(Modifier.background(NyxTheme.colors.danger, CircleShape), stringResource(R.string.call_decline), onClick, size) {
+        NyxIcon(NyxIcons.PhoneOff, contentDescription = null, modifier = Modifier.size(glyphSize), tint = NyxTheme.colors.content)
     }
 }
 

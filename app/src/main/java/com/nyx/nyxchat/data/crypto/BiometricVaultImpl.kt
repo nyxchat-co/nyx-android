@@ -5,9 +5,11 @@ import android.security.KeyStoreException
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
+import com.nyx.nyxchat.data.security.KeystoreLockStateStaleException
 import com.nyx.nyxchat.data.security.PinAttemptManager
 import com.nyx.nyxchat.data.security.keystoreErrorCode
 import com.nyx.nyxchat.di.IoDispatcher
+import com.nyx.nyxchat.domain.auth.BiometricNotNowException
 import com.nyx.nyxchat.domain.auth.BiometricUnsupportedException
 import com.nyx.nyxchat.domain.auth.BiometricVault
 import com.nyx.nyxchat.domain.security.PresenceCheck
@@ -39,9 +41,16 @@ constructor(
     private companion object {
         val logger = Logger.taggedLogger<BiometricVaultImpl>()
         const val ENROL_REFUSALS_UNSUPPORTED = 2
+
+        /** The move takes two PIN unlocks when nothing fails. */
+        const val PIN_FIRST_UNLOCKS = 5
     }
 
     override suspend fun hasBlock(): Boolean = keyVault.hasBiometricBlock()
+
+    override suspend fun pinComesFirst(): Boolean = keyVault.moveWaitsForPin() && userPreferences.pinFirstUnlocks() < PIN_FIRST_UNLOCKS
+
+    override suspend fun onPinCameFirst() = userPreferences.setPinFirstUnlocks(userPreferences.pinFirstUnlocks() + 1)
 
     /** The PIN lockout covers the fingerprint too: while it runs, neither a prompt is prepared nor a vault opened. */
     override suspend fun prepareUnlock(): BiometricVault.UnlockCipher = withContext(ioDispatcher) {
@@ -88,7 +97,11 @@ constructor(
         if (unsupportedOnThisBuild()) throw BiometricUnsupportedException()
         val rekey = userPreferences.isBiometricRekeyPending()
         if (rekey) keyVault.removeBiometricBlock()
-        wrap.encryptCipher(preferStrongBox = !rekey)
+        try {
+            wrap.encryptCipher(preferStrongBox = !rekey)
+        } catch (e: KeystoreLockStateStaleException) {
+            throw BiometricNotNowException(e)
+        }
     }
 
     /**

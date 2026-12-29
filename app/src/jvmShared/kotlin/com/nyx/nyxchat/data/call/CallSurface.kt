@@ -21,6 +21,12 @@ interface CallSurface {
     /** The generic "Missed call" notification. */
     fun postMissedCall()
 
+    /** Takes back what [postMissedCall] posted. */
+    fun clearMissedCall() = Unit
+
+    /** The same for the last one alone: a notification that stood before it stays. */
+    fun takeBackMissedCall() = Unit
+
     /** Starts the call service for a call that is engaged. */
     fun hostCall()
 
@@ -38,6 +44,11 @@ interface CallSurface {
 
     /** The call screen is on screen or gone: the ring moves between the notification and the screen at the next [raiseRing]. */
     fun setScreenVisible(visible: Boolean)
+
+    /** The ring of a push is up, or over ([com.nyx.nyxchat.domain.notification.PushRingNotices]). */
+    fun pushRingStarted() = Unit
+
+    fun pushRingOver(opened: Boolean) = Unit
 
     /** Dial the mediator from the foreground and drain the call lane (`FETCHING`). */
     fun fetchCallLane()

@@ -45,6 +45,8 @@ import com.nyx.nyxchat.domain.chat.DoubleTapRules
 import com.nyx.nyxchat.domain.chat.EditRules
 import com.nyx.nyxchat.domain.chat.PinRules
 import com.nyx.nyxchat.domain.control.VerifyLinkCodec
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DoubleTapKind
@@ -173,6 +175,8 @@ fun ChatScreen(
     val startCall = rememberCallStarter(callViewModel)
     val liveGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.live(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
     val engagedGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.engagedCallIdIn(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
+    val groupAsking by groupCallViewModel.asking.collectAsStateWithLifecycle()
+    val groupStrip = liveGroupCall != null || groupAsking
     val groupHeader = if (isGroupChat) groupCallHeader(groupEntry, liveGroupCall, engagedGroupCall) else GroupCallHeader.Hidden
     val headerJoin = groupHeader as? GroupCallHeader.Join
     // A group whose call is on keeps the starts: a tap on either joins that call
@@ -184,19 +188,20 @@ fun ChatScreen(
     val notifier = LocalInAppNotifier.current
     val scope = rememberCoroutineScope()
     // The one way into a group call that is on, from the header, the menu, the strip and its row: never a second call
-    val joinGroupCall: (String) -> Unit = { callId ->
+    val joinGroupCall: (GroupCallJoin) -> Unit = { join ->
         when {
-            callId == engagedGroupCall -> showGroupCall(context)
-            groupCallViewModel.isBusy() -> notifier.show(R.string.call_busy, NoticeTone.Info)
-            else -> showGroupCall(context, joining = callId)
+            join.callId == engagedGroupCall -> showGroupCall(context)
+            groupCallViewModel.isBusy() -> notifier.show(R.string.gcall_error_busy, NoticeTone.Info)
+            else -> showGroupCall(context, join)
         }
     }
     val requestCall: (CallMedia) -> Unit = { media ->
+        val joinTapped = { callId: String -> joinGroupCall(GroupCallJoin(callId, GroupCallOrigin.CALL_BUTTON, media == CallMedia.VIDEO)) }
         when {
             !isGroupChat -> startCall(conversationId, media, callEntry)
-            headerJoin != null -> joinGroupCall(headerJoin.callId)
+            headerJoin != null -> joinTapped(headerJoin.callId)
             // A call the strip is still asking the room about is joined too
-            else -> groupCallViewModel.callOrJoin(conversationId, start = { startGroupCall(conversationId, media == CallMedia.VIDEO, groupEntry) }, join = joinGroupCall)
+            else -> groupCallViewModel.callOrJoin(conversationId, start = { startGroupCall(conversationId, media == CallMedia.VIDEO, groupEntry) }, join = joinTapped)
         }
     }
 
@@ -237,7 +242,7 @@ fun ChatScreen(
     val pinBanner by pinsViewModel.banner.collectAsStateWithLifecycle()
     val remindersViewModel: NoteRemindersViewModel = hiltViewModel()
     var groupStripHeightPx by remember { mutableIntStateOf(0) }
-    val bannerHeightPx = (if (pinBanner == null) 0 else pinBannerHeightPx) + (if (liveGroupCall == null) 0 else groupStripHeightPx)
+    val bannerHeightPx = (if (pinBanner == null) 0 else pinBannerHeightPx) + (if (groupStrip) groupStripHeightPx else 0)
     val pinnedIds = remember(pins) { pins.mapTo(HashSet()) { it.messageId } }
     val knownMemberDids = uiState.knownMemberDids
     val payViewModel: ChatPayViewModel = hiltViewModel()
@@ -470,7 +475,7 @@ fun ChatScreen(
                                 onReply = viewModel::startReply,
                                 onQuoteClick = viewModel::jumpToMessage,
                                 onPinLineClick = viewModel::jumpToRef,
-                                onLiveCallClick = if (isGroupChat) joinGroupCall else null,
+                                onLiveCallClick = if (isGroupChat) ({ joinGroupCall(GroupCallJoin(it, GroupCallOrigin.STRIP)) }) else null,
                                 onNeedsSubscriptionClick = payViewModel::openPaywall,
                                 onLinkClick = openLink,
                                 onLinkCopy = copyLink,
@@ -529,10 +534,10 @@ fun ChatScreen(
                         .onSizeChanged { pinBannerHeightPx = it.height },
                 )
             }
-            liveGroupCall?.let { call ->
+            if (groupStrip) {
                 GroupCallStrip(
-                    inIt = call.callId == engagedGroupCall,
-                    onClick = { joinGroupCall(call.callId) },
+                    inIt = liveGroupCall != null && liveGroupCall?.callId == engagedGroupCall,
+                    onClick = liveGroupCall?.let { call -> ({ joinGroupCall(GroupCallJoin(call.callId, GroupCallOrigin.STRIP)) }) },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset { IntOffset(0, listTopPx + (if (pinBanner == null) 0 else pinBannerHeightPx)) }

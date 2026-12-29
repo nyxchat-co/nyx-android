@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto\nper verificare la tua impronta.</string>
     <string name="login_use_pin_instead">Usa PIN invece</string>
     <string name="login_enter_passcode_instruction">Inserisci il tuo codice di accesso per accedere.</string>
+    <string name="login_pin_first">Inserisci il tuo PIN per completare l\'aggiornamento. Poi torna lo sblocco biometrico.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Imposta un PIN</string>
@@ -334,6 +335,7 @@
     <string name="qr_generate_subtitle">Lascia che l\'altra persona scansioni il codice QR, condivida un link o inserisca le parole per connettervi.</string>
     <string name="qr_generate_share_link">Condividi link</string>
     <string name="qr_generate_valid_for">Funziona una volta · scade tra 24 h</string>
+    <string name="qr_generate_free_note">Se usate entrambi Nyx gratis, uno di voi ha bisogno di un abbonamento o del mese gratis.</string>
     <string name="invite_link_share_text">Apri questo link in Nyx per connetterti con me: %1$s\n\nFunziona una sola volta e scade dopo 24 ore. Non inoltrarlo.</string>
     <string name="invite_link_confirm_title">Aggiungere %1$s?</string>
     <string name="invite_link_confirm_body">Aggiungi solo persone da cui te lo aspetti.</string>
@@ -413,6 +415,7 @@
     <string name="group_leave_action">Esci dal gruppo</string>
     <string name="group_leave_confirm_title">Uscire da questo gruppo?</string>
     <string name="group_leave_confirm_body">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo.</string>
+    <string name="group_leave_confirm_body_creator">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo. Hai creato tu questo gruppo: dopo la tua uscita nessuno potrà rimuovere membri o rinominarlo.</string>
     <string name="group_leave_confirm_confirm">Esci</string>
     <string name="group_leave_confirm_cancel">Annulla</string>
     <string name="group_left_banner">Sei uscito da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>
@@ -494,7 +497,7 @@
     <string name="chat_menu_unblock">Sblocca</string>
     <string name="chat_menu_report">Segnala</string>
     <string name="chat_block_title">Bloccare %1$s?</string>
-    <string name="chat_block_message">Non potrà scriverti né chiamarti, e non riceverà alcun avviso.</string>
+    <string name="chat_block_message">Non potrà scriverti né chiamarti, e non riceverà alcun avviso. Nei gruppi in comune continuerete a vedere i messaggi l\'uno dell\'altro.</string>
     <string name="chat_blocked_bar">Hai bloccato %1$s.</string>
     <string name="chat_blocked_subtitle">Bloccato</string>
     <string name="chat_report_title">Segnala %1$s</string>
@@ -550,6 +553,7 @@
     <string name="paywall_reason_group">I nuovi gruppi richiedono un abbonamento.</string>
     <string name="paywall_reason_call">Le chiamate richiedono un abbonamento.</string>
     <string name="paywall_reason_contact">Uno di voi ha bisogno di un abbonamento</string>
+    <string name="paywall_reason_contact_note">Usate entrambi Nyx gratis. Se uno di voi si abbona o inizia il mese gratis, potete chattare. Per l’altro resta gratis.</string>
     <string name="paywall_reason_linked">I dispositivi collegati richiedono l’abbonamento dell’account.</string>
     <string name="paywall_reason_settings">Scegli un piano.</string>
     <string name="paywall_reason_arrival_code">Acquista un codice di attivazione su nyxchat.co e riscattalo qui o continua gratis.</string>

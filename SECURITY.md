@@ -121,7 +121,15 @@ The PIN is never stored, in any form. The key vault (`data/crypto/KeyVault`, the
 at PIN setup and wrapped under a key-encryption key (KEK). The KEK is derived from the PIN with
 Argon2id and an HMAC-SHA256 under `AndroidKeystorePinMacKey`, a non-exportable Keystore key
 (signing only, StrongBox when the device has one, no user authentication, so the PIN screen can
-use it). A PIN is right when its KEK opens the vault's AES-GCM PIN block: the GCM tag is the check.
+use it). On Android 9 to 11 and from Android 15 a new vault's key is also usable only while the
+device is unlocked; on Android 12 to 14 it is made without that restriction. A vault whose key has the
+restriction moves to a key without it on Android 12 to 14, and on other versions once the Keystore
+refused its key on an unlocked phone; the move runs at unlocks with the PIN, not with a fingerprint,
+so while a step of it is due the login shows the PIN pad before the fingerprint prompt, for up to
+five such unlocks. From Android 15 the Keystore keeps its own note of whether the phone is locked, and a
+fingerprint unlock under a window over the lock screen can leave that note wrong: the system is then asked
+for the phone's own PIN or pattern, which corrects it, and the vault keeps its key. The old key stays until the vault is erased. A PIN is right when its KEK opens the vault's
+AES-GCM PIN block: the GCM tag is the check.
 A PIN is exactly six digits and the salt is in the vault header, so the Argon2id output of all 10^6
 PINs can be computed anywhere: neither the PIN's length nor the Argon2id cost protects it. What does
 is that each guess needs one HMAC under this device's Keystore key, which never leaves the hardware
@@ -130,7 +138,8 @@ TEE is used, and a key the Keystore reports as software-only is logged as a secu
 Whoever copies the vault off the device cannot search the PINs offline. Guesses through the app also
 meet its attempt counter and lockout. Code running as the app on an unlocked, compromised phone can
 still drive the Keystore key itself, one guess per Keystore call, and try all 1,000,000 PINs in
-hours; the lockout does not stop it, and the key is not bound to user authentication. Binding it was
+hours, and under a key without the unlocked-device restriction while the phone is locked too; the
+lockout does not stop it, and the key is not bound to user authentication. Binding it was
 weighed and refused: it would put the system credential or a biometric in front of every unlock, do
 nothing on a phone with no secure lock screen, destroy the key (and the vault) when the lock screen
 is removed or a fingerprint is enrolled, and, inside an authentication window, still not slow the
@@ -183,7 +192,7 @@ magic "NYXKV2"(6) | flags u8 | argon m_kib u32 | argon t u8 | argon p u8 | pinSa
 | pinNonce[12]    | pinCt[80]     64 key bytes + the GCM tag, AAD = header with the flags zeroed
 | bioIv[12]       | bioCt[80]     zero-filled when the biometric flag is clear, AAD = magic + bioIv
 | duressNonce[12] | duressCt[80]  random bytes when no duress PIN is set, AAD = PIN AAD + "duress"
-| duressMark[32]                  random bytes when no duress PIN is set
+| duressMark[32]                  random bytes when no duress PIN is set, or the "moved" mark below
 ```
 
 There is no reader for the earlier `NYXKV1` layout: nothing was live, and a vault of the old length
@@ -202,7 +211,10 @@ of duress.
   when no duress PIN is set. Nothing on disk says whether one is set: no flag in the header, no
   preference, no database column, no marker file. `duressMark` is an HMAC, under a key derived from
   the data keys, over the slot, so "is one set" is readable only with the keys in the `KeyGate`
-  (`KeyVault.duressPinSet`, asked only after a PIN step-up).
+  (`KeyVault.duressPinSet`, asked only after a PIN step-up). When the vault's move to another
+  Keystore key turned a duress PIN off, the same field holds an HMAC under a second such key until
+  the notice about it is confirmed (`KeyVault.duressPinDropped`); without the data keys it is random
+  bytes like the rest. The notice shows only in a session where the PIN was typed.
 - One PIN check (`KeyVault.unlockLocked`) is the only path for the login, the step-up, change PIN
   and the duress screen. It does one Argon2id run and one Keystore MAC, expands two keys from them
   by HKDF (`nyx-kek-v1` for the PIN block, `nyx-duress-v1` for the duress block) and always tries
@@ -219,15 +231,19 @@ of duress.
   walk around a lockout; the login screen offers the PIN pad, and the fingerprint comes back when the lockout ends. A biometric cannot
   set, change or remove the duress PIN: the step-up is PIN only. At every other PIN prompt (step-up,
   change PIN, the duress screen itself) the duress PIN wipes, since it is the same code path.
-- Every write of the slot re-verifies the real PIN in the same critical section. A PIN change
-  always turns the duress PIN off (its block is bound to the salt, which a change redraws) and the
-  screen says so. The vault is device-bound and never in a backup, so a restored device has none.
+- Every write of the slot re-verifies the real PIN in the same critical section, except the one
+  that follows a confirmed notice, which replaces random bytes with others. A PIN change, or the
+  vault's move to another Keystore key, always turns the duress PIN off (its block is bound to the
+  salt, which both redraw) and the app says so; a notice that was closed without a confirmation comes
+  again, and a PIN change says it too. The vault is device-bound and never in a backup, so a restored
+  device has none.
 
 #### What happens when it is typed
 
-1. Inside the vault's critical section, before the check returns: the Keystore KEK MAC key
-   (`nyx_kek_mac_key`) is deleted, then the biometric wrap key, then the vault file is overwritten
-   with random bytes, deleted, and its temp file with it. The SQLCipher database, `navia.db` (both
+1. Inside the vault's critical section, before the check returns: both Keystore KEK MAC keys
+   (`nyx_kek_mac_key` and `nyx_kek_mac_key_unbound`) are deleted, then the biometric wrap
+   key, then the vault file is overwritten with random bytes, deleted, and its temp file with it. The
+   SQLCipher database, `navia.db` (both
    keys live only in the vault), the attachments (ciphertext) and the encrypted preferences (their
    master key is a Keystore entry) are unrecoverable from this point, even if nothing after it runs.
 2. `DuressWipe`, on the application scope and not cancellable: the key gate closed; the session
@@ -391,9 +407,9 @@ val encryptedPrefs = EncryptedSharedPreferences.create(
 #### What is readable before the PIN
 
 `UserPreferences` opens without a PIN, so it holds only what the login screen and the app lock
-need: the setup flag (the start destination), the biometrics choice (the login layout), the PIN
-attempts and the lock timeout (checked before a PIN), and the language and theme the login is drawn
-in. The rest is device state: transport and download settings, the restore markers, the device
+need: the setup flag (the start destination), the biometrics choice and how many logins put the PIN
+before the fingerprint (the login layout), the PIN attempts and the lock timeout (checked before a
+PIN), and the language and theme the login is drawn in. The rest is device state: transport and download settings, the restore markers, the device
 epoch, the DID the release probe is sent to (never advertised) and the directory rollback floor.
 
 The display name, avatar and mediator DID are the `account` row of the SQLCipher database, so a

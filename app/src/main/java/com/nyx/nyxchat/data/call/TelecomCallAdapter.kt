@@ -44,6 +44,9 @@ import javax.inject.Singleton
  * `AudioManager.setCommunicationDevice` or `startBluetoothSco`. A Telecom failure never ends the
  * call: the app logs the type and goes on without a system call.
  *
+ * The call is registered as one that cannot be held: Telecom ends it for a cellular call the person answers, as the iPhone does.
+ * Telecom never tells the person of a held call, and one the other side of the cellular call hung up on stays held.
+ *
  * core-telecom 1.0.1 has no way to refuse a system answer (`onAnswer` returns nothing); an answer
  * from a car or a headset while no PIN has been entered is handed to the state machine, which
  * declines to take it, and the ring screen is raised again so the user reaches the PIN.
@@ -112,6 +115,8 @@ class TelecomCallAdapter @Inject constructor(
             }
             return
         }
+        // The call this one takes the place of leaves Telecom first: beside a call that cannot be held no other becomes active
+        if (followedCallId != null) end()
         answerWanted = false
         answered = false
         followedCallId = call.callId.value
@@ -189,7 +194,7 @@ class TelecomCallAdapter @Inject constructor(
     private fun begin(incoming: Boolean, video: Boolean) {
         job?.cancel()
         control = null
-        val group = groupHooks != null
+        val hooks = groupHooks
         job = scope.launch {
             try {
                 val manager = CallsManager(context)
@@ -198,23 +203,23 @@ class TelecomCallAdapter @Inject constructor(
                     registered = true
                 }
                 // A group call starts on the loudspeaker unless a headset is connected; the person's pick follows from there
-                val starting = if (group) withTimeoutOrNull(STARTING_ENDPOINTS_MS) { manager.getAvailableStartingCallEndpoints().first() } else null
+                val starting = if (hooks != null) withTimeoutOrNull(STARTING_ENDPOINTS_MS) { manager.getAvailableStartingCallEndpoints().first() } else null
                 val start = starting?.let { endpoints -> groupStartRoute(endpoints.mapNotNull { routeOf(it.type) }) }
                 val attributes = CallAttributesCompat(
                     GENERIC_NAME,
                     Uri.parse(GENERIC_ADDRESS),
                     if (incoming) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
                     if (video) CallAttributesCompat.CALL_TYPE_VIDEO_CALL else CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
-                    CallAttributesCompat.SUPPORTS_SET_INACTIVE,
+                    callCapabilities = 0,
                     preferredStartingCallEndpoint = starting?.firstOrNull { start != null && routeOf(it.type) == start },
                 )
                 manager.addCall(
                     attributes,
-                    { _ -> if (groupHooks == null && !runtime.get().handle(CallEvent.SystemAnswer)) surface.get().raiseRing(runtime.get().state.value.ringsWithSound) },
-                    { _ -> runtime.get().handle(CallEvent.HangUp) },
-                    // Telecom holds the call (another call, the car): nothing is sent until it is active again
-                    { runtime.get().setHeld(false) },
-                    { runtime.get().setHeld(true) },
+                    { _ -> if (hooks == null && !runtime.get().handle(CallEvent.SystemAnswer)) surface.get().raiseRing(runtime.get().state.value.ringsWithSound) },
+                    { _ -> if (hooks != null) hooks.hangUp() else runtime.get().handle(CallEvent.HangUp) },
+                    // Not expected of a call registered without hold; one held all the same sends nothing until it is active again
+                    { if (hooks != null) hooks.held(false) else runtime.get().setHeld(false) },
+                    { if (hooks != null) hooks.held(true) else runtime.get().setHeld(true) },
                 ) {
                     control = this
                     sendAnswerIfReady()

@@ -2549,24 +2549,25 @@ class InviteRepositoryImplTest {
 
     @Test
     fun `should mint a QR payload its own scanner accepts`() = runTest {
-        // Given - a display name longer than the scanner's limit
-        val longName = "N".repeat(120)
+        // Given - display names longer than the scanner's limit, one with an emoji across it
         stubInviteGeneration()
+        val capped = mapOf("N".repeat(120) to "N".repeat(64), "N".repeat(63) + "😀😀" to "N".repeat(63), "😀".repeat(40) to "😀".repeat(32))
+        for ((longName, expected) in capped) {
+            // When
+            val generated = repository().generateInviteLink(longName)
 
-        // When
-        val generated = repository().generateInviteLink(longName)
+            // Then - the generator must never mint a code its own scanner would reject
+            assertTrue("Expected success but was $generated", generated.isSuccess)
+            val payload = generated.getOrThrow()
 
-        // Then - the generator must never mint a code its own scanner would reject
-        assertTrue("Expected success but was $generated", generated.isSuccess)
-        val payload = generated.getOrThrow()
+            val scanner = QrScanRepositoryImpl(mock())
+            val validation = scanner.validateConnectionCode(payload)
+            assertTrue(validation is Result.Success)
+            assertTrue("Scanner rejected our own QR payload: $payload", (validation as Result.Success).data)
 
-        val scanner = QrScanRepositoryImpl(mock())
-        val validation = scanner.validateConnectionCode(payload)
-        assertTrue(validation is Result.Success)
-        assertTrue("Scanner rejected our own QR payload: $payload", (validation as Result.Success).data)
-
-        // and the name is capped rather than the whole payload being refused
-        assertEquals(64, JSONObject(payload).getString("name").length)
+            // and the name is capped rather than the whole payload being refused
+            assertEquals(expected, JSONObject(payload).getString("name"))
+        }
     }
 
     @Test

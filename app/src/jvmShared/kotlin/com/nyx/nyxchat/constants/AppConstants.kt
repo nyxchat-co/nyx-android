@@ -703,7 +703,7 @@ object AppConstants {
         const val PENDING_REQUEST_TTL_MS = PENDING_CONNECTION_TTL_MS + CODE_REQUEST_WINDOW_MS // 8 days
 
         /**
-         * How long a main connection has to hold before all that waited at the mediator when it came up is taken as
+         * How long a main connection has to go without a delivery before all that waited at the mediator is taken as
          * received, so that an invite with no request can go: twice the 60 s after which the mediator sends an unACKed
          * delivery again.
          */

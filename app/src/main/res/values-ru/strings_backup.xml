@@ -49,6 +49,7 @@
     <string name="backup_error_newer">Эта резервная копия создана в более новой версии Nyx. Сначала обновите Nyx.</string>
     <string name="backup_error_not_fresh">На этом телефоне уже есть аккаунт. Восстановление работает только на новой установке.</string>
     <string name="backup_error_io">Не удалось прочитать резервную копию. Повторите попытку.</string>
+    <string name="backup_error_no_space">На этом устройстве не хватает свободного места. Освободите место и повторите попытку.</string>
     <string name="welcome_restore">Восстановить</string>
     <string name="welcome_restore_choice_title">Перенесите аккаунт сюда</string>
     <string name="welcome_restore_choice_message">Сначала вы выберете PIN-код для этого телефона. Для переноса оба телефона должны быть в одной сети Wi-Fi.</string>

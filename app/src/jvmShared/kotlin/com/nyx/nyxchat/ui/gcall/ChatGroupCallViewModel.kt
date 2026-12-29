@@ -9,30 +9,31 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
-import com.nyx.nyxchat.domain.gcall.GroupCallStatus
-import com.nyx.nyxchat.domain.gcall.PEEK_BUDGET_MS
+import com.nyx.nyxchat.domain.gcall.STRIP_GRACE_MS
+import com.nyx.nyxchat.domain.gcall.STRIP_UNANSWERED_MS
+import com.nyx.nyxchat.domain.gcall.openCalls
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -67,26 +68,6 @@ fun groupCallHeader(entry: GroupCallEntry, live: GroupCall?, engagedCallId: Stri
     else -> GroupCallHeader.Call
 }
 
-/**
- * Whether a start of the group joins [call] instead, for a call the strip has not shown yet: with people in its room, while its
- * starter may still be connecting, with no answer while the strip would still show it, or with no answer within
- * [GroupCallSightings.LEFT_LIVE_MS] of our leaving it with others in it ([leftAt]). A definite empty answer ends that window.
- */
-fun joinsInstead(call: GroupCall, answer: GroupCallPeek, nowMs: Long, leftAt: Long? = null): Boolean {
-    if (leftAt != null && nowMs - leftAt < GroupCallSightings.LEFT_LIVE_MS && answer.count == null) return true
-    val age = nowMs - call.receivedAtMs
-    return when (val count = answer.count) {
-        null -> age < STRIP_UNANSWERED_MS
-        else -> count > 0 || age < STRIP_GRACE_MS
-    }
-}
-
-/**
- * The open calls of a group a strip, the header or a tap may follow, lowest call id first (`docs/protocols/group-calls.md`, "The strip"):
- * live, with their secret, and not [hidden] by a strip in this run of the app. Every member sorts the same way, so all land in one room.
- */
-fun openCalls(all: List<GroupCall>, hidden: Set<String>): List<GroupCall> = all.filter { it.status == GroupCallStatus.LIVE && it.secret != null && it.callId !in hidden }.sortedBy { it.callId }
-
 /** The call a group's strip follows: the one this device is in, [engagedCallId], else the lowest open call. */
 fun followedCall(all: List<GroupCall>, hidden: Set<String>, engagedCallId: String?): GroupCall? = all.firstOrNull { it.callId == engagedCallId && it.secret != null } ?: openCalls(all, hidden).firstOrNull()
 
@@ -97,12 +78,6 @@ fun withLiveCall(rows: List<CallLogRow>, live: GroupCall?): List<CallLogRow> = i
 const val STRIP_PEEK_MIN_MS = 4_000L
 
 const val STRIP_PEEK_MAX_MS = 5_000L
-
-/** An empty room this soon after the start may only be a starter that has not connected yet: such an answer hides nothing. */
-const val STRIP_GRACE_MS = 15_000L
-
-/** How long a strip shows with no whole peek answer: since the start, or since the last answer that found someone in the room. */
-const val STRIP_UNANSWERED_MS = 120_000L
 
 /** How soon after we leave a call the strip's room is peeked, drawn within these bounds so members' peeks do not line up. */
 const val AFTER_LEAVING_MIN_MS = 3_000L
@@ -249,38 +224,29 @@ class ChatGroupCallViewModel @Inject constructor(
         hidden = { sightings.hide(it.callId) },
     )
 
-    /**
-     * The call a start of [groupId] joins instead, for a tap that came before the strip showed it; null when a start is right. The call
-     * this device is in comes first; then the open calls in id order, each peeked for [PEEK_BUDGET_MS] at most, the first that
-     * [joinsInstead] says is on.
-     */
+    /** The call a start of [groupId] joins instead, for a tap that came before the strip showed it; null when a start is right. The call this device is in comes first. */
     suspend fun callToJoin(groupId: String): String? {
         val calls = controller.get()
-        calls.state.value.takeIf { it.isEngaged && it.groupId == groupId }?.callId?.let { return it }
-        for (call in openCalls(calls.callsOf(groupId).firstOrNull().orEmpty(), sightings.hidden.value)) {
-            // Read before the peek, so a peek that takes its whole budget does not age the call past a rule
-            val at = System.currentTimeMillis()
-            calls.startPeeking(call)
-            val answer = try {
-                withTimeoutOrNull(PEEK_BUDGET_MS) { calls.peek(call) } ?: GroupCallPeek(null)
-            } finally {
-                calls.stopPeeking(call)
-            }
-            if (joinsInstead(call, answer, at, sightings.leftLiveAt(call.callId))) return call.callId
-        }
-        return null
+        return calls.state.value.takeIf { it.isEngaged && it.groupId == groupId }?.callId ?: calls.callToJoin(groupId)
     }
 
-    private var tap: Job? = null
+    private val answering = MutableStateFlow(false)
+
+    /** A tap on a call button still asks the rooms whether a call is on; the strip says so meanwhile. */
+    val asking: StateFlow<Boolean> = answering.asStateFlow()
 
     /**
      * A tap on a group's call button with no call shown yet: [join] the call that is on ([callToJoin]), else [start] one. A tap while
-     * the last one still asks the room does nothing.
+     * the last one is still [asking] does nothing.
      */
     fun callOrJoin(groupId: String, start: () -> Unit, join: (String) -> Unit) {
-        if (tap?.isActive == true) return
-        tap = viewModelScope.launch {
-            val open = callToJoin(groupId)
+        if (!answering.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            val open = try {
+                callToJoin(groupId)
+            } finally {
+                answering.value = false
+            }
             if (open != null) join(open) else start()
         }
     }
@@ -294,9 +260,9 @@ class ChatGroupCallViewModel @Inject constructor(
 
     suspend fun needsWarning(groupId: String): Boolean = unlessLocked(true) { controller.get().needsWarning(groupId) }
 
-    /** Starts the call; [onStarted] opens the call window once the call layer took it. */
-    fun start(groupId: String, video: Boolean, warned: Boolean, onStarted: () -> Unit) {
-        viewModelScope.launch { if (unlessLocked(false) { controller.get().start(groupId, video, warned) }) onStarted() }
+    /** Starts the call; [onResult] hears why the call layer did not take it, or null once it did. A locked app says nothing: the PIN screen is in front. */
+    fun start(groupId: String, video: Boolean, warned: Boolean, onResult: (GroupCallFailure?) -> Unit) {
+        viewModelScope.launch { unlessLocked(Unit) { onResult(controller.get().start(groupId, video, warned)) } }
     }
 
     private fun rowOf(call: GroupCall): CallLogRow {

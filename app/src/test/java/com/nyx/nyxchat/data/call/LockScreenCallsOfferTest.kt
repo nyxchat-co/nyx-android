@@ -62,6 +62,20 @@ class LockScreenCallsOfferTest {
     }
 
     @Test
+    fun `should show no sheet and not fail where nothing can be stored`() = runTest {
+        // Given - a directory that cannot be made, as on a full disk
+        val offer = newOffer(File(folder.newFile("not-a-directory"), "offered"))
+
+        // When
+        offer.onMissedCall()
+        offer.onHiddenRing()
+        offer.shown()
+
+        // Then
+        assertEquals(listOf(false, false), listOf(offer.visible.first(), offer.ringHidden.value))
+    }
+
+    @Test
     fun `should not show the sheet off ColorOS or with the permission granted`() = runTest {
         // Given
         colorOs = false
@@ -92,5 +106,34 @@ class LockScreenCallsOfferTest {
         // Then
         assertEquals(listOf(false, false), listOf(underDnd, inACall))
         assertTrue(offer.visible.first())
+    }
+
+    @Test
+    fun `should name the switches once after a hidden ring, whatever became of the sheet for the permission`() = runTest {
+        // Given - the first sheet has been and gone, and the permission is granted
+        newOffer().also { it.onMissedCall() }.run {
+            shown()
+            dismiss()
+        }
+        overlayGranted = true
+
+        // When - a ring was hidden, and the process died before the app was opened
+        newOffer().onHiddenRing()
+        val offer = newOffer()
+        val due = offer.visible.first()
+        offer.shown()
+        val up = offer.visible.first()
+        offer.dismiss()
+        offer.onHiddenRing()
+        val again = offer.visible.first()
+        overlayGranted = false
+        val restarted = newOffer().also {
+            it.onHiddenRing()
+            it.onMissedCall()
+        }
+
+        // Then
+        assertEquals(listOf(true, true, false, false), listOf(due, up, again, restarted.visible.first()))
+        assertTrue(restarted.ringHidden.value)
     }
 }

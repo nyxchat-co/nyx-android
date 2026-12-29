@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">Partage de votre écran</string>
     <string name="lock_screen_calls_title">Afficher les appels sur l\'écran de verrouillage</string>
     <string name="lock_screen_calls_message">Votre téléphone masque les appels Nyx derrière l\'écran de verrouillage. Autorisez Nyx à s\'afficher par-dessus les autres applications pour que les appels apparaissent en plein écran.</string>
+    <string name="lock_screen_calls_hidden_title">Les appels restent masqués sur votre écran de verrouillage</string>
+    <string name="lock_screen_calls_hidden_message">Quelqu\'un a appelé pendant que votre téléphone était verrouillé, mais votre téléphone ne l\'a pas affiché. Activez ces quatre options pour Nyx : Écran de verrouillage, Bannière, Sonnerie, Vibreur.</string>
     <string name="lock_screen_calls_open">Ouvrir les paramètres</string>
     <string name="lock_screen_calls_not_now">Pas maintenant</string>
     <string name="auto_launch_title">Recevoir les appels quand Nyx est fermé</string>

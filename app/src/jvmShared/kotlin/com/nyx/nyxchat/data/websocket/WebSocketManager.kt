@@ -423,6 +423,9 @@ class WebSocketManager internal constructor(
      */
     private val powRedialed = AtomicBoolean(false)
 
+    /** An answered ring waits for this connection, and no dial for it has failed yet. Guarded by [stateLock]. */
+    private var ringWaits = false
+
     /**
      * What the collaborators read of this connection and report back to it. Each answer is a
      * snapshot of state this class guards; the state itself stays private to it.
@@ -492,7 +495,9 @@ class WebSocketManager internal constructor(
 
     private val sender = MediatorSender(ackTracker, mediatorDidRepository, naviaManager, connection)
 
-    private val queues = InboundQueues()
+    private val drain = InboundDrain(wallClockMs)
+
+    private val queues = InboundQueues(drain::onDelivery)
 
     private val decoder = FrameDecoder(
         naviaManager = naviaManager,
@@ -500,6 +505,7 @@ class WebSocketManager internal constructor(
         controlCorrelator = controlCorrelator,
         lockDeadlineCheck = lockDeadlineCheck,
         queues = queues,
+        drain = drain,
         connection = connection,
         events = connection,
         clockFault = clock,
@@ -508,7 +514,7 @@ class WebSocketManager internal constructor(
         hasRatchet = ratchet != null,
     )
 
-    private val inbound = InboundPipeline(coroutineScope, queues, decoder, connection, sender, inboxJournalDao, keyGate, ratchet, wallClockMs, callFrames, blocked, lockDeadlineCheck, devices)
+    private val inbound = InboundPipeline(coroutineScope, queues, decoder, connection, sender, drain, inboxJournalDao, keyGate, ratchet, wallClockMs, callFrames, blocked, lockDeadlineCheck, devices)
 
     private val handshake = MediatorHandshake(
         naviaManager = naviaManager,
@@ -587,6 +593,15 @@ class WebSocketManager internal constructor(
             // Tracked as reconnectJob like every other dial, so disconnect() can cancel it too.
             startDialLocked(0)
         }
+    }
+
+    /**
+     * [connect] for a ring the person answered: the first dial of the onion route that fails is followed by the next one at once,
+     * as a wait would come on top of another connection through Tor. The ones after it wait as always.
+     */
+    fun connectForRing() {
+        synchronized(stateLock) { ringWaits = !_isConnected.value }
+        connect()
     }
 
     /**
@@ -689,6 +704,7 @@ class WebSocketManager internal constructor(
             livenessJob = null
             inbound.cancelPrune()
             reconnectAttempts = 0
+            ringWaits = false
             _isDialling.value = false
             // The session is over: what the onion route held (Tor's hold, the isolated ports) goes with it
             dialer.endSession()
@@ -883,6 +899,12 @@ class WebSocketManager internal constructor(
     /** Runs the handlers over every journal row a previous session left PENDING ([InboundPipeline.replayInbox]). */
     suspend fun replayInbox() = inbound.replayInbox()
 
+    /** Whether the authenticated connection has brought everything the mediator took in before [moment] ([InboundDrain.isPast]). */
+    fun hasReceivedAllBefore(moment: Long): Boolean = _isConnected.value && drain.isPast(moment)
+
+    /** How long the queue of the authenticated connection has brought nothing more ([InboundDrain.quietMs]), 0 with no such connection. */
+    fun queueQuietMs(): Long = if (_isConnected.value) drain.quietMs() else 0
+
     /**
      * Takes a queued delivery that a whistle link read from its own socket into the one inbound
      * pipeline the main socket's frames use, under the same budget. Journal, ratchet, allow-list,
@@ -977,8 +999,7 @@ class WebSocketManager internal constructor(
                     // A newer dial can cancel this one between its failed attempt and this lock.
                     // It reset the backoff, and stepping it here would lengthen its first wait.
                     if (!isActive) return@launch
-                    dialWaitingInBackoff = true
-                    calculateReconnectDelay()
+                    calculateReconnectDelay().also { dialWaitingInBackoff = it > 0 }
                 }
                 Logger.d(TAG, "Dial failed - retrying in ${wait}ms")
             }
@@ -1117,6 +1138,7 @@ class WebSocketManager internal constructor(
                     // than this one says so here, before the first forward is refused
                     updateGate.onAuthenticated(session?.minClient, session?.recommendedClient ?: 0, session?.latestClient ?: 0)
                     clock.onAuthenticated(generation)
+                    drain.onAuthenticated(generation)
                     if (route == MediatorRoute.ONION) {
                         // The mediator took this account over the onion route: the next AUTH there
                         // offers the cheaper proof, until it asks for the dearer one again
@@ -1125,6 +1147,7 @@ class WebSocketManager internal constructor(
                     }
                     _isConnected.value = true
                     reconnectAttempts = 0
+                    ringWaits = false
                     Logger.i(TAG, "🎉 WEBSOCKET AUTHENTICATED - Ready to send and receive")
                     Logger.i(
                         TAG,
@@ -1278,11 +1301,13 @@ class WebSocketManager internal constructor(
     }
 
     /**
-     * Calculate reconnect delay with exponential backoff and jitter ([reconnectDelayMs]). Caller
-     * holds [stateLock].
+     * Calculate reconnect delay with exponential backoff and jitter ([reconnectDelayMs]), or none for the
+     * first failed dial of an answered ring ([connectForRing]). Caller holds [stateLock].
      */
     private fun calculateReconnectDelay(): Long {
-        val delay = reconnectDelayMs(reconnectAttempts, reconnectRandom())
+        val atOnce = ringWaits && currentRoute() == MediatorRoute.ONION
+        ringWaits = false
+        val delay = if (atOnce) 0 else reconnectDelayMs(reconnectAttempts, reconnectRandom())
         reconnectAttempts++
         return delay
     }
@@ -1292,6 +1317,7 @@ class WebSocketManager internal constructor(
     internal fun markAuthenticatedForTest(generation: Int = connectionGeneration.get()) {
         connectionGeneration.set(generation)
         clock.onAuthenticated(generation)
+        drain.onAuthenticated(generation)
         _isConnected.value = true
     }
 

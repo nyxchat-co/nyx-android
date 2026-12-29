@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.invite.usecase
 
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.control.InviteVerificationCodec
 import com.nyx.nyxchat.domain.control.usecase.ApplyDefaultChatTimerUseCase
 import com.nyx.nyxchat.domain.control.usecase.OwePeerProfileUseCase
@@ -12,6 +11,7 @@ import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
@@ -139,8 +139,7 @@ class ProcessInviteAcceptUseCase @Inject constructor(
 
         // "ime" is the peer's display name: attacker-controlled text on its way into local
         // storage and the contact list, so it is bounded here rather than trusted.
-        val senderName = body.optString("ime", "")
-            .take(AppConstants.Invite.MAX_QR_NAME_LENGTH)
+        val senderName = DisplayNameSanitizer.cut(body.optString("ime", ""), DisplayNameSanitizer.MAX_CODE_POINTS)
             .ifBlank { UNKNOWN_SENDER }
         val from = acceptJson.optString("from", "")
         // Our own pairwise DID on the row this accept answers.

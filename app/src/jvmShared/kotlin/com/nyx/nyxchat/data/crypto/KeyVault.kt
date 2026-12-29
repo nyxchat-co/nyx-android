@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.crypto
 import com.google.crypto.tink.subtle.Hkdf
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
 import com.nyx.nyxchat.data.security.BiometricOpenFailure
+import com.nyx.nyxchat.data.security.KeystoreLockStateStaleException
 import com.nyx.nyxchat.data.security.UnlockedDeviceBindingRefusedException
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.domain.auth.KeyGate
@@ -16,6 +17,7 @@ import com.nyx.nyxchat.domain.security.VaultDestroyer
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -73,6 +75,7 @@ internal constructor(
     private val keyGate: KeyGate,
     private val ioDispatcher: CoroutineDispatcher,
     private val syncDirectory: (File) -> Unit = ::fsyncDirectory,
+    private val clockMs: () -> Long = ::nowMs,
     private val random: SecureRandom = SecureRandom(),
     private val onCreated: () -> Unit = {},
 ) : PinProtector,
@@ -127,7 +130,8 @@ internal constructor(
          * The Keystore refuses the KEK key's unlocked-device binding while the phone is unlocked:
          * the phone was unlocked in a way that left the Keystore locked (a fingerprint, on some
          * phones). Says nothing about the PIN; an unlock of the phone with its PIN or pattern lets
-         * the next try through, and that try moves the vault to the unbound key.
+         * the next try through, and the vault then moves to the unbound key ([moveToUnboundKeyIfDue]),
+         * unless only the lock state the Keystore keeps was stale ([KeystoreLockStateStaleException]).
          */
         data object DeviceUnlockNeeded : Unlock
 
@@ -171,9 +175,12 @@ internal constructor(
         /** The stored PIN record once the vault is the PIN's verifier. */
         const val RECORD_MARKER = "v3:vault"
 
+        private const val MOVE_WAIT_MS = 10 * 60_000L
+
         private const val GCM_TAG_BITS = 128
         private const val MARK_KEY_BYTES = 32
         private val MARK_INFO = "nyx-duress-mark-v1".toByteArray(Charsets.US_ASCII)
+        private val DROPPED_MARK_INFO = "nyx-duress-moved-v1".toByteArray(Charsets.US_ASCII)
         private val HIDDEN_CODE_INFO = "nyx-hidden-code-v1".toByteArray(Charsets.US_ASCII)
 
         private val logger = Logger.taggedLogger<KeyVault>()
@@ -199,47 +206,119 @@ internal constructor(
      * open it.
      */
     suspend fun unlockWithPin(pin: String): Unlock = withContext(ioDispatcher) {
-        fileMutex.withLock { unlockLocked(pin).also { if (it == Unlock.Opened) moveToUnboundKeyIfDue(pin) } }
+        fileMutex.withLock {
+            unlockLocked(pin).also { if (it == Unlock.Opened) withContext(NonCancellable) { moveToUnboundKeyIfDue(pin) } }
+        }
     }
 
-    /** Marks that the KEK key's binding was refused, so the next PIN unlock moves the vault off it. */
+    /** Marks that the KEK key's binding was refused, so the vault moves off it. */
     private val unboundMoveMarker: File get() = File(vaultFile.parentFile, UNBOUND_MOVE_MARKER)
 
+    /** When this process generated the unbound key, and when a step of the move last failed in it; null when neither happened. */
+    private var unboundKeyMadeAt: Long? = null
+    private var moveFailedAt: Long? = null
+
+    /** The keys in the gate came with the PIN, not with a fingerprint. */
+    private var openedWithPin = false
+
     /**
-     * After an unlock that the KEK key's unlocked-device binding refused ([Unlock.DeviceUnlockNeeded]),
-     * the first PIN unlock that opens re-wraps the vault under the key made without the binding, so
-     * the next fingerprint unlock of the phone does not lock the vault again. In order: a fresh
-     * unbound key, the vault written with [VaultHeader.FLAG_KEK_UNBOUND], then the bound key deleted;
-     * a crash in between leaves a vault whose flag names the key it was written under. A vault with a
-     * duress PIN is left as it is, since its duress slot cannot be re-wrapped without that PIN. Never
-     * fails the unlock.
+     * Moves the vault to the key made without the unlocked-device binding, where the bound key is
+     * retired ([PinKek.boundKeyRetired]) or was refused ([Unlock.DeviceUnlockNeeded]). Each PIN unlock
+     * that opens takes one step:
+     * 1. the unbound key is generated;
+     * 2. the vault is written under it with [VaultHeader.FLAG_KEK_UNBOUND], after the new bytes opened
+     *    with the PIN. This waits for a later process or for [MOVE_WAIT_MS], so that the key is on the
+     *    disk before a file names it.
+     *
+     * Nothing here is irreversible: the bound key stays, so the old file still opens if a power cut
+     * brings it back, and it goes with the vault ([PinKek.destroyKey]). Never fails the unlock; a step
+     * that failed is tried again after [MOVE_WAIT_MS] or in the next process.
+     *
+     * A duress PIN does not survive step 2, since its slot can only be written with that PIN. The slot's
+     * mark then says so ([duressPinDropped]); the work, the file and the log line are the same without one.
      */
     private suspend fun moveToUnboundKeyIfDue(pin: String) {
-        if (!unboundMoveMarker.exists()) return
-        var keys: UnwrappedKeys? = null
+        if (!waitedSince(moveFailedAt)) return
         try {
-            val current = readStrict() ?: return
-            if (current.header.kekUnbound) {
-                unboundMoveMarker.delete()
-                return
+            val current = readStrict()?.takeIf(::leavesBoundKey) ?: return
+            if (!unboundKeyUsable()) {
+                pinKek.prepareUnboundKey()
+                unboundKeyMadeAt = clockMs()
+            } else if (waitedSince(unboundKeyMadeAt)) {
+                moveToUnboundKey(pin, current)
             }
-            keys = keyGate.snapshot()
-            if (markMatches(current, keys)) {
-                logger.security("Vault KEK stays on the bound key: a duress PIN is set")
-                return
-            }
-            pinKek.destroyUnboundKey()
-            val header = VaultHeader(current.header.flags or VaultHeader.FLAG_KEK_UNBOUND, current.header.memoryKib, current.header.iterations, current.header.parallelism, randomBytes(VaultHeader.SALT_BYTES))
-            write(wrapPin(pin, header, keys, bio = current))
-            pinKek.destroyBoundKey()
-            unboundMoveMarker.delete()
-            logger.security("Vault KEK moved to the key without the unlocked-device binding")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            moveFailedAt = clockMs()
             logger.security("Vault KEK could not be moved to the unbound key: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * True when a PIN unlock now would take a step of [moveToUnboundKeyIfDue], which an unlock with a
+     * fingerprint cannot. Reads the file and asks the Keystore nothing.
+     */
+    suspend fun moveWaitsForPin(): Boolean = withContext(ioDispatcher) {
+        fileMutex.withLock {
+            waitedSince(moveFailedAt) && waitedSince(unboundKeyMadeAt) && readOrNull()?.let(::leavesBoundKey) == true
+        }
+    }
+
+    private fun leavesBoundKey(file: VaultFile): Boolean = !file.header.noDeviceKey && !file.header.kekUnbound && (pinKek.boundKeyRetired || unboundMoveMarker.exists())
+
+    /** Asked only while the file is under the bound key: an unbound key that throws opens nothing, so it goes and a new one is made. */
+    private fun unboundKeyUsable(): Boolean = try {
+        pinKek.unboundKeyReady()
+    } catch (e: Exception) {
+        pinKek.destroyUnboundKey()
+        false
+    }
+
+    private fun waitedSince(step: Long?): Boolean = step == null || clockMs() - step >= MOVE_WAIT_MS
+
+    private suspend fun moveToUnboundKey(pin: String, current: VaultFile) {
+        var keys: UnwrappedKeys? = null
+        var droppedMark: ByteArray? = null
+        try {
+            keys = keyGate.snapshot()
+            val duressWasSet = markMatches(current, keys, MARK_INFO)
+            val header = VaultHeader(current.header.flags or VaultHeader.FLAG_KEK_UNBOUND, current.header.memoryKib, current.header.iterations, current.header.parallelism, randomBytes(VaultHeader.SALT_BYTES))
+            val wrapped = wrapPin(pin, header, keys, bio = current, createKey = false)
+            droppedMark = markOf(keys, DROPPED_MARK_INFO, wrapped.duressNonce, wrapped.duressCt)
+            val moved = wrapped.withDuress(wrapped.duressNonce, wrapped.duressCt, if (duressWasSet) droppedMark else wrapped.duressMark)
+            val bytes = KeyVaultFile.encode(moved)
+            if (!holds(bytes, pin, keys)) {
+                pinKek.destroyUnboundKey()
+                throw GeneralSecurityException("The moved vault does not open")
+            }
+            write(moved)
+            if (!vaultFile.readBytes().contentEquals(bytes)) {
+                write(current)
+                throw IOException("The moved vault reads back differently")
+            }
+            logger.security("Vault KEK moved to the key without the unlocked-device binding")
         } finally {
             keys?.zero()
+            droppedMark?.fill(0)
+        }
+    }
+
+    /** True when [bytes] are a vault that [pin] opens and that holds [keys]. */
+    private suspend fun holds(bytes: ByteArray, pin: String, keys: UnwrappedKeys): Boolean {
+        val file = KeyVaultFile.decode(bytes)
+        var keks: VaultKeks? = null
+        var block: ByteArray? = null
+        var expected: ByteArray? = null
+        try {
+            keks = pinKek.derive(pin, file.header, createKey = false) ?: return false
+            block = open(keks.pin, file.pinNonce, file.header.aad(), file.pinCt)
+            expected = keys.toBlock()
+            return MessageDigest.isEqual(expected, block)
+        } catch (e: BadPaddingException) {
+            return false
+        } finally {
+            keks?.zero()
+            block?.fill(0)
+            expected?.fill(0)
         }
     }
 
@@ -261,6 +340,9 @@ internal constructor(
                 } catch (markerFailure: IOException) {
                     logger.security("Vault KEK move could not be scheduled: ${markerFailure.javaClass.simpleName}")
                 }
+                return Unlock.DeviceUnlockNeeded
+            } catch (e: KeystoreLockStateStaleException) {
+                logger.security("Vault KEK key refused: the Keystore takes the unlocked phone for locked")
                 return Unlock.DeviceUnlockNeeded
             } catch (e: Exception) {
                 // A Keystore that cannot be used (a key needing an unlocked device, an OEM bug, a
@@ -291,6 +373,7 @@ internal constructor(
             }
             if (block != null) {
                 keyGate.load(UnwrappedKeys.fromBlock(block))
+                openedWithPin = true
                 logger.d("Vault opened with the PIN in ${nowMs() - started} ms; data keys loaded")
                 return Unlock.Opened
             }
@@ -372,7 +455,7 @@ internal constructor(
                 try {
                     val existing = readStrict()
                     check(existing?.header?.committed != true) { "A committed key vault is never replaced" }
-                    // No vault depends on the KEK keys yet: every new vault starts from a fresh bound key
+                    // No vault depends on the KEK keys yet: every new vault starts from a fresh key
                     pinKek.destroyKey()
                     unboundMoveMarker.delete()
                     if (reuse) {
@@ -405,11 +488,18 @@ internal constructor(
         }
     }
 
-    /** A vault being written again keeps the key mode its file records; only a first vault takes it from the device. */
+    /**
+     * A vault being written again keeps the key mode its file records; only a first vault takes it from
+     * the device. Where the bound key is retired, both go under the unbound one.
+     */
     private fun createFlags(existing: VaultFile?, kept: VaultFile?): Int {
         val inherited = (kept?.header?.flags ?: 0) and VaultHeader.FLAG_NO_DEVICE_KEY.inv()
         val noDeviceKey = existing?.header?.noDeviceKey ?: !pinKek.deviceBound
-        return if (noDeviceKey) inherited or VaultHeader.FLAG_NO_DEVICE_KEY else inherited
+        return when {
+            noDeviceKey -> inherited or VaultHeader.FLAG_NO_DEVICE_KEY
+            pinKek.boundKeyRetired -> inherited or VaultHeader.FLAG_KEK_UNBOUND
+            else -> inherited
+        }
     }
 
     override suspend fun commit() {
@@ -452,10 +542,11 @@ internal constructor(
             var keys: UnwrappedKeys? = null
             try {
                 keys = keyGate.snapshot()
-                val duressWasSet = markMatches(current, keys)
+                // One that the vault's move turned off is told here as well, when its notice was not confirmed
+                val duressWasSet = markMatches(current, keys, MARK_INFO) or markMatches(current, keys, DROPPED_MARK_INFO)
                 val params = pinKek.defaultParams()
                 val header = VaultHeader(current.header.flags, params.memoryKib, params.iterations, params.parallelism, randomBytes(VaultHeader.SALT_BYTES))
-                write(wrapPin(newPin, header, keys, bio = current))
+                write(wrapPin(newPin, header, keys, bio = current, createKey = false))
                 logger.d("Vault re-wrapped under the new PIN with a fresh salt")
                 Rewrap.Done(duressCleared = duressWasSet)
             } finally {
@@ -469,14 +560,40 @@ internal constructor(
      * mark recomputed under them, so it is false when the [KeyGate] holds none, and nothing on disk
      * says it. Needs no PIN, but the caller asks it only after a PIN step-up.
      */
-    suspend fun duressPinSet(): Boolean = withContext(ioDispatcher) {
+    suspend fun duressPinSet(): Boolean = slotIsMarked(MARK_INFO)
+
+    /**
+     * True when the vault's move to the unbound key turned a duress PIN off and
+     * [acknowledgeDuressPinDropped] was not called since. Readable only with the data keys, like
+     * [duressPinSet], and only when the PIN opened them: a fingerprint can be taken from its owner, and
+     * must not tell that there was a duress PIN.
+     */
+    suspend fun duressPinDropped(): Boolean = slotIsMarked(DROPPED_MARK_INFO) { openedWithPin }
+
+    /** The person was told that the duress PIN is off: the slot and its mark become fresh random bytes. Needs no PIN. */
+    suspend fun acknowledgeDuressPinDropped() {
+        withContext(ioDispatcher) {
+            fileMutex.withLock {
+                var keys: UnwrappedKeys? = null
+                try {
+                    keys = keyGate.snapshot()
+                    val current = readStrict() ?: return@withLock
+                    if (markMatches(current, keys, DROPPED_MARK_INFO)) write(current.withEmptyDuressSlot())
+                } finally {
+                    keys?.zero()
+                }
+            }
+        }
+    }
+
+    private suspend fun slotIsMarked(info: ByteArray, readable: () -> Boolean = { true }): Boolean = withContext(ioDispatcher) {
         fileMutex.withLock {
-            if (!keyGate.holdsKeys) return@withLock false
+            if (!keyGate.holdsKeys || !readable()) return@withLock false
             val file = readOrNull() ?: return@withLock false
             var keys: UnwrappedKeys? = null
             try {
                 keys = keyGate.snapshot()
-                markMatches(file, keys)
+                markMatches(file, keys, info)
             } catch (e: IllegalStateException) {
                 // The gate closed between the check and the snapshot
                 false
@@ -523,7 +640,7 @@ internal constructor(
                 filler = randomBytes(UnwrappedKeys.BLOCK_BYTES)
                 val nonce = randomBytes(KeyVaultFile.NONCE_BYTES)
                 val ct = seal(keks.duress, nonce, KeyVaultFile.duressAad(current.header), filler)
-                write(current.withDuress(nonce, ct, markOf(keys, nonce, ct)))
+                write(current.withDuress(nonce, ct, markOf(keys, MARK_INFO, nonce, ct)))
                 DuressChange.Done
             } finally {
                 keks?.zero()
@@ -549,7 +666,7 @@ internal constructor(
                 Unlock.Opened -> Unit
             }
             val current = checkNotNull(readOrNull())
-            write(current.withDuress(randomBytes(KeyVaultFile.NONCE_BYTES), randomBytes(KeyVaultFile.CT_BYTES), randomBytes(KeyVaultFile.MARK_BYTES)))
+            write(current.withEmptyDuressSlot())
             DuressChange.Done
         }
     }
@@ -611,6 +728,7 @@ internal constructor(
                 cipher.updateAAD(KeyVaultFile.bioAad(file.bioIv))
                 block = cipher.doFinal(file.bioCt)
                 keyGate.load(UnwrappedKeys.fromBlock(block))
+                openedWithPin = false
                 Unlock.Opened
             } catch (e: BadPaddingException) {
                 Unlock.Mismatch
@@ -669,21 +787,22 @@ internal constructor(
 
     /**
      * The PIN block of [keys] under [pin] and [header], with the biometric block of [bio] carried
-     * over when it has one.
+     * over when it has one. Only a vault that no key exists for yet may take [createKey]: where the
+     * Keystore reads a key it holds as missing, creating one replaces it.
      */
-    private suspend fun wrapPin(pin: String, initialHeader: VaultHeader, keys: UnwrappedKeys, bio: VaultFile?): VaultFile {
+    private suspend fun wrapPin(pin: String, initialHeader: VaultHeader, keys: UnwrappedKeys, bio: VaultFile?, createKey: Boolean = true): VaultFile {
         var header = initialHeader
         var keks: VaultKeks? = null
         var block: ByteArray? = null
         try {
             keks = try {
-                pinKek.derive(pin, header, createKey = true)
+                pinKek.derive(pin, header, createKey)
             } catch (e: UnlockedDeviceBindingRefusedException) {
                 // Only a vault being created, which nothing depends on yet, moves to the unbound key here
                 if (header.committed || header.kekUnbound) throw e
                 logger.security("Keystore refuses the KEK key's unlocked-device binding; the new vault uses the unbound key")
                 header = header.withFlags(header.flags or VaultHeader.FLAG_KEK_UNBOUND)
-                pinKek.derive(pin, header, createKey = true)
+                pinKek.derive(pin, header, createKey)
             } ?: throw GeneralSecurityException("KEK MAC key unavailable")
             block = keys.toBlock()
             val nonce = randomBytes(KeyVaultFile.NONCE_BYTES)
@@ -705,9 +824,14 @@ internal constructor(
         }
     }
 
-    /** True when [file]'s duress mark is the one [keys] make for its duress slot: a duress PIN is set. */
-    private fun markMatches(file: VaultFile, keys: UnwrappedKeys): Boolean {
-        val expected = markOf(keys, file.duressNonce, file.duressCt)
+    private fun VaultFile.withEmptyDuressSlot(): VaultFile = withDuress(randomBytes(KeyVaultFile.NONCE_BYTES), randomBytes(KeyVaultFile.CT_BYTES), randomBytes(KeyVaultFile.MARK_BYTES))
+
+    /**
+     * True when [file]'s duress mark is the one [keys] make for its duress slot under [info]: a duress
+     * PIN is set ([MARK_INFO]), or the vault's move turned one off ([DROPPED_MARK_INFO]).
+     */
+    private fun markMatches(file: VaultFile, keys: UnwrappedKeys, info: ByteArray): Boolean {
+        val expected = markOf(keys, info, file.duressNonce, file.duressCt)
         try {
             return MessageDigest.isEqual(expected, file.duressMark)
         } finally {
@@ -715,8 +839,8 @@ internal constructor(
         }
     }
 
-    /** `HMAC-SHA256(HKDF-SHA256(keys, info "nyx-duress-mark-v1"), nonce || ct)`: the mark of a duress slot. */
-    private fun markOf(keys: UnwrappedKeys, nonce: ByteArray, ct: ByteArray): ByteArray = hmacUnderKeys(keys, MARK_INFO, nonce + ct)
+    /** `HMAC-SHA256(HKDF-SHA256(keys, [info]), nonce || ct)`: the mark of a duress slot. */
+    private fun markOf(keys: UnwrappedKeys, info: ByteArray, nonce: ByteArray, ct: ByteArray): ByteArray = hmacUnderKeys(keys, info, nonce + ct)
 
     /**
      * `HMAC-SHA256(HKDF-SHA256(keys, info "nyx-hidden-code-v1"), salt || code)`: the tag of the

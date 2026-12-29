@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.gcall.GroupCallActivity
 import com.nyx.nyxchat.utils.PlatformContext
@@ -49,9 +50,9 @@ fun openExactAlarmSettings(context: PlatformContext): Boolean = try {
     false
 }
 
-/** Shows the group call that is on, or joins [callId] first when it is given. */
-fun showGroupCall(context: PlatformContext, joining: String? = null) {
-    context.startActivity(if (joining == null) GroupCallActivity.intent(context) else GroupCallActivity.join(context, joining, fromRing = false))
+/** Shows the group call that is on, or first joins the one [join] names. */
+fun showGroupCall(context: PlatformContext, join: GroupCallJoin? = null) {
+    context.startActivity(if (join == null) GroupCallActivity.intent(context) else GroupCallActivity.join(context, join))
 }
 
 /** Offers [text] to whatever app the user picks; does nothing where no app takes text. */

@@ -1,10 +1,12 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.diag.DiagRingWait
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.tor.RingTorWarmup
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
@@ -15,10 +17,11 @@ import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
-import com.nyx.nyxchat.domain.call.CallEventSink
 import com.nyx.nyxchat.domain.call.CallManager
 import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.CallRoute
+import com.nyx.nyxchat.domain.call.GenericRing
+import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
@@ -32,16 +35,20 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,7 +71,7 @@ import javax.inject.Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class CallRuntime @Inject constructor(
-    environment: CallEnvironment,
+    private val environment: CallEnvironment,
     private val clock: CallClock,
     seen: RoomCallSeenStore,
     private val engine: dagger.Lazy<CallMediaEngine>,
@@ -77,13 +84,14 @@ class CallRuntime @Inject constructor(
     private val auth: dagger.Lazy<AuthenticationStateManager>,
     private val control: MediatorControlClient,
     private val routeStore: MediatorRouteStore,
+    private val torWarmup: RingTorWarmup,
     private val navia: NaviaManager,
     mailboxes: dagger.Lazy<MailboxLinks>,
     private val system: dagger.Lazy<CallSystem>,
     private val videoPictures: dagger.Lazy<com.nyx.nyxchat.domain.call.CallVideo>,
     private val deviceSignals: CallDeviceSignals,
     @ApplicationScope private val scope: CoroutineScope,
-) : CallEventSink,
+) : GenericRingPort,
     CallController {
     private val manager = CallManager(clock, environment, seen, scope)
 
@@ -116,7 +124,7 @@ class CallRuntime @Inject constructor(
     init {
         scope.launch { manager.effects.collect(::carryOut) }
         scope.launch {
-            system.get().audio.collect { mutableControls.value = mutableControls.value.copy(routes = it.routes, route = it.current) }
+            system.get().audio.collect { mutableControls.update { controls -> controls.copy(routes = it.routes, route = it.current) } }
         }
         scope.launch {
             // The system's own mute (a headset button, the car) moves the microphone as the in-app button does
@@ -133,16 +141,49 @@ class CallRuntime @Inject constructor(
             }
         }
         scope.launch {
+            // Idle or with an offer, the call that rang was read, and what waited beside it is read over the same connection
+            manager.state.map { (it.ringsHere && it.call == null) to (it.phase == CallPhase.IDLE || it.call != null) }.distinctUntilChangedBy { it.first }.collectLatest { (rings, read) ->
+                engagement.genericRing = rings
+                if (rings) {
+                    surface.get().pushRingStarted()
+                } else {
+                    // The missed call of the ring goes out on a way of its own, and the foreground holds for 700 ms after a call screen closes
+                    delay(PUSH_RING_SETTLED_MS)
+                    surface.get().pushRingOver(opened = read || (environment.inForeground() && control.connection.value?.session != null))
+                }
+            }
+        }
+        scope.launch {
+            manager.state.map { it.wantsRoute }.distinctUntilChanged().collect { if (it) torWarmup.start() else torWarmup.end() }
+        }
+        scope.launch {
+            var fetching = false
+            manager.state.collect {
+                // A group call that takes the ring leaves nothing on, an offer is the call, and a ring that found neither has ended
+                if (fetching && (it.phase == CallPhase.IDLE || it.call != null)) reportWait(DiagRingWait.READ)
+                fetching = it.phase == CallPhase.FETCHING
+            }
+        }
+        scope.launch {
             manager.state.map { it.phase }.distinctUntilChanged().collect {
                 if (it == CallPhase.IDLE || it == CallPhase.ENDED) {
                     mutableControls.value = CallControls()
-                    if (onHold) {
-                        onHold = false
-                        videoPictures.get().setOnHold(false)
-                    }
+                    clearHold()
                     // The next call starts unmuted, as the controls now show; the link of the call that ended is left to its close
                     if (it == CallPhase.ENDED) engine.get().resetMicrophone()
                 }
+            }
+        }
+        scope.launch {
+            // So does a second caller's, which takes the place of the first call with no end shown in between
+            var before = manager.state.value
+            manager.state.collect {
+                if (it.replaces(before)) {
+                    mutableControls.update { controls -> controls.copy(muted = false) }
+                    clearHold()
+                    engine.get().resetMicrophone()
+                }
+                before = it
             }
         }
         scope.launch {
@@ -156,10 +197,12 @@ class CallRuntime @Inject constructor(
         scope.launch {
             manager.state.map { it.isEngaged }.distinctUntilChanged()
                 .flatMapLatest { engaged -> if (engaged) engine.get().quality else flowOf(CallQuality.GOOD) }
-                .collect { mutableControls.value = mutableControls.value.copy(quality = it) }
+                .collect { mutableControls.update { controls -> controls.copy(quality = it) } }
         }
         scope.launch {
-            control.connection.map { it?.session != null }.distinctUntilChanged().collect { if (it) handle(CallEvent.Authenticated) }
+            control.connection.map { it?.session != null }.distinctUntilChanged().collect {
+                if (it && handle(CallEvent.Authenticated) && manager.state.value.phase == CallPhase.FETCHING) reportWait(DiagRingWait.CONNECTED)
+            }
         }
         scope.launch { auth.get().isLocked.collect { if (it) handle(CallEvent.AppLocked) } }
         scope.launch {
@@ -185,12 +228,18 @@ class CallRuntime @Inject constructor(
 
     override suspend fun handle(event: CallEvent): Boolean = manager.handle(event)
 
+    override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = manager.claim(queuedAtMs)
+
+    override suspend fun besideStart(queuedAtMs: Long): GenericRingPort.Ring? = manager.besideStart(queuedAtMs)
+
+    override suspend fun look(ring: GenericRingPort.Ring, queuedAtMs: Long): GenericRing = manager.look(ring, queuedAtMs)
+
     override suspend fun peerAvatar(conversationId: String): AvatarRef? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it).avatarRef }
 
     override suspend fun peerName(conversationId: String): String? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it, nickname = peers.nickname(conversationId)).displayName }
 
     override fun setMuted(muted: Boolean) {
-        mutableControls.value = mutableControls.value.copy(muted = muted)
+        mutableControls.update { controls -> controls.copy(muted = muted) }
         applyMicrophone()
     }
 
@@ -199,6 +248,12 @@ class CallRuntime @Inject constructor(
         onHold = held
         applyMicrophone()
         videoPictures.get().setOnHold(held)
+    }
+
+    private fun clearHold() {
+        if (!onHold) return
+        onHold = false
+        videoPictures.get().setOnHold(false)
     }
 
     private fun applyMicrophone() = engine.get().setMicrophoneEnabled(!mutableControls.value.muted && !onHold)
@@ -221,6 +276,8 @@ class CallRuntime @Inject constructor(
             }
         }
     }
+
+    override fun clearMissedCall() = surface.get().clearMissedCall()
 
     override fun setRoute(route: CallRoute) {
         system.get().requestRoute(route)
@@ -277,11 +334,17 @@ class CallRuntime @Inject constructor(
                 handle(CallEvent.EffectFinished())
             }
             CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
-            CallEffect.FetchCallLane -> surface.get().fetchCallLane()
+            CallEffect.ClearMissedCall -> surface.get().takeBackMissedCall()
+            CallEffect.FetchCallLane -> {
+                surface.get().fetchCallLane()
+                engine.get().preload()
+            }
             CallEffect.RaiseFullScreenRing -> surface.get().raiseNewRing(manager.state.value.ringsWithSound)
             else -> Unit
         }
     }
+
+    private fun reportWait(outcome: Int) = DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to outcome, DiagKey.ICE to 0)
 
     private suspend fun reportSignal(effect: CallEffect.SendSignal, outcome: RelayOutcome) {
         handle(
@@ -307,6 +370,7 @@ class CallRuntime @Inject constructor(
     private companion object {
         const val TAG = "CallRuntime"
         const val MS_PER_S = 1_000L
+        const val PUSH_RING_SETTLED_MS = 1_000L
 
         /** A `seq` no live call of the dead process can have used, so the peer's redelivery window does not drop the `end`. */
         const val INTERRUPTED_END_SEQ = 1_000_000L

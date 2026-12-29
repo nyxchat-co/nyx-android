@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.CallTokenKat
+import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.navia.WhistleDidOnMainSocketException
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -25,6 +26,7 @@ import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -34,6 +36,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -239,7 +242,7 @@ class CallSignalSenderTest {
     }
 
     @Test
-    fun `a group ring goes to the member with the group's ring token and a ring wake, and not_callable ends it`() = runTest {
+    fun `a group ring and its cancel go to the member with its ring token, each with its wake, and not_callable ends them`() = runTest {
         val member = "did:peer:2.EzMemberGroupDid"
         val control: MediatorControlClient = mock()
         whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Nacked(NackCode.NOT_CALLABLE, null))
@@ -248,18 +251,80 @@ class CallSignalSenderTest {
         val inner = argumentCaptor<String>()
         whenever(navia.packDirectIfOpen(inner.capture(), eq(peer.ourDid), eq(member))).thenReturn("""{"protected":"x"}""")
 
-        val taken = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
-            .ringGroup("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, member, Base64Url.decode("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I")!!, ttlS = 31)
+        val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+        val groupRing = GroupRingSender.Ring("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, member, Base64Url.decode("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I")!!)
 
-        assertFalse(taken)
+        assertFalse(sender.ringGroup(groupRing, ttlS = 31))
+        sender.cancelGroupRing(groupRing) { true }
+
         val members = argumentCaptor<JSONObject>()
-        verify(control, times(1)).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
-        assertEquals(member, members.firstValue.getString("next"))
-        assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", members.firstValue.getString("auth"))
-        assertEquals("ring", members.firstValue.getJSONObject("wake").getString("kind"))
-        assertEquals(31, members.firstValue.getInt("ttl_s"))
-        val ring = JSONObject(inner.firstValue)
-        assertEquals("https://didcomm.org/navia/1.0/gcall-ring", ring.getString("type"))
-        assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", ring.getJSONObject("body").getString("call_id"))
+        verify(control, times(2)).request(eq("https://didcomm.org/navia/1.0/call-relay"), any(), members.capture(), any(), anyOrNull(), any())
+        for (relay in members.allValues) {
+            assertEquals(member, relay.getString("next"))
+            assertEquals("1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I", relay.getString("auth"))
+        }
+        assertEquals(listOf("ring" to 31, "cancel" to 60), members.allValues.map { it.getJSONObject("wake").getString("kind") to it.getInt("ttl_s") })
+        val frames = inner.allValues.map(::JSONObject)
+        assertEquals(listOf("gcall-ring", "gcall-end"), frames.map { it.getString("type").removePrefix("https://didcomm.org/navia/1.0/") })
+        for (frame in frames) assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", frame.getJSONObject("body").getString("call_id"))
+    }
+
+    @Test
+    fun `a group ring's cancel goes again as the same frame while it is wanted and nobody answers`() = runTest {
+        val lost = ControlResult.ConnectionLost
+        val offline = ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED)
+        val refused = ControlResult.Nacked(NackCode.NOT_CALLABLE, null)
+        val stale = ControlResult.Nacked(NackCode.STALE_SESSION, null)
+        class Case(val name: String, val answers: List<ControlResult>, val sent: Int, val ids: Int = 1, val wanted: Int = Int.MAX_VALUE)
+        listOf(
+            Case("taken", listOf(ControlResult.Acked), sent = 1),
+            Case("lost, offline, no answer, then taken", listOf(lost, offline, ControlResult.TimedOut, ControlResult.Acked), sent = 4),
+            Case("refused", listOf(refused), sent = 1),
+            Case("refused after a loss", listOf(lost, refused), sent = 2),
+            Case("a stale session, once under a new id", listOf(stale, stale), sent = 2, ids = 2),
+            Case("wanted for two attempts", listOf(lost), sent = 2, wanted = 3),
+            Case("not wanted", listOf(lost), sent = 0, wanted = 0),
+        ).forEach { case ->
+            val control: MediatorControlClient = mock { on { connection } doReturn MutableStateFlow(null) }
+            val answers = ArrayDeque(case.answers)
+            val frames = mutableListOf<Pair<String, String>>()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
+                frames += it.getArgument<String>(3) to it.getArgument<JSONObject>(2).toString()
+                if (answers.size > 1) answers.removeFirst() else answers.first()
+            }
+            whenever(links.owns(any())).thenReturn(false)
+            val navia: NaviaManager = mock()
+            whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+            val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+            val ring = GroupRingSender.Ring("g", "c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32))
+
+            var asked = 0
+            sender.cancelGroupRing(ring) { asked++ < case.wanted }
+
+            assertEquals(case.name, case.sent, frames.size)
+            assertEquals(case.name, minOf(case.ids, case.sent), frames.map { it.first }.distinct().size)
+            assertEquals(case.name, minOf(1, case.sent), frames.map { it.second }.distinct().size)
+        }
+    }
+
+    @Test
+    fun `a group ring counts as taken unless the mediator refused it or it never left`() = runTest {
+        val results = mapOf(
+            ControlResult.Acked to true,
+            ControlResult.TimedOut to true,
+            ControlResult.ConnectionLost to true,
+            ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED) to false,
+            ControlResult.Nacked(NackCode.NOT_CALLABLE, null) to false,
+        )
+        for ((result, taken) in results) {
+            val control: MediatorControlClient = mock()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(result)
+            whenever(links.owns(any())).thenReturn(false)
+            val navia: NaviaManager = mock()
+            whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+            val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState())
+
+            assertEquals("$result", taken, sender.ringGroup(GroupRingSender.Ring("g", "c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32)), ttlS = 31))
+        }
     }
 }

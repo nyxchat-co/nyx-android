@@ -161,7 +161,7 @@ internal object InboundMessageJson {
     private inline fun <T> parseWhole(text: String, pick: (Any?) -> T?): T? {
         // org.json recurses per nesting level, so a body of thousands of `[` would overflow the
         // stack: past the depth bound the body stays the text that arrived
-        if (JsonText.exceedsDepth(text)) return null
+        if (JsonText.exceedsLimits(text)) return null
         return try {
             val tokener = JSONTokener(text)
             val value = tokener.nextValue()

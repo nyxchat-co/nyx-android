@@ -131,7 +131,7 @@ class ScreenShareUiTest {
             LocalCallDeviceSelector provides NoDevices,
             LocalScreenShare provides NoScreens,
         ) {
-            MyApplicationTheme { GroupCallRoot(viewModel, joinCallId = null, fromRing = false, onClose = {}) }
+            MyApplicationTheme { GroupCallRoot(viewModel, join = null, onClose = {}) }
         }
     }
 

@@ -59,6 +59,9 @@ constructor(
     /** False when no OS store holds the device key, so a new vault is written without it ([VaultHeader.noDeviceKey]). */
     val deviceBound: Boolean get() = macKey.deviceBound
 
+    /** True when a vault belongs under the `@KekMacUnbound` key on this device ([PinMacKey.retired]). */
+    val boundKeyRetired: Boolean get() = unboundMacKey !== macKey && macKey.retired
+
     /** The Argon2id cost a new vault is written with. */
     fun defaultParams(): Argon2Params = Argon2Params(
         memoryKib = MEMORY_KIB,
@@ -106,8 +109,9 @@ constructor(
 
     /**
      * Deletes both KEK MAC keys from the Keystore, which ends every KEK this device can derive: the
-     * crypto-erase of a duress unlock. Nothing happens when there is none. Both are tried whatever
-     * the first does.
+     * crypto-erase of a duress unlock. A vault that moved to the unbound key leaves the bound one
+     * behind, so both go whichever the vault was under. Nothing happens when there is none. Both are
+     * tried whatever the first does.
      *
      * @throws java.security.GeneralSecurityException when the Keystore fails
      */
@@ -119,10 +123,15 @@ constructor(
         }
     }
 
-    /** Deletes the `@KekMac` key alone: after a vault moved to the unbound key, nothing uses it. */
-    fun destroyBoundKey() = macKey.delete()
+    /** True when the `@KekMacUnbound` key exists and the Keystore takes a MAC under it. */
+    fun unboundKeyReady(): Boolean = unboundMacKey.macWithExistingKey(ByteArray(KEK_BYTES))?.fill(0) != null
 
-    /** Deletes the `@KekMacUnbound` key alone, so a vault moving to it gets a fresh one. */
+    /** Generates the `@KekMacUnbound` key and takes a MAC under it; a key that cannot MAC is not kept. */
+    fun prepareUnboundKey() {
+        unboundMacKey.macCreatingKey(ByteArray(KEK_BYTES)).fill(0)
+    }
+
+    /** Deletes the `@KekMacUnbound` key alone: only for one that no vault is under. */
     fun destroyUnboundKey() {
         if (unboundMacKey !== macKey) unboundMacKey.delete()
     }

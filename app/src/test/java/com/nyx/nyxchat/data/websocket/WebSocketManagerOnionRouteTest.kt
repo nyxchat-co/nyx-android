@@ -438,6 +438,33 @@ class WebSocketManagerOnionRouteTest {
     }
 
     @Test
+    fun `the first failed dial of an answered ring is followed at once over onion, by the next host, and every other one after the backoff`() {
+        for ((onion, ring, atOnce) in listOf(Triple(true, true, true), Triple(true, false, false), Triple(false, true, false))) {
+            runTest {
+                stubNavia()
+                store = routeStore(torForAll = onion)
+                attempts.clear()
+                listeners.clear()
+                sockets.clear()
+                val manager = manager()
+                if (ring) manager.connectForRing() else manager.connect()
+                runCurrent()
+
+                listeners[0].onFailure(sockets[0], java.io.IOException(), null)
+                runCurrent()
+                assertEquals("onion=$onion ring=$ring", if (atOnce) listOf(0, 1) else listOf(0), attempts)
+
+                advanceTimeBy(1_001L)
+                assertEquals(listOf(0, 1), attempts)
+                listeners[1].onFailure(sockets[1], java.io.IOException(), null)
+                advanceTimeBy(1_900L)
+                assertEquals("the second one waits", listOf(0, 1), attempts)
+                manager.disconnect()
+            }
+        }
+    }
+
+    @Test
     fun `pow_required after the AUTH was acknowledged is no frame of the handshake and is left to the inbound pipeline`() = runTest {
         stubNavia()
         store = routeStore(torForAll = true)

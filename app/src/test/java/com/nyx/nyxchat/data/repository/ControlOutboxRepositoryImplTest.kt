@@ -13,9 +13,12 @@ import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
@@ -122,6 +125,7 @@ class ControlOutboxRepositoryImplTest {
         database.accountDao(),
         database.avatarDao(),
         database.chatDeleteOutboxDao(),
+        database.groupRingKeyDao(),
         InlineTransactionRunner,
         wire,
         removePacked = {},
@@ -817,7 +821,7 @@ class ControlOutboxRepositoryImplTest {
         }
         val repo = ControlOutboxRepositoryImpl(
             database.conversationDao(), database.messageDao(), database.messageControlOutboxDao(), database.groupMemberDao(), database.accountDao(),
-            database.avatarDao(), database.chatDeleteOutboxDao(), InlineTransactionRunner, wire, devices = devices, removePacked = {},
+            database.avatarDao(), database.chatDeleteOutboxDao(), database.groupRingKeyDao(), InlineTransactionRunner, wire, devices = devices, removePacked = {},
         ) { now }
         queueChatDelete()
         wire.result = { if (it.to == phone) WireResult.NO_SESSION else WireResult.ACKED }
@@ -833,13 +837,14 @@ class ControlOutboxRepositoryImplTest {
     }
 
     @Test
-    fun `should end the chat-delete row for ACKED and REFUSED and keep it for NO_SESSION, HELD and UNCONFIRMED`() = runTest {
+    fun `should end the chat-delete row for ACKED and REFUSED and keep it for every other answer`() = runTest {
         val outcomes = mapOf(
             WireResult.ACKED to true,
             WireResult.REFUSED to true,
             WireResult.NO_SESSION to false,
             WireResult.HELD to false,
             WireResult.UNCONFIRMED to false,
+            WireResult.UNPAID to false,
         )
         for ((answer, ends) in outcomes) {
             queueChatDelete()
@@ -863,6 +868,32 @@ class ControlOutboxRepositoryImplTest {
         repo.flush()
 
         assertTrue(database.chatDeleteOutboxDao().getAll().isEmpty())
+    }
+
+    @Test
+    fun `should ask an unpaid recipient once in a pass and send what the others are owed, a call's start too`() = runTest {
+        val call = GroupCallStart(GROUP, "3f2b8c1e-5a7d-4c9e-9b1a-0d4e6f8a2c10", ByteArray(32), GroupCallMedia.AUDIO)
+        queueChatDelete()
+        owe(DIRECT, PEER, "m1")
+        repo.setChatTimer(DIRECT, 3_600)
+        owe(GROUP, MEMBER_A, "g1", sender = OUR_GROUP_DID)
+        repo.startGroupCall(call)
+        wire.result = { if (it.to == MEMBER_B) WireResult.ACKED else WireResult.UNPAID }
+
+        val passes = ControlOutboxRepositoryImpl.MAX_ATTEMPTS + 1
+        repeat(passes) { repo.flush() }
+
+        assertEquals(List(passes) { listOf(PEER, MEMBER_A) }.flatten(), wire.sent.map { it.to } - MEMBER_B)
+        assertEquals(listOf(DidCommTypes.GCALL_START), wire.sent.filter { it.to == MEMBER_B }.map { it.type })
+        assertEquals(1, database.chatDeleteOutboxDao().getAll().size)
+        assertEquals(2, deletes().size)
+        assertEquals(1, owed().size)
+
+        // Somebody pays for them: no attempt was spent
+        wire.result = { WireResult.ACKED }
+        repo.flush()
+        assertTrue(database.chatDeleteOutboxDao().getAll().isEmpty())
+        assertTrue(database.messageControlOutboxDao().getAll().isEmpty())
     }
 
     @Test

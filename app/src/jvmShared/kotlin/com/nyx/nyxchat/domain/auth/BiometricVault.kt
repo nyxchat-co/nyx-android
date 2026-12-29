@@ -32,6 +32,18 @@ interface BiometricVault {
     /** True when the vault carries a biometric block. */
     suspend fun hasBlock(): Boolean
 
+    /**
+     * True when the login puts the PIN before the fingerprint: the vault's move to another Keystore key
+     * goes on only at an unlock with the PIN. False again once a few such unlocks have not ended the
+     * move ([onPinCameFirst]), so a move that keeps failing does not ask for ever. An unlock with the
+     * fingerprint, which stays one tap away, does not count: the vault has not moved, and to stop
+     * asking then would leave it for good under the key it has to leave.
+     */
+    suspend fun pinComesFirst(): Boolean
+
+    /** The PIN opened the vault at a login where [pinComesFirst] was true. */
+    suspend fun onPinCameFirst()
+
     /** A decrypt cipher for a login prompt. Needs a new one for every prompt. */
     suspend fun prepareUnlock(): UnlockCipher
 
@@ -43,6 +55,7 @@ interface BiometricVault {
      *
      * @throws BiometricUnsupportedException when an earlier enrolment found this device's biometric
      *   keys unusable
+     * @throws BiometricNotNowException when the Keystore refuses for the moment only
      * @throws Exception when the Keystore cannot make it
      */
     suspend fun prepareEnrol(): Cipher
@@ -74,3 +87,6 @@ interface BiometricVault {
  * auth tokens are not accepted), so biometric unlock cannot be offered on it; the PIN stays.
  */
 class BiometricUnsupportedException(cause: Throwable? = null) : Exception("Biometric keys do not work on this device", cause)
+
+/** The Keystore refuses the biometric key for now, and takes it again once the phone was unlocked with its own PIN or pattern. */
+class BiometricNotNowException(cause: Throwable) : Exception("Biometric keys cannot be used for now", cause)

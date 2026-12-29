@@ -180,6 +180,7 @@ class ForwardPickerViewModel @Inject constructor(
 
     private fun refusalRes(field: String?): Int = when (field) {
         ForwardMessagesUseCase.FIELD_TARGETS -> R.string.forward_refused_targets
+        ForwardMessagesUseCase.FIELD_ITEMS -> R.string.forward_refused_not_here
         else -> R.string.forward_refused
     }
 

@@ -56,7 +56,7 @@ class CallLinkHoldsTest {
         device.receive(offer(CallIds.OTHER_ID), from = mailboxCarol)
         assertEquals("the waiting ring is held as soon as it waits", setOf(mailboxBob.ourDid, mailboxCarol.ourDid), device.holds())
 
-        device.handle(CallEvent.EndAndAnswerWaiting)
+        device.handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = true))
         assertEquals("the end of the old call still goes out on its link", setOf(mailboxBob.ourDid, mailboxCarol.ourDid), device.holds())
 
         device.finishOwedEffects()

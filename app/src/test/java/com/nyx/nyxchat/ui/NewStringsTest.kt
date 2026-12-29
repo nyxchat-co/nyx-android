@@ -68,10 +68,10 @@ class NewStringsTest {
 
     private companion object {
         const val NOTICE = "chat_encryption_notice"
-        val KEYS = listOf(NOTICE, WHISTLE_TITLE, WHISTLE_SUBTITLE, "note_to_self_title", "new_chat_chooser_note_subtitle")
+        val KEYS = listOf(NOTICE, WHISTLE_TITLE, WHISTLE_SUBTITLE, "note_to_self_title", "new_chat_chooser_note_subtitle", "login_pin_first", "gcall_error_rate_limited", "gcall_error_busy", "gcall_microphone_off")
         const val WHISTLE_TITLE = "new_chat_chooser_whistle_title"
         const val WHISTLE_SUBTITLE = "new_chat_chooser_whistle_subtitle"
-        val LOCALES = listOf("de", "es", "fr", "it", "ja", "ko", "pt", "ru", "sr", "zh")
+        val LOCALES = listOf("ar", "de", "es", "fa", "fr", "it", "ja", "ko", "pt", "ru", "sr", "zh")
 
         val TEXTS = mapOf(
             "values" to mapOf(

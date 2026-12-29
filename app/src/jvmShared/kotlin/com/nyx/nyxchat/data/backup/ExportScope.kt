@@ -122,7 +122,7 @@ internal class ExportScope private constructor(
             TableSpec("account_avatar", null),
             TableSpec("messages", CARRIED_MESSAGE),
             TableSpec("message_reactions", "message_id IN ($PLAIN_MESSAGES)"),
-            TableSpec("message_control_outbox", "kind NOT IN ('GCALL_START', 'GCALL_END') AND conversation_id IN ($PLAIN_CONVERSATIONS)"),
+            TableSpec("message_control_outbox", "kind NOT IN ('GCALL_START', 'GCALL_END', 'GCALL_RING_KEY') AND conversation_id IN ($PLAIN_CONVERSATIONS)"),
             TableSpec("message_tombstones", "conversation_id IN ($PLAIN_CONVERSATIONS)"),
             TableSpec("link_preview_thumbs", "message_id IN ($PLAIN_MESSAGES)"),
             TableSpec("message_recipients", "message_id IN ($PLAIN_MESSAGES)"),

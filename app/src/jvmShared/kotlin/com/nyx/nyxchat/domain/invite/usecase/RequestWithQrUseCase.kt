@@ -6,12 +6,12 @@ import com.nyx.nyxchat.domain.conversation.usecase.CreateConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.invite.model.pendingDirectConversation
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.qr.usecase.ValidateConnectionCodeUseCase
 import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import kotlinx.coroutines.CancellationException
-import org.json.JSONObject
 import javax.inject.Inject
 
 /**
@@ -72,7 +72,7 @@ class RequestWithQrUseCase @Inject constructor(
     private class Code(val did: String, val nonce: String, val name: String, val keys: InviteKeys)
 
     private fun parse(qr: String): Code? = try {
-        val json = JSONObject(qr)
+        val json = requireNotNull(JsonText.objectOf(qr))
         Code(json.getString("did"), json.getString("nonce"), json.getString("name"), requireNotNull(InviteKeys.decode(json.getJSONObject("rk"))))
     } catch (e: Exception) {
         if (e is CancellationException) throw e

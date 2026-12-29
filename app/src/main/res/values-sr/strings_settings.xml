@@ -145,7 +145,7 @@
     <string name="delete_account_confirm_message">Ono što server čuva za tebe i sve u Nyx-u na ovom telefonu nestaće zauvek.</string>
     <string name="delete_account_step_up_subtitle">Unesi PIN da izbrišeš sve.</string>
     <string name="delete_account_progress">Brišem…</string>
-    <string name="delete_account_failed">Nyx nije mogao da dođe do servera, pa ono što čuva za tebe i dalje postoji. Pokušaj ponovo ili sada izbriši samo ovaj telefon: ono što server drži tada samo ističe u roku od 90 dana.</string>
+    <string name="delete_account_failed">Nyx nije mogao da izbriše sve sa servera. Pokušaj ponovo ili sada izbriši samo ovaj telefon: ono što server drži tada samo ističe u roku od 90 dana.</string>
     <string name="delete_account_retry">Pokušaj ponovo</string>
     <string name="delete_account_erase_only">Izbriši samo ovaj telefon</string>
     <string name="delete_account_wipe_failed">Server više ne čuva ništa za tebe, ali Nyx nije uspeo da obriše ovaj telefon. Obriši ga sada.</string>

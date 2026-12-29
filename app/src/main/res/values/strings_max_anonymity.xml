@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%1$d of %2$d chats moved</string>
     <string name="max_anonymity_progress_waiting">Waiting for the other person to open Nyx.</string>
     <string name="max_anonymity_progress_next">The rest move one at a time over the coming days.</string>
+    <string name="max_anonymity_progress_quiet">The rest move on their own. You don\'t need to do anything.</string>
     <string name="max_anonymity_progress_back">%1$d of %2$d chats moved back</string>
     <string name="max_anonymity_progress_back_next">The rest move back one at a time while Nyx is open.</string>
     <string name="max_anonymity_list_banner">Moving chats to private mailboxes: %1$d of %2$d. One at a time over the coming days, on purpose.</string>

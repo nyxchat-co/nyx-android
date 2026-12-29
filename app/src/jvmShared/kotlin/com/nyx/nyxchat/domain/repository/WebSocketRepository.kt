@@ -55,6 +55,19 @@ interface WebSocketRepository {
     suspend fun hasMailboxRoute(did: String?): Boolean
 
     /**
+     * Whether everything the mediator took in for this account before [moment], on this device's clock,
+     * has come on the current connection: a later message was handled, or none has arrived for
+     * [com.nyx.nyxchat.constants.AppConstants.Invite.DRAIN_SETTLE_MS]. False while not [isConnected].
+     */
+    fun hasReceivedAllBefore(moment: Long): Boolean
+
+    /**
+     * How long the mediator's queue of messages has brought nothing more on the current connection, with everything it did bring
+     * handled: from the AUTH on, or from the last message. 0 while not [isConnected].
+     */
+    fun queueQuietMs(): Long
+
+    /**
      * Connect to WebSocket server
      */
     suspend fun connect()

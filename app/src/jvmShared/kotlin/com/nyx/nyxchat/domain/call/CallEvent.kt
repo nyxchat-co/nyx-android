@@ -34,17 +34,23 @@ sealed interface CallEvent {
     /** The app PIN (or biometrics) succeeded in `CallActivity`; it sets the `KeyGate`. */
     data object PinVerified : CallEvent
 
+    /** The person confirmed the IP warning that an answered ring shows ([com.nyx.nyxchat.domain.call.model.CallState.asksAddress]). Refusing it is a [Decline]. */
+    data object AddressConfirmed : CallEvent
+
     /** Accept audio or Accept video on the named screen. A [callId] names the ring the person answered: another call that rings by then is not answered. */
     data class Accept(val media: CallMedia, val warned: Boolean = false, val callId: CallId? = null) : CallEvent
 
     /** Decline the ringing call. */
     data object Decline : CallEvent
 
-    /** Decline the call-waiting ring; [busy] is the "Busy" action, never automatic. */
-    data class DeclineWaiting(val busy: Boolean) : CallEvent
+    /** Decline the call-waiting ring. Its caller sees an ordinary decline, never that the person is on another call. */
+    data object DeclineWaiting : CallEvent
 
-    /** "End & answer": the current call ends and the call-waiting ring becomes the ringing call. */
-    data object EndAndAnswerWaiting : CallEvent
+    /**
+     * "End & answer": the current call ends and the call-waiting ring [callId] is answered, with audio. [warned]: the person confirmed the
+     * IP warning for it. Refused, with the current call left alone, where the answer would not go through.
+     */
+    data class EndAndAnswerWaiting(val callId: CallId, val warned: Boolean) : CallEvent
 
     /** Camera on or off. Turning it on in an audio call upgrades the call to video. */
     data class SetVideo(val enabled: Boolean) : CallEvent
@@ -62,7 +68,7 @@ sealed interface CallEvent {
      * Telecom's `onAnswer` from a car, a watch or a headset. [CallManager.handle] answers true
      * only when it answered the call (a named ring, accepted with audio). Otherwise the adapter
      * returns false to Telecom within 5 s, and the manager raises the full-screen ring again
-     * when the call needs the PIN.
+     * when the call needs the PIN, the IP warning or the microphone.
      */
     data object SystemAnswer : CallEvent
 
@@ -76,6 +82,13 @@ sealed interface CallEvent {
 
     /** A decrypted push that says the caller ended the ring [ringId] before it was answered. */
     data class RingCancelled(val ringId: Long) : CallEvent
+
+    /**
+     * A group call is done with the generic [ring]: the call is [over], or what is left of the ring gives way to the group call's own
+     * window, ring or notification. It applies only while the ring still stands as [seen], so never to one that a 1:1 offer took. A call
+     * that is over with no [endSeen] was not found, and may still be on. [joins] is the call the answer joins, if it joins one.
+     */
+    data class GroupRingSettled(val ring: GenericRingPort.Ring, val seen: GenericRing, val over: Boolean, val endSeen: Boolean = true, val joins: String? = null) : CallEvent
 
     /** Navia and the database were opened by a user-driven session start (login or a PIN). */
     data object SessionOpened : CallEvent

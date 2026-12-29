@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.backup
 
 import android.database.Cursor
+import android.database.SQLException
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
@@ -13,12 +14,23 @@ import androidx.sqlite.db.SupportSQLiteStatement
  * Room's `useWriterConnection` is not used: it is unsafe over the SupportSQLite SQLCipher factory.
  */
 internal class RoomBackupDatabase(private val database: RoomDatabase) : BackupDatabase {
-    override suspend fun <T> transaction(block: suspend RawSql.() -> T): T = database.withTransaction {
-        val sql = SupportRawSql(database.openHelper.writableDatabase)
-        try {
-            sql.block()
-        } finally {
-            sql.close()
+    override suspend fun <T> transaction(block: suspend RawSql.() -> T): T {
+        var failure: Throwable? = null
+        return try {
+            database.withTransaction {
+                val sql = SupportRawSql(database.openHelper.writableDatabase)
+                try {
+                    sql.block()
+                } catch (e: Throwable) {
+                    failure = e
+                    throw e
+                } finally {
+                    sql.close()
+                }
+            }
+        } catch (e: SQLException) {
+            // On a full disk SQLite rolls back by itself, and Room's own rollback then fails in place of the reason
+            throw failure ?: e
         }
     }
 

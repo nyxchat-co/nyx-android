@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.notification.WakeHints
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.NotificationPermissionPrompter
+import com.nyx.nyxchat.domain.notification.PushRingNotices
 import com.nyx.nyxchat.domain.notification.WakeHintsKeeper
 import com.nyx.nyxchat.domain.notification.WakeNotifier
 import com.nyx.nyxchat.domain.notification.repository.NotificationAccessRepository
@@ -17,7 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /**
- * Bindings of the app's notifications: the four domain ports the UI layer implements, and the
+ * Bindings of the app's notifications: the domain ports the UI layer implements, and the
  * platform state behind the notification permission. Nothing bound here opens a file or a key
  * when it is built, so `AuthenticationStateManager`, which the Application builds at process
  * start, the inbound handlers and the push wake handler can hold them.
@@ -30,6 +31,9 @@ abstract class NotificationModule {
 
     @Binds
     abstract fun bindWakeNotifier(impl: SystemIncomingNotifier): WakeNotifier
+
+    @Binds
+    abstract fun bindPushRingNotices(impl: SystemIncomingNotifier): PushRingNotices
 
     @Binds
     abstract fun bindIncomingNotificationsClearer(impl: SystemIncomingNotifier): IncomingNotificationsClearer

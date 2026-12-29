@@ -3,9 +3,11 @@ package com.nyx.nyxchat.domain.call
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallEnded
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
@@ -314,6 +316,58 @@ class CallManagerIncomingTest {
         assertEquals(CallPresentation.NAMED, device.state.call?.presentation)
         assertEquals(CallMedia.AUDIO, device.state.call?.localMedia)
         assertEquals(1, device.take().filterIsInstance<CallEffect.RequestIceServers>().size)
+    }
+
+    @Test
+    fun `the PIN pad of an answered ring stays for as long as its caller rings`() = runTest {
+        for ((pinAtMs, phase) in listOf(50_000L to CallPhase.ACCEPTING, 59_999L to CallPhase.ACCEPTING, 60_000L to CallPhase.ENDED)) {
+            val device = CallHarness(this)
+            device.environment.keyguardLocked = true
+            device.receive(offer(callId))
+            device.handle(CallEvent.AnswerTapped)
+
+            device.advance(pinAtMs)
+            device.handle(CallEvent.PinVerified)
+
+            assertEquals("PIN after $pinAtMs ms", phase, device.state.phase)
+        }
+    }
+
+    @Test
+    fun `should keep a ring named and unanswered while the microphone is not granted, and answer it once it is`() = runTest {
+        val answers = mapOf<String, suspend CallHarness.() -> Unit>(
+            "Answer on a named ring" to { handle(CallEvent.AnswerTapped) },
+            "a system answer" to { handle(CallEvent.SystemAnswer) },
+            "Answer, then the PIN" to {
+                environment.keyguardLocked = true
+                handle(CallEvent.LockStateChanged)
+                handle(CallEvent.AnswerTapped)
+                handle(CallEvent.PinVerified)
+            },
+        )
+        answers.forEach { (path, answer) ->
+            // Given
+            val device = CallHarness(this)
+            device.environment.microphoneGranted = false
+            device.receive(offer(callId))
+            device.take()
+
+            // When
+            device.answer()
+
+            // Then
+            assertEquals(path, CallPhase.RINGING, device.state.phase)
+            assertEquals(path, CallPresentation.NAMED, device.state.call?.presentation)
+            assertFalse(path, device.state.pinRequested)
+            assertEquals(path, listOf<CallEffect>(CallEffect.RaiseFullScreenRing), device.take())
+
+            // When - the named ring asked for it
+            device.environment.microphoneGranted = true
+            device.handle(CallEvent.Accept(CallMedia.AUDIO, callId = callId))
+
+            // Then
+            assertEquals(path, CallPhase.ACCEPTING, device.state.phase)
+        }
     }
 
     @Test
@@ -629,22 +683,6 @@ class CallManagerIncomingTest {
     }
 
     @Test
-    fun `should answer a held offer as busy when a group call started during the hold`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.receive(offer(callId), ageMs = 3_000)
-        device.take()
-
-        // When
-        device.environment.otherCallEngaged = true
-        device.advance(1_500)
-
-        // Then
-        assertEquals(CallPhase.IDLE, device.state.phase)
-        assertEquals(listOf(CallSignal.End(callId, 2, CallEndReason.BUSY)), device.sent())
-    }
-
-    @Test
     fun `should drop a redelivered offer while it rings, after it ended, and after a process restart`() = runTest {
         // Given
         val device = CallHarness(this)
@@ -809,7 +847,7 @@ class CallManagerIncomingTest {
     }
 
     @Test
-    fun `should send end busy when the user declines the waiting call with Busy`() = runTest {
+    fun `should turn the second caller away with an ordinary decline and go on with the call`() = runTest {
         // Given
         val device = CallHarness(this)
         device.answerUntilActive(CallIds.MID_ID)
@@ -817,31 +855,75 @@ class CallManagerIncomingTest {
         device.take()
 
         // When
-        device.handle(CallEvent.DeclineWaiting(busy = true))
+        device.handle(CallEvent.DeclineWaiting)
 
         // Then
         assertNull(device.state.waiting)
-        assertEquals(listOf(CallEffect.SendSignal(CAROL, CallSignal.End(CallIds.OTHER_ID, 1, CallEndReason.BUSY))), device.take().filterIsInstance<CallEffect.SendSignal>())
+        assertEquals(listOf(CallEffect.SendSignal(CAROL, CallSignal.End(CallIds.OTHER_ID, 1, CallEndReason.DECLINED))), device.take().filterIsInstance<CallEffect.SendSignal>())
         assertEquals(CallPhase.ACTIVE, device.state.phase)
     }
 
     @Test
-    fun `should end the current call and ring the waiting one on End and answer`() = runTest {
-        // Given
+    fun `should end the first call and answer the second with audio alone, whatever the first one showed`() = runTest {
+        // Given a video call with its camera on, and a second caller who asks for video
         val device = CallHarness(this)
-        device.answerUntilActive(CallIds.MID_ID)
-        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.answerUntilActive(CallIds.MID_ID, offered = CallMedia.VIDEO)
+        device.receive(offer(CallIds.OTHER_ID, CallMedia.VIDEO), from = CAROL)
         device.take()
 
         // When
-        device.handle(CallEvent.EndAndAnswerWaiting)
+        val answered = device.handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = false))
 
         // Then
+        assertTrue(answered)
         assertEquals(listOf(CallEffect.SendSignal(BOB, CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))), device.effects.filterIsInstance<CallEffect.SendSignal>())
-        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertTrue(device.effects.contains(CallEffect.CloseMedia(CallIds.MID_ID)))
+        assertEquals(CallPhase.ACCEPTING, device.state.phase)
         assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+        assertEquals(CallMedia.AUDIO, device.state.call?.localMedia)
+        assertEquals(false, device.state.call?.cameraEnabled)
         assertNull(device.state.waiting)
-        assertNull(device.state.ended)
+    }
+
+    @Test
+    fun `should leave the first call alone while the second cannot be answered`() = runTest {
+        class Case(val name: String, val from: CallPeer = CAROL, val callId: CallId = CallIds.OTHER_ID, val warned: Boolean = false, val prepare: suspend (CallHarness) -> Unit = {}, val answers: Boolean = false)
+        val mailbox = CAROL.copy(mailbox = true)
+        val lock: suspend (CallHarness) -> Unit = {
+            it.environment.keyguardLocked = true
+            it.handle(CallEvent.LockStateChanged)
+        }
+        val cases = listOf(
+            Case("another call", callId = CallIds.FOURTH_ID),
+            Case("the IP warning not seen", from = mailbox),
+            Case("the IP warning confirmed", from = mailbox, warned = true, answers = true),
+            Case("no microphone", prepare = { it.environment.microphoneGranted = false }),
+            Case("a locked phone", prepare = lock),
+            Case(
+                "a locked phone after the PIN",
+                prepare = {
+                    lock(it)
+                    it.handle(CallEvent.PinVerified)
+                },
+                answers = true,
+            ),
+        )
+        for (case in cases) {
+            // Given
+            val device = CallHarness(this)
+            device.answerUntilActive(CallIds.MID_ID)
+            device.receive(offer(CallIds.OTHER_ID), from = case.from)
+            case.prepare(device)
+            device.take()
+
+            // When
+            val answered = device.handle(CallEvent.EndAndAnswerWaiting(case.callId, case.warned))
+
+            // Then
+            assertEquals(case.name, case.answers, answered)
+            assertEquals(case.name, if (case.answers) CallIds.OTHER_ID else CallIds.MID_ID, device.state.call?.callId)
+            assertEquals(case.name, if (case.answers) 1 else 0, device.sent().size)
+        }
     }
 
     @Test

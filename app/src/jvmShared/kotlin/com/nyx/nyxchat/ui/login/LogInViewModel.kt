@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.auth.usecase.ClearExpiredLockoutUseCase
 import com.nyx.nyxchat.domain.auth.usecase.EnrollBiometricWrapUseCase
 import com.nyx.nyxchat.domain.auth.usecase.GetPinAttemptInfoUseCase
 import com.nyx.nyxchat.domain.auth.usecase.HasBiometricBlockUseCase
+import com.nyx.nyxchat.domain.auth.usecase.PinBeforeBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricEnrolCipherUseCase
 import com.nyx.nyxchat.domain.auth.usecase.PrepareBiometricUnlockUseCase
 import com.nyx.nyxchat.domain.auth.usecase.RemoveBiometricBlockUseCase
@@ -54,8 +55,12 @@ data class LogInUiState(
     val biometricCipher: Cipher? = null,
     /** True while the login prompt is the second try after the Keystore dropped the first, so it asks to touch the sensor again. */
     val biometricRetry: Boolean = false,
+    /** The PIN pad came before the fingerprint, and says why; its fingerprint key opens the prompt. */
+    val pinFirst: Boolean = false,
     /** The encrypt cipher of the one-time enrolment prompt that follows a PIN login; null when none is due. */
     val biometricEnrolCipher: Cipher? = null,
+    /** The Keystore still takes the unlocked phone for locked, so the system is to ask for the phone's own PIN or pattern. */
+    val phoneUnlockDue: Boolean = false,
     /** This build cannot read the chats on the phone, and the person is asked to update. */
     val chatsUnreadable: Boolean = false,
     /** The database with the chats is damaged, found at this PIN or in the session it opened. */
@@ -75,6 +80,7 @@ constructor(
     private val authStateManager: AuthenticationStateManager,
     private val recoverInterruptedRestore: RecoverInterruptedRestoreUseCase,
     private val hasBiometricBlock: HasBiometricBlockUseCase,
+    private val pinBeforeBiometric: PinBeforeBiometricUseCase,
     private val prepareBiometricUnlock: PrepareBiometricUnlockUseCase,
     private val unlockWithBiometric: UnlockWithBiometricUseCase,
     private val prepareBiometricEnrolCipher: PrepareBiometricEnrolCipherUseCase,
@@ -98,6 +104,9 @@ constructor(
      */
     var typedPin: String = ""
         private set
+
+    /** The PIN whose check waits for the phone's own ([LogInUiState.phoneUnlockDue]), in memory until that is answered. */
+    private var pinOnHold: String? = null
 
     // The biometric prompt opens by itself once per visit to this screen. Dismissing it leaves
     // the fingerprint button to open it again, and a reload must not reopen it uninvited.
@@ -284,8 +293,9 @@ constructor(
      * Offers the fingerprint login when biometrics are on and the vault has a biometric block; the
      * prompt opens by itself once per visit. Without a block the PIN pad stays and the PIN login
      * enrols one ([biometricEnrolDue]). A key a new biometric enrolment invalidated turns
-     * biometrics off and says so. A reload after the prompt was offered keeps the page the user
-     * was on, as [pinShown] says.
+     * biometrics off and says so. Where the PIN comes first ([PinBeforeBiometricUseCase]) the pad
+     * stays and the prompt waits for its fingerprint key. A reload after the prompt was offered keeps
+     * the page the user was on, as [pinShown] says.
      */
     private suspend fun prepareBiometricLogin(pinShown: Boolean) {
         if (!hasBiometricBlock()) {
@@ -297,6 +307,9 @@ constructor(
             return
         }
         biometricPromptOffered = true
+        val pinFirst = pinBeforeBiometric.isDue()
+        _uiState.value = _uiState.value.copy(pinFirst = pinFirst)
+        if (pinFirst) return
         // The notice about damaged chats is read first; the fingerprint button opens the prompt
         preparePrompt(promptNow = !_uiState.value.chatsDamaged)
     }
@@ -329,6 +342,7 @@ constructor(
         _uiState.value =
             _uiState.value.copy(
                 biometricsEnabled = false,
+                pinFirst = false,
                 showPinInput = true,
                 showBiometricPrompt = false,
                 biometricCipher = null,
@@ -356,15 +370,16 @@ constructor(
     /**
      * Starts the check of a PIN unless one is already running: every check counts an attempt, so a
      * second call during the Argon2 check would burn a second attempt for the one PIN typed. The
-     * flag is set before the launch, so a second call in the same frame is turned away too.
+     * flag is set before the launch, so a second call in the same frame is turned away too. The phone's
+     * own unlock is asked for once per typed PIN ([mayAskPhone]).
      */
-    private fun validatePin(enteredPin: String) {
+    private fun validatePin(enteredPin: String, mayAskPhone: Boolean = true) {
         if (isValidating) return
         isValidating = true
         typedPin = ""
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
-                checkPin(enteredPin)
+                checkPin(enteredPin, mayAskPhone)
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -373,7 +388,21 @@ constructor(
         }
     }
 
-    private suspend fun checkPin(enteredPin: String) {
+    /** The system's prompt for the phone's own PIN has ended; once it passed, the Keystore opens and the PIN on hold is checked again. */
+    fun onPhoneUnlockAnswered(unlocked: Boolean) {
+        val pin = pinOnHold ?: return
+        pinOnHold = null
+        _uiState.value = _uiState.value.copy(phoneUnlockDue = false)
+        if (unlocked) validatePin(pin, mayAskPhone = false)
+    }
+
+    override fun onCleared() {
+        pinOnHold = null
+        typedPin = ""
+        super.onCleared()
+    }
+
+    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean) {
         // The unlock and the start of the session are one step, so the close of a lock cannot
         // zero the keys between them. Navia initialises for returning users inside it.
         // It runs before loginSuccess, which navigates to HOME: the session is open
@@ -391,6 +420,8 @@ constructor(
                     repairSetupFlag()
                     setupFlagLost = false
                 }
+
+                if (_uiState.value.pinFirst) pinBeforeBiometric.onUnlocked()
 
                 // The keys are in the gate: a biometric block is wrapped before HOME shows
                 if (biometricEnrolDue) startBiometricEnrol() else finishLogin()
@@ -437,12 +468,15 @@ constructor(
                     ValidatePinUseCase.Result.ErrorType.VALIDATION_ERROR -> R.string.login_pin_check_failed
                     ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED -> R.string.login_unlock_phone_first
                 }
+                val asksPhone = mayAskPhone && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
+                if (asksPhone) pinOnHold = enteredPin
                 _uiState.value =
                     _uiState.value.copy(
                         showError = true,
                         errorMessage = strings.getString(errorRes),
                         pinLength = 0,
                         shouldResetPin = true,
+                        phoneUnlockDue = asksPhone,
                     )
             }
         }
@@ -504,6 +538,7 @@ constructor(
 
     /** The fingerprint button: a prompt needs a fresh cipher, since one serves a single prompt. */
     fun requestBiometricAuthentication() {
+        if (isValidating) return
         launchWithErrorHandling { preparePrompt(promptNow = true) }
     }
 
@@ -592,13 +627,15 @@ constructor(
             )
     }
 
-    /** Raises the one enrolment prompt after a PIN login; without a cipher biometrics go off. */
+    /** Raises the one enrolment prompt after a PIN login; without a cipher biometrics go off, unless it is refused for now only. */
     private suspend fun startBiometricEnrol() {
         biometricEnrolDue = false
         when (val prepared = prepareBiometricEnrolCipher()) {
             is PrepareBiometricEnrolCipherUseCase.Result.Ready ->
                 _uiState.value = _uiState.value.copy(biometricEnrolCipher = prepared.cipher)
             PrepareBiometricEnrolCipherUseCase.Result.Error, PrepareBiometricEnrolCipherUseCase.Result.Unsupported -> declineBiometricEnrol()
+            // The setting stays on, so the next PIN login offers it again
+            PrepareBiometricEnrolCipherUseCase.Result.NotNow -> finishLogin()
         }
     }
 

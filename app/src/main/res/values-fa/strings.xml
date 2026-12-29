@@ -181,6 +181,7 @@
     <string name="login_touch_fingerprint_instruction">برای تأیید اثر انگشت،\nحسگر زیر را لمس کنید.</string>
     <string name="login_use_pin_instead">استفاده از PIN</string>
     <string name="login_enter_passcode_instruction">برای ورود، رمز عبور را وارد کنید.</string>
+    <string name="login_pin_first">برای تکمیل به‌روزرسانی، PIN را وارد کنید. پس از آن قفل‌گشایی زیستی برمی‌گردد.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">تعیین PIN</string>
@@ -332,6 +333,7 @@
     <string name="qr_generate_subtitle">بگذارید طرف مقابل کد QR را اسکن کند، پیوندی را به اشتراک بگذارید یا کلمات را وارد کند تا متصل شوید.</string>
     <string name="qr_generate_share_link">اشتراک‌گذاری پیوند</string>
     <string name="qr_generate_valid_for">یک‌بار مصرف · انقضا تا 24 ساعت دیگر</string>
+    <string name="qr_generate_free_note">اگر هر دو از Nyx رایگان استفاده می‌کنید، یکی از شما به اشتراک یا ماه رایگان نیاز دارد.</string>
     <string name="invite_link_share_text">این پیوند را در Nyx باز کنید تا با من ارتباط بگیرید: %1$s\n\nفقط یک بار کار می‌کند و 24 ساعت بعد منقضی می‌شود. آن را برای کسی فوروارد نکنید.</string>
     <string name="invite_link_confirm_title">%1$s اضافه شود؟</string>
     <string name="invite_link_confirm_body">فقط کسانی را اضافه کنید که انتظار دعوتشان را داشتید.</string>
@@ -411,6 +413,7 @@
     <string name="group_leave_action">خروج از گروه</string>
     <string name="group_leave_confirm_title">از این گروه خارج می‌شوید؟</string>
     <string name="group_leave_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید.</string>
+    <string name="group_leave_confirm_body_creator">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید. این گروه را شما ساخته‌اید: پس از خروج شما هیچ‌کس نمی‌تواند عضوی را حذف کند یا نام گروه را تغییر دهد.</string>
     <string name="group_leave_confirm_confirm">خروج</string>
     <string name="group_leave_confirm_cancel">لغو</string>
     <string name="group_left_banner">از این گروه خارج شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>
@@ -510,7 +513,7 @@
     <string name="chat_menu_unblock">رفع مسدودی</string>
     <string name="chat_menu_report">گزارش</string>
     <string name="chat_block_title">%1$s مسدود شود؟</string>
-    <string name="chat_block_message">او نمی‌تواند به شما پیام بدهد یا تماس بگیرد و از این موضوع باخبر نمی‌شود.</string>
+    <string name="chat_block_message">او نمی‌تواند به شما پیام بدهد یا تماس بگیرد و از این موضوع باخبر نمی‌شود. در گروه‌های مشترک همچنان پیام‌های یکدیگر را می‌بینید.</string>
     <string name="chat_blocked_bar">شما %1$s را مسدود کرده‌اید.</string>
     <string name="chat_blocked_subtitle">مسدود</string>
     <string name="chat_report_title">گزارش %1$s</string>
@@ -566,6 +569,7 @@
     <string name="paywall_reason_group">گروه‌های جدید به اشتراک نیاز دارند.</string>
     <string name="paywall_reason_call">تماس‌ها به اشتراک نیاز دارند.</string>
     <string name="paywall_reason_contact">یکی از شما به اشتراک نیاز دارد</string>
+    <string name="paywall_reason_contact_note">هر دوی شما از Nyx رایگان استفاده می‌کنید. اگر یکی از شما اشتراک بگیرد یا ماه رایگان را شروع کند، می‌توانید گفتگو کنید. دیگری رایگان می‌ماند.</string>
     <string name="paywall_reason_linked">دستگاه‌های پیوندشده به اشتراک حساب نیاز دارند</string>
     <string name="paywall_reason_settings">یک طرح انتخاب کنید.</string>
     <string name="paywall_reason_arrival_code">یک کد فعال‌سازی از nyxchat.co بخرید و اینجا از آن استفاده کنید، یا رایگان ادامه دهید.</string>

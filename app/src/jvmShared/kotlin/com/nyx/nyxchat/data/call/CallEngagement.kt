@@ -13,21 +13,47 @@ class CallEngagement @Inject constructor() : EngagedCallHook {
     private val oneToOne = MutableStateFlow(false)
     private val group = MutableStateFlow(false)
     private val engaged = MutableStateFlow(false)
+    private val holding = MutableStateFlow(false)
     override val isCallEngaged: StateFlow<Boolean> = engaged.asStateFlow()
+    override val holdsSession: StateFlow<Boolean> = holding.asStateFlow()
 
-    /** A group call holds the device; a 1:1 call is answered busy and cannot start meanwhile. */
+    /** A group call began, and what its end leaves to do is not done yet. */
+    private var groupUnfinished = false
+
+    /** A group call holds the device; a 1:1 call neither rings nor starts meanwhile. */
     val groupEngaged: Boolean get() = group.value
 
     /** A 1:1 call holds the device; a group call cannot start meanwhile. */
     val oneToOneEngaged: Boolean get() = oneToOne.value
 
+    /** The ring of a push rings here and no offer was read for it yet. Read on every push, before any key is there. */
+    @Volatile
+    var genericRing: Boolean = false
+        internal set
+
+    @Synchronized
     internal fun set(value: Boolean) {
         oneToOne.value = value
-        engaged.value = value || group.value
+        publish()
     }
 
+    /** The device is free the moment the call ends; the session is held until [groupFinished]. */
+    @Synchronized
     fun setGroup(value: Boolean) {
+        if (value) groupUnfinished = true
         group.value = value
-        engaged.value = value || oneToOne.value
+        publish()
+    }
+
+    /** The room of the group call that ended is closed and its end was sent or stays queued. */
+    @Synchronized
+    fun groupFinished() {
+        groupUnfinished = false
+        publish()
+    }
+
+    private fun publish() {
+        holding.value = oneToOne.value || group.value || groupUnfinished
+        engaged.value = oneToOne.value || group.value
     }
 }

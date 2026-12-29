@@ -7,11 +7,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.ui.login.PinInputSection
 import com.nyx.nyxchat.ui.pinsetup.PinSetupContent
@@ -79,6 +81,20 @@ class PinScreensLayoutUiTest {
                 initialPin = "12",
                 onPinChange = {},
                 onPinResetHandled = {},
+            )
+        },
+        "login with the PIN first" to {
+            PinInputSection(
+                isError = false,
+                errorMessage = "",
+                isLockedOut = false,
+                lockoutMessage = "",
+                shouldResetPin = false,
+                initialPin = "",
+                onPinChange = {},
+                onPinResetHandled = {},
+                subtitle = stringResource(R.string.login_pin_first),
+                onFingerprintClick = {},
             )
         },
     )

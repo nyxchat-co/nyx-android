@@ -3,6 +3,7 @@
     <string name="max_anonymity_progress">%1$d de %2$d conversas movidas</string>
     <string name="max_anonymity_progress_waiting">Aguardando a outra pessoa abrir o Nyx.</string>
     <string name="max_anonymity_progress_next">As demais são movidas uma de cada vez nos próximos dias.</string>
+    <string name="max_anonymity_progress_quiet">As demais são movidas sozinhas. Você não precisa fazer nada.</string>
     <string name="max_anonymity_progress_back">%1$d de %2$d conversas devolvidas</string>
     <string name="max_anonymity_progress_back_next">As demais voltam uma de cada vez enquanto o Nyx estiver aberto.</string>
     <string name="max_anonymity_list_banner">A mover as conversas para caixas privadas: %1$d de %2$d. Uma de cada vez nos próximos dias, de propósito.</string>

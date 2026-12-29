@@ -216,6 +216,11 @@ private class CountingDatabase(
 
     override fun beginTransactionWithListenerReadOnly(transactionListener: SQLiteTransactionListener) = counted { delegate.beginTransactionWithListenerReadOnly(transactionListener) }
 
+    /** Room asks it before each query of a Flow and each refresh of its own. */
+    override fun inTransaction(): Boolean = refusing { delegate.inTransaction() }
+
+    override fun setTransactionSuccessful() = refusing { delegate.setTransactionSuccessful() }
+
     override fun endTransaction() {
         try {
             refusing { delegate.endTransaction() }

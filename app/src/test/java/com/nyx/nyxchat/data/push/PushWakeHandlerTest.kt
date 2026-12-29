@@ -21,6 +21,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
@@ -139,6 +140,19 @@ class PushWakeHandlerTest {
         verify(ring).onRing(any(), any(), eq(7L))
         assertEquals(emptyList<Set<NotificationKind>>(), notifier.posted)
         assertFalse("a wake that opened sets nothing", store.read().pendingRegister)
+    }
+
+    @Test
+    fun `should post a message silently beside a generic ring, and aloud once it is over`() {
+        registeredUnder(DevicePushKeySlot.A)
+        whenever(ring.isRinging).thenReturn(true, false)
+
+        handler.onMessage(wake(KEY, kinds = 0x01))
+        assertEquals(emptyList<Set<NotificationKind>>(), notifier.posted)
+        assertEquals(listOf(setOf(NotificationKind.CHAT)), notifier.quiet)
+
+        handler.onMessage(wake(KEY, kinds = 0x01))
+        assertEquals(listOf(setOf(NotificationKind.CHAT)), notifier.posted)
     }
 
     @Test

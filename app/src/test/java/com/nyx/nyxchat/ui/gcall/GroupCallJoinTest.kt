@@ -8,33 +8,39 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.gcall.STRIP_GRACE_MS
+import com.nyx.nyxchat.domain.gcall.STRIP_UNANSWERED_MS
+import com.nyx.nyxchat.domain.gcall.firstOnOf
+import com.nyx.nyxchat.domain.gcall.joinsInstead
+import com.nyx.nyxchat.domain.gcall.openCalls
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 /** A group with a call on offers one Join of that call, and a start of the group joins it instead of opening a second room. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,9 +92,10 @@ class GroupCallJoinTest {
         }
     }
 
-    private fun controller(calls: List<GroupCall>, answers: Map<String, GroupCallPeek>, state: GroupCallState = GroupCallState()): GroupCallController = mock {
-        on { callsOf("g") } doReturn flowOf(calls)
-        onBlocking { peek(any()) } doAnswer { answers[it.getArgument<GroupCall>(0).callId] ?: GroupCallPeek(null) }
+    private fun controller(calls: List<GroupCall>, answers: Map<String, GroupCallPeek>, state: GroupCallState = GroupCallState(), sightings: GroupCallSightings = GroupCallSightings()): GroupCallController = mock {
+        onBlocking { callToJoin(eq("g"), anyOrNull()) } doSuspendableAnswer {
+            firstOnOf(openCalls(calls, sightings.hidden.value), sightings::leftLiveAt, System::currentTimeMillis) { answers[it.callId] ?: GroupCallPeek(null) }?.callId
+        }
         on { this.state } doReturn MutableStateFlow(state)
     }
 
@@ -97,6 +104,17 @@ class GroupCallJoinTest {
         val locked = GroupCallViewModel({ throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) }, mock(), mock(), mock())
 
         assertTrue(locked.worksHere())
+    }
+
+    @Test
+    fun `a join tells the call layer whether the person confirmed the sheet`() = runTest {
+        listOf(false, true).forEach { warned ->
+            val controller: GroupCallController = mock { onBlocking { join(any(), any()) } doReturn null }
+            val join = GroupCallJoin("c", GroupCallOrigin.RING)
+            GroupCallViewModel({ controller }, mock(), mock(), mock()).join(join, warned) {}
+
+            verify(controller).join(join, warned)
+        }
     }
 
     private fun viewModel(controller: GroupCallController, sightings: GroupCallSightings = GroupCallSightings()) = ChatGroupCallViewModel(dagger.Lazy { controller }, ObserveTorForAllUseCase(FakeMediatorRouteRepository()), mock(), sightings)
@@ -130,7 +148,7 @@ class GroupCallJoinTest {
             ),
         ).forEach { case ->
             val sightings = GroupCallSightings().apply { case.hidden.forEach(::hide) }
-            assertEquals(case.case, case.joins, viewModel(controller(case.calls, case.answers, case.state), sightings).callToJoin("g"))
+            assertEquals(case.case, case.joins, viewModel(controller(case.calls, case.answers, case.state, sightings)).callToJoin("g"))
         }
     }
 
@@ -152,7 +170,6 @@ class GroupCallJoinTest {
     fun `a closed key gate answers a chat's group call reads as unknown and crashes nothing`() = runTest {
         val gate = KeyGate()
         val controller: GroupCallController = mock {
-            on { callsOf("g") } doReturn emptyFlow()
             on { state } doReturn MutableStateFlow(GroupCallState())
             onBlocking { canCall("g") } doSuspendableAnswer { gate.dbPassphrase().isNotEmpty() }
             onBlocking { needsWarning("g") } doSuspendableAnswer { gate.dbPassphrase().isEmpty() }
@@ -162,24 +179,36 @@ class GroupCallJoinTest {
 
         assertFalse(viewModel.canCall("g"))
         assertTrue(viewModel.needsWarning("g"))
-        assertNull(viewModel.callToJoin("g"))
     }
 
     @Test
-    fun `a second tap while the first one still asks the room does nothing`() {
-        val answer = CompletableDeferred<GroupCallPeek>()
+    fun `a tap says it is being answered while it asks the room, and a second one does nothing meanwhile`() {
+        val answer = CompletableDeferred<String?>()
         val controller: GroupCallController = mock {
-            on { callsOf("g") } doReturn flowOf(listOf(call("c", ageMs = 600_000)))
-            onBlocking { peek(any()) } doSuspendableAnswer { answer.await() }
+            onBlocking { callToJoin(eq("g"), anyOrNull()) } doSuspendableAnswer { answer.await() }
             on { state } doReturn MutableStateFlow(GroupCallState())
         }
         val viewModel = viewModel(controller)
         val done = mutableListOf<String>()
 
         repeat(2) { viewModel.callOrJoin("g", start = { done += "start" }, join = { done += "join $it" }) }
-        answer.complete(GroupCallPeek(2))
+        assertTrue(viewModel.asking.value)
+        answer.complete("c")
 
+        assertFalse(viewModel.asking.value)
         assertEquals(listOf("join c"), done)
+    }
+
+    @Test
+    fun `a ring takes the window unless a call is on in it or its own join still waits for the person`() {
+        val asked = GroupCallJoin("asked", GroupCallOrigin.STRIP)
+        listOf(
+            Triple(GroupCallState(), null, true),
+            Triple(GroupCallState(GroupCallPhase.ACTIVE, callId = "asked"), asked, false),
+            Triple(GroupCallState(), asked, false),
+            Triple(GroupCallState(GroupCallPhase.ENDED, callId = "before"), asked, false),
+            Triple(GroupCallState(GroupCallPhase.ENDED, callId = "asked"), asked, true),
+        ).forEach { (state, join, takes) -> assertEquals("$state, $join", takes, ringTakesWindow(state, join)) }
     }
 
     @Test

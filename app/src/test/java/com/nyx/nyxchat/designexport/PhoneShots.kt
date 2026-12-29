@@ -304,7 +304,7 @@ private fun groupCallShot(state: String, description: String, sharer: String?) =
             screenSharer = sharer,
         ),
     ),
-    content = { GroupCallRoot(viewModel = androidx.lifecycle.viewmodel.compose.viewModel<GroupCallViewModel>(), joinCallId = null, fromRing = false, onClose = {}) },
+    content = { GroupCallRoot(viewModel = androidx.lifecycle.viewmodel.compose.viewModel<GroupCallViewModel>(), join = null, onClose = {}) },
 )
 
 private fun composerShot(state: String, number: Int, locked: Boolean) = Shot(

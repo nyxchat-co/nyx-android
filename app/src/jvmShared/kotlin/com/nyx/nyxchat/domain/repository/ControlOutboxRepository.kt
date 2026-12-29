@@ -153,6 +153,15 @@ interface ControlOutboxRepository : PeerFrameFollower {
     suspend fun endGroupCall(groupId: String, callId: String)
 
     /**
+     * Brings the ring key of our DID in [groupId] in line with its members ([com.nyx.nyxchat.domain.gcall.GroupRingKeyPlan]): makes
+     * one when there is none or a DID that holds it is gone, and owes the `gcall-ring-key` to every recipient not sent it yet. The
+     * frame is held behind the next one to its recipient.
+     *
+     * @return whether the key changed, so our DID has to be advertised again.
+     */
+    suspend fun reconcileGroupRingKey(groupId: String): Boolean
+
+    /**
      * Taps [emoji] on the message [messageId] (a local id): our reaction to it becomes [emoji], or
      * is removed when it already was, so a person holds at most one. The reaction row is written
      * and one `REACTION` row per recipient is queued in one transaction, which runs to the end even

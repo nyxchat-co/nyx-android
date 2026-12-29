@@ -386,7 +386,7 @@ class ReadvertiseReceiveDidsUseCaseTest {
     }
 
     @Test
-    fun `an invite nobody answered is closed once the connection has settled, and the main socket let go`() = runTest {
+    fun `an invite nobody answered is closed once all that waited has come, and the main socket let go`() = runTest {
         // Given an unanswered invite on the main socket and one on a mailbox
         mailboxDids.held = setOf(DIRECT_1)
         val asked = mutableListOf<List<Boolean>>()
@@ -398,9 +398,13 @@ class ReadvertiseReceiveDidsUseCaseTest {
         routing.attributes = true
         backgroundScope.launch { useCase.readvertiseUntilCancelled() }
 
-        // When / Then
-        advanceTimeBy(AppConstants.Invite.DRAIN_SETTLE_MS)
+        // When / Then - not while the queue of the mediator is still coming in, however long that takes
+        advanceTimeBy(10 * AppConstants.Invite.DRAIN_SETTLE_MS)
+        runCurrent()
         assertEquals(emptyList<List<Boolean>>(), asked)
+        verify(settler, never()).invoke()
+        whenever(webSocketRepository.hasReceivedAllBefore(any())).thenReturn(true)
+        advanceTimeBy(AppConstants.Invite.DRAIN_SETTLE_MS)
         runCurrent()
         assertEquals(listOf(listOf(true, false)), asked)
         assertEquals(AdvertiseRequest.Changed, routing.requests[INVITE_1])

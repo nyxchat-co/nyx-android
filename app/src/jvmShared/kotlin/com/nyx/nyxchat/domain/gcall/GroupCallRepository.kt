@@ -15,8 +15,12 @@ interface GroupCallRepository {
 
     suspend fun get(callId: String): GroupCall?
 
-    /** The call the chat's banner follows: of those still open, the one with the lowest call id. Null when none is open. */
-    suspend fun liveOf(groupId: String): GroupCall?
+    /**
+     * Whether a call of [groupId] other than [callId] is open whose start reached this device at [sinceMs] or later, or, from another
+     * member, so shortly before that its rings may have left after ours ([GroupCallRules.RING_SPREAD_MAX_MS]). An older one can stay open
+     * long after everyone left it, as nobody says the end of a call that failed.
+     */
+    suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long): Boolean
 
     /** Every call of the group, oldest first. */
     fun observeFor(groupId: String): Flow<List<GroupCall>>
@@ -40,6 +44,12 @@ interface GroupCallRepository {
 fun interface GroupCallAnnouncer {
     suspend fun started(call: GroupCall): NotificationKind?
 
-    /** The ring of [callId] stops on this device, and so does the watch of its room: the call ended, or the person joined or declined it. */
+    /** The starter rang this device for its call: a ring that a push already started is that call's from now on. */
+    fun rang(ring: GroupRingFrame) = Unit
+
+    /** The person joined or declined [callId]: its ring stops on this device and leaves nothing behind. */
     fun stopRing(callId: String) = Unit
+
+    /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
+    fun callEnded(callId: String) = Unit
 }

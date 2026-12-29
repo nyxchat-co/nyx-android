@@ -261,6 +261,22 @@ class KeyVaultTest {
     }
 
     @Test
+    fun `rewrapPin never makes a key, so a lookup that misses the key it holds leaves the vault as it is`() {
+        val keys = createdVault()
+        val before = vaultFile().readBytes()
+        // The check of the current PIN finds the key, the wrap under the new one does not
+        var macs = 0
+        fx.kekMac.onMac = { if (++macs == 2) fx.kekMac.readsMissing = true }
+
+        assertThrows(GeneralSecurityException::class.java) { run { vault.rewrapPin(PIN, NEW_PIN) } }
+
+        fx.kekMac.readsMissing = false
+        assertArrayEquals(before, vaultFile().readBytes())
+        assertEquals(KeyVault.Unlock.Opened, run { vault.unlockWithPin(PIN) })
+        assertArrayEquals(keys, fx.heldKeys())
+    }
+
+    @Test
     fun `rewrapPin draws a fresh salt and nonce`() {
         createdVault()
         val before = KeyVaultFile.decode(vaultFile().readBytes())

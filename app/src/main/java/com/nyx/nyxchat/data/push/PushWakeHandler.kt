@@ -119,7 +119,7 @@ constructor(
             }
             DiagLog.event(DiagCode.PUSH_WAKE, DiagKey.KIND to via.ordinal, DiagKey.OUTCOME to outcome)
             if ((rings || cancels) && kinds == null) return
-            post(kinds ?: UNREAD, state)
+            post(kinds ?: UNREAD, state, silently = rings || ring.isRinging)
         } catch (e: Exception) {
             // The type only: a throwable passed to Logger skips its sanitiser.
             Logger.w(TAG, "Wake not handled: ${e.javaClass.simpleName}")
@@ -131,12 +131,17 @@ constructor(
      * Posts [kinds], less the chat kind while every chat that can wake this phone is muted
      * ([PushState.quietUntilMs]): a wake names no chat, and a muted chat is silent whatever it
      * sends. The neutral "New message" stays, without a sound. The one chat the phone has ([PushState.soleChat]) is the one a tap opens.
+     * Beside a ring everything shows [silently], and the notifier withholds "New message": a call's start wakes the phone too, and the ring has said it.
      */
-    private fun post(kinds: Set<NotificationKind>, state: PushState) {
+    private fun post(kinds: Set<NotificationKind>, state: PushState, silently: Boolean = false) {
         val quiet = state.quietAt(System.currentTimeMillis())
         val shown = if (quiet) kinds - NotificationKind.CHAT else kinds
         // An unreadable wake may be a whistle's or a mailbox's, which no chat mute covers: it shows, silently
-        val silent = if (quiet) shown.intersect(UNREAD) else emptySet()
+        val silent = when {
+            silently -> shown
+            quiet -> shown.intersect(UNREAD)
+            else -> emptySet()
+        }
         val loud = shown - silent
         if (silent.isNotEmpty()) notifier.notifyQuietWake(silent)
         val chat = state.soleChat

@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Vibrator
 import com.nyx.nyxchat.TestNyxChatApplication
@@ -21,10 +22,12 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
+import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.ui.call.CallActivity
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelRegistry
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.ui.notification.NotificationIntents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,13 +35,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
+import java.time.Duration
 
 /**
  * What the OS is asked to show for each call state (`docs/protocols/calls.md`, "On the device"): a ring raises the ring, which
@@ -82,7 +92,9 @@ class CallSurfaceFollowTest {
     }
 
     /** The application as the background sees it: the platform refuses every foreground service start. */
-    private class BackgroundContext(base: Application) : ContextWrapper(base) {
+    private class BackgroundContext(base: Application, private val manager: NotificationManager) : ContextWrapper(base) {
+        override fun getSystemService(name: String): Any? = if (name == NOTIFICATION_SERVICE) manager else super.getSystemService(name)
+
         override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
     }
 
@@ -190,9 +202,69 @@ class CallSurfaceFollowTest {
         }
     }
 
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `should ring at once beside the screen it opens over the lock screen of a ColorOS phone, and after the wait elsewhere, never for a muted chat or under Do Not Disturb`() {
+        val quiet = NotificationChannelSpec.CALLS_ONGOING.id
+        val loud = NotificationChannelSpec.CALLS_INCOMING.id
+        val silent = NotificationChannelSpec.CALLS_INCOMING_SILENT.id
+        val all = NotificationManager.INTERRUPTION_FILTER_ALL
+        val cases = listOf(
+            // manufacturer, not muted, filter, tries its screen, channel at once, channel after the wait
+            listOf("OnePlus", true, all, true, loud, loud),
+            listOf("OnePlus", false, all, false, silent, silent),
+            listOf("OnePlus", true, NotificationManager.INTERRUPTION_FILTER_PRIORITY, false, silent, silent),
+            listOf("Google", true, all, true, quiet, loud),
+        )
+        cases.forEach { (manufacturer, aloud, filter, tries, atOnce) ->
+            val case = "$manufacturer aloud=$aloud filter=$filter"
+            ShadowBuild.setManufacturer(manufacturer as String)
+            val background = BackgroundRing()
+            shadowOf(background.app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+            ShadowSettings.setCanDrawOverlays(true)
+            background.manager.setInterruptionFilter(filter as Int)
+            shadowOf(background.app).clearNextStartedActivities()
+
+            val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = !(aloud as Boolean))
+            val ringing = CallState(CallPhase.RINGING, call = call)
+            background.surface.follow(ringing, firstRaise = true)
+
+            assertEquals(case, tries, shadowOf(background.app).nextStartedActivity != null)
+            assertEquals(case, atOnce, background.ring.channelId)
+            assertEquals(case, atOnce == loud, background.ring.fullScreenIntent != null)
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CallRinger.LAUNCH_TIMEOUT_MS))
+            assertEquals(case, if (tries as Boolean) loud else silent, background.ring.channelId)
+
+            background.surface.setScreenVisible(true)
+            background.surface.follow(ringing)
+            assertTrue("$case: the screen has the ring alone", background.manager.activeNotifications.isEmpty())
+            background.surface.clearRing()
+        }
+        ShadowSettings.setCanDrawOverlays(false)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `should post the loud ring anew after the quiet one of a screen that did not open`() {
+        val background = BackgroundRing()
+        shadowOf(background.app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        ShadowSettings.setCanDrawOverlays(true)
+
+        background.surface.follow(CallState(CallPhase.RINGING), firstRaise = true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CallRinger.LAUNCH_TIMEOUT_MS))
+
+        inOrder(background.manager) {
+            verify(background.manager).notify(eq(CallNotifications.RING_ID), any())
+            verify(background.manager).cancel(CallNotifications.RING_ID)
+            verify(background.manager).notify(eq(CallNotifications.RING_ID), any())
+        }
+        ShadowSettings.setCanDrawOverlays(false)
+    }
+
     private class BackgroundRing {
         val app: Application = RuntimeEnvironment.getApplication()
-        val manager: NotificationManager = app.getSystemService(NotificationManager::class.java)
+        val manager: NotificationManager = spy(app.getSystemService(NotificationManager::class.java))
         val surface: AndroidCallSurface
         val engagement = CallEngagement()
 
@@ -200,9 +272,9 @@ class CallSurfaceFollowTest {
             val strings = AppLanguageStrings(app)
             NotificationChannelRegistry(app, strings).register()
             shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-            val context = BackgroundContext(app)
+            val context = BackgroundContext(app, manager)
             val ringer = CallRinger(context)
-            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
+            surface = AndroidCallSurface(context, dagger.Lazy { CallNotifications(context, strings, ringer, NotificationIntents(context)) }, dagger.Lazy { error("no socket for a ring") }, ringer, engagement, mock(), mock(), mock())
         }
 
         val ring: Notification get() = shadowOf(manager).getNotification(CallNotifications.RING_ID)
@@ -293,7 +365,7 @@ class CallSurfaceFollowTest {
         }
         val engagement = CallEngagement().apply { setGroup(true) }
         val ringer = CallRinger(context)
-        val surface = AndroidCallSurface(context, dagger.Lazy { error("unused") }, dagger.Lazy { error("unused") }, ringer, engagement, LockScreenCallsOffer({ false }, { true }, { false }, engagement.isCallEngaged, java.io.File("unused")))
+        val surface = AndroidCallSurface(context, dagger.Lazy { error("unused") }, dagger.Lazy { error("unused") }, ringer, engagement, mock(), mock(), mock())
         surface.hostGroupCall()
 
         // When - a 1:1 call is cleared, and a screen shows with the platform now allowing the start
@@ -355,6 +427,32 @@ class CallSurfaceFollowTest {
         assertEquals(NotificationChannelSpec.CALLS_INCOMING.id, loud.channelId)
         assertNotNull(loud.fullScreenIntent)
         assertTrue(loud.flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun `should take back only the missed call when the call log was seen`() {
+        // Given - a missed call, and another call that rings
+        val background = BackgroundRing()
+        background.surface.postMissedCall()
+        background.surface.follow(CallState(CallPhase.RINGING))
+
+        // When
+        background.surface.clearMissedCall()
+
+        // Then
+        assertEquals(listOf(CallNotifications.RING_ID), background.manager.activeNotifications.map { it.id })
+    }
+
+    @Test
+    fun `should take back a missed call that another call explains, but not one that stood before it`() {
+        listOf(1 to emptyList(), 2 to listOf(CallNotifications.MISSED_ID)).forEach { (posted, left) ->
+            val background = BackgroundRing()
+            repeat(posted) { background.surface.postMissedCall() }
+
+            background.surface.takeBackMissedCall()
+
+            assertEquals("posted $posted", left, background.manager.activeNotifications.map { it.id })
+        }
     }
 
     @Test

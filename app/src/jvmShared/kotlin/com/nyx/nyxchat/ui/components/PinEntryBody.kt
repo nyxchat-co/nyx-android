@@ -80,6 +80,7 @@ fun PinEntryBody(
     topBar: (@Composable () -> Unit)? = null,
     statusMessage: String? = null,
     errorMessage: String? = null,
+    onFingerprintClick: (() -> Unit)? = null,
 ) {
     // The keypad takes what the window leaves after a fixed header budget, the status line and
     // the rows the screen has. It shrinks to its smallest, and past that the column scrolls.
@@ -133,6 +134,7 @@ fun PinEntryBody(
                     PinKeyboard(
                         onKeyPress = onDigitPressed,
                         onBackspace = onBackspacePressed,
+                        onFingerprintClick = onFingerprintClick,
                         modifier = Modifier.heightIn(max = keypadMaxHeight),
                     )
                 }

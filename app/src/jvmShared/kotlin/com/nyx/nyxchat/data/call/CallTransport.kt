@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
@@ -104,48 +105,77 @@ class CallSignalSender @Inject constructor(
     }
 
     /**
-     * Rings [to], a member's DID in the group [groupId], for the group call [callId] (`docs/protocols/group-calls.md`, "Ring wake"):
-     * a `gcall-ring` from our group DID [ourRoot], the DID the start went from, on the call lane, with `wake: ring`, the ring
-     * [token] of [to] and [ttlS], what is left of the ring's 45 s. A DID
-     * that takes no group ring answers `not_callable`; a `payment_required` funds its `ring` mark and tries once more. One
+     * Rings a member's DID for a group call (`docs/protocols/group-calls.md`, "Ring wake"): a `gcall-ring` from our group DID,
+     * the DID the start went from, on the call lane, with `wake: ring`, the member's ring token and [ttlS], what is left of the
+     * ring's 45 s. A DID that takes no group ring answers `not_callable`; a `payment_required` funds its `ring` mark and tries once more. One
      * attempt otherwise: the start's own wake still reaches the member. A mailbox DID never rings, as its main socket must not
      * speak for it.
      *
-     * @return whether the mediator took the ring
+     * @return whether the mediator took the ring, or may have: a ring whose answer was lost can sound too, and is cancelled as one
      */
-    suspend fun ringGroup(groupId: String, callId: String, ourRoot: String, to: String, token: ByteArray, ttlS: Long): Boolean {
-        val members = try {
-            if (mailboxes.get().owns(ourRoot)) return false
-            val inner = JSONObject().put("id", UUID.randomUUID().toString()).put("type", DidCommTypes.GCALL_RING).put("body", GroupCallCodec.ringBody(groupId, callId))
-            val jwe = navia.packDirectIfOpen(inner.toString(), ourRoot, to)
-            JSONObject()
-                .put("next", to)
-                .put("auth", Base64Url.encode(token))
-                .put("ttl_s", ttlS)
-                .put("json", JSONObject(jwe))
-                .put("wake", JSONObject().put("kind", "ring"))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Group ring not packed (${e.javaClass.simpleName})")
-            return false
-        }
+    suspend fun ringGroup(ring: GroupRingSender.Ring, ttlS: Long): Boolean {
+        val members = groupRelay(ring, DidCommTypes.GCALL_RING, ttlS, wake = "ring") ?: return false
         var staleRetried = false
         var paid = false
         while (true) {
             val result = control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members, id = UUID.randomUUID().toString())
-            if (result == ControlResult.Acked) return true
+            if (result == ControlResult.Acked || result == ControlResult.TimedOut || result == ControlResult.ConnectionLost) return true
             val code = (result as? ControlResult.Nacked)?.code ?: return false
             when {
                 code == NackCode.REPLAYED -> return true
                 code == NackCode.STALE_SESSION && !staleRetried -> staleRetried = true
                 code == NackCode.PAYMENT_REQUIRED && !paid -> {
                     paid = true
-                    if (to !in pay.fund(listOf(to), MarkKind.RING, ownDid = null, group = true).funded) return false
+                    if (ring.to !in pay.fund(listOf(ring.to), MarkKind.RING, ownDid = null, group = true).funded) return false
                 }
                 else -> return false
             }
         }
+    }
+
+    /**
+     * Ends [ring] on a phone that was woken and has not read it: a `gcall-end` on the call lane with `wake: cancel`, which the
+     * mediator turns into a push only while the ring it follows is unread, and never into a VoIP one. The frame itself is of no
+     * use to an app that reads it there, so it is gone within [GROUP_CANCEL_TTL_S]. Without a connection or an answer the same frame goes
+     * again under the same id while it is [wanted], which is asked before each attempt; an answer of the mediator ends it, but for one
+     * `stale_session`.
+     */
+    suspend fun cancelGroupRing(ring: GroupRingSender.Ring, wanted: suspend () -> Boolean) {
+        if (!wanted()) return
+        val members = groupRelay(ring, DidCommTypes.GCALL_END, GROUP_CANCEL_TTL_S, wake = "cancel") ?: return
+        var id = UUID.randomUUID().toString()
+        var staleRetried = false
+        while (wanted()) {
+            when (val result = control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members, id = id)) {
+                ControlResult.TimedOut, ControlResult.ConnectionLost -> awaitConnection()
+                is ControlResult.NotSent -> if (result.reason == ControlResult.NotSent.Reason.NAVIA_CLOSED) return else awaitConnection()
+                is ControlResult.Nacked -> {
+                    if (result.code != NackCode.STALE_SESSION || staleRetried) return
+                    staleRetried = true
+                    id = UUID.randomUUID().toString()
+                }
+                else -> return
+            }
+        }
+    }
+
+    private suspend fun groupRelay(ring: GroupRingSender.Ring, type: String, ttlS: Long, wake: String): JSONObject? = try {
+        if (mailboxes.get().owns(ring.ourRoot)) {
+            null
+        } else {
+            val inner = JSONObject().put("id", UUID.randomUUID().toString()).put("type", type).put("body", GroupCallCodec.ringBody(ring.groupId, ring.callId))
+            JSONObject()
+                .put("next", ring.to)
+                .put("auth", Base64Url.encode(ring.token))
+                .put("ttl_s", ttlS)
+                .put("json", JSONObject(navia.packDirectIfOpen(inner.toString(), ring.ourRoot, ring.to)))
+                .put("wake", JSONObject().put("kind", wake))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "Group ring not packed (${e.javaClass.simpleName})")
+        null
     }
 
     private suspend fun targetsOf(peer: CallPeer, signal: CallSignal): List<String> {
@@ -298,6 +328,7 @@ class CallSignalSender @Inject constructor(
         const val DEADLINE_MS = 60_000L
         const val RECONNECT_WAIT_MS = 10_000L
         const val RETRY_PAUSE_MS = 250L
+        const val GROUP_CANCEL_TTL_S = 60L
     }
 }
 

@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.nyx.nyxchat.TestNyxChatApplication
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -70,6 +71,14 @@ class AndroidKeystorePinMacKeyTest {
         // When / Then
         assertNull(AndroidKeystorePinMacKey.Api28.generateInStrongBox(generate, builder()))
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun `the bound key is retired on API 31 to 34 only, and the unbound one never`() {
+        val retired = (26..37).filter { sdk -> AndroidKeystorePinMacKey("nyx_test_alias", sdk = sdk).retired }
+
+        assertEquals((31..34).toList(), retired)
+        assertFalse(AndroidKeystorePinMacKey("nyx_test_alias", bindToUnlockedDevice = false, sdk = 34).retired)
     }
 
     private fun builder() = KeyGenParameterSpec.Builder("nyx_test_alias", KeyProperties.PURPOSE_SIGN)

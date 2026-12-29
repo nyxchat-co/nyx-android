@@ -75,6 +75,8 @@
     <string name="call_screen_sharing">صفحه شما در حال اشتراک‌گذاری است</string>
     <string name="lock_screen_calls_title">نمایش تماس‌ها روی صفحه قفل</string>
     <string name="lock_screen_calls_message">گوشی شما تماس‌های Nyx را پشت صفحه قفل پنهان می‌کند. به Nyx اجازه دهید روی سایر برنامه‌ها نمایش داده شود تا تماس‌ها تمام‌صفحه نشان داده شوند.</string>
+    <string name="lock_screen_calls_hidden_title">تماس‌ها روی صفحه قفل شما پنهان می‌مانند</string>
+    <string name="lock_screen_calls_hidden_message">وقتی گوشی شما قفل بود کسی تماس گرفت، اما گوشی آن را نشان نداد. این چهار مورد را برای Nyx روشن کنید: صفحه قفل، بنر، زنگ، لرزش.</string>
     <string name="lock_screen_calls_open">باز کردن تنظیمات</string>
     <string name="lock_screen_calls_not_now">الان نه</string>
     <string name="auto_launch_title">دریافت تماس هنگام بسته بودن Nyx</string>

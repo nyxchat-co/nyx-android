@@ -59,6 +59,7 @@
     <string name="forward_empty">Nenhuma conversa encontrada</string>
     <string name="forward_started">Encaminhando…</string>
     <string name="forward_refused">Estas mensagens não podem ser encaminhadas</string>
+    <string name="forward_refused_not_here">Uma foto ou um arquivo destas mensagens não está neste aparelho. Baixe primeiro.</string>
     <string name="forward_refused_targets">Nenhuma dessas conversas aceita encaminhamentos</string>
     <plurals name="message_delete_title">
         <item quantity="one">Apagar %d mensagem?</item>

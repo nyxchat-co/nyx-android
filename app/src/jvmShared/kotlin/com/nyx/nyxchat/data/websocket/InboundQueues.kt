@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.websocket
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.websocket.WebSocketManager.Companion.TAG
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.onClosed
@@ -17,8 +18,10 @@ import java.util.concurrent.atomic.AtomicLong
  * ([AppConstants.WebSocket.MAX_INBOUND_QUEUED_FRAMES], [AppConstants.WebSocket.MAX_INBOUND_QUEUED_CHARS]),
  * so a burst cannot grow the queues without limit. Nothing blocks on them: a frame over the budget
  * is dropped and the socket closed.
+ *
+ * @param onDelivery runs on the reader thread with the connection of every main-lane frame that arrives
  */
-internal class InboundQueues {
+internal class InboundQueues(private val onDelivery: (generation: Int) -> Unit) {
     private val queuedFrames = AtomicInteger(0)
     private val queuedChars = AtomicLong(0L)
     private val dropped = AtomicInteger(0)
@@ -76,6 +79,7 @@ internal class InboundQueues {
             isCallLane(frame) -> callFrames
             else -> mainFrames
         }
+        if (queue === mainFrames) onDelivery(generation)
         val entry = InboundFrame(frame, generation).also { it.charged = true }
         queue.trySend(entry).onClosed {
             Logger.e(TAG, "Inbound queue closed - frame dropped")
@@ -94,12 +98,7 @@ internal class InboundQueues {
     fun endConnection(generation: Int): Boolean = controlFrames.trySend(InboundFrame("", generation, endsConnection = true)).isSuccess
 
     /** True for a frame whose top-level `lane` is `"call"`; the text is parsed only when it names a lane at all. */
-    private fun isCallLane(frame: String): Boolean = frame.contains("\"lane\"") &&
-        try {
-            org.json.JSONObject(frame).optString("lane") == "call"
-        } catch (e: Exception) {
-            false
-        }
+    private fun isCallLane(frame: String): Boolean = frame.contains("\"lane\"") && JsonText.objectOf(frame)?.optString("lane") == "call"
 
     /**
      * Takes a queued delivery that a whistle or mailbox link read from its own socket into the main lane (a mailbox link's call-lane frame goes to the call lane),

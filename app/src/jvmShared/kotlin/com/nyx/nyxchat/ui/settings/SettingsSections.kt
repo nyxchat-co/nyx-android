@@ -381,7 +381,7 @@ internal fun PrivacySection(
                 supportingText = if (state.systemSettingsLaunchFailed) {
                     stringResource(R.string.error_unable_to_open_settings)
                 } else {
-                    stringResource(R.string.lock_screen_calls_message)
+                    stringResource(if (state.ringHidden) R.string.lock_screen_calls_hidden_message else R.string.lock_screen_calls_message)
                 },
                 onClick = onAllowLockScreenCallsClick,
                 onClickLabel = stringResource(R.string.lock_screen_calls_title),

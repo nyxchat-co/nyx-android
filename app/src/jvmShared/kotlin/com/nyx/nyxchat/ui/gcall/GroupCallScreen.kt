@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.gcall
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,15 +41,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
+import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.call.CallControl
 import com.nyx.nyxchat.ui.call.CallDeviceMenu
 import com.nyx.nyxchat.ui.call.CallIpSheet
+import com.nyx.nyxchat.ui.call.ConnectingCall
 import com.nyx.nyxchat.ui.call.ControlButton
 import com.nyx.nyxchat.ui.call.HangUp
 import com.nyx.nyxchat.ui.call.ScreenShareControl
 import com.nyx.nyxchat.ui.call.SpeakerControl
+import com.nyx.nyxchat.ui.call.callBackdrop
 import com.nyx.nyxchat.ui.call.controlLook
 import com.nyx.nyxchat.ui.call.rememberCameraToggle
 import com.nyx.nyxchat.ui.components.AvatarGradient
@@ -73,44 +78,60 @@ private enum class Layout { GRID, SPEAKER }
 
 /**
  * The group call window (`docs/protocols/group-calls.md`, "On screen"): the call's own screen, built from the 1:1 call's controls and tokens.
- * [joinCallId] is set when the window was opened to join a call that is not ours yet.
+ * [join] is set when the window was opened to join a call that is not ours yet. What the person was asked and answered
+ * is for that call: another one starts afresh.
  */
 @Composable
-fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: Boolean, onClose: () -> Unit) {
+fun GroupCallRoot(viewModel: GroupCallViewModel, join: GroupCallJoin?, onClose: () -> Unit) {
+    key(join?.callId) { GroupCallWindow(viewModel, join, onClose) }
+}
+
+@Composable
+private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?, onClose: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val title by viewModel.title.collectAsState()
     val locked by viewModel.isLocked.collectAsState()
     var joinFailed by remember { mutableStateOf<Int?>(null) }
     var asking by remember { mutableStateOf(false) }
-    var joinStarted by remember { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(join?.confirmed == true) }
+    KeepScreenOn(enabled = state.showsVideo && !locked)
     LaunchedEffect(state.groupId, locked) { viewModel.loadTitle(state.groupId.takeUnless { locked }) }
 
-    val askMicrophone = rememberPermissionRequest { outcome ->
-        if (outcome.granted[AppPermission.Microphone] == false) {
+    val ask = rememberPermissionRequest { outcome ->
+        if (outcome.granted[AppPermission.Microphone] != true) {
             joinFailed = R.string.call_permission_microphone
-        } else if (joinCallId != null) {
-            viewModel.join(joinCallId, fromRing) { took -> if (!took) joinFailed = R.string.gcall_error_gone }
+        } else if (join != null) {
+            // A refused camera joins with audio only; the camera control asks again in the call
+            viewModel.join(join.copy(video = join.video && outcome.granted[AppPermission.Camera] == true), confirmed) { why ->
+                when {
+                    // Tor came on since the person was asked
+                    why == GroupCallFailure.NOT_CONFIRMED -> asking = true
+                    !state.isEngaged -> joinFailed = groupCallFailureText(why)
+                }
+            }
         }
     }
-    val askPermissions = { askMicrophone(listOf(AppPermission.Microphone)) }
-    LaunchedEffect(joinCallId) {
-        if (joinCallId == null || state.isEngaged || joinStarted) return@LaunchedEffect
-        joinStarted = true
+    val askPermissions = { ask(listOfNotNull(AppPermission.Microphone, AppPermission.Camera.takeIf { join?.video == true })) }
+    LaunchedEffect(Unit) {
+        if (join == null || state.isEngaged) return@LaunchedEffect
+        // The window may still show the end of the call before this one
+        viewModel.dismiss()
         if (!viewModel.worksHere()) {
             joinFailed = R.string.gcall_main_device_only
             return@LaunchedEffect
         }
-        when (viewModel.needsWarning(joinCallId)) {
+        when (viewModel.needsWarning(join.callId)) {
             null -> joinFailed = R.string.gcall_error_gone
-            true -> asking = true
+            true -> if (confirmed) askPermissions() else asking = true
             false -> askPermissions()
         }
     }
-    if (asking) {
+    if (asking && !state.isEngaged) {
         CallIpSheet(
-            confirmLabel = stringResource(R.string.call_ip_anyway),
+            confirmLabel = stringResource(R.string.call_ip_answer),
             onConfirm = {
                 asking = false
+                confirmed = true
                 askPermissions()
             },
             onDismiss = {
@@ -124,10 +145,11 @@ fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: 
         when (state.phase) {
             GroupCallPhase.ENDED -> {
                 delay(ENDED_SHOWN_MS)
-                viewModel.dismiss()
+                // The window still reads how the call ended as it closes
                 onClose()
+                viewModel.dismiss()
             }
-            GroupCallPhase.IDLE -> if (joinCallId == null || joinFailed != null) onClose()
+            GroupCallPhase.IDLE -> if (join == null || joinFailed != null) onClose()
             else -> Unit
         }
     }
@@ -137,29 +159,30 @@ fun GroupCallRoot(viewModel: GroupCallViewModel, joinCallId: String?, fromRing: 
             onClose()
         }
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NyxTheme.colors.background, NyxTheme.colors.mediaScrim)))
-            .statusBarsPadding(),
-    ) {
+    Box(modifier = Modifier.callBackdrop()) {
         val failure = joinFailed
         when {
             failure != null -> Message(stringResource(failure))
-            state.phase == GroupCallPhase.ENDED -> Message(stringResource(endedText(state.failure)))
-            state.phase == GroupCallPhase.IDLE -> Unit
+            state.phase == GroupCallPhase.ENDED -> Message(stringResource(state.failure?.let(::groupCallFailureText) ?: R.string.call_ended))
+            join?.origin == GroupCallOrigin.RING && (state.phase == GroupCallPhase.IDLE || state.phase == GroupCallPhase.JOINING) ->
+                ConnectingCall(onHangUp = { if (!viewModel.hangUp()) onClose() })
+            state.phase == GroupCallPhase.IDLE -> if (confirmed) Message(stringResource(R.string.call_connecting))
             locked -> LockedCall(state, viewModel)
             else -> CallContent(state, title, viewModel)
         }
     }
 }
 
-private fun endedText(failure: GroupCallFailure?): Int = when (failure) {
+/** The one sentence for each reason a group call did not start, was not joined or ended by itself. */
+@StringRes
+internal fun groupCallFailureText(failure: GroupCallFailure): Int = when (failure) {
     GroupCallFailure.NEEDS_SUBSCRIPTION -> R.string.gcall_error_needs_subscription
-    GroupCallFailure.GONE, GroupCallFailure.REFUSED -> R.string.gcall_error_gone
+    GroupCallFailure.GONE -> R.string.gcall_error_gone
+    GroupCallFailure.RATE_LIMITED -> R.string.gcall_error_rate_limited
+    GroupCallFailure.BUSY -> R.string.gcall_error_busy
+    GroupCallFailure.MAIN_DEVICE_ONLY -> R.string.gcall_main_device_only
     GroupCallFailure.MEDIA -> R.string.call_error_media
-    GroupCallFailure.UNAVAILABLE, GroupCallFailure.BUSY, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable
-    null -> R.string.call_ended
+    GroupCallFailure.UNAVAILABLE, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable
 }
 
 @Composable
@@ -314,6 +337,15 @@ private fun Header(state: GroupCallState, title: String?, layout: Layout, onLayo
 private fun Controls(state: GroupCallState, viewModel: GroupCallViewModel) {
     val cameraOn = state.self.cameraOn
     val toggleCamera = rememberCameraToggle(cameraOn, viewModel::setCamera)
+    if (state.self.muted) {
+        Text(
+            text = stringResource(R.string.gcall_microphone_off),
+            style = MaterialTheme.typography.bodyMedium,
+            color = NyxTheme.colors.content,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).padding(top = Dimensions.spacingMedium),
+        )
+    }
     Row(
         modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).navigationBarsPadding().padding(vertical = Dimensions.spacingLarge),
         verticalAlignment = Alignment.CenterVertically,

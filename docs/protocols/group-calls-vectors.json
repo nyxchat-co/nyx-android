@@ -12,6 +12,12 @@
   "call_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "key_provider_bytes_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
   "key_message_json": "{\"t\":\"key\",\"call\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"pid\":\"0102030405060708c177130d0b4e0ba9\",\"i\":0,\"k\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=\"}",
+  "ring": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "did": "did:peer:2.EzMemberGroupDid",
+    "token": "1xM_C_XqsiFMQC7YqobxFeIkcZb03Fg2e-a9n9Aa94I",
+    "call_auth": "5zAzu7QKmPge68bE91nXW0zmdCPNBJt3Ezpa164gEgw"
+  },
   "data_channel": {
     "dc_key_hex": "a8243cfaf3e083c4c08ab81d8efaab57c75ae49aa844a11a65446094651e7f29",
     "sender_pid": "0102030405060708c177130d0b4e0ba9",

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.call.rust
 
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
 import com.nyx.nyxchat.domain.gcall.GroupCallGrant
@@ -45,10 +46,15 @@ import uniffi.navia_call.Room as NativeRoom
 class RustGroupCallMedia internal constructor(
     private val connectRoom: suspend (String, String, List<IceServer>, FrameKeysInterface, RoomListener) -> RoomInterface,
     private val newKeys: (String) -> FrameKeysInterface,
+    private val torRoute: () -> Boolean,
 ) : GroupCallMediaPort,
     GroupCallVideo {
     @Inject
-    constructor() : this({ url, token, servers, keys, listener -> NativeRoom.connect(url, token, servers, keys as FrameKeys, listener) }, ::FrameKeys)
+    constructor(route: MediatorRouteStore) : this(
+        { url, token, servers, keys, listener -> NativeRoom.connect(url, token, servers, keys as FrameKeys, listener) },
+        ::FrameKeys,
+        { route.isTor },
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutableEvents = MutableSharedFlow<GroupCallMediaEvent>(extraBufferCapacity = Int.MAX_VALUE)
@@ -99,8 +105,12 @@ class RustGroupCallMedia internal constructor(
 
     override fun participants(): Set<String> = present.toSet()
 
-    override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray) {
+    override suspend fun connect(grant: GroupCallGrant, pid: String, ratchetSalt: ByteArray, confirmed: () -> Boolean) {
         close()
+        if (torRoute() && !confirmed()) {
+            mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.UNAVAILABLE))
+            return
+        }
         present.clear()
         synchronized(lock) { sessions.clear() }
         val provider = newKeys(String(ratchetSalt, Charsets.UTF_8))

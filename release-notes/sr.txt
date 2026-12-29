@@ -1,0 +1,7 @@
+- Pozivi na koje možeš da računaš: zvone i kad je Nyx zatvoren ili telefon zaključan, i grupni, a tokom razgovora možeš da se javiš i drugom pozivu.
+- Novi avatari u boji, i slike kontakata svuda gde su kontakti prikazani.
+- Besplatni kontakti mogu da odgovore na pozivnicu pretplatnika.
+- Grupe rade na povezanim uređajima.
+- Prelazak na novi telefon i vraćanje rezervne kopije čuvaju grupe u redu.
+- Jasne poruke kad nešto ne uspe.
+- Bolji tekstovi na mnogim jezicima i mnogo manjih ispravki.

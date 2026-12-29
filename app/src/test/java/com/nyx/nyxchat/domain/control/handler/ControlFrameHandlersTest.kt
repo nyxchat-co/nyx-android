@@ -437,7 +437,7 @@ class ControlFrameHandlersTest {
             IncomingContactMergeHandler(sender, verification),
             IncomingProfileHandler(sender, repository),
             IncomingGroupInfoHandler(sender, repository, mock()),
-            IncomingGroupCallHandler(sender, mock(), mock(), mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }),
+            IncomingGroupCallHandler(sender, mock(), mock(), mock(), mock(), mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }),
             IncomingDevicesHandler(sender, mock()),
             IncomingSpareHandler(sender, mock()),
             IncomingSyncHandler(mock()),

@@ -2,9 +2,9 @@ package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
+import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.utils.Base64Url
-import org.json.JSONException
 import org.json.JSONObject
 import java.util.Base64
 
@@ -88,11 +88,7 @@ object RatchetWire {
         .toString()
 
     /** The device list an outer body carries in band, or null when it carries none or it is not base64url. */
-    fun devicesOf(outerBody: String): ByteArray? = try {
-        (JSONObject(outerBody).opt(FIELD_DEVICES) as? String)?.let { Base64Url.decode(it) }
-    } catch (e: JSONException) {
-        null
-    }
+    fun devicesOf(outerBody: String): ByteArray? = JsonText.objectOf(outerBody)?.let(::devicesOfInit)
 
     /** Puts the signed list of our linked devices into the body of an `init`, as the root announces its devices. */
     fun putDevicesOfInit(body: JSONObject, list: ByteArray) {
@@ -104,14 +100,12 @@ object RatchetWire {
 
     /** The ciphertext of an outer body, or null when it is not `{v: 1, ct: <base64>}`. */
     fun ctOf(outerBody: String): ByteArray? = try {
-        val json = JSONObject(outerBody)
-        if (json.optInt("v", -1) != VERSION) {
+        val json = JsonText.objectOf(outerBody)
+        if (json == null || json.optInt("v", -1) != VERSION) {
             null
         } else {
             json.optString("ct", "").takeIf { it.isNotEmpty() }?.let { B64_DECODER.decode(it) }
         }
-    } catch (e: JSONException) {
-        null
     } catch (e: IllegalArgumentException) {
         null
     }
@@ -128,28 +122,23 @@ object RatchetWire {
         .toByteArray(Charsets.UTF_8)
 
     /**
-     * The inner message in [plaintext], or null when it is not one: not a JSON object, an id outside
+     * The inner message in [plaintext], or null when it is not one: not a JSON object [JsonText.objectOf] reads, an id outside
      * `docs/protocols/whistles.md`, "Transport: one socket over Tor per whistle", a missing type or a body that is not text. A `from` or `to` the
      * inner message carries is ignored, never trusted.
      */
-    fun parseInner(plaintext: ByteArray): Inner? = try {
-        val json = JSONObject(String(plaintext, Charsets.UTF_8))
+    fun parseInner(plaintext: ByteArray): Inner? {
+        val json = JsonText.objectOf(String(plaintext, Charsets.UTF_8)) ?: return null
         val id = json.optString("id", "")
         val type = json.optString("type", "")
         val body = json.opt("body")
-        if (!MessageId.isValid(id) || type.isEmpty() || body !is String) {
-            null
-        } else {
-            Inner(
-                id,
-                type,
-                body,
-                if (json.has("created_time")) json.optLong("created_time") else null,
-                json.opt(FIELD_SENT_AT).let { if (it is Int || it is Long) (it as Number).toLong() else null },
-                (json.opt(FIELD_DL) as? String)?.takeIf { Base64Url.decode(it, DL_BYTES) != null },
-            )
-        }
-    } catch (e: JSONException) {
-        null
+        if (!MessageId.isValid(id) || type.isEmpty() || body !is String) return null
+        return Inner(
+            id,
+            type,
+            body,
+            if (json.has("created_time")) json.optLong("created_time") else null,
+            json.opt(FIELD_SENT_AT).let { if (it is Int || it is Long) (it as Number).toLong() else null },
+            (json.opt(FIELD_DL) as? String)?.takeIf { Base64Url.decode(it, DL_BYTES) != null },
+        )
     }
 }

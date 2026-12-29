@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.domain.invite
 
-import org.json.JSONException
-import org.json.JSONObject
+import com.nyx.nyxchat.domain.model.JsonText
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.Base64
@@ -58,11 +57,9 @@ object InviteLinkCodec {
         return json.takeIf { hasInviteFields(it) && !com.nyx.nyxchat.domain.devices.LinkCodec.isLink(it) }
     }
 
-    private fun hasInviteFields(json: String): Boolean = try {
-        val obj = JSONObject(json)
-        REQUIRED_FIELDS.all { field -> obj.opt(field) is String }
-    } catch (e: JSONException) {
-        false
+    private fun hasInviteFields(json: String): Boolean {
+        val obj = JsonText.objectOf(json) ?: return false
+        return REQUIRED_FIELDS.all { field -> obj.opt(field) is String }
     }
 
     private val REQUIRED_FIELDS = listOf("did", "nonce", "name")

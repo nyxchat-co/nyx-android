@@ -34,6 +34,7 @@ import com.nyx.nyxchat.ui.call.LockScreenCallsSheet
 import com.nyx.nyxchat.ui.calls.CallInfoScreen
 import com.nyx.nyxchat.ui.calls.CallInfoViewModel
 import com.nyx.nyxchat.ui.contactinfo.VerifyLinkHost
+import com.nyx.nyxchat.ui.duress.DuressPinDroppedSheet
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NoticeText
 import com.nyx.nyxchat.ui.inapp.NoticeTone
@@ -307,6 +308,7 @@ fun MainNavigation(
                         )
                         LockScreenCallsSheet()
                         AutoLaunchSheet()
+                        DuressPinDroppedSheet()
                     }
 
                     chatDestination(navigationHandler)

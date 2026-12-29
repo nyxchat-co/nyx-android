@@ -8,29 +8,32 @@ import com.nyx.nyxchat.domain.call.model.CallSignal
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A group call holds the device: a 1:1 offer is answered busy and filed as missed, and no 1:1 call starts. */
+/** A group call holds the device: a 1:1 offer is filed as missed with its notice and its caller is told nothing, and no 1:1 call starts. */
 class CallManagerGroupCallBusyTest {
     private val callId = CallIds.MID_ID
 
     @Test
-    fun `should answer busy and file a missed call when an offer arrives during a group call`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.environment.otherCallEngaged = true
+    fun `should file a missed call and send nothing for an offer that finds a group call on, at once or after its hold`() = runTest {
+        for (heldFirst in listOf(false, true)) {
+            // Given
+            val device = CallHarness(this)
+            device.environment.otherCallEngaged = !heldFirst
 
-        // When
-        val taken = device.receive(offer(callId, CallMedia.AUDIO))
+            // When
+            device.receive(offer(callId), ageMs = if (heldFirst) 3_000 else 0)
+            device.environment.otherCallEngaged = true
+            device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
+            device.receive(CallSignal.End(callId, 2, CallEndReason.TIMEOUT))
 
-        // Then
-        assertTrue(taken)
-        assertEquals(CallPhase.IDLE, device.state.phase)
-        val ends = device.sent().filterIsInstance<CallSignal.End>()
-        assertEquals(listOf(CallEndReason.BUSY), ends.map { it.reason })
-        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
-        assertTrue(device.effects.any { it is CallEffect.LogCall && it.entry.outcome == CallOutcome.MISSED })
+            // Then
+            assertEquals(CallPhase.IDLE, device.state.phase)
+            assertEquals(emptyList<CallSignal>(), device.sent())
+            assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+            assertEquals(CallOutcome.MISSED, device.effects.filterIsInstance<CallEffect.LogCall>().last().entry.outcome)
+            assertEquals(1, device.effects.count { it is CallEffect.NotifyMissedCall })
+        }
     }
 
     @Test

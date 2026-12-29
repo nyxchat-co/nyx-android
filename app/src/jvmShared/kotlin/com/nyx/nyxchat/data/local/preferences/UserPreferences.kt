@@ -54,6 +54,13 @@ class UserPreferences(
         sharedPreferences.edit().putInt(KEY_BIOMETRIC_ENROL_REFUSALS, count).apply()
     }
 
+    /** How many logins put the PIN before the fingerprint and were opened with it. */
+    fun pinFirstUnlocks(): Int = sharedPreferences.getInt(KEY_PIN_FIRST_UNLOCKS, 0)
+
+    fun setPinFirstUnlocks(count: Int) {
+        sharedPreferences.edit().putInt(KEY_PIN_FIRST_UNLOCKS, count).apply()
+    }
+
     /**
      * The system build (`Build.FINGERPRINT`) on which the Keystore was found to refuse biometric
      * keys, or null. An update of the system brings biometric enrolment back.
@@ -322,6 +329,7 @@ class UserPreferences(
         internal const val KEY_BIOMETRICS_ENABLED = "biometrics_enabled"
         private const val KEY_BIOMETRIC_REKEY_PENDING = "biometric_rekey_pending"
         private const val KEY_BIOMETRIC_ENROL_REFUSALS = "biometric_enrol_refusals"
+        private const val KEY_PIN_FIRST_UNLOCKS = "pin_first_unlocks"
         private const val KEY_BIOMETRIC_UNSUPPORTED_BUILD = "biometric_unsupported_build"
         private const val KEY_SETUP_COMPLETED = "setup_completed"
         private const val KEY_PIN_FAILED_ATTEMPTS = "pin_failed_attempts"

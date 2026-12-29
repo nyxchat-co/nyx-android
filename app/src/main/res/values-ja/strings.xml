@@ -147,6 +147,7 @@
     <string name="login_touch_fingerprint_instruction">下の指紋センサーにタッチして\n指紋を認証してください。</string>
     <string name="login_use_pin_instead">代わりにPINを使用</string>
     <string name="login_enter_passcode_instruction">ログインするためにパスコードを入力してください。</string>
+    <string name="login_pin_first">更新を完了するには PIN を入力してください。その後、生体認証でのロック解除に戻ります。</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">PINを設定</string>
@@ -333,6 +334,7 @@
     <string name="qr_generate_subtitle">相手にQRコードをスキャンしてもらうか、リンクを共有するか、単語を入力してもらって接続します。</string>
     <string name="qr_generate_share_link">リンクを共有</string>
     <string name="qr_generate_valid_for">1回のみ有効 · 24時間で期限切れ</string>
+    <string name="qr_generate_free_note">お二人とも Nyx を無料で使っている場合、どちらか一方にサブスクリプションか無料の1か月が必要です。</string>
     <string name="invite_link_share_text">このリンクをNyxで開いて、私とつながってください: %1$s\n\n1回のみ有効で、24時間後に期限が切れます。転送しないでください。</string>
     <string name="invite_link_confirm_title">%1$sを追加しますか？</string>
     <string name="invite_link_confirm_body">心当たりのある相手だけを追加してください。</string>
@@ -412,6 +414,7 @@
     <string name="group_leave_action">グループを退出</string>
     <string name="group_leave_confirm_title">このグループを退出しますか？</string>
     <string name="group_leave_confirm_body">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。</string>
+    <string name="group_leave_confirm_body_creator">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。このグループはあなたが作成したものです。退出すると、メンバーの削除やグループ名の変更は誰にもできなくなります。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">キャンセル</string>
     <string name="group_left_banner">このグループを退出しました。読むことはできますが、これ以上送信はできません。</string>
@@ -493,7 +496,7 @@
     <string name="chat_menu_unblock">ブロックを解除</string>
     <string name="chat_menu_report">報告</string>
     <string name="chat_block_title">%1$sをブロックしますか？</string>
-    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。</string>
+    <string name="chat_block_message">相手はあなたにメッセージを送ることも通話することもできなくなります。ブロックしたことは相手に通知されません。共通のグループでは、引き続きお互いのメッセージが表示されます。</string>
     <string name="chat_blocked_bar">%1$sをブロックしました。</string>
     <string name="chat_blocked_subtitle">ブロック中</string>
     <string name="chat_report_title">%1$sを報告</string>
@@ -549,6 +552,7 @@
     <string name="paywall_reason_group">新しいグループにはサブスクリプションが必要です。</string>
     <string name="paywall_reason_call">通話にはサブスクリプションが必要です。</string>
     <string name="paywall_reason_contact">どちらか一方がサブスクリプションに加入する必要があります</string>
+    <string name="paywall_reason_contact_note">お二人とも Nyx を無料で使っています。どちらかがサブスクリプションに加入するか、無料の1か月を始めると、チャットできます。もう一方は無料のままです。</string>
     <string name="paywall_reason_linked">リンクされたデバイスにはアカウントのサブスクリプションが必要です</string>
     <string name="paywall_reason_settings">プランを選んでください。</string>
     <string name="paywall_reason_arrival_code">nyxchat.co でアクティベーションコードを購入し、ここで入力するか、無料で続けてください。</string>

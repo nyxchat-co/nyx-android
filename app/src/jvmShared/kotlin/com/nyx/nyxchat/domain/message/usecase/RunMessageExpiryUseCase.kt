@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.domain.message.usecase
 
+import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.SessionOpenWaiting
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.usableOrFalse
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.repository.MessageLifetimeRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -28,7 +31,8 @@ import javax.inject.Inject
  * - then waits for the earliest `expires_at` and sweeps when it comes, again whenever that moves
  *   (a send settles, a chat is read),
  * - consumes the view-once items with no use left, as the backlog shows up,
- * - drops the group frames that waited for a roster longer than they may.
+ * - drops the group frames that waited for a roster longer than they may,
+ * - ends the group calls whose room has expired, which blanks their secrets.
  *
  * The wait is made of slices of at most [WAKE_SLICE_MS] against the wall clock, so a phone that slept
  * through a deadline sweeps within a slice of waking. A message held back by an item in transfer is
@@ -42,6 +46,8 @@ class RunMessageExpiryUseCase @Inject constructor(
     private val lifetimes: Lazy<MessageLifetimeRepository>,
     private val clock: StorageClock,
     private val pendingGroupFrames: Lazy<PendingGroupFrameBuffer>,
+    private val groupCalls: Lazy<GroupCallRepository>,
+    private val engagedCall: EngagedCallHook,
 ) {
 
     suspend operator fun invoke() {
@@ -51,6 +57,7 @@ class RunMessageExpiryUseCase @Inject constructor(
             launch { watchExpiry() }
             launch { watchViewOnce() }
             launch { prunePendingGroupFrames() }
+            launch { expireGroupCalls() }
         }
     }
 
@@ -62,6 +69,19 @@ class RunMessageExpiryUseCase @Inject constructor(
             throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Held group frames not pruned: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Not during a call, which may be one of them; the next unlock comes back to it. */
+    private suspend fun expireGroupCalls() {
+        if (engagedCall.isCallEngaged.value) return
+        try {
+            val now = clock.nowMillis()
+            groupCalls.get().expire(now - GroupCallRules.ROOM_LIFETIME_MS, now)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "Group calls not expired: ${e.javaClass.simpleName}")
         }
     }
 

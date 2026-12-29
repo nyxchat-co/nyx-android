@@ -33,16 +33,41 @@ class GroupCall(
     override fun toString(): String = "GroupCall(media=$media, status=$status, own=$ownStart)"
 }
 
+/** What the person tapped to join a call. */
+enum class GroupCallOrigin {
+    /** A tap on a call button, which asked for a call: when nobody is in the one it joined, a new one starts in its place. */
+    CALL_BUTTON,
+
+    /** Join on the strip or on the call's row. */
+    STRIP,
+
+    RING,
+}
+
+/**
+ * The call [callId] the person asked to join; [video] when their own tap was on the video button, the only case that joins with the camera
+ * on, and [confirmed] when they confirmed the IP warning for this call already.
+ */
+data class GroupCallJoin(val callId: String, val origin: GroupCallOrigin, val video: Boolean = false, val confirmed: Boolean = false)
+
 /** The members of a `gcall-start`. */
 class GroupCallStart(val groupId: String, val callId: String, val secret: ByteArray, val media: GroupCallMedia) {
     override fun toString(): String = "GroupCallStart(media=$media)"
 }
 
-/** What a peek of a room found: how many are in it (0 for a room that is empty or gone), or null when that is unknown, and how long the server asked to wait before the next one. */
-class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null)
+/**
+ * What a peek of a room found: how many are in it, or null when that is unknown, and how long the server asked to wait before the next
+ * one. [notFound] is the mediator's own word that it holds no such room, which only a ring, an end and the lower of two starts go by.
+ */
+class GroupCallPeek(val count: Int?, val retryAfterMs: Long? = null, val notFound: Boolean = false)
 
 /** The members of a `gcall-end`. */
 class GroupCallEnd(val groupId: String, val callId: String)
+
+/** A `gcall-ring` as the call lane delivered it: from the ringing member's DID to our group DID, [ageMs] after it reached the mediator. */
+class GroupRingFrame(val groupId: String, val callId: String, val from: String, val to: String, val ageMs: Long) {
+    override fun toString(): String = "GroupRingFrame(…)"
+}
 
 /** A member's ring key for the DID it sent from: a ring to that DID carries a token from it, and a higher [n] replaces it. */
 class GroupRingKey(val groupId: String, val key: ByteArray, val n: Long)
@@ -65,22 +90,25 @@ class GroupCallGrant(
     override fun toString(): String = "GroupCallGrant(ice=${iceServers.size})"
 }
 
-/** Why a call did not open or a join did not happen. */
+/** Why a start or a join was not taken, or a call ended by itself. Each has a sentence of its own on screen. */
 enum class GroupCallFailure {
     /** The starter has no `room` token to spend: the paywall of a 1:1 call. */
     NEEDS_SUBSCRIPTION,
 
-    /** The mediator, the SFU or the network did not answer. */
+    /** The mediator, the SFU or the network did not answer, or the mediator refused for a reason that is not the person's. */
     UNAVAILABLE,
 
     /** The room is unknown or has expired: the call is over. */
     GONE,
 
-    /** The mediator refused (rate limit, kill switch, another account's DID). */
-    REFUSED,
+    /** The mediator takes no more starts or joins for now: too many of them in the last hour or day. */
+    RATE_LIMITED,
 
     /** This device is in another call. */
     BUSY,
+
+    /** A linked device is in no group call: the members send the call's keys to the main one alone. */
+    MAIN_DEVICE_ONLY,
 
     /** The chosen path cannot be taken without the IP sheet being confirmed, or it was declined. */
     NOT_CONFIRMED,
@@ -113,6 +141,21 @@ object GroupCallRules {
 
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
+
+    /** A starter's ring to a member leaves up to this long after the start. */
+    const val RING_SPREAD_MAX_MS = 3_000L
+
+    /** How long a joiner stays alone in a room before it takes the call for over, after a tap on a call button. */
+    const val EMPTY_ROOM_MS = 8_000L
+
+    /** The same after Join on the strip or the ring, long enough for a member who is reconnecting to be back. */
+    const val EMPTY_ROOM_JOIN_MS = 20_000L
+
+    /** How long a joiner stays in a room where no member has proved to be there, from its own connection and from each return. */
+    const val NO_PROOF_MS = 30_000L
+
+    /** How long after a member's start was taken the end of the call leaves by itself; a later one goes behind another frame. */
+    const val END_AT_ONCE_MS = 60_000L
 
     /** The SFU's room limit. */
     const val MAX_PARTICIPANTS = 50
