@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -123,7 +124,7 @@ class CallRuntime @Inject constructor(
     init {
         scope.launch { manager.effects.collect(::carryOut) }
         scope.launch {
-            system.get().audio.collect { mutableControls.value = mutableControls.value.copy(routes = it.routes, route = it.current) }
+            system.get().audio.collect { mutableControls.update { controls -> controls.copy(routes = it.routes, route = it.current) } }
         }
         scope.launch {
             // The system's own mute (a headset button, the car) moves the microphone as the in-app button does
@@ -178,7 +179,7 @@ class CallRuntime @Inject constructor(
             var before = manager.state.value
             manager.state.collect {
                 if (it.replaces(before)) {
-                    mutableControls.value = mutableControls.value.copy(muted = false)
+                    mutableControls.update { controls -> controls.copy(muted = false) }
                     clearHold()
                     engine.get().resetMicrophone()
                 }
@@ -196,7 +197,7 @@ class CallRuntime @Inject constructor(
         scope.launch {
             manager.state.map { it.isEngaged }.distinctUntilChanged()
                 .flatMapLatest { engaged -> if (engaged) engine.get().quality else flowOf(CallQuality.GOOD) }
-                .collect { mutableControls.value = mutableControls.value.copy(quality = it) }
+                .collect { mutableControls.update { controls -> controls.copy(quality = it) } }
         }
         scope.launch {
             control.connection.map { it?.session != null }.distinctUntilChanged().collect {
@@ -238,7 +239,7 @@ class CallRuntime @Inject constructor(
     override suspend fun peerName(conversationId: String): String? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it, nickname = peers.nickname(conversationId)).displayName }
 
     override fun setMuted(muted: Boolean) {
-        mutableControls.value = mutableControls.value.copy(muted = muted)
+        mutableControls.update { controls -> controls.copy(muted = muted) }
         applyMicrophone()
     }
 
