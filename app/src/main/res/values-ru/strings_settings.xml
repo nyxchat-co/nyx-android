@@ -47,10 +47,10 @@
     <!-- Privacy section -->
     <string name="settings_privacy_section">Конфиденциальность</string>
     <string name="settings_privacy_link_previews">Предпросмотр ссылок</string>
-    <string name="settings_privacy_link_previews_description">Ваш телефон загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются. В сообщениях ничего не загружается: ссылки показывают только домен, поэтому сайт вас не видит.</string>
+    <string name="settings_privacy_link_previews_description">Ваш телефон загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются. В обращениях ничего не загружается: ссылки показывают только домен, поэтому сайт вас не видит.</string>
     <string name="settings_privacy_default_timer">Таймер по умолчанию для новых чатов</string>
     <string name="settings_privacy_default_timer_sheet_explainer">Новые чаты и группы, которые вы создаёте, используют этот таймер: их сообщения удаляются на всех телефонах через выбранное время после прочтения.</string>
-    <string name="settings_privacy_default_timer_description">Новые чаты и группы, которые вы создаёте, начинаются с этого таймера. Существующие чаты, сообщения о нарушениях и «Заметки себе» сохраняют свой.</string>
+    <string name="settings_privacy_default_timer_description">Новые чаты и группы, которые вы создаёте, начинаются с этого таймера. Существующие чаты, обращения и «Заметки себе» сохраняют свой.</string>
     <string name="settings_privacy_link_previews_state_on">Включено</string>
     <string name="settings_privacy_link_previews_state_off">Выключено</string>
     <string name="settings_privacy_incognito_keyboard">Режим инкогнито для клавиатуры</string>
@@ -108,7 +108,7 @@
     <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
     <string name="settings_chats_section">Чаты</string>
     <string name="settings_media_quality">Качество медиа</string>
-    <string name="settings_media_quality_description">Фото и видео всегда перекодируются, а их метаданные удаляются. HD отправляет их крупнее и чётче и расходует больше трафика. В разделе «Сообщения» всегда используется стандартное качество.</string>
+    <string name="settings_media_quality_description">Фото и видео всегда перекодируются, а их метаданные удаляются. HD отправляет их крупнее и чётче и расходует больше трафика. В разделе «Обращения» всегда используется стандартное качество.</string>
     <string name="settings_media_quality_standard">Стандартное</string>
     <string name="settings_media_quality_hd">HD</string>
     <string name="settings_double_tap">Двойное нажатие на сообщение</string>
@@ -139,7 +139,7 @@
     <string name="delete_account_limit_contacts">Ваши контакты не получат уведомления. Отправленные вами сообщения останутся на их телефонах.</string>
     <string name="delete_account_limit_subscription">Подписка не отменяется. Сначала отмените её в магазине приложений.</string>
     <string name="delete_account_limit_backups">Экспортированные вами файлы резервных копий не стираются.</string>
-    <string name="delete_account_limit_mailboxes">Приватные ящики и вистлы не закрываются вместе, поэтому ничто не показывает, что они ваши. Они истекают в течение 90 дней.</string>
+    <string name="delete_account_limit_mailboxes">Приватные ящики и обращения не закрываются вместе, поэтому ничто не показывает, что они ваши. Они истекают в течение 90 дней.</string>
     <string name="delete_account_action">Стереть всё</string>
     <string name="delete_account_confirm_title">Стереть всё?</string>
     <string name="delete_account_confirm_message">Всё, что сервер хранит для вас, и всё, что есть в Nyx на этом телефоне, исчезнет навсегда.</string>

@@ -88,11 +88,11 @@
 
     <!-- Content Descriptions for Accessibility -->
     <string name="content_desc_no_chats">Нет чатов</string>
-    <string name="content_desc_no_whistles">Нет сообщений</string>
+    <string name="content_desc_no_whistles">Нет обращений</string>
 
     <!-- Whistles Screen -->
-    <string name="whistles_title">Сообщения</string>
-    <string name="whistles_empty_title">Пока нет сообщений</string>
+    <string name="whistles_title">Обращения</string>
+    <string name="whistles_empty_title">Пока нет обращений</string>
     <string name="whistles_empty_subtitle">Свяжитесь со СМИ, НКО и организациями, чтобы безопасно делиться информацией.</string>
 
     <!-- Calls Screen -->
@@ -213,7 +213,7 @@
     <string name="biometric_settings_modal_cancel">Отмена</string>
 
     <!-- NEW: Bottom Navigation -->
-    <string name="nav_whistles">Сообщения</string>
+    <string name="nav_whistles">Обращения</string>
     <string name="nav_calls">Звонки</string>
     <string name="nav_settings">Настройки</string>
 
@@ -229,7 +229,7 @@
 
     <!-- Search -->
     <string name="search_conversations">Поиск диалогов</string>
-    <string name="search_whistles">Поиск сообщений</string>
+    <string name="search_whistles">Поиск обращений</string>
     <string name="search_recent">Недавние</string>
 
     <!-- Search Results -->
@@ -383,7 +383,7 @@
     <string name="new_chat_chooser_group_subtitle">Пригласить нескольких человек в один разговор</string>
     <string name="note_to_self_title">Заметки для себя</string>
     <string name="new_chat_chooser_note_subtitle">Хранить заметки, ссылки и файлы только на этом устройстве</string>
-    <string name="new_chat_chooser_whistle_title">Новое сообщение</string>
+    <string name="new_chat_chooser_whistle_title">Новое обращение</string>
     <string name="new_chat_chooser_whistle_subtitle">Безопасно поделитесь информацией с организацией</string>
     <string name="content_desc_new_conversation">Начать новый разговор</string>
     <string name="group_members_picker_title">Добавить участников</string>
