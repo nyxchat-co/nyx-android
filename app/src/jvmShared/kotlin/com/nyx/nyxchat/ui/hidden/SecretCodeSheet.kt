@@ -6,20 +6,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,12 +43,14 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.hidden.HiddenCodePolicy
 import com.nyx.nyxchat.ui.components.ConfirmationActions
 import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.components.FloatingActionArea
 import com.nyx.nyxchat.ui.components.FloatingSheetActions
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
 import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.ModalFrame
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
+import com.nyx.nyxchat.ui.components.WindowTitle
 import com.nyx.nyxchat.ui.components.sheetOnPhone
 import com.nyx.nyxchat.ui.platform.rememberIsChangingConfigurations
 import com.nyx.nyxchat.ui.security.ProtectedSurface
@@ -88,9 +94,8 @@ fun SecretCodeEntrySheet(
         var code by draft::code
         val canSubmit = code.length >= HiddenCodePolicy.MIN_LENGTH
 
-        FloatingSheetActions(
+        CodeLayout(
             modifier = sheet,
-            horizontalPadding = 0.dp,
             buttons = {
                 CodeButtons(
                     confirmText = stringResource(R.string.pin_entry_continue),
@@ -101,7 +106,7 @@ fun SecretCodeEntrySheet(
             },
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = codeAlignment(),
                 verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
             ) {
                 SecretCodeTitle()
@@ -179,9 +184,8 @@ fun SecretCodeForm(
     var repeat by draft::repeat
     val canSubmit = !isSaving && code.length >= HiddenCodePolicy.MIN_LENGTH && repeat.isNotEmpty()
 
-    FloatingSheetActions(
+    CodeLayout(
         modifier = modifier,
-        horizontalPadding = 0.dp,
         buttons = {
             CodeButtons(
                 confirmText = stringResource(R.string.secret_code_save),
@@ -192,11 +196,11 @@ fun SecretCodeForm(
         },
     ) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = codeAlignment(),
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = codeAlignment(),
                 verticalArrangement = Arrangement.spacedBy(Dimensions.textGap),
             ) {
                 SecretCodeTitle()
@@ -204,7 +208,7 @@ fun SecretCodeForm(
                     text = stringResource(R.string.secret_code_explainer),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.SECONDARY_ALPHA),
-                    textAlign = TextAlign.Center,
+                    textAlign = if (LocalModalLook.current.isWindow) TextAlign.Start else TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -250,8 +254,30 @@ private fun rememberSecretCodeDraft(): SecretCodeDraft {
     return draft
 }
 
+/** The entries over the buttons, which stay in reach of the phone's keyboard; in a window's panel they simply follow. */
+@Composable
+private fun CodeLayout(modifier: Modifier, buttons: @Composable ColumnScope.() -> Unit, content: @Composable FloatingActionArea.() -> Unit) {
+    if (LocalModalLook.current.isWindow) {
+        val area = remember { FloatingActionArea() }
+        Column(modifier.verticalScroll(rememberScrollState())) {
+            area.content()
+            buttons()
+        }
+    } else {
+        FloatingSheetActions(buttons = buttons, modifier = modifier, horizontalPadding = 0.dp, content = content)
+    }
+}
+
+/** Centred on the phone's sheet, at the start of a window's panel. */
+@Composable
+private fun codeAlignment(): Alignment.Horizontal = if (LocalModalLook.current.isWindow) Alignment.Start else Alignment.CenterHorizontally
+
 @Composable
 private fun SecretCodeTitle() {
+    if (LocalModalLook.current.isWindow) {
+        WindowTitle(stringResource(R.string.secret_code_title))
+        return
+    }
     Text(
         text = stringResource(R.string.secret_code_title),
         style = MaterialTheme.typography.titleLarge,
@@ -261,9 +287,10 @@ private fun SecretCodeTitle() {
     )
 }
 
-/** As tall with a message as without, so the buttons stay put. */
+/** As tall with a message as without on the phone's sheet, so the buttons stay put. */
 @Composable
 private fun SecretCodeStatus(error: SecretCodeError?) {
+    if (error == null && LocalModalLook.current.isWindow) return
     Box(
         modifier = Modifier
             .fillMaxWidth()
