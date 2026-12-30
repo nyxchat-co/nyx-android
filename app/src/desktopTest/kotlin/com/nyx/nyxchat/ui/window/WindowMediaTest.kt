@@ -231,7 +231,8 @@ class WindowMediaTest {
     fun `what cannot be seen once waits, with the switch in sight, until the user decides`() {
         val once = ChatUiState(conversation = chat(ConversationType.DIRECT), viewOnce = true)
         window({ WindowSendPanel(sending(photo("a"), photo("b"), state = once)) }) {
-            onNodeWithText("Send").assertIsNotEnabled()
+            onNodeWithText("Send").performClick()
+            assertEquals(emptyList<String>(), done)
 
             onNodeWithText("View once").performClick()
 
