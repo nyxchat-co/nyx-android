@@ -31,6 +31,7 @@
     <string name="backup_create_progress">جارٍ إنشاء نسختك الاحتياطية…</string>
     <string name="backup_create_done_title">تم حفظ النسخة الاحتياطية</string>
     <string name="backup_create_done_message">احتفظ بالملف وعبارة الاسترداد في مكان آمن. تفتح هذه العبارة هذا الملف فقط، وتحتاج إلى الاثنين معًا للاسترداد.</string>
+    <string name="backup_create_done_incomplete">تعذّرت قراءة جزء من بياناتك، وهو غير موجود في هذه النسخة الاحتياطية.</string>
     <string name="backup_create_error_io">تعذّر حفظ النسخة الاحتياطية. تحقق من المساحة الفارغة وحاول مرة أخرى.</string>
     <string name="backup_restore_title">الاسترداد من ملف نسخة احتياطية</string>
     <string name="backup_restore_subtitle">اختر ملف النسخة الاحتياطية الذي حفظته وأدخل عبارة الاسترداد المكوّنة من 12 كلمة.</string>

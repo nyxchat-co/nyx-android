@@ -81,14 +81,14 @@ internal fun CodeEntrySheet(
 
     BottomSheetModal(
         title = stringResource(R.string.word_code_enter),
-        onDismiss = { if (!state.isSending) onDismiss() },
+        onDismiss = { if (!state.isSending || state.isConnecting) onDismiss() },
         scrollable = false,
     ) {
         FloatingSheetActions(
             modifier = Modifier.weight(1f, fill = false),
             buttons = {
                 GlassButton(
-                    text = stringResource(R.string.word_code_send),
+                    text = stringResource(if (state.isConnecting) R.string.connection_strip_connecting else R.string.word_code_send),
                     onClick = {
                         sentWith = code
                         onSubmit(code, note)
@@ -101,7 +101,7 @@ internal fun CodeEntrySheet(
                 FlatButton(
                     text = stringResource(R.string.invite_modal_cancel),
                     onClick = onDismiss,
-                    enabled = !state.isSending,
+                    enabled = !state.isSending || state.isConnecting,
                     fillMaxWidth = true,
                     size = ButtonSize.Medium,
                     fitOneLine = true,
@@ -150,6 +150,7 @@ private fun problemText(problem: CodeEntryProblem): String = when (problem) {
     CodeEntryProblem.Invalid -> stringResource(R.string.word_code_error_invalid)
     is CodeEntryProblem.RateLimited -> stringResource(R.string.word_code_error_rate)
     CodeEntryProblem.NoInternet -> stringResource(R.string.error_no_internet)
+    CodeEntryProblem.NoConnection -> stringResource(R.string.error_needs_connection)
     CodeEntryProblem.Failed -> stringResource(R.string.qr_scan_error_invite_send_failed)
     CodeEntryProblem.MainDeviceAway -> stringResource(R.string.word_code_error_main_device)
 }

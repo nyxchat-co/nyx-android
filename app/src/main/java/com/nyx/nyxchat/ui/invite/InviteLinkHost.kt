@@ -8,17 +8,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.control.ScanIntake
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.inapp.NoticeText
+import com.nyx.nyxchat.ui.inapp.NoticeTone
+import com.nyx.nyxchat.ui.inapp.NyxNotice
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.modal.rememberGlobalModalManager
 import com.nyx.nyxchat.ui.qrscan.QrScanViewModel
 import com.nyx.nyxchat.ui.qrscan.messageRes
 import com.nyx.nyxchat.ui.qrscan.rememberScanFlowViewModel
+import kotlinx.coroutines.awaitCancellation
 
 /**
  * The invite link confirmation and the connect flow's modals for the whole app, mounted once past
  * the PIN. "Add <name>?" shows over whatever screen is up, with no navigation and no tab switch;
  * Add runs the same flow as a scan, whose naming modal and "invite sent" notice this host shows for
- * a link and a camera code alike. A link that cannot be used is told as a notice.
+ * a link and a camera code alike. A link that cannot be used is told as a notice, and so is a flow that waits for a connection.
  */
 @Composable
 fun InviteLinkHost(
@@ -33,7 +37,10 @@ fun InviteLinkHost(
     confirm?.let { link ->
         InviteLinkConfirmationModal(
             name = link.name,
-            onConfirm = { linkViewModel.onConfirmed(link.name)?.let { scanViewModel.onQrCodeScanned(it, ScanIntake.LINK) } },
+            onConfirm = {
+                // While another flow waits for a connection the tap does nothing, and the link stays
+                if (!scanState.isConnecting && !scanState.codeEntry.isConnecting) linkViewModel.onConfirmed(link.name)?.let { scanViewModel.onQrCodeScanned(it, ScanIntake.LINK) }
+            },
             onDismiss = linkViewModel::onDismissed,
         )
     }
@@ -43,6 +50,18 @@ fun InviteLinkHost(
     }
     LaunchedEffect(scanViewModel) {
         scanViewModel.linkFlowErrors.collect { notifier.error(it.messageRes()) }
+    }
+
+    // Up for as long as the wait lasts, on whichever screen the person is
+    LaunchedEffect(scanState.isConnecting) {
+        if (!scanState.isConnecting) return@LaunchedEffect
+        val notice = NyxNotice(NoticeTone.Info, NoticeText(R.string.connection_strip_connecting), isPastPinOnly = true, onDismiss = {})
+        notifier.show(notice)
+        try {
+            awaitCancellation()
+        } finally {
+            notifier.withdraw(notice)
+        }
     }
 
     // After AUTH the person names the contact; the modal stays up, loading, until the invite was

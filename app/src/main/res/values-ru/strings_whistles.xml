@@ -3,11 +3,11 @@
 
     <!-- Organisation directory -->
     <string name="whistles_directory_title">Организации</string>
-    <string name="whistles_directory_subtitle">Выберите, кто получит ваше сообщение.</string>
+    <string name="whistles_directory_subtitle">Выберите, кто получит ваше обращение.</string>
     <string name="whistles_directory_search_hint">Поиск организаций</string>
-    <string name="whistles_directory_empty">Сейчас ни одна организация не принимает сообщения</string>
+    <string name="whistles_directory_empty">Сейчас ни одна организация не принимает обращения</string>
     <string name="whistles_directory_empty_subtitle">Загляните позже.</string>
-    <string name="whistles_directory_empty_about">Это анонимное сообщение редакции, НКО или другой организации. Оно идёт через Tor с одноразового аккаунта, который не связан с вашим аккаунтом Nyx, и прочитать его может только эта организация.</string>
+    <string name="whistles_directory_empty_about">Это анонимное обращение в редакцию, НКО или другую организацию. Оно идёт через Tor с одноразового аккаунта, который не связан с вашим аккаунтом Nyx, и прочитать его может только эта организация.</string>
     <string name="whistles_directory_no_matches">Нет организаций по запросу «%1$s».</string>
     <string name="whistles_directory_no_matches_filters">Нет организаций, подходящих под выбранные фильтры.</string>
     <string name="whistles_directory_offline_hint">Показан последний сохранённый список. Каталог недоступен.</string>
@@ -46,8 +46,8 @@
         <item quantity="many">Хранится %1$d дней</item>
         <item quantity="other">Хранится %1$d дня</item>
     </plurals>
-    <string name="whistles_org_inactive">Не принимает сообщения</string>
-    <string name="whistles_org_inactive_explanation">Сейчас эта организация не принимает новые сообщения.</string>
+    <string name="whistles_org_inactive">Не принимает обращения</string>
+    <string name="whistles_org_inactive_explanation">Сейчас эта организация не принимает новые обращения.</string>
 
     <!-- Start a whistle -->
     <string name="whistles_start_cta">Написать организации</string>

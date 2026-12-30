@@ -32,7 +32,7 @@ data class EndedGroupMembershipEntity(
     @ColumnInfo(name = "group_id")
     val groupId: String,
 
-    // A GroupMemberLeftReason name: LEFT for our own leave, REMOVED when the creator removed us
+    // A GroupMemberLeftReason name: LEFT for our own leave, REMOVED when the creator removed us, NOT_TAKEN_IN when the group never took us in
     @ColumnInfo(name = "reason")
     val reason: String,
 

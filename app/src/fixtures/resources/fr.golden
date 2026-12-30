@@ -158,6 +158,7 @@ s backup_confirm_error=Un mot est incorrect. Comparez-le avec votre copie de la 
 s backup_confirm_instructions=Pour vérifier que vous avez conservé la phrase, saisissez les mots demandés.
 s backup_confirm_word_label=Mot %1$d
 s backup_create_action=Enregistrer
+s backup_create_done_incomplete=Une partie de vos données n'a pas pu être lue et ne figure pas dans cette sauvegarde.
 s backup_create_done_message=Conservez le fichier et la phrase de récupération en lieu sûr. Cette phrase n'ouvre que ce fichier, et il faut les deux pour restaurer.
 s backup_create_done_title=Sauvegarde enregistrée
 s backup_create_error_io=La sauvegarde n'a pas pu être enregistrée. Vérifiez l'espace libre et réessayez.

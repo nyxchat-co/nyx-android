@@ -32,6 +32,7 @@
     <string name="backup_create_progress">Sicherung wird erstellt …</string>
     <string name="backup_create_done_title">Sicherung gespeichert</string>
     <string name="backup_create_done_message">Bewahre Datei und Wiederherstellungsphrase sicher auf. Diese Phrase öffnet nur diese Datei, und zum Wiederherstellen brauchst du beides.</string>
+    <string name="backup_create_done_incomplete">Ein Teil deiner Daten konnte nicht gelesen werden und fehlt in dieser Sicherung.</string>
     <string name="backup_create_error_io">Die Sicherung konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut.</string>
     <string name="backup_restore_title">Aus Sicherungsdatei wiederherstellen</string>
     <string name="backup_restore_subtitle">Wähle die gespeicherte Sicherungsdatei und gib ihre Wiederherstellungsphrase aus 12 Wörtern ein.</string>

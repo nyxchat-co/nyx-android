@@ -200,6 +200,7 @@ fun CreateBackupScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
+                    if (phase.summary.incomplete) ErrorLine(stringResource(R.string.backup_create_done_incomplete))
                     Text(
                         text = stringResource(R.string.backup_create_done_message),
                         style = MaterialTheme.typography.bodyLarge,

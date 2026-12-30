@@ -32,6 +32,7 @@
     <string name="backup_create_progress">백업을 만드는 중…</string>
     <string name="backup_create_done_title">백업이 저장되었습니다</string>
     <string name="backup_create_done_message">파일과 복구 문구를 안전하게 보관하세요. 이 문구로는 이 파일만 열 수 있으며, 복원하려면 둘 다 필요합니다.</string>
+    <string name="backup_create_done_incomplete">일부 데이터를 읽을 수 없어 이 백업에 포함되지 않았습니다.</string>
     <string name="backup_create_error_io">백업을 저장하지 못했습니다. 남은 저장 공간을 확인하고 다시 시도하세요.</string>
     <string name="backup_restore_title">백업 파일에서 복원</string>
     <string name="backup_restore_subtitle">저장한 백업 파일을 선택하고 12단어 복구 문구를 입력하세요.</string>

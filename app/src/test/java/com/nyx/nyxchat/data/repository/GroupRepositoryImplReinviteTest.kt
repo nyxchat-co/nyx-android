@@ -41,7 +41,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -274,12 +276,14 @@ class GroupRepositoryImplReinviteTest {
         clearInvocations(naviaRepository, naviaManager, webSocketRepository)
         assertTrue(handler.handleMessage(acceptFrame(from = DAVID_G1_NEW_DID, nonce = nonce, invitee = DAVID_PAIRWISE_DID)))
 
-        // Then he is not let back in: no member row, nothing linked, no roster queued or sent
+        // Then he is not let back in: no member row, nothing linked, no roster queued or sent, and
+        // the one frame tells him alone that we left
         assertNull(groupMemberDao.getMember(G1, DAVID_G1_NEW_DID))
         assertNull(groupInviteDao.findInviteByNonce(nonce)?.accepterGroupDid)
         assertTrue(database.groupRosterOutboxDao().getQueuedRecipients(G1).isEmpty())
-        verify(naviaManager, never()).packRouted(any(), any(), any())
-        verify(webSocketRepository, never()).sendRouted(any())
+        val envelope = argumentCaptor<String>()
+        verify(naviaManager).packRouted(envelope.capture(), any(), eq(DAVID_G1_NEW_DID))
+        assertEquals("https://didcomm.org/navia/1.0/group-refused", JSONObject(envelope.firstValue).getString("type"))
 
         // And the invite is settled as rejected, so the picker marks him as one only the creator
         // may invite back

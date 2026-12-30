@@ -32,6 +32,7 @@
     <string name="backup_create_progress">Création de votre sauvegarde…</string>
     <string name="backup_create_done_title">Sauvegarde enregistrée</string>
     <string name="backup_create_done_message">Conservez le fichier et la phrase de récupération en lieu sûr. Cette phrase n\'ouvre que ce fichier, et il faut les deux pour restaurer.</string>
+    <string name="backup_create_done_incomplete">Une partie de vos données n\'a pas pu être lue et ne figure pas dans cette sauvegarde.</string>
     <string name="backup_create_error_io">La sauvegarde n\'a pas pu être enregistrée. Vérifiez l\'espace libre et réessayez.</string>
     <string name="backup_restore_title">Restaurer depuis un fichier de sauvegarde</string>
     <string name="backup_restore_subtitle">Choisissez le fichier de sauvegarde enregistré et saisissez sa phrase de récupération de 12 mots.</string>

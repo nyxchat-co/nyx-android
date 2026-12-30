@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
 import com.nyx.nyxchat.routed
+import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -121,6 +122,17 @@ class GroupRepositoryImplAdvertiseTest {
     )
 
     // createGroup
+
+    @Test
+    fun `should hold the name of a new group to the limit of a rename`() = runTest {
+        whenever(mediatorAuthAdvertiser.advertise(any(), any(), any())).thenReturn(Result.Success(Unit))
+        // Longer than the limit, with a bidi override and doubled spaces, which a rename drops too
+        val typed = "Tim  \u202E" + "a".repeat(DisplayNameSanitizer.MAX_CODE_POINTS)
+
+        val result = repository.createGroup(typed)
+
+        assertEquals("Tim " + "a".repeat(DisplayNameSanitizer.MAX_CODE_POINTS - 4), result.getOrThrow().name)
+    }
 
     @Test
     fun `should advertise the new group DID before storing the group`() = runTest {

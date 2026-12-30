@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.qrscan
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -70,9 +71,14 @@ fun QrScanSection(
     CodeEntryHost(visible = showCodeEntry, onClose = { showCodeEntry = false }, viewModel = viewModel)
 
     // The view model outlives the tab, so each visit starts without the last scan's error
+    val activity = LocalActivity.current
     DisposableEffect(viewModel) {
         viewModel.onScanScreenVisitChanged()
-        onDispose(viewModel::onScanScreenVisitChanged)
+        onDispose {
+            viewModel.onScanScreenVisitChanged()
+            // A rotation rebuilds the screen, it does not close it
+            if (activity?.isChangingConfigurations != true) viewModel.onScanScreenClosed()
+        }
     }
 
     // Observe global modal states to control camera

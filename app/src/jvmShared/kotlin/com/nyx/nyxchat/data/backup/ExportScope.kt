@@ -19,7 +19,14 @@ internal class TableSpec(
     val didColumn: String? = null,
     /** Columns that leave as null. */
     val blanked: Set<String> = emptySet(),
+    /** Messages and what goes with them: a backup file may leave a damaged row of such a table out. In any other table damage fails the export. */
+    val mayBeLost: Boolean = false,
+    /** For a row that belongs to another table's row: what [where] says with a subquery, for an export that cannot run it. */
+    val parent: ParentRow? = null,
 )
+
+/** The row of [table] that the [column] of a child row names. */
+internal class ParentRow(val column: String, val table: String)
 
 /**
  * The one place that decides what leaves the device: Nyx does not carry whistle threads.
@@ -114,20 +121,22 @@ internal class ExportScope private constructor(
         private const val PLAIN_MESSAGES = "SELECT id FROM messages WHERE $CARRIED_MESSAGE"
         private const val NOT_WHISTLE_GROUP = "group_id NOT IN ($OTHER_CONVERSATIONS)"
 
+        private val OF_MESSAGE = ParentRow("message_id", "messages")
+
         val TABLES: List<TableSpec> = listOf(
             TableSpec("contacts", null, didColumn = "did"),
             TableSpec("conversations", "type IN ($PLAIN_TYPES)"),
             TableSpec("mailboxes", "conversation IS NULL OR conversation IN ($PLAIN_CONVERSATIONS)", didColumn = "did"),
-            TableSpec("conversation_avatars", "conversation_id IN ($PLAIN_CONVERSATIONS)"),
+            TableSpec("conversation_avatars", "conversation_id IN ($PLAIN_CONVERSATIONS)", mayBeLost = true),
             TableSpec("account_avatar", null),
-            TableSpec("messages", CARRIED_MESSAGE),
-            TableSpec("message_reactions", "message_id IN ($PLAIN_MESSAGES)"),
+            TableSpec("messages", CARRIED_MESSAGE, mayBeLost = true),
+            TableSpec("message_reactions", "message_id IN ($PLAIN_MESSAGES)", mayBeLost = true, parent = OF_MESSAGE),
             TableSpec("message_control_outbox", "kind NOT IN ('GCALL_START', 'GCALL_END', 'GCALL_RING_KEY') AND conversation_id IN ($PLAIN_CONVERSATIONS)"),
             TableSpec("message_tombstones", "conversation_id IN ($PLAIN_CONVERSATIONS)"),
-            TableSpec("link_preview_thumbs", "message_id IN ($PLAIN_MESSAGES)"),
-            TableSpec("message_recipients", "message_id IN ($PLAIN_MESSAGES)"),
-            TableSpec("attachments", "message_id IN ($PLAIN_MESSAGES)"),
-            TableSpec("attachment_previews", "attachment_id IN (SELECT id FROM attachments WHERE message_id IN ($PLAIN_MESSAGES))"),
+            TableSpec("link_preview_thumbs", "message_id IN ($PLAIN_MESSAGES)", mayBeLost = true, parent = OF_MESSAGE),
+            TableSpec("message_recipients", "message_id IN ($PLAIN_MESSAGES)", mayBeLost = true, parent = OF_MESSAGE),
+            TableSpec("attachments", "message_id IN ($PLAIN_MESSAGES)", mayBeLost = true, parent = OF_MESSAGE),
+            TableSpec("attachment_previews", "attachment_id IN (SELECT id FROM attachments WHERE message_id IN ($PLAIN_MESSAGES))", mayBeLost = true, parent = ParentRow("attachment_id", "attachments")),
             TableSpec("pay_codes", null),
             TableSpec("device_lists", null),
             TableSpec("devices", null),

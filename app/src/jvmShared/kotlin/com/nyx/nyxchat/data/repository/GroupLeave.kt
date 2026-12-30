@@ -46,6 +46,22 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
 }
 
 /**
+ * Our group DID in [groupId] when a `group-refused` from [memberGroupDid] closes the group here
+ * (`docs/protocols/groups.md`, "A refused accept"), else null. It does when [memberGroupDid] is who
+ * invited us, the invite named somebody else as the group's creator, this device has never held a row
+ * for that creator, and it knows no other current member: no roster ever came. A group we were taken
+ * into is left alone, and so is one whose creator invited us, who answers with `group-remove`.
+ */
+internal suspend fun GroupRepositoryImpl.ourDidWhereNeverTakenIn(groupId: String, memberGroupDid: String): String? {
+    val us = groupMemberDao.getSelfMember(groupId) ?: return null
+    val creator = us.adminDid ?: return null
+    if (us.addedByDid != memberGroupDid) return null
+    // A creator this device holds a row for, the inviter and ourselves among them, means a group that took us in
+    if (groupMemberDao.getMember(groupId, creator) != null) return null
+    return us.groupDid.takeIf { groupMemberDao.getOtherMemberDids(groupId) == listOf(memberGroupDid) }
+}
+
+/**
  * Writes the system line that tells the chat of [groupId] what happened to [memberDid], inside
  * the caller's transaction. Nothing is written when the group has no conversation here: the
  * line's foreign key would fail and roll the member change back, and the frame would come again
@@ -239,9 +255,11 @@ internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: 
             )
         }
     }
+    val otherDids = rows.map { it.ourGroupDid }.filter { it != ourGroupDid }.distinct()
+    // A refusal still queued from a DID we leave from is not owed any more
+    for (did in listOf(ourGroupDid) + otherDids) groupLeaveOutboxDao.dropQueuedBefore(did, Long.MAX_VALUE)
     if (rows.isNotEmpty()) groupLeaveOutboxDao.enqueue(rows)
 
-    val otherDids = rows.map { it.ourGroupDid }.filter { it != ourGroupDid }.distinct()
     for (did in listOf(ourGroupDid) + otherDids) recordEndedMembership(groupId, did, GroupMemberLeftReason.LEFT, leftAt)
     groupRosterOutboxDao.clearGroup(groupId)
     groupInviteAnswerOutboxDao.clearGroup(groupId)

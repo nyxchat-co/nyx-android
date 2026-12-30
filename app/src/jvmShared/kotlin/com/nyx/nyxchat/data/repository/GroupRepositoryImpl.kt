@@ -346,6 +346,26 @@ class GroupRepositoryImpl @Inject constructor(
         Result.failure(e)
     }
 
+    override suspend fun recordInviteRefused(groupId: String, inviterGroupDid: String): Result<Boolean> = try {
+        val refusedAt = System.currentTimeMillis()
+        val closed = rosterLock.withLock {
+            transaction {
+                ourDidWhereNeverTakenIn(groupId, inviterGroupDid)?.also {
+                    closeGroupWeWereRemovedFrom(groupId, it, refusedAt, GroupMemberLeftReason.NOT_TAKEN_IN)
+                }
+            }
+        }
+        // As after a removal of us: nothing receives on that DID any more
+        closed?.let(mediatorAuthAdvertiser::advertiseLater)
+        Result.success(closed != null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only, as above
+        Logger.e(GROUP_FLOW_TAG, "Recording a group-refused failed: ${e.javaClass.simpleName}")
+        Result.failure(e)
+    }
+
     override suspend fun recordMemberRemoved(
         groupId: String,
         senderGroupDid: String,

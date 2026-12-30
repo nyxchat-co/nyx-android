@@ -32,6 +32,7 @@
     <string name="backup_create_progress">バックアップを作成しています…</string>
     <string name="backup_create_done_title">バックアップを保存しました</string>
     <string name="backup_create_done_message">ファイルと復元フレーズは安全に保管してください。このフレーズで開けるのはこのファイルだけで、復元には両方が必要です。</string>
+    <string name="backup_create_done_incomplete">一部のデータを読み取れなかったため、このバックアップには含まれていません。</string>
     <string name="backup_create_error_io">バックアップを保存できませんでした。空き容量を確認して、もう一度お試しください。</string>
     <string name="backup_restore_title">バックアップファイルから復元</string>
     <string name="backup_restore_subtitle">保存したバックアップファイルを選び、12語の復元フレーズを入力してください。</string>

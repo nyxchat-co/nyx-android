@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -24,6 +25,9 @@ import java.util.UUID
 // into one.
 
 internal suspend fun GroupRepositoryImpl.openGroup(groupName: String): Result<Conversation> {
+    // The limit and the cleaning of a rename, so the name we keep is the one members are shown
+    val name = DisplayNameSanitizer.sanitize(groupName)
+    if (name.isBlank()) return Result.failure(IllegalArgumentException("Group name cannot be empty"))
     return try {
         Logger.i(GROUP_FLOW_TAG, "Creating new group")
 
@@ -77,7 +81,7 @@ internal suspend fun GroupRepositoryImpl.openGroup(groupName: String): Result<Co
 
             val conversation = Conversation(
                 id = groupId,
-                name = groupName,
+                name = name,
                 participants = listOf(selfParticipant),
                 lastMessage = null,
                 unreadCount = 0,

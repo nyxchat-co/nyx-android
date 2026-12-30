@@ -217,14 +217,21 @@ internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: Strin
  * roster's job, and that queue goes with the group. A member who already applied the removal
  * changes nothing on our leave.
  *
- * The membership is recorded as ended by a removal, which is what the chat and the chat list
- * show, and its DID's keys are deleted later, once nothing is owed from it
+ * The membership is recorded as ended by [reason], a removal unless the group never took us in,
+ * which the chat and the chat list show as a removal either way, and its DID's keys are deleted later, once nothing is owed from it
  * ([deleteKeysOfEndedMemberships]): the leave goes first.
  *
  * @return whether a `group-leave` was queued
  */
-internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(groupId: String, ourGroupDid: String, removedAt: Long): Boolean {
+internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(
+    groupId: String,
+    ourGroupDid: String,
+    removedAt: Long,
+    reason: GroupMemberLeftReason = GroupMemberLeftReason.REMOVED,
+): Boolean {
     val invitees = groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid)
+    // As in [applyOwnLeave]: a refusal still queued from this DID is not one of the leaves owed now
+    groupLeaveOutboxDao.dropQueuedBefore(ourGroupDid, Long.MAX_VALUE)
     if (invitees.isNotEmpty()) {
         groupLeaveOutboxDao.enqueue(
             invitees.map { recipientDid ->
@@ -238,7 +245,7 @@ internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(groupId: St
         )
     }
 
-    recordEndedMembership(groupId, ourGroupDid, GroupMemberLeftReason.REMOVED, removedAt)
+    recordEndedMembership(groupId, ourGroupDid, reason, removedAt)
     groupRosterOutboxDao.clearGroup(groupId)
     groupInviteAnswerOutboxDao.clearGroup(groupId)
     groupPendingRemovalDao.clearGroup(groupId)

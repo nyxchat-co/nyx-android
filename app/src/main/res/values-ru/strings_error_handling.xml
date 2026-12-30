@@ -25,7 +25,7 @@
     <!-- Chat actions -->
     <string name="error_conversation_delete_failed">Не удалось удалить чат. Попробуйте ещё раз.</string>
     <string name="error_conversation_update_failed">Не удалось сохранить изменение. Попробуйте ещё раз.</string>
-    <string name="error_whistle_close_failed">Не удалось закрыть обращение Whistle. Попробуйте ещё раз.</string>
+    <string name="error_whistle_close_failed">Не удалось закрыть обращение. Попробуйте ещё раз.</string>
 
     <!-- Chat -->
     <string name="chat_send_failed_draft_restored">Не удалось отправить сообщение. Текст возвращён в поле ввода.</string>

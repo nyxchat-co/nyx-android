@@ -6,6 +6,7 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
 import com.nyx.nyxchat.domain.invite.usecase.CreateInviteCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
+import com.nyx.nyxchat.domain.invite.usecase.InviteConnectionRig
 import com.nyx.nyxchat.domain.invite.usecase.MarkInviteExportedUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RevokeInviteCodeUseCase
 import com.nyx.nyxchat.domain.qr.QrMatrix
@@ -66,7 +67,7 @@ class QrGenerateInviteShareTest {
         whenever(generate("John")).thenReturn(
             GenerateInviteQrCodeWithRetryUseCase.Result.Success(QrMatrix(1, BitSet()), qrData),
         )
-        return QrGenerateViewModel(generate, profile, connection, errors, markExported, createCode, revokeCode, UnconfinedTestDispatcher())
+        return QrGenerateViewModel(generate, profile, connection, errors, markExported, createCode, revokeCode, UnconfinedTestDispatcher(), InviteConnectionRig(connection).await)
     }
 
     @Test
