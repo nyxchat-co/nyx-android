@@ -186,6 +186,16 @@ class GroupCallRingNotifierTest {
     }
 
     @Test
+    fun `an answer takes away the missed call its own call left when another ring of it was answered`() {
+        notifier.ring(call)
+        notifier.missed("c")
+
+        notifier.answered("c", confirmed = false)
+
+        assertEquals(listOf("gcall-answered"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
     fun `the ring sounds at its own screen while that shows, and in its notification before and after`() {
         val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
         fun rings() = listOf("notification".takeIf { shown().isNotEmpty() }, "screen".takeIf { vibrator.isVibrating }).filterNotNull()

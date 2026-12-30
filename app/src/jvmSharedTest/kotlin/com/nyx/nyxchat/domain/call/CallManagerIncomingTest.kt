@@ -360,7 +360,7 @@ class CallManagerIncomingTest {
             assertEquals(path, CallPhase.RINGING, device.state.phase)
             assertEquals(path, CallPresentation.NAMED, device.state.call?.presentation)
             assertFalse(path, device.state.pinRequested)
-            assertEquals(path, listOf<CallEffect>(CallEffect.RaiseFullScreenRing), device.take())
+            assertEquals(path, listOf<CallEffect>(CallEffect.RaiseFullScreenRing), device.take() - CallEffect.MissGroupRings)
 
             // When - the named ring asked for it
             device.environment.microphoneGranted = true

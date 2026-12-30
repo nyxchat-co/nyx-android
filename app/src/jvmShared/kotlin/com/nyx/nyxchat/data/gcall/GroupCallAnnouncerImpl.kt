@@ -110,9 +110,11 @@ class GroupCallAnnouncerImpl internal constructor(
         ringer.missed(callId)
     }
 
+    override fun missRinging() = watches.keys.toList().forEach(::callEnded)
+
     /** The Join of a ring would need the session. */
     override suspend fun onLocked() {
-        watches.keys.toList().forEach(::callEnded)
+        missRinging()
         takeover.onLocked()
     }
 

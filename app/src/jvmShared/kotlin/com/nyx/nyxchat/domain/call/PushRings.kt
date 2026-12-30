@@ -78,6 +78,11 @@ internal class PushRings(private val clock: CallClock) {
             // It ran its course before the group call was read: what is left of it is taken all the same, and a declined one is over
             ring == null -> settled?.outcome?.let { outcome -> PushRing().apply { end = if (outcome == CallOutcome.DECLINED) GenericRing.OVER else GenericRing.TAKEN } }
             ring.claimed -> null
+            // An Answer given to another ring is not this call's: the ring goes on for who it was given to, and this call has its start
+            ring.consent.answered && !ring.answeredFor(ringId) -> {
+                ring.ringIds.remove(ringId)
+                null
+            }
             else -> {
                 ring.claimed = true
                 ring
@@ -161,6 +166,16 @@ internal class PushRing : GenericRingPort.Ring {
     val deadlineMs: Long? get() = wakes.filter { it.ringId in ringIds }.maxOfOrNull { it.deadlineMs }
 
     val consent = Consent()
+
+    /** The ids that rang as Answer was tapped: the Answer is theirs, and of no ring that came since. */
+    private var answeredIds = emptySet<Long>()
+
+    fun answerGiven() {
+        answeredIds = ringIds.toSet()
+    }
+
+    /** Whether an Answer given here is one for the ring [ringId]; a frame with no id is tied to no push. */
+    fun answeredFor(ringId: Long?) = ringId in answeredIds
 
     override val addressConfirmed: Boolean get() = consent.addressConfirmed
 

@@ -698,7 +698,7 @@ class GroupRingTakeoverTest {
         phone.answer()
         phone.ring()
 
-        phone.oneToOne.receive(offer(CallIds.HIGH_ID))
+        phone.oneToOne.receive(offer(CallIds.HIGH_ID), ringId = 1)
         phone.pass(250)
         phone.start()
 

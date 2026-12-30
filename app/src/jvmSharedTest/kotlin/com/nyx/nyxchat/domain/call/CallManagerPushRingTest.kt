@@ -195,13 +195,13 @@ class CallManagerPushRingTest {
         device.environment.openKeys()
         device.handle(CallEvent.SessionOpened)
         device.handle(CallEvent.Authenticated)
-        device.receive(offer(callId, CallMedia.VIDEO), ageMs = 9_000)
+        device.receive(offer(callId, CallMedia.VIDEO), ageMs = 9_000, ringId = 1)
 
         // Then
         assertEquals(CallPhase.UNLOCKING, unlocking.phase)
         assertTrue(unlocking.pinRequested)
         assertEquals(CallPhase.FETCHING, fetching)
-        assertEquals(listOf<CallEffect>(CallEffect.FetchCallLane), dial)
+        assertEquals("no ring can sound before the keys open", listOf<CallEffect>(CallEffect.FetchCallLane), dial)
         assertEquals("Answer asked for the PIN, so the drained offer is answered", CallPhase.ACCEPTING, device.state.phase)
         val view = requireNotNull(device.state.call)
         assertEquals("the PIN names it over the keyguard", CallPresentation.NAMED, view.presentation)
@@ -222,12 +222,12 @@ class CallManagerPushRingTest {
         val dial = device.take()
         device.handle(CallEvent.SessionOpened)
         device.handle(CallEvent.Authenticated)
-        device.receive(offer(callId, CallMedia.VIDEO), ageMs = 9_000)
+        device.receive(offer(callId, CallMedia.VIDEO), ageMs = 9_000, ringId = 1)
 
         // Then
         assertEquals(CallPhase.FETCHING, fetching.phase)
         assertFalse(fetching.pinRequested)
-        assertEquals(listOf<CallEffect>(CallEffect.FetchCallLane), dial)
+        assertEquals(listOf(CallEffect.MissGroupRings, CallEffect.FetchCallLane), dial)
         assertEquals("Answer was the consent, so the fetched offer is answered", CallPhase.ACCEPTING, device.state.phase)
         assertEquals(CallMedia.AUDIO, device.state.call?.localMedia)
     }
@@ -363,7 +363,7 @@ class CallManagerPushRingTest {
         device.handle(CallEvent.AnswerTapped)
 
         // When
-        device.receive(offer(callId), ageMs = 8_000)
+        device.receive(offer(callId), ageMs = 8_000, ringId = 1)
         device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 4_000)
 
         // Then
@@ -529,7 +529,18 @@ class CallManagerPushRingTest {
             device.receive(offer(callId), ageMs = 60_000, ringId = case.ringId)
             val phase = device.state.phase
             val notices = device.take().count { it is CallEffect.NotifyMissedCall }
-            device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 1_000)
+            device.receive(
+                offer(CallIds.OTHER_ID),
+                from = CAROL,
+                ageMs = 1_000,
+                ringId = if (case.ends) {
+                    null
+                } else if (case.second) {
+                    6
+                } else {
+                    5
+                },
+            )
 
             // Then
             assertEquals(case.name, if (case.ends) CallPhase.ENDED else CallPhase.FETCHING, phase)
@@ -1051,7 +1062,7 @@ class CallManagerPushRingTest {
         device.handle(CallEvent.AnswerTapped)
 
         // When
-        device.receive(offer(callId))
+        device.receive(offer(callId), ringId = 1)
         val duringPin = device.state
         device.handle(CallEvent.PinVerified)
 
@@ -1261,10 +1272,10 @@ class CallManagerPushRingTest {
             Row("confirmed before the offer", CallPhase.ACCEPTING) {
                 assertTrue(handle(CallEvent.AddressConfirmed))
                 assertEquals(CallPhase.FETCHING, state.phase)
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
             },
             Row("confirmed after the offer", CallPhase.ACCEPTING) {
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
                 assertTrue(state.asksAddress)
                 assertFalse("it was answered, so it sounds no more", state.ringsAloud)
                 assertFalse("a headset does not answer for the person", handle(CallEvent.SystemAnswer))
@@ -1279,7 +1290,7 @@ class CallManagerPushRingTest {
                 assertFalse(handle(CallEvent.AddressConfirmed))
             },
             Row("the caller hangs up while it is asked", CallPhase.ENDED) {
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
                 receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED))
             },
             Row("confirmed, and the app locks before the offer", CallPhase.FETCHING, asks = true) {
@@ -1294,7 +1305,7 @@ class CallManagerPushRingTest {
             },
             Row("asked, and the phone locks: it rings again", CallPhase.RINGING) {
                 environment.keyguardLocked = false
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
                 environment.keyguardLocked = true
                 handle(CallEvent.LockStateChanged)
                 assertTrue(state.ringsAloud)
@@ -1302,15 +1313,15 @@ class CallManagerPushRingTest {
             Row("confirmed for a group call's ring that an offer takes", CallPhase.RINGING, asks = true) {
                 claimed()
                 handle(CallEvent.AddressConfirmed)
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
             },
             Row("confirmed without the microphone: the named ring asks for that alone", CallPhase.RINGING) {
                 environment.microphoneGranted = false
                 handle(CallEvent.AddressConfirmed)
-                receive(offer(callId))
+                receive(offer(callId), ringId = 1)
                 assertEquals(false, state.call?.warns)
             },
-            Row("a level that needs no question", CallPhase.ACCEPTING, tor = false) { receive(offer(callId)) },
+            Row("a level that needs no question", CallPhase.ACCEPTING, tor = false) { receive(offer(callId), ringId = 1) },
             Row("a mailbox chat on a lower level: the named ring asks", CallPhase.RINGING, tor = false) {
                 receive(offer(callId), from = BOB.copy(mailbox = true))
                 assertEquals(true, state.call?.warns)
@@ -1326,6 +1337,172 @@ class CallManagerPushRingTest {
             assertEquals(row.case, row.phase, device.state.phase)
             assertEquals(row.case, row.asks, device.state.asksAddress)
             assertEquals("${row.case}: nothing goes out before the answer", row.phase == CallPhase.ACCEPTING, device.take().any { it is CallEffect.RequestIceServers })
+        }
+    }
+
+    // whose answer it is
+
+    @Test
+    fun `should give an answer to no caller but those who rang as it was given`() = runTest {
+        class Row(val case: String, val phase: CallPhase, val after: suspend CallHarness.() -> Unit)
+
+        suspend fun CallHarness.opened() {
+            environment.openKeys()
+            handle(CallEvent.PinVerified)
+        }
+
+        suspend fun CallHarness.offered(ring: Long?) = receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 2_000, ringId = ring)
+        val rows = listOf(
+            Row("the answered ring's own offer", CallPhase.ACCEPTING) {
+                opened()
+                offered(5)
+            },
+            Row("a caller who rang after the answer", CallPhase.RINGING) {
+                handle(wake(ringId = 6L))
+                opened()
+                offered(6)
+            },
+            Row("a ring id no wake named", CallPhase.RINGING) {
+                opened()
+                offered(7)
+            },
+            Row("an offer with no ring id", CallPhase.RINGING) {
+                opened()
+                offered(null)
+            },
+            Row("the answered caller gave up, and another rings on", CallPhase.PENDING_UNLOCK) {
+                handle(wake(ringId = 6L))
+                handle(CallEvent.RingCancelled(5L))
+            },
+            Row("its offer then asks for its own answer", CallPhase.RINGING) {
+                handle(wake(ringId = 6L))
+                handle(CallEvent.RingCancelled(5L))
+                opened()
+                offered(6)
+            },
+            Row("the answered caller's frame rang nothing", CallPhase.PENDING_UNLOCK) {
+                handle(wake(ringId = 6L))
+                handle(CallEvent.RingRead(5L))
+            },
+            Row("given up while the offer was fetched", CallPhase.RINGING) {
+                opened()
+                handle(CallEvent.RingCancelled(5L))
+                handle(wake(ringId = 6L))
+                offered(6)
+            },
+        )
+        for (row in rows) {
+            // Given a ring without keys that was answered
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake(ringId = 5L))
+            device.handle(CallEvent.AnswerTapped)
+
+            // When
+            row.after(device)
+
+            // Then
+            assertEquals(row.case, row.phase, device.state.phase)
+            assertFalse("${row.case}: no PIN pad is left up", device.state.pinRequested)
+        }
+    }
+
+    @Test
+    fun `should give a group call no answer that was given to another ring`() = runTest {
+        // Given an answered ring that a second wake joined
+        val device = CallHarness(this)
+        device.handle(wake(transitMs = 0))
+        device.handle(CallEvent.AnswerTapped)
+        device.handle(wake(ringId = 2L))
+
+        // Then the second caller's group call takes nothing, and the answer stays where it was given
+        assertNull(device.manager.claim(2))
+        assertEquals(GenericRing.ANSWERED, device.manager.look(device.claimed()))
+
+        // Given the answered caller giving up before anything was read
+        val other = CallHarness(this)
+        other.handle(wake(transitMs = 0))
+        other.handle(CallEvent.AnswerTapped)
+        other.handle(wake(ringId = 2L))
+        other.handle(CallEvent.RingCancelled(1L))
+
+        // Then the other caller's group call finds a ring that nobody answered
+        assertEquals(GenericRing.WAITING, other.manager.look(checkNotNull(other.manager.claim(2))))
+
+        // Given an answered ring that ran out after a second wake joined it
+        val late = CallHarness(this)
+        late.handle(wake(transitMs = 0))
+        late.handle(CallEvent.AnswerTapped)
+        late.handle(wake(ringId = 2L))
+        late.advance(CallConstants.FETCH_WAIT_MS)
+
+        // Then
+        assertNull(late.manager.claim(2))
+
+        // Given a group call that claimed the answered ring
+        val claimed = CallHarness(this)
+        claimed.handle(wake(transitMs = 0))
+        claimed.handle(CallEvent.AnswerTapped)
+        claimed.claimed()
+
+        // When a 1:1 offer of another ring comes
+        claimed.receive(offer(callId), ageMs = 1_000, ringId = 9)
+
+        // Then
+        assertEquals(CallPhase.RINGING, claimed.state.phase)
+    }
+
+    @Test
+    fun `should ring again, and say so at its deadline, when the answered caller calls anew while the offer is fetched`() = runTest {
+        for (cancelFirst in listOf(true, false)) {
+            // Given an answered ring whose offer is slow to come
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake(transitMs = 0, ringId = 5L))
+            device.handle(CallEvent.AnswerTapped)
+            device.handle(CallEvent.PinVerified)
+            device.advance(5_000)
+
+            // When the caller gives up and calls again
+            if (cancelFirst) device.handle(CallEvent.RingCancelled(5L))
+            device.handle(wake(transitMs = 0, ringId = 6L))
+            if (!cancelFirst) device.handle(CallEvent.RingCancelled(5L))
+
+            // Then it sounds again, until the new wake's deadline
+            val case = "cancel first: $cancelFirst"
+            assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
+            assertTrue(case, device.state.ringsAloud)
+            device.take()
+            device.advance(CallConstants.RING_WAKE_MAX_MS - 1)
+            assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
+            device.advance(1)
+            assertEquals(case, CallPhase.ENDED, device.state.phase)
+            assertEquals(case, 1, device.take().count { it == CallEffect.NotifyMissedCall })
+        }
+    }
+
+    @Test
+    fun `should miss the group rings as the Answer is taken, over the PIN pad too, and once`() = runTest {
+        for (offerFirst in listOf(false, true)) {
+            // Given a ring on a phone behind its keyguard
+            val device = CallHarness(this)
+            device.environment.keyguardLocked = true
+            device.environment.inForeground = false
+            device.handle(wake())
+            if (offerFirst) device.receive(offer(callId), ringId = 1)
+            device.take()
+
+            // When
+            device.handle(CallEvent.AnswerTapped)
+            val atTap = device.take().count { it == CallEffect.MissGroupRings }
+            if (!offerFirst) device.receive(offer(callId), ringId = 1)
+            device.handle(CallEvent.PinVerified)
+
+            // Then
+            val case = "offer before the tap: $offerFirst"
+            assertEquals(case, 1, atTap)
+            assertEquals(case, 0, device.take().count { it == CallEffect.MissGroupRings })
+            assertEquals(case, CallPhase.ACCEPTING, device.state.phase)
         }
     }
 
@@ -1387,7 +1564,7 @@ class CallManagerPushRingTest {
             val seen = device.manager.look(ring)
 
             // When
-            device.receive(offer(callId))
+            device.receive(offer(callId), ringId = 1)
             val phase = device.state.phase
             device.take()
 

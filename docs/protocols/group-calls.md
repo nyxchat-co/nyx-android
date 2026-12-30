@@ -101,6 +101,7 @@ Neither holds up the lane it came on.
 | Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
 | Declined | Any | Nothing more |
 | Ran out, or was cancelled | Any | With its `gcall-ring`: the generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands. With the start alone: the plain notification beside the generic missed call, for nothing ties the two |
+| Answered, for another ring id | Live | With its `gcall-ring`, the Answer is not this call's. It rings only if the answered ring ends without a call within 10 s of the start being read; otherwise the plain notification, which is final |
 | Answered, and the app locked or another call rings since | Any | One missed call |
 | Ended, and a 1:1 offer with its `ring_id` was read | Any | The plain notification; the generic missed call stays that caller's |
 | Rings | Over, not started by the member that rang, or no start in time | One missed call |
@@ -251,6 +252,9 @@ Every refusal is one sentence:
 | A linked device | Group calls work on your main device |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
+A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
+available, though a backup or a transfer may still hold the session open. A call that was joined reconnects and changes rooms as before.
+
 A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
 "Group calls work on your main device" before a room is named or a mark is funded.
 
@@ -263,7 +267,7 @@ after its room was opened, so the room of a ring is not late, it is gone. Any ot
 another body, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After` waits at least that
 long. On Android no peek goes out while this device is in a group call; the ring is peeked again once the call is left. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once first, for at most 1.5 s: an
 empty room or one `not_found` gives the plain new-message notification and no ring; an unknown or late answer rings. The
-watch ends with the ring: when the person joins or declines, when the app locks and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
+watch ends with the ring: when the person joins or declines, when the app locks, when a push-woken ring is answered (as missed) and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
 the last participant left.
 
 On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen

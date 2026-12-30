@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.transfer
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,8 +32,14 @@ class AppRestarterImplTest {
                 val launch: Intent = mock()
                 whenever(launch.addFlags(any())).thenReturn(launch)
                 whenever(packageManager.getLaunchIntentForPackage("com.nyx.nyxchat")).thenReturn(launch)
+                val notices: NotificationManager = mock()
+                whenever(context.getSystemService(NotificationManager::class.java)).thenReturn(notices)
                 var ended = 0
-                val restarter: AppRestarter = AppRestarterImpl(context, { foreground }, { ended++ })
+                // Cancelled before the end, so a ring that ran out during the wipe leaves no notice
+                val restarter: AppRestarter = AppRestarterImpl(context, { foreground }) {
+                    verify(notices).cancelAll()
+                    ended++
+                }
 
                 restarter.restart()
 
