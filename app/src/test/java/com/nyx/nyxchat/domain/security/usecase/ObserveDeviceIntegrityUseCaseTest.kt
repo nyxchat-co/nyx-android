@@ -28,6 +28,7 @@ class ObserveDeviceIntegrityUseCaseTest {
         isRooted = true,
         threatLevel = DeviceIntegrity.ThreatLevel.MEDIUM,
         rootDetails = listOf("SU_BINARY"),
+        findings = setOf(DeviceIntegrity.Finding.ROOTED),
     )
 
     @Test
@@ -37,7 +38,7 @@ class ObserveDeviceIntegrityUseCaseTest {
 
         val statuses = useCase().toList()
 
-        assertEquals(listOf(DeviceIntegrityStatus(integrity = rooted, requiresWarning = true)), statuses)
+        assertEquals(listOf(DeviceIntegrityStatus(integrity = rooted, requiresWarning = true, pendingFindings = listOf(DeviceIntegrity.Finding.ROOTED))), statuses)
     }
 
     @Test
@@ -47,7 +48,7 @@ class ObserveDeviceIntegrityUseCaseTest {
 
         val statuses = useCase().toList()
 
-        assertEquals(listOf(DeviceIntegrityStatus(integrity = rooted, requiresWarning = false)), statuses)
+        assertEquals(listOf(DeviceIntegrityStatus(integrity = rooted, requiresWarning = false, pendingFindings = listOf(DeviceIntegrity.Finding.ROOTED))), statuses)
     }
 
     @Test
@@ -57,7 +58,7 @@ class ObserveDeviceIntegrityUseCaseTest {
 
         val statuses = useCase().toList()
 
-        assertEquals(listOf(DeviceIntegrityStatus(integrity = DeviceIntegrity(), requiresWarning = false)), statuses)
+        assertEquals(listOf(DeviceIntegrityStatus(integrity = DeviceIntegrity(), requiresWarning = false, pendingFindings = emptyList())), statuses)
         verify(repository, never()).isAppUsageAllowed()
     }
 

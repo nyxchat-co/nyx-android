@@ -64,13 +64,20 @@
     <string name="button_i_understand">متوجه شدم</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">ممکن است این گوشی امن نباشد</string>
-    <string name="security_msg_phone_rooted">به نظر می‌رسد روت شده است، پس برنامه‌های دیگر می‌توانند پیام‌های شما را در Nyx بخوانند.</string>
-    <string name="security_msg_app_watched">ممکن است برنامه‌ای دیگر Nyx را زیر نظر داشته باشد و بتواند پیام‌های شما را بخواند.</string>
+    <string name="security_title_phone_rooted">به نظر می‌رسد این گوشی روت شده است</string>
+    <string name="security_msg_phone_rooted">روی گوشی روت‌شده، برنامه‌های دیگر می‌توانند پیام‌های شما را در Nyx بخوانند.</string>
     <string name="security_title_phone_blocked">Nyx روی این گوشی باز نمی‌شود</string>
     <string name="security_msg_phone_blocked">گوشی روت شده است، پس برنامه‌های دیگر می‌توانند پیام‌های شما را در Nyx بخوانند.</string>
     <string name="security_title_app_changed">این Nyx اصلی نیست</string>
     <string name="security_msg_app_changed">کسی این برنامه را تغییر داده است. آن را پاک کنید و Nyx را دوباره از nyxchat.co نصب کنید.</string>
+    <string name="security_title_injected_tool">ابزار دیگری درون Nyx در حال اجراست</string>
+    <string name="security_msg_injected_tool">می‌تواند پیام‌های شما را بخواند و کار Nyx را تغییر دهد. تا وقتی حذف نشده است، از Nyx روی این گوشی استفاده نکنید.</string>
+    <string name="security_title_debugger">یک اشکال‌زدا به Nyx وصل است</string>
+    <string name="security_msg_debugger">تا وقتی وصل است می‌تواند پیام‌های شما را بخواند. گوشی را از رایانه جدا کنید، سپس Nyx را ببندید و دوباره باز کنید.</string>
+    <string name="security_title_test_build">این نسخهٔ توسعه‌دهندگان Nyx است</string>
+    <string name="security_msg_test_build">برنامه‌های دیگر می‌توانند درون آن را ببینند و پیام‌های شما را بخوانند. اگر خودتان آن را نساخته‌اید، آن را پاک کنید و Nyx را از nyxchat.co نصب کنید.</string>
+    <string name="security_title_emulator">Nyx روی شبیه‌ساز اجرا می‌شود</string>
+    <string name="security_msg_emulator">رایانه‌ای که آن را اجرا می‌کند می‌تواند پیام‌های شما را بخواند. از Nyx روی گوشی واقعی استفاده کنید.</string>
 
     <!-- Message Screen -->
 

@@ -64,13 +64,20 @@
     <string name="button_i_understand">我明白</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">这部手机可能不安全</string>
-    <string name="security_msg_phone_rooted">它似乎已获取 root 权限，其他应用可能会读取您在 Nyx 中的消息。</string>
-    <string name="security_msg_app_watched">其他程序可能正在监视 Nyx，并可能读取您的消息。</string>
+    <string name="security_title_phone_rooted">这部手机似乎已获取 root 权限</string>
+    <string name="security_msg_phone_rooted">在已获取 root 权限的手机上，其他应用可能会读取您在 Nyx 中的消息。</string>
     <string name="security_title_phone_blocked">Nyx 无法在这部手机上打开</string>
     <string name="security_msg_phone_blocked">这部手机已获取 root 权限，其他应用可能会读取您在 Nyx 中的消息。</string>
     <string name="security_title_app_changed">这不是原版 Nyx</string>
     <string name="security_msg_app_changed">有人修改了这个应用。请将其删除，并从 nyxchat.co 重新安装 Nyx。</string>
+    <string name="security_title_injected_tool">有其他工具正在 Nyx 内部运行</string>
+    <string name="security_msg_injected_tool">它可以读取您的消息，并改变 Nyx 的行为。在移除它之前，请不要在这部手机上使用 Nyx。</string>
+    <string name="security_title_debugger">有调试器连接到了 Nyx</string>
+    <string name="security_msg_debugger">连接期间，它可以读取您的消息。请将手机与电脑断开，然后关闭 Nyx 并重新打开。</string>
+    <string name="security_title_test_build">这是 Nyx 的开发者版本</string>
+    <string name="security_msg_test_build">其他程序可以查看它的内部并读取您的消息。如果它不是您自己构建的，请将其删除，并从 nyxchat.co 安装 Nyx。</string>
+    <string name="security_title_emulator">Nyx 正在模拟器上运行</string>
+    <string name="security_msg_emulator">运行它的电脑可以读取您的消息。请在真实的手机上使用 Nyx。</string>
 
     <!-- Message Screen -->
 
