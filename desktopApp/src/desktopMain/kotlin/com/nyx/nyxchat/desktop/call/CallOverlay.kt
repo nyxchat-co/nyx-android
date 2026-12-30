@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -15,6 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import com.nyx.nyxchat.desktop.shell.onEscape
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -27,6 +33,7 @@ import com.nyx.nyxchat.ui.call.CallViewModel
 import com.nyx.nyxchat.ui.call.LocalCallPlace
 import com.nyx.nyxchat.ui.call.UnderCall
 import com.nyx.nyxchat.ui.call.WindowCallLook
+import com.nyx.nyxchat.ui.call.callPane
 import com.nyx.nyxchat.ui.call.underCall
 import com.nyx.nyxchat.ui.components.GlassBackdrop
 import com.nyx.nyxchat.ui.components.GlassScene
@@ -54,6 +61,39 @@ internal fun ShareWindowWithCall(paneNavigation: NavHostController, windowButton
 }
 
 /**
+ * The open screen, [content], where a call can lie over it. One that does is not being looked at, so its lifecycle stops: a chat there
+ * marks nothing read and ends a voice note being recorded.
+ */
+@Composable
+internal fun PaneUnderCall(alone: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val place = LocalCallPlace.current
+    val lifecycle = rememberCappedLifecycle(if (place.covers == UnderCall.NOTHING) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
+    Box(Modifier.callPane(place, alone).then(modifier)) {
+        CompositionLocalProvider(LocalLifecycleOwner provides lifecycle, content = content)
+    }
+}
+
+/**
+ * The lifecycle around it, held at [max] or below. Unlike `rememberLifecycleOwner` it is not destroyed as it leaves the composition:
+ * the pane's navigation outlives this screen, behind the prompt of a replaced main device for one, and could not be shown again.
+ */
+@Composable
+private fun rememberCappedLifecycle(max: Lifecycle.State): LifecycleOwner {
+    val parent = LocalLifecycleOwner.current
+    val capped = remember(parent) {
+        object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+    }
+    DisposableEffect(parent, max) {
+        val observer = LifecycleEventObserver { source, _ -> capped.lifecycle.currentState = minOf(source.lifecycle.currentState, max) }
+        parent.lifecycle.addObserver(observer)
+        onDispose { parent.lifecycle.removeObserver(observer) }
+    }
+    return capped
+}
+
+/**
  * The calls of the window over its [content]. A 1:1 call lies over part of it, as [WindowCallLook] places it; a group call takes the
  * whole window. The two never run together, so at most one of them shows.
  */
@@ -67,9 +107,10 @@ fun CallOverlay(calls: CallController, groupCalls: GroupCallController, content:
     LaunchedEffect(call.phase) { if (call.phase != CallPhase.ENDED) callClosed = false }
     val showsCall = call.phase != CallPhase.IDLE && !callClosed
     val showsGroup = !showsCall && (group.phase != GroupCallPhase.IDLE || join != null)
-    LaunchedEffect(call.shownCall?.callId) { place.reset() }
+    // A new call starts in front, and so does one just answered, whatever was opened while it rang
+    LaunchedEffect(call.shownCall?.callId, call.ringsHere) { place.reset() }
     val menu = remember { WindowMenuState() }
-    LaunchedEffect(showsCall) { if (!showsCall) menu.close() }
+    LaunchedEffect(showsCall, place.isAside) { if (!showsCall || place.isAside) menu.close() }
     // Escape of a call's own screen and of its menu; the screens of the window have theirs
     WindowMenuHost(menu, Modifier.onEscape { showsCall && BackHandlers.dispatch() }) {
         // A scene of the calls' own, so the bar of a call frosts the window under it; the window keeps a scene of its own

@@ -587,6 +587,7 @@ s desktop_lock_subtitle=برای باز کردن Nyx پین خود را وارد
 s desktop_lock_wait=پین‌های نادرست زیاد بود. می‌توانید دوباره تلاش کنید پس از
 s desktop_lock_warning_message=یک پین نادرست دیگر Nyx را برای مدتی قفل می‌کند. عجله نکنید.
 s desktop_lock_warning_title=یک تلاش باقی مانده
+s desktop_maximum_slow=ارسال پیام‌ها ممکن است بیشتر طول بکشد.
 s desktop_menu_jump_to_chat=چت %1$d
 s desktop_menu_next_chat=چت بعدی
 s desktop_menu_previous_chat=چت قبلی

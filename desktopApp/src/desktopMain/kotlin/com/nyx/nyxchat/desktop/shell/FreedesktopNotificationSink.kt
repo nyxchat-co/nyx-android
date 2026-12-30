@@ -21,7 +21,7 @@ class FreedesktopNotificationSink(private val commands: CommandRunner = SystemCo
     }
 
     internal companion object {
-        private val REPLY_ID = Regex("""\(uint32 (\d+),\)""")
+        private val REPLY_ID = Regex("""\(uint32 ([0-9]+),\)""")
 
         fun notify(replaces: Int, text: String): Array<String> = call(
             "Notify",

@@ -29,6 +29,7 @@ kotlin {
                 implementation(libs.cmp.material3)
                 implementation(libs.cmp.ui)
                 implementation(compose.desktop.currentOs)
+                implementation(libs.jb.lifecycle.runtime.compose)
                 implementation(libs.jb.lifecycle.viewmodel.compose)
                 implementation(libs.jb.lifecycle.viewmodel.savedstate)
                 implementation(libs.kotlinx.coroutines.swing)

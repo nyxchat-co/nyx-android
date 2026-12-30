@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">رمز PIN ثانٍ يمسح Nyx من هذا الحاسوب</string>
     <string name="desktop_duress_explainer">إدخال هذا الرمز بدلًا من رمزك يمسح Nyx من هذا الحاسوب نهائيًا ويترك التطبيق كأنه ثُبّت للتو.</string>
     <string name="desktop_link_previews_description">يحمّل هذا الحاسوب الصفحة التي ترسل رابطها لإنشاء معاينة. تظهر المعاينات المستلمة كما هي.</string>
+    <string name="desktop_maximum_slow">قد تستغرق الرسائل وقتاً أطول.</string>
     <string name="desktop_advanced_summary">سطور الجسور وإعادة ضبط Tor</string>
     <string name="desktop_tor_reset_description">يحذف ما حفظه Tor على هذا الحاسوب. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
     <string name="desktop_tor_reset_confirm">سيؤدي هذا إلى إيقاف Tor وحذف كل ما حفظه على هذا الحاسوب. لا تتأثر Whistles ولا رسائلك. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>

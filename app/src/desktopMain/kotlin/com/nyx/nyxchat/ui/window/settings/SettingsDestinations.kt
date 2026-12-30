@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.window.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
@@ -32,13 +33,14 @@ fun NavGraphBuilder.windowSettingsDestinations(
     @Composable
     fun shared(entry: NavBackStackEntry): SettingsViewModel = hiltViewModel(remember(entry) { section(entry) })
 
-    fun page(topic: SettingsTopic, content: @Composable (SettingsUiState, SettingsViewModel) -> Unit) {
-        pastPin(topic.route) { SettingsHost(navigationHandler, shared(it), content) }
+    fun page(topic: SettingsTopic, standsAlone: Boolean = false, content: @Composable (SettingsUiState, SettingsViewModel) -> Unit) {
+        pastPin(topic.route) { SettingsHost(navigationHandler, shared(it), standsAlone, content) }
     }
 
     page(SettingsTopic.PROFILE) { state, viewModel -> ProfilePage(state, viewModel, back()) }
     page(SettingsTopic.SECURITY) { state, viewModel -> SecurityPage(state, viewModel, back()) }
-    page(SettingsTopic.PRIVACY) { state, viewModel ->
+    // The way to Tor stays open when the profile cannot be read
+    page(SettingsTopic.PRIVACY, standsAlone = true) { state, viewModel ->
         PrivacyPage(
             state = state,
             viewModel = viewModel,
@@ -80,13 +82,20 @@ fun NavGraphBuilder.windowSettingsDestinations(
 /** The page beside the list while no other is open: our profile. */
 @Composable
 fun SettingsFrontPage(navigationHandler: NavigationHandler, viewModel: SettingsViewModel = hiltViewModel()) {
+    // The model goes on in the other pages: a name that is being edited here must not open over them
+    DisposableEffect(viewModel) { onDispose(viewModel::onDisplayNameEditCancelled) }
     SettingsHost(navigationHandler, viewModel) { state, model -> ProfilePage(state, model, back = null) }
 }
 
 /** A page with everything the phone's settings screen does around its list: the step-up, the panels and what a choice opens. */
 @Composable
-private fun SettingsHost(navigationHandler: NavigationHandler, viewModel: SettingsViewModel, content: @Composable (SettingsUiState, SettingsViewModel) -> Unit) {
-    SettingsScreen(navigationHandler = navigationHandler, viewModel = viewModel, page = { state -> content(state, viewModel) })
+private fun SettingsHost(
+    navigationHandler: NavigationHandler,
+    viewModel: SettingsViewModel,
+    standsAlone: Boolean = false,
+    content: @Composable (SettingsUiState, SettingsViewModel) -> Unit,
+) {
+    SettingsScreen(navigationHandler = navigationHandler, viewModel = viewModel, page = { state -> content(state, viewModel) }, pageStandsAlone = standsAlone)
 }
 
 /** The page a PIN panel stands over. Drawn alone, as the panel covers it and the screen it came from reads the events. */

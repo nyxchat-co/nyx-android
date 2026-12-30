@@ -60,7 +60,13 @@ internal fun CallDeviceMenu() {
     }
 }
 
-/** What is plugged in of each kind, with a mark on the one in use: the system's first while none was chosen. */
+/**
+ * The device of [kind] a call uses: the one chosen, else the system's first. On Windows WebRTC starts on the default communication
+ * device, which need not be the first microphone or speaker listed, so none is named there until one was chosen.
+ */
+internal fun deviceInUse(os: String, kind: DeviceKind, chosen: String?, devices: List<MediaDevice>): String? = chosen ?: devices.firstOrNull()?.id?.takeUnless { os.startsWith("Windows") && kind != DeviceKind.CAMERA }
+
+/** What is plugged in of each kind, with a mark on the one in use. */
 @Composable
 private fun DeviceChoices(selector: CallDeviceSelector) {
     val kinds = remember(selector) { DeviceKind.entries.map { it to selector.devices(it) } }
@@ -72,7 +78,7 @@ private fun DeviceChoices(selector: CallDeviceSelector) {
             color = NyxTheme.colors.content.copy(alpha = HEADING_ALPHA),
             modifier = Modifier.padding(start = 10.dp, top = 8.dp, end = 10.dp, bottom = 4.dp).semantics { heading() },
         )
-        val used = selector.selected(kind) ?: devices.firstOrNull()?.id
+        val used = deviceInUse(System.getProperty("os.name"), kind, selector.selected(kind), devices)
         devices.forEach { device ->
             WindowMenuItem(NyxIcons.Check.takeIf { device.id == used }, device.name, { selector.select(kind, device.id) }, selected = device.id == used)
         }

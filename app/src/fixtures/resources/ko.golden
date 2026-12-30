@@ -587,6 +587,7 @@ s desktop_lock_subtitle=Nyx를 열려면 PIN을 입력하세요.
 s desktop_lock_wait=PIN을 너무 많이 틀렸습니다. 다시 시도할 수 있을 때까지
 s desktop_lock_warning_message=PIN을 한 번 더 틀리면 Nyx가 한동안 잠깁니다. 천천히 입력하세요.
 s desktop_lock_warning_title=한 번 남음
+s desktop_maximum_slow=메시지가 더 늦게 도착할 수 있습니다.
 s desktop_menu_jump_to_chat=채팅 %1$d
 s desktop_menu_next_chat=다음 채팅
 s desktop_menu_previous_chat=이전 채팅

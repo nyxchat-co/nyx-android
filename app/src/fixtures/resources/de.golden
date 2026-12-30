@@ -587,6 +587,7 @@ s desktop_lock_subtitle=Gib deine PIN ein, um Nyx zu öffnen.
 s desktop_lock_wait=Zu viele falsche PINs. Du kannst es erneut versuchen in
 s desktop_lock_warning_message=Eine weitere falsche PIN sperrt Nyx für eine Weile. Lass dir Zeit.
 s desktop_lock_warning_title=Noch ein Versuch
+s desktop_maximum_slow=Nachrichten können länger dauern.
 s desktop_menu_jump_to_chat=Chat %1$d
 s desktop_menu_next_chat=Nächster Chat
 s desktop_menu_previous_chat=Vorheriger Chat

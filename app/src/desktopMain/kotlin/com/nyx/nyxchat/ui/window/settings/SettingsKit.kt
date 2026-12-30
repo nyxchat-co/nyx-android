@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -231,7 +232,10 @@ internal fun ValueButton(name: String, value: String, onClick: (MenuAnchor) -> U
 @Composable
 internal fun <T> ValueMenu(name: String, options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
     val menu = LocalWindowMenu.current
+    var shown by remember { mutableStateOf<MenuAnchor?>(null) }
+    DisposableEffect(menu) { onDispose { menu.closeAt(shown) } }
     ValueButton(name, label(selected)) { anchor ->
+        shown = anchor
         menu.show(name, anchor, MenuWidth) {
             options.forEach { option -> WindowMenuChoice(label(option), option == selected) { onPick(option) } }
         }

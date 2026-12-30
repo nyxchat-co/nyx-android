@@ -151,6 +151,8 @@ fun CallRoot(
             confirmLabel = stringResource(R.string.call_ip_answer),
             onConfirm = { viewModel.send(CallEvent.AddressConfirmed) },
             onDismiss = { viewModel.send(CallEvent.Decline) },
+            // Here it declines, which in a window a stray click or Escape must not
+            windowDismissible = false,
         )
     }
 }

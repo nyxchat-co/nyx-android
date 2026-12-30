@@ -1,14 +1,19 @@
 package com.nyx.nyxchat.ui.settings
 
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import com.nyx.nyxchat.ui.security.typePin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -33,7 +38,16 @@ class LinkedHistoryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = LinkedHistoryViewModel(mock<FetchHistoryUseCase>(), dagger.Lazy { DeviceLeaver { left++ } }, { told++ }, PinStepUpTestKit().pinStepUp)
+    private fun TestScope.viewModel() = LinkedHistoryViewModel(
+        mock<FetchHistoryUseCase>(),
+        dagger.Lazy { DeviceLeaver { left++ } },
+        {
+            delay(1_000)
+            told++
+        },
+        PinStepUpTestKit().pinStepUp,
+        this,
+    )
 
     @Test
     fun `the device leaves only after the PIN and the answer to the question`() = runTest(dispatcher) {
@@ -60,5 +74,20 @@ class LinkedHistoryViewModelTest {
         assertEquals(1, left)
         assertEquals(1, told)
         assertEquals(LeaveStep.LEAVING, viewModel.leaving.value)
+    }
+
+    @Test
+    fun `a screen that is left while the others are told does not stop the erase`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onUnlinkClicked()
+        viewModel.stepUp.typePin()
+        advanceUntilIdle()
+
+        viewModel.onUnlinkConfirmed()
+        runCurrent()
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        assertEquals(1, left)
     }
 }

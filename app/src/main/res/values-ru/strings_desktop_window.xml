@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">Второй PIN-код, который стирает Nyx на этом компьютере</string>
     <string name="desktop_duress_explainer">Если ввести этот PIN-код вместо своего, Nyx на этом компьютере будет стёрт безвозвратно, а приложение станет как после новой установки.</string>
     <string name="desktop_link_previews_description">Этот компьютер загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются.</string>
+    <string name="desktop_maximum_slow">Сообщения могут идти дольше.</string>
     <string name="desktop_advanced_summary">Строки мостов и сброс Tor</string>
     <string name="desktop_tor_reset_description">Удаляет всё, что Tor сохранил на этом компьютере. Следующее подключение начнётся с нуля и займёт больше времени.</string>
     <string name="desktop_tor_reset_confirm">Tor будет остановлен, а всё, что он сохранил на этом компьютере, удалено. Ваши обращения и сообщения не затрагиваются. Следующее подключение начнётся с нуля и займёт больше времени.</string>

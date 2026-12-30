@@ -73,28 +73,30 @@ internal fun PrivacyPage(
         if (level.chatsMoved < level.chatsTotal) MoveProgress(level)
         Text(stringResource(R.string.tor_settings_when), style = RowDetail, color = NyxTheme.colors.contentSecondary, modifier = Modifier.padding(horizontal = 4.dp))
         if (level.privacyLevel.torForAll) TorCard(level, tor::onUseSnowflakeClicked, onAdvanced)
-        SettingsCard {
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_privacy_link_previews),
-                detail = stringResource(R.string.desktop_link_previews_description),
-                checked = state.isLinkPreviewEnabled,
-                onChange = viewModel::onLinkPreviewToggled,
-            )
-            RowLine()
-            val timer = stringResource(R.string.settings_privacy_default_timer)
-            SettingsRow(
-                label = timer,
-                detail = stringResource(R.string.settings_privacy_default_timer_description),
-                trailing = {
-                    val value = if (state.defaultChatTimerSecs == 0) {
-                        stringResource(R.string.chat_timer_option_off)
-                    } else {
-                        SystemLineText.duration(currentLocale(), state.defaultChatTimerSecs)
-                    }
-                    // The panel says what a timer does and takes a length of one's own, which a menu would not
-                    ValueButton(timer, value) { viewModel.onDefaultChatTimerClicked() }
-                },
-            )
+        if (state.hasContent) {
+            SettingsCard {
+                SettingsSwitchRow(
+                    label = stringResource(R.string.settings_privacy_link_previews),
+                    detail = stringResource(R.string.desktop_link_previews_description),
+                    checked = state.isLinkPreviewEnabled,
+                    onChange = viewModel::onLinkPreviewToggled,
+                )
+                RowLine()
+                val timer = stringResource(R.string.settings_privacy_default_timer)
+                SettingsRow(
+                    label = timer,
+                    detail = stringResource(R.string.settings_privacy_default_timer_description),
+                    trailing = {
+                        val value = if (state.defaultChatTimerSecs == 0) {
+                            stringResource(R.string.chat_timer_option_off)
+                        } else {
+                            SystemLineText.duration(currentLocale(), state.defaultChatTimerSecs)
+                        }
+                        // The panel says what a timer does and takes a length of one's own, which a menu would not
+                        ValueButton(timer, value) { viewModel.onDefaultChatTimerClicked() }
+                    },
+                )
+            }
         }
     }
 

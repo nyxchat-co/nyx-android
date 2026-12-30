@@ -587,6 +587,7 @@ s desktop_lock_subtitle=أدخل رمز PIN لفتح Nyx.
 s desktop_lock_wait=رموز PIN خاطئة كثيرة. يمكنك المحاولة مجددًا بعد
 s desktop_lock_warning_message=رمز PIN خاطئ آخر يقفل Nyx لبعض الوقت. خذ وقتك.
 s desktop_lock_warning_title=بقيت محاولة واحدة
+s desktop_maximum_slow=قد تستغرق الرسائل وقتاً أطول.
 s desktop_menu_jump_to_chat=دردشة %1$d
 s desktop_menu_next_chat=الدردشة التالية
 s desktop_menu_previous_chat=الدردشة السابقة

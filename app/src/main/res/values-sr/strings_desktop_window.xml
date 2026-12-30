@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">Drugi PIN koji briše Nyx na ovom računaru</string>
     <string name="desktop_duress_explainer">Ako uneseš ovaj PIN umesto svog, Nyx se trajno briše sa ovog računara i aplikacija ostaje kao tek instalirana.</string>
     <string name="desktop_link_previews_description">Ovaj računar učitava stranicu čiji link pošalješ, da bi napravio pregled. Primljeni pregledi se i dalje prikazuju.</string>
+    <string name="desktop_maximum_slow">Poruke mogu stizati duže.</string>
     <string name="desktop_advanced_summary">Linije mostova i resetovanje Tora</string>
     <string name="desktop_tor_reset_description">Briše ono što je Tor sačuvao na ovom računaru. Sledeće povezivanje kreće od nule i traje duže.</string>
     <string name="desktop_tor_reset_confirm">Ovo zaustavlja Tor i briše sve što je sačuvao na ovom računaru. Tvoje dojave i poruke ostaju netaknute. Sledeće povezivanje kreće od nule i traje duže.</string>

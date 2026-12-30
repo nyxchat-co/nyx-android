@@ -587,6 +587,7 @@ s desktop_lock_subtitle=输入 PIN 以打开 Nyx。
 s desktop_lock_wait=PIN 错误次数过多。请在以下时间后重试
 s desktop_lock_warning_message=再输错一次 PIN，Nyx 将锁定一段时间。请慢慢输入。
 s desktop_lock_warning_title=还剩一次机会
+s desktop_maximum_slow=消息可能需要更长时间。
 s desktop_menu_jump_to_chat=聊天 %1$d
 s desktop_menu_next_chat=下一个聊天
 s desktop_menu_previous_chat=上一个聊天

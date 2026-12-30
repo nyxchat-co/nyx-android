@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">Un segundo PIN que borra Nyx en este ordenador</string>
     <string name="desktop_duress_explainer">Si escribes este PIN en lugar del tuyo, Nyx se borra de este ordenador para siempre y la aplicación queda como recién instalada.</string>
     <string name="desktop_link_previews_description">Este ordenador carga la página que enlazas para crear una vista previa. Las vistas previas recibidas se siguen mostrando.</string>
+    <string name="desktop_maximum_slow">Los mensajes pueden tardar más.</string>
     <string name="desktop_advanced_summary">Líneas de puente y restablecer Tor</string>
     <string name="desktop_tor_reset_description">Borra lo que Tor ha guardado en este ordenador. La próxima conexión empieza de cero y tarda más.</string>
     <string name="desktop_tor_reset_confirm">Esto detiene Tor y borra todo lo que ha guardado en este ordenador. Tus reportes y mensajes no se tocan. La próxima conexión empieza desde cero y tarda más.</string>
