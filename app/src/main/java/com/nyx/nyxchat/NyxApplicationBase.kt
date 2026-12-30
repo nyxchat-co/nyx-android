@@ -330,8 +330,10 @@ abstract class NyxApplicationBase :
     private fun initializeLocale() {
         try {
             val savedLanguageCode = startPreferences.getLanguageCode()
+            val locales = localeManager.get()
+            locales.moveSerbianToLatin()
             if (savedLanguageCode != null) {
-                localeManager.get().setAppLocale(savedLanguageCode)
+                locales.setAppLocale(savedLanguageCode)
                 Logger.d(TAG, "Initialized app locale to: $savedLanguageCode")
             }
         } catch (e: Exception) {

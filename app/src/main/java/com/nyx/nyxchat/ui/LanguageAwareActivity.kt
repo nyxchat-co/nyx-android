@@ -22,7 +22,8 @@ abstract class LanguageAwareActivity : AppCompatActivity() {
         // The language is set on the activity's context as it is created, and a change of the system's language can put that one back.
         // Only the first is compared: the system may order the rest its own way
         val picked = AppCompatDelegate.getApplicationLocales()[0]
-        if (picked != null && configuration.locales[0].language != picked.language) {
+        val shown = configuration.locales[0]
+        if (picked != null && (shown.language != picked.language || picked.script.isNotEmpty() && shown.script != picked.script)) {
             recreate()
             return
         }

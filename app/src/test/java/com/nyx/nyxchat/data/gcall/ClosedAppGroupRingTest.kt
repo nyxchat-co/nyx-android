@@ -481,7 +481,7 @@ class ClosedAppGroupRingTest {
                 pin()
                 callArrives(FIRST)
             },
-            ("answered, and never connected" to listOf(message)) to {
+            ("answered, and never connected" to listOf(missed)) to {
                 mediator.reachable = false
                 answer()
                 pin()

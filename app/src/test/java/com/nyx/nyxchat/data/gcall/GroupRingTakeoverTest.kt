@@ -441,7 +441,7 @@ class GroupRingTakeoverTest {
             start()
             pass(12_000)
         },
-        Row("answered, its ring does not come, and the call ends meanwhile", listOf("notice"), CallPhase.ENDED) {
+        Row("answered, its ring does not come, and the call ends meanwhile", listOf("notice", "generic missed"), CallPhase.ENDED) {
             wake()
             answer()
             start()
@@ -647,7 +647,7 @@ class GroupRingTakeoverTest {
             wake(id = 2)
             pass(1_250)
         },
-        Row("answered, over a minute ago, and only the start is read", listOf("notice"), CallPhase.ENDED) {
+        Row("answered, over a minute ago, and only the start is read", listOf("notice", "generic missed"), CallPhase.ENDED) {
             wake()
             answer()
             pass(90_000)

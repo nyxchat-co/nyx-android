@@ -2,7 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <application android:name="com.nyx.nyxchat.NyxChat">
+    <!--
+        localeConfig is set here: the manifest merger drops a library's. The list is the app library's
+        res/xml/locales_config.xml, written by hand (SerbianLatinTest).
+    -->
+    <application
+        android:name="com.nyx.nyxchat.NyxChat"
+        android:localeConfig="@xml/locales_config"
+        tools:targetApi="33">
 
         <!--
             WorkManager starts on demand, with the Application's Configuration.Provider (its Hilt

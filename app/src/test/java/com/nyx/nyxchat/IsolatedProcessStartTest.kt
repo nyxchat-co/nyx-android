@@ -133,6 +133,7 @@ class IsolatedProcessStartTest {
                 "library sqlcipher",
                 "crashSlot",
                 "userPreferences",
+                "localeManager",
                 "notificationChannelRegistry",
                 "presenceCheck",
                 "appLockObserver",

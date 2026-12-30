@@ -55,12 +55,18 @@ private fun shortName(unit: DurationUnit): String = when (unit) {
     DurationUnit.WEEK -> "wk"
 }
 
-fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
 
-fun formatShortDateTime(context: PlatformContext, millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+fun formatShortDateTime(context: PlatformContext, millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
 
-fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatLocale()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
-fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
+fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, formatLocale()).format(Date(millis))
 
 fun is24HourClock(context: PlatformContext): Boolean = !DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(0)).contains(Regex("(?i)am|pm"))
+
+/** The desktop's date picker reads the process's default locale: there is no configuration to give it another. */
+@Composable
+fun InAppScriptConfiguration(content: @Composable () -> Unit) = content()
+
+private fun formatLocale(): Locale = Locale.getDefault(Locale.Category.FORMAT).inAppScript()
