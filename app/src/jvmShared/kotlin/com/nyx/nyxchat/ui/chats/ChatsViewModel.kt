@@ -168,7 +168,7 @@ class ChatsViewModel @Inject constructor(
                     when (searchFilter) {
                         SearchFilter.MESSAGES -> ChatFilter.MESSAGES
                         SearchFilter.GROUPS -> ChatFilter.GROUPS
-                        SearchFilter.PEOPLE -> ChatFilter.ALL // People search doesn't filter conversations
+                        SearchFilter.PEOPLE, SearchFilter.EVERYTHING -> ChatFilter.ALL // People search doesn't filter conversations
                     }
                 } else {
                     filter
@@ -392,14 +392,12 @@ class ChatsViewModel @Inject constructor(
             }
                 .flatMapLatest { (searchFilter, searchQuery, isSearchActive) ->
                     messageSearchFailed.value = false
-                    // Only search messages when filter is MESSAGES or GROUPS
-                    if (isSearchActive &&
-                        searchQuery.isNotBlank() &&
-                        (searchFilter == SearchFilter.MESSAGES || searchFilter == SearchFilter.GROUPS)
-                    ) {
+                    // People are searched on their own stream
+                    if (isSearchActive && searchQuery.isNotBlank() && searchFilter != SearchFilter.PEOPLE) {
                         val conversationType = when (searchFilter) {
                             SearchFilter.MESSAGES -> ConversationType.DIRECT
-                            else -> ConversationType.GROUP
+                            SearchFilter.GROUPS -> ConversationType.GROUP
+                            else -> null
                         }
                         searchMessagesUseCase(SearchMessagesUseCase.Params(searchQuery, conversationType)).catch { throwable ->
                             Logger.w(TAG, "Message search flow error: ${throwable.javaClass.simpleName}")
@@ -462,7 +460,7 @@ class ChatsViewModel @Inject constructor(
             messageSearchResults = messageSearchResults.value,
             searchFailed = when (searchFilter.value) {
                 SearchFilter.PEOPLE -> peopleSearchFailed.value
-                SearchFilter.MESSAGES, SearchFilter.GROUPS -> messageSearchFailed.value
+                SearchFilter.MESSAGES, SearchFilter.GROUPS, SearchFilter.EVERYTHING -> messageSearchFailed.value
             },
         )
     }

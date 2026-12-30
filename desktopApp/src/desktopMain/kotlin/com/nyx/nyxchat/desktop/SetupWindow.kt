@@ -26,7 +26,7 @@ private val SetupRoutes = setOf(
 /** Whether [route] is a step of the setup, which has a small window of its own. */
 internal fun isSetupRoute(route: String): Boolean = route in SetupRoutes
 
-/** The room the window buttons of macOS take at the top of the setup window, where the content reaches under the title bar. */
+/** The room the window buttons of macOS take at the top of the window, where the content reaches under the title bar. */
 internal val MacTitleBarHeight = 36.dp
 
 /** The size the window opens with, never more than the [screen] has free: a centred window that is taller hides its own title bar. */
@@ -41,13 +41,13 @@ private fun freeScreen(): DpSize {
     return DpSize(bounds.width.dp, bounds.height.dp)
 }
 
-/** Puts the least size of the window and, on macOS, its title bar in the form the setup or the app itself has. */
+/** Puts the least size of the window in the form the setup or the app itself has and, on macOS, its content under the title bar. */
 internal fun JFrame.applyForm(setup: Boolean, mac: Boolean) {
     minimumSize = if (setup) Dimension(SetupWindowWidth.value.toInt(), SetupWindowHeight.value.toInt()) else Dimension(420, 560)
     if (!mac) return
-    rootPane.putClientProperty("apple.awt.fullWindowContent", setup)
-    rootPane.putClientProperty("apple.awt.transparentTitleBar", setup)
-    rootPane.putClientProperty("apple.awt.windowTitleVisible", !setup)
+    rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+    rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+    rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
 }
 
 /** Gives the window the size of its new form, in the middle of the screen. */

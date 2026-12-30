@@ -8,6 +8,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.MessageReaction
@@ -27,21 +28,27 @@ import kotlinx.coroutines.launch
 
 /** The image beside the title; the title names the conversation, so no image carries a spoken label. */
 @Composable
-internal fun ChatHeaderAvatar(uiState: ChatUiState, title: String, conversationId: String) {
+internal fun ChatHeaderAvatar(
+    uiState: ChatUiState,
+    title: String,
+    conversationId: String,
+    size: Dp = Dimensions.avatarSizeChatHeader,
+    cornerRadius: Dp = Dimensions.avatarCornerRadiusChatHeader,
+) {
     if (uiState.isWhistle) {
         // OrgLogo rather than AvatarImage: it keeps the organisation's logo out of Coil's disk cache
         // and refuses anything but https.
         OrgLogo(
             name = title,
             logoUrl = uiState.headerLogoUrl,
-            size = Dimensions.avatarSizeChatHeader,
-            cornerRadius = Dimensions.avatarCornerRadiusChatHeader,
+            size = size,
+            cornerRadius = cornerRadius,
             contentDescription = null,
         )
     } else if (uiState.isNoteToSelf) {
         NoteToSelfAvatar(
-            size = Dimensions.avatarSizeChatHeader,
-            cornerRadius = Dimensions.avatarCornerRadiusChatHeader,
+            size = size,
+            cornerRadius = cornerRadius,
         )
     } else {
         AvatarImage(
@@ -49,8 +56,8 @@ internal fun ChatHeaderAvatar(uiState: ChatUiState, title: String, conversationI
             seed = conversationId,
             imageUrl = null,
             avatar = uiState.conversation?.avatarRef,
-            size = Dimensions.avatarSizeChatHeader,
-            cornerRadius = Dimensions.avatarCornerRadiusChatHeader,
+            size = size,
+            cornerRadius = cornerRadius,
             contentDescription = null,
         )
     }

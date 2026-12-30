@@ -3,39 +3,32 @@ package com.nyx.nyxchat.desktop.designexport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.res.stringResource
-import androidx.navigation.compose.rememberNavController
-import com.nyx.nyxchat.R
-import com.nyx.nyxchat.desktop.SETTINGS_PANE
-import com.nyx.nyxchat.desktop.paneDestinations
-import com.nyx.nyxchat.desktop.shell.TwoPaneShell
-import com.nyx.nyxchat.desktop.shell.openInPane
-import com.nyx.nyxchat.ui.chats.ChatsScreen
-import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
-import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.nyx.nyxchat.desktop.paneDestinations
-import androidx.compose.foundation.layout.padding
-import com.nyx.nyxchat.ui.settings.SettingsScreen
-import com.nyx.nyxchat.ui.components.BottomNavItem
-import com.nyx.nyxchat.ui.components.BottomNavigation
-import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.compose.rememberNavController
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.di.ComponentViewModelFactory
 import com.nyx.nyxchat.desktop.di.DesktopComponent
+import com.nyx.nyxchat.desktop.paneDestinations
+import com.nyx.nyxchat.desktop.shell.MainWindow
+import com.nyx.nyxchat.desktop.shell.openInPane
 import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.model.ThemeMode
@@ -45,19 +38,26 @@ import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
 import com.nyx.nyxchat.ui.call.LocalScreenShare
 import com.nyx.nyxchat.ui.chat.components.LocalAttachmentDragSource
 import com.nyx.nyxchat.ui.chat.components.LocalPictures
+import com.nyx.nyxchat.ui.chats.ChatsScreen
+import com.nyx.nyxchat.ui.components.BottomNavItem
+import com.nyx.nyxchat.ui.components.BottomNavigation
+import com.nyx.nyxchat.ui.components.GlassScene
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalChatSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
-import com.nyx.nyxchat.ui.components.GlassScene
-import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.settings.SettingsScreen
+import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import java.io.File
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.flow.first
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import kotlin.coroutines.EmptyCoroutineContext
 
 internal data class Shot(
     val flow: String,
@@ -313,29 +313,10 @@ internal fun ShellStage(component: DesktopComponent, mode: ThemeMode, open: Stri
     Stage(component, mode) {
         val navigation = remember { NavigationHandlerImpl() }
         val pane = rememberNavController()
-        TwoPaneShell(
-            list = { openPane ->
-                Column {
-                    Box(Modifier.weight(1f)) { ChatsScreen(navigation) }
-                    SettingsRow(
-                        label = stringResource(R.string.settings_title),
-                        onClick = { openPane(SETTINGS_PANE) },
-                        onClickLabel = stringResource(R.string.settings_title),
-                    )
-                }
-            },
-            pane = { paneDestinations(navigation, pane, component.shellCommands::requestList) },
-            paneNavigation = pane,
-            showList = component.shellCommands.showList,
-        )
+        MainWindow(navigation, component.shellCommands, component.observeUnreadCount(), pane, topInset = 40.dp)
         LaunchedEffect(open) {
             if (open == null) return@LaunchedEffect
-            var waited = 0
-            while (pane.currentDestination == null && waited < 50) {
-                kotlinx.coroutines.delay(100)
-                waited++
-            }
-            kotlinx.coroutines.delay(500)
+            pane.currentBackStackEntryFlow.first()
             pane.openInPane(open)
         }
     }

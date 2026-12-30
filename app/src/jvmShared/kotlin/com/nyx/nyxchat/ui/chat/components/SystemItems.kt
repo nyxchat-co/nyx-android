@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -29,12 +30,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.ui.chat.LocalChatLook
+import com.nyx.nyxchat.ui.chat.chatSurface
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.inAppScript
 import com.nyx.nyxchat.ui.theme.Dimensions
-import com.nyx.nyxchat.ui.theme.NyxTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -56,12 +58,14 @@ fun SystemMessageItem(
     strong: Boolean = false,
 ) {
     val shape = RoundedCornerShape(Dimensions.cornerRadiusXLarge)
-    val textAlpha = if (strong) 1f else MessageItemDefaults.META_ALPHA
+    val look = LocalChatLook.current
+    val textAlpha = if (strong) 1f else look.metaAlpha
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimensions.contentPaddingHorizontal)
-            .background(color = MessageItemDefaults.otherBubbleFill(NyxTheme.colors), shape = shape)
+            .then(if (look.linesInPills) Modifier.wrapContentWidth() else Modifier)
+            .padding(horizontal = look.gutter)
+            .background(color = chatSurface(), shape = shape)
             .then(if (onClick != null) Modifier.clip(shape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -103,8 +107,8 @@ fun SystemMessageItem(
                 // the message; it reads the message alone.
                 .clearAndSetSemantics { text = AnnotatedString(message) }
                 .padding(
-                    horizontal = Dimensions.messageSystemHorizontalPadding,
-                    vertical = Dimensions.spacingMedium,
+                    horizontal = if (look.linesInPills) DATE_PILL_HORIZONTAL_PADDING else Dimensions.messageSystemHorizontalPadding,
+                    vertical = if (look.linesInPills) Dimensions.spacingXSmall else Dimensions.spacingMedium,
                 ),
         )
     }
@@ -117,15 +121,29 @@ fun SystemMessageItem(
  */
 @Composable
 fun SystemLineItem(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val look = LocalChatLook.current
+    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = MessageItemDefaults.META_ALPHA),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = look.metaAlpha),
         textAlign = TextAlign.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = Dimensions.messageSystemHorizontalPadding, vertical = Dimensions.spacingMedium),
+        modifier = if (look.linesInPills) {
+            val shape = RoundedCornerShape(Dimensions.cornerRadiusXLarge)
+            modifier
+                .fillMaxWidth()
+                .wrapContentWidth()
+                .padding(horizontal = look.gutter, vertical = Dimensions.spacingXSmall)
+                .background(chatSurface(), shape)
+                .clip(shape)
+                .then(click)
+                .padding(horizontal = DATE_PILL_HORIZONTAL_PADDING, vertical = Dimensions.spacingXSmall)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .then(click)
+                .padding(horizontal = Dimensions.messageSystemHorizontalPadding, vertical = Dimensions.spacingMedium)
+        },
     )
 }
 
@@ -164,7 +182,7 @@ fun DateSeparator(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = MessageItemDefaults.META_ALPHA),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = LocalChatLook.current.metaAlpha),
             textAlign = TextAlign.Center,
             modifier = Modifier.solidDatePill(),
         )
@@ -180,7 +198,7 @@ internal fun Modifier.datePill(): Modifier = this
 /** The in-list date separator: the shape of [datePill], solid so the wallpaper does not show through. */
 @Composable
 private fun Modifier.solidDatePill(): Modifier = this
-    .background(MessageItemDefaults.otherBubbleFill(NyxTheme.colors), CircleShape)
+    .background(chatSurface(), CircleShape)
     .padding(horizontal = DATE_PILL_HORIZONTAL_PADDING, vertical = Dimensions.spacingXSmall)
 
 private val DATE_PILL_HORIZONTAL_PADDING = 12.dp

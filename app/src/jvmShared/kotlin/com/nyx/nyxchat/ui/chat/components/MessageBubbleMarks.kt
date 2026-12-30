@@ -46,7 +46,7 @@ internal fun TimedMark(secs: Int, tint: Color) {
         )
         Text(
             text = SystemLineText.duration(locale, secs, DurationWidth.NARROW),
-            style = MaterialTheme.typography.bodySmall,
+            style = messageMetaStyle(),
             color = tint,
             maxLines = 1,
         )
@@ -58,7 +58,7 @@ internal fun TimedMark(secs: Int, tint: Color) {
 internal fun EditedMark(tint: Color) {
     Text(
         text = stringResource(R.string.chat_message_edited),
-        style = MaterialTheme.typography.bodySmall,
+        style = messageMetaStyle(),
         color = tint,
     )
 }

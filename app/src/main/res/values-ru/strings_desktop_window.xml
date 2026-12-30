@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">Поиск</string>
+    <string name="desktop_search_clear">Очистить поиск</string>
+    <string name="desktop_search_nothing">Ни в одном чате или сообщении нет «%1$s»</string>
+    <string name="desktop_new_person">Чтобы начать чат с новым человеком, добавьте его в Nyx на телефоне. Чат появится здесь.</string>
+    <string name="desktop_note_subtitle">Храните заметки, ссылки и файлы для себя</string>
+    <string name="desktop_no_chats_title">Чатов пока нет</string>
+    <string name="desktop_no_chats">Добавьте кого-нибудь в Nyx на телефоне. Чат появится здесь.</string>
+    <string name="desktop_choose_chat">Выберите чат</string>
+    <string name="desktop_choose_chat_hint">Или нажмите %1$s, чтобы найти его.</string>
+</resources>

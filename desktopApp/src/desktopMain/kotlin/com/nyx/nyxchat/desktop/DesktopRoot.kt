@@ -11,39 +11,30 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.compose.currentBackStackEntryAsState
-import com.nyx.nyxchat.ui.AppBanners
-import com.nyx.nyxchat.ui.backup.SupersededScreen
-import com.nyx.nyxchat.ui.backup.SupersededViewModel
-import com.nyx.nyxchat.ui.devices.MainReplacedScreen
-import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
-import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
-import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
-import com.nyx.nyxchat.ui.inapp.rememberNoticeController
-import com.nyx.nyxchat.ui.modal.GlobalModalsOver
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.savedstate.read
 import com.nyx.nyxchat.R
@@ -53,49 +44,57 @@ import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.files.ClipboardPaste
 import com.nyx.nyxchat.desktop.files.ComposerInbox
 import com.nyx.nyxchat.desktop.files.IncomingMedia
+import com.nyx.nyxchat.desktop.shell.MainWindow
 import com.nyx.nyxchat.desktop.shell.PANE_EMPTY
 import com.nyx.nyxchat.desktop.shell.ShellCommands
 import com.nyx.nyxchat.desktop.shell.ShortcutCommand
 import com.nyx.nyxchat.desktop.shell.TWO_PANE_MIN_WIDTH
-import com.nyx.nyxchat.desktop.shell.TwoPaneShell
+import com.nyx.nyxchat.desktop.shell.chatId
+import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.desktop.shell.openInPane
 import com.nyx.nyxchat.di.LocalAssistedFactories
-import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.di.LocalViewModelFactory
-import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
+import com.nyx.nyxchat.resources.LocalResourceLocale
+import com.nyx.nyxchat.ui.AppBanners
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.archivedChatsDestination
 import com.nyx.nyxchat.ui.attachmentViewerDestination
+import com.nyx.nyxchat.ui.backup.BackupScaffold
+import com.nyx.nyxchat.ui.backup.SupersededScreen
+import com.nyx.nyxchat.ui.backup.SupersededViewModel
+import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
+import com.nyx.nyxchat.ui.call.LocalScreenShare
+import com.nyx.nyxchat.ui.chat.DroppedMedia
+import com.nyx.nyxchat.ui.chat.LocalDroppedMedia
+import com.nyx.nyxchat.ui.chat.ReceivedImage
 import com.nyx.nyxchat.ui.chat.components.LocalAttachmentDragSource
+import com.nyx.nyxchat.ui.chat.components.LocalPictures
+import com.nyx.nyxchat.ui.chatDestination
+import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.conversationMediaDestination
+import com.nyx.nyxchat.ui.devices.MainReplacedScreen
+import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
 import com.nyx.nyxchat.ui.groupMembersDestination
 import com.nyx.nyxchat.ui.hiddenChatsDestination
+import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
+import com.nyx.nyxchat.ui.inapp.rememberNoticeController
+import com.nyx.nyxchat.ui.login.LogInScreen
+import com.nyx.nyxchat.ui.modal.GlobalModalsOver
+import com.nyx.nyxchat.ui.navigation.NavigationEvent
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
+import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
 import com.nyx.nyxchat.ui.platform.BackHandlers
 import com.nyx.nyxchat.ui.platform.ChatListSearch
 import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalChatSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
-import com.nyx.nyxchat.ui.settingsDestinations
-import com.nyx.nyxchat.ui.chat.DroppedMedia
-import com.nyx.nyxchat.ui.chat.LocalDroppedMedia
-import com.nyx.nyxchat.ui.chat.ReceivedImage
-import com.nyx.nyxchat.ui.chat.components.LocalPictures
-import com.nyx.nyxchat.ui.chatDestination
-import com.nyx.nyxchat.ui.backup.BackupScaffold
-import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
-import com.nyx.nyxchat.ui.call.LocalScreenShare
-import com.nyx.nyxchat.ui.chats.ChatsScreen
-import com.nyx.nyxchat.ui.components.GlassScene
-import com.nyx.nyxchat.ui.navigation.NavigationEvent
-import com.nyx.nyxchat.ui.navigation.NavigationHandler
-import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
-import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
-import com.nyx.nyxchat.ui.login.LogInScreen
+import com.nyx.nyxchat.ui.security.LocalScreenSecurity
 import com.nyx.nyxchat.ui.settings.LinkedHistorySection
 import com.nyx.nyxchat.ui.settings.SettingsScreen
-import com.nyx.nyxchat.ui.settings.components.SettingsRow
-import com.nyx.nyxchat.ui.security.LocalScreenSecurity
+import com.nyx.nyxchat.ui.settingsDestinations
 import com.nyx.nyxchat.ui.setup.AppearanceWindow
 import com.nyx.nyxchat.ui.setup.LinkWindow
 import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
@@ -107,18 +106,19 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
- * @param setupTopInset the room kept free above a step of the setup, for window buttons that lie over the content
+ * @param topInset the room kept free at the top, for window buttons that lie over the content
  * @param onSetupShown told whether the open screen is a step of the setup, each time that changes
  */
 @Composable
 fun DesktopRoot(
     component: DesktopComponent,
     startRoute: String,
-    setupTopInset: Dp = 0.dp,
+    topInset: Dp = 0.dp,
     onSetupShown: (Boolean) -> Unit = {},
 ) {
     val locale by component.languages.locale.collectAsState()
@@ -147,7 +147,7 @@ fun DesktopRoot(
         LocalMessageTextSize provides messageTextSize,
         LocalScreenSecurity provides screenSecurity,
         LocalInAppNotifier provides component.inApp,
-        LocalSetupTopInset provides setupTopInset,
+        LocalSetupTopInset provides topInset,
     ) {
         MyApplicationTheme(themeMode = themeMode) {
             GlassScene {
@@ -159,10 +159,12 @@ fun DesktopRoot(
                 LaunchedEffect(inSetup) { setupShown(inSetup) }
                 val modals = component.globalModals
                 Column(Modifier.fillMaxSize().background(NyxTheme.colors.background)) {
-                    Column(Modifier.insetTopWhenShown(if (inSetup) setupTopInset else 0.dp)) { AppBanners() }
-                    if (signedIn) {
-                        val os = remember { System.getProperty("os.name") }
-                        SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
+                    Column(Modifier.insetTopWhenShown(topInset)) {
+                        AppBanners()
+                        if (signedIn) {
+                            val os = remember { System.getProperty("os.name") }
+                            SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
+                        }
                     }
                     Box(Modifier.weight(1f)) {
                         val superseded = hiltViewModel<SupersededViewModel>()
@@ -178,7 +180,7 @@ fun DesktopRoot(
                                     startDestination = startRoute,
                                     modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
                                 ) {
-                                    windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation) }
+                                    windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
                                 }
                             }
                         }
@@ -258,9 +260,10 @@ internal fun NavController.handleNavigationEventIfRouted(event: NavigationEvent)
 }
 
 @Composable
-private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopComponent, paneNavigation: NavHostController) {
+private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopComponent, paneNavigation: NavHostController, topInset: Dp) {
     val commands = component.shellCommands
     val twoPanes by rememberUpdatedState(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= TWO_PANE_MIN_WIDTH)
+    val unreadCount = remember(component) { component.observeUnreadCount().catch { emit(0) } }
     LaunchedEffect(component) {
         withContext(Dispatchers.IO) { component.runMessageExpiry() }
     }
@@ -294,21 +297,7 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
             }
         },
     ) {
-        TwoPaneShell(
-            list = { open ->
-                Column {
-                    Box(Modifier.weight(1f)) { ChatsScreen(navigationHandler) }
-                    SettingsRow(
-                        label = stringResource(R.string.settings_title),
-                        onClick = { open(SETTINGS_PANE) },
-                        onClickLabel = stringResource(R.string.settings_title),
-                    )
-                }
-            },
-            pane = { paneDestinations(navigationHandler, paneNavigation, commands::requestList) },
-            paneNavigation = paneNavigation,
-            showList = commands.showList,
-        )
+        MainWindow(navigationHandler, commands, unreadCount, paneNavigation, topInset = if (topInset > 0.dp) RailTopInset else 0.dp)
     }
 }
 
@@ -318,9 +307,10 @@ private fun searchChatList(commands: ShellCommands, listShown: Boolean, search: 
     commands.requestChatListSearch(search)
 }
 
-private fun NavHostController.openChatId(): String? = currentBackStackEntry
-    ?.takeIf { it.destination.route?.startsWith("${Destinations.CHAT}/") == true }
-    ?.arguments?.read { getStringOrNull("conversationId") }
+private fun NavHostController.openChatId(): String? = currentBackStackEntry?.chatId()
+
+/** The room above the first button of the rail for window buttons that lie over it. */
+private val RailTopInset = 40.dp
 
 /** The right pane's route for Settings, the one screen of it that has no route on the phone: there it is a tab. */
 internal const val SETTINGS_PANE = "settings"

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -61,26 +65,39 @@ import com.nyx.nyxchat.ui.chat.AttachmentUi
 import com.nyx.nyxchat.ui.chat.ChatSearch
 import com.nyx.nyxchat.ui.chat.LinkDetector
 import com.nyx.nyxchat.ui.chat.LinkPreviewUi
+import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.chat.MediaSummary
 import com.nyx.nyxchat.ui.chat.PlaybackUi
 import com.nyx.nyxchat.ui.chat.QuoteUi
 import com.nyx.nyxchat.ui.chat.ReactionStripUi
 import com.nyx.nyxchat.ui.chat.ViewOnceUi
+import com.nyx.nyxchat.ui.chat.chatSurface
 import com.nyx.nyxchat.ui.chat.reminder.ReminderMeta
 import com.nyx.nyxchat.ui.chat.schedule.ScheduledMeta
 import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.SearchHighlight
-import com.nyx.nyxchat.ui.theme.chatMessageBody
+import com.nyx.nyxchat.ui.theme.scaledTo
 
 /**
  * The gap that opens a new run, on top of the list's own spacing. Rows inside a run carry no top
  * padding at all.
  */
-private fun Modifier.bubblePadding(compact: Boolean): Modifier = padding(
-    horizontal = Dimensions.messageBubblePadding,
-    vertical = if (compact) Dimensions.compactBubbleInsetY else Dimensions.messageBubblePadding,
-)
+@Composable
+private fun Modifier.bubblePadding(compact: Boolean): Modifier {
+    val padding = LocalChatLook.current.bubblePadding
+    val sides = LocalLayoutDirection.current
+    return if (compact) {
+        padding(start = padding.calculateStartPadding(sides), end = padding.calculateEndPadding(sides), top = Dimensions.compactBubbleInsetY, bottom = Dimensions.compactBubbleInsetY)
+    } else {
+        padding(padding)
+    }
+}
+
+/** The style of the time and the marks of a message. */
+@Composable
+internal fun messageMetaStyle(): TextStyle = LocalChatLook.current.metaStyle ?: MaterialTheme.typography.bodySmall
 
 private fun MediaSummary?.isLoneVoiceNote(): Boolean = this != null && items.size == 1 && items[0].kind == AttachmentKind.VOICE
 
@@ -206,7 +223,7 @@ internal fun OwnMessageRow(
         modifier = modifier
             .fillMaxWidth()
             .runSpacing(startsRun)
-            .padding(horizontal = Dimensions.contentPaddingHorizontal),
+            .padding(horizontal = LocalChatLook.current.gutter),
         horizontalAlignment = Alignment.End,
     ) {
         ReactionOverlay(
@@ -400,7 +417,7 @@ internal fun OtherMessageRow(
     val metaOnPicture = edge && content.isBlank()
     val metaInVoiceNote = media.isLoneVoiceNote() && viewOnce == null && preview == null
     val bubbleShape = MessageItemDefaults.otherBubbleShape(joinsPrevious = !startsRun, joinsNext = joinsNext)
-    val bubbleFill = MessageItemDefaults.otherBubbleFill(NyxTheme.colors)
+    val bubbleFill = chatSurface()
     val bubbleBorder = onSurface.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA).compositeOver(bubbleFill)
     val emojiSize = remember(content, media, quote, viewOnce, preview, mentions) { bigEmojiSize(content, media, quote, viewOnce, preview, mentions) }
     val compact = viewOnce != null && quote == null
@@ -409,7 +426,7 @@ internal fun OtherMessageRow(
         modifier = modifier
             .fillMaxWidth()
             .runSpacing(startsRun)
-            .padding(horizontal = Dimensions.contentPaddingHorizontal),
+            .padding(horizontal = LocalChatLook.current.gutter),
         horizontalAlignment = Alignment.Start,
     ) {
         ReactionOverlay(
@@ -448,7 +465,7 @@ internal fun OtherMessageRow(
                     Text(
                         text = senderName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = onSurface.copy(alpha = MessageItemDefaults.META_ALPHA),
+                        color = onSurface.copy(alpha = LocalChatLook.current.metaAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = if (edge) {
@@ -532,17 +549,17 @@ private fun OwnMetaLine(time: String, status: MessageStatus, onBubble: Color, ti
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimensions.messageRowSpacing),
     ) {
-        timed?.let { TimedMark(secs = it, tint = onBubble.copy(alpha = MessageItemDefaults.META_ALPHA)) }
-        if (edited) EditedMark(tint = onBubble.copy(alpha = MessageItemDefaults.META_ALPHA))
-        if (pinned) PinnedMark(tint = onBubble.copy(alpha = MessageItemDefaults.META_ALPHA))
+        timed?.let { TimedMark(secs = it, tint = onBubble.copy(alpha = LocalChatLook.current.metaAlpha)) }
+        if (edited) EditedMark(tint = onBubble.copy(alpha = LocalChatLook.current.metaAlpha))
+        if (pinned) PinnedMark(tint = onBubble.copy(alpha = LocalChatLook.current.metaAlpha))
         if (scheduledAt != null) {
             // A scheduled message has no time of its own yet: it says when it goes
-            ScheduledMeta(at = scheduledAt, tint = onBubble.copy(alpha = MessageItemDefaults.META_ALPHA))
+            ScheduledMeta(at = scheduledAt, tint = onBubble.copy(alpha = LocalChatLook.current.metaAlpha))
         } else {
             Text(
                 text = time,
-                style = MaterialTheme.typography.bodySmall,
-                color = onBubble.copy(alpha = MessageItemDefaults.META_ALPHA),
+                style = messageMetaStyle(),
+                color = onBubble.copy(alpha = LocalChatLook.current.metaAlpha),
             )
         }
 
@@ -556,13 +573,13 @@ private fun OtherMetaLine(time: String, onSurface: Color, timed: Int?, edited: B
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimensions.messageRowSpacing),
     ) {
-        timed?.let { TimedMark(secs = it, tint = onSurface.copy(alpha = MessageItemDefaults.META_ALPHA)) }
-        if (edited) EditedMark(tint = onSurface.copy(alpha = MessageItemDefaults.META_ALPHA))
-        if (pinned) PinnedMark(tint = onSurface.copy(alpha = MessageItemDefaults.META_ALPHA))
+        timed?.let { TimedMark(secs = it, tint = onSurface.copy(alpha = LocalChatLook.current.metaAlpha)) }
+        if (edited) EditedMark(tint = onSurface.copy(alpha = LocalChatLook.current.metaAlpha))
+        if (pinned) PinnedMark(tint = onSurface.copy(alpha = LocalChatLook.current.metaAlpha))
         Text(
             text = time,
-            style = MaterialTheme.typography.bodySmall,
-            color = onSurface.copy(alpha = MessageItemDefaults.META_ALPHA),
+            style = messageMetaStyle(),
+            color = onSurface.copy(alpha = LocalChatLook.current.metaAlpha),
         )
     }
 }
@@ -598,7 +615,7 @@ internal fun MessageBodyText(
     emojiSize: TextUnit = TextUnit.Unspecified,
     highlightColor: Color = color,
 ) {
-    val bodyStyle = chatMessageBody().let { if (emojiSize.isSpecified) it.copy(fontSize = emojiSize, lineHeight = emojiSize * 1.2f) else it }
+    val bodyStyle = LocalChatLook.current.body.scaledTo(LocalMessageTextSize.current).let { if (emojiSize.isSpecified) it.copy(fontSize = emojiSize, lineHeight = emojiSize * 1.2f) else it }
     val ranges = remember(text, searchQuery) { ChatSearch.matchRanges(text, searchQuery) }
     val named = remember(text, mentions) { MentionsCodec.checked(mentions, text) }
     val typedLinks = remember(text, named) { LinkDetector.links(text).filter { link -> named.none { it.start < link.end && link.start < it.end } } }

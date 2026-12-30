@@ -261,7 +261,7 @@ fun main(args: Array<String>) {
             DesktopRoot(
                 component = component,
                 startRoute = startRoute,
-                setupTopInset = if (mac) MacTitleBarHeight else 0.dp,
+                topInset = if (mac) MacTitleBarHeight else 0.dp,
                 onSetupShown = { shown ->
                     if (shown != setup) {
                         setup = shown

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">Buscar</string>
+    <string name="desktop_search_clear">Borrar búsqueda</string>
+    <string name="desktop_search_nothing">Ningún chat ni mensaje contiene «%1$s»</string>
+    <string name="desktop_new_person">Para chatear con alguien nuevo, añádelo en Nyx en tu teléfono. El chat aparecerá aquí.</string>
+    <string name="desktop_note_subtitle">Guarda notas, enlaces y archivos para ti</string>
+    <string name="desktop_no_chats_title">Aún no hay chats</string>
+    <string name="desktop_no_chats">Añade a alguien en Nyx en tu teléfono. El chat aparecerá aquí.</string>
+    <string name="desktop_choose_chat">Elige un chat</string>
+    <string name="desktop_choose_chat_hint">O pulsa %1$s para encontrar uno.</string>
+</resources>

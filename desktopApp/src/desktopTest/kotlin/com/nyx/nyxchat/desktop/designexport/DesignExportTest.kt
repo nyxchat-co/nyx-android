@@ -10,7 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
@@ -29,7 +36,6 @@ import com.nyx.nyxchat.ui.components.GlassTextField
 import com.nyx.nyxchat.ui.login.LogInScreen
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.pinsetup.PinSetupUiState
-import com.nyx.nyxchat.ui.platform.ChatListSearch
 import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupUiState
 import com.nyx.nyxchat.ui.settings.SettingsScreen
 import com.nyx.nyxchat.ui.setup.AppearanceWindow
@@ -124,8 +130,17 @@ class DesignExportTest {
         capture(shot("chat-list", "items", "Two-pane window: the chat list with pinned, unread, muted, draft, group, pending and Note to Self rows, and nothing open on the right.")) { mode ->
             ShellStage(component, mode, null)
         }
-        capture(shot("chat-list", "search", "The chat list in search mode, opened by the quick switcher shortcut."), act = {
-            component.shellCommands.requestChatListSearch(ChatListSearch.QUICK_SWITCH)
+        capture(shot("chat-list", "search", "The search of the chat list: the chats by name, then the messages."), act = {
+            onNodeWithContentDescription("Search").performTextInput("sam")
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "search-nothing", "A search that finds no chat and no message."), act = {
+            onNodeWithContentDescription("Search").performTextInput("turbine")
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "row-menu", "The menu of a chat, opened with the secondary button: only that chat stays sharp."), act = {
+            onNodeWithText("Alex").performMouseInput { rightClick() }
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "new-menu", "The menu that starts something new: only its button stays sharp."), act = {
+            onNodeWithContentDescription("Start a new conversation").performClick()
         }) { mode -> ShellStage(component, mode, null) }
     }
 
@@ -135,17 +150,23 @@ class DesignExportTest {
         openChat(component, Fake.alexChat, "conversation", "direct", "A one to one chat: text, a reply, a picture, a voice note, a file, reactions and a message still sending.") {}
         openChat(component, Fake.teamChat, "conversation", "group", "A group chat: sender names above each person's bubbles.") {}
         openChat(component, Fake.alexChat, "composer", "typed", "The composer with a draft typed into it: the send button is active.") {
-            onNode(hasSetTextAction()).performTextInput("Almost there, one more thing to check")
+            onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Almost there, one more thing to check")
         }
         openChat(component, Fake.alexChat, "search-in-chat", "open", "Searching inside the open chat (the in-chat search shortcut).") {
             component.shellCommands.chatSearches.tryEmit(Unit)
+            waitForIdle()
+            onNodeWithContentDescription("Search in this conversation").performTextReplacement("the")
+            mainClock.advanceTimeBy(1_000)
         }
         openChat(component, "chat-note", "conversation", "note-to-self", "The Note to Self chat: notes that stay on the account's own devices.") {}
+        capture(Shot("chat", "conversation", "narrow", "com.nyx.nyxchat.ui.chat.ChatScreen", "A chat that fills a narrow window: a way back stands beside the window buttons."), widthDp = 480) { mode ->
+            ShellStage(component, mode, Destinations.chatRoute(Fake.alexChat))
+        }
     }
 
     private fun openChat(component: DesktopComponent, id: String, screen: String, state: String, description: String, extra: SkikoComposeUiTest.() -> Unit) {
         capture(Shot("chat", screen, state, "com.nyx.nyxchat.ui.chat.ChatScreen", description), act = { extra() }) { mode ->
-            PaneStage(component, mode, Destinations.chatRoute(id))
+            ShellStage(component, mode, Destinations.chatRoute(id))
         }
     }
 

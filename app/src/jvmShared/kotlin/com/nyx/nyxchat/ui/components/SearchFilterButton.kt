@@ -30,5 +30,6 @@ private fun getStringResource(key: String): Int = when (key) {
     "filter_messages" -> R.string.filter_messages
     "filter_groups" -> R.string.filter_groups
     "filter_people" -> R.string.filter_people
+    "filter_all" -> R.string.filter_all
     else -> R.string.filter_messages
 }

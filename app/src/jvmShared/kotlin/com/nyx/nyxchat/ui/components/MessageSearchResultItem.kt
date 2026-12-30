@@ -193,7 +193,7 @@ fun MessageSearchResultItem(
  * - This year: "Dec 15"
  * - Older: "Dec 15, 2023"
  */
-private fun formatSearchResultTimestamp(timestamp: Long): String {
+internal fun formatSearchResultTimestamp(timestamp: Long): String {
     val messageDate = Calendar.getInstance().apply { timeInMillis = timestamp }
     val now = Calendar.getInstance()
 
