@@ -33,6 +33,7 @@
     <string name="desktop_duress_description">یک PIN دوم که Nyx را روی این رایانه پاک می‌کند</string>
     <string name="desktop_duress_explainer">وارد کردن این PIN به‌جای PIN خودتان، Nyx را برای همیشه از این رایانه پاک می‌کند و برنامه را مثل نصب تازه برمی‌گرداند.</string>
     <string name="desktop_link_previews_description">این رایانه صفحه‌ای را که پیوند می‌دهید بارگیری می‌کند تا پیش‌نمایش بسازد. پیش‌نمایش‌های دریافتی همچنان نمایش داده می‌شوند.</string>
+    <string name="desktop_maximum_slow">ارسال پیام‌ها ممکن است بیشتر طول بکشد.</string>
     <string name="desktop_advanced_summary">خطوط پل و بازنشانی Tor</string>
     <string name="desktop_tor_reset_description">آنچه Tor روی این رایانه ذخیره کرده حذف می‌شود. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
     <string name="desktop_tor_reset_confirm">این کار Tor را متوقف می‌کند و هر چه را روی این رایانه ذخیره کرده حذف می‌کند. Whistleها و پیام‌های شما دست‌نخورده می‌مانند. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>

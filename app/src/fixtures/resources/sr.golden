@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=Sistemsko skladište ključeva nije dostupno, pa se sačuvana podešavanja ne mogu otvoriti
 s desktop_key_up=Gore
 s desktop_link_previews_description=Ovaj računar učitava stranicu čiji link pošalješ, da bi napravio pregled. Primljeni pregledi se i dalje prikazuju.
+s desktop_maximum_slow=Poruke mogu stizati duže.
 s desktop_menu_jump_to_chat=Razgovor %1$d
 s desktop_menu_next_chat=Sledeći razgovor
 s desktop_menu_previous_chat=Prethodni razgovor

@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=El almacén de claves del sistema no está disponible, así que no se pueden abrir los ajustes guardados
 s desktop_key_up=Arriba
 s desktop_link_previews_description=Este ordenador carga la página que enlazas para crear una vista previa. Las vistas previas recibidas se siguen mostrando.
+s desktop_maximum_slow=Los mensajes pueden tardar más.
 s desktop_menu_jump_to_chat=Chat %1$d
 s desktop_menu_next_chat=Chat siguiente
 s desktop_menu_previous_chat=Chat anterior

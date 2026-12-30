@@ -95,6 +95,18 @@ class WelcomeScreenRenderTest {
     }
 
     @Test
+    fun `the window goes where a view model sends it`() = runComposeUiTest {
+        val component = testComponent(root)
+        setContent { DesktopRoot(component, Destinations.WELCOME) }
+        waitForIdle()
+
+        component.navigationHandler.navigate(Destinations.PIN_CODE_SET_UP)
+
+        waitForText("Set a PIN")
+        waitForIdle()
+    }
+
+    @Test
     fun `the link button leads to the PIN setup`() = runComposeUiTest {
         setContent { DesktopRoot(testComponent(root), Destinations.WELCOME) }
         waitForIdle()

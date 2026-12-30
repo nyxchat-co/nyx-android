@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop.shell
 
+import com.nyx.nyxchat.ui.components.BottomNavItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -112,6 +113,29 @@ class SettingsSectionTest {
 
         onNodeWithText("Chats page").assertIsDisplayed()
         assertFalse(navigation.holds("chat/Amy"))
+    }
+
+    @Test
+    fun `a page that is left is gone at once, so a second Escape cannot reach it`() = shellTest(1000) {
+        act { openSettings() }
+        act { openSettingsPage("security") }
+
+        mainClock.autoAdvance = false
+        runOnUiThread { navigation.popBackStack() }
+        repeat(3) { mainClock.advanceTimeByFrame() }
+
+        onNodeWithText("Security page").assertDoesNotExist()
+        mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `Chats in the rail leaves a page that was opened outside Settings`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        act { navigate(SettingsTopic.CHATS.route) }
+
+        act { openSection(BottomNavItem.CHATS) }
+
+        onNodeWithText("Open chat Amy").assertIsDisplayed()
     }
 
     @Test

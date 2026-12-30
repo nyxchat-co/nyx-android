@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=Il portachiavi del sistema non è disponibile, quindi le impostazioni salvate non si possono aprire
 s desktop_key_up=Su
 s desktop_link_previews_description=Questo computer carica la pagina che colleghi per creare un'anteprima. Le anteprime ricevute vengono comunque mostrate.
+s desktop_maximum_slow=I messaggi possono arrivare più tardi.
 s desktop_menu_jump_to_chat=Chat %1$d
 s desktop_menu_next_chat=Chat successiva
 s desktop_menu_previous_chat=Chat precedente

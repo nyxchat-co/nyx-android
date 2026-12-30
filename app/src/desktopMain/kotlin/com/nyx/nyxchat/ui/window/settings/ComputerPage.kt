@@ -42,7 +42,7 @@ internal fun ComputerPage(history: LinkedHistoryViewModel, back: SettingsBack?) 
         SettingsCard {
             SettingsRow(
                 label = stringResource(R.string.desktop_unlink_computer),
-                detail = stringResource(R.string.desktop_unlink_description),
+                detail = stringResource(if (leaving == LeaveStep.LEAVING) R.string.delete_account_progress else R.string.desktop_unlink_description),
                 labelColor = colors.errorTextSoft,
                 onClick = if (leaving == LeaveStep.IDLE) history::onUnlinkClicked else null,
                 trailing = { RowGlyph(NyxIcons.Logout, tint = colors.errorTextSoft) },

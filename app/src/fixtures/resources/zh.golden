@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=系统密钥库不可用，无法打开已保存的设置
 s desktop_key_up=上
 s desktop_link_previews_description=这台电脑会加载你所发链接的页面，以生成预览。收到的预览仍会显示。
+s desktop_maximum_slow=消息可能需要更长时间。
 s desktop_menu_jump_to_chat=聊天 %1$d
 s desktop_menu_next_chat=下一个聊天
 s desktop_menu_previous_chat=上一个聊天

@@ -33,6 +33,7 @@
     <string name="desktop_duress_description">Um segundo PIN que apaga o Nyx neste computador</string>
     <string name="desktop_duress_explainer">Digitar este PIN em vez do seu apaga o Nyx neste computador de forma definitiva e deixa o aplicativo como se tivesse acabado de ser instalado.</string>
     <string name="desktop_link_previews_description">Este computador carrega a página que você liga, para criar uma pré-visualização. As pré-visualizações recebidas continuam a aparecer.</string>
+    <string name="desktop_maximum_slow">As mensagens podem demorar mais.</string>
     <string name="desktop_advanced_summary">Linhas de ponte e redefinição do Tor</string>
     <string name="desktop_tor_reset_description">Apaga o que o Tor guardou neste computador. A próxima conexão recomeça do zero e demora mais.</string>
     <string name="desktop_tor_reset_confirm">Isto para o Tor e apaga tudo o que ele guardou neste computador. Suas denúncias e mensagens não são afetadas. A próxima conexão recomeça do zero e demora mais.</string>

@@ -33,6 +33,7 @@
     <string name="desktop_duress_description">このコンピュータのNyxを消去する2つ目のPIN</string>
     <string name="desktop_duress_explainer">自分のPINの代わりにこのPINを入力すると、このコンピュータのNyxは完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
     <string name="desktop_link_previews_description">リンクしたページをこのコンピュータが読み込み、プレビューを作成します。受信したプレビューは引き続き表示されます。</string>
+    <string name="desktop_maximum_slow">メッセージの到着に時間がかかることがあります。</string>
     <string name="desktop_advanced_summary">ブリッジ行とTorのリセット</string>
     <string name="desktop_tor_reset_description">このコンピュータにTorが保存したものを削除します。次回の接続は最初からになり、時間がかかります。</string>
     <string name="desktop_tor_reset_confirm">Torを停止し、このコンピュータに保存されたものをすべて削除します。通報やメッセージには影響しません。次回の接続は最初からになり、時間がかかります。</string>

@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=Системное хранилище ключей недоступно, сохранённые настройки не открываются
 s desktop_key_up=Вверх
 s desktop_link_previews_description=Этот компьютер загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются.
+s desktop_maximum_slow=Сообщения могут идти дольше.
 s desktop_menu_jump_to_chat=Чат %1$d
 s desktop_menu_next_chat=Следующий чат
 s desktop_menu_previous_chat=Предыдущий чат

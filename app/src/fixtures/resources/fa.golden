@@ -574,6 +574,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=مخزن کلید سیستم در دسترس نیست و تنظیمات ذخیره‌شده باز نمی‌شوند
 s desktop_key_up=بالا
 s desktop_link_previews_description=این رایانه صفحه‌ای را که پیوند می‌دهید بارگیری می‌کند تا پیش‌نمایش بسازد. پیش‌نمایش‌های دریافتی همچنان نمایش داده می‌شوند.
+s desktop_maximum_slow=ارسال پیام‌ها ممکن است بیشتر طول بکشد.
 s desktop_menu_jump_to_chat=چت %1$d
 s desktop_menu_next_chat=چت بعدی
 s desktop_menu_previous_chat=چت قبلی

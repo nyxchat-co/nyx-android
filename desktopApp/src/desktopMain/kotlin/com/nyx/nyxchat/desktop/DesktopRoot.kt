@@ -136,7 +136,7 @@ fun DesktopRoot(
     val screenSecurity by component.observeScreenSecurity().collectAsState()
     val viewModelFactory = remember(component) { ComponentViewModelFactory(component.viewModelComponentFactory()) }
     val assistedFactories = remember(component) { component.viewModelComponentFactory().create(SavedStateHandle()).assistedFactories }
-    val navigationHandler = remember { NavigationHandlerImpl() }
+    val navigationHandler = component.navigationHandler
     val navController = rememberNavController()
     val paneNavigation = rememberNavController()
     PaneAwareNavigation(navigationHandler, navController, paneNavigation)

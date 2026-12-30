@@ -33,6 +33,7 @@
     <string name="desktop_duress_description">Un second code PIN qui efface Nyx sur cet ordinateur</string>
     <string name="desktop_duress_explainer">Saisir ce code PIN à la place du vôtre efface Nyx de cet ordinateur définitivement et laisse l\'application comme si elle venait d\'être installée.</string>
     <string name="desktop_link_previews_description">Cet ordinateur charge la page que vous liez pour créer un aperçu. Les aperçus reçus s\'affichent toujours.</string>
+    <string name="desktop_maximum_slow">Les messages peuvent être plus lents.</string>
     <string name="desktop_advanced_summary">Lignes de pont et réinitialisation de Tor</string>
     <string name="desktop_tor_reset_description">Supprime ce que Tor a enregistré sur cet ordinateur. La prochaine connexion repart de zéro et prend plus de temps.</string>
     <string name="desktop_tor_reset_confirm">Cela arrête Tor et supprime tout ce qu\'il a enregistré sur cet ordinateur. Vos signalements et vos messages ne sont pas touchés. La prochaine connexion repart de zéro et prend plus de temps.</string>
