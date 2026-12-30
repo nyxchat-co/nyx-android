@@ -15,8 +15,11 @@ interface CallSurface {
     /** The full-screen ring raised again after a refused answer: it may open the call screen from the foreground or over the lock screen. */
     fun raiseNewRing(aloud: Boolean) = raiseRing(aloud)
 
-    /** The first raise of a call that has just begun to ring here: while it sounds it may open the call screen from the foreground or over the lock screen. */
-    fun raiseFirstRing(aloud: Boolean) = raiseRing(aloud)
+    /**
+     * The ring as the state has it, with [callId] null while the ring of a push has no call yet. A surface that tells a new ring by it may open
+     * the call screen at its first raise, from the foreground or over the lock screen, while it sounds.
+     */
+    fun followRing(callId: CallId?, aloud: Boolean) = raiseRing(aloud)
 
     /** The generic "Missed call" notification. */
     fun postMissedCall()
@@ -56,33 +59,15 @@ interface CallSurface {
  * Answer: outside the foreground the service may not start unless a HIGH-priority wake brought the
  * ring, as for an offer over a socket the app kept open in the background, and the ring then shows
  * as the incoming notification instead of not at all. An engaged call is hosted by the service, and
- * the ring is taken back once the call is answered or over. [firstRaise] is the first raise of a new ring ([NewRings]).
+ * the ring is taken back once the call is answered or over.
  */
-fun CallSurface.follow(state: CallState, firstRaise: Boolean = false) {
+fun CallSurface.follow(state: CallState) {
     when {
-        state.ringsHere -> if (firstRaise) raiseFirstRing(state.ringsWithSound) else raiseRing(state.ringsWithSound)
+        state.ringsHere -> followRing(state.call?.callId, state.ringsWithSound)
         state.phase == CallPhase.IDLE || state.phase == CallPhase.ENDED -> clearRing()
         else -> {
             clearRing()
             hostCall()
         }
     }
-}
-
-/**
- * Tells the first raise of each ring apart from the raises that follow it. A push ring and the offer that it turns into are one ring;
- * a ring of another call is a new one.
- */
-class NewRings {
-    private var raised: Any? = null
-
-    /** Whether [state] rings a ring not raised before; call it for every state the ring follows. */
-    fun isFirstRaise(state: CallState): Boolean {
-        val ring: Any? = if (state.ringsHere) state.call?.callId ?: PushRing else null
-        val last = raised
-        raised = ring
-        return ring != null && (last == null || (ring is CallId && last is CallId && ring != last))
-    }
-
-    private object PushRing
 }

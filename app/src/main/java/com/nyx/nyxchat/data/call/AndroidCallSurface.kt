@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.notification.PushRingNotices
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,11 +59,11 @@ class AndroidCallSurface @Inject constructor(
         if (groupRefused && engagement.groupEngaged) hostGroupCall() else groupRefused = false
     }
 
-    override fun raiseRing(aloud: Boolean) = presenter.raise(aloud, RingPresenter.ScreenOpening.NEVER)
+    override fun followRing(callId: CallId?, aloud: Boolean) = presenter.follow(callId, aloud)
 
-    override fun raiseNewRing(aloud: Boolean) = presenter.raise(aloud, RingPresenter.ScreenOpening.REFUSED_ANSWER)
+    override fun raiseRing(aloud: Boolean) = presenter.raise(aloud)
 
-    override fun raiseFirstRing(aloud: Boolean) = presenter.raise(aloud, RingPresenter.ScreenOpening.FIRST_RING)
+    override fun raiseNewRing(aloud: Boolean) = presenter.raise(aloud, refusedAnswer = true)
 
     override fun clearRing() {
         callRefused = false

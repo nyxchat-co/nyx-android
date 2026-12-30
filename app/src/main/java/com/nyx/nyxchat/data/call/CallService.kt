@@ -2,7 +2,6 @@ package com.nyx.nyxchat.data.call
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -27,7 +26,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -52,9 +50,6 @@ class CallService : Service() {
     lateinit var ringer: CallRinger
 
     @Inject
-    lateinit var groupRings: dagger.Lazy<GroupCallRingNotifier>
-
-    @Inject
     lateinit var telecom: TelecomCallAdapter
 
     @Inject
@@ -69,9 +64,13 @@ class CallService : Service() {
     /** The id the service's notification was last posted under; a new kind of notification takes a new id, and the old one is cancelled. */
     private var shownId: Int? = null
 
+    /** The newest start this service has seen, which a stop names; -1 stops whatever was started. */
+    private var lastStartId = -1
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val state = runtime.get().state.value
         if (!hosting(state)) {
             // Started with nothing to host: still owed a foreground notification, which rings nobody
@@ -100,7 +99,7 @@ class CallService : Service() {
         scope?.cancel()
         scope = null
         holdProximity(false)
-        presenter.unhosted()
+        presenter.release()
         if (!presenter.handedOver) telecom.end()
         super.onDestroy()
     }
@@ -112,15 +111,17 @@ class CallService : Service() {
                 .collect { updateProximity() }
         }
         scope.launch {
-            // A group call and its ring end without a change of the 1:1 state: the service follows them too
-            merge(engagement.isCallEngaged, groupRings.get().hosted).collect { if (!hosting(runtime.get().state.value)) leave() }
+            // A group ring ends without a change of the 1:1 state: the service follows it too
+            presenter.heldGroup.collect { if (!hosting(runtime.get().state.value)) leave() }
         }
         scope.launch {
-            runtime.get().state.map { it.signature() }.distinctUntilChanged().collect {
+            // Also when a group call ends: the service goes, or a ring it covered comes back
+            combine(runtime.get().state.map { it.signature() }, engagement.isCallEngaged, ::Pair).distinctUntilChanged().collect {
                 val state = runtime.get().state.value
                 if (!hosting(state)) {
                     leave()
-                } else if (enterForeground(state)) {
+                } else if (enterForeground(state) && !(engagement.groupEngaged && state.ringsHere)) {
+                    // Telecom has the group call, and a ring followed beside it would take its place there
                     telecom.follow(state)
                 }
             }
@@ -128,9 +129,10 @@ class CallService : Service() {
     }
 
     private fun leave() {
-        presenter.unhosted()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        val state = runtime.get().state
+        if (!presenter.release { hosting(state.value) }) return
+        // Not over a start still on its way: that one finds the service in the foreground and looks at the state itself
+        if (stopSelfResult(lastStartId)) stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     // The screen goes dark against the ear while the audio is on the earpiece and no video shows (`docs/protocols/calls.md`, "On the device")
@@ -152,7 +154,7 @@ class CallService : Service() {
         if (!lock.isHeld) lock.acquire(PROXIMITY_MAX_MS)
     }
 
-    private fun hosting(state: CallState): Boolean = hasCall(state) || engagement.groupEngaged || groupRings.get().hosted.value != null
+    private fun hosting(state: CallState): Boolean = hasCall(state) || engagement.groupEngaged || presenter.heldGroup.value != null
 
     private fun hasCall(state: CallState): Boolean = state.phase != CallPhase.IDLE && state.phase != CallPhase.ENDED
 
@@ -160,13 +162,16 @@ class CallService : Service() {
     private fun enterForeground(state: CallState): Boolean {
         // A sounding ring cannot be silenced in place, and an answered ring must not stay beside the ongoing call: each kind has its own id,
         // and the service switches to the new one before the old one is cancelled, as a stop and a new start would meet the background rules again
+        val engaged = state.phase.isEngaged || engagement.groupEngaged
+        val heldRing = presenter.heldGroup.value
+        val notice = noticeFor(state.ringsHere, heldRing != null, engaged)
+        val rings = notice == ServiceNotice.RING
         val onScreen = presenter.screenOwnsRing()
-        val loud = state.ringsHere && notifications.isLoud(state.ringsWithSound)
+        val loud = rings && notifications.isLoud(state.ringsWithSound)
         val rungByApp = loud && ringer.ringsItself()
-        val groupRing = if (hasCall(state) || engagement.groupEngaged) null else groupRings.get().hostedNotification()
         val id = when {
-            groupRing != null -> CallNotifications.GROUP_RING_FOREGROUND_ID
-            !state.ringsHere -> CallNotifications.FOREGROUND_ID
+            notice == ServiceNotice.GROUP_RING -> CallNotifications.GROUP_RING_FOREGROUND_ID
+            !rings -> CallNotifications.FOREGROUND_ID
             onScreen -> CallNotifications.SCREEN_RING_FOREGROUND_ID
             loud -> CallNotifications.LOUD_RING_FOREGROUND_ID
             else -> CallNotifications.QUIET_RING_FOREGROUND_ID
@@ -174,34 +179,35 @@ class CallService : Service() {
         // Android 15 and later mute a second post soon after a loud one, and stop the sound of the first with it; a service in the
         // foreground owes none for another start
         if (loud && id == shownId) {
-            groupRings.get().hostStarted(besideCall = true, engaged = false)
+            presenter.hosted(rungByApp, notice)
             return true
         }
-        val notification = when {
-            groupRing != null -> groupRing
-            state.ringsHere -> notifications.incoming(fullScreenAllowed(), aloud = state.ringsWithSound, onScreen = onScreen, rungByApp = rungByApp)
-            else -> notifications.ongoing(group = !hasCall(state))
+        val notification = when (notice) {
+            ServiceNotice.GROUP_RING -> presenter.groupNotification(checkNotNull(heldRing))
+            ServiceNotice.RING -> notifications.incoming(ringer.mayUseFullScreen(), aloud = state.ringsWithSound, onScreen = onScreen, rungByApp = rungByApp)
+            ServiceNotice.CALL, ServiceNotice.NONE -> ongoing(state)
         }
-        val microphone = (state.phase.isEngaged || engagement.groupEngaged) && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val microphone = engaged && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val phoneCall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
         val withMicrophone = if (microphone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) phoneCall or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else phoneCall
         // The platform refused the microphone type (the app is not in a state that may hold it): the call goes on as `phoneCall` alone
         if (tryStartForeground(id, notification, withMicrophone) || (withMicrophone != phoneCall && tryStartForeground(id, notification, phoneCall))) {
             shownId?.takeIf { it != id }?.let(::cancelCallNotification)
             shownId = id
-            presenter.hosted(rungByApp)
-            groupRings.get().hostStarted(besideCall = groupRing == null, engaged = state.phase.isEngaged || engagement.groupEngaged)
+            presenter.hosted(rungByApp, notice)
             return true
         }
         shownId?.let(::cancelCallNotification)
         shownId = null
         // No foreground at all: a ring still has to reach the user, as the notification alone
-        if (state.ringsHere) presenter.handOver(state.ringsWithSound)
-        groupRings.get().hostRefused()
-        satisfyForegroundStart(notifications.ongoing(group = !hasCall(state)))
+        presenter.hostRefused(directAloud = state.ringsWithSound.takeIf { state.ringsHere })
+        satisfyForegroundStart(ongoing(state))
         stopSelf()
         return false
     }
+
+    /** Over a group call it is that call's, also while a 1:1 ring stands beside it. */
+    private fun ongoing(state: CallState): Notification = notifications.ongoing(group = engagement.groupEngaged || !hasCall(state))
 
     /** A service started with `startForegroundService` that stops without ever going foreground is a crash on some platforms. */
     private fun satisfyForegroundStart(notification: Notification) {
@@ -221,8 +227,6 @@ class CallService : Service() {
         Logger.w(TAG, "Call service refused a foreground start: ${e.javaClass.simpleName}")
         false
     }
-
-    private fun fullScreenAllowed(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
     private fun CallState.signature(): Triple<CallPhase, Boolean, Boolean> = Triple(phase, call?.direction == CallDirection.OUTGOING, pinRequested)
 

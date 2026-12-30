@@ -17,7 +17,6 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallDirection
-import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
@@ -64,10 +63,6 @@ class CallSurfaceFollowTest {
 
         override fun raiseRing(aloud: Boolean) {
             calls += "raiseRing(aloud=$aloud)"
-        }
-
-        override fun raiseFirstRing(aloud: Boolean) {
-            calls += "raiseFirstRing(aloud=$aloud)"
         }
 
         override fun postMissedCall() {
@@ -119,28 +114,6 @@ class CallSurfaceFollowTest {
         }
     }
 
-    @Test
-    fun `should raise only the first raise of each ring as new, with a push ring and its offer as one ring`() {
-        fun ringing(callId: CallId?) = CallState(CallPhase.RINGING, call = callId?.let { CallView(it, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false) })
-        val first = CallIds.LOW_ID
-        val second = CallIds.HIGH_ID
-        val rings = NewRings()
-        val states = listOf(
-            CallState(CallPhase.PENDING_UNLOCK) to true,
-            ringing(first) to false,
-            ringing(first).copy(pinRequested = true) to false,
-            ringing(second) to true,
-            CallState(CallPhase.ENDED) to false,
-            ringing(first) to true,
-            CallState(CallPhase.IDLE) to false,
-        )
-        states.forEachIndexed { step, (state, expected) -> assertEquals("step $step", expected, rings.isFirstRaise(state)) }
-
-        val surface = RecordingSurface()
-        surface.follow(ringing(first), firstRaise = true)
-        assertEquals(listOf("raiseFirstRing(aloud=true)"), surface.calls)
-    }
-
     // Before Android 14: Robolectric has no switch for the full-screen intent permission, whose check is the platform's own
     @Test
     @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
@@ -163,10 +136,10 @@ class CallSurfaceFollowTest {
             // When
             val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = !(aloud as Boolean))
             if (!(firstRaise as Boolean)) {
-                background.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise = true)
+                background.surface.follow(CallState(CallPhase.RINGING, call = call))
                 shadowOf(background.app).clearNextStartedActivities()
             }
-            background.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise)
+            background.surface.follow(CallState(CallPhase.RINGING, call = call))
 
             // Then
             val started = shadowOf(background.app).nextStartedActivity
@@ -196,10 +169,10 @@ class CallSurfaceFollowTest {
                 // When
                 val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.NAMED, null, null, null, null, null, false, muted = muted as Boolean)
                 if (!(firstRaise as Boolean)) {
-                    ring.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise = true)
+                    ring.surface.follow(CallState(CallPhase.RINGING, call = call))
                     shadowOf(ring.app).clearNextStartedActivities()
                 }
-                ring.surface.follow(CallState(CallPhase.RINGING, call = call), firstRaise)
+                ring.surface.follow(CallState(CallPhase.RINGING, call = call))
 
                 // Then
                 val started = shadowOf(ring.app).nextStartedActivity
@@ -235,7 +208,7 @@ class CallSurfaceFollowTest {
 
             val call = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = !(aloud as Boolean))
             val ringing = CallState(CallPhase.RINGING, call = call)
-            background.surface.follow(ringing, firstRaise = true)
+            background.surface.follow(ringing)
 
             assertEquals(case, tries, shadowOf(background.app).nextStartedActivity != null)
             assertEquals(case, atOnce, background.ring.channelId)
@@ -259,7 +232,7 @@ class CallSurfaceFollowTest {
         shadowOf(background.app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         ShadowSettings.setCanDrawOverlays(true)
 
-        background.surface.follow(CallState(CallPhase.RINGING), firstRaise = true)
+        background.surface.follow(CallState(CallPhase.RINGING))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CallRinger.LAUNCH_TIMEOUT_MS))
 
         inOrder(background.manager) {
@@ -284,7 +257,7 @@ class CallSurfaceFollowTest {
             val context = BackgroundContext(app, manager)
             val ringer = CallRinger(context)
             val notifications = dagger.Lazy { CallNotifications(context, strings, NotificationIntents(context)) }
-            presenter = RingPresenter(context, notifications, ringer, mock())
+            presenter = RingPresenter(context, notifications, ringer, mock(), engagement)
             surface = AndroidCallSurface(context, notifications, { error("no socket for a ring") }, presenter, engagement, mock(), mock())
         }
 
@@ -297,7 +270,7 @@ class CallSurfaceFollowTest {
         val background = BackgroundRing()
 
         // When - an offer over the open socket rings
-        background.surface.follow(CallState(CallPhase.RINGING), firstRaise = true)
+        background.surface.follow(CallState(CallPhase.RINGING))
 
         // Then
         val ring = background.ring
@@ -328,7 +301,7 @@ class CallSurfaceFollowTest {
                 background.manager.setInterruptionFilter(filter)
 
                 // When
-                background.surface.raiseFirstRing(aloud = !muted)
+                background.surface.followRing(null, aloud = !muted)
 
                 // Then
                 val loud = name == "all" && !muted
@@ -348,8 +321,8 @@ class CallSurfaceFollowTest {
         val background = BackgroundRing()
 
         // When
-        background.surface.raiseFirstRing(aloud = true)
-        background.presenter.handOver(aloud = true)
+        background.surface.followRing(null, aloud = true)
+        background.presenter.hostRefused(directAloud = true)
 
         // Then
         assertEquals(CallConstants.ANSWERABLE_OFFER_AGE_MS, background.ring.timeoutAfter)
@@ -399,7 +372,7 @@ class CallSurfaceFollowTest {
     fun `should take a sounding ring down and post it again silently when the chat turns out to be muted`() {
         // Given - the generic push ring sounds
         val background = BackgroundRing()
-        background.surface.raiseFirstRing(aloud = true)
+        background.surface.followRing(null, aloud = true)
         assertEquals(NotificationChannelSpec.CALLS_INCOMING.id, background.ring.channelId)
 
         // When - the offer is unpacked and the chat is muted
@@ -417,7 +390,7 @@ class CallSurfaceFollowTest {
         // Given - a ring in the notification shade
         val background = BackgroundRing()
         val ringing = CallState(CallPhase.RINGING)
-        background.surface.follow(ringing, firstRaise = true)
+        background.surface.follow(ringing)
 
         // When - the screen comes up over the ring
         background.surface.setScreenVisible(true)
@@ -445,7 +418,7 @@ class CallSurfaceFollowTest {
         // Given - a missed call, and another call that rings
         val background = BackgroundRing()
         background.surface.postMissedCall()
-        background.surface.follow(CallState(CallPhase.RINGING), firstRaise = true)
+        background.surface.follow(CallState(CallPhase.RINGING))
 
         // When
         background.surface.clearMissedCall()
@@ -471,7 +444,7 @@ class CallSurfaceFollowTest {
         // Given - a ring under a visible screen
         val background = BackgroundRing()
         background.surface.setScreenVisible(true)
-        background.surface.follow(CallState(CallPhase.RINGING), firstRaise = true)
+        background.surface.follow(CallState(CallPhase.RINGING))
 
         // When - the call ends
         background.surface.follow(CallState(CallPhase.ENDED))
@@ -497,7 +470,7 @@ class CallSurfaceFollowTest {
             background.manager.setInterruptionFilter(filter as Int)
 
             // When - the ring is raised, and raised again as the offer is read
-            background.surface.raiseFirstRing(aloud as Boolean)
+            background.surface.followRing(null, aloud as Boolean)
             background.surface.raiseRing(aloud)
 
             // Then

@@ -238,6 +238,9 @@ The desktop app shares a screen or one window; the phones only view it.
   tap back. Back on any PIN pad takes the Answer back, and the ring goes on ringing in its window. While the first call only rings, the card
   shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no card, and with the call screen
   closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
+  On Android a group call can be joined over a 1:1 ring. While it is on, the ongoing notification stays the group call's and that ring
+  neither shows in a notification nor sounds; it comes back if the group call is left while it still rings. A group ring that still
+  stands when a call, of either kind, is on turns silent, and sounds again once no call is, unless Do Not Disturb came on meanwhile.
 - The screen stays on while the call window shows a picture of either side.
 - While the app is open on an unlocked phone, the first raise of a new ring that sounds opens `CallActivity` directly; the
   notification answers calls only from outside the app. A group call's ring opens its own screen by the same rule. A ring of a muted chat or under Do Not Disturb stays a notification.

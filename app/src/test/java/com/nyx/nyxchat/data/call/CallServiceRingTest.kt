@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.Service
 import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
@@ -37,6 +38,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +47,7 @@ import org.mockito.MockedStatic
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -57,7 +60,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowService
 import org.robolectric.shadows.ShadowSettings
 import java.time.Duration
 
@@ -110,21 +116,19 @@ class CallServiceRingTest {
             on { state } doReturn call
             on { controls } doReturn MutableStateFlow(CallControls())
         }
-        private val engagement = CallEngagement()
-        private val newRings = NewRings()
+        val engagement = CallEngagement()
         val telecom: TelecomCallAdapter = mock()
         val offer: LockScreenCallsPrompt = mock()
         private val hiddenRings = HiddenRings(app, ringer, offer) { calls }
-        private val presenter = RingPresenter(context, { notifications }, ringer, hiddenRings)
+        private val presenter = RingPresenter(context, { notifications }, ringer, hiddenRings, engagement)
         val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, presenter, engagement, offer, mock())
-        val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, ringer, hiddenRings) { calls }
+        val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, presenter) { calls }
 
         private fun started(): ServiceController<CallService> = Robolectric.buildService(CallService::class.java).also {
             it.get().let { service ->
                 service.runtime = dagger.Lazy { calls }
                 service.notifications = notifications
                 service.ringer = ringer
-                service.groupRings = dagger.Lazy { group }
                 service.telecom = telecom
                 service.engagement = engagement
                 service.presenter = presenter
@@ -143,9 +147,9 @@ class CallServiceRingTest {
             follow()
         }
 
-        /** As the runtime does with each state: the first raise of a ring is told apart. */
+        /** As the runtime does with each state. */
         fun follow() {
-            surface.follow(call.value, newRings.isFirstRaise(call.value))
+            surface.follow(call.value)
             settle()
         }
 
@@ -258,6 +262,64 @@ class CallServiceRingTest {
         phone.settle()
         assertEquals(emptyList<String>(), shown())
         assertFalse(phone.vibrates)
+    }
+
+    @Test
+    fun `a group call joined over a one-to-one ring keeps the ongoing notification, silent`() {
+        val phone = Phone()
+        phone.rings(CallPhase.RINGING)
+        clearInvocations(phone.telecom)
+
+        phone.engagement.setGroup(true)
+        phone.surface.hostGroupCall()
+        phone.settle()
+        // Telecom has the group call: a ring followed now would take its place there
+        verify(phone.telecom, never()).follow(any())
+
+        val call = checkNotNull(phone.shown)
+        assertEquals(ongoing, call.channelId)
+        assertNull(call.fullScreenIntent)
+        assertEquals("its Hang up leaves the group call", GroupCallNotificationReceiver::class.java.name, shadowOf(call.actions.single().actionIntent).savedIntent.component?.className)
+
+        // The ring still stands once the call is left
+        phone.engagement.setGroup(false)
+        phone.settle()
+        assertEquals(loud, phone.shown?.channelId)
+        phone.rings(CallPhase.ENDED)
+    }
+
+    /** A start that this service has not seen yet overtakes the stop. */
+    @Implements(Service::class)
+    class OvertakenService : ShadowService() {
+        @Implementation
+        override fun stopSelfResult(id: Int) = false
+    }
+
+    @Test
+    @Config(shadows = [OvertakenService::class])
+    fun `a stop that a later start overtook leaves the service in the foreground`() {
+        val phone = Phone()
+        phone.rings(CallPhase.RINGING)
+        val service = shadowOf(checkNotNull(phone.controller).get())
+
+        phone.call.value = CallState(CallPhase.ENDED)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(service.isForegroundStopped)
+    }
+
+    @Test
+    fun `the service stops only the starts it has seen`() {
+        val phone = Phone()
+        phone.rings(CallPhase.RINGING)
+        val controller = checkNotNull(phone.controller)
+        controller.startCommand(0, 7)
+
+        // Not through the helper, which destroys the service that stopped itself
+        phone.call.value = CallState(CallPhase.ENDED)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(7, shadowOf(controller.get()).stopSelfResultId)
     }
 
     @Test

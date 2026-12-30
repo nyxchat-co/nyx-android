@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.call
 
-import android.app.NotificationManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -23,22 +22,24 @@ class HiddenRings @Inject constructor(
     private val offer: LockScreenCallsPrompt,
     private val directCalls: dagger.Lazy<CallController>,
 ) {
+    /** Whose ring is watched: one to one, or a group's. */
+    enum class Screen { DIRECT, GROUP }
+
     private val handler = Handler(Looper.getMainLooper())
 
-    /** A loud ring began, with no screen of its own yet. */
-    fun began(ring: CallRinger.Screen) {
+    /** A loud ring began, with no screen of its own yet; [screenShown] says whether the 1:1 call screen is up by the time it is asked. */
+    fun began(ring: Screen, screenShown: () -> Boolean) {
         if (!onColorOs() || !ringer.keyguardLocked() || !ringer.mayUseFullScreen()) return
-        handler.postAtTime({ if (hidden(ring)) offer.onHiddenRing() }, ring, SystemClock.uptimeMillis() + NOTICE_MS)
+        handler.postAtTime({ if (!screenShown() && hidden(ring)) offer.onHiddenRing() }, ring, SystemClock.uptimeMillis() + NOTICE_MS)
     }
 
     /** [ring] shows its screen or is over. */
-    fun over(ring: CallRinger.Screen) = handler.removeCallbacksAndMessages(ring)
+    fun over(ring: Screen) = handler.removeCallbacksAndMessages(ring)
 
-    private fun hidden(ring: CallRinger.Screen): Boolean {
-        val doNotDisturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        if (doNotDisturb || !ringer.keyguardLocked() || ringer.screenVisible) return false
+    private fun hidden(ring: Screen): Boolean {
+        if (!context.doNotDisturbOff() || !ringer.keyguardLocked()) return false
         // A group call of a muted or hidden chat does not ring at all
-        if (ring == CallRinger.Screen.GROUP) return true
+        if (ring == Screen.GROUP) return true
         val call = directCalls.get().state.value
         return call.ringsWithSound && call.livePeers.peers.none { it.hidden }
     }
