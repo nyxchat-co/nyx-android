@@ -55,4 +55,19 @@
     <string name="desktop_unlink_title">取消关联这台电脑？</string>
     <string name="desktop_unlink_message">这台电脑将退出你的账户，Nyx 会从这里清除。它已持有的消息无法收回。</string>
     <string name="desktop_version">版本 %1$s</string>
+    <string name="desktop_lock_subtitle">输入 PIN 以打开 Nyx。</string>
+    <string name="desktop_lock_wait">PIN 错误次数过多。请在以下时间后重试</string>
+    <string name="desktop_lock_warning_title">还剩一次机会</string>
+    <string name="desktop_lock_warning_message">再输错一次 PIN，Nyx 将锁定一段时间。请慢慢输入。</string>
+    <string name="desktop_view_once_title">请在手机上打开</string>
+    <string name="desktop_view_once_message">一次性查看的内容无法在此打开，因为此窗口无法阻止截屏和录屏。</string>
+    <string name="desktop_video_position">视频进度</string>
+    <string name="desktop_drop_title">松开即可发送给 %1$s</string>
+    <string name="desktop_drop_note">发送前可以添加说明。</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="other">发送 %d 张照片</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="other">发送 %d 个项目</item>
+    </plurals>
 </resources>

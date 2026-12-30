@@ -55,4 +55,25 @@
     <string name="desktop_unlink_title">Ukloniti vezu sa ovim računarom?</string>
     <string name="desktop_unlink_message">Ovaj računar napušta tvoj nalog i Nyx se ovde briše. Poruke koje već ima ne mogu se povući.</string>
     <string name="desktop_version">Verzija %1$s</string>
+    <string name="desktop_lock_subtitle">Unesi PIN da otvoriš Nyx.</string>
+    <string name="desktop_lock_wait">Previše pogrešnih PIN-ova. Možeš ponovo da pokušaš za</string>
+    <string name="desktop_lock_warning_title">Još jedan pokušaj</string>
+    <string name="desktop_lock_warning_message">Još jedan pogrešan PIN i Nyx se zaključava na neko vreme. Polako.</string>
+    <string name="desktop_view_once_title">Otvori na telefonu</string>
+    <string name="desktop_view_once_message">Stavka za jednokratni prikaz ovde ostaje zatvorena, jer ovaj prozor ne može da je sakrije od snimaka i snimanja ekrana.</string>
+    <string name="desktop_video_position">Mesto u videu</string>
+    <string name="desktop_drop_title">Pusti da pošalješ: %1$s</string>
+    <string name="desktop_drop_note">Pre slanja možeš da dodaš opis.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">Pošalji %d fotografiju</item>
+        <item quantity="few">Pošalji %d fotografije</item>
+        <item quantity="many">Pošalji %d fotografija</item>
+        <item quantity="other">Pošalji %d fotografija</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">Pošalji %d stavku</item>
+        <item quantity="few">Pošalji %d stavke</item>
+        <item quantity="many">Pošalji %d stavki</item>
+        <item quantity="other">Pošalji %d stavki</item>
+    </plurals>
 </resources>

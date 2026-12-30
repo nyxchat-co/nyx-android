@@ -59,7 +59,7 @@ class LogInRestartTest {
         runComposeUiTest {
             setContent { DesktopRoot(restarted, Destinations.LOGIN) }
 
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodesWithText("Enter your passcode to log in.").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodesWithText("Enter your PIN to open Nyx.").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 

@@ -55,4 +55,29 @@
     <string name="desktop_unlink_title">إلغاء ربط هذا الحاسوب؟</string>
     <string name="desktop_unlink_message">سيغادر هذا الحاسوب حسابك ويُمسح Nyx منه. لا يمكن استرجاع الرسائل التي يحتفظ بها بالفعل.</string>
     <string name="desktop_version">الإصدار %1$s</string>
+    <string name="desktop_lock_subtitle">أدخل رمز PIN لفتح Nyx.</string>
+    <string name="desktop_lock_wait">رموز PIN خاطئة كثيرة. يمكنك المحاولة مجددًا بعد</string>
+    <string name="desktop_lock_warning_title">بقيت محاولة واحدة</string>
+    <string name="desktop_lock_warning_message">رمز PIN خاطئ آخر يقفل Nyx لبعض الوقت. خذ وقتك.</string>
+    <string name="desktop_view_once_title">افتحه على هاتفك</string>
+    <string name="desktop_view_once_message">يبقى العنصر المعروض لمرة واحدة مغلقًا هنا، لأن هذه النافذة لا تستطيع منع تصويره أو تسجيله من الشاشة.</string>
+    <string name="desktop_video_position">موضع الفيديو</string>
+    <string name="desktop_drop_title">أفلِت للإرسال إلى %1$s</string>
+    <string name="desktop_drop_note">يمكنك إضافة تعليق قبل إرسال أي شيء.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="zero">إرسال %d صورة</item>
+        <item quantity="one">إرسال صورة واحدة (%d)</item>
+        <item quantity="two">إرسال صورتين (%d)</item>
+        <item quantity="few">إرسال %d صور</item>
+        <item quantity="many">إرسال %d صورة</item>
+        <item quantity="other">إرسال %d صورة</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="zero">إرسال %d عنصر</item>
+        <item quantity="one">إرسال عنصر واحد (%d)</item>
+        <item quantity="two">إرسال عنصرين (%d)</item>
+        <item quantity="few">إرسال %d عناصر</item>
+        <item quantity="many">إرسال %d عنصرًا</item>
+        <item quantity="other">إرسال %d عنصر</item>
+    </plurals>
 </resources>

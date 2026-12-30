@@ -99,10 +99,10 @@ internal fun MainWindow(
             pane = { paneDestinations(navigationHandler, paneNavigation) },
             paneFrame = { alone, content ->
                 val underButtons = alone && topInset > 0.dp
-                val isChat = entry?.chatId() != null
+                val besideButtons = entry?.chatId() != null || entry?.destination?.route == Destinations.ATTACHMENT_VIEWER_ROUTE
                 WindowChatLook(alone, windowButtons = if (underButtons) WindowButtonsWidth else 0.dp) {
-                    // A chat makes room beside the window buttons, any other screen under them
-                    Box(Modifier.callPane(call, alone).padding(top = if (underButtons && !isChat) topInset else 0.dp)) { content() }
+                    // A chat and the viewer make room beside the window buttons, any other screen under them
+                    Box(Modifier.callPane(call, alone).padding(top = if (underButtons && !besideButtons) topInset else 0.dp)) { content() }
                 }
             },
             nothingOpen = { NothingOpen(hasChats, keys) },

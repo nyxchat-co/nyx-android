@@ -55,4 +55,23 @@
     <string name="desktop_unlink_title">Scollegare questo computer?</string>
     <string name="desktop_unlink_message">Questo computer esce dal tuo account e Nyx viene cancellato da qui. I messaggi che ha già non si possono riprendere.</string>
     <string name="desktop_version">Versione %1$s</string>
+    <string name="desktop_lock_subtitle">Inserisci il PIN per aprire Nyx.</string>
+    <string name="desktop_lock_wait">Troppi PIN errati. Potrai riprovare tra</string>
+    <string name="desktop_lock_warning_title">Resta un tentativo</string>
+    <string name="desktop_lock_warning_message">Un altro PIN errato blocca Nyx per un po\'. Fai con calma.</string>
+    <string name="desktop_view_once_title">Aprilo sul tuo telefono</string>
+    <string name="desktop_view_once_message">Un elemento da visualizzare una sola volta resta chiuso qui, perché questa finestra non può impedire screenshot e registrazioni.</string>
+    <string name="desktop_video_position">Posizione del video</string>
+    <string name="desktop_drop_title">Rilascia per inviare a %1$s</string>
+    <string name="desktop_drop_note">Puoi aggiungere una didascalia prima che venga inviato qualcosa.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">Invia %d foto</item>
+        <item quantity="many">Invia %d foto</item>
+        <item quantity="other">Invia %d foto</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">Invia %d elemento</item>
+        <item quantity="many">Invia %d elementi</item>
+        <item quantity="other">Invia %d elementi</item>
+    </plurals>
 </resources>

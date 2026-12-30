@@ -18,7 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.composable
+import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -26,7 +28,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
-import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class TwoPaneShellTest {
@@ -48,9 +49,15 @@ class TwoPaneShellTest {
                     Box(Modifier.width(width.dp).height(600.dp)) {
                         TwoPaneShell(
                             list = { open ->
-                                Column { chats.forEach { Text(it, Modifier.clickable { open("chat/$it") }) } }
+                                Column {
+                                    chats.forEach { Text(it, Modifier.clickable { open("chat/$it") }) }
+                                    Text("Picture", Modifier.clickable { open(Destinations.attachmentViewerRoute("chat", "item", fromChat = true)) })
+                                }
                             },
-                            pane = { chats.forEach { name -> composable("chat/$name") { Text("Open chat $name") } } },
+                            pane = {
+                                chats.forEach { name -> composable("chat/$name") { Text("Open chat $name") } }
+                                composable(Destinations.ATTACHMENT_VIEWER_ROUTE) { Text("Viewer") }
+                            },
                             showList = commands.showList,
                         )
                     }
@@ -99,6 +106,15 @@ class TwoPaneShellTest {
 
         onNodeWithText("Open chat Amy").assertIsDisplayed()
         onNodeWithText("Boris").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the viewer covers the whole window`() = shellTest(1000) {
+        onNodeWithText("Picture").performClick()
+        waitForIdle()
+
+        onNodeWithText("Viewer").assertIsDisplayed()
+        onNodeWithText("Amy").assertDoesNotExist()
     }
 
     @Test

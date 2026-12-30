@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.chat.DoubleTapOutcome
 import com.nyx.nyxchat.domain.chat.DoubleTapRules
@@ -720,7 +721,7 @@ fun ChatScreen(
                         isAddingAttachments = uiState.isAddingAttachments,
                         onAttachClick = viewModel::onAttachClicked,
                         // Edit mode writes a text only: what the composer holds to send waits for it to end
-                        pendingAttachments = if (uiState.isEditing) emptyList() else uiState.pendingAttachments,
+                        pendingAttachments = if (uiState.isEditing || look.sendWindow != null) emptyList() else uiState.pendingAttachments,
                         onRemoveAttachment = viewModel::onRemoveAttachment,
                         onSendAsFileChange = viewModel::onSendAsFileChanged,
                         onEditAttachment = viewModel::onEditPhoto.takeIf { canEditPhotos },
@@ -757,6 +758,7 @@ fun ChatScreen(
                         showsVoiceRecorder = uiState.showsVoiceRecorder,
                         voiceRecordingMs = uiState.voiceRecordingMs,
                         voiceCapture = uiState.voiceCapture,
+                        voiceLevels = uiState.voiceLevels,
                         onVoicePress = microphone.onPress,
                         onVoiceRelease = viewModel::onVoiceRecordReleased,
                         onVoiceCancel = viewModel::onVoiceRecordCancelled,
@@ -836,6 +838,32 @@ fun ChatScreen(
             },
             hazeState = modalHazeState,
         )
+    }
+
+    look.sendWindow?.let { window ->
+        if (uiState.pendingAttachments.isNotEmpty() && !uiState.isEditing) {
+            window(
+                SendUi(
+                    state = uiState,
+                    field = viewModel.inputField,
+                    onRemove = viewModel::onRemoveAttachment,
+                    onSendAsFile = viewModel::onSendAsFileChanged,
+                    onViewOnce = viewModel::onViewOnceChanged,
+                    onPhotos = viewModel::onPhotosPicked,
+                    onDocuments = viewModel::onDocumentsPicked,
+                    onMentionPicked = viewModel::onMentionPicked,
+                    onSend = viewModel::sendMessage,
+                    onSchedule = if (uiState.canScheduleDraft && canScheduleSend) scheduledViewModel::openDraftSheet else null,
+                ),
+            )
+        }
+    }
+    look.dropHint?.let { hint ->
+        val open = uiState.conversation
+        val takesDrop = uiState.canSendMessage && uiState.attachAvailability is AttachmentSendAvailability.Available
+        if (open != null && takesDrop && !uiState.isEditing) {
+            hint(if (open.isNoteToSelf) stringResource(R.string.note_to_self_title) else open.displayName)
+        }
     }
 
     ChatSheets(

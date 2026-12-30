@@ -55,4 +55,19 @@
     <string name="desktop_unlink_title">このコンピュータのリンクを解除しますか？</string>
     <string name="desktop_unlink_message">このコンピュータはアカウントから外れ、Nyxはここから消去されます。すでに保存されているメッセージは取り戻せません。</string>
     <string name="desktop_version">バージョン %1$s</string>
+    <string name="desktop_lock_subtitle">PINを入力してNyxを開いてください。</string>
+    <string name="desktop_lock_wait">PINを何度も間違えました。再試行できるまで</string>
+    <string name="desktop_lock_warning_title">残り1回です</string>
+    <string name="desktop_lock_warning_message">もう一度PINを間違えると、Nyxはしばらくロックされます。落ち着いて入力してください。</string>
+    <string name="desktop_view_once_title">スマートフォンで開いてください</string>
+    <string name="desktop_view_once_message">このウィンドウはスクリーンショットや録画を防げないため、1回表示のアイテムはここでは開きません。</string>
+    <string name="desktop_video_position">動画の再生位置</string>
+    <string name="desktop_drop_title">ドロップして%1$sに送信</string>
+    <string name="desktop_drop_note">送信する前にキャプションを追加できます。</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="other">%d枚の写真を送信</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="other">%d件の項目を送信</item>
+    </plurals>
 </resources>

@@ -3,6 +3,8 @@ package com.nyx.nyxchat.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -45,6 +47,9 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  *   menu with [onMenu] on a press of the secondary button
  * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
  * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
+ * @param sendWindow holds what waits to be sent, with its caption, in place of the strip over the composer
+ * @param dropHint is told the chat's name, to say where files dragged over the window would go
+ * @param lockedRecording what a hands-free voice recording shows in the composer, in place of the phone's time and Cancel
  */
 @Immutable
 internal class ChatLook(
@@ -68,6 +73,9 @@ internal class ChatLook(
     val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
     val marksOnOwnSide: Boolean = false,
     val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
+    val sendWindow: (@Composable (SendUi) -> Unit)? = null,
+    val dropHint: (@Composable (chat: String) -> Unit)? = null,
+    val lockedRecording: (@Composable RowScope.(elapsedMs: Long, levels: List<Int>, onDiscard: () -> Unit) -> Unit)? = null,
 )
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
@@ -166,6 +174,21 @@ internal class ChatMenuUi(
     val onLeaveGroup: (() -> Unit)?,
     val onAction: (ChatMenuAction) -> Unit,
     val onDismiss: () -> Unit,
+)
+
+/** What a window shows of the items held to send, and does with them. The caption is the composer's [field]. */
+internal class SendUi(
+    val state: ChatUiState,
+    val field: TextFieldState,
+    val onRemove: (PendingAttachment) -> Unit,
+    val onSendAsFile: (PendingAttachment, Boolean) -> Unit,
+    val onViewOnce: (Boolean) -> Unit,
+    val onPhotos: (List<String>) -> Unit,
+    val onDocuments: (List<String>) -> Unit,
+    val onMentionPicked: (did: String, name: String) -> Unit,
+    val onSend: () -> Unit,
+    /** Null where the draft cannot be sent later. */
+    val onSchedule: (() -> Unit)?,
 )
 
 /** What can be attached; an entry with a null callback is left out. */

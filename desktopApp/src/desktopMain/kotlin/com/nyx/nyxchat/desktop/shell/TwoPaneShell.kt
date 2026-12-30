@@ -164,7 +164,8 @@ fun NavHostController.openSection(item: BottomNavItem) {
  * The desktop window: the [rail], then [list] with a draggable divider, the open screen on the right in its own `NavHost`. Below
  * [TWO_PANE_MIN_WIDTH] one of them fills the window: the list while the pane is empty, the open screen otherwise; back
  * returns to the list. The rail goes with the list. A value from [showList] empties the pane, which then shows [nothingOpen].
- * [paneFrame] stands around the open screen and is told whether that screen fills the window.
+ * The viewer covers the whole window at any width. [paneFrame] stands around the open screen and is told whether that screen
+ * fills the window.
  */
 @Composable
 fun TwoPaneShell(
@@ -179,11 +180,12 @@ fun TwoPaneShell(
 ) {
     val route = paneNavigation.currentBackStackEntryAsState().value?.destination?.route
     val listOnly = isListRoute(route)
+    val covered = route == Destinations.ATTACHMENT_VIEWER_ROUTE
     LaunchedEffect(showList) {
         showList.collect { paneNavigation.popBackStack(PANE_EMPTY, inclusive = false) }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val twoPanes = maxWidth >= TWO_PANE_MIN_WIDTH
+        val twoPanes = maxWidth >= TWO_PANE_MIN_WIDTH && !covered
         var listWidth by remember { mutableStateOf(LIST_MIN_WIDTH) }
         val density = LocalDensity.current
         CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {

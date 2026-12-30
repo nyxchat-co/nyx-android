@@ -215,7 +215,9 @@ fun main(args: Array<String>) {
             remember(setup) { window.applyForm(setup, mac) }
             if (mac) ShortcutMenuBar(locale, component.shellCommands::run)
             DisposableEffect(window) {
-                window.acceptMediaDrops(component.composerInbox::offer)
+                window.acceptMediaDrops(component.composerInbox::offer) { over ->
+                    component.composerInbox.onDragOver(over && !component.attachmentDrag.dragging)
+                }
                 onDispose { window.dropTarget = null }
             }
             LaunchedEffect(window) {

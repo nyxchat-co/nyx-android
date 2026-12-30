@@ -55,4 +55,25 @@
     <string name="desktop_unlink_title">Отвязать этот компьютер?</string>
     <string name="desktop_unlink_message">Компьютер выйдет из вашей учётной записи, а Nyx будет стёрт на нём. Сообщения, которые уже на нём, вернуть нельзя.</string>
     <string name="desktop_version">Версия %1$s</string>
+    <string name="desktop_lock_subtitle">Введите PIN, чтобы открыть Nyx.</string>
+    <string name="desktop_lock_wait">Слишком много неверных PIN. Повторить можно через</string>
+    <string name="desktop_lock_warning_title">Осталась одна попытка</string>
+    <string name="desktop_lock_warning_message">Ещё один неверный PIN — и Nyx на время заблокируется. Не торопитесь.</string>
+    <string name="desktop_view_once_title">Откройте на телефоне</string>
+    <string name="desktop_view_once_message">Элемент для однократного просмотра здесь не открывается: это окно не может защитить его от снимков и записи экрана.</string>
+    <string name="desktop_video_position">Позиция видео</string>
+    <string name="desktop_drop_title">Отпустите, чтобы отправить: %1$s</string>
+    <string name="desktop_drop_note">Перед отправкой можно добавить подпись.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">Отправить %d фото</item>
+        <item quantity="few">Отправить %d фото</item>
+        <item quantity="many">Отправить %d фото</item>
+        <item quantity="other">Отправить %d фото</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">Отправить %d элемент</item>
+        <item quantity="few">Отправить %d элемента</item>
+        <item quantity="many">Отправить %d элементов</item>
+        <item quantity="other">Отправить %d элемента</item>
+    </plurals>
 </resources>

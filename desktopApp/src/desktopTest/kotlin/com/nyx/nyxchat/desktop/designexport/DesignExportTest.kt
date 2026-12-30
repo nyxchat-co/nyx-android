@@ -36,7 +36,6 @@ import com.nyx.nyxchat.ui.components.ErrorBanner
 import com.nyx.nyxchat.ui.components.FilterChip
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
-import com.nyx.nyxchat.ui.login.LogInScreen
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.pinsetup.PinSetupUiState
 import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupUiState
@@ -114,12 +113,10 @@ class DesignExportTest {
     ) { mode -> Stage(fresh.component, mode) { CompositionLocalProvider(LocalSetupTopInset provides MacTitleBarHeight, content = content) } }
 
     @Test
-    fun lock() {
-        val component = lockWorld.component
-        capture(Shot("lock", "lock-screen", "default", "com.nyx.nyxchat.ui.login.LogInScreen", "The PIN pad shown whenever the app starts or locks: the person unlocks their account with the PIN.")) { mode ->
-            Stage(component, mode) { LogInScreen(NavigationHandlerImpl(), routeToResume = { null }) }
-        }
-    }
+    fun lock() = lockShots(lockWorld.component)
+
+    @Test
+    fun media() = mediaShots(mediaWorld)
 
     @Test
     fun homeEmpty() {
@@ -335,6 +332,7 @@ class DesignExportTest {
         private lateinit var lockWorld: World
         private lateinit var emptyWorld: World
         private lateinit var account: World
+        private lateinit var mediaWorld: World
 
         @JvmStatic
         @BeforeClass
@@ -351,13 +349,18 @@ class DesignExportTest {
                 it.open()
                 it.seed()
             }
+            mediaWorld = World("media").also {
+                it.open()
+                it.seed()
+                it.seedMedia()
+            }
         }
 
         @JvmStatic
         @AfterClass
         fun finish() {
             if (!Export.enabled) return
-            listOf(fresh, lockWorld, emptyWorld, account).forEach { runCatching { it.close() } }
+            listOf(fresh, lockWorld, emptyWorld, account, mediaWorld).forEach { runCatching { it.close() } }
         }
 
         /** A code-shaped grid of modules, made up here: it decodes to nothing. */

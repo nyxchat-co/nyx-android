@@ -40,6 +40,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
+/** A caption is held to the limits of a text of its chat. */
+internal fun isCaptionTooLong(caption: String): Boolean = caption.length > AppConstants.Validation.MAX_MESSAGE_LENGTH || MessageText.isOverChatBudget(caption)
+
 /**
  * The attachments of the composer (`docs/protocols/attachments.md`, "On the device"): the attach control and its sheet, the
  * pickers and the camera, the selection the chips show, and the send of it, with the warnings a
@@ -131,7 +134,7 @@ internal class ChatAttachments(
         }
         val typed = state.messageInput
         val caption = typed.trim().takeIf { MessageText.hasText(it) }
-        if (caption != null && (caption.length > AppConstants.Validation.MAX_MESSAGE_LENGTH || MessageText.isOverChatBudget(caption))) {
+        if (caption != null && isCaptionTooLong(caption)) {
             chat.showMessage(R.string.error_message_too_long)
             return
         }

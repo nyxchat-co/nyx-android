@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.ui.attachmentviewer.LocalViewerLook
 import com.nyx.nyxchat.ui.chat.ChatHeaderUi
 import com.nyx.nyxchat.ui.chat.ChatLook
 import com.nyx.nyxchat.ui.chat.ChatSearchUi
@@ -59,6 +60,7 @@ import com.nyx.nyxchat.ui.chat.components.searchStatusText
 import com.nyx.nyxchat.ui.components.MutedMark
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.media.LocalMediaWindow
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.ChatMessageBody
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -112,9 +114,17 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             messageFrame = { menu, own, content -> WindowMessage(menu, own, content) },
             marksOnOwnSide = true,
             liveGroupStrip = { WindowGroupStrip(it) },
+            sendWindow = { WindowSendPanel(it) },
+            dropHint = { WindowDropHint(it) },
+            lockedRecording = { elapsed, levels, onDiscard -> WindowRecording(elapsed, levels, onDiscard) },
         )
     }
-    CompositionLocalProvider(LocalChatLook provides look, content = content)
+    CompositionLocalProvider(
+        LocalChatLook provides look,
+        LocalMediaWindow provides { page -> WindowMediaPage(page, alone) },
+        LocalViewerLook provides remember(windowButtons) { windowViewerLook(windowButtons) },
+        content = content,
+    )
 }
 
 /** A call of the group is on. A linked device joins none, so the strip says where it can be joined. */
@@ -136,7 +146,7 @@ internal fun WindowGroupStrip(modifier: Modifier) {
 }
 
 @Composable
-private fun HeaderBar(alone: Boolean, windowButtons: Dp, spacing: Dp, content: @Composable RowScope.() -> Unit) {
+internal fun HeaderBar(alone: Boolean, windowButtons: Dp, spacing: Dp, content: @Composable RowScope.() -> Unit) {
     val colors = NyxTheme.colors
     Column(Modifier.fillMaxWidth().background(colors.background)) {
         Row(

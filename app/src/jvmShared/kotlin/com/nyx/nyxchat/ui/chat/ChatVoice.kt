@@ -355,8 +355,8 @@ internal class ChatVoice(
     private fun ChatUiState.recordingEnded() = copy(voiceRecordingMs = null, voiceCapture = voiceCapture.after(VoiceEvent.END), voiceLevels = emptyList())
 
     companion object {
-        /** How many levels the locked bar's waveform shows. */
-        internal const val VOICE_LEVEL_BARS = 40
+        /** How many levels are held for a waveform: enough bars for a wide window's composer. */
+        internal const val VOICE_LEVEL_BARS = 128
 
         /** How long "Hold to record" stays under the composer after a tap on the mic. */
         internal const val VOICE_HOLD_HINT_MS = 2_000L

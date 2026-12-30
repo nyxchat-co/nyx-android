@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.model.ChatMenuAction
+import com.nyx.nyxchat.ui.attachmentviewer.ViewerMenuUi
 import com.nyx.nyxchat.ui.chat.AttachMenuUi
 import com.nyx.nyxchat.ui.chat.ChatCallEntry
 import com.nyx.nyxchat.ui.chat.ChatMenuUi
@@ -65,6 +66,27 @@ internal fun WindowChatMenu(ui: ChatMenuUi, alone: Boolean, place: LayoutCoordin
         item(NyxIcons.CircleMinus, R.string.whistles_close_action, ui.onCloseWhistle)
         item(NyxIcons.Logout, R.string.group_leave_action, ui.onLeaveGroup)
         WindowMenuItem(NyxIcons.Trash, stringResource(R.string.chat_menu_action_delete), { ui.onAction(ChatMenuAction.DELETE) }, destructive = true)
+    }
+}
+
+/** The menu of the viewer's More button at [place]; Save and Forward stand in the header itself. */
+@Composable
+internal fun WindowViewerMenu(menu: ViewerMenuUi, place: LayoutCoordinates?) {
+    AnchoredMenu(stringResource(R.string.chat_more_options), place, AttachMenuWidth, fromStart = false, onDismiss = menu.onDismiss) {
+        @Composable
+        fun item(icon: NyxGlyph, text: Int, onClick: (() -> Unit)?) {
+            if (onClick != null) WindowMenuItem(icon, stringResource(text), onClick)
+        }
+
+        val actions = menu.actions
+        item(NyxIcons.ArrowBackUp, R.string.chat_reply_action, actions.onReply.takeIf { menu.message.canReply })
+        item(NyxIcons.MessageCircle, R.string.attachment_viewer_show_in_chat, actions.onShowInChat)
+        item(NyxIcons.Photo, R.string.chat_menu_action_media, actions.onAllMedia)
+        item(NyxIcons.InfoCircle, R.string.attachment_viewer_info, actions.onInfo)
+        if (menu.message.canDelete) {
+            WindowMenuDivider()
+            WindowMenuItem(NyxIcons.Trash, stringResource(R.string.chat_menu_action_delete), actions.onDelete, destructive = true)
+        }
     }
 }
 

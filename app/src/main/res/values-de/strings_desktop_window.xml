@@ -55,4 +55,21 @@
     <string name="desktop_unlink_title">Diesen Computer trennen?</string>
     <string name="desktop_unlink_message">Dieser Computer verlässt dein Konto und Nyx wird hier gelöscht. Nachrichten, die er schon hat, lassen sich nicht zurückholen.</string>
     <string name="desktop_version">Version %1$s</string>
+    <string name="desktop_lock_subtitle">Gib deine PIN ein, um Nyx zu öffnen.</string>
+    <string name="desktop_lock_wait">Zu viele falsche PINs. Du kannst es erneut versuchen in</string>
+    <string name="desktop_lock_warning_title">Noch ein Versuch</string>
+    <string name="desktop_lock_warning_message">Eine weitere falsche PIN sperrt Nyx für eine Weile. Lass dir Zeit.</string>
+    <string name="desktop_view_once_title">Öffne es auf deinem Telefon</string>
+    <string name="desktop_view_once_message">Ein Element zur Einmalansicht bleibt hier geschlossen, weil dieses Fenster es nicht vor Screenshots und Aufnahmen schützen kann.</string>
+    <string name="desktop_video_position">Videoposition</string>
+    <string name="desktop_drop_title">Ablegen, um an %1$s zu senden</string>
+    <string name="desktop_drop_note">Du kannst eine Bildunterschrift hinzufügen, bevor etwas gesendet wird.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">%d Foto senden</item>
+        <item quantity="other">%d Fotos senden</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">%d Element senden</item>
+        <item quantity="other">%d Elemente senden</item>
+    </plurals>
 </resources>

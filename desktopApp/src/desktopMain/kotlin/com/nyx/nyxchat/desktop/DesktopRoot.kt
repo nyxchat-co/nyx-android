@@ -75,7 +75,9 @@ import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
 import com.nyx.nyxchat.ui.call.LocalCallPlace
 import com.nyx.nyxchat.ui.call.LocalScreenShare
 import com.nyx.nyxchat.ui.chat.DroppedMedia
+import com.nyx.nyxchat.ui.chat.LocalDragOver
 import com.nyx.nyxchat.ui.chat.LocalDroppedMedia
+import com.nyx.nyxchat.ui.chat.LocalMediaPaste
 import com.nyx.nyxchat.ui.chat.ReceivedImage
 import com.nyx.nyxchat.ui.chat.components.LocalAttachmentDragSource
 import com.nyx.nyxchat.ui.chat.components.LocalPictures
@@ -89,7 +91,7 @@ import com.nyx.nyxchat.ui.hiddenChatsDestination
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
 import com.nyx.nyxchat.ui.inapp.rememberNoticeController
-import com.nyx.nyxchat.ui.login.LogInScreen
+import com.nyx.nyxchat.ui.login.LockWindow
 import com.nyx.nyxchat.ui.modal.GlobalModalsOver
 import com.nyx.nyxchat.ui.navigation.NavigationEvent
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -109,6 +111,7 @@ import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.AboveModals
 import com.nyx.nyxchat.ui.window.CallInfoPane
 import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowModals
@@ -144,12 +147,15 @@ fun DesktopRoot(
     val callPlace = remember { CallPlace() }
     PaneAwareNavigation(navigationHandler, navController, paneNavigation)
     val dropped = remember(component) { component.composerInbox.incoming().map { batch -> droppedOf(batch) } }
+    val pasted = remember(component) { Modifier.pasteMedia(component.composerInbox) }
     CompositionLocalProvider(
         LocalViewModelFactory provides viewModelFactory,
         LocalAssistedFactories provides assistedFactories,
         LocalResourceLocale provides locale,
         LocalPictures provides { model: Any -> component.pictures.load(model) },
         LocalDroppedMedia provides dropped,
+        LocalDragOver provides component.composerInbox.dragOver,
+        LocalMediaPaste provides pasted,
         LocalCallDeviceSelector provides component.callDevices,
         LocalCallPlace provides callPlace,
         LocalScreenShare provides component.screenShare,
@@ -193,7 +199,7 @@ fun DesktopRoot(
                                         else -> NavHost(
                                             navController,
                                             startDestination = startRoute,
-                                            modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
+                                            modifier = pasted.then(modalHaze),
                                         ) {
                                             windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
                                         }
@@ -202,7 +208,8 @@ fun DesktopRoot(
                             }
                             PaywallNotice(component.paywallRequests)
                             VideoCodecNotice(component.video::recheck)
-                            NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), rememberNoticeController(component.authState.isLocked))
+                            val notices = rememberNoticeController(component.authState.isLocked)
+                            AboveModals { NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), notices) }
                         }
                     }
                 }
@@ -235,7 +242,7 @@ private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navCon
 /** The screens of the window itself: the way in, and [home], the two-pane shell. */
 internal fun NavGraphBuilder.windowDestinations(navigationHandler: NavigationHandler, home: @Composable () -> Unit) {
     composable(Destinations.WELCOME) { WelcomeWindow(navigationHandler) }
-    composable(Destinations.LOGIN) { LogInScreen(navigationHandler, routeToResume = { null }) }
+    composable(Destinations.LOGIN) { LockWindow(navigationHandler) }
     composable(Destinations.PIN_CODE_SET_UP) { PinSetupWindow(navigationHandler) }
     composable(Destinations.PRIVACY_LEVEL_SETUP) { PrivacyLevelWindow(navigationHandler) }
     composable(Destinations.APPEARANCE_SETUP) { AppearanceWindow(navigationHandler) }
@@ -305,7 +312,7 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
                     // The search is the chat list's
                     paneNavigation.closeCalls()
                     paneNavigation.closeSettings()
-                    searchMessages(commands, twoPanes)
+                    commands.searchMessages(twoPanes, paneNavigation.currentDestination?.route)
                 }
                 ShortcutCommand.SearchInChat -> commands.chatSearches.tryEmit(Unit)
                 ShortcutCommand.Settings -> paneNavigation.openSettings()
@@ -336,10 +343,10 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
     }
 }
 
-/** Opens the chat list's search of messages, bringing the list back first when the open screen covers it. */
-private fun searchMessages(commands: ShellCommands, listShown: Boolean) {
-    if (!listShown) commands.requestList()
-    commands.requestChatListSearch()
+/** Opens the chat list's search of messages, bringing the list back first when the open screen covers it, as the viewer always does. */
+internal fun ShellCommands.searchMessages(twoPanes: Boolean, paneRoute: String?) {
+    if (!twoPanes || paneRoute == Destinations.ATTACHMENT_VIEWER_ROUTE) requestList()
+    requestChatListSearch()
 }
 
 private fun NavHostController.openChatId(): String? = currentBackStackEntry?.chatId()
