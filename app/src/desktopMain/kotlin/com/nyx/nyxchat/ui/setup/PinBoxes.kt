@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.setup
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
@@ -10,29 +11,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
@@ -50,6 +58,7 @@ private const val EDGE_ALPHA_DARK = 0.3f
 private const val EDGE_ALPHA_LIGHT = 0.18f
 private const val FILL_ALPHA = 0.05f
 private const val CARET_PERIOD_MILLIS = 1100
+private const val SHAKE_MILLIS = 400
 
 /** The PIN typed on a keyboard: a box for each digit, the phone's asterisks in the filled ones and a caret in the next. */
 @Composable
@@ -125,6 +134,54 @@ private fun Caret(still: Boolean) {
         blink
     }
     Box(Modifier.alpha(shown).width(1.5.dp).height(22.dp).background(NyxTheme.colors.content))
+}
+
+/**
+ * The keys of a PIN typed on a keyboard: digits and Backspace, and [onOther] for the rest. A key held down repeats: it types one
+ * digit, or it would fill the PIN and confirm it too.
+ */
+@Composable
+internal fun rememberPinKeys(onDigit: (String) -> Unit, onBackspace: () -> Unit, onOther: (Key) -> Boolean = { false }): (KeyEvent) -> Boolean {
+    var held by remember { mutableStateOf<Key?>(null) }
+    return keys@{ event ->
+        if (event.type == KeyEventType.KeyUp && event.key == held) held = null
+        if (event.type != KeyEventType.KeyDown) return@keys false
+        val repeated = event.key == held
+        held = event.key
+        if (repeated && event.key != Key.Backspace) return@keys true
+        val digit = event.pinDigit()
+        when {
+            digit != null -> onDigit(digit)
+            event.key == Key.Backspace -> onBackspace()
+            else -> return@keys onOther(event.key)
+        }
+        true
+    }
+}
+
+/** The shake of boxes whose PIN was refused, run once each time [trigger] turns on; [onHandled] ends it. */
+@Composable
+internal fun rememberShake(trigger: Boolean, onHandled: () -> Unit): Modifier {
+    val shake = remember { Animatable(0f) }
+    val still = rememberMotionReduced()
+    LaunchedEffect(trigger) {
+        if (!trigger) return@LaunchedEffect
+        if (!still) {
+            shake.animateTo(
+                0f,
+                keyframes {
+                    durationMillis = SHAKE_MILLIS
+                    -10f at 50
+                    10f at 100
+                    -10f at 150
+                    10f at 200
+                    -10f at 250
+                },
+            )
+        }
+        onHandled()
+    }
+    return Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }
 }
 
 /**

@@ -131,7 +131,7 @@ fun HiddenCodeScreen(
 
 /** Asks before the code goes: every hidden chat comes back to the chat list with it. */
 @Composable
-private fun RemoveSecretCodeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoveSecretCodeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ModalFrame(onDismiss = onDismiss) {
         val look = LocalModalLook.current
         Column(

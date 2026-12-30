@@ -25,10 +25,12 @@ import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.components.AvatarGradient
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.BottomSheetModal
+import com.nyx.nyxchat.ui.components.ConfirmationActions
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.FloatingSheetActions
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
 import com.nyx.nyxchat.ui.settings.PictureDraft
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -106,21 +108,32 @@ internal fun ColumnScope.DisplayNameModalContent(
     FloatingSheetActions(
         modifier = Modifier.weight(1f, fill = false),
         buttons = {
-            GlassButton(
-                text = stringResource(R.string.settings_profile_save),
-                onClick = onSave,
-                enabled = canSave,
-                fillMaxWidth = true,
-                size = ButtonSize.Medium,
-                fitOneLine = true,
-            )
-            FlatButton(
-                text = stringResource(R.string.settings_profile_cancel),
-                onClick = onCancel,
-                fillMaxWidth = true,
-                size = ButtonSize.Medium,
-                fitOneLine = true,
-            )
+            // A window's panel has its buttons in a row
+            if (LocalModalLook.current.isWindow) {
+                ConfirmationActions(
+                    confirm = stringResource(R.string.settings_profile_save),
+                    onConfirm = onSave,
+                    cancel = stringResource(R.string.settings_profile_cancel),
+                    onCancel = onCancel,
+                    confirmEnabled = canSave,
+                )
+            } else {
+                GlassButton(
+                    text = stringResource(R.string.settings_profile_save),
+                    onClick = onSave,
+                    enabled = canSave,
+                    fillMaxWidth = true,
+                    size = ButtonSize.Medium,
+                    fitOneLine = true,
+                )
+                FlatButton(
+                    text = stringResource(R.string.settings_profile_cancel),
+                    onClick = onCancel,
+                    fillMaxWidth = true,
+                    size = ButtonSize.Medium,
+                    fitOneLine = true,
+                )
+            }
         },
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)) {

@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
@@ -157,6 +158,9 @@ class PinStepUpPrompt internal constructor(
     }
 }
 
+/** How a window draws the step-up; where it is null, on the phone, the keypad covers the screen. */
+internal val LocalPinStepUpPanel = staticCompositionLocalOf<(@Composable (PinStepUpPrompt, PinStepUpUiState, subtitle: String) -> Unit)?> { null }
+
 /**
  * The prompt of [prompt] as a full-screen dialog over the screen that asked, secured like the
  * other dialogs ([SecureDialogWindow]). Draws nothing while the prompt is hidden. [subtitle] says
@@ -166,6 +170,11 @@ class PinStepUpPrompt internal constructor(
 fun PinStepUpHost(prompt: PinStepUpPrompt, subtitle: String = stringResource(R.string.pin_step_up_subtitle)) {
     val state by prompt.state.collectAsStateWithLifecycle()
     val current = state ?: return
+    val panel = LocalPinStepUpPanel.current
+    if (panel != null) {
+        panel(prompt, current, subtitle)
+        return
+    }
 
     Dialog(
         onDismissRequest = prompt::dismiss,
@@ -201,7 +210,7 @@ internal fun PinStepUpContent(prompt: PinStepUpPrompt, current: PinStepUpUiState
 }
 
 @StringRes
-private fun PinStepUpError.messageRes(): Int = when (this) {
+internal fun PinStepUpError.messageRes(): Int = when (this) {
     PinStepUpError.INCORRECT -> R.string.change_pin_error_incorrect
     PinStepUpError.LOCKED_OUT -> R.string.change_pin_error_locked_out
     PinStepUpError.FAILED -> R.string.pin_step_up_error_failed

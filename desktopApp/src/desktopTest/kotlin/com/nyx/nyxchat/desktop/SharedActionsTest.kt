@@ -53,7 +53,7 @@ class SharedActionsTest {
             NavHost(window, startDestination = Destinations.HOME) { windowDestinations(navigation) { Text("home") } }
             NavHost(pane, startDestination = PANE_EMPTY) {
                 composable(PANE_EMPTY) {}
-                paneDestinations(navigation, pane) {}
+                paneDestinations(navigation, pane)
             }
         }
         waitForIdle()

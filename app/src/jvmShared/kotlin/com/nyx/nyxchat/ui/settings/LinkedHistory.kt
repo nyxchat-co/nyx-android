@@ -9,6 +9,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.domain.devices.LeftNotice
@@ -21,9 +22,12 @@ import com.nyx.nyxchat.ui.security.PinStepUpHost
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Where a linked device is with leaving its account by itself. */
@@ -38,6 +42,7 @@ class LinkedHistoryViewModel @Inject constructor(
     private val leaver: dagger.Lazy<DeviceLeaver>,
     private val left: LeftNotice,
     pinStepUp: PinStepUp,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : BaseViewModel() {
 
     val stepUp = pinStepUp.prompt(viewModelScope)
@@ -58,9 +63,17 @@ class LinkedHistoryViewModel @Inject constructor(
     fun onUnlinkConfirmed() {
         if (_leaving.value != LeaveStep.CONFIRMING) return
         _leaving.value = LeaveStep.LEAVING
-        launchWithErrorHandling(onError = { _leaving.value = LeaveStep.IDLE }) {
-            left.send()
-            leaver.get().leave()
+        // Not this screen's: once the others are told, the erase follows even if it is left
+        appScope.launch {
+            try {
+                left.send()
+                leaver.get().leave()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _leaving.value = LeaveStep.IDLE
+                handleError(e)
+            }
         }
     }
 
