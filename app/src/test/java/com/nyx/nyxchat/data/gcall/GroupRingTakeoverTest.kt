@@ -5,6 +5,8 @@ import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEvent
@@ -68,7 +70,13 @@ class GroupRingTakeoverTest {
         private val began = mutableMapOf<String, Long>()
         private var callId = CALL
         private val known = mutableMapOf<String, GroupCall>()
-        private val calls: GroupCallRepository = mock { onBlocking { get(any()) } doSuspendableAnswer { known[it.getArgument(0)] } }
+        private var databaseOpen = true
+        private val calls: GroupCallRepository = mock {
+            onBlocking { get(any()) } doSuspendableAnswer {
+                if (!databaseOpen) throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE)
+                known[it.getArgument(0)]
+            }
+        }
         private val chat = ConversationEntity(id = GROUP, displayName = "G", participants = "[]", timestamp = 0, type = "GROUP", isHidden = hidden, mutedUntil = Long.MAX_VALUE.takeIf { muted })
         private val conversations: ConversationDao = mock { onBlocking { getConversationById(GROUP) } doReturn chat }
         private val members: GroupMemberDao = mock {
@@ -145,16 +153,23 @@ class GroupRingTakeoverTest {
             pass(0)
         }
 
+        /** The app lock: the session closes with the keys still there, then the database, and Navia after it. */
         suspend fun locks() {
-            oneToOne.environment.closeKeys()
+            oneToOne.environment.sessionUsable = false
             announcer.onLocked()
             oneToOne.handle(CallEvent.AppLocked)
             oneToOne.handle(CallEvent.SessionClosed)
+            databaseOpen = false
+            pass(250)
+            oneToOne.environment.closeKeys()
         }
 
-        fun opens() {
-            oneToOne.environment.keysOpen = true
-            oneToOne.environment.sessionUsable = true
+        /** A PIN: the database is there for the session that opens, and Navia after it. */
+        suspend fun opens() {
+            databaseOpen = true
+            oneToOne.handle(CallEvent.SessionOpened)
+            pass(250)
+            oneToOne.environment.openKeys()
         }
 
         suspend fun answer() = oneToOne.handle(CallEvent.AnswerTapped)
@@ -164,7 +179,7 @@ class GroupRingTakeoverTest {
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
 
         /** The Decline of the group call's own ring. */
-        fun declinesGroupRing() = announcer.stopRing(callId)
+        fun declinesGroupRing(id: String = callId) = announcer.stopRing(id)
 
         /** The person joined the call that rang here, and leaves it. */
         fun joinsAndLeaves() {
@@ -391,6 +406,14 @@ class GroupRingTakeoverTest {
             assertEquals(emptyList<String>(), got())
             backlog(500)
         },
+        Row("answered, and the keyguard locks with no event before the start is read: it rings, and does not join", listOf("group ring")) {
+            wake()
+            answer()
+            ring()
+            oneToOne.environment.keyguardLocked = true
+            start()
+            pass(250)
+        },
         Row("over when it is read, not answered", listOf("missed"), CallPhase.ENDED) {
             wake()
             start()
@@ -499,6 +522,17 @@ class GroupRingTakeoverTest {
             ring()
             locks()
             pass(50_000)
+        },
+        Row("answered, locked, and answered again with the PIN", listOf("joined")) {
+            wake()
+            answer()
+            ring()
+            locks()
+            opens()
+            answer()
+            oneToOne.handle(CallEvent.PinVerified)
+            start()
+            pass(250)
         },
         Row("answered before the lock, and the start comes after it", listOf("missed")) {
             wake()
@@ -820,6 +854,25 @@ class GroupRingTakeoverTest {
 
                     assertEquals(case, ending.second + "joined", phone.got())
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `what is known of a call's ring is kept for the calls heard of last`() {
+        for ((later, got) in listOf(63 to emptyList(), 64 to listOf("group ring"))) {
+            runTest {
+                val phone = Phone(this)
+                phone.callBegins()
+                phone.declinesGroupRing()
+
+                repeat(later) { phone.declinesGroupRing("another $it") }
+                phone.wake()
+                phone.ring()
+                phone.start()
+                phone.pass(250)
+
+                assertEquals("$later later calls", got, phone.got())
             }
         }
     }
