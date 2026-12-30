@@ -44,6 +44,7 @@ class HiddenRings @Inject constructor(
     }
 
     internal companion object {
-        const val NOTICE_MS = 3_000L
+        /** Well past the time a launched screen has to show, so one still on its way is not taken for a hidden ring. */
+        const val NOTICE_MS = 2 * CallRinger.LAUNCH_TIMEOUT_MS
     }
 }

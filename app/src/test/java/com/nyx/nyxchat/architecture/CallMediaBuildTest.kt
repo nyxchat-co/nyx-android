@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Ratchet for the build wiring and the boundaries of the call media engine (`docs/protocols/calls.md`, "Media",
- * the calls protocol). It reads the build files and the main sources as text, so it runs on the plain JVM;
+ * Ratchet for the build wiring and the boundaries of the call media engine (`docs/protocols/calls.md`, "Media").
+ * It reads the build files and the main sources as text, so it runs on the plain JVM;
  * the Test tasks declare the three build files as inputs, so a cached result cannot hide a change
  * to them.
  *

@@ -19,7 +19,7 @@ import org.junit.Test
  * The lock path, the owed results of an ended call, the TURN refresh retry, the camera of a video
  * upgrade and the push-ring adoption rules (`docs/protocols/calls.md`, "Mediator control plane").
  */
-class CallManagerReviewFixesTest {
+class CallManagerLockAndOwedResultsTest {
 
     private val callId = CallIds.MID_ID
 

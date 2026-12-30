@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.dao.RingFact
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -140,7 +141,7 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
 internal class RingPass(val rings: Map<String, Boolean>, val changed: List<String>, val nextExpiry: Long?)
 
 internal fun ringPass(before: Map<String, Boolean>, facts: List<RingFact>, now: Long): RingPass {
-    val rings = facts.associate { it.id to ReceiveDidAttributesReader.rings(it.mutedUntil, it.isHidden, it.members, now) }
+    val rings = facts.associate { it.id to GroupCallRules.rings(it.mutedUntil, it.isHidden, it.members, now) }
     val changed = rings.filter { (id, now) -> before[id]?.let { it != now } == true }.keys.toList()
     val nextExpiry = facts.mapNotNull { it.mutedUntil }.filter { it > now && it != Conversation.MUTED_ALWAYS }.minOrNull()
     return RingPass(rings, changed, nextExpiry)

@@ -9,12 +9,14 @@ import com.nyx.nyxchat.domain.call.CAROL
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.CallQuality
+import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.call.FakeCallEnvironment
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.offer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -32,11 +35,32 @@ import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** What the microphone switch of one call leaves to the call that takes its place. */
+/** What the microphone switch keeps: through a write of the other controls, and from one call to the next. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestNyxChatApplication::class)
 class NextCallMicrophoneTest {
+
+    @Test
+    fun `a mute tapped while a route change is being written survives it`() = runTest {
+        // Given routes that are read while the new controls are built, which is when the tap comes
+        val audio = MutableStateFlow(CallAudio())
+        val calls = runtime(engine(), this, audio)
+        runCurrent()
+
+        // When
+        audio.value = mock {
+            on { routes } doAnswer {
+                calls.setMuted(true)
+                setOf(CallRoute.SPEAKER)
+            }
+        }
+        runCurrent()
+
+        // Then
+        assertEquals(true, calls.controls.value.muted)
+        assertEquals(setOf(CallRoute.SPEAKER), calls.controls.value.routes)
+    }
 
     @Test
     fun `a second caller's call starts unmuted, answered from the strip or rung after the first, and glare keeps the mute`() {
@@ -88,7 +112,7 @@ class NextCallMicrophoneTest {
         on { quality } doReturn MutableStateFlow(CallQuality.GOOD)
     }
 
-    private fun runtime(engine: CallMediaEngine, test: TestScope) = CallRuntime(
+    private fun runtime(engine: CallMediaEngine, test: TestScope, routes: Flow<CallAudio> = emptyFlow()) = CallRuntime(
         environment = FakeCallEnvironment(),
         clock = { test.testScheduler.currentTime },
         seen = mock(),
@@ -112,7 +136,7 @@ class NextCallMicrophoneTest {
         mailboxes = { mock() },
         system = {
             mock<CallSystem> {
-                on { audio } doReturn emptyFlow()
+                on { audio } doReturn routes
                 on { systemMuted } doReturn emptyFlow()
             }
         },

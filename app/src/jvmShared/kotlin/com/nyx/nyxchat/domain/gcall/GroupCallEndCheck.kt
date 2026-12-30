@@ -73,7 +73,10 @@ class GroupCallEndCheck @Inject constructor(
     private companion object {
         const val TAG = "GCALL_FLOW"
 
-        /** Past the 10 s the mediator keeps a count. */
-        const val AGAIN_MS = 11_000L
+        /** How long the mediator keeps a room's count. */
+        const val COUNT_KEPT_MS = 10_000L
+
+        /** Past [COUNT_KEPT_MS], so the second look is answered with a new count. */
+        const val AGAIN_MS = COUNT_KEPT_MS + 1_000L
     }
 }

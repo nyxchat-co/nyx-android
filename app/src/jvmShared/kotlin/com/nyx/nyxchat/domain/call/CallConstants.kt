@@ -3,8 +3,8 @@ package com.nyx.nyxchat.domain.call
 import com.nyx.nyxchat.domain.call.model.CallSignal
 
 /**
- * The call constants of `docs/protocols/calls.md`, "State machine", the only normative source of them, plus the message
- * limits of the calls protocol and the limits of the calls protocol that the state machine applies. Every duration
+ * The call constants of `docs/protocols/calls.md`, "State machine", the only normative source of them, plus the limits
+ * on a message and those the state machine applies. Every duration
  * is in milliseconds on the monotonic clock, except the relay `ttl_s` values, which travel in
  * seconds.
  */

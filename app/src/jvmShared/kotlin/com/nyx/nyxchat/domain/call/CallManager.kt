@@ -37,8 +37,8 @@ import kotlinx.coroutines.sync.withLock
 import java.util.EnumMap
 
 /**
- * The call state machine of `docs/protocols/calls.md`, "State machine", with its freshness and dedupe rules, glare
- * and perfect negotiation of the calls protocol and the callee's silence of the calls protocol. Pure Kotlin: the media
+ * The call state machine of `docs/protocols/calls.md`, "State machine", with its freshness and dedupe rules, glare,
+ * perfect negotiation and the callee's silence. Pure Kotlin: the media
  * engine, the signal sender, the TURN client, the call log and Telecom sit behind [effects] and
  * [CallEvent]s, the key and lock state behind [CallEnvironment], `call_seen` behind
  * [CallSeenStore], and every timer runs on [CallClock], the monotonic clock.

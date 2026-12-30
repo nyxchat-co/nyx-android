@@ -147,7 +147,7 @@ class CallRuntime @Inject constructor(
                 if (rings) {
                     surface.get().pushRingStarted()
                 } else {
-                    // The missed call of the ring goes out on a way of its own, and the foreground holds for 700 ms after a call screen closes
+                    // The missed call of the ring goes out on a way of its own, and the foreground holds after a call screen closes
                     delay(PUSH_RING_SETTLED_MS)
                     surface.get().pushRingOver(opened = read || (environment.inForeground() && control.connection.value?.session != null))
                 }
@@ -370,7 +370,10 @@ class CallRuntime @Inject constructor(
     private companion object {
         const val TAG = "CallRuntime"
         const val MS_PER_S = 1_000L
-        const val PUSH_RING_SETTLED_MS = 1_000L
+
+        /** How long the process still counts as in the foreground after a call screen closes. */
+        const val FOREGROUND_HOLD_MS = 700L
+        const val PUSH_RING_SETTLED_MS = FOREGROUND_HOLD_MS + 300L
 
         /** A `seq` no live call of the dead process can have used, so the peer's redelivery window does not drop the `end`. */
         const val INTERRUPTED_END_SEQ = 1_000_000L

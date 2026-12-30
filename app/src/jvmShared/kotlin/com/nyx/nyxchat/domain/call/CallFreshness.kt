@@ -38,7 +38,7 @@ object CallFreshness {
     }
 
     /**
-     * the calls protocol, tying a push-woken ring to its offer without a token: an outcome the user gave at
+     * Ties a push-woken ring to its offer without a token: an outcome the user gave at
      * [outcomeAtMs] (a decline, or a ring that reached its deadline) belongs to every drained
      * offer whose queue entry predates it, `receipt − age_ms ≤ outcome time`.
      */
@@ -101,7 +101,7 @@ object InterruptedCalls {
 
     /**
      * Whether a row created at [createdAtWallMs] gets the best-effort `end{failed}` at
-     * [nowWallMs]. Both are the wall-clock `created_at` of the calls protocol, which survives a reboot where
+     * [nowWallMs]. Both are wall-clock times, as the row's `created_at` is, which survives a reboot where
      * the monotonic clock does not; a row that appears to come from the future gets none.
      */
     fun shouldSendEnd(createdAtWallMs: Long, nowWallMs: Long): Boolean = nowWallMs - createdAtWallMs in 0 until CallConstants.INTERRUPTED_END_WINDOW_MS

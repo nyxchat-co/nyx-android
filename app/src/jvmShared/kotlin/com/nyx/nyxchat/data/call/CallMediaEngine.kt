@@ -38,7 +38,7 @@ import javax.inject.Singleton
  * The media engine of `docs/protocols/calls.md`, "Media": it carries out the media [CallEffect]s of
  * `CallManager` on a [PeerLink] and reports back through [CallEventSink].
  *
- * Every rule of the calls protocol is applied here, in JVM-tested code, and none in the libwebrtc adapter:
+ * Every media rule of the protocol is applied here, in JVM-tested code, and none in the libwebrtc adapter:
  * - the TURN URL filter on every grant ([RelayPeerConfig.from]); a grant with no TURN URL left,
  *   or a configuration libwebrtc refuses, is `MediaFailed`;
  * - the receiver's candidate filter on every remote description and candidate, before the link

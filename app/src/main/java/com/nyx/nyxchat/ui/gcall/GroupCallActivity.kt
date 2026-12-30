@@ -5,19 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import com.nyx.nyxchat.domain.call.CallController
@@ -30,26 +24,19 @@ import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallState
-import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.StartedActivities
+import com.nyx.nyxchat.ui.call.ChatAfterCall
 import com.nyx.nyxchat.ui.call.ConnectingCall
 import com.nyx.nyxchat.ui.call.callBackdrop
 import com.nyx.nyxchat.ui.call.closeWhenEndedUnseen
 import com.nyx.nyxchat.ui.call.openChatAfterCall
+import com.nyx.nyxchat.ui.call.setCallWindowContent
 import com.nyx.nyxchat.ui.call.showOverLockScreen
-import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
 import com.nyx.nyxchat.ui.platform.afterUnlock
 import com.nyx.nyxchat.ui.security.AppLockObserver
-import com.nyx.nyxchat.ui.security.LocalScreenSecurity
-import com.nyx.nyxchat.ui.security.applyScreenSecurity
-import com.nyx.nyxchat.ui.security.excludeFromAutofill
-import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
-import com.nyx.nyxchat.ui.theme.MyApplicationTheme
-import com.nyx.nyxchat.ui.theme.applyWindowTheme
-import com.nyx.nyxchat.ui.theme.nyxColorsFor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,6 +75,7 @@ class GroupCallActivity : ComponentActivity() {
     lateinit var chatRequests: PendingChatRequestStore
 
     private val viewModel: GroupCallViewModel by viewModels()
+    private val afterCall: ChatAfterCall by viewModels()
 
     /** The join the window was started for, or null when it only shows the call that is on. */
     private var asked by mutableStateOf<GroupCallJoin?>(null)
@@ -98,20 +86,21 @@ class GroupCallActivity : ComponentActivity() {
     /** A join waits for the phone to be unlocked, so there is no call to show yet. */
     private var unlocking by mutableStateOf(false)
 
-    /** The call was answered from its ring while the app had no window of its own to go back to. */
-    private var answeredClosed = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
-        window.applyScreenSecurity(observeScreenSecurity().value)
-        window.excludeFromAutofill()
-        hideRecentsThumbnail()
-        lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
         // Only a first start joins: a recreation shows the call the first start made, or the ring while it goes on
         if (!takeRing(intent) && savedInstanceState == null && (intent.action == ACTION_RING || !startJoin(intent))) {
             finish()
             return
+        }
+        // After the ring or the join is known: with neither, the screen closes the window
+        setCallWindowContent(observeScreenSecurity) {
+            val rung = rungFor
+            when {
+                rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                unlocking -> Box(Modifier.callBackdrop()) { ConnectingCall(onHangUp = ::finishAndRemoveTask) }
+                else -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::close)
+            }
         }
         lifecycleScope.launch { ringer.ringing.collect { rings -> if (rungFor?.let { it !in rings } == true) finishAndRemoveTask() } }
         lifecycleScope.launch {
@@ -128,23 +117,6 @@ class GroupCallActivity : ComponentActivity() {
         closeWhenEndedUnseen(viewModel.state.map { it.phase == GroupCallPhase.ENDED && it.failure != GroupCallFailure.NEEDS_SUBSCRIPTION }) {
             viewModel.dismiss()
             finishAndRemoveTask()
-        }
-        setContent {
-            val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
-            MyApplicationTheme(themeMode = ThemeMode.DARK) {
-                CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        ModalHazeWindow {
-                            val rung = rungFor
-                            when {
-                                rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
-                                unlocking -> Box(Modifier.callBackdrop()) { ConnectingCall(onHangUp = ::finishAndRemoveTask) }
-                                else -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::close)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -185,7 +157,7 @@ class GroupCallActivity : ComponentActivity() {
         // Hung up while this window was on its way
         if (directCalls.state.value.handOver.endsJoin(join)) return false
         asked = join
-        answeredClosed = join.origin == GroupCallOrigin.RING && !StartedActivities.appIsOpen
+        afterCall.onGroupJoin(join.origin)
         return true
     }
 
@@ -209,7 +181,7 @@ class GroupCallActivity : ComponentActivity() {
     private fun close() {
         chatAfterCall(
             viewModel.state.value,
-            answeredClosed = answeredClosed && !StartedActivities.appIsOpen,
+            answeredClosed = afterCall.groupAnsweredClosed && !StartedActivities.appIsOpen,
             inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
             phoneLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true,
         )?.let { openChatAfterCall(it, chatRequests) }

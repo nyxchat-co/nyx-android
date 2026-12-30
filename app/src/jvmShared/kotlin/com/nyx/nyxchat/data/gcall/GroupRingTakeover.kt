@@ -65,7 +65,7 @@ class GroupRingTakeover @Inject constructor(
     private val mediator: dagger.Lazy<WebSocketRepository>,
     @ApplicationScope private val scope: CoroutineScope,
     private val monotonic: CallClock,
-    private val clock: StorageClock,
+    private val wallClock: StorageClock,
 ) {
     /** The calls whose `gcall-ring` decides what the person sees, for good. */
     private val taken = ConcurrentHashMap.newKeySet<String>()
@@ -94,7 +94,7 @@ class GroupRingTakeover @Inject constructor(
             show(call, false)
             return true
         }
-        val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), clock.nowMillis() - call.receivedAtMs)
+        val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), wallClock.nowMillis() - call.receivedAtMs)
         // Read before [taken]: a ring that is claimed in between has its call there already
         val ring = generic.get().besideStart(queuedAt)
         return when (GroupRingMerge.onStart(call.callId in taken, ring?.let { generic.get().look(it, queuedAt) } ?: GenericRing.NONE)) {
@@ -123,7 +123,7 @@ class GroupRingTakeover @Inject constructor(
         when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId)).takeIf { live || it == StartStep.MISSED }) {
             StartStep.ANNOUNCE -> show(call, true)
             // As old as makes the announcer look into the room first
-            StartStep.RING_AFTER_ANSWER -> show(call.aged(CallConstants.QUEUED_OFFER_MIN_AGE_MS), settle(ring, seen, over = false))
+            StartStep.RING_AFTER_ANSWER -> show(call.aged(GroupCallRules.PEEK_MIN_AGE_MS), settle(ring, seen, over = false))
             StartStep.MISSED -> if (settle(ring, seen, over = false)) ringer.missed(call.callId)
             else -> show(call, false)
         }
@@ -132,7 +132,7 @@ class GroupRingTakeover @Inject constructor(
     /** Whether a ring wake is sent for the group, by what its DID was last advertised with. */
     private suspend fun wakes(groupId: String): Boolean {
         val chat = conversations.get().getConversationById(groupId)?.let { ConversationMapper.toDomainModel(it) } ?: return false
-        return !chat.isMutedAt(clock.nowMillis()) && !chat.isHidden && members.get().getMemberCount(groupId) <= GroupCallRules.RING_MAX_MEMBERS
+        return GroupCallRules.rings(chat.mutedUntil, chat.isHidden, members.get().getMemberCount(groupId), wallClock.nowMillis())
     }
 
     /** Whether [call] may ring from its start now: not beside a generic ring. */
@@ -200,7 +200,7 @@ class GroupRingTakeover @Inject constructor(
                     // An answer whose ring went before the call was found is asked again
                     ringer.answered(ring.callId, confirmed = seen == GenericRing.ANSWERED && claimed.addressConfirmed)
                 }
-                Outcome.RING -> call?.let { show(it.aged(if (seen.isUp) monotonic.elapsedRealtimeMs() - queuedAt else CallConstants.QUEUED_OFFER_MIN_AGE_MS), true) }
+                Outcome.RING -> call?.let { show(it.aged(if (seen.isUp) monotonic.elapsedRealtimeMs() - queuedAt else GroupCallRules.PEEK_MIN_AGE_MS), true) }
                 Outcome.NOTICE -> showWithoutRing(ring.callId, show)
                 Outcome.MISSED -> ringer.missed(ring.callId)
                 Outcome.OVER -> when {
@@ -250,7 +250,7 @@ class GroupRingTakeover @Inject constructor(
 
     /** This call as one that began [ageMs] ago by the phone's own clock, which every rule of a ring reads. */
     private fun GroupCall.aged(ageMs: Long): GroupCall {
-        val began = clock.nowMillis() - ageMs
+        val began = wallClock.nowMillis() - ageMs
         return GroupCall(callId, groupId, starterDid, media, status, secret, began, began, endedAtMs, ownStart, joinedAtMs)
     }
 
@@ -273,6 +273,8 @@ class GroupRingTakeover @Inject constructor(
         const val TAG = "GroupRing"
         const val START_WAIT_MS = 10_000L
         const val RING_BEHIND_START_MS = 1_500L
-        const val POLL_MS = 250L
+
+        /** Each look renews the claim's hold, so many fit in one, the reads between two looks included. */
+        const val POLL_MS = CallConstants.CLAIM_HOLD_MS / 8
     }
 }

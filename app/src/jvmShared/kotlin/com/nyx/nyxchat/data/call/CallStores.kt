@@ -91,7 +91,7 @@ class CallLogStore @Inject constructor(
         return interrupted.filter { (it.direction == CallDirection.OUTGOING.name || it.connectedAt != null) && InterruptedCalls.shouldSendEnd(it.createdAt, now) }
     }
 
-    /** The daily prune of the calls protocol: log rows past 90 days and `call_seen` rows past their expiry. */
+    /** The daily prune: log rows past 90 days and `call_seen` rows past their expiry. */
     suspend fun prune() {
         val now = wallClockMs.nowMs()
         dao.get().pruneBefore(now - CallConstants.CALL_LOG_RETENTION_MS)

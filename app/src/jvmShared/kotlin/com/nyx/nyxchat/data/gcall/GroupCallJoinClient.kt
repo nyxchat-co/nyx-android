@@ -111,7 +111,7 @@ class GroupCallJoinClient internal constructor(
     /** A seat in [room], after [failed] requests of the same call in a row: a call that begins knows of no failure of the one before. */
     suspend fun join(room: String, auth: String, pid: String, failed: Int = 0): GroupCallJoinResult = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).put("pid", pid).toString().toRequestBody(JSON)
-        val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + spareOf(failed)) } ?: Answer.TIMED_OUT
+        val answer = withTimeoutOrNull(joinAttemptMs) { send(room, JOIN_PATH, body, answeredHost.get() + spareOf(failed)) } ?: Answer.TimedOut
         val grant = if (answer.code in 200..299) parseGrant(answer.text) else null
         if (grant != null) return@withContext GroupCallJoinResult.Granted(grant)
         synchronized(held) { held[room]?.let { it.lostRequests++ } }
@@ -132,9 +132,9 @@ class GroupCallJoinClient internal constructor(
     }
 
     private fun outcomeOf(answer: Answer): Int = when {
-        answer === Answer.TIMED_OUT -> DiagGroupJoin.TIMED_OUT
-        answer === Answer.NO_TOR -> DiagGroupJoin.TOR_NOT_RUNNING
-        answer === Answer.NONE -> DiagGroupJoin.NO_ANSWER
+        answer == Answer.TimedOut -> DiagGroupJoin.TIMED_OUT
+        answer == Answer.NoTor -> DiagGroupJoin.TOR_NOT_RUNNING
+        answer == Answer.None -> DiagGroupJoin.NO_ANSWER
         answer.code >= 500 -> DiagGroupJoin.HTTP_5XX
         answer.code >= 400 -> DiagGroupJoin.HTTP_4XX
         else -> DiagGroupJoin.BAD_ANSWER
@@ -149,8 +149,8 @@ class GroupCallJoinClient internal constructor(
     suspend fun peek(room: String, auth: String, patient: Boolean): GroupCallPeek = withContext(Dispatchers.IO) {
         val body = JSONObject().put("room", room).put("auth", auth).toString().toRequestBody(JSON)
         val host = answeredHost.get() + spareOf(failedPeeks.get())
-        val answer = withTimeoutOrNull(if (patient) joinAttemptMs else peekBudgetMs) { send(room, PEEK_PATH, body, host) } ?: Answer.TIMED_OUT
-        val lost = answer === Answer.TIMED_OUT || answer === Answer.NONE
+        val answer = withTimeoutOrNull(if (patient) joinAttemptMs else peekBudgetMs) { send(room, PEEK_PATH, body, host) } ?: Answer.TimedOut
+        val lost = answer == Answer.TimedOut || answer == Answer.None
         if (lost || answer.code >= 500) failedPeeks.incrementAndGet()
         if (lost && patient) synchronized(held) { held[room]?.let { it.lostRequests++ } }
         when (answer.code) {
@@ -175,26 +175,29 @@ class GroupCallJoinClient internal constructor(
         }
     }
 
-    private class Answer(val code: Int, val text: String? = null, val retryAfterSeconds: Long? = null) {
-        companion object {
-            /** No server answered: the connection failed, the time was up, or Tor carries nothing now. */
-            val NONE = Answer(0)
-            val TIMED_OUT = Answer(0)
-            val NO_TOR = Answer(0)
-        }
+    private sealed class Answer(val code: Int, val text: String? = null, val retryAfterSeconds: Long? = null) {
+        class Received(code: Int, text: String?, retryAfterSeconds: Long?) : Answer(code, text, retryAfterSeconds)
+
+        /** No server answered: the connection failed, or there is no address to ask. */
+        data object None : Answer(0)
+
+        data object TimedOut : Answer(0)
+
+        /** Tor carries nothing now. */
+        data object NoTor : Answer(0)
     }
 
     /** The answer to [body] at [path] on the route of the level, over Tor from the onion host at [host], counted round. */
     private suspend fun send(room: String, path: String, body: okhttp3.RequestBody, host: Int): Answer = if (route.isTor) sendOnion(room, path, body, host) else sendClearnet(path, body)
 
     private suspend fun sendClearnet(path: String, body: okhttp3.RequestBody): Answer {
-        val url = origin?.newBuilder()?.encodedPath(path)?.query(null)?.fragment(null)?.build() ?: return Answer.NONE
+        val url = origin?.newBuilder()?.encodedPath(path)?.query(null)?.fragment(null)?.build() ?: return Answer.None
         return post(clearnet, url, body)
     }
 
     private suspend fun sendOnion(room: String, path: String, body: okhttp3.RequestBody, host: Int): Answer {
         val hosts = onionHosts.hosts
-        if (hosts.isEmpty()) return Answer.NONE
+        if (hosts.isEmpty()) return Answer.None
         hold(room)
         var client: OkHttpClient? = null
         try {
@@ -212,9 +215,9 @@ class GroupCallJoinClient internal constructor(
             }
             return answer
         } catch (e: TorNotRunningException) {
-            return Answer.NO_TOR
+            return Answer.NoTor
         } catch (e: TorEngineException) {
-            return Answer.NO_TOR
+            return Answer.NoTor
         } finally {
             client?.dispatcher?.executorService?.shutdown()
             client?.connectionPool?.evictAll()
@@ -229,13 +232,13 @@ class GroupCallJoinClient internal constructor(
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(
                 object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = continuation.resume(Answer.NONE)
+                    override fun onFailure(call: Call, e: IOException) = continuation.resume(Answer.None)
 
                     override fun onResponse(call: Call, response: Response) {
                         val answer = try {
                             response.use(::answerOf)
                         } catch (e: IOException) {
-                            Answer.NONE
+                            Answer.None
                         }
                         continuation.resume(answer)
                     }
@@ -253,7 +256,7 @@ class GroupCallJoinClient internal constructor(
                 if (source.buffer.size > MAX_RESPONSE_BYTES) null else source.buffer.readUtf8()
             }
         }
-        return Answer(response.code, text, response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.coerceAtMost(MAX_RETRY_AFTER_S))
+        return Answer.Received(response.code, text, response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.coerceAtMost(MAX_RETRY_AFTER_S))
     }
 
     companion object {
