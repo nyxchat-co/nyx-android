@@ -105,6 +105,7 @@ class WebSocketManagerOnionRouteTest {
     /** When set, [prepare] waits for it before it answers, even if its caller is cancelled. */
     private var prepareGate: CompletableDeferred<Unit>? = null
     private var sessionsEnded = 0
+    private var authenticated = 0
 
     private class RecordingSolver : PowSolver {
         val calls = mutableListOf<Triple<Int, String, Int>>()
@@ -125,7 +126,7 @@ class WebSocketManagerOnionRouteTest {
             val route = store.route
             events += "prepare:${route.name.lowercase()}"
             prepareGate?.let { gate -> withContext(NonCancellable) { gate.await() } }
-            if (route == MediatorRoute.ONION && !torReady) return null
+            if (route == MediatorRoute.ONION && !torReady) throw RouteNotReadyException()
             return object : MediatorDial {
                 override val route = route
 
@@ -143,6 +144,10 @@ class WebSocketManagerOnionRouteTest {
                     return socket
                 }
             }
+        }
+
+        override fun onAuthenticated() {
+            authenticated++
         }
 
         override fun endSession() {
@@ -312,6 +317,7 @@ class WebSocketManagerOnionRouteTest {
 
         assertTrue(manager.isConnected.value)
         assertTrue(store.onionEstablished)
+        assertEquals("the onion route hears that its socket authenticated", 1, authenticated)
         manager.onRouteChanged()
         runCurrent()
         openWith(1, onionHello(NEXT_CHALLENGE))
@@ -520,15 +526,39 @@ class WebSocketManagerOnionRouteTest {
     fun `the attempt number grows with each failed try, so the next onion host is used`() = runTest {
         stubNavia()
         store = routeStore(torForAll = true)
-        torReady = false
         val manager = manager()
 
         manager.connect()
-        advanceTimeBy(20_000)
+        runCurrent()
+        listeners[0].onFailure(sockets[0], java.io.IOException(), null)
+        advanceTimeBy(1_001)
+        listeners[1].onFailure(sockets[1], java.io.IOException(), null)
+        advanceTimeBy(2_001)
+
+        assertEquals(listOf(0, 1, 2), attempts)
+    }
+
+    @Test
+    fun `while Tor is not ready the dial is asked every second, and the backoff does not move on`() = runTest {
+        stubNavia()
+        store = routeStore(torForAll = true)
+        torReady = false
+        val manager = manager()
+        manager.connect()
+
+        advanceTimeBy(5 * 60_000L)
         runCurrent()
 
-        assertTrue(attempts.size >= 3)
-        assertEquals(attempts.indices.toList().take(3), attempts.take(3))
+        assertEquals("one ask a second", 301, attempts.size)
+        assertEquals("no try was counted", setOf(0), attempts.toSet())
+
+        torReady = true
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals("Tor ready: dialled within a second", 1, sockets.size)
+        listeners[0].onFailure(sockets[0], java.io.IOException(), null)
+        advanceTimeBy(1_001)
+        assertEquals("the first failed dial waits the first delay", 2, sockets.size)
     }
 
     @Test

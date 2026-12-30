@@ -80,6 +80,11 @@ socket and for blobs; the AUTH adds `"account": "main"`). It is off until chosen
 read counts as on, and nothing but the person's confirmed action ever moves a chat back to the clearnet. With it
 on, link previews are off and every clearnet client of the app refuses requests before any DNS lookup.
 
+Its socket pings every 30 s (a whistle's every 20 s), and its open, from the SOCKS connect to the answer of the
+upgrade, ends after 90 s. While Tor is still starting no dial is made and no backoff is counted (a Tor that cannot be
+started backs off as a failed dial does); after two dials that did not authenticate, the socket's port is closed and
+opened again, so the next one takes another circuit.
+
 Calls are offered on that main onion session too: it lists `call/2` and `ice-servers/1`, the call signals and TURN
 requests travel over Tor, and only the call's media leaves it, from the phone's own address to the Nyx call relay.
 A call never changes the privacy level. Before it, on both sides, the app shows the IP sheet (our DID is a mailbox, or

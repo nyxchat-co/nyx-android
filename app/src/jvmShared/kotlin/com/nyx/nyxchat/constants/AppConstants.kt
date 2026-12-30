@@ -192,6 +192,24 @@ object AppConstants {
         const val ONION_TOR_WAIT_MS = 30_000L
 
         /**
+         * The WebSocket ping of the main socket over Tor, which is also how long a pong may take. A
+         * weak onion circuit can need more than the 20 s of the whistle and wake sockets; the
+         * mediator drops a socket silent for 50 s.
+         */
+        const val ONION_PING_INTERVAL_S = 30L
+
+        /** How many dials of the main socket over Tor may end without authenticating before the next one takes a circuit of its own. */
+        const val ONION_DIALS_PER_CIRCUIT = 2
+
+        /**
+         * How long the open of the main socket over Tor may take, from the SOCKS connect to the
+         * answer of the upgrade. The socket has no read timeout, so without this an upgrade that is
+         * never answered waits for ever, and no other dial is made meanwhile. Past the 60 s a
+         * connect to an onion service is given.
+         */
+        const val ONION_OPEN_TIMEOUT_MS = 90_000L
+
+        /**
          * How long the main account's connection may stay down over Tor before the chats say that Tor
          * is taking longer than usual and offer the Tor settings.
          */
