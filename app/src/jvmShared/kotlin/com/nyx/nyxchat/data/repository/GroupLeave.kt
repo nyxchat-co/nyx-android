@@ -256,11 +256,11 @@ internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: 
             )
         }
     }
-    // A refusal still queued from this DID would go out as one of these, naming the members to somebody we never let in
-    groupLeaveOutboxDao.dropQueuedBefore(ourGroupDid, Long.MAX_VALUE)
+    val otherDids = rows.map { it.ourGroupDid }.filter { it != ourGroupDid }.distinct()
+    // A refusal still queued from a DID we leave from is not owed any more
+    for (did in listOf(ourGroupDid) + otherDids) groupLeaveOutboxDao.dropQueuedBefore(did, Long.MAX_VALUE)
     if (rows.isNotEmpty()) groupLeaveOutboxDao.enqueue(rows)
 
-    val otherDids = rows.map { it.ourGroupDid }.filter { it != ourGroupDid }.distinct()
     for (did in listOf(ourGroupDid) + otherDids) recordEndedMembership(groupId, did, GroupMemberLeftReason.LEFT, leftAt)
     groupRosterOutboxDao.clearGroup(groupId)
     groupInviteAnswerOutboxDao.clearGroup(groupId)

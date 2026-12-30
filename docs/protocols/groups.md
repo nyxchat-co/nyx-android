@@ -98,6 +98,11 @@ removed from this group" and is recorded as `NOT_TAKEN_IN`: unlike a removal, it
 again, and it hides no earlier removal. The creator's `group-remove` is a removal like any other, so after it only
 the creator may invite them back. The first release shows a restored `NOT_TAKEN_IN` as a leave.
 
+**Who a leave names.** The `to` of a `group-leave` lists more than its recipient only when all of them were members
+when the sender's membership ended. A leave that answers an accept, a refused one or one that arrives after that
+end, names its recipient alone, so that somebody who never was a member learns no other DID. A sender's own leave
+drops any refusal still queued from a DID it leaves from.
+
 ## Reliability
 
 `group_roster_outbox`, `group_invite_answer_outbox`, `group_leave_outbox` and `group_remove_outbox` hold a frame

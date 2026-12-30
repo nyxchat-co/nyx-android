@@ -367,9 +367,11 @@ internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String, from: Str
  *
  * "Sent" means the mediator ACKed the frame, as for the roster. The receiver does not confirm a leave.
  *
- * A leave from a DID whose membership has not ended answers an accept we refused. It goes in an
- * envelope that names its recipient alone, and the DID, which we are still in the group under, is not
- * given up.
+ * Only the members owed the leave when our membership ended share an envelope: their rows were queued at
+ * the moment recorded for it. Every other row answers an accept, one we refused or one that came after
+ * the end, and goes in an envelope that names its recipient alone, so that somebody who never was a
+ * member learns of none. A DID whose membership has not ended is one we are still in the group under,
+ * and is not given up.
  */
 internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, from: String?): GroupFanOutResult {
     val all = groupLeaveOutboxDao.getQueued(groupId).filter { from == null || it.ourGroupDid == from }
@@ -386,11 +388,12 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
     }
 
     val left = groupMemberDao.getSelfMember(groupId) == null
-    val (leaves, refusals) = pending.partition { endedGroupMembershipDao.isEnded(it.ourGroupDid) }
+    val endedAt = pending.map { it.ourGroupDid }.distinct().associateWith { endedGroupMembershipDao.endedAt(it) }
+    val (members, others) = pending.partition { it.queuedAt == endedAt[it.ourGroupDid] }
     var sent = 0
     // One envelope per DID of ours and per erase flag: a recipient owed both a plain leave and an
     // erasing one gets each, and the receiver applies the leave once
-    deliveries@ for (rows in leaves.groupBy { it.ourGroupDid to it.erase }.values + refusals.map { listOf(it) }) {
+    deliveries@ for (rows in members.groupBy { it.ourGroupDid to it.erase }.values + others.map { listOf(it) }) {
         val ourGroupDid = rows.first().ourGroupDid
         val erase = rows.first().erase
         val envelope = leaveEnvelope(
@@ -439,7 +442,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
         Logger.w(GROUP_FLOW_TAG, "Leave reached $sent of ${all.size} queued frame(s)")
     } else {
         // Everyone has the leave: the group's mailbox, if it had one, has nothing left to carry
-        leaves.map { it.ourGroupDid }.distinct().forEach { withContext(NonCancellable) { receiveDids.discard(it) } }
+        endedAt.filterValues { it != null }.keys.forEach { withContext(NonCancellable) { receiveDids.discard(it) } }
     }
     return GroupFanOutResult(sent = sent, queued = all.size - sent)
 }

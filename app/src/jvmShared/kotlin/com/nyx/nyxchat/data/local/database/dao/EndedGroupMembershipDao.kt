@@ -90,7 +90,7 @@ interface EndedGroupMembershipDao {
     )
     suspend fun wereWeRemovedFrom(groupId: String): Boolean
 
-    /** Whether the membership under [ourGroupDid] has ended, by a leave or a removal. */
-    @Query("SELECT COUNT(*) > 0 FROM ended_group_memberships WHERE our_group_did = :ourGroupDid")
-    suspend fun isEnded(ourGroupDid: String): Boolean
+    /** When the membership under [ourGroupDid] ended, by a leave or a removal; null while it has not. */
+    @Query("SELECT ended_at FROM ended_group_memberships WHERE our_group_did = :ourGroupDid")
+    suspend fun endedAt(ourGroupDid: String): Long?
 }

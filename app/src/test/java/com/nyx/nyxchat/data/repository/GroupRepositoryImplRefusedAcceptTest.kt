@@ -20,6 +20,8 @@ import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
+import com.nyx.nyxchat.domain.rebind.LeaveRoute
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
@@ -65,6 +67,8 @@ class GroupRepositoryImplRefusedAcceptTest {
         const val ERIN = "did:key:zErinGroupDid000000000"
         const val FRED = "did:key:zFredGroupDid000000000"
         const val ERIN_BEFORE = "did:key:zErinOldGroupDid0000000"
+        const val BOB_BEFORE = "did:key:zBobOldGroupDid00000000"
+        const val GINA = "did:key:zGinaGroupDid000000000"
         const val ERIN_AGAIN = "did:key:zErinNewGroupDid0000000"
         const val ERIN_PAIRWISE = "did:key:zErinPairwise00000000"
         const val BOB_PAIRWISE = "did:key:zBobPairwise000000000"
@@ -72,7 +76,7 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     /** One device: its database, its repository over it, what it packed and its connection. */
-    private class Device {
+    private class Device(moves: GroupMoveLeave = GroupMoveLeave.None) {
         val database: TestAppDatabase = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
@@ -104,6 +108,7 @@ class GroupRepositoryImplRefusedAcceptTest {
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = receiveDids,
+            groupMoves = dagger.Lazy { moves },
         )
         val handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
 
@@ -298,6 +303,62 @@ class GroupRepositoryImplRefusedAcceptTest {
         assertEquals(DidCommTypes.GROUP_MEMBERS, roster.getString("type"))
         invitee.handler.handleMessage(roster.toString())
         assertTrue(invitee.rows().any { it.groupDid == CAROL })
+    }
+
+    @Test
+    fun `a leave of a moving group drops a refusal queued from either of our DIDs`() = runTest {
+        // Given a group of ours that is moving, and a refusal waiting on an invite that went out from the DID we move from
+        val bob = Device(
+            object : GroupMoveLeave {
+                override suspend fun ownMoveEnds(groupId: String) = listOf(BOB_BEFORE, BOB)
+
+                override suspend fun beforeLeave(groupId: String) = Unit
+
+                override suspend fun leaveRoutes(groupId: String, ourDid: String, recipients: List<String>) = recipients.associateWith { listOf(LeaveRoute(BOB_BEFORE), LeaveRoute(BOB)) }
+            },
+        )
+        bob.group(self = BOB, creator = CAROL, others = listOf(CAROL) + (1..98).map { "did:key:zMember$it" })
+        bob.invite(from = BOB_BEFORE)
+        bob.connected.value = false
+        bob.handler.handleMessage(accept(from = ERIN))
+
+        // When
+        bob.repository.leaveGroup(GROUP_ID).getOrThrow()
+
+        // Then only members are owed our leave, from both DIDs
+        assertFalse(bob.database.groupLeaveOutboxDao().getQueued(GROUP_ID).any { it.recipientDid == ERIN })
+        bob.database.close()
+    }
+
+    @Test
+    fun `an accept that arrives after our membership ended gets a leave that names nobody else`() = runTest {
+        val endings: List<Pair<String, suspend (Device) -> Unit>> = listOf(
+            "we leave" to { device -> device.repository.leaveGroup(GROUP_ID).getOrThrow() },
+            "the creator removes us" to { device -> device.handler.handleMessage(remove(from = CAROL, did = BOB)) },
+        )
+        for ((name, end) in endings) {
+            val bob = Device()
+            // Given an invite still out, and two members who joined through us, whose leaves wait for the connection
+            bob.group(self = BOB, creator = CAROL, others = listOf(CAROL))
+            listOf(FRED, GINA).forEach { bob.database.groupMemberDao().insertMember(member(it, addedBy = BOB)) }
+            bob.invite(from = BOB)
+            bob.connected.value = false
+            end(bob)
+            // The accept comes later than the end: by the clock too
+            Thread.sleep(2)
+
+            // When the invited one accepts, and the connection comes back
+            bob.handler.handleMessage(accept(from = ERIN))
+            bob.connected.value = true
+            bob.repository.resendPendingLeave(GROUP_ID)
+
+            // Then the accepter's frame names the accepter alone, and no frame to a member names them
+            val named = bob.packed.associate { (frame, to) -> to to frame.getJSONArray("to").strings() }
+            assertEquals(name, listOf(ERIN), named[ERIN])
+            assertTrue(name, named.getValue(FRED).containsAll(listOf(FRED, GINA)))
+            assertFalse(name, ERIN in named.getValue(FRED))
+            bob.database.close()
+        }
     }
 
     // the accepter
