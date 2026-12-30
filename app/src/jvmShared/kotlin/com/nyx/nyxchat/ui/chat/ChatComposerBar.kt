@@ -126,8 +126,8 @@ import kotlinx.coroutines.delay
  * @param onRemoveAttachment a chip's remove button.
  * @param onSendAsFileChange "Send as file" on a picked photo's chip (docs/protocols/attachments.md, "On the device").
  * @param onEditAttachment the edit button on a photo's chip, which opens the media editor.
- * @param viewOnceOffered whether the selection can be sent view-once: one photo or video, no text.
- * @param viewOnce the "View once" switch, shown while [viewOnceOffered].
+ * @param viewOnceOffered whether the "View once" switch shows: the selection can be sent view-once, or the switch is on.
+ * @param viewOnce the "View once" switch. While it is on the field and the attach control take nothing: such a message has no caption and one item. Text already in the field can still be taken out.
  * @param onViewOnceChange the switch was flipped.
  * @param offersSendAsFile whether a picked photo's chip offers "Send as file"; never in a whistle
  *   thread.
@@ -228,7 +228,11 @@ internal fun MessageInputSection(
 ) {
     val fieldFocus = remember { FocusRequester() }
     val isEmpty = fieldState.text.isEmpty()
-    val takesImages = onImagesReceived != null && enabled && attachAvailability is AttachmentSendAvailability.Available
+    // An edit writes a text only, whatever the composer holds to send
+    val holdsViewOnce = viewOnce && editingOriginal == null
+    // Read only and not disabled, so the field keeps the focus that sends with Enter on the desktop
+    val fieldReadOnly = holdsViewOnce && isEmpty
+    val takesImages = onImagesReceived != null && enabled && !holdsViewOnce && attachAvailability is AttachmentSendAvailability.Available
     val imageReceiver = rememberImageReceiver(onImagesReceived)
     val keyboard = LocalSoftwareKeyboardController.current
     val focusField = {
@@ -473,7 +477,7 @@ internal fun MessageInputSection(
 
                         if (showsAttach && !isRecording) {
                             AttachButton(
-                                enabled = enabled && attachAvailability is AttachmentSendAvailability.Available,
+                                enabled = enabled && !holdsViewOnce && attachAvailability is AttachmentSendAvailability.Available,
                                 onClick = onAttachClick,
                                 modifier = LocalChatLook.current.attachButton,
                                 busy = isAddingAttachments,
@@ -490,6 +494,7 @@ internal fun MessageInputSection(
                             BasicTextField(
                                 state = fieldState,
                                 enabled = enabled,
+                                readOnly = fieldReadOnly,
                                 keyboardOptions = ComposerKeyboard.keyboardOptions(asksIncognito),
                                 textStyle = TextStyle(
                                     fontFamily = Inter,
@@ -501,7 +506,7 @@ internal fun MessageInputSection(
                                     .weight(1f)
                                     .padding(vertical = 12.dp)
                                     .focusRequester(fieldFocus)
-                                    .composerKeys(fieldState, canSend = enabled && canSendDraft, onSend = onSendMessage, onEditLast = onEditLast)
+                                    .composerKeys(fieldState, canSend = enabled && canSendDraft, onSend = onSendMessage, onEditLast = onEditLast, takesText = !fieldReadOnly)
                                     .then(if (takesImages) Modifier.contentReceiver(imageReceiver) else Modifier)
                                     .appendTextContextMenuComponents {
                                         if (fieldState.selection.collapsed) return@appendTextContextMenuComponents

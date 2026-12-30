@@ -169,7 +169,7 @@ class TorSocksCredentialsTest {
     }
 
     @Test
-    fun `a released key's client is refused by the port, and nothing is left to log in with`() {
+    fun `a released key's client sends nothing more, and nothing is left to log in with`() {
         started()
         answer()
         val released = client("whistle-1")
@@ -179,17 +179,10 @@ class TorSocksCredentialsTest {
         torHttp.release("whistle-1")
 
         assertNull("the login of a closed key is still given", requestLogin(port))
-        // The pooled tunnel is already logged in: drop it, so the next request has to dial the port again
-        released.connectionPool.evictAll()
-        // The listener still runs, so the client dials it, and with no login to give it cannot get through
+        // Refused before anything is dialled, the pooled tunnel included: the number may be another key's by now
         val failure = runCatching { get(released) }.exceptionOrNull()
-        assertTrue("the request of a released key went on: $failure", failure is IOException)
-        // With no authenticator entry the JDK offers the login it makes up itself (the OS user name, an empty password)
-        val logins = listeners.single().logins.toList()
-        assertEquals("the released key did not dial the port again: $logins", 2, logins.size)
-        assertEquals(FakeSocksServer.Login(nativeIsolationKey("whistle-1"), true), logins.first())
-        assertFalse("the released key logged in again", logins.last().accepted)
-        assertFalse("the released key's username was given again", logins.last().username == nativeIsolationKey("whistle-1"))
+        assertTrue("the request of a released key went on: $failure", failure is OnionDialRefusedException)
+        assertEquals(listOf(FakeSocksServer.Login(nativeIsolationKey("whistle-1"), true)), listeners.single().logins.toList())
         assertEquals("a request went through the port", 1, listeners.single().requests.size)
         assertEquals("the request of a released key reached the origin", 1, origin.requestCount)
     }

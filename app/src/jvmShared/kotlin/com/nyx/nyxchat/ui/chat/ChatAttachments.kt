@@ -132,6 +132,10 @@ internal class ChatAttachments(
             chat.showMessage(R.string.attachment_error_not_available)
             return
         }
+        if (state.viewOnceHoldsSend) {
+            Logger.w(TAG, "Attachments not sent: view once is on for a selection that cannot be")
+            return
+        }
         val typed = state.messageInput
         val caption = typed.trim().takeIf { MessageText.hasText(it) }
         if (caption != null && isCaptionTooLong(caption)) {
@@ -167,7 +171,7 @@ internal class ChatAttachments(
         val (pending, typed, caption, senderDid) = send
         val items = pending.map { it.toOutgoing() }
         val sent = pending.map { it.sourceUri }.toSet()
-        val viewOnce = chat.state.value.let { it.viewOnce && it.viewOnceOffered }
+        val viewOnce = chat.state.value.viewOnce
         chat.state.update { state ->
             // No reply travels with attachments in this phase, so the pending one goes rather than
             // staying armed for a text the user did not mean to quote with
@@ -205,11 +209,12 @@ internal class ChatAttachments(
                     chat.showMessage(refusalMessage(e))
                     return@launch
                 }
-                // Nothing was stored: the selection comes back, each photo's "send as file" with
-                // it, and so does the draft unless the user has typed on meanwhile
+                // Nothing was stored: the selection comes back, each photo's "send as file" and the
+                // "View once" switch with it, and so does the draft unless the user has typed on meanwhile
                 chat.state.update { current ->
                     current.copy(
                         pendingAttachments = pending + current.pendingAttachments.filterNot { it.sourceUri in sent },
+                        viewOnce = viewOnce || current.viewOnce,
                     )
                 }
                 if (chat.state.value.messageInput.isEmpty()) chat.setInput(typed)
@@ -536,10 +541,14 @@ internal class ChatAttachments(
 
     /**
      * The chip's remove button: the item leaves the selection, its "send as file" with it, a
-     * camera frame leaves memory, and a camera recording's file is deleted.
+     * camera frame leaves memory, and a camera recording's file is deleted. "View once" goes off with
+     * the last item only.
      */
     fun onRemoveAttachment(item: PendingAttachment) {
-        chat.state.update { state -> state.copy(pendingAttachments = state.pendingAttachments.filterNot { it.sourceUri == item.sourceUri }, viewOnce = false) }
+        chat.state.update { state ->
+            val left = state.pendingAttachments.filterNot { it.sourceUri == item.sourceUri }
+            state.copy(pendingAttachments = left, viewOnce = state.viewOnce && left.isNotEmpty())
+        }
         if (item.holdsMemory) discardCaptured(item)
     }
 

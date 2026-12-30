@@ -726,7 +726,7 @@ fun ChatScreen(
                         onSendAsFileChange = viewModel::onSendAsFileChanged,
                         onEditAttachment = viewModel::onEditPhoto.takeIf { canEditPhotos },
                         offersSendAsFile = uiState.offersSendAsFile,
-                        viewOnceOffered = uiState.viewOnceOffered,
+                        viewOnceOffered = uiState.showsViewOnce,
                         viewOnce = uiState.viewOnce,
                         onViewOnceChange = viewModel::onViewOnceChanged,
                         onExtrasHeightChange = { composerExtrasHeightPx = it },

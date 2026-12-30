@@ -26,7 +26,7 @@ internal fun composerKey(key: Key, shift: Boolean, otherModifier: Boolean, compo
     else -> ComposerKey.UNHANDLED
 }
 
-fun Modifier.composerKeys(field: TextFieldState, canSend: Boolean, onSend: () -> Unit, onEditLast: () -> Unit): Modifier = onPreviewKeyEvent { event ->
+fun Modifier.composerKeys(field: TextFieldState, canSend: Boolean, onSend: () -> Unit, onEditLast: () -> Unit, takesText: Boolean = true): Modifier = onPreviewKeyEvent { event ->
     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
     when (composerKey(event.key, event.isShiftPressed, event.isCtrlPressed || event.isMetaPressed || event.isAltPressed, field.composition != null, field.text.isEmpty())) {
         ComposerKey.SEND -> {
@@ -34,10 +34,12 @@ fun Modifier.composerKeys(field: TextFieldState, canSend: Boolean, onSend: () ->
             true
         }
         ComposerKey.NEW_LINE -> {
-            field.edit {
-                val start = selection.min
-                replace(start, selection.max, "\n")
-                selection = TextRange(start + 1)
+            if (takesText) {
+                field.edit {
+                    val start = selection.min
+                    replace(start, selection.max, "\n")
+                    selection = TextRange(start + 1)
+                }
             }
             true
         }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +31,9 @@ import javax.inject.Singleton
  * - **The keys.** The socket's client is made for [KEY_SOCKET] and a blob call's for [KEY_BLOB]: two
  *   circuits, so a transfer cannot starve the socket's pings or hit the onion service's stream
  *   limit. Neither is a DID and neither is a whistle's or the directory's key, so the circuits of
- *   the main account are shared with nothing else ([TorHttp]).
+ *   the main account are shared with nothing else ([TorHttp]). After
+ *   [AppConstants.Mediator.ONION_DIALS_PER_CIRCUIT] dials that did not authenticate the socket's
+ *   port is given back and opened again, which gives the next dial another circuit.
  *
  * [endSession] and [release] are the ends of that state: the session (a lock, a logout, a device
  * wipe, which stops Tor itself) and the person turning the route off. A dial that began after
@@ -55,13 +58,16 @@ class MainOnionRoute @Inject constructor(
     @Volatile
     private var socketClient: OkHttpClient? = null
 
+    /** The sockets made since the last one that authenticated. */
+    private val unanswered = AtomicInteger()
+
     /** The baked onion hosts, in the order a dial tries them. */
     val hosts: List<String> get() = onionHosts.hosts
 
     /**
      * Holds [TorHold.MAIN], starts Tor with the saved bridges and waits up to [timeoutMs] for it to be
-     * ready. False when the build has no onion host or Tor was not ready in time; the dial is then
-     * tried again. Nothing falls back to another route.
+     * ready. False when the build has no onion host or Tor was not ready in time ([isStarted] tells
+     * a slow start from a failed one); the dial is then tried again. Nothing falls back to another route.
      */
     suspend fun awaitReady(timeoutMs: Long): Boolean {
         if (onionHosts.isEmpty) return false
@@ -73,23 +79,38 @@ class MainOnionRoute @Inject constructor(
         return withTimeoutOrNull(timeoutMs) { tor.status.first { it == TorStatus.Ready } } != null
     }
 
+    /** Whether a client runs: false when the start failed or none was asked for. One that runs may still be on its way to ready. */
+    val isStarted: Boolean get() = tor.runningBridges != null
+
     /**
      * The client of the main socket: [TorHttp]'s for [KEY_SOCKET], with no read timeout (the
-     * mediator pings every 20 s and drops a socket silent for 50 s) and a ping of its own. The
-     * client of an earlier dial is shut down.
+     * mediator pings every 20 s and drops a socket silent for 50 s), a ping of its own, and a call
+     * timeout, which OkHttp applies to the open alone and lifts once the socket is upgraded. The
+     * client of an earlier dial is shut down. It is asked for once per dial.
      *
      * @throws TorNotRunningException when Tor does not run
      * @throws TorEngineException when the native client refuses the port
      */
     suspend fun socketClient(): OkHttpClient {
+        if (unanswered.get() >= AppConstants.Mediator.ONION_DIALS_PER_CIRCUIT) {
+            socketClient?.let(::shutDown)
+            socketClient = null
+            torHttp.release(KEY_SOCKET)
+            unanswered.set(0)
+        }
         val client = torHttp.builder(KEY_SOCKET)
             .readTimeout(0, TimeUnit.MILLISECONDS)
-            .pingInterval(AppConstants.Whistle.PING_INTERVAL_S, TimeUnit.SECONDS)
+            .callTimeout(AppConstants.Mediator.ONION_OPEN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .pingInterval(AppConstants.Mediator.ONION_PING_INTERVAL_S, TimeUnit.SECONDS)
             .build()
         socketClient?.let(::shutDown)
         socketClient = client
+        unanswered.incrementAndGet()
         return client
     }
+
+    /** A socket of the last [socketClient] authenticated: its circuit works. */
+    fun socketAuthenticated() = unanswered.set(0)
 
     /**
      * A client for one blob call: [TorHttp]'s for [KEY_BLOB], with no call timeout. The caller shuts
@@ -121,6 +142,7 @@ class MainOnionRoute @Inject constructor(
     private suspend fun drop() {
         socketClient?.let(::shutDown)
         socketClient = null
+        unanswered.set(0)
         torHttp.release(KEY_SOCKET)
         torHttp.release(KEY_BLOB)
         if (holding) {

@@ -61,8 +61,8 @@ class MediatorSocketDialerTest {
     // the onion dial
 
     /** A dial of [attempt] on [f]'s onion route, with Tor reporting ready once the client was started. */
-    private suspend fun readyDial(f: MainRouteFixture, attempt: Int): MediatorDial = coroutineScope {
-        val dial = async { OnionMediatorDialer(f.route).prepare(attempt) }
+    private suspend fun readyDial(f: MainRouteFixture, attempt: Int, dialer: MediatorSocketDialer = OnionMediatorDialer(f.route)): MediatorDial = coroutineScope {
+        val dial = async { dialer.prepare(attempt) }
         while (f.engine.listener == null) delay(5)
         f.engine.emit(TorStatus.Ready)
         dial.await()!!
@@ -115,16 +115,28 @@ class MediatorSocketDialerTest {
     }
 
     @Test
-    fun `with Tor not ready the onion dial gives no socket, and nothing falls back`() = runTest {
+    fun `with Tor not ready the onion dial says so, gives no socket, and nothing falls back`() = runTest {
         val f = fixture()
         val dialer = OnionMediatorDialer(f.route)
 
-        val dial = async { dialer.prepare(0) }
+        val dial = async { runCatching { dialer.prepare(0) }.exceptionOrNull() }
+        runCurrent()
+        advanceTimeBy(com.nyx.nyxchat.constants.AppConstants.Mediator.ONION_TOR_WAIT_MS + 1)
+
+        assertTrue(dial.await() is RouteNotReadyException)
+        assertEquals("no port was opened, so no socket could be", emptyList<String>(), f.ports.opened.toList())
+    }
+
+    @Test
+    fun `a Tor that cannot be started is a failed try, which backs off`() = runTest {
+        val f = fixture()
+        f.engine.startFailure = com.nyx.nyxchat.data.tor.TorEngineException("client_init")
+
+        val dial = async { OnionMediatorDialer(f.route).prepare(0) }
         runCurrent()
         advanceTimeBy(com.nyx.nyxchat.constants.AppConstants.Mediator.ONION_TOR_WAIT_MS + 1)
 
         assertNull(dial.await())
-        assertEquals("no port was opened, so no socket could be", emptyList<String>(), f.ports.opened.toList())
     }
 
     // the routing dialer
@@ -141,6 +153,8 @@ class MediatorSocketDialerTest {
                 override fun open(listener: WebSocketListener): WebSocket = throw UnsupportedOperationException()
             }
         }
+
+        override fun onAuthenticated() = Unit
 
         override fun endSession() {
             ended++
@@ -201,6 +215,19 @@ class MediatorSocketDialerTest {
 
         assertEquals(0, onion.released)
         assertEquals(1, onion.ended)
+    }
+
+    @Test
+    fun `a socket that authenticated is heard by the onion route through the routing dialer, which keeps its port`() = runTest {
+        val f = fixture()
+        val dialer = RoutedMediatorDialer(routeStore(torForAll = true), ScriptedDialer(MediatorRoute.CLEARNET), OnionMediatorDialer(f.route))
+
+        readyDial(f, 0, dialer)
+        dialer.prepare(0)
+        dialer.onAuthenticated()
+        dialer.prepare(0)
+
+        assertEquals(emptyList<String>(), f.ports.closed.toList())
     }
 
     // the clearnet dial
