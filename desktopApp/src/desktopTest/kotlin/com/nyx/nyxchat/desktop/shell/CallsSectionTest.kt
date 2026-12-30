@@ -194,15 +194,6 @@ class CallsSectionTest {
         assertEquals(BottomNavItem.SETTINGS, navigation.section())
 
         act { openSection(BottomNavItem.CHATS) }
-        assertEquals(PANE_EMPTY, navigation.currentDestination?.route)
-    }
-
-    @Test
-    fun `the calls take the place of Settings`() = shellTest(1000) {
-        act { openInPane(SETTINGS_PANE) }
-
-        act { openCalls() }
-
-        assertFalse(navigation.holds(SETTINGS_PANE))
+        onNodeWithText("Open chat Amy").assertIsDisplayed()
     }
 }

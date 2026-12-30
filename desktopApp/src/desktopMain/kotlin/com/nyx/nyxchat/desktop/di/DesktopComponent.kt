@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop.di
 
+import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.media.VoiceRecorder
 import com.nyx.nyxchat.data.attachments.view.DesktopPictures
@@ -94,6 +95,9 @@ interface DesktopComponent {
     val windowFocus: WindowFocus
 
     val shellCommands: ShellCommands
+
+    /** The one the view models send their navigation to. */
+    val navigationHandler: NavigationHandlerImpl
 
     /** Built at start, as the phone's MainActivity does: it registers the inbound handlers and dials once a session opens. */
     val webSocketInitializer: WebSocketInitializer

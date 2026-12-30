@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -74,6 +75,7 @@ import com.nyx.nyxchat.ui.components.glassBlur
 import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
+import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.platform.onSecondaryClick
 import com.nyx.nyxchat.ui.theme.Inter
@@ -283,6 +285,29 @@ internal fun WindowMenuItem(icon: NyxGlyph, text: String, onClick: () -> Unit, d
             if (detail != null) Text(text = detail, style = MenuDetail, color = NyxTheme.colors.contentSecondary)
         }
         if (value != null) Text(text = value, style = MenuDetail, color = NyxTheme.colors.contentSecondary)
+    }
+}
+
+/** One value of a menu that picks among several, with a check at the [chosen] one. */
+@Composable
+internal fun WindowMenuChoice(text: String, chosen: Boolean, onClick: () -> Unit) {
+    val window = LocalWindowMenu.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MenuItemShape)
+            .selectable(selected = chosen, role = Role.RadioButton) {
+                window.close()
+                onClick()
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(18.dp)) {
+            if (chosen) NyxIcon(glyph = NyxIcons.Check, contentDescription = null, tint = NyxTheme.colors.content, modifier = Modifier.fillMaxSize())
+        }
+        Text(text = text, style = MenuText, color = NyxTheme.colors.content)
     }
 }
 

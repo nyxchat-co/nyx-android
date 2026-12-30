@@ -94,7 +94,7 @@ fun DuressPinScreen(
 }
 
 @StringRes
-private fun DuressPinError.messageRes(): Int = when (this) {
+internal fun DuressPinError.messageRes(): Int = when (this) {
     DuressPinError.MISMATCH -> R.string.change_pin_error_mismatch
     DuressPinError.SAME_AS_PIN -> R.string.duress_pin_error_same_as_pin
     DuressPinError.INVALID -> R.string.change_pin_error_invalid
