@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">スマートフォンのNyxで相手を追加してください。チャットがここに表示されます。</string>
     <string name="desktop_choose_chat">チャットを選択</string>
     <string name="desktop_choose_chat_hint">または %1$s を押して検索できます。</string>
+    <string name="desktop_timer_set">設定</string>
+    <string name="desktop_group_subtitle">%1$s、%2$s</string>
+    <string name="desktop_delete_for_me">自分のすべての端末から削除します。相手の端末からは削除されません。</string>
+    <string name="desktop_timer_explainer">このチャットの新しいメッセージは、既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
 </resources>

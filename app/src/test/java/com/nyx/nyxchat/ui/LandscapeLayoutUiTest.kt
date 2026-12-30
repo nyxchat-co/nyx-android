@@ -276,6 +276,7 @@ class LandscapeLayoutUiTest {
                         onCommentChange = {},
                         onToggle = {},
                         onSend = {},
+                        onCancel = {},
                     )
                 }
             }

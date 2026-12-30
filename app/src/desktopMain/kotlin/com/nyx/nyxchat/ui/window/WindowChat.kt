@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +14,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -44,8 +50,11 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.ui.chat.ChatHeaderUi
 import com.nyx.nyxchat.ui.chat.ChatLook
 import com.nyx.nyxchat.ui.chat.ChatSearchUi
+import com.nyx.nyxchat.ui.chat.ChatSelectionUi
 import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
+import com.nyx.nyxchat.ui.chat.components.icon
+import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.components.searchStatusText
 import com.nyx.nyxchat.ui.components.MutedMark
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -77,6 +86,9 @@ private val MetaStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.No
  */
 @Composable
 fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composable () -> Unit) {
+    // Where the two buttons that open a menu stand
+    val more = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val attach = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val look = remember(alone, windowButtons) {
         ChatLook(
             gutter = if (alone) 16.dp else 24.dp,
@@ -90,8 +102,14 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             composerPadding = if (alone) PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 14.dp) else PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 18.dp),
             headerStart = windowButtons,
             listEndsAtComposer = true,
-            header = { WindowChatHeader(it, alone, windowButtons) },
+            header = { header -> WindowChatHeader(header, alone, windowButtons, onMorePlaced = { more.value = it }) },
             searchHeader = { WindowSearchHeader(it, alone, windowButtons) },
+            selectionHeader = { WindowSelectionHeader(it, alone, windowButtons) },
+            chatMenu = { WindowChatMenu(it, alone, more.value) },
+            attachMenu = { WindowAttachMenu(it, attach.value) },
+            attachButton = Modifier.onGloballyPositioned { attach.value = it },
+            messageFrame = { menu, own, content -> WindowMessage(menu, own, content) },
+            marksOnOwnSide = true,
         )
     }
     CompositionLocalProvider(LocalChatLook provides look, content = content)
@@ -114,7 +132,7 @@ private fun HeaderBar(alone: Boolean, windowButtons: Dp, spacing: Dp, content: @
 }
 
 @Composable
-internal fun WindowChatHeader(header: ChatHeaderUi, alone: Boolean, windowButtons: Dp) {
+internal fun WindowChatHeader(header: ChatHeaderUi, alone: Boolean, windowButtons: Dp, onMorePlaced: (LayoutCoordinates) -> Unit = {}) {
     HeaderBar(alone, windowButtons, spacing = 12.dp) {
         if (alone) WindowIconButton(NyxIcons.ChevronLeft, stringResource(R.string.chat_back), header.onBack)
         header.avatar(36.dp, 11.dp)
@@ -125,7 +143,30 @@ internal fun WindowChatHeader(header: ChatHeaderUi, alone: Boolean, windowButton
                 WindowIconButton(NyxIcons.Video, stringResource(R.string.call_video_call), { call(CallMedia.VIDEO) })
             }
             if (!alone) WindowIconButton(NyxIcons.Search, stringResource(R.string.chat_search_field_description), header.onSearch)
-            WindowIconButton(NyxIcons.DotsVertical, stringResource(R.string.chat_more_options), header.onMore)
+            WindowIconButton(NyxIcons.DotsVertical, stringResource(R.string.chat_more_options), header.onMore, Modifier.onGloballyPositioned(onMorePlaced))
+        }
+    }
+}
+
+/** The header while messages are selected: how many, and what can be done with them. */
+@Composable
+internal fun WindowSelectionHeader(selection: ChatSelectionUi, alone: Boolean, windowButtons: Dp) {
+    // The composer that had the focus is gone, and without any focus the window's Escape would not get here
+    val exit = remember { FocusRequester() }
+    LaunchedEffect(Unit) { exit.requestFocus() }
+    HeaderBar(alone, windowButtons, spacing = 6.dp) {
+        WindowIconButton(NyxIcons.X, stringResource(R.string.selection_exit), selection.onExit, Modifier.focusRequester(exit))
+        Text(
+            text = stringResource(R.string.selection_count, selection.count),
+            style = NameStyle.copy(letterSpacing = tracked((-0.5).sp)),
+            color = NyxTheme.colors.content,
+            maxLines = 1,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.End) {
+            selection.actions.forEach { action ->
+                WindowIconButton(action.icon(), stringResource(action.labelRes()), { selection.onAction(action) })
+            }
         }
     }
 }

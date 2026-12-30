@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">휴대폰의 Nyx에서 상대를 추가하세요. 그러면 채팅이 여기에 나타납니다.</string>
     <string name="desktop_choose_chat">채팅을 선택하세요</string>
     <string name="desktop_choose_chat_hint">또는 %1$s 키를 눌러 찾으세요.</string>
+    <string name="desktop_timer_set">설정</string>
+    <string name="desktop_group_subtitle">%1$s, %2$s</string>
+    <string name="desktop_delete_for_me">내 모든 기기에서 삭제하며, 상대방의 기기에서는 삭제되지 않습니다.</string>
+    <string name="desktop_timer_explainer">이 채팅의 새 메시지는 읽은 시점부터 선택한 시간이 지나면 모든 기기에서 삭제됩니다.</string>
 </resources>

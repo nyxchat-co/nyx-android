@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -13,8 +14,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.model.ChatMenuAction
+import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
 import com.nyx.nyxchat.ui.chat.components.textBubbleMaxWidth
+import com.nyx.nyxchat.ui.chat.selection.MessageAction
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.theme.ChatMessageBody
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -22,7 +26,7 @@ import com.nyx.nyxchat.ui.theme.NyxColors
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
 /**
- * The measures of an open chat, and its header where the phone's is not used. The defaults are the phone's.
+ * The measures of an open chat, and what is drawn differently from the phone's. The defaults are the phone's.
  *
  * @param gutter the room between a bubble and the edge of the list
  * @param textBubbleMax the widest a text bubble grows in a row of the given width
@@ -33,6 +37,13 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param headerStart the room kept free at the start of a header, for window buttons that lie over it
  * @param searchHeader holds the whole search, so the composer stays; without it the arrows take the place of the composer
  * @param listEndsAtComposer the messages end above the composer instead of scrolling behind it
+ * @param selectionHeader holds the whole selection, its actions included; without it they stand in a panel where the composer is
+ * @param chatMenu the menu of the chat, in place of the phone's sheet
+ * @param attachMenu the choice of what to attach, in place of the phone's sheet
+ * @param attachButton goes on the composer's attach button, so [attachMenu] knows where to stand
+ * @param messageFrame holds one message and gives it a menu of its own, which is null while it has none; [content] opens that
+ *   menu with [onMenu] on a press of the secondary button
+ * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
  */
 @Immutable
 internal class ChatLook(
@@ -49,9 +60,18 @@ internal class ChatLook(
     val listEndsAtComposer: Boolean = false,
     val header: (@Composable (ChatHeaderUi) -> Unit)? = null,
     val searchHeader: (@Composable (ChatSearchUi) -> Unit)? = null,
+    val selectionHeader: (@Composable (ChatSelectionUi) -> Unit)? = null,
+    val chatMenu: (@Composable (ChatMenuUi) -> Unit)? = null,
+    val attachMenu: (@Composable (AttachMenuUi) -> Unit)? = null,
+    val attachButton: Modifier = Modifier,
+    val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
+    val marksOnOwnSide: Boolean = false,
 )
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
+
+/** Goes on the bubble of a message, so [ChatLook.messageFrame] knows where it stands. */
+internal val LocalBubbleModifier = compositionLocalOf<Modifier> { Modifier }
 
 /** The solid fill of what stands over the wallpaper. */
 @Composable
@@ -81,6 +101,9 @@ internal class ChatHeaderUi(
     val onCall: ((CallMedia) -> Unit)?,
 )
 
+/** Whether the header has the call buttons; where it has not, the chat's menu offers the calls. */
+internal fun headerOffersCall(isGroup: Boolean, entry: ChatCallEntry): Boolean = !isGroup && entry.isCallable()
+
 /** The search inside a chat: [position] of [total] matches; Older goes up the chat, Newer down. */
 internal class ChatSearchUi(
     val query: String,
@@ -93,4 +116,60 @@ internal class ChatSearchUi(
     val onOlder: () -> Unit,
     val onNewer: () -> Unit,
     val onClose: () -> Unit,
+)
+
+/** What the menu of one message offers. [onReply] and [reactions] are null where the message takes none. */
+internal class MessageMenuUi(
+    val reactions: ReactionChoicesUi?,
+    val onReply: (() -> Unit)?,
+    val actions: List<MessageAction>,
+    val onAction: (MessageAction) -> Unit,
+    val onSelect: () -> Unit,
+)
+
+/** The quick reactions of a message: [held] is ours, and [onMore] opens every emoji. */
+internal class ReactionChoicesUi(
+    val slots: List<String>,
+    val held: String?,
+    val onPick: (String) -> Unit,
+    val onMore: () -> Unit,
+)
+
+/** What a header shows and does while [count] messages are selected. */
+internal class ChatSelectionUi(
+    val count: Int,
+    val actions: List<MessageAction>,
+    val onAction: (MessageAction) -> Unit,
+    val onExit: () -> Unit,
+)
+
+/**
+ * The entries of the chat's menu; one with a null callback is left out. [onAction] takes Mute, Unmute and Delete.
+ *
+ * @param headerCalls the header offers the calls itself
+ */
+internal class ChatMenuUi(
+    val conversation: Conversation,
+    val callEntry: ChatCallEntry,
+    val headerCalls: Boolean,
+    val timerSecs: Int,
+    val onCall: (CallMedia) -> Unit,
+    val onSearch: () -> Unit,
+    val onMedia: () -> Unit,
+    val onTimer: (() -> Unit)?,
+    val onContactInfo: (() -> Unit)?,
+    val onBlock: (() -> Unit)?,
+    val onReport: (() -> Unit)?,
+    val onCloseWhistle: (() -> Unit)?,
+    val onLeaveGroup: (() -> Unit)?,
+    val onAction: (ChatMenuAction) -> Unit,
+    val onDismiss: () -> Unit,
+)
+
+/** What can be attached; an entry with a null callback is left out. */
+internal class AttachMenuUi(
+    val onCamera: (() -> Unit)?,
+    val onPhotos: (() -> Unit)?,
+    val onFiles: (() -> Unit)?,
+    val onDismiss: () -> Unit,
 )

@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">Füge jemanden in Nyx auf deinem Telefon hinzu. Der Chat erscheint dann hier.</string>
     <string name="desktop_choose_chat">Wähle einen Chat</string>
     <string name="desktop_choose_chat_hint">Oder drücke %1$s, um einen zu finden.</string>
+    <string name="desktop_timer_set">Festlegen</string>
+    <string name="desktop_group_subtitle">%1$s, %2$s</string>
+    <string name="desktop_delete_for_me">Entfernt sie von allen deinen Geräten, nicht von denen der anderen.</string>
+    <string name="desktop_timer_explainer">Neue Nachrichten in diesem Chat werden nach der gewählten Zeit auf jedem Gerät gelöscht, gerechnet ab dem Lesen.</string>
 </resources>

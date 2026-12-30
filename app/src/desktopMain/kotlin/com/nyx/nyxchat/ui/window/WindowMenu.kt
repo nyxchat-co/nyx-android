@@ -52,6 +52,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -84,27 +85,46 @@ import kotlin.math.roundToInt
 private val MenuShape = RoundedCornerShape(14.dp)
 private val MenuItemShape = RoundedCornerShape(9.dp)
 private val MenuGap = 4.dp
+private val AboveGap = 8.dp
 private val WindowMargin = 8.dp
 private const val MENU_SCRIM_ALPHA = 0.25f
 
-/** What a menu belongs to, in the coordinates of the root: it stays sharp while everything around it is blurred. */
-internal class MenuAnchor(val bounds: Rect, val corner: Dp)
+/**
+ * What a menu belongs to, in the coordinates of the root: it stays sharp while everything around it is blurred.
+ * The menu of a row of the chat list goes when the rows move.
+ */
+internal class MenuAnchor(val bounds: Rect, val corner: Dp, val ofRow: Boolean = false)
 
-internal class OpenMenu(val label: String, val width: Dp, val anchor: MenuAnchor, val at: Offset?, val content: @Composable ColumnScope.() -> Unit)
+internal class OpenMenu(
+    val label: String,
+    val width: Dp,
+    val anchor: MenuAnchor,
+    val at: Offset?,
+    val above: (@Composable () -> Unit)?,
+    val content: (@Composable ColumnScope.() -> Unit)?,
+)
 
-/** The one menu of the window, and the blur behind it and behind the dialogs of the window. */
+/** The one menu of the window, and the blur behind it. */
 @Stable
 class WindowMenuState {
     internal var open by mutableStateOf<OpenMenu?>(null)
         private set
 
-    /** What a dialog over the window blurs; it is recorded while [dialogShown]. */
-    val haze = HazeState()
-    var dialogShown by mutableStateOf(false)
+    internal val haze = HazeState()
 
-    /** Opens a menu under [anchor], or over it where there is no room: from the point [at] of the root on, or along the end edge when it is null. */
-    internal fun show(label: String, anchor: MenuAnchor, width: Dp, at: Offset? = null, content: @Composable ColumnScope.() -> Unit) {
-        open = OpenMenu(label, width, anchor, at, content)
+    /**
+     * Opens a menu under [anchor], or over it where there is no room: from the point [at] of the root on, or along the end
+     * edge when it is null. [above] stands over the panel of the choices, and alone when there is no [content].
+     */
+    internal fun show(
+        label: String,
+        anchor: MenuAnchor,
+        width: Dp,
+        at: Offset? = null,
+        above: (@Composable () -> Unit)? = null,
+        content: (@Composable ColumnScope.() -> Unit)?,
+    ) {
+        open = OpenMenu(label, width, anchor, at, above, content)
     }
 
     fun close() {
@@ -113,7 +133,12 @@ class WindowMenuState {
 
     /** Closes the menu of a row, whose place is no longer true once the rows move. */
     internal fun closeRowMenu() {
-        if (open?.at != null) close()
+        if (open?.anchor?.ofRow == true) close()
+    }
+
+    /** Closes the menu only if it is still the one that belongs to [anchor]. */
+    internal fun closeAt(anchor: MenuAnchor?) {
+        if (anchor != null && open?.anchor === anchor) close()
     }
 
     /** A menu has gone and the field that had the focus before it waits for it. */
@@ -149,12 +174,12 @@ fun WindowMenuHost(state: WindowMenuState, modifier: Modifier = Modifier, conten
                 .fillMaxSize()
                 .focusRequester(focus)
                 .focusGroup()
-                .then(if (menu != null || state.dialogShown) Modifier.hazeSource(state.haze) else Modifier)
+                .then(if (menu != null) Modifier.hazeSource(state.haze) else Modifier)
                 .then(if (menu != null) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
             CompositionLocalProvider(LocalWindowMenu provides state, content = content)
         }
-        if (menu != null) MenuLayer(menu, origin, state)
+        if (menu != null) CompositionLocalProvider(LocalWindowMenu provides state) { MenuLayer(menu, origin, state) }
     }
 }
 
@@ -213,36 +238,51 @@ private fun MenuPanel(menu: OpenMenu) {
                 true
             }
             .semantics { paneTitle = menu.label }
-            .width(menu.width)
-            .sheetPanel(MenuShape)
-            // A press between two items stays in the menu
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = false) {}
             .focusRequester(focus)
-            .focusable()
-            .verticalScroll(rememberScrollState())
-            .padding(6.dp),
-        content = menu.content,
-    )
+            .focusable(),
+        verticalArrangement = Arrangement.spacedBy(AboveGap),
+    ) {
+        menu.above?.let { above -> Box(Modifier.keepsPresses()) { above() } }
+        menu.content?.let { content ->
+            Column(
+                modifier = Modifier
+                    .width(menu.width)
+                    .keepsPresses()
+                    .sheetPanel(MenuShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(6.dp),
+                content = content,
+            )
+        }
+    }
 }
 
-/** One choice of a menu, with a line under it when [detail] is given. */
+/** A press between two choices does not reach the backdrop, which closes the menu. */
+private fun Modifier.keepsPresses(): Modifier = pointerInput(Unit) {}
+
+/** One choice of a menu, which closes the menu first, with a line under it when [detail] is given, or its current [value] at the end. */
 @Composable
-internal fun WindowMenuItem(icon: NyxGlyph, text: String, onClick: () -> Unit, detail: String? = null, destructive: Boolean = false) {
+internal fun WindowMenuItem(icon: NyxGlyph, text: String, onClick: () -> Unit, detail: String? = null, value: String? = null, destructive: Boolean = false) {
+    val window = LocalWindowMenu.current
     val color = if (destructive) NyxTheme.colors.errorTextSoft else NyxTheme.colors.content
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MenuItemShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                window.close()
+                onClick()
+            }
             .padding(horizontal = 10.dp, vertical = if (detail == null) 8.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = if (detail == null) Alignment.CenterVertically else Alignment.Top,
     ) {
         NyxIcon(glyph = icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Column {
+        Column(if (value == null) Modifier else Modifier.weight(1f)) {
             Text(text = text, style = MenuText.copy(fontWeight = if (detail == null) FontWeight.Normal else FontWeight.Medium), color = color)
             if (detail != null) Text(text = detail, style = MenuDetail, color = NyxTheme.colors.contentSecondary)
         }
+        if (value != null) Text(text = value, style = MenuDetail, color = NyxTheme.colors.contentSecondary)
     }
 }
 

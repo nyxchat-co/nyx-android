@@ -2,11 +2,8 @@ package com.nyx.nyxchat.ui.chat.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,16 +16,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nyx.nyxchat.R
-import com.nyx.nyxchat.ui.components.FlatButton
-import com.nyx.nyxchat.ui.components.GlassButton
-import com.nyx.nyxchat.ui.components.glassBlur
-import com.nyx.nyxchat.ui.components.rememberModalHaze
-import com.nyx.nyxchat.ui.security.SecureDialogWindow
-import com.nyx.nyxchat.ui.theme.ButtonSize
+import com.nyx.nyxchat.ui.components.ConfirmationActions
+import com.nyx.nyxchat.ui.components.LocalModalLook
+import com.nyx.nyxchat.ui.components.ModalFrame
+import com.nyx.nyxchat.ui.components.sheetOnPhone
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
 import dev.chrisbanes.haze.HazeState
@@ -50,45 +42,18 @@ fun RemoveGroupMemberConfirmationModal(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
 ) {
-    val modalHaze = rememberModalHaze(hazeState)
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-        ),
+    ModalFrame(
+        onDismiss = onDismiss,
+        modifier = modifier,
+        dismissLabel = stringResource(R.string.group_remove_confirm_cancel),
+        hazeState = hazeState,
     ) {
-        SecureDialogWindow()
-
-        Box(modifier = modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (modalHaze != null) {
-                            Modifier.glassBlur(modalHaze)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(
-                        MaterialTheme.colorScheme.background.copy(alpha = WhistleDefaults.SCRIM_ALPHA),
-                    )
-                    .clickable(
-                        onClickLabel = stringResource(R.string.group_remove_confirm_cancel),
-                        onClick = onDismiss,
-                    ),
-            )
-
-            RemoveGroupMemberConfirmationContent(
-                memberName = memberName,
-                onConfirm = onConfirm,
-                onDismiss = onDismiss,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
+        RemoveGroupMemberConfirmationContent(
+            memberName = memberName,
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -103,6 +68,7 @@ fun RemoveGroupMemberConfirmationContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val look = LocalModalLook.current
     val sheetShape = RoundedCornerShape(
         topStart = Dimensions.modalCornerRadius,
         topEnd = Dimensions.modalCornerRadius,
@@ -111,26 +77,28 @@ fun RemoveGroupMemberConfirmationContent(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .semantics { paneTitle = title }
-            .background(color = MaterialTheme.colorScheme.surface, shape = sheetShape)
-            .border(
-                width = Dimensions.borderWidthThin,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.BORDER_ALPHA),
-                shape = sheetShape,
-            )
-            .padding(
-                horizontal = Dimensions.contentPaddingHorizontal,
-                vertical = Dimensions.paddingMedium,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .sheetOnPhone {
+                fillMaxWidth()
+                    .semantics { paneTitle = title }
+                    .background(color = MaterialTheme.colorScheme.surface, shape = sheetShape)
+                    .border(
+                        width = Dimensions.borderWidthThin,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.BORDER_ALPHA),
+                        shape = sheetShape,
+                    )
+                    .padding(
+                        horizontal = Dimensions.contentPaddingHorizontal,
+                        vertical = Dimensions.paddingMedium,
+                    )
+            },
+        horizontalAlignment = look.alignment,
         verticalArrangement = Arrangement.spacedBy(Dimensions.textGap),
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
+            textAlign = look.textAlign,
             modifier = Modifier.semantics { heading() },
         )
 
@@ -138,29 +106,15 @@ fun RemoveGroupMemberConfirmationContent(
             text = stringResource(R.string.group_remove_confirm_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.SECONDARY_ALPHA),
-            textAlign = TextAlign.Center,
+            textAlign = look.textAlign,
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = Dimensions.sectionGap - Dimensions.textGap),
-            verticalArrangement = Arrangement.spacedBy(Dimensions.buttonGap),
-        ) {
-            GlassButton(
-                text = stringResource(R.string.group_remove_confirm_confirm),
-                onClick = onConfirm,
-                fillMaxWidth = true,
-                icon = null,
-                size = ButtonSize.Medium,
-                fitOneLine = true,
-            )
-            FlatButton(
-                text = stringResource(R.string.group_remove_confirm_cancel),
-                onClick = onDismiss,
-                fillMaxWidth = true,
-                size = ButtonSize.Medium,
-                fitOneLine = true,
-            )
-        }
+        ConfirmationActions(
+            confirm = stringResource(R.string.group_remove_confirm_confirm),
+            onConfirm = onConfirm,
+            cancel = stringResource(R.string.group_remove_confirm_cancel),
+            onCancel = onDismiss,
+        )
     }
 }

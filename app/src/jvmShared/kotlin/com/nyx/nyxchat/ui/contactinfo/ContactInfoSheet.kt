@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +43,11 @@ import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
+import com.nyx.nyxchat.ui.components.GrayTone
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
+import com.nyx.nyxchat.ui.components.WindowActions
+import com.nyx.nyxchat.ui.components.grayFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.shareText
@@ -50,6 +55,7 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
 
@@ -109,8 +115,10 @@ internal fun ContactInfoContent(
     hazeState: HazeState? = null,
 ) {
     val security = state.security
+    val isWindow = LocalModalLook.current.isWindow
     BottomSheetModal(
-        title = security?.contactName.orEmpty(),
+        // A window's panel is titled by what it is, and names the contact under the picture
+        title = if (isWindow) stringResource(R.string.chat_menu_action_contact_info) else security?.contactName.orEmpty(),
         onDismiss = onDismiss,
         modifier = modifier,
         hazeState = hazeState,
@@ -121,26 +129,48 @@ internal fun ContactInfoContent(
             name = security.contactName,
             seed = conversationId,
             avatar = security.picture,
-            size = Dimensions.avatarSizeChatHeader,
-            cornerRadius = Dimensions.avatarCornerRadiusChatHeader,
+            size = if (isWindow) WINDOW_AVATAR else Dimensions.avatarSizeChatHeader,
+            cornerRadius = if (isWindow) WINDOW_AVATAR / 2 else Dimensions.avatarCornerRadiusChatHeader,
             contentDescription = null,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
-        NicknameRow(
-            security = security,
-            isEditing = state.isEditingNickname,
-            draft = state.nicknameDraft,
-            enabled = !state.isWriting,
-            onEdit = onEditNickname,
-            onDraftChange = onNicknameDraftChange,
-            onSave = onNicknameSave,
-            onCancel = onNicknameCancel,
-            onClear = onNicknameClear,
-        )
-        if (state.hasOwnPicture) {
-            ShowMyPictureRow(checked = security.showMyPicture, enabled = !state.isWriting, onCheckedChange = onShowMyPictureChange)
+        if (isWindow) {
+            Column(Modifier.fillMaxWidth().padding(top = Dimensions.paragraphGap), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = security.contactName,
+                    style = MaterialTheme.typography.titleLarge.tracked(),
+                    color = NyxTheme.colors.content,
+                    textAlign = TextAlign.Center,
+                )
+                if (security.verified) VerifiedMark()
+            }
         }
-        if (security.verified) VerifiedMark()
+        Column(
+            if (isWindow) {
+                Modifier
+                    .padding(vertical = Dimensions.spacingMedium)
+                    .grayFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge), GrayTone.Muted)
+                    .padding(Dimensions.spacingSmall)
+            } else {
+                Modifier
+            },
+        ) {
+            NicknameRow(
+                security = security,
+                isEditing = state.isEditingNickname,
+                draft = state.nicknameDraft,
+                enabled = !state.isWriting,
+                onEdit = onEditNickname,
+                onDraftChange = onNicknameDraftChange,
+                onSave = onNicknameSave,
+                onCancel = onNicknameCancel,
+                onClear = onNicknameClear,
+            )
+            if (state.hasOwnPicture) {
+                ShowMyPictureRow(checked = security.showMyPicture, enabled = !state.isWriting, onCheckedChange = onShowMyPictureChange)
+            }
+        }
+        if (security.verified && !isWindow) VerifiedMark()
         AdvancedHeader(open = state.advancedOpen, onToggled = onAdvancedToggled)
         if (state.advancedOpen) {
             AdvancedBody(
@@ -150,6 +180,11 @@ internal fun ContactInfoContent(
                 onDigitsMatch = onDigitsMatch,
                 onClearVerification = onClearVerification,
             )
+        }
+        if (isWindow) {
+            WindowActions(Modifier.padding(start = 8.dp, top = 20.dp, end = 8.dp)) {
+                GlassButton(text = stringResource(R.string.editor_done), onClick = onDismiss, size = ButtonSize.Window, icon = null)
+            }
         }
     }
 }
@@ -205,7 +240,7 @@ private fun NicknameRow(
             }
         } else {
             if (security.nickname == null) {
-                Spacer(Modifier.weight(1f))
+                if (LocalModalLook.current.isWindow) NicknameCaption(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
             } else {
                 Text(
                     text = stringResource(R.string.contact_info_their_name, security.theirName),
@@ -221,6 +256,15 @@ private fun NicknameRow(
                 NyxIcon(glyph = NyxIcons.Pencil, contentDescription = stringResource(R.string.contact_info_nickname_label), tint = NyxTheme.colors.contentSecondary)
             }
         }
+    }
+}
+
+/** What the pencil is for, where no nickname is set yet. */
+@Composable
+private fun NicknameCaption(modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(text = stringResource(R.string.contact_info_nickname_label), style = MaterialTheme.typography.bodyMedium, color = NyxTheme.colors.content)
+        Text(text = stringResource(R.string.contact_info_nickname_hint), style = MaterialTheme.typography.bodySmall, color = NyxTheme.colors.contentSecondary)
     }
 }
 
@@ -385,3 +429,4 @@ private fun DigitGrid(groups: List<String>) {
 }
 
 private const val GROUPS_PER_ROW = 4
+private val WINDOW_AVATAR = 96.dp

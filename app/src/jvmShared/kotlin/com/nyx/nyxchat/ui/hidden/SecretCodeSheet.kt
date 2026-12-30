@@ -3,11 +3,9 @@ package com.nyx.nyxchat.ui.hidden
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -35,22 +33,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.hidden.HiddenCodePolicy
+import com.nyx.nyxchat.ui.components.ConfirmationActions
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.FloatingSheetActions
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
+import com.nyx.nyxchat.ui.components.LocalModalLook
+import com.nyx.nyxchat.ui.components.ModalFrame
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
-import com.nyx.nyxchat.ui.components.glassBlur
-import com.nyx.nyxchat.ui.components.rememberModalHaze
+import com.nyx.nyxchat.ui.components.sheetOnPhone
 import com.nyx.nyxchat.ui.platform.rememberIsChangingConfigurations
 import com.nyx.nyxchat.ui.security.ProtectedSurface
-import com.nyx.nyxchat.ui.security.SecureDialogWindow
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
@@ -124,47 +121,32 @@ fun SecretCodeEntrySheet(
     }
 }
 
-/** The dialog window, scrim and bottom sheet both code sheets share; [content] gets the modifier of the sheet. */
+/** The frame and bottom sheet both code sheets share; [content] gets the modifier of the sheet. */
 @Composable
 private fun SecretCodeDialog(onDismiss: () -> Unit, content: @Composable (sheet: Modifier) -> Unit) {
-    val modalHaze = rememberModalHaze(null)
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ModalFrame(
+        onDismiss = onDismiss,
+        dismissLabel = stringResource(R.string.backup_action_cancel),
+        scrolls = false,
     ) {
-        SecureDialogWindow()
         ProtectedSurface(hidesFromAccessibility = true)
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (modalHaze != null) {
-                            Modifier.glassBlur(modalHaze)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(MaterialTheme.colorScheme.background.copy(alpha = WhistleDefaults.SCRIM_ALPHA))
-                    .clickable(onClickLabel = stringResource(R.string.backup_action_cancel), onClick = onDismiss),
-            )
-            val sheetShape = RoundedCornerShape(topStart = Dimensions.modalCornerRadius, topEnd = Dimensions.modalCornerRadius)
-            content(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .widthIn(max = Dimensions.contentMaxWidth)
-                    .fillMaxWidth()
-                    .background(color = MaterialTheme.colorScheme.surface, shape = sheetShape)
-                    .border(
-                        width = Dimensions.borderWidthThin,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.BORDER_ALPHA),
-                        shape = sheetShape,
-                    )
-                    .imePadding()
-                    .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.paddingXLarge),
-            )
-        }
+        val sheetShape = RoundedCornerShape(topStart = Dimensions.modalCornerRadius, topEnd = Dimensions.modalCornerRadius)
+        content(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = Dimensions.contentMaxWidth)
+                .fillMaxWidth()
+                .sheetOnPhone {
+                    background(color = MaterialTheme.colorScheme.surface, shape = sheetShape)
+                        .border(
+                            width = Dimensions.borderWidthThin,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = WhistleDefaults.BORDER_ALPHA),
+                            shape = sheetShape,
+                        )
+                        .imePadding()
+                        .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.paddingXLarge)
+                },
+        )
     }
 }
 
@@ -299,7 +281,7 @@ private fun SecretCodeStatus(error: SecretCodeError?) {
     }
 }
 
-/** The confirm button, and Cancel under it (left out when [onCancel] is null). */
+/** The confirm button, and Cancel under it (left out when [onCancel] is null). In a window's sheet they stand in a row. */
 @Composable
 private fun CodeButtons(
     confirmText: String,
@@ -307,23 +289,33 @@ private fun CodeButtons(
     onConfirm: () -> Unit,
     onCancel: (() -> Unit)?,
 ) {
-    GlassButton(
-        text = confirmText,
-        onClick = { if (canConfirm) onConfirm() },
-        fillMaxWidth = true,
-        enabled = canConfirm,
-        icon = null,
-        size = ButtonSize.Medium,
-        fitOneLine = true,
-    )
-    onCancel?.let { cancel ->
-        FlatButton(
-            text = stringResource(R.string.backup_action_cancel),
-            onClick = cancel,
+    if (onCancel != null && LocalModalLook.current.isWindow) {
+        ConfirmationActions(
+            confirm = confirmText,
+            onConfirm = { if (canConfirm) onConfirm() },
+            cancel = stringResource(R.string.backup_action_cancel),
+            onCancel = onCancel,
+            confirmEnabled = canConfirm,
+        )
+    } else {
+        GlassButton(
+            text = confirmText,
+            onClick = { if (canConfirm) onConfirm() },
             fillMaxWidth = true,
+            enabled = canConfirm,
+            icon = null,
             size = ButtonSize.Medium,
             fitOneLine = true,
         )
+        onCancel?.let { cancel ->
+            FlatButton(
+                text = stringResource(R.string.backup_action_cancel),
+                onClick = cancel,
+                fillMaxWidth = true,
+                size = ButtonSize.Medium,
+                fitOneLine = true,
+            )
+        }
     }
 }
 

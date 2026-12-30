@@ -1,11 +1,9 @@
 package com.nyx.nyxchat.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,13 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
-import com.nyx.nyxchat.ui.security.SecureDialogWindow
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
@@ -75,45 +70,19 @@ fun InfoModal(
 ) {
     if (!isVisible) return
 
-    val modalHaze = rememberModalHaze(hazeState, enabled = !blursOwnContent)
-
-    Dialog(
-        onDismissRequest = if (isDismissible) {
-            onDismiss
-        } else {
-            {}
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = isDismissible,
-            dismissOnClickOutside = false,
-        ),
+    ModalFrame(
+        onDismiss = onDismiss.takeIf { isDismissible },
+        scrim = NyxTheme.colors.scrim,
+        hazeState = hazeState,
+        blursBehind = !blursOwnContent,
     ) {
-        SecureDialogWindow()
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            // Backdrop overlay with blur effect - same as BottomSheetModal
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (modalHaze != null) {
-                            Modifier.glassBlur(modalHaze)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(NyxTheme.colors.scrim)
-                    .then(
-                        if (isDismissible) {
-                            Modifier.clickable { onDismiss() }
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
-
+        if (LocalModalLook.current.isWindow) {
+            WindowNotice(title = title, message = message) {
+                tertiaryButtonText?.let { FlatButton(text = it, onClick = onTertiaryClick ?: onDismiss, size = ButtonSize.Window) }
+                secondaryButtonText?.let { FlatButton(text = it, onClick = onSecondaryClick ?: onDismiss, size = ButtonSize.Window) }
+                GlassButton(text = primaryButtonText, onClick = onPrimaryClick, size = ButtonSize.Window, icon = null)
+            }
+        } else {
             // Bottom modal with glass morphism effect
             Box(
                 modifier = Modifier

@@ -132,6 +132,13 @@ object NyxIcons {
         "M5 12l14 0",
     )
 
+    val MoodSmile = outline(
+        "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
+        "M9 10l.01 0",
+        "M15 10l.01 0",
+        "M9.5 15a3.5 3.5 0 0 0 5 0",
+    )
+
     val DotsVertical = outline(
         "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
         "M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",

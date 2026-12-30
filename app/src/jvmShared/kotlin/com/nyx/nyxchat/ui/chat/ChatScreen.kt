@@ -52,6 +52,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DoubleTapKind
+import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.canBeCalled
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.call.rememberCallStarter
@@ -328,13 +329,6 @@ fun ChatScreen(
     val reactionTarget = remember(selectedMessages, uiState.conversation) {
         MessageSelectionRules.reactionTarget(selectedMessages, uiState.conversation)
     }
-    val editTarget = remember(selectedMessages, uiState.conversation, uiState.canReply, currentUserDid) {
-        if (uiState.canReply) {
-            MessageSelectionRules.editTarget(selectedMessages, uiState.conversation, isOwn = { isOwnMessage(it.senderId, currentUserDid) })
-        } else {
-            null
-        }
-    }
     val canDeleteForEveryone = remember(selectedMessages, uiState.conversation, currentUserDid) {
         MessageSelectionRules.canDeleteForEveryone(selectedMessages, uiState.conversation) { isOwnMessage(it.senderId, currentUserDid) }
     }
@@ -347,11 +341,65 @@ fun ChatScreen(
     TransientNotices(pinsViewModel.notices)
     TransientNotices(remindersViewModel.notices)
     TransientNotices(scheduledViewModel.notices)
-    val copySelection: () -> Unit = {
-        val text = MessageSelectionRules.copyText(selectedMessages)
-        if (text != null) {
-            selectionViewModel.clear()
-            copyToClipboard(text, R.string.message_copied)
+    // The one handler of an action, on the selection or on the message whose own menu offers it
+    val onMessageAction: (MessageAction, List<Message>) -> Unit = { action, targets ->
+        val only = targets.singleOrNull()
+        // Null while selecting: the sheet then asks about the whole selection
+        val fromMenu = only?.id?.takeUnless { selecting }
+        when (action) {
+            MessageAction.COPY -> MessageSelectionRules.copyText(targets)?.let { text ->
+                selectionViewModel.clear()
+                copyToClipboard(text, R.string.message_copied)
+            }
+            MessageAction.SELECT_TEXT -> {
+                selectableText = MessageSelectionRules.selectTextTarget(targets)?.content
+                selectionViewModel.clear()
+            }
+            MessageAction.EDIT -> {
+                only?.let { viewModel.startEdit(it.id) }
+                selectionViewModel.clear()
+            }
+            MessageAction.FORWARD -> selectionViewModel.openForward(fromMenu)
+            MessageAction.PIN -> {
+                only?.let { pinsViewModel.askDuration(it.id) }
+                selectionViewModel.clear()
+            }
+            MessageAction.UNPIN -> {
+                only?.let { pinsViewModel.unpin(it.id) }
+                selectionViewModel.clear()
+            }
+            MessageAction.REMIND, MessageAction.EDIT_REMINDER -> {
+                only?.let { remindersViewModel.open(it.id, it.reminder) }
+                selectionViewModel.clear()
+            }
+            MessageAction.REMOVE_REMINDER -> {
+                only?.let { remindersViewModel.remove(it.id) }
+                selectionViewModel.clear()
+            }
+            MessageAction.DELETE -> selectionViewModel.askDelete(fromMenu)
+        }
+    }
+    val pickReaction: (String, String) -> Unit = { id, emoji ->
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        reactionsViewModel.react(id, emoji)
+        selectionViewModel.clear()
+    }
+    val messageMenu: (String) -> MessageMenuUi? = { id ->
+        sortedMessages.firstOrNull { it.id == id }?.let { message ->
+            messageMenuOf(
+                message = message,
+                conversation = uiState.conversation,
+                canReply = uiState.canReply,
+                isOwn = { isOwnMessage(it.senderId, currentUserDid) },
+                pinnedIds = pinnedIds,
+                quickReactions = barSlots,
+                heldReaction = reactionStrips[id]?.ownEmoji,
+                onReply = { viewModel.startReply(id) },
+                onReact = { emoji -> pickReaction(id, emoji) },
+                onMoreReactions = { moreReactionsFor = id },
+                onAction = { action -> onMessageAction(action, listOf(message)) },
+                onSelect = { selectionViewModel.start(id) },
+            )
         }
     }
 
@@ -370,7 +418,8 @@ fun ChatScreen(
     // What stands under the messages, measured for a look whose list ends above it
     var barHeightPx by remember { mutableIntStateOf(0) }
     val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }
-    val showsBar = selecting || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
+    val selectionPanel = selecting && look.selectionHeader == null
+    val showsBar = selectionPanel || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
     val barHeight = if (look.listEndsAtComposer && showsBar) with(LocalDensity.current) { barHeightPx.toDp() } else 0.dp
 
     // A whistle can close mid-draft; the field leaves with the composer, so the keyboard must not
@@ -414,7 +463,13 @@ fun ChatScreen(
                         uiState.headerTitle ?: stringResource(R.string.chat_unknown_user)
                     }
                     if (selecting) {
-                        SelectionTopBar(
+                        val bar = ChatSelectionUi(
+                            count = selection.count,
+                            actions = selectionActions,
+                            onAction = { onMessageAction(it, selectedMessages) },
+                            onExit = selectionViewModel::clear,
+                        )
+                        look.selectionHeader?.invoke(bar) ?: SelectionTopBar(
                             count = selection.count,
                             onExit = selectionViewModel::clear,
                             modifier = headerFrame,
@@ -461,7 +516,7 @@ fun ChatScreen(
                             onOpenMembers = viewModel::onHeaderClicked,
                             onSearch = viewModel::onSearchStarted,
                             onMore = viewModel::onMoreOptions,
-                            onCall = if (!uiState.isGroup && callEntry.isCallable()) requestCall else null,
+                            onCall = if (headerOffersCall(uiState.isGroup, callEntry)) requestCall else null,
                         )
                         look.header?.invoke(header) ?: ChatHeader(header)
                     }
@@ -504,7 +559,8 @@ fun ChatScreen(
                                 onNeedsSubscriptionClick = payViewModel::openPaywall,
                                 onLinkClick = openLink,
                                 onLinkCopy = copyLink,
-                                selectedIds = selection.selectedIds,
+                                selectedIds = if (selecting) selection.selectedIds else emptySet(),
+                                messageMenu = messageMenu,
                                 onSelectStart = selectionViewModel::start,
                                 onSelectToggle = selectionViewModel::toggle,
                                 onScheduledClick = scheduledViewModel::openMenu,
@@ -591,55 +647,23 @@ fun ChatScreen(
 
             // None until the conversation row loads, so a closed whistle never flashes one
             if (selecting) {
-                MessageSelectionPanel(
-                    modifier = Modifier.align(Alignment.BottomCenter).then(barMeasure),
-                    reactions = reactionTarget?.let { target ->
-                        {
-                            ReactionPickerBar(
-                                slots = barSlots,
-                                held = reactionStrips[target.id]?.ownEmoji,
-                                onMore = { moreReactionsFor = target.id },
-                                onPick = { emoji ->
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    reactionsViewModel.react(target.id, emoji)
-                                    selectionViewModel.clear()
-                                },
-                            )
-                        }
-                    },
-                    actions = selectionActions,
-                    onAction = { action ->
-                        when (action) {
-                            MessageAction.COPY -> copySelection()
-                            MessageAction.SELECT_TEXT -> {
-                                selectableText = MessageSelectionRules.selectTextTarget(selectedMessages)?.content
-                                selectionViewModel.clear()
+                if (selectionPanel) {
+                    MessageSelectionPanel(
+                        modifier = Modifier.align(Alignment.BottomCenter).then(barMeasure),
+                        reactions = reactionTarget?.let { target ->
+                            {
+                                ReactionPickerBar(
+                                    slots = barSlots,
+                                    held = reactionStrips[target.id]?.ownEmoji,
+                                    onMore = { moreReactionsFor = target.id },
+                                    onPick = { emoji -> pickReaction(target.id, emoji) },
+                                )
                             }
-                            MessageAction.EDIT -> {
-                                editTarget?.let { viewModel.startEdit(it.id) }
-                                selectionViewModel.clear()
-                            }
-                            MessageAction.FORWARD -> selectionViewModel.openForward()
-                            MessageAction.PIN -> {
-                                selectedMessages.singleOrNull()?.let { pinsViewModel.askDuration(it.id) }
-                                selectionViewModel.clear()
-                            }
-                            MessageAction.UNPIN -> {
-                                selectedMessages.singleOrNull()?.let { pinsViewModel.unpin(it.id) }
-                                selectionViewModel.clear()
-                            }
-                            MessageAction.REMIND, MessageAction.EDIT_REMINDER -> {
-                                selectedMessages.singleOrNull()?.let { remindersViewModel.open(it.id, it.reminder) }
-                                selectionViewModel.clear()
-                            }
-                            MessageAction.REMOVE_REMINDER -> {
-                                selectedMessages.singleOrNull()?.let { remindersViewModel.remove(it.id) }
-                                selectionViewModel.clear()
-                            }
-                            MessageAction.DELETE -> selectionViewModel.askDelete()
-                        }
-                    },
-                )
+                        },
+                        actions = selectionActions,
+                        onAction = { onMessageAction(it, selectedMessages) },
+                    )
+                }
             } else if (isSearching && look.searchHeader == null) {
                 // Where the composer is, so the arrows stay under the thumb and above the keyboard
                 ChatSearchNavigationBar(
@@ -749,7 +773,7 @@ fun ChatScreen(
     }
 
     // Both shut when the selection ends, as acting on it ends it
-    if (selection.confirmingDelete && selecting) {
+    if (selection.confirmingDelete) {
         DeleteMessagesSheet(
             count = selection.count,
             canDeleteForEveryone = canDeleteForEveryone,
@@ -763,14 +787,13 @@ fun ChatScreen(
     selectableText?.let { text ->
         SelectTextSheet(text = text, onDismiss = { selectableText = null }, hazeState = modalHazeState)
     }
-    moreReactionsFor?.takeIf { selecting && it == reactionTarget?.id }?.let { targetId ->
+    // Shut once the message is gone or takes no reaction any more
+    moreReactionsFor?.takeIf { id -> MessageSelectionRules.reactionTarget(sortedMessages.filter { it.id == id }, uiState.conversation) != null }?.let { targetId ->
         ReactionPickerSheet(
             recent = recentReactions,
             onPick = { emoji ->
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                reactionsViewModel.react(targetId, emoji)
+                pickReaction(targetId, emoji)
                 moreReactionsFor = null
-                selectionViewModel.clear()
             },
             onDismiss = { moreReactionsFor = null },
             hazeState = modalHazeState,
@@ -800,7 +823,7 @@ fun ChatScreen(
         )
     }
     ReactorsSheetHost(uiState, reactions, reactionsViewModel, hazeState = modalHazeState)
-    if (selection.forwarding && selecting) {
+    if (selection.forwarding) {
         ForwardPickerSheet(
             sourceConversationId = uiState.conversation?.id.orEmpty(),
             messageIds = selection.selectedIds.toList(),

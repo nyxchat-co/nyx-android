@@ -85,7 +85,7 @@ private fun LevelRow(level: PrivacyLevel, selected: Boolean, onSelect: () -> Uni
             .fillMaxWidth()
             .clip(LevelShape)
             .background(colors.content.copy(alpha = FILL_ALPHA))
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else quietEdge, LevelShape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) colors.content else quietEdge, LevelShape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -96,10 +96,10 @@ private fun LevelRow(level: PrivacyLevel, selected: Boolean, onSelect: () -> Uni
             Text(text = stringResource(level.textRes()), style = SetupCaption.copy(lineHeight = 18.sp), color = colors.contentSecondary)
         }
         Box(
-            modifier = Modifier.size(18.dp).border(1.5.dp, if (selected) colors.accent else quietEdge, CircleShape),
+            modifier = Modifier.size(18.dp).border(1.5.dp, if (selected) colors.content else quietEdge, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(8.dp).background(colors.accent, CircleShape))
+            if (selected) Box(Modifier.size(8.dp).background(colors.content, CircleShape))
         }
     }
 }

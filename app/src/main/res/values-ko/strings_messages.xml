@@ -2,6 +2,7 @@
 <resources>
     <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
     <string name="chat_message_select_action">메시지 선택</string>
+    <string name="message_action_select_messages">여러 메시지 선택</string>
     <string name="message_action_copy">복사</string>
     <string name="message_action_select_text">텍스트 선택</string>
     <string name="select_text_sheet_title">텍스트 선택</string>

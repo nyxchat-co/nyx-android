@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,23 +22,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.ChatMenuItem
+import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.SensitiveClipboardProvider
+import com.nyx.nyxchat.ui.components.WindowActions
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.reachNavigationBar
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
+import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -117,7 +124,7 @@ internal fun MessageActionBar(
     }
 }
 
-private fun MessageAction.labelRes(): Int = when (this) {
+internal fun MessageAction.labelRes(): Int = when (this) {
     MessageAction.COPY -> R.string.message_action_copy
     MessageAction.SELECT_TEXT -> R.string.message_action_select_text
     MessageAction.EDIT -> R.string.message_action_edit
@@ -130,7 +137,7 @@ private fun MessageAction.labelRes(): Int = when (this) {
     MessageAction.DELETE -> R.string.chat_menu_action_delete
 }
 
-private fun MessageAction.icon(): NyxGlyph = when (this) {
+internal fun MessageAction.icon(): NyxGlyph = when (this) {
     MessageAction.COPY -> NyxIcons.Copy
     MessageAction.SELECT_TEXT -> NyxIcons.CursorText
     MessageAction.EDIT -> NyxIcons.Pencil
@@ -193,26 +200,65 @@ internal fun DeleteMessagesSheet(
         modifier = modifier,
         hazeState = hazeState,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimensions.paddingSmall)) {
-            ChatMenuItem(
+        val isWindow = LocalModalLook.current.isWindow
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimensions.paddingSmall),
+            verticalArrangement = Arrangement.spacedBy(if (isWindow) Dimensions.textGap else 0.dp),
+        ) {
+            DeleteChoice(
                 label = stringResource(R.string.message_delete_for_me),
-                icon = NyxIcons.Trash,
+                supporting = stringResource(
+                    when {
+                        isWhistle -> R.string.message_delete_whistle_supporting
+                        isWindow -> R.string.desktop_delete_for_me
+                        else -> R.string.message_delete_for_me_supporting
+                    },
+                ),
                 onClick = onDeleteForMe,
-                supporting = stringResource(if (isWhistle) R.string.message_delete_whistle_supporting else R.string.message_delete_for_me_supporting),
             )
             if (canDeleteForEveryone) {
-                ChatMenuItem(
+                DeleteChoice(
                     label = stringResource(R.string.message_delete_for_everyone),
-                    icon = NyxIcons.Trash,
-                    onClick = onDeleteForEveryone,
                     supporting = stringResource(R.string.message_delete_for_everyone_supporting),
+                    onClick = onDeleteForEveryone,
                 )
             }
-            ChatMenuItem(
-                label = stringResource(R.string.button_cancel),
-                icon = NyxIcons.X,
-                onClick = onDismiss,
-            )
+            val cancel = stringResource(R.string.button_cancel)
+            if (isWindow) {
+                WindowActions(Modifier.padding(top = Dimensions.paragraphGap)) {
+                    FlatButton(text = cancel, onClick = onDismiss, size = ButtonSize.Window)
+                }
+            } else {
+                ChatMenuItem(label = cancel, icon = NyxIcons.X, onClick = onDismiss)
+            }
         }
     }
 }
+
+/** One way to delete, with what it does: a row of the phone's sheet, an outlined box in a window. */
+@Composable
+private fun DeleteChoice(label: String, supporting: String, onClick: () -> Unit) {
+    if (!LocalModalLook.current.isWindow) {
+        ChatMenuItem(label = label, icon = NyxIcons.Trash, onClick = onClick, supporting = supporting)
+        return
+    }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = OUTLINE_ALPHA), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = Dimensions.paragraphGap),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NyxIcon(glyph = NyxIcons.Trash, contentDescription = null, modifier = Modifier.size(Dimensions.iconSizeSmall), tint = NyxTheme.colors.errorText)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = NyxTheme.colors.content)
+            Text(text = supporting, style = MaterialTheme.typography.bodySmall, color = NyxTheme.colors.contentSecondary)
+        }
+    }
+}
+
+private const val OUTLINE_ALPHA = 0.15f

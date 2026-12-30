@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">کسی را در Nyx روی گوشی خود اضافه کنید. سپس گفتگو اینجا نمایان می‌شود.</string>
     <string name="desktop_choose_chat">یک گفتگو انتخاب کنید</string>
     <string name="desktop_choose_chat_hint">یا %1$s را بزنید تا یکی را پیدا کنید.</string>
+    <string name="desktop_timer_set">تنظیم</string>
+    <string name="desktop_group_subtitle">%1$s، %2$s</string>
+    <string name="desktop_delete_for_me">از همهٔ دستگاه‌های شما حذف می‌شود، نه از دستگاه‌های طرف مقابل.</string>
+    <string name="desktop_timer_explainer">پیام‌های جدید این چت پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ دستگاه‌ها حذف می‌شوند.</string>
 </resources>

@@ -42,7 +42,7 @@ val LocalModalHaze = staticCompositionLocalOf<ModalHazeHost?> { null }
 /** Blurs this content while a modal of [host] is open. */
 fun Modifier.blurBehindModals(host: ModalHazeHost): Modifier = if (host.openCount > 0) blur(20.dp, BlurredEdgeTreatment.Unbounded) else this
 
-/** The content of a window other than the app's main one, blurred behind the modals it opens as the app root is behind its own. */
+/** The [content] of a window of its own, blurred behind the modals it opens as the phone's app root is behind its own. */
 @Composable
 fun ModalHazeWindow(content: @Composable BoxScope.() -> Unit) {
     val host = remember { ModalHazeHost() }
