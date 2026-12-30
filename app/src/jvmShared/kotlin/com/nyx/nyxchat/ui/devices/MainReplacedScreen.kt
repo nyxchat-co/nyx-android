@@ -41,9 +41,9 @@ fun MainReplacedScreen(
     BackHandler(enabled = true) { }
 
     if (LocalModalLook.current.isWindow) {
-        WindowStatement(stringResource(R.string.main_replaced_title), stringResource(R.string.main_replaced_message), modifier) {
+        WindowStatement(stringResource(R.string.desktop_phone_changed_title), stringResource(R.string.desktop_phone_changed_message), modifier) {
             FlatButton(
-                text = stringResource(R.string.main_replaced_unlink),
+                text = stringResource(R.string.desktop_unlink_computer),
                 onClick = viewModel::onUnlinkClicked,
                 enabled = !uiState.isLeaving,
                 size = ButtonSize.Window,

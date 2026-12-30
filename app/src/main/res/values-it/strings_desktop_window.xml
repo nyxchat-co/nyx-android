@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Cerca</string>
+    <string name="desktop_phone_changed_title">Il tuo telefono è cambiato</string>
+    <string name="desktop_phone_changed_message">Conferma qui che sei stato tu. Finché non lo fai, questo computer non accetta nulla dal tuo telefono.</string>
+    <string name="desktop_update_required_message">Questa versione non può più inviare né ricevere messaggi. Le vecchie chat restano accessibili.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d selezionato</item>
+        <item quantity="other">%d selezionati</item>
+    </plurals>
     <string name="desktop_search_clear">Cancella ricerca</string>
     <string name="desktop_search_nothing">Nessuna chat e nessun messaggio contiene “%1$s”</string>
     <string name="desktop_new_person">Per chattare con una persona nuova, aggiungila in Nyx sul telefono. La chat apparirà qui.</string>

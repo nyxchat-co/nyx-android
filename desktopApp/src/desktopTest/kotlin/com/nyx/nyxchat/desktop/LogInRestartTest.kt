@@ -63,6 +63,35 @@ class LogInRestartTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `a locked window draws nothing past the PIN`() {
+        runBlocking { linkedAccount() }
+        val restarted = testComponent(root, secrets)
+        runBlocking { unlock(restarted) }
+
+        runComposeUiTest {
+            setContent { DesktopRoot(restarted, Destinations.HOME) }
+            waitForIdle()
+            // The pane's navigation takes the main thread alone, and resumes on the one that asks for it
+            runOnUiThread { restarted.navigationHandler.navigate(Destinations.LICENCES) }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodesWithText("Licences").fetchSemanticsNodes().isNotEmpty() }
+
+            runOnIdle { assertTrue(restarted.authState.onLocked()) }
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodesWithText("Licences").fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    private suspend fun unlock(restarted: DesktopComponent) {
+        restarted.openingRoute()
+        val viewModel = logIn(restarted)
+        viewModel.loadUserData()
+        withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it.showPinInput } }
+        PIN.forEachIndexed { index, _ -> viewModel.onPinChange(PIN.take(index + 1)) }
+        withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it.loginSuccess } }
+    }
+
     @Test
     fun `after a restart the PIN unlocks to Home and the session is open`() = runBlocking {
         linkedAccount()

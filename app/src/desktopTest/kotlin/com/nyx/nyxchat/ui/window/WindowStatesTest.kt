@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -64,6 +65,21 @@ class WindowStatesTest {
     }
 
     @Test
+    fun `the panel itself says why the invites stopped`() = window({
+        GroupMembersContent(
+            state = GroupMembersUiState(isLoading = false, stoppedBecause = R.string.group_invite_from_main_device),
+            onBackClick = {},
+            onSearchQueryChange = {},
+            onCandidateToggle = {},
+            onInviteClick = {},
+            onSkipClick = {},
+            onRetryClick = {},
+        )
+    }) {
+        onNodeWithText("main device", substring = true).assertExists()
+    }
+
+    @Test
     fun `a forward offers one list with no headings`() = window({
         BottomSheetModal(title = "Forward", onDismiss = {}, scrollable = false) {
             ForwardPickerContent(
@@ -89,6 +105,7 @@ class WindowStatesTest {
     fun `the update the server asks for offers reading on or updating`() = window({
         UpdateRequiredSheet(isVisible = true, onUpdate = { done += "update" }, onKeepReading = { done += "read" })
     }) {
+        onNodeWithText("Your old chats stay open", substring = true).assertExists()
         onNodeWithText("Keep reading").performClick()
         onNodeWithText("Update").performClick()
 

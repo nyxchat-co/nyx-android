@@ -152,6 +152,7 @@ fun DesktopRoot(
     val themeMode by component.observeThemeMode().collectAsState()
     val messageTextSize by component.observeMessageTextSize().collectAsState()
     val screenSecurity by component.observeScreenSecurity().collectAsState()
+    val locked by component.authState.isLocked.collectAsState()
     val viewModelFactory = remember(component) { ComponentViewModelFactory(component.viewModelComponentFactory()) }
     val assistedFactories = remember(component) { component.viewModelComponentFactory().create(SavedStateHandle()).assistedFactories }
     val navigationHandler = component.navigationHandler
@@ -178,6 +179,7 @@ fun DesktopRoot(
         LocalScreenSecurity provides screenSecurity,
         LocalInAppNotifier provides component.inApp,
         LocalSetupTopInset provides topInset,
+        LocalAppLocked provides locked,
     ) {
         MyApplicationTheme(themeMode = themeMode) {
             WindowModals {

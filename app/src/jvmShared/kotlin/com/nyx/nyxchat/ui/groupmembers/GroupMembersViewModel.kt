@@ -169,6 +169,7 @@ class GroupMembersViewModel @Inject constructor(
                 // A fresh toggle clears the previous attempt's failure banner.
                 failedDids = state.failedDids - pairwiseDid,
                 allInvitesFailed = false,
+                stoppedBecause = null,
             )
         }
     }
@@ -186,7 +187,7 @@ class GroupMembersViewModel @Inject constructor(
         if (selected.isEmpty() || state.isInviting) return
 
         _uiState.update {
-            it.copy(isInviting = true, failedDids = emptySet(), allInvitesFailed = false)
+            it.copy(isInviting = true, failedDids = emptySet(), allInvitesFailed = false, stoppedBecause = null)
         }
 
         launchWithErrorHandling {
@@ -194,6 +195,7 @@ class GroupMembersViewModel @Inject constructor(
             // Invites sent again less than a minute ago, or to a member already: nothing went out, and nothing failed
             val tooSoon = mutableSetOf<String>()
             var sentByMain = false
+            var stoppedBecause: Int? = null
             for (candidate in selected) {
                 // A cancellation ends the fan-out; it is not a failed invite
                 val result = try {
@@ -221,6 +223,7 @@ class GroupMembersViewModel @Inject constructor(
                         // None of the others can go either, and the person is told why rather than left to read it from the failed marks
                         failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
                         showBanner(stop)
+                        stoppedBecause = stop.messageResId
                         break
                     }
                 }
@@ -252,6 +255,7 @@ class GroupMembersViewModel @Inject constructor(
                         failedDids = failed,
                         allInvitesFailed = failed.size == selected.size - tooSoon.size,
                         invitedDids = it.invitedDids + invited,
+                        stoppedBecause = stoppedBecause,
                     )
                 }
             }
@@ -259,7 +263,7 @@ class GroupMembersViewModel @Inject constructor(
     }
 
     /** What the banner says when [failure] stops every invite after it too, or null when the next one can still go. */
-    private fun stopOf(failure: Throwable): AppError? = when (failure) {
+    private fun stopOf(failure: Throwable): AppError.ActionFailed? = when (failure) {
         is GroupFailure.SocketNotConnected -> RequireConnectionUseCase.needsConnection()
         is GroupFailure.MainDeviceAway -> AppError.ActionFailed(message = "The main device did not answer", messageResId = R.string.word_code_error_main_device)
         is GroupFailure.MainDeviceOutdated -> AppError.ActionFailed(message = "The main device is too old", messageResId = R.string.main_device_outdated)

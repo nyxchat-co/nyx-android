@@ -44,6 +44,8 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param attachButton goes on the composer's attach button, so [attachMenu] knows where to stand
  * @param messageFrame holds one message and gives it a menu of its own, which is null while it has none; [content] opens that
  *   menu with [onMenu] on a press of the secondary button
+ * @param messageList goes on the list of messages, so a look can lead the keyboard into it
+ * @param belowList goes on what stands under the messages
  * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
  * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
  */
@@ -68,6 +70,8 @@ internal class ChatLook(
     val attachMenu: (@Composable (AttachMenuUi) -> Unit)? = null,
     val attachButton: Modifier = Modifier,
     val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
+    val messageList: Modifier = Modifier,
+    val belowList: Modifier = Modifier,
     val marksOnOwnSide: Boolean = false,
     val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
 )

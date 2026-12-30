@@ -49,7 +49,7 @@ fun UpdateRequiredSheet(
         if (isVisible) {
             Dialog(onDismissRequest = {}, properties = window(false)) {
                 SecureDialogWindow()
-                WindowStatement(stringResource(R.string.update_required_title), stringResource(R.string.update_required_message)) {
+                WindowStatement(stringResource(R.string.update_required_title), stringResource(R.string.desktop_update_required_message)) {
                     FlatButton(text = stringResource(R.string.update_required_read_only), onClick = onKeepReading, size = ButtonSize.Window)
                     GlassButton(text = stringResource(R.string.update_required_action), onClick = onUpdate, size = ButtonSize.Window, icon = null)
                 }

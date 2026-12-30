@@ -1,12 +1,23 @@
 package com.nyx.nyxchat.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
@@ -14,6 +25,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.archive.ArchivedChatsViewModel
 import com.nyx.nyxchat.ui.components.GlassScene
@@ -27,9 +39,10 @@ import com.nyx.nyxchat.ui.window.WindowMenuHost
 import com.nyx.nyxchat.ui.window.WindowMenuState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -40,18 +53,23 @@ import org.mockito.kotlin.whenever
 class ArchivedListPaneTest {
     private val navigation = mock<NavigationHandler>()
     private var backs = 0
+    private val chats = MutableStateFlow(listOf(chat("1", "Old project", archived = true), chat("2", "Team Chat")))
+    private var shown by mutableStateOf(true)
+    private lateinit var viewModel: ArchivedChatsViewModel
 
     private fun archive(body: ComposeUiTest.() -> Unit) = runComposeUiTest {
         val repository = mock<MessageRepository>()
-        whenever(repository.getConversations()).thenReturn(flowOf(listOf(chat("1", "Old project", archived = true), chat("2", "Team Chat"))))
+        whenever(repository.getConversations()).thenReturn(chats)
         val selection = ConversationSelectionFactory(
             mock(), mock(), mock(), mock(), mock(), mock(), PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined),
         )
-        val viewModel = ArchivedChatsViewModel(SavedStateHandle(), GetConversationsUseCase(repository), navigation, selection)
+        viewModel = ArchivedChatsViewModel(SavedStateHandle(), GetConversationsUseCase(repository), navigation, selection)
         setContent {
             MyApplicationTheme {
                 GlassScene {
-                    WindowMenuHost(remember { WindowMenuState() }) { ArchivedListPane(null, viewModel, closesOnEscape = true, onBack = { backs++ }) }
+                    Box(Modifier.onEscape { BackHandlers.dispatch() }) {
+                        WindowMenuHost(remember { WindowMenuState() }) { if (shown) ArchivedListPane(null, viewModel, closesOnEscape = true, onBack = { backs++ }) }
+                    }
                 }
             }
         }
@@ -70,11 +88,47 @@ class ArchivedListPaneTest {
 
     @Test
     fun `Back and Escape leave the archive`() = archive {
+        onRoot().performKeyInput { pressKey(Key.Escape) }
         onNodeWithContentDescription("Go back").performClick()
-        BackHandlers.dispatch()
         waitForIdle()
 
         assertEquals(2, backs)
+    }
+
+    @Test
+    fun `Escape ends a selection and then leaves`() = archive {
+        runOnIdle { viewModel.onConversationLongPressed(chats.value.first()) }
+        waitForIdle()
+
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+
+        assertFalse(viewModel.selection.state.value.isSelecting)
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun `an archive left by any way keeps no selection`() = archive {
+        runOnIdle { viewModel.onConversationLongPressed(chats.value.first()) }
+        waitForIdle()
+
+        shown = false
+        waitForIdle()
+
+        assertFalse(viewModel.selection.state.value.isSelecting)
+    }
+
+    @Test
+    fun `a row menu closes when the rows move`() = archive {
+        onNodeWithText("Old project").performMouseInput { rightClick() }
+        onNodeWithText("Delete").assertExists()
+
+        chats.value = listOf(chat("3", "Newer", archived = true)) + chats.value
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Newer").fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+
+        onNodeWithText("Delete").assertDoesNotExist()
     }
 
     private fun chat(id: String, name: String, archived: Boolean = false) = Conversation(

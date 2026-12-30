@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.groupmembers
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -186,7 +187,7 @@ private fun GroupMembersWindow(
                 }
             }
         }
-        InviteFailure(state)
+        InviteFailure(state, stoppedBecause = state.stoppedBecause)
         WindowActions(Modifier.padding(start = 8.dp, top = 20.dp, end = 8.dp)) {
             FlatButton(
                 text = stringResource(R.string.group_members_picker_skip),
@@ -369,8 +370,8 @@ private fun NoMatchesState(
 
 /** What stopped the last invites, above the list so it is never under the buttons. */
 @Composable
-private fun InviteFailure(state: GroupMembersUiState) {
-    val failureMessage = when {
+private fun InviteFailure(state: GroupMembersUiState, @StringRes stoppedBecause: Int? = null) {
+    val failed = when {
         state.allInvitesFailed -> stringResource(R.string.group_members_picker_all_failed)
         state.failedDids.isNotEmpty() -> stringResource(
             R.string.group_members_picker_partial_failure,
@@ -378,7 +379,8 @@ private fun InviteFailure(state: GroupMembersUiState) {
         )
         else -> null
     }
-    failureMessage?.let { message ->
+    val why = stoppedBecause?.let { stringResource(it) }
+    listOfNotNull(failed, why).joinToString("\n").takeIf { it.isNotEmpty() }?.let { message ->
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.window
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,13 +60,22 @@ fun ArchivedListPane(
     val menu = LocalWindowMenu.current
     val openMenu = rememberRowMenu(viewModel.selection, viewModel::onConversationLongPressed)
     val picks = rememberRowPicks()
-    val close = {
-        viewModel.selection.exit()
-        onBack()
-    }
+    val header = remember { FocusRequester() }
 
-    BackHandler(enabled = closesOnEscape, onBack = close)
+    BackHandler(enabled = closesOnEscape, onBack = onBack)
     BackHandler(enabled = selection.isSelecting, onBack = viewModel.selection::exit)
+    // The list that had the focus is gone, and without any focus the window's Escape would not get here
+    LaunchedEffect(closesOnEscape, selection.isSelecting) {
+        if (closesOnEscape || selection.isSelecting) {
+            // In the frame that swaps the headers the button that goes still holds the focus, and the request is refused
+            withFrameNanos {}
+            header.requestFocus()
+        }
+    }
+    // However the archive is left, its selection does not wait for the next visit
+    DisposableEffect(viewModel) { onDispose { viewModel.selection.exit() } }
+    // A row menu points at where its row was
+    LaunchedEffect(state.conversations.map { it.id }) { menu.closeRowMenu() }
     LocalVisibleChats.current?.let { visibleChats ->
         LaunchedEffect(visibleChats, state.conversations) {
             visibleChats.show(state.conversations.map { OpenableChat(it.id) { viewModel.onConversationClicked(it.id) } })
@@ -68,25 +83,27 @@ fun ArchivedListPane(
     }
 
     Column(modifier.fillMaxSize()) {
-        if (selection.isSelecting) {
-            SelectionTopBar(count = selection.count, onExit = viewModel.selection::exit, onSelectAll = viewModel::onSelectAllClicked)
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WindowIconButton(icon = NyxIcons.ChevronLeft, label = stringResource(R.string.settings_content_desc_back), onClick = close)
-                Text(
-                    text = stringResource(R.string.archived_screen_title),
-                    fontFamily = BricolageGrotesque,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 26.sp,
-                    lineHeight = 44.sp,
-                    letterSpacing = tracked((-1.3).sp),
-                    color = NyxTheme.colors.content,
-                    modifier = Modifier.semantics { heading() },
-                )
+        Box(Modifier.focusRequester(header).focusGroup()) {
+            if (selection.isSelecting) {
+                SelectionTopBar(count = selection.count, onExit = viewModel.selection::exit, onSelectAll = viewModel::onSelectAllClicked)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WindowIconButton(icon = NyxIcons.ChevronLeft, label = stringResource(R.string.settings_content_desc_back), onClick = onBack)
+                    Text(
+                        text = stringResource(R.string.archived_screen_title),
+                        fontFamily = BricolageGrotesque,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 26.sp,
+                        lineHeight = 44.sp,
+                        letterSpacing = tracked((-1.3).sp),
+                        color = NyxTheme.colors.content,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
             }
         }
         Box(Modifier.weight(1f)) {

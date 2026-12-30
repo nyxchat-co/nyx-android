@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Pesquisar</string>
+    <string name="desktop_phone_changed_title">O teu telemóvel mudou</string>
+    <string name="desktop_phone_changed_message">Confirma aqui que foste tu. Até o fazeres, este computador não aceita nada do teu telemóvel.</string>
+    <string name="desktop_update_required_message">Esta versão já não pode enviar nem receber mensagens. As tuas conversas antigas continuam disponíveis.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
     <string name="desktop_search_clear">Limpar pesquisa</string>
     <string name="desktop_search_nothing">Nenhuma conversa ou mensagem tem “%1$s”</string>
     <string name="desktop_new_person">Para conversar com alguém novo, adicione a pessoa no Nyx no seu telefone. A conversa aparece aqui em seguida.</string>
