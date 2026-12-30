@@ -19,12 +19,15 @@ import com.nyx.nyxchat.ui.chat.selection.MessageSelectionViewModel
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.call.CallViewModel
+import com.nyx.nyxchat.ui.calls.CallInfoViewModel
+import com.nyx.nyxchat.ui.calls.CallsViewModel
 import com.nyx.nyxchat.ui.contactinfo.ContactInfoViewModel
 import com.nyx.nyxchat.ui.duress.DuressPinDroppedViewModel
 import com.nyx.nyxchat.ui.duress.DuressPinViewModel
 import com.nyx.nyxchat.ui.gcall.ChatGroupCallViewModel
 import com.nyx.nyxchat.ui.gcall.GroupCallViewModel
 import com.nyx.nyxchat.ui.groupmembers.GroupMembersViewModel
+import com.nyx.nyxchat.ui.groupmembers.NewGroupViewModel
 import com.nyx.nyxchat.ui.hidden.HiddenChatsViewModel
 import com.nyx.nyxchat.ui.hidden.HiddenCodeViewModel
 import com.nyx.nyxchat.ui.login.LogInViewModel
@@ -76,6 +79,16 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(ChatCallViewModel::class)
     fun chatCall(viewModel: ChatCallViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(CallsViewModel::class)
+    fun calls(viewModel: CallsViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(CallInfoViewModel::class)
+    fun callInfo(viewModel: CallInfoViewModel): ViewModel
 
     @Binds
     @IntoMap
@@ -231,6 +244,11 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(GroupMembersViewModel::class)
     fun groupMembers(viewModel: GroupMembersViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(NewGroupViewModel::class)
+    fun newGroup(viewModel: NewGroupViewModel): ViewModel
 
     @Binds
     @IntoMap

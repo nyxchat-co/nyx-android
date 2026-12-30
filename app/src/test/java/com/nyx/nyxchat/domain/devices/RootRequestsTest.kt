@@ -40,6 +40,7 @@ class RootRequestsTest {
     private val wire = RecordingWire()
     private val taken = mutableListOf<String>()
     private val invited = mutableListOf<Pair<String, List<String>>>()
+    private val created = mutableListOf<List<String>>()
     private var maximum = false
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
@@ -51,7 +52,10 @@ class RootRequestsTest {
             return takeResult
         }
 
-        override suspend fun createGroup(name: String, members: List<String>): String? = "group-1"
+        override suspend fun createGroup(name: String, members: List<String>): String? {
+            created += members
+            return "group-1"
+        }
 
         override suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean {
             invited += groupId to members
@@ -117,6 +121,25 @@ class RootRequestsTest {
     }
 
     @Test
+    fun `the same thing asked again waits for the first ask while the main device can still serve it`() = runTest {
+        asLinked()
+        fun args() = JSONObject().put("name", "Friends")
+        fun asks() = wire.sent.map { LinkItems.parseAsk(it.items.single() as SyncItem.Other)!! }
+
+        assertEquals(RootRequests.Reply.TimedOut, requests.askOnce(LinkItems.OP_CREATE_GROUP, args(), timeoutMs = 100, nowMs = 1_000))
+        assertEquals(1_000L, asks().single().args.getLong("at"))
+        requests.onAnswer(Answer(asks().single().id, true, JSONObject().put("group_id", "g1")))
+        val again = requests.askOnce(LinkItems.OP_CREATE_GROUP, args(), timeoutMs = 100, nowMs = 2_000)
+        assertEquals("g1", (again as RootRequests.Reply.Done).result.getString("group_id"))
+        assertEquals(1, asks().size)
+
+        // Answered, so this is a new wish; and so is one whose ask has grown too old
+        requests.askOnce(LinkItems.OP_CREATE_GROUP, args(), timeoutMs = 100, nowMs = 3_000)
+        requests.askOnce(LinkItems.OP_CREATE_GROUP, args(), timeoutMs = 100, nowMs = 3_000 + 10 * 60_000L + 1)
+        assertEquals(3, asks().size)
+    }
+
+    @Test
     fun `a main device that answers it could not is reported with its error`() = runTest {
         asLinked()
 
@@ -163,6 +186,34 @@ class RootRequestsTest {
 
         assertEquals(RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
         assertTrue(invited.isEmpty())
+    }
+
+    @Test
+    fun `a main device makes the group with the contacts a linked one names, and at Maximum makes it empty`() = runTest {
+        asMain()
+        val ask = Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray().put("did:peer:ana")))
+
+        requests.take(linkedDevice.toDomain(), ask)
+        maximum = true
+        requests.take(linkedDevice.toDomain(), ask)
+
+        assertEquals(listOf(listOf("did:peer:ana"), emptyList()), created)
+        assertTrue(sentAnswer().ok)
+    }
+
+    @Test
+    fun `a group asked for too long ago is not made, and one from a 1_0 device that names no time is`() = runTest {
+        asMain()
+        val now = 100 * 60_000L
+        fun ask() = JSONObject().put("name", "Friends").put("members", JSONArray())
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_CREATE_GROUP, ask().put("at", now - 10 * 60_000L - 1)), now)
+        assertEquals(RootRequests.ERROR_STALE, sentAnswer().result.getString("error"))
+        assertTrue(created.isEmpty())
+
+        requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_CREATE_GROUP, ask().put("at", now)), now)
+        requests.take(linkedDevice.toDomain(), Ask("a3", LinkItems.OP_CREATE_GROUP, ask()), now)
+        assertEquals(2, created.size)
     }
 
     @Test

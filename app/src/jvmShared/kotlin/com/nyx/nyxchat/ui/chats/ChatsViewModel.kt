@@ -104,6 +104,9 @@ class ChatsViewModel @Inject constructor(
     private val isSearchActive = MutableStateFlow(false)
     private val allConversations = MutableStateFlow<List<Conversation>>(emptyList())
 
+    /** Every conversation the list is made of, whatever its filter and search hold. No hidden chat is among them. */
+    val conversations: StateFlow<List<Conversation>> = allConversations.asStateFlow()
+
     // Search-specific state
     private val searchFilter = MutableStateFlow(SearchFilter.PEOPLE)
     private val recentContacts = MutableStateFlow<List<RecentContact>>(emptyList())

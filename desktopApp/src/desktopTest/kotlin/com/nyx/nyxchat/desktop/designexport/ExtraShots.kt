@@ -12,6 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -97,8 +100,16 @@ internal fun surfaceShots(component: DesktopComponent) {
     over("contacts-invites", "accept-invitation", "from-code", "com.nyx.nyxchat.ui.components.AcceptInvitationModal", "An invitation that came from a one-time word code.") {
         AcceptInvitationModal("Sam", null, true, false, null, {}, {})
     }
-    over("groups", "create-group", "default", "com.nyx.nyxchat.ui.components.CreateGroupModal", "Naming a new group and choosing its picture.") {
-        CreateGroupModal("Design team", "D", null, false, null, {}, {}, {}, {})
+    over(
+        "groups",
+        "create-group",
+        "default",
+        "com.nyx.nyxchat.ui.components.CreateGroupModal",
+        if (PHONE) "Naming a new group and choosing its picture." else "Naming a new group and choosing who is in it.",
+        // Only a window picks people here
+        act = { if (!PHONE) listOf("Alex", "Jordan").forEach { onNode(hasText(it) and isToggleable()).performClick() } },
+    ) {
+        CreateGroupModal("Weekend trip", "WT", null, false, null, {}, {}, {}, {})
     }
     over("groups", "group-invite", "default", "com.nyx.nyxchat.ui.components.GroupInviteModal", "An invitation to join a group.") {
         GroupInviteModal("Sam", "Design team", "group-1", false, null, {}, {}, {})

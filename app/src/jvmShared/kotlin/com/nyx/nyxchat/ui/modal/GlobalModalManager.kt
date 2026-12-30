@@ -587,6 +587,9 @@ class GlobalModalManager @Inject constructor(
 
     // Create Group Modal
 
+    /** Counts the times the modal was closed: a create that outlives its modal must not touch the next one. */
+    private var createGroupModalsClosed = 0
+
     /**
      * Show create group modal
      */
@@ -605,6 +608,7 @@ class GlobalModalManager @Inject constructor(
      * Hide create group modal and reset state
      */
     fun hideCreateGroupModal() {
+        createGroupModalsClosed++
         _createGroupModalState.update {
             CreateGroupModalState() // Reset to default state
         }
@@ -634,8 +638,10 @@ class GlobalModalManager @Inject constructor(
      * A fresh group has exactly one member, so on success we go straight to the member picker
      * rather than into an empty chat. A call while a create is running does nothing, so the
      * keyboard's Done and the Create button together cannot create the group twice.
+     *
+     * @param members the contacts chosen in a window's dialog, which only a linked device has: see [CreateGroupUseCase]
      */
-    fun createGroup() {
+    fun createGroup(members: List<String> = emptyList()) {
         val currentState = _createGroupModalState.value
         if (currentState.isLoading) return
         if (currentState.groupName.isBlank()) {
@@ -644,10 +650,12 @@ class GlobalModalManager @Inject constructor(
         }
 
         _createGroupModalState.update { it.copy(isLoading = true, error = null) }
+        val closedBefore = createGroupModalsClosed
 
         launchWithErrorHandling {
             try {
-                val result = createGroupUseCase.get()(currentState.groupName, currentState.pictureUri)
+                val result = createGroupUseCase.get()(currentState.groupName, currentState.pictureUri, members)
+                if (createGroupModalsClosed != closedBefore) return@launchWithErrorHandling
                 result.fold(
                     onSuccess = { conversation ->
                         hideCreateGroupModal()
@@ -674,7 +682,7 @@ class GlobalModalManager @Inject constructor(
                 // throwable it did not fold into a Result (a Navia failure over JNA, a database
                 // error) or on a cancellation: the modal stops loading and says so, so it is
                 // never stuck with its buttons off. The throwable still propagates to the banner.
-                releaseUnsettledCreateGroup()
+                if (createGroupModalsClosed == closedBefore) releaseUnsettledCreateGroup()
             }
         }
     }
@@ -682,14 +690,15 @@ class GlobalModalManager @Inject constructor(
     private fun failureText(error: Throwable, generic: Int): Int = when (error) {
         is GroupFailure.SocketNotConnected -> R.string.error_needs_connection
         is GroupFailure.MainDeviceAway -> R.string.word_code_error_main_device
+        is GroupFailure.DeviceClocksDiffer -> R.string.device_clocks_differ
         is MailboxUnavailableException -> R.string.error_needs_connection
         else -> generic
     }
 
     /**
      * Lets go of a create-group modal whose create ended without a result: it stops loading and
-     * shows the generic error. A modal a result already settled is no longer loading, and one that
-     * was closed meanwhile is back to its defaults, so neither is touched.
+     * shows the generic error. A modal a result already settled is no longer loading, so it is not
+     * touched.
      */
     private fun releaseUnsettledCreateGroup() {
         _createGroupModalState.update { state ->

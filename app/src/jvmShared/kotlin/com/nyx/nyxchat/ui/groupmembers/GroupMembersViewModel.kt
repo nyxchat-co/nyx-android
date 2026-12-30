@@ -9,9 +9,6 @@ import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.model.AppError
-import com.nyx.nyxchat.domain.model.Conversation
-import com.nyx.nyxchat.domain.model.ConversationStatus
-import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupInviteStanding
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import com.nyx.nyxchat.ui.Destinations
@@ -150,23 +147,6 @@ class GroupMembersViewModel @Inject constructor(
                     )
                 }
             }
-    }
-
-    /**
-     * A conversation is invitable when it is an active one-to-one chat with a reachable peer.
-     */
-    private fun Conversation.toCandidateOrNull(): MemberCandidate? {
-        if (type != ConversationType.DIRECT || status != ConversationStatus.ACTIVE) return null
-        val other = getOtherParticipant() ?: return null
-        if (other.userId.isBlank()) return null
-        return MemberCandidate(
-            conversationId = id,
-            pairwiseDid = other.userId,
-            displayName = displayName,
-            ownName = other.displayName,
-            avatarUrl = other.avatarUrl,
-            avatar = avatarRef,
-        )
     }
 
     fun onSearchQueryChanged(query: String) {

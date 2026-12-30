@@ -35,7 +35,7 @@ class CreateGroupPictureTest {
     private val groupRepository: GroupRepository = mock()
     private val setGroupPicture: SetGroupPictureUseCase = mock()
     private val socket: WebSocketRepository = mock()
-    private val createGroup = CreateGroupUseCase(groupRepository, RequireConnectionUseCase(socket, mock()), mock<ApplyDefaultChatTimerUseCase>(), setGroupPicture, com.nyx.nyxchat.domain.devices.rootAccess())
+    private val createGroup = CreateGroupUseCase(groupRepository, RequireConnectionUseCase(socket, mock()), mock<ApplyDefaultChatTimerUseCase>(), setGroupPicture, com.nyx.nyxchat.domain.devices.rootAccess(), com.nyx.nyxchat.domain.devices.maximumMode())
 
     @Test
     fun `should set the chosen photo as the group picture`() = runTest {

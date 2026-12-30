@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
@@ -46,6 +47,7 @@ fun BottomSheetModal(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
     scrollable: Boolean = true,
+    windowWidth: Dp = PanelWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalFrame(
@@ -54,6 +56,7 @@ fun BottomSheetModal(
         scrim = NyxTheme.colors.scrim,
         hazeState = hazeState,
         scrolls = false,
+        width = windowWidth,
     ) {
         val isWindow = LocalModalLook.current.isWindow
         Column(

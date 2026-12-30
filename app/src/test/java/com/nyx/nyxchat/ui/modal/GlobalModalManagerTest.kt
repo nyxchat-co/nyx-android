@@ -1043,7 +1043,7 @@ class GlobalModalManagerTest {
     @Test
     fun `should show a localized error and stay open when group creation fails`() = runTest {
         // Given
-        whenever(createGroupUseCase(any(), anyOrNull())).thenReturn(Result.failure(IllegalStateException("mediator down")))
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).thenReturn(Result.failure(IllegalStateException("mediator down")))
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
 
@@ -1060,9 +1060,30 @@ class GlobalModalManagerTest {
     }
 
     @Test
+    fun `should leave the next create-group modal alone when a cancelled create ends`() = runTest {
+        val first = CompletableDeferred<Result<Conversation>>()
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).doSuspendableAnswer { first.await() }
+        globalModalManager.showCreateGroupModal()
+        globalModalManager.updateGroupName("Weekend plans")
+        globalModalManager.createGroup()
+        advanceUntilIdle()
+        globalModalManager.hideCreateGroupModal()
+        globalModalManager.showCreateGroupModal()
+        globalModalManager.updateGroupName("Book club")
+
+        first.complete(Result.success(groupConversation()))
+        advanceUntilIdle()
+
+        val state = globalModalManager.createGroupModalState.first()
+        assertTrue(state.isVisible)
+        assertEquals("Book club", state.groupName)
+        verify(navigationHandler, never()).navigate(any(), any())
+    }
+
+    @Test
     fun `should say it needs a connection when group creation finds the socket down`() = runTest {
         // Given
-        whenever(createGroupUseCase(any(), anyOrNull())).thenReturn(Result.failure(GroupFailure.SocketNotConnected()))
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).thenReturn(Result.failure(GroupFailure.SocketNotConnected()))
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
 
@@ -1081,7 +1102,7 @@ class GlobalModalManagerTest {
     @Test
     fun `should not leave the create-group modal loading when the use case throws outside its Result`() = runTest {
         // Given a create that fails with a throwable it did not fold into a Result
-        whenever(createGroupUseCase(any(), anyOrNull())).doSuspendableAnswer { throw IllegalStateException("Navia is closed") }
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).doSuspendableAnswer { throw IllegalStateException("Navia is closed") }
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
 
@@ -1099,7 +1120,7 @@ class GlobalModalManagerTest {
     @Test
     fun `should not leave the create-group modal loading when the create is cancelled`() = runTest {
         // Given a create that is abandoned, as a cancelled scope abandons it
-        whenever(createGroupUseCase(any(), anyOrNull())).doSuspendableAnswer { throw CancellationException("create abandoned") }
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).doSuspendableAnswer { throw CancellationException("create abandoned") }
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
 
@@ -1112,9 +1133,22 @@ class GlobalModalManagerTest {
     }
 
     @Test
+    fun `should create the group with the contacts a window's dialog chose`() = runTest {
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).thenReturn(Result.failure(GroupFailure.DoneOnMainDevice()))
+        globalModalManager.showCreateGroupModal()
+        globalModalManager.updateGroupName("Weekend plans")
+
+        globalModalManager.createGroup(listOf("did:peer:ana"))
+        advanceUntilIdle()
+
+        verify(createGroupUseCase).invoke("Weekend plans", null, listOf("did:peer:ana"))
+        assertFalse(globalModalManager.createGroupModalState.first().isVisible)
+    }
+
+    @Test
     fun `should log a failed group creation by the exception's type only, with no DID or throwable`() = runTest {
         // Given the create fails with an error that names a DID, as Navia's do
-        whenever(createGroupUseCase(any(), anyOrNull()))
+        whenever(createGroupUseCase(any(), anyOrNull(), any()))
             .thenReturn(Result.failure(IllegalStateException("cannot mint did:peer:2.Ez6LSourGroup")))
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
@@ -1136,7 +1170,7 @@ class GlobalModalManagerTest {
     fun `should create the group once when create is asked again while it runs`() = runTest {
         // Given a create that has not come back yet
         val created = CompletableDeferred<Result<Conversation>>()
-        whenever(createGroupUseCase(any(), anyOrNull())).doSuspendableAnswer { created.await() }
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).doSuspendableAnswer { created.await() }
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
         globalModalManager.createGroup()
@@ -1147,7 +1181,7 @@ class GlobalModalManagerTest {
         advanceUntilIdle()
 
         // Then one group is created, and the modal still waits for it
-        verify(createGroupUseCase, times(1)).invoke(any(), anyOrNull())
+        verify(createGroupUseCase, times(1)).invoke(any(), anyOrNull(), any())
         assertTrue(globalModalManager.createGroupModalState.first().isLoading)
 
         // And its result is the one that opens the member picker
@@ -1159,7 +1193,7 @@ class GlobalModalManagerTest {
     @Test
     fun `should create again once a failed create has let the modal go`() = runTest {
         // Given a create that failed
-        whenever(createGroupUseCase(any(), anyOrNull())).thenReturn(Result.failure(IllegalStateException("mediator down")))
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).thenReturn(Result.failure(IllegalStateException("mediator down")))
         globalModalManager.showCreateGroupModal()
         globalModalManager.updateGroupName("Weekend plans")
         globalModalManager.createGroup()
@@ -1170,7 +1204,7 @@ class GlobalModalManagerTest {
         advanceUntilIdle()
 
         // Then the retry runs
-        verify(createGroupUseCase, times(2)).invoke(any(), anyOrNull())
+        verify(createGroupUseCase, times(2)).invoke(any(), anyOrNull(), any())
     }
 
     @Test
@@ -1187,7 +1221,7 @@ class GlobalModalManagerTest {
             R.string.create_group_error_name_required,
             globalModalManager.createGroupModalState.first().error,
         )
-        verify(createGroupUseCase, never())(any(), anyOrNull())
+        verify(createGroupUseCase, never())(any(), anyOrNull(), any())
     }
 
     // Incoming group invites

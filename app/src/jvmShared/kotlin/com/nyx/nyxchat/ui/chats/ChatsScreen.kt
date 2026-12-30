@@ -71,7 +71,6 @@ import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.BackHandler
-import com.nyx.nyxchat.ui.platform.ChatListSearch
 import com.nyx.nyxchat.ui.platform.EscapeHandler
 import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
@@ -160,9 +159,9 @@ fun ChatsScreen(
 
     val searches = LocalChatListSearches.current
     LaunchedEffect(searches) {
-        searches.collect { request ->
+        searches.collect {
             viewModel.onSearchActivated()
-            viewModel.onSearchFilterSelected(if (request == ChatListSearch.MESSAGES) SearchFilter.MESSAGES else SearchFilter.PEOPLE)
+            viewModel.onSearchFilterSelected(SearchFilter.MESSAGES)
         }
     }
     LocalVisibleChats.current?.let { visibleChats ->

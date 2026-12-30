@@ -79,11 +79,16 @@ private fun KeyHint(keys: List<String>) {
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (parts.first().isNotEmpty()) Text(parts.first(), style = HintStyle, color = colors.contentSecondary)
-        keys.forEach { key ->
-            Text(key, style = KeyStyle, color = colors.content, modifier = Modifier.border(1.dp, colors.content.copy(alpha = 0.3f), KeyShape).padding(horizontal = 6.dp))
-        }
+        keys.forEach { KeyCap(it) }
         if (parts.last().isNotEmpty()) Text(parts.last(), style = HintStyle, color = colors.contentSecondary)
     }
+}
+
+/** The name of a key, in its frame. */
+@Composable
+internal fun KeyCap(name: String, rimAlpha: Float = 0.3f) {
+    val content = NyxTheme.colors.content
+    Text(name, style = KeyStyle, color = content, modifier = Modifier.border(1.dp, content.copy(alpha = rimAlpha), KeyShape).padding(horizontal = 6.dp))
 }
 
 private const val KEYS_HERE = "\u0000"

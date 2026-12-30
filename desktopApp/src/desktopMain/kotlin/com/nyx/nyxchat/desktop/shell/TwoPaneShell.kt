@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +34,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.nyx.nyxchat.desktop.SETTINGS_PANE
+import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import java.awt.Cursor
@@ -40,6 +44,15 @@ import kotlinx.coroutines.flow.emptyFlow
 
 /** The right pane's route while nothing is open: in the single-pane layout the list then takes the window. */
 const val PANE_EMPTY = "pane_empty"
+
+/** The right pane's route of the Calls section with no contact chosen. It lies over what was open, which stays below. */
+const val CALLS_PANE = "calls_pane"
+
+/** Whether the right pane's [route] has nothing to show by itself: a narrow window then shows the list. */
+fun isListRoute(route: String?): Boolean = route == null || route == PANE_EMPTY || route == CALLS_PANE
+
+/** Whether the open screen fills the window, so it needs its own way back to the list. */
+val LocalPaneAlone = compositionLocalOf { false }
 
 /** The window width from which the list and the open screen sit side by side. */
 val TWO_PANE_MIN_WIDTH = 820.dp
@@ -56,6 +69,33 @@ fun NavHostController.openInPane(route: String) {
         popUpTo(PANE_EMPTY)
         launchSingleTop = true
     }
+}
+
+/** Whether [route] is in the right pane, on top or below what was opened over it. */
+fun NavHostController.holds(route: String): Boolean = try {
+    getBackStackEntry(route)
+    true
+} catch (_: IllegalArgumentException) {
+    false
+}
+
+/** Shows the Calls section: over the chat that is open, which the way back to Chats shows again, or in place of Settings. */
+fun NavHostController.openCalls() {
+    when {
+        holds(CALLS_PANE) -> Unit
+        holds(SETTINGS_PANE) -> openInPane(CALLS_PANE)
+        else -> navigate(CALLS_PANE)
+    }
+}
+
+/** Shows the calls of one contact in place of the page of another. */
+fun NavHostController.openCallsOf(conversationId: String) {
+    navigate(Destinations.callInfoRoute(conversationId)) { popUpTo(CALLS_PANE) }
+}
+
+/** Leaves the Calls section for what was open before it. */
+fun NavHostController.closeCalls() {
+    popBackStack(CALLS_PANE, inclusive = true)
 }
 
 /**
@@ -76,7 +116,7 @@ fun TwoPaneShell(
     paneFrame: @Composable (alone: Boolean, content: @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     val route = paneNavigation.currentBackStackEntryAsState().value?.destination?.route
-    val listOnly = route == null || route == PANE_EMPTY
+    val listOnly = isListRoute(route)
     LaunchedEffect(showList) {
         showList.collect { paneNavigation.popBackStack(PANE_EMPTY, inclusive = false) }
     }
@@ -97,10 +137,12 @@ fun TwoPaneShell(
                 })
             }
             Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
-                paneFrame(!twoPanes) {
-                    NavHost(paneNavigation, startDestination = PANE_EMPTY) {
-                        composable(PANE_EMPTY) { nothingOpen() }
-                        pane()
+                CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
+                    paneFrame(!twoPanes) {
+                        NavHost(paneNavigation, startDestination = PANE_EMPTY) {
+                            composable(PANE_EMPTY) { nothingOpen() }
+                            pane()
+                        }
                     }
                 }
             }
