@@ -24,7 +24,8 @@ data class CallPeer(
     /** Our DID in the chat is a mailbox: a call shows the mediator's TURN server our IP address, so it starts or is answered only after the warning. */
     val mailbox: Boolean = false,
 ) {
-    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && ourDid == other.ourDid && peerDid == other.peerDid
+    /** [mailbox] counts: simultaneous calls answer without a tap, and that must not pass the warning about the IP address. */
+    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && ourDid == other.ourDid && peerDid == other.peerDid && mailbox == other.mailbox
 
     override fun toString(): String = "CallPeer(…)"
 }

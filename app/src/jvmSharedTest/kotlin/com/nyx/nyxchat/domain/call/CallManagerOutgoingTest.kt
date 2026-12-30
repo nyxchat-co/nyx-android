@@ -650,8 +650,8 @@ class CallManagerOutgoingTest {
     }
 
     @Test
-    fun `should take the answer of a contact whose chat is muted, hidden or moved to a mailbox since we called`() = runTest {
-        listOf(BOB.copy(muted = true), BOB.copy(hidden = true), BOB.copy(mailbox = true)).forEach { bob ->
+    fun `should take the answer of a contact whose chat is muted, or hidden since we called`() = runTest {
+        listOf(BOB.copy(muted = true), BOB.copy(hidden = true)).forEach { bob ->
             // Given
             val device = CallHarness(this)
             device.callUntilOffered()
