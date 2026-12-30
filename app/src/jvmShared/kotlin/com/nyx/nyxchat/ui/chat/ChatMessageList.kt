@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,6 +133,7 @@ internal fun MessagesContent(
     val canReply = state.canReply
     // One arrow painter and one label for the whole list, not one per row
     val swipeStyle = rememberSwipeToReplyStyle()
+    val arrivals = rememberRowArrivals(rows, listState)
 
     // The day of the topmost message, in a pill while the list moves. Read from the list state here, not
     // from the screen's state, so a scroll frame recomposes only this list.
@@ -178,175 +180,178 @@ internal fun MessagesContent(
                             // scrolled-off row's composition only for another row of the same kind.
                             contentType = { it::class },
                         ) { row ->
-                            when (row) {
-                                is ChatRow.MessageRow -> {
-                                    // Fades out on its own once the ViewModel drops the scroll target, so the
-                                    // message the user was sent to stands out without staying marked forever.
-                                    val highlight by animateColorAsState(
-                                        targetValue = if (row.id == highlightedMessageId) {
-                                            NyxTheme.colors.content.copy(alpha = SCROLL_HIGHLIGHT_ALPHA)
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                        animationSpec = tween(durationMillis = SCROLL_HIGHLIGHT_FADE_MS),
-                                        label = "scrollTargetHighlight",
-                                    )
+                            // Always here, so a row keeps its state when it stops moving
+                            Column(modifier = Modifier.arriving(arrivals.progressOf(row.key))) {
+                                when (row) {
+                                    is ChatRow.MessageRow -> {
+                                        // Fades out on its own once the ViewModel drops the scroll target, so the
+                                        // message the user was sent to stands out without staying marked forever.
+                                        val highlight by animateColorAsState(
+                                            targetValue = if (row.id == highlightedMessageId) {
+                                                NyxTheme.colors.content.copy(alpha = SCROLL_HIGHLIGHT_ALPHA)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                            animationSpec = tween(durationMillis = SCROLL_HIGHLIGHT_FADE_MS),
+                                            label = "scrollTargetHighlight",
+                                        )
 
-                                    // Only the row holding the playing voice note reads the playback state, so the
-                                    // position ticks recompose that one bubble and no other.
-                                    val playback = state.voicePlayback?.takeIf { playing ->
-                                        row.media?.items?.any { it.id == playing.attachmentId } == true
-                                    }
+                                        // Only the row holding the playing voice note reads the playback state, so the
+                                        // position ticks recompose that one bubble and no other.
+                                        val playback = state.voicePlayback?.takeIf { playing ->
+                                            row.media?.items?.any { it.id == playing.attachmentId } == true
+                                        }
 
-                                    // Branched rather than routed through one component taking an isOwn flag: an
-                                    // own bubble draws no name, so resolving one for it would be a lookup per
-                                    // row per recomposition for a value nobody renders.
-                                    SelectableMessage(
-                                        selecting = selecting,
-                                        selected = row.id in selectedIds,
-                                        // A scheduled message has its menu in place of the selection: nothing of it can be copied, forwarded or reacted to
-                                        onStart = { if (MessageSelectionRules.isSelectable(row)) onSelectStart(row.id) else onScheduledClick(row.id) },
-                                        onToggle = { if (MessageSelectionRules.isSelectable(row)) onSelectToggle(row.id) else onScheduledClick(row.id) },
-                                        onDoubleTap = onDoubleTap?.let { double -> { double(row.id) } },
-                                    ) {
-                                        if (row.isOwn) {
-                                            OwnMessageRow(
-                                                content = row.content,
-                                                time = row.time,
-                                                status = row.status,
-                                                startsRun = row.startsRun,
-                                                joinsNext = row.joinsNext,
-                                                modifier = Modifier.swipeToReply(
-                                                    enabled = canReply && !selecting && row.scheduledAt == null,
-                                                    onReply = { onReply(row.id) },
-                                                    style = swipeStyle,
-                                                    // A text row is one focusable node; an attachment bubble keeps its tiles
-                                                    // separately focusable, so its action sits on a node of its own. So does
-                                                    // a link preview card, which is a button
-                                                    mergeDescendants = row.media == null && row.preview == null,
-                                                    description = row.time.takeIf { row.media != null || row.preview != null },
-                                                ).background(highlight).currentMatchSemantics(
-                                                    isCurrent = row.id == currentSearchMatchId,
-                                                    mergesText = row.media == null && row.preview == null,
-                                                ),
-                                                media = row.media,
-                                                playback = playback,
-                                                quote = row.quote,
-                                                quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
-                                                onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
-                                                canRetry = state.canRetrySend,
-                                                onRetryClick = { onRetryMessage(row.id) },
-                                                onCancelClick = {
-                                                    row.media?.items?.firstOrNull()?.let { onAttachmentAction(it, AttachmentAction.CANCEL) }
-                                                },
-                                                onAttachmentAction = onAttachmentAction,
-                                                onVoiceSeek = onVoiceSeek,
-                                                onVoiceSpeedCycle = onVoiceSpeedCycle,
-                                                searchQuery = searchQuery,
-                                                isCurrentSearchMatch = row.id == currentSearchMatchId,
-                                                mentions = row.mentions,
-                                                preview = row.preview,
-                                                messageId = row.id,
-                                                onLinkClick = onLinkClick,
-                                                onLinkCopy = onLinkCopy,
-                                                timed = row.timed,
-                                                viewOnce = row.viewOnce,
-                                                edited = row.edited,
-                                                pinned = row.pinned,
-                                                reactions = reactions[row.id],
-                                                onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
-                                                onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
-                                                scheduledAt = row.scheduledAt,
-                                                onScheduledClick = { onScheduledClick(row.id) },
-                                                reminder = row.reminder,
-                                            )
-                                        } else {
-                                            OtherMessageRow(
-                                                content = row.content,
-                                                time = row.time,
-                                                senderName = state.senderNameFor(row.senderId) ?: unknownLabel,
-                                                showSenderName = showsSenderName(state.isGroup, row.startsRun),
-                                                startsRun = row.startsRun,
-                                                joinsNext = row.joinsNext,
-                                                modifier = Modifier.swipeToReply(
-                                                    enabled = canReply && !selecting,
-                                                    onReply = { onReply(row.id) },
-                                                    style = swipeStyle,
-                                                    mergeDescendants = row.media == null && row.preview == null,
-                                                    description = row.takeIf { it.media != null || it.preview != null }
-                                                        ?.let { "${state.senderNameFor(it.senderId) ?: unknownLabel}, ${it.time}" },
-                                                ).background(highlight).currentMatchSemantics(
-                                                    isCurrent = row.id == currentSearchMatchId,
-                                                    mergesText = row.media == null && row.preview == null,
-                                                ),
-                                                media = row.media,
-                                                playback = playback,
-                                                quote = row.quote,
-                                                quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
-                                                onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
-                                                onAttachmentAction = onAttachmentAction,
-                                                onVoiceSeek = onVoiceSeek,
-                                                onVoiceSpeedCycle = onVoiceSpeedCycle,
-                                                searchQuery = searchQuery,
-                                                isCurrentSearchMatch = row.id == currentSearchMatchId,
-                                                mentions = row.mentions,
-                                                preview = row.preview,
-                                                messageId = row.id,
-                                                onLinkClick = onLinkClick,
-                                                onLinkCopy = onLinkCopy,
-                                                timed = row.timed,
-                                                viewOnce = row.viewOnce,
-                                                onViewOnceClick = { row.viewOnce?.attachmentId?.let(onOpenViewOnce) },
-                                                edited = row.edited,
-                                                pinned = row.pinned,
-                                                reactions = reactions[row.id],
-                                                onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
-                                                onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
-                                            )
+                                        // Branched rather than routed through one component taking an isOwn flag: an
+                                        // own bubble draws no name, so resolving one for it would be a lookup per
+                                        // row per recomposition for a value nobody renders.
+                                        SelectableMessage(
+                                            selecting = selecting,
+                                            selected = row.id in selectedIds,
+                                            // A scheduled message has its menu in place of the selection: nothing of it can be copied, forwarded or reacted to
+                                            onStart = { if (MessageSelectionRules.isSelectable(row)) onSelectStart(row.id) else onScheduledClick(row.id) },
+                                            onToggle = { if (MessageSelectionRules.isSelectable(row)) onSelectToggle(row.id) else onScheduledClick(row.id) },
+                                            onDoubleTap = onDoubleTap?.let { double -> { double(row.id) } },
+                                        ) {
+                                            if (row.isOwn) {
+                                                OwnMessageRow(
+                                                    content = row.content,
+                                                    time = row.time,
+                                                    status = row.status,
+                                                    startsRun = row.startsRun,
+                                                    joinsNext = row.joinsNext,
+                                                    modifier = Modifier.swipeToReply(
+                                                        enabled = canReply && !selecting && row.scheduledAt == null,
+                                                        onReply = { onReply(row.id) },
+                                                        style = swipeStyle,
+                                                        // A text row is one focusable node; an attachment bubble keeps its tiles
+                                                        // separately focusable, so its action sits on a node of its own. So does
+                                                        // a link preview card, which is a button
+                                                        mergeDescendants = row.media == null && row.preview == null,
+                                                        description = row.time.takeIf { row.media != null || row.preview != null },
+                                                    ).background(highlight).currentMatchSemantics(
+                                                        isCurrent = row.id == currentSearchMatchId,
+                                                        mergesText = row.media == null && row.preview == null,
+                                                    ),
+                                                    media = row.media,
+                                                    playback = playback,
+                                                    quote = row.quote,
+                                                    quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
+                                                    onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
+                                                    canRetry = state.canRetrySend,
+                                                    onRetryClick = { onRetryMessage(row.id) },
+                                                    onCancelClick = {
+                                                        row.media?.items?.firstOrNull()?.let { onAttachmentAction(it, AttachmentAction.CANCEL) }
+                                                    },
+                                                    onAttachmentAction = onAttachmentAction,
+                                                    onVoiceSeek = onVoiceSeek,
+                                                    onVoiceSpeedCycle = onVoiceSpeedCycle,
+                                                    searchQuery = searchQuery,
+                                                    isCurrentSearchMatch = row.id == currentSearchMatchId,
+                                                    mentions = row.mentions,
+                                                    preview = row.preview,
+                                                    messageId = row.id,
+                                                    onLinkClick = onLinkClick,
+                                                    onLinkCopy = onLinkCopy,
+                                                    timed = row.timed,
+                                                    viewOnce = row.viewOnce,
+                                                    edited = row.edited,
+                                                    pinned = row.pinned,
+                                                    reactions = reactions[row.id],
+                                                    onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
+                                                    onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
+                                                    scheduledAt = row.scheduledAt,
+                                                    onScheduledClick = { onScheduledClick(row.id) },
+                                                    reminder = row.reminder,
+                                                )
+                                            } else {
+                                                OtherMessageRow(
+                                                    content = row.content,
+                                                    time = row.time,
+                                                    senderName = state.senderNameFor(row.senderId) ?: unknownLabel,
+                                                    showSenderName = showsSenderName(state.isGroup, row.startsRun),
+                                                    startsRun = row.startsRun,
+                                                    joinsNext = row.joinsNext,
+                                                    modifier = Modifier.swipeToReply(
+                                                        enabled = canReply && !selecting,
+                                                        onReply = { onReply(row.id) },
+                                                        style = swipeStyle,
+                                                        mergeDescendants = row.media == null && row.preview == null,
+                                                        description = row.takeIf { it.media != null || it.preview != null }
+                                                            ?.let { "${state.senderNameFor(it.senderId) ?: unknownLabel}, ${it.time}" },
+                                                    ).background(highlight).currentMatchSemantics(
+                                                        isCurrent = row.id == currentSearchMatchId,
+                                                        mergesText = row.media == null && row.preview == null,
+                                                    ),
+                                                    media = row.media,
+                                                    playback = playback,
+                                                    quote = row.quote,
+                                                    quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
+                                                    onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
+                                                    onAttachmentAction = onAttachmentAction,
+                                                    onVoiceSeek = onVoiceSeek,
+                                                    onVoiceSpeedCycle = onVoiceSpeedCycle,
+                                                    searchQuery = searchQuery,
+                                                    isCurrentSearchMatch = row.id == currentSearchMatchId,
+                                                    mentions = row.mentions,
+                                                    preview = row.preview,
+                                                    messageId = row.id,
+                                                    onLinkClick = onLinkClick,
+                                                    onLinkCopy = onLinkCopy,
+                                                    timed = row.timed,
+                                                    viewOnce = row.viewOnce,
+                                                    onViewOnceClick = { row.viewOnce?.attachmentId?.let(onOpenViewOnce) },
+                                                    edited = row.edited,
+                                                    pinned = row.pinned,
+                                                    reactions = reactions[row.id],
+                                                    onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
+                                                    onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
+                                                )
+                                            }
                                         }
                                     }
-                                }
 
-                                is ChatRow.DateRow -> DateSeparator(date = row.date)
+                                    is ChatRow.DateRow -> DateSeparator(date = row.date)
 
-                                is ChatRow.NewMessagesRow -> SystemLineItem(text = pluralStringResource(R.plurals.chat_new_messages_divider, row.count, row.count))
+                                    is ChatRow.NewMessagesRow -> SystemLineItem(text = pluralStringResource(R.plurals.chat_new_messages_divider, row.count, row.count))
 
-                                is ChatRow.CallRow -> if (onLiveCallClick != null && row.outcome == CallOutcome.IN_PROGRESS) {
-                                    SystemMessageItem(
-                                        message = listOf(callMediaText(row.media), stringResource(R.string.gcall_row_live)).joinToString(", "),
-                                        onClick = { onLiveCallClick(row.id) },
-                                        onClickLabel = stringResource(R.string.gcall_join),
-                                    )
-                                } else {
-                                    SystemMessageItem(
-                                        message = listOfNotNull(callMediaText(row.media), callOutcomeText(row.direction, row.outcome), callDurationText(row.durationMs)).joinToString(", "),
-                                        strong = row.outcome == CallOutcome.MISSED,
-                                    )
-                                }
-
-                                is ChatRow.SystemRow -> {
-                                    val line = row.line
-                                    if (line == null) {
-                                        SystemMessageItem(message = row.content)
-                                    } else {
-                                        val context = rememberPlatformContext()
-                                        // Read from the composition so the line is worded again when the language changes
-                                        val locale = currentLocale()
-                                        val text = SystemLineText.of(
-                                            context = context,
-                                            locale = locale,
-                                            line = line,
-                                            byName = line.byDid?.let { state.senderNameFor(it) },
-                                            byOwn = row.byOwn,
-                                            memberName = (line as? SystemLine.MemberChanged)?.memberDid?.let(state::senderNameFor),
+                                    is ChatRow.CallRow -> if (onLiveCallClick != null && row.outcome == CallOutcome.IN_PROGRESS) {
+                                        SystemMessageItem(
+                                            message = listOf(callMediaText(row.media), stringResource(R.string.gcall_row_live)).joinToString(", "),
+                                            onClick = { onLiveCallClick(row.id) },
+                                            onClickLabel = stringResource(R.string.gcall_join),
                                         )
-                                        SystemLineItem(text = text, onClick = line.pinTarget()?.let { target -> { onPinLineClick(target) } })
+                                    } else {
+                                        SystemMessageItem(
+                                            message = listOfNotNull(callMediaText(row.media), callOutcomeText(row.direction, row.outcome), callDurationText(row.durationMs)).joinToString(", "),
+                                            strong = row.outcome == CallOutcome.MISSED,
+                                        )
                                     }
+
+                                    is ChatRow.SystemRow -> {
+                                        val line = row.line
+                                        if (line == null) {
+                                            SystemMessageItem(message = row.content)
+                                        } else {
+                                            val context = rememberPlatformContext()
+                                            // Read from the composition so the line is worded again when the language changes
+                                            val locale = currentLocale()
+                                            val text = SystemLineText.of(
+                                                context = context,
+                                                locale = locale,
+                                                line = line,
+                                                byName = line.byDid?.let { state.senderNameFor(it) },
+                                                byOwn = row.byOwn,
+                                                memberName = (line as? SystemLine.MemberChanged)?.memberDid?.let(state::senderNameFor),
+                                            )
+                                            SystemLineItem(text = text, onClick = line.pinTarget()?.let { target -> { onPinLineClick(target) } })
+                                        }
+                                    }
+
+                                    is ChatRow.NeedsSubscriptionRow -> SystemMessageItem(message = stringResource(R.string.chat_needs_subscription, row.name), modifier = Modifier.clickable(onClickLabel = stringResource(R.string.paywall_title), onClick = onNeedsSubscriptionClick))
+
+                                    ChatRow.EncryptionNoticeRow -> EncryptionNoticeItem()
                                 }
-
-                                is ChatRow.NeedsSubscriptionRow -> SystemMessageItem(message = stringResource(R.string.chat_needs_subscription, row.name), modifier = Modifier.clickable(onClickLabel = stringResource(R.string.paywall_title), onClick = onNeedsSubscriptionClick))
-
-                                ChatRow.EncryptionNoticeRow -> EncryptionNoticeItem()
                             }
                         }
                         // Last item, so the top of the reversed list; it does not move the rows before it

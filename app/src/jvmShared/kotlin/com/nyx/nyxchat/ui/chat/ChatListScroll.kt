@@ -179,7 +179,7 @@ private const val SCROLL_HIGHLIGHT_DURATION_MS = 1_500L
  * Two rows of slack, because a message that lands while the user sits at the bottom pushes their
  * anchor row from index 0 to index 1 before this is read.
  */
-private const val FOLLOW_LATEST_ANCHOR_INDEX = 2
+internal const val FOLLOW_LATEST_ANCHOR_INDEX = 2
 
 /** How close to the oldest loaded row the user scrolls before the next page is asked for. */
 private const val LOAD_OLDER_THRESHOLD = 30
