@@ -225,6 +225,8 @@ internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: Strin
  */
 internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(groupId: String, ourGroupDid: String, removedAt: Long): Boolean {
     val invitees = groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid)
+    // As in [applyOwnLeave]: a refusal still queued from this DID is not one of the leaves owed now
+    groupLeaveOutboxDao.dropQueuedBefore(ourGroupDid, Long.MAX_VALUE)
     if (invitees.isNotEmpty()) {
         groupLeaveOutboxDao.enqueue(
             invitees.map { recipientDid ->

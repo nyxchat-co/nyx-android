@@ -407,6 +407,7 @@ class IncomingGroupMessageHandler @Inject constructor(
             .onSuccess { outcome ->
                 when (outcome) {
                     GroupLeaveOutcome.LEFT -> Logger.i(TAG, "✅ Member left the group")
+                    GroupLeaveOutcome.NEVER_TAKEN_IN -> Logger.i(TAG, "✅ The member who invited us never took us in; the group is closed")
                     GroupLeaveOutcome.ALREADY_LEFT -> Logger.d(TAG, "group-leave from a member who already left; nothing changed")
                     GroupLeaveOutcome.NOT_OUR_GROUP -> Logger.w(TAG, "group-leave for a group we are not a member of ignored")
                     GroupLeaveOutcome.UNKNOWN_MEMBER -> Logger.w(TAG, "group-leave from a sender who is not a member of the group ignored")

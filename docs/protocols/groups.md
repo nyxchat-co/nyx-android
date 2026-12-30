@@ -87,6 +87,15 @@ naming us closes the group like a leave and shows "You were removed from this gr
 creator, removals that pass the other checks are held (up to 64 per member-sender and 16 from everyone else, per
 group) and applied when a roster names the creator.
 
+**A refused accept.** An accept the inviter refuses, because the group is full or because the creator removed the
+contact, is answered to the accepter's group DID alone, once, and the inviter's own group does not change. An
+accept that matches no pending invite gets nothing. The creator answers with a `group-remove` naming that DID,
+which closes the group there, on the first release too. Anybody else has only `group-leave`. The accepter closes
+the group on it, as on a removal, when it comes from who invited them, the invite named somebody else as the
+creator, the device has never held a row for that creator and it knows no other current member: no roster came.
+Everywhere else, and on the first release, it is read as any other leave. Either close records a removal, so only
+the creator may invite that person back.
+
 ## Reliability
 
 `group_roster_outbox`, `group_invite_answer_outbox`, `group_leave_outbox` and `group_remove_outbox` hold a frame

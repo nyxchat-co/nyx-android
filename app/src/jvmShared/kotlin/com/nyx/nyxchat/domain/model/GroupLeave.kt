@@ -22,6 +22,9 @@ enum class GroupLeaveOutcome {
     /** The sender's row is now a tombstone, the participants and the roster queue follow. */
     LEFT,
 
+    /** The sender invited us and never took us in: the group is closed here. */
+    NEVER_TAKEN_IN,
+
     /** The sender had already left; nothing changed. */
     ALREADY_LEFT,
 

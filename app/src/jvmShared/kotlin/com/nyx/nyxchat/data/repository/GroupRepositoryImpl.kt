@@ -334,9 +334,18 @@ class GroupRepositoryImpl @Inject constructor(
         // The checks share the transaction with the writes they guard, as an accept's do.
         // rosterLock keeps a delivery that is mid-flight from sending a roster built before the
         // tombstone, or to the member whose queued rows this removes.
+        var closedGroupDid: String? = null
         val outcome = rosterLock.withLock {
-            transaction { applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt) }
+            transaction {
+                val refusedUs = ourDidWhereNeverTakenIn(groupId, memberGroupDid)
+                    ?: return@transaction applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt)
+                closeGroupWeWereRemovedFrom(groupId, refusedUs, leftAt)
+                closedGroupDid = refusedUs
+                GroupLeaveOutcome.NEVER_TAKEN_IN
+            }
         }
+        // As after a removal of us: nothing receives on that DID any more
+        closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
         Result.success(outcome)
     } catch (e: CancellationException) {
         throw e

@@ -775,7 +775,7 @@ class IncomingGroupMessageHandlerTest {
 
             // And a refused leave is a warning in every build
             val warnings = ShadowLog.getLogsForTag(LOG_TAG).filter { it.type == Log.WARN }
-            val refused = outcome != GroupLeaveOutcome.LEFT && outcome != GroupLeaveOutcome.ALREADY_LEFT
+            val refused = outcome !in setOf(GroupLeaveOutcome.LEFT, GroupLeaveOutcome.NEVER_TAKEN_IN, GroupLeaveOutcome.ALREADY_LEFT)
             assertEquals("Warnings for $outcome", if (refused) 1 else 0, warnings.size)
         }
     }
