@@ -152,7 +152,7 @@ fun QrGenerateSection(
                             modifier = Modifier.size(48.dp),
                         )
                         Text(
-                            text = stringResource(R.string.qr_generate_generating),
+                            text = stringResource(if (uiState.isConnecting) R.string.connection_strip_connecting else R.string.qr_generate_generating),
                             color = NyxTheme.colors.contentSecondary,
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,

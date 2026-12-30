@@ -158,6 +158,7 @@ s backup_confirm_error=Neka reč nije tačna. Uporedite je sa svojim zapisom fra
 s backup_confirm_instructions=Da proverimo da ste sačuvali frazu, upišite tražene reči.
 s backup_confirm_word_label=Reč %1$d
 s backup_create_action=Sačuvaj kopiju
+s backup_create_done_incomplete=Deo podataka nije mogao da se pročita i nije u ovoj rezervnoj kopiji.
 s backup_create_done_message=Čuvajte fajl i frazu za oporavak na sigurnom. Ova fraza otvara samo ovaj fajl, a za vraćanje su potrebni i jedno i drugo.
 s backup_create_done_title=Rezervna kopija je sačuvana
 s backup_create_error_io=Rezervna kopija nije sačuvana. Proverite slobodan prostor i pokušajte ponovo.

@@ -34,6 +34,7 @@
     <string name="backup_create_progress">در حال ساخت پشتیبان…</string>
     <string name="backup_create_done_title">پشتیبان ذخیره شد</string>
     <string name="backup_create_done_message">فایل و عبارت بازیابی را در جای امنی نگه دارید. این عبارت فقط همین فایل را باز می‌کند و برای بازیابی به هر دو نیاز دارید.</string>
+    <string name="backup_create_done_incomplete">بخشی از داده‌های شما خوانده نشد و در این پشتیبان نیست.</string>
     <string name="backup_create_error_io">پشتیبان ذخیره نشد. فضای خالی را بررسی کنید و دوباره امتحان کنید.</string>
     <!-- Restore from backup file screen (onboarding) -->
     <string name="backup_restore_title">بازیابی از فایل پشتیبان</string>

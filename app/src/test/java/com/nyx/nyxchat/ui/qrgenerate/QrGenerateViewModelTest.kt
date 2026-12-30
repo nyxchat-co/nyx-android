@@ -2,12 +2,15 @@ package com.nyx.nyxchat.ui.qrgenerate
 
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.invite.model.InviteCode
 import com.nyx.nyxchat.domain.invite.usecase.CodeMade
 import com.nyx.nyxchat.domain.invite.usecase.CreateInviteCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
+import com.nyx.nyxchat.domain.invite.usecase.InviteConnectionRig
 import com.nyx.nyxchat.domain.invite.usecase.MarkInviteExportedUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RevokeInviteCodeUseCase
+import com.nyx.nyxchat.domain.model.NetworkStatus
 import com.nyx.nyxchat.domain.qr.QrMatrix
 import com.nyx.nyxchat.domain.user.usecase.GetUserProfileUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveWebSocketConnectionUseCase
@@ -20,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -72,6 +76,7 @@ class QrGenerateViewModelTest {
     private lateinit var revokeInviteCodeUseCase: RevokeInviteCodeUseCase
 
     private lateinit var viewModel: QrGenerateViewModel
+    private lateinit var connectionRig: InviteConnectionRig
     private lateinit var connectionStateFlow: MutableStateFlow<Boolean>
     private val testDispatcher = UnconfinedTestDispatcher()
 
@@ -83,6 +88,7 @@ class QrGenerateViewModelTest {
         connectionStateFlow = MutableStateFlow(true)
         whenever(observeWebSocketConnectionUseCase.invoke()).thenReturn(connectionStateFlow)
         kotlinx.coroutines.runBlocking { whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(false) }
+        connectionRig = InviteConnectionRig(observeWebSocketConnectionUseCase)
     }
 
     @After
@@ -105,6 +111,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // Then - Should have error state
@@ -133,6 +140,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // Then - Should have error state
@@ -158,6 +166,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // Then
@@ -180,6 +189,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // Then - a cancellation is not a failure
@@ -187,25 +197,49 @@ class QrGenerateViewModelTest {
     }
 
     @Test
-    fun `generating while offline shows the no-internet string`() = runTest(testDispatcher) {
-        // Given - the socket is down
+    fun `a socket that connects three seconds after the screen opens makes the code, and the screen says it is connecting meanwhile`() = runTest(testDispatcher) {
         connectionStateFlow.value = false
-        viewModel = QrGenerateViewModel(
-            generateInviteQrCodeWithRetryUseCase,
-            getUserProfileUseCase,
-            observeWebSocketConnectionUseCase,
-            qrErrorProvider,
-            markInviteExportedUseCase,
-            createInviteCodeUseCase,
-            revokeInviteCodeUseCase,
-            testDispatcher,
-        )
+        viewModel = openedScreen()
+        assertTrue(viewModel.uiState.value.isConnecting)
+        verify(generateInviteQrCodeWithRetryUseCase, never()).invoke("Test User")
 
-        // When
-        viewModel.onRefreshCode()
+        advanceTimeBy(3_000L)
+        connectionStateFlow.value = true
 
-        // Then
+        assertFalse(viewModel.uiState.value.isConnecting)
+        verify(generateInviteQrCodeWithRetryUseCase, times(1)).invoke("Test User")
+        verify(qrErrorProvider, never()).showQrError(any())
+    }
+
+    @Test
+    fun `a socket that never connects gives the text for a phone with or without a network, and a later one makes the code`() = runTest(testDispatcher) {
+        connectionStateFlow.value = false
+        viewModel = openedScreen()
+        advanceTimeBy(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS + 1)
         verify(qrErrorProvider).showQrError(BannerMessage.Resource(R.string.error_no_internet))
+        assertFalse("Should not be loading", viewModel.uiState.value.isLoading)
+
+        connectionRig.network.value = NetworkStatus.CONNECTED
+        viewModel.onRefreshCode()
+        advanceTimeBy(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS + 1)
+        verify(qrErrorProvider).showQrError(BannerMessage.Resource(R.string.error_needs_connection))
+        verify(generateInviteQrCodeWithRetryUseCase, never()).invoke("Test User")
+
+        connectionStateFlow.value = true
+        verify(generateInviteQrCodeWithRetryUseCase, times(1)).invoke("Test User")
+    }
+
+    @Test
+    fun `the lock ends the wait with no error and nothing made`() = runTest(testDispatcher) {
+        connectionStateFlow.value = false
+        viewModel = openedScreen()
+
+        connectionRig.locked.value = true
+        connectionStateFlow.value = true
+
+        verify(generateInviteQrCodeWithRetryUseCase, never()).invoke("Test User")
+        verify(qrErrorProvider, never()).showQrError(any())
+        assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
@@ -223,6 +257,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // When
@@ -256,6 +291,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
 
         // Then - Loading should be complete
@@ -280,6 +316,7 @@ class QrGenerateViewModelTest {
             createInviteCodeUseCase,
             revokeInviteCodeUseCase,
             testDispatcher,
+            connectionRig.await,
         )
     }
 

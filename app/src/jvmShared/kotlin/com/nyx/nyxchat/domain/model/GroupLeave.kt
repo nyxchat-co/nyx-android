@@ -12,6 +12,12 @@ enum class GroupMemberLeftReason {
 
     /** The member moved to a new group DID (`did-rebind`): the row keeps the old DID spoken for, so no roster brings it back. */
     MOVED,
+
+    /**
+     * Ours alone, on an ended membership and never on a member row: the member who invited us never took us in. It reads as a
+     * removal in the chat and, unlike one, leaves anybody free to invite us again.
+     */
+    NOT_TAKEN_IN,
 }
 
 /**

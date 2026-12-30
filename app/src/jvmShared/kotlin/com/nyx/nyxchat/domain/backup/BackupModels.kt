@@ -35,6 +35,8 @@ data class BackupSummary(
     val rows: Long,
     val mediaFiles: Int,
     val bytes: Long,
+    /** A backup file was written without rows of the database that could not be read. */
+    val incomplete: Boolean = false,
 )
 
 /** Why a backup or a restore did not finish. */

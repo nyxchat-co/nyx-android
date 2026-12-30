@@ -158,6 +158,7 @@ s backup_confirm_error=Ein Wort ist falsch. Vergleiche es mit deiner Aufzeichnun
 s backup_confirm_instructions=Gib die abgefragten Wörter ein, damit wir prüfen können, ob du die Phrase gesichert hast.
 s backup_confirm_word_label=Wort %1$d
 s backup_create_action=Backup sichern
+s backup_create_done_incomplete=Ein Teil deiner Daten konnte nicht gelesen werden und fehlt in dieser Sicherung.
 s backup_create_done_message=Bewahre Datei und Wiederherstellungsphrase sicher auf. Diese Phrase öffnet nur diese Datei, und zum Wiederherstellen brauchst du beides.
 s backup_create_done_title=Sicherung gespeichert
 s backup_create_error_io=Die Sicherung konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut.

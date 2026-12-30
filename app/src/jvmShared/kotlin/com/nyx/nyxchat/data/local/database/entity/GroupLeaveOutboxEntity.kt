@@ -12,6 +12,9 @@ import androidx.room.Entity
  * has to come from it. A row is written by the leave, or later by an accept of an invite the leave
  * cancelled, and removed once its frame has been handed to the socket.
  *
+ * A row from a DID we are still in the group under is one accepter we refused, who is owed a
+ * `group-refused` in place of a leave.
+ *
  * Composite primary key (groupId, ourGroupDid, recipientDid): a recipient is owed one leave per
  * group DID of ours. A group we rejoin later gets a new group DID, so leaving it again owes the
  * same recipient a second, separate frame. The key's `group_id` prefix serves every per-group

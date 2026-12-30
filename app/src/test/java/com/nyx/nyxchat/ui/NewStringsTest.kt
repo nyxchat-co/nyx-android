@@ -116,7 +116,7 @@ class NewStringsTest {
             ),
             "values-ru" to mapOf(
                 NOTICE to "Сообщения защищены сквозным шифрованием. Никто за пределами этого чата, даже Nyx, не может их прочитать.",
-                WHISTLE_TITLE to "Новое сообщение",
+                WHISTLE_TITLE to "Новое обращение",
                 WHISTLE_SUBTITLE to "Безопасно поделитесь информацией с организацией",
             ),
             "values-sr" to mapOf(
