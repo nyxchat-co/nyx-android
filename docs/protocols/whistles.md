@@ -85,6 +85,12 @@ upgrade, ends after 90 s. While Tor is still starting no dial is made and no bac
 started backs off as a failed dial does); after two dials that did not authenticate, the socket's port is closed and
 opened again, so the next one takes another circuit.
 
+The chats say nothing about a short wait: the strip appears after 20 s of waiting (30 s until the first connection of
+a session) and says that Tor is slow after 90 s. Waiting adds up over drops and is paid back second for second while
+connected, at most 90 s of it is remembered, it stands still in the background, while the phone is offline and while
+nothing dials, and a lock forgets it. "Waiting for network" is shown as before. Nothing moves to the clearnet by
+itself.
+
 Calls are offered on that main onion session too: it lists `call/2` and `ice-servers/1`, the call signals and TURN
 requests travel over Tor, and only the call's media leaves it, from the phone's own address to the Nyx call relay.
 A call never changes the privacy level. Before it, on both sides, the app shows the IP sheet (our DID is a mailbox, or

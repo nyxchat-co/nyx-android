@@ -210,10 +210,20 @@ object AppConstants {
         const val ONION_OPEN_TIMEOUT_MS = 90_000L
 
         /**
-         * How long the main account's connection may stay down over Tor before the chats say that Tor
-         * is taking longer than usual and offer the Tor settings.
+         * How much waiting over Tor the chats say nothing about. A redial over an onion service takes
+         * several seconds on a good network and much longer on a weak one, so a drop is not news.
+         * [ONION_FIRST_QUIET_MS] instead until the first connection over Tor of a session, which
+         * includes the start of Tor itself.
          */
-        const val ONION_STALLED_MS = 60_000L
+        const val ONION_QUIET_MS = 20_000L
+        const val ONION_FIRST_QUIET_MS = 30_000L
+
+        /**
+         * How much waiting over Tor before the chats say that Tor is taking longer than usual and
+         * offer the Tor settings. It is also the most waiting that is remembered, so a long outage
+         * stops counting after that long connected.
+         */
+        const val ONION_STALLED_MS = 90_000L
     }
 
     /**
