@@ -1,12 +1,16 @@
 package com.nyx.nyxchat.ui.components
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -20,7 +24,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -32,10 +41,13 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -51,6 +63,7 @@ class TabHeaderTest {
     private var title = "Title"
     private var picking by mutableStateOf(false)
     private var barHeight = Dp.Unspecified
+    private var extras = false
 
     @Test
     fun `the header goes from large to small over the difference of its two heights`() {
@@ -242,6 +255,56 @@ class TabHeaderTest {
     }
 
     @Test
+    fun `a screen reader reads the title, then what stands under it, then the rows`() {
+        extras = true
+        turnScreenReaderOn()
+        show(rows = 30) { host ->
+            val order = host.readingOrderFrom(host.unmergedNodeWithText(title).id)
+
+            val under = order.indexOf(host.nodeWithText("Filters").id)
+            val row = order.indexOf(host.nodeWithText("row 0").id)
+            assertTrue("title at 0, then $under, then $row", under in 1 until row)
+        }
+    }
+
+    @Test
+    fun `a screen reader reaches no row wholly behind the header or what stands under it`() {
+        extras = true
+        turnScreenReaderOn()
+        show(rows = 30) { host ->
+            // Row 3 ends 36 px down, behind the small title, and row 5 lies on the 100 px under it
+            host.scrollBy(640f)
+
+            assertFalse(host.reachable("row 3"))
+            assertFalse(host.reachable("row 5"))
+            assertTrue(host.reachable("row 6"))
+        }
+    }
+
+    @Test
+    fun `the Tab key goes to the header before the content under it`() {
+        val focused = mutableListOf<String>()
+        lateinit var focus: FocusManager
+        ComposeSemanticsHost {
+            focus = LocalFocusManager.current
+            val header = rememberTabHeaderState { 0 }
+            TabScaffold(state = header, header = { FocusStop("header", focused) }) { FocusStop("content", focused) }
+        }.use { host ->
+            focus.moveFocus(FocusDirection.Next)
+            host.settle()
+            focus.moveFocus(FocusDirection.Next)
+            host.settle()
+
+            assertEquals(listOf("header", "content"), focused)
+        }
+    }
+
+    @Composable
+    private fun FocusStop(name: String, focused: MutableList<String>) {
+        Box(Modifier.size(100.dp).onFocusChanged { if (it.isFocused) focused += name }.focusTarget())
+    }
+
+    @Test
     fun `a title too wide for its place is drawn smaller, clear of the button`() {
         title = "Einstellungen und Benachrichtigungen"
         show(rows = 30) { host ->
@@ -277,6 +340,9 @@ class TabHeaderTest {
                     selection = if (picking) ({ Text("Picked", Modifier.height(barHeight)) }) else null,
                     actions = { IconButton(onClick = {}, modifier = Modifier.semantics { contentDescription = "Act" }) {} },
                 )
+                if (extras) {
+                    TabHeaderExtras(header) { Text("Filters", Modifier.height(50.dp)) }
+                }
             },
         ) {
             val shown = rows.toList()
@@ -288,6 +354,23 @@ class TabHeaderTest {
             }
         }
     }
+
+    private fun turnScreenReaderOn() {
+        val manager = shadowOf(RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java))
+        manager.setEnabled(true)
+        manager.setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+    }
+
+    /** Whether the view hands the row with [text] to a screen reader, which it does not for a node others cover. */
+    private fun ComposeSemanticsHost.reachable(text: String): Boolean = view.accessibilityNodeProvider.createAccessibilityNodeInfo(nodeWithText(text).id) != null
+
+    /** The nodes a screen reader goes through from [first] on, in its order, as the view tells it. */
+    private fun ComposeSemanticsHost.readingOrderFrom(first: Int): List<Int> = generateSequence(first) { id ->
+        val provider = view.accessibilityNodeProvider
+        val info = provider.createAccessibilityNodeInfo(id) ?: return@generateSequence null
+        provider.addExtraDataToAccessibilityNodeInfo(id, info, TRAVERSAL_BEFORE, Bundle())
+        info.extras.getInt(TRAVERSAL_BEFORE, -1).takeIf { it != -1 }
+    }.take(100).toList()
 
     private fun ComposeSemanticsHost.titleBounds(): Rect = unmergedNodeWithText(title).boundsInRoot
 
@@ -305,5 +388,10 @@ class TabHeaderTest {
         advanceTimeBy(20)
         touch(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, x + origin[0], y + origin[1], 0))
         advanceTimeBy(200)
+    }
+
+    private companion object {
+        /** Compose puts the node read next into the extras under this key, for tests. */
+        const val TRAVERSAL_BEFORE = "android.view.accessibility.extra.EXTRA_DATA_TEST_TRAVERSALBEFORE_VAL"
     }
 }

@@ -25,7 +25,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -63,6 +66,18 @@ internal fun LazyListState.stayAtTop(header: TabHeaderState) = Snapshot.withoutR
         requestScrollToItem(0, firstVisibleItemScrollOffset)
     }
 }
+
+/** A screen reader reads it before the list under it, which it lies over. */
+private fun Modifier.readBeforeContent() = semantics {
+    isTraversalGroup = true
+    traversalIndex = -1f
+}
+
+/**
+ * A screen reader does not go to rows wholly behind this. It counts as covering them for carrying a property that
+ * matters to accessibility, and `selectableGroup` is one that adds no stop of its own.
+ */
+private fun Modifier.coversForScreenReader() = semantics { selectableGroup() }
 
 /** What a [TabScaffold], its header and its content share. */
 @Stable
@@ -121,7 +136,11 @@ internal fun TabScaffold(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Layout(contents = listOf(content, header), modifier = modifier) { (contentMeasurables, headerMeasurables), constraints ->
+    // A group, so the header's place in the reading order counts inside the tab only
+    Layout(
+        contents = listOf(content, header),
+        modifier = modifier.semantics { isTraversalGroup = true },
+    ) { (contentMeasurables, headerMeasurables), constraints ->
         val headers = headerMeasurables.map { it.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)) }
         val headerHeight = headers.sumOf { it.height }
         // Before the content is measured, which reads it
@@ -130,12 +149,13 @@ internal fun TabScaffold(
         val body = Constraints.fixed(constraints.maxWidth, (constraints.maxHeight - contentTop).coerceAtLeast(0))
         val bodies = contentMeasurables.map { it.measure(body) }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            bodies.forEach { it.place(0, contentTop) }
+            // The header first, which the Tab key follows, and drawn above the content
             var y = 0
             headers.forEach {
-                it.place(0, y)
+                it.place(0, y, zIndex = 1f)
                 y += it.height
             }
+            bodies.forEach { it.place(0, contentTop) }
         }
     }
 }
@@ -158,8 +178,8 @@ internal fun TabHeader(
     val background = NyxTheme.colors.background
     Layout(
         contents = listOf(
-            // The header's own surface: what scrolled under it is neither seen nor touched
-            { Box(Modifier.background(background).pointerInput(Unit) {}) },
+            // The header's own surface: what scrolled under it is neither seen, touched nor read
+            { Box(Modifier.background(background).pointerInput(Unit) {}.coversForScreenReader()) },
             navigation,
             {
                 Text(
@@ -177,7 +197,7 @@ internal fun TabHeader(
             actions,
             selection ?: {},
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().readBeforeContent(),
     ) { (surfaces, leading, titles, trailing, picked), constraints ->
         val width = constraints.maxWidth
         val loose = Constraints(maxWidth = width)
@@ -242,7 +262,9 @@ internal fun TabHeaderExtras(state: TabHeaderState, content: @Composable ColumnS
             .offset { IntOffset(0, -state.collapsedPixels) }
             .fillMaxWidth()
             .background(NyxTheme.colors.background)
-            .pointerInput(Unit) {},
+            .pointerInput(Unit) {}
+            .readBeforeContent()
+            .coversForScreenReader(),
     ) {
         // Over a list, glass would frost the rows behind the header into sight
         GlassStill(active = state.overContent) { content() }
