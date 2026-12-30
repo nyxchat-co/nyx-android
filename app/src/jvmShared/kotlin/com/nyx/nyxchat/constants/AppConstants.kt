@@ -192,10 +192,38 @@ object AppConstants {
         const val ONION_TOR_WAIT_MS = 30_000L
 
         /**
-         * How long the main account's connection may stay down over Tor before the chats say that Tor
-         * is taking longer than usual and offer the Tor settings.
+         * The WebSocket ping of the main socket over Tor, which is also how long a pong may take. A
+         * weak onion circuit can need more than the 20 s of the whistle and wake sockets; the
+         * mediator drops a socket silent for 50 s.
          */
-        const val ONION_STALLED_MS = 60_000L
+        const val ONION_PING_INTERVAL_S = 30L
+
+        /** How many dials of the main socket over Tor may end without authenticating before the next one takes a circuit of its own. */
+        const val ONION_DIALS_PER_CIRCUIT = 2
+
+        /**
+         * How long the open of the main socket over Tor may take, from the SOCKS connect to the
+         * answer of the upgrade. The socket has no read timeout, so without this an upgrade that is
+         * never answered waits for ever, and no other dial is made meanwhile. Past the 60 s a
+         * connect to an onion service is given.
+         */
+        const val ONION_OPEN_TIMEOUT_MS = 90_000L
+
+        /**
+         * How much waiting over Tor the chats say nothing about. A redial over an onion service takes
+         * several seconds on a good network and much longer on a weak one, so a drop is not news.
+         * [ONION_FIRST_QUIET_MS] instead until the first connection over Tor of a session, which
+         * includes the start of Tor itself.
+         */
+        const val ONION_QUIET_MS = 20_000L
+        const val ONION_FIRST_QUIET_MS = 30_000L
+
+        /**
+         * How much waiting over Tor before the chats say that Tor is taking longer than usual and
+         * offer the Tor settings. It is also the most waiting that is remembered, so a long outage
+         * stops counting after that long connected.
+         */
+        const val ONION_STALLED_MS = 90_000L
     }
 
     /**
@@ -895,6 +923,12 @@ object AppConstants {
 
         /** The same for Snowflake: the broker and WebRTC come before the first tick. */
         const val NO_PROGRESS_SNOWFLAKE_MS = 120_000L
+
+        /**
+         * Every window of a session that has been Ready is this much longer: a route that worked is
+         * more likely to have lost one connection than to have become blocked.
+         */
+        const val AFTER_READY_PATIENCE = 4
 
         /** Every window doubles after a round in which every route failed, up to this factor. */
         const val PATIENCE_MAX = 8

@@ -129,7 +129,8 @@ class OnionDialRefusedException(reason: String) : IOException("Onion request ref
 
 /**
  * The application interceptor of every [TorHttp] client: the policy, then the session check, then
- * the fixed headers. Nothing reaches the socket before it passes.
+ * whether the port is still this client's, then the fixed headers. Nothing reaches the socket before
+ * it passes.
  */
 internal class OnionRequestGuard(
     private val hosts: OnionHosts,
@@ -140,6 +141,7 @@ internal class OnionRequestGuard(
         val request = chain.request()
         OnionDialPolicy.refusal(request.url, hosts)?.let { throw OnionDialRefusedException(it) }
         if (!ports.isCurrent(port)) throw OnionDialRefusedException("the Tor session of this client has ended")
+        if (!TorSocksCredentials.holds(port)) throw OnionDialRefusedException("the port of this client is no longer its own")
         return chain.proceed(
             request.newBuilder()
                 .header("User-Agent", TorHttp.USER_AGENT)

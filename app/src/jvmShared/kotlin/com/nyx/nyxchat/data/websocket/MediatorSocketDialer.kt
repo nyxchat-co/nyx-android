@@ -28,6 +28,9 @@ interface MediatorDial {
     fun open(listener: WebSocketListener): WebSocket
 }
 
+/** The route the dial would take is not up yet (Tor is still starting): nothing was dialled, so nothing failed. */
+class RouteNotReadyException : Exception("The route is not ready")
+
 /**
  * How [WebSocketManager] gets its socket: the one place the main account's WebSocket is dialled,
  * and by the route the person chose ([MediatorRouteStore]). A test hands in a scripted one.
@@ -38,10 +41,15 @@ interface MediatorSocketDialer {
      * onion route waits for Tor to be ready) is done here. [attempt] counts the failed tries since the
      * last good one, so a dead onion host is followed by the next.
      *
-     * @return the dial, or null when this attempt cannot go (a refused URL, Tor not ready in
-     *   time), which the dial loop retries after its backoff; no other route is tried
+     * @return the dial, or null when this attempt cannot go (a refused URL), which the dial loop
+     *   retries after its backoff; no other route is tried
+     * @throws RouteNotReadyException when the route is not up yet, so no dial was made: the loop
+     *   asks again shortly, and the wait is not counted as a failed try
      */
     suspend fun prepare(attempt: Int): MediatorDial?
+
+    /** The socket of the last dial authenticated. */
+    fun onAuthenticated()
 
     /** The session ended (a lock, a logout): what the onion route held is given back, unless a newer dial took it up. Returns at once. */
     fun endSession() = Unit
@@ -78,6 +86,9 @@ class ClearnetMediatorDialer(
         }
     }
 
+    /** Nothing is kept between clearnet dials. */
+    override fun onAuthenticated() = Unit
+
     private companion object {
         const val TAG = "MediatorDialer"
     }
@@ -87,8 +98,9 @@ class ClearnetMediatorDialer(
  * The onion route of "Use Tor for all chats": `ws://<onion host>/ws` on the client of
  * [MainOnionRoute.socketClient], once Tor is ready. The host is the build's `attempt % n`-th, so a
  * host that does not answer is followed by the next. Tor that is not ready within
- * [AppConstants.Mediator.ONION_TOR_WAIT_MS] gives no dial, and the loop asks again after its
- * backoff; the clearnet is never tried, and its client would refuse anyway
+ * [AppConstants.Mediator.ONION_TOR_WAIT_MS] is a [RouteNotReadyException] while it is still
+ * starting, and the loop asks again without backing off, so the dial follows Tor's Ready; one that
+ * could not be started gives no dial and backs off. The clearnet is never tried, and its client would refuse anyway
  * ([com.nyx.nyxchat.data.network.security.ClearnetGate]).
  */
 class OnionMediatorDialer @Inject constructor(
@@ -97,8 +109,10 @@ class OnionMediatorDialer @Inject constructor(
 
     override suspend fun prepare(attempt: Int): MediatorDial? {
         if (!onion.awaitReady(AppConstants.Mediator.ONION_TOR_WAIT_MS)) {
+            // A Tor that could not be started (or a build with no onion address) is a failed try like any other; one still starting is not
+            if (!onion.isStarted) return null
             Logger.i(TAG, "Tor is not ready - the dial waits")
-            return null
+            throw RouteNotReadyException()
         }
         val client = try {
             onion.socketClient()
@@ -117,6 +131,8 @@ class OnionMediatorDialer @Inject constructor(
             override fun open(listener: WebSocketListener): WebSocket = client.newWebSocket(request, listener)
         }
     }
+
+    override fun onAuthenticated() = onion.socketAuthenticated()
 
     override fun endSession() = onion.endSession()
 
@@ -143,6 +159,8 @@ class RoutedMediatorDialer(
         onion.release()
         return clearnet.prepare(attempt)
     }
+
+    override fun onAuthenticated() = onion.onAuthenticated()
 
     override fun endSession() = onion.endSession()
 
