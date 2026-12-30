@@ -18,8 +18,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.savedstate.read
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
+import com.nyx.nyxchat.desktop.call.ShareWindowWithCall
 import com.nyx.nyxchat.desktop.paneDestinations
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.call.LocalCallPlace
+import com.nyx.nyxchat.ui.call.callPane
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -48,6 +51,8 @@ internal fun MainWindow(
     topInset: Dp = 0.dp,
 ) {
     val menu = remember { WindowMenuState() }
+    val call = LocalCallPlace.current
+    ShareWindowWithCall(paneNavigation, if (topInset > 0.dp) WindowButtonsWidth else 0.dp)
     val unread by unreadCount.collectAsState(0)
     var hasChats by remember { mutableStateOf(false) }
     val entry by paneNavigation.currentBackStackEntryAsState()
@@ -94,7 +99,7 @@ internal fun MainWindow(
                 val isChat = entry?.chatId() != null
                 WindowChatLook(alone, windowButtons = if (underButtons) WindowButtonsWidth else 0.dp) {
                     // A chat makes room beside the window buttons, any other screen under them
-                    Box(Modifier.padding(top = if (underButtons && !isChat) topInset else 0.dp)) { content() }
+                    Box(Modifier.callPane(call, alone).padding(top = if (underButtons && !isChat) topInset else 0.dp)) { content() }
                 }
             },
             nothingOpen = { NothingOpen(hasChats, keys) },

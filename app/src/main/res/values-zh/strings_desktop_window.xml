@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s，%2$s</string>
     <string name="desktop_delete_for_me">从你的所有设备中移除，但不会从对方的设备中移除。</string>
     <string name="desktop_timer_explainer">此聊天中的新消息在被阅读后，经过你选择的时间会从所有设备上删除。</string>
+    <string name="desktop_call_row">通话中，%1$s</string>
+    <string name="desktop_call_fill">铺满窗口</string>
+    <string name="desktop_call_unfill">显示聊天</string>
+    <string name="desktop_call_return">返回通话</string>
+    <string name="desktop_call_back_to_chat">返回聊天</string>
+    <string name="desktop_call_join_on_phone">请在手机上加入</string>
+    <string name="desktop_sharing_notice">你正在共享屏幕</string>
+    <string name="desktop_sharing_stop">停止</string>
+    <string name="desktop_call_ip_message">通话无法经过 Tor。仅限这一次通话，这台电脑会直接连接 Nyx 通话服务器，服务器会看到你的 IP 地址，并可能把它与此联系人关联起来。来自同一网络的通话也可能被相互关联。对方永远看不到。你的消息仍然走 Tor，你的隐私级别不会改变。</string>
     <string name="desktop_key_up">上</string>
     <string name="desktop_key_down">下</string>
     <string name="desktop_goto_choose">选择</string>

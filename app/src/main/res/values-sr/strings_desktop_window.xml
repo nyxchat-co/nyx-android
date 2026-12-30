@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Uklanja je sa svih tvojih uređaja, ne i sa njihovih.</string>
     <string name="desktop_timer_explainer">Nove poruke u ovom razgovoru brišu se na svakom uređaju nakon izabranog vremena, računajući od čitanja.</string>
+    <string name="desktop_call_row">U pozivu, %1$s</string>
+    <string name="desktop_call_fill">Raširi preko celog prozora</string>
+    <string name="desktop_call_unfill">Prikaži razgovore</string>
+    <string name="desktop_call_return">Nazad na poziv</string>
+    <string name="desktop_call_back_to_chat">Nazad na razgovor</string>
+    <string name="desktop_call_join_on_phone">Pridruži se na telefonu</string>
+    <string name="desktop_sharing_notice">Deliš svoj ekran</string>
+    <string name="desktop_sharing_stop">Prekini</string>
+    <string name="desktop_call_ip_message">Pozivi ne mogu ići preko Tora. Samo za ovaj poziv, ovaj računar se povezuje direktno sa Nyx serverom za pozive, koji vidi vašu IP adresu i može je povezati sa ovim kontaktom. Pozivi sa iste mreže takođe mogu biti povezani međusobno. Druga osoba je nikada ne vidi. Vaše poruke ostaju na Toru i nivo privatnosti se ne menja.</string>
     <string name="desktop_key_up">Gore</string>
     <string name="desktop_key_down">Dole</string>
     <string name="desktop_goto_choose">izaberi</string>

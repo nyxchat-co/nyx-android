@@ -178,7 +178,8 @@ fun ChatScreen(
     val liveGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.live(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
     val engagedGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.engagedCallIdIn(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
     val groupAsking by groupCallViewModel.asking.collectAsStateWithLifecycle()
-    val groupStrip = liveGroupCall != null || groupAsking
+    // A look that joins no call has nothing to say while the rooms are still asked
+    val groupStrip = liveGroupCall != null || (groupAsking && LocalChatLook.current.liveGroupStrip == null)
     val groupHeader = if (isGroupChat) groupCallHeader(groupEntry, liveGroupCall, engagedGroupCall) else GroupCallHeader.Hidden
     val headerJoin = groupHeader as? GroupCallHeader.Join
     // A group whose call is on keeps the starts: a tap on either joins that call
@@ -617,13 +618,14 @@ fun ChatScreen(
                 )
             }
             if (groupStrip) {
-                GroupCallStrip(
+                val place = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset { IntOffset(0, listTopPx + (if (pinBanner == null) 0 else pinBannerHeightPx)) }
+                    .onSizeChanged { groupStripHeightPx = it.height }
+                look.liveGroupStrip?.invoke(place) ?: GroupCallStrip(
                     inIt = liveGroupCall != null && liveGroupCall?.callId == engagedGroupCall,
                     onClick = liveGroupCall?.let { call -> ({ joinGroupCall(GroupCallJoin(call.callId, GroupCallOrigin.STRIP)) }) },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset { IntOffset(0, listTopPx + (if (pinBanner == null) 0 else pinBannerHeightPx)) }
-                        .onSizeChanged { groupStripHeightPx = it.height },
+                    modifier = place,
                 )
             }
             FloatingDatePill(

@@ -219,6 +219,20 @@ object NyxIcons {
         "M16 9l5 -5",
     )
 
+    val ArrowsDiagonal = outline(
+        "M16 4l4 0l0 4",
+        "M14 10l6 -6",
+        "M8 20l-4 0l0 -4",
+        "M4 20l6 -6",
+    )
+
+    val ArrowsDiagonalMinimize = outline(
+        "M18 10h-4v-4",
+        "M20 4l-6 6",
+        "M6 14h4v4",
+        "M10 14l-6 6",
+    )
+
     val AppWindow = outline(
         "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10",
         "M6 8h.01",

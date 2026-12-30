@@ -97,13 +97,6 @@ fun CallRoot(
             else -> Unit
         }
     }
-    if (state.asksAddress) {
-        CallIpSheet(
-            confirmLabel = stringResource(R.string.call_ip_answer),
-            onConfirm = { viewModel.send(CallEvent.AddressConfirmed) },
-            onDismiss = { viewModel.send(CallEvent.Decline) },
-        )
-    }
     // A group call that took the ring opens its own window over this one, which shows the same until it is gone
     var shown by remember { mutableStateOf(state) }
     if (state.phase != CallPhase.IDLE) shown = state
@@ -111,39 +104,54 @@ fun CallRoot(
     val unlocksSecond = !compact && state.asksPinForSecond
     // Back from a pad leaves the ring ringing in its window
     BackHandler(enabled = state.showsPinPad || unlocksSecond) { viewModel.send(CallEvent.AnswerTakenBack) }
-    Box(modifier = Modifier.callBackdrop()) {
-        when {
-            state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) {
-                PinStep(
-                    onVerified = {
-                        onPinAccepted()
-                        viewModel.send(CallEvent.PinVerified)
-                    },
-                    loginFor = loginFor,
-                )
-            }
-            shown.phase == CallPhase.IDLE -> Unit
-            else -> {
-                var cardHeight by remember { mutableIntStateOf(0) }
-                // Here before anyone calls, so that a screen reader says what comes into it
-                Box(
-                    modifier = Modifier.zIndex(1f).align(Alignment.TopCenter)
-                        .onSizeChanged { cardHeight = it.height }
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                ) {
-                    second?.let {
-                        SecondCaller(
-                            it,
-                            answered = state.waitingIntent == AnswerIntent.ANSWERING,
-                            onAnswer = { viewModel.send(CallEvent.AnswerWaitingTapped(it.callId)) },
-                            onAsked = { viewModel.send(CallEvent.AnswerTakenBack) },
-                            viewModel,
-                        )
-                    }
+    val pinPad: @Composable () -> Unit = {
+        PinStep(
+            onVerified = {
+                onPinAccepted()
+                viewModel.send(CallEvent.PinVerified)
+            },
+            loginFor = loginFor,
+        )
+    }
+    val secondCard: (@Composable () -> Unit)? = second?.let { caller ->
+        {
+            SecondCaller(
+                caller,
+                answered = state.waitingIntent == AnswerIntent.ANSWERING,
+                onAnswer = { viewModel.send(CallEvent.AnswerWaitingTapped(caller.callId)) },
+                onAsked = { viewModel.send(CallEvent.AnswerTakenBack) },
+                viewModel,
+            )
+        }
+    }
+    val window = LocalCallLook.current.screen
+    if (window != null) {
+        window(CallScreenUi(shown, controls, name, avatar, viewModel, secondCard, pinPad.takeIf { state.showsPinPad || unlocksSecond }))
+    } else {
+        Box(modifier = Modifier.callBackdrop()) {
+            when {
+                state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) { pinPad() }
+                shown.phase == CallPhase.IDLE -> Unit
+                else -> {
+                    var cardHeight by remember { mutableIntStateOf(0) }
+                    // Here before anyone calls, so that a screen reader says what comes into it
+                    Box(
+                        modifier = Modifier.zIndex(1f).align(Alignment.TopCenter)
+                            .onSizeChanged { cardHeight = it.height }
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    ) { secondCard?.invoke() }
+                    CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null, cardHeight = with(LocalDensity.current) { cardHeight.toDp() })
                 }
-                CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null, cardHeight = with(LocalDensity.current) { cardHeight.toDp() })
             }
         }
+    }
+    // After the screen, so that its dialog lies over one the window draws the ring in
+    if (state.asksAddress) {
+        CallIpSheet(
+            confirmLabel = stringResource(R.string.call_ip_answer),
+            onConfirm = { viewModel.send(CallEvent.AddressConfirmed) },
+            onDismiss = { viewModel.send(CallEvent.Decline) },
+        )
     }
 }
 
@@ -162,10 +170,9 @@ private fun CallContent(
     val video = viewModel.video
     val remote by video.remoteVideoLive.collectAsState()
     val local by video.localVideo.collectAsState()
-    val named = state.shownCall?.presentation == CallPresentation.NAMED
-    val title = if (named && name != null) name else stringResource(R.string.call_caller_generic)
-    // An unnamed call hides who it is, so its colour must not give the chat away
-    val avatarSeed = if (named) state.shownCall?.conversationId.orEmpty() else ""
+    val named = state.named
+    val title = callTitle(state, name)
+    val avatarSeed = state.avatarSeed
     val remoteScreen = state.shownCall?.remoteScreenSharing == true
     val inCall = state.phase == CallPhase.ACTIVE || state.phase == CallPhase.RECONNECTING
     val reducedMotion = rememberMotionReduced()
@@ -230,22 +237,37 @@ private fun Heading(title: String, state: CallState, controls: CallControls, nam
     }
 }
 
-/** How long the call has lasted, or what it waits for. */
+/** Whether the screen may say who the call is with. */
+internal val CallState.named: Boolean get() = shownCall?.presentation == CallPresentation.NAMED
+
 @Composable
-private fun callStatus(state: CallState, name: String?): String {
-    val connectedAt = state.call?.connectedAtMs
-    val elapsed by produceState(0L, connectedAt) {
-        if (connectedAt == null) return@produceState
+internal fun callTitle(state: CallState, name: String?): String = if (state.named && name != null) name else stringResource(R.string.call_caller_generic)
+
+/** An unnamed call hides who it is, so the colour of its avatar must not give the chat away. */
+internal val CallState.avatarSeed: String get() = if (named) shownCall?.conversationId.orEmpty() else ""
+
+/** Minutes and seconds since [connectedAtMs], counting. */
+@Composable
+internal fun callClock(connectedAtMs: Long?): String {
+    val elapsed by produceState(0L, connectedAtMs) {
+        if (connectedAtMs == null) return@produceState
         while (true) {
-            value = elapsedRealtimeMs() - connectedAt
+            value = elapsedRealtimeMs() - connectedAtMs
             delay(1_000 - value % 1_000)
         }
     }
-    return if (state.phase == CallPhase.ACTIVE) "%02d:%02d".format(elapsed / 60_000, elapsed / 1_000 % 60) else statusText(state, name)
+    return "%02d:%02d".format(elapsed / 60_000, elapsed / 1_000 % 60)
+}
+
+/** How long the call has lasted, or what it waits for. */
+@Composable
+internal fun callStatus(state: CallState, name: String?): String {
+    val clock = callClock(state.call?.connectedAtMs)
+    return if (state.phase == CallPhase.ACTIVE) clock else statusText(state, name)
 }
 
 @Composable
-private fun CallActions(state: CallState, controls: CallControls, viewModel: CallViewModel, glassHangUp: Boolean, reducedMotion: Boolean) {
+internal fun CallActions(state: CallState, controls: CallControls, viewModel: CallViewModel, glassHangUp: Boolean, reducedMotion: Boolean) {
     val call = state.call
     when (state.phase) {
         CallPhase.PENDING_UNLOCK -> IncomingActions({ viewModel.send(CallEvent.Decline) }, { viewModel.send(CallEvent.AnswerTapped) }, reducedMotion)

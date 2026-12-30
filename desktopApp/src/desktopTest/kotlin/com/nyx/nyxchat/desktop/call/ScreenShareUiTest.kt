@@ -2,10 +2,12 @@ package com.nyx.nyxchat.desktop.call
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import com.nyx.nyxchat.desktop.window.SharingBar
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.call.ScreenSources
 import com.nyx.nyxchat.domain.call.ScreenTarget
@@ -27,6 +29,7 @@ import com.nyx.nyxchat.ui.gcall.GroupCallRoot
 import com.nyx.nyxchat.ui.gcall.GroupCallViewModel
 import com.nyx.nyxchat.ui.platform.FrameView
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.window.WindowModals
 import com.nyx.nyxchat.utils.PlatformContext
 import com.nyx.nyxchat.utils.PlatformView
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,16 +46,33 @@ class ScreenShareUiTest {
     private val window = ScreenTarget("w1", "Notes", isScreen = false)
 
     @Test
-    fun `the picker lists the screens and the windows by their titles, and a choice hands over its target`() = runComposeUiTest {
-        var picked: ScreenTarget? = null
-        setContent { MyApplicationTheme { ScreenPicker(ScreenSources.Found(listOf(screen), listOf(window)), { picked = it }, {}, {}) } }
+    fun `the picker offers the first screen, and Share hands over the chosen tile`() = runComposeUiTest {
+        val picked = mutableListOf<String>()
+        setContent { MyApplicationTheme { WindowModals { ScreenPicker(ScreenSources.Found(listOf(screen), listOf(window)), { picked += it.id }, {}, {}) } } }
         waitForIdle()
 
         onNodeWithText("Choose what to share").assertIsDisplayed()
-        onNodeWithText("Display 1").assertIsDisplayed()
+        onNodeWithText("Display 1").assertIsSelected()
+        onNodeWithText("Share").performClick()
         onNodeWithText("Notes").performClick()
+        waitForIdle()
+        assertEquals(listOf("s1"), picked)
 
-        assertEquals("w1", picked?.id)
+        onNodeWithText("Share").performClick()
+
+        assertEquals(listOf("s1", "w1"), picked)
+    }
+
+    @Test
+    fun `the bar of a share says so and stops it`() = runComposeUiTest {
+        var stopped = 0
+        setContent { MyApplicationTheme { SharingBar { stopped++ } } }
+        waitForIdle()
+
+        onNodeWithText("You are sharing your screen").assertIsDisplayed()
+        onNodeWithText("Stop").performClick()
+
+        assertEquals(1, stopped)
     }
 
     @Test

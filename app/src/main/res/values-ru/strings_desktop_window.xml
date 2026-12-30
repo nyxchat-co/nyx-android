@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Убирает его со всех ваших устройств, но не с чужих.</string>
     <string name="desktop_timer_explainer">Новые сообщения в этом чате удаляются на всех устройствах через выбранное время после прочтения.</string>
+    <string name="desktop_call_row">Идёт звонок, %1$s</string>
+    <string name="desktop_call_fill">Развернуть на всё окно</string>
+    <string name="desktop_call_unfill">Показать чаты</string>
+    <string name="desktop_call_return">Вернуться к звонку</string>
+    <string name="desktop_call_back_to_chat">Вернуться в чат</string>
+    <string name="desktop_call_join_on_phone">Присоединитесь на телефоне</string>
+    <string name="desktop_sharing_notice">Вы показываете свой экран</string>
+    <string name="desktop_sharing_stop">Остановить</string>
+    <string name="desktop_call_ip_message">Звонки не могут идти через Tor. Только для этого звонка этот компьютер подключается напрямую к серверу звонков Nyx, который видит ваш IP-адрес и может связать его с этим контактом. Звонки из одной и той же сети тоже можно связать между собой. Собеседник его никогда не видит. Сообщения по-прежнему идут через Tor, уровень приватности не меняется.</string>
     <string name="desktop_key_up">Вверх</string>
     <string name="desktop_key_down">Вниз</string>
     <string name="desktop_goto_choose">выбрать</string>

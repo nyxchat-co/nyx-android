@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s، %2$s</string>
     <string name="desktop_delete_for_me">تُزال من جميع أجهزتك، وليس من أجهزتهم.</string>
     <string name="desktop_timer_explainer">تُحذف الرسائل الجديدة في هذه الدردشة من كل جهاز بعد المدة التي تختارها، وتُحتسب من وقت قراءتها.</string>
+    <string name="desktop_call_row">في مكالمة، %1$s</string>
+    <string name="desktop_call_fill">ملء النافذة</string>
+    <string name="desktop_call_unfill">إظهار المحادثات</string>
+    <string name="desktop_call_return">العودة إلى المكالمة</string>
+    <string name="desktop_call_back_to_chat">العودة إلى المحادثة</string>
+    <string name="desktop_call_join_on_phone">انضم إليها من هاتفك</string>
+    <string name="desktop_sharing_notice">أنت تشارك شاشتك</string>
+    <string name="desktop_sharing_stop">إيقاف</string>
+    <string name="desktop_call_ip_message">لا يمكن إجراء المكالمات عبر Tor. في هذه المكالمة فقط، يتصل هذا الكمبيوتر مباشرة بخادم مكالمات Nyx، الذي يرى عنوان IP الخاص بك ويمكنه ربطه بجهة الاتصال هذه. ويمكن أيضًا ربط المكالمات التي تُجرى من الشبكة نفسها ببعضها. لا يراه الطرف الآخر أبدًا. تبقى رسائلك عبر Tor ولا يتغير مستوى الخصوصية لديك.</string>
     <string name="desktop_key_up">أعلى</string>
     <string name="desktop_key_down">أسفل</string>
     <string name="desktop_goto_choose">اختيار</string>

@@ -1,27 +1,33 @@
 package com.nyx.nyxchat.ui.call
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
-import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.theme.Inter
+import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.LocalWindowMenu
+import com.nyx.nyxchat.ui.window.MenuAnchor
+import com.nyx.nyxchat.ui.window.WindowMenuDivider
+import com.nyx.nyxchat.ui.window.WindowMenuItem
 
 enum class DeviceKind { MICROPHONE, SPEAKER, CAMERA }
 
@@ -40,52 +46,47 @@ interface CallDeviceSelector {
 /** The devices of the running app; the window provides them. */
 val LocalCallDeviceSelector = staticCompositionLocalOf<CallDeviceSelector> { error("No call devices provided") }
 
-/** The control that opens the device pickers on the call window. */
+/** The control that opens the window's menu of devices. */
 @Composable
 internal fun CallDeviceMenu() {
-    var open by remember { mutableStateOf(false) }
-    ControlButton(ControlLook(NyxIcons.Settings, circled = open), stringResource(R.string.call_devices)) { open = true }
-    if (open) {
-        BottomSheetModal(title = stringResource(R.string.call_devices), onDismiss = { open = false }) {
-            CallDevicePickers(LocalCallDeviceSelector.current, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    val menu = LocalWindowMenu.current
+    val selector = LocalCallDeviceSelector.current
+    val label = stringResource(R.string.call_devices)
+    var button by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Box(Modifier.onGloballyPositioned { button = it }) {
+        ControlButton(ControlLook(NyxIcons.Settings, circled = false), label) {
+            button?.let { menu.show(label, MenuAnchor(it.boundsInRoot(), ButtonCorner), MenuWidth) { DeviceChoices(selector) } }
         }
     }
 }
 
-/** One row per kind of device; each opens the list of what is plugged in. */
+/** What is plugged in of each kind, with a mark on the one in use: the system's first while none was chosen. */
 @Composable
-fun CallDevicePickers(selector: CallDeviceSelector, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DevicePicker(stringResource(R.string.call_device_microphone), DeviceKind.MICROPHONE, selector)
-        DevicePicker(stringResource(R.string.call_device_speaker), DeviceKind.SPEAKER, selector)
-        DevicePicker(stringResource(R.string.call_device_camera), DeviceKind.CAMERA, selector)
+private fun DeviceChoices(selector: CallDeviceSelector) {
+    val kinds = remember(selector) { DeviceKind.entries.map { it to selector.devices(it) } }
+    kinds.forEachIndexed { index, (kind, devices) ->
+        if (index > 0) WindowMenuDivider()
+        Text(
+            text = stringResource(kind.title),
+            style = HeadingStyle,
+            color = NyxTheme.colors.content.copy(alpha = HEADING_ALPHA),
+            modifier = Modifier.padding(start = 10.dp, top = 8.dp, end = 10.dp, bottom = 4.dp).semantics { heading() },
+        )
+        val used = selector.selected(kind) ?: devices.firstOrNull()?.id
+        devices.forEach { device ->
+            WindowMenuItem(NyxIcons.Check.takeIf { device.id == used }, device.name, { selector.select(kind, device.id) }, selected = device.id == used)
+        }
     }
 }
 
-@Composable
-private fun DevicePicker(label: String, kind: DeviceKind, selector: CallDeviceSelector) {
-    var open by remember { mutableStateOf(false) }
-    var chosen by remember { mutableStateOf(selector.selected(kind)) }
-    var devices by remember { mutableStateOf(selector.devices(kind)) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.padding(end = 12.dp))
-        TextButton(onClick = {
-            devices = selector.devices(kind)
-            open = true
-        }) {
-            Text(devices.firstOrNull { it.id == chosen }?.name ?: label)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            devices.forEach { device ->
-                DropdownMenuItem(
-                    text = { Text(device.name) },
-                    onClick = {
-                        selector.select(kind, device.id)
-                        chosen = device.id
-                        open = false
-                    },
-                )
-            }
-        }
+private val DeviceKind.title: Int
+    get() = when (this) {
+        DeviceKind.MICROPHONE -> R.string.call_device_microphone
+        DeviceKind.SPEAKER -> R.string.call_device_speaker
+        DeviceKind.CAMERA -> R.string.call_device_camera
     }
-}
+
+private val MenuWidth = 270.dp
+private val ButtonCorner = 28.dp
+private const val HEADING_ALPHA = 0.7f
+private val HeadingStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp)

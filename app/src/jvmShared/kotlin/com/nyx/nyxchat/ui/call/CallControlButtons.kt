@@ -81,6 +81,10 @@ internal fun HangUp(glass: Boolean, onClick: () -> Unit) {
 
 @Composable
 internal fun ControlButton(look: ControlLook, description: String, onClick: () -> Unit) {
+    LocalCallLook.current.control?.let { window ->
+        window(look, description, onClick)
+        return
+    }
     Box(
         modifier = Modifier
             .size(ControlTarget)

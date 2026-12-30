@@ -213,6 +213,10 @@ internal fun SecondCaller(call: CallView, answered: Boolean, onAnswer: () -> Uni
 
 @Composable
 internal fun IncomingActions(onDecline: () -> Unit, onAccept: () -> Unit, reducedMotion: Boolean, onAcceptAudioOnly: (() -> Unit)? = null) {
+    LocalCallLook.current.incoming?.let { window ->
+        window(onDecline, onAccept, onAcceptAudioOnly)
+        return
+    }
     if (rememberScreenReaderOn()) AnswerButtons(onDecline, onAccept, onAcceptAudioOnly) else SwipeToAnswer(onDecline, onAccept, onAcceptAudioOnly, reducedMotion)
 }
 

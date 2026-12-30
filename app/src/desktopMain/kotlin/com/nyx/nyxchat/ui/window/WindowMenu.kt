@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -260,9 +261,20 @@ private fun MenuPanel(menu: OpenMenu) {
 /** A press between two choices does not reach the backdrop, which closes the menu. */
 private fun Modifier.keepsPresses(): Modifier = pointerInput(Unit) {}
 
-/** One choice of a menu, which closes the menu first, with a line under it when [detail] is given, or its current [value] at the end. */
+/**
+ * One choice of a menu, which closes the menu first, with a line under it when [detail] is given, or its current [value] at the end.
+ * [selected] is told to a screen reader for one of a set.
+ */
 @Composable
-internal fun WindowMenuItem(icon: NyxGlyph, text: String, onClick: () -> Unit, detail: String? = null, value: String? = null, destructive: Boolean = false) {
+internal fun WindowMenuItem(
+    icon: NyxGlyph?,
+    text: String,
+    onClick: () -> Unit,
+    detail: String? = null,
+    value: String? = null,
+    destructive: Boolean = false,
+    selected: Boolean? = null,
+) {
     val window = LocalWindowMenu.current
     val color = if (destructive) NyxTheme.colors.errorTextSoft else NyxTheme.colors.content
     Row(
@@ -273,11 +285,13 @@ internal fun WindowMenuItem(icon: NyxGlyph, text: String, onClick: () -> Unit, d
                 window.close()
                 onClick()
             }
+            .semantics { selected?.let { this.selected = it } }
             .padding(horizontal = 10.dp, vertical = if (detail == null) 8.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = if (detail == null) Alignment.CenterVertically else Alignment.Top,
     ) {
-        NyxIcon(glyph = icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        // A choice without a glyph keeps its place, so the names of a group line up
+        Box(Modifier.size(18.dp)) { if (icon != null) NyxIcon(glyph = icon, contentDescription = null, tint = color, modifier = Modifier.fillMaxSize()) }
         Column(if (value == null) Modifier else Modifier.weight(1f)) {
             Text(text = text, style = MenuText.copy(fontWeight = if (detail == null) FontWeight.Normal else FontWeight.Medium), color = color)
             if (detail != null) Text(text = detail, style = MenuDetail, color = NyxTheme.colors.contentSecondary)
