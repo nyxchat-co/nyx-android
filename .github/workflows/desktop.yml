@@ -51,6 +51,15 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
 
+      # Ubuntu 24.04 stops bubblewrap started by a program without an AppArmor profile. The deb brings one for the installed
+      # app; the tests run in the JVM of Gradle, so here the same profile names that one.
+      - name: Let the JVM of the tests start bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          java=$(readlink -f "$JAVA_HOME/bin/java")
+          sed -e "s|/opt/nyx/bin/Nyx|$java|" -e 's|co.nyxchat.desktop|co.nyxchat.desktop.tests|' desktopApp/packaging/linux/apparmor-profile | sudo tee /etc/apparmor.d/co.nyxchat.desktop.tests
+          sudo apparmor_parser --replace /etc/apparmor.d/co.nyxchat.desktop.tests
+
       - name: Test and compile
         shell: bash
         env:
@@ -107,7 +116,26 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./gradlew :desktopApp:${{ matrix.package }} --no-daemon
 
+      # From the installed deb, on a system that restricts user namespaces as a user's Ubuntu does
+      - name: Run the self-check of the installed app
+        if: runner.os == 'Linux'
+        run: |
+          [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" = 1 ]
+          sudo mkdir -p /usr/share/desktop-directories
+          sudo apt-get install -y --no-install-recommends ./desktopApp/build/compose/binaries/main/deb/*.deb
+          result="$RUNNER_TEMP/self-check.txt"
+          status=0
+          /opt/nyx/bin/Nyx --self-check "$result" || status=$?
+          cat "$result"
+          [ "$status" -eq 0 ]
+          grep -qx 'ok BWRAP' "$result"
+          sudo grep -q '^co.nyxchat.desktop ' /sys/kernel/security/apparmor/profiles
+          sudo apt-get remove -y nyx
+          [ ! -e /etc/apparmor.d/co.nyxchat.desktop ]
+          ! sudo grep -q '^co.nyxchat.desktop ' /sys/kernel/security/apparmor/profiles
+
       - name: Run the self-check of the packaged app
+        if: runner.os != 'Linux'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -116,7 +144,6 @@ jobs:
           app=desktopApp/build/compose/binaries/main/app
           case "$RUNNER_OS" in
             macOS) launcher="$app/Nyx.app/Contents/MacOS/Nyx" ;;
-            Linux) launcher=$(find "$app" -maxdepth 3 -path '*/bin/*' -type f -perm -u+x | head -1) ;;
             Windows) launcher=$(find "$app" -maxdepth 2 -name '*.exe' | head -1) ;;
           esac
           result="$RUNNER_TEMP/self-check.txt"

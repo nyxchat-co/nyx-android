@@ -18,6 +18,9 @@ private interface Kernel32 : StdCallLibrary {
 
 private const val PROCESS_VM_READ = 0x10
 
+/** Makes a user namespace, in which the caller holds every capability; it exists on Linux only. */
+internal val UNSHARE_USER = listOf("/usr/bin/unshare", "--user", "/usr/bin/true")
+
 /**
  * Started by [DecodeChildLauncherTest] in place of a decode child: tries what a compromised decoder would, and prints what
  * worked. The arguments are a file to read, the port of a listener on loopback, the process id of the parent a UNIX socket to connect to and a folder to write to besides the working directory. The file is
@@ -34,5 +37,6 @@ fun main(args: Array<String>) {
     val foreign = runCatching { File(args[4], "probe.txt").writeText("x") }.isSuccess
     val parent = System.getProperty("os.name").startsWith("Windows") && Native.load("kernel32", Kernel32::class.java).OpenProcess(PROCESS_VM_READ, false, args[2].toInt()) != null
     val spawn = runCatching { ProcessBuilder(if (System.getProperty("os.name").startsWith("Windows")) "cmd" else "true").start().destroyForcibly() }.isSuccess
-    println("read=$read otherThread=$otherThread network=$network unix=$unix work=$work foreign=$foreign parent=$parent spawn=$spawn")
+    val userns = runCatching { ProcessBuilder(UNSHARE_USER).start().waitFor() == 0 }.getOrDefault(false)
+    println("read=$read otherThread=$otherThread network=$network unix=$unix work=$work foreign=$foreign parent=$parent spawn=$spawn userns=$userns")
 }
