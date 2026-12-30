@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">Pretraga</string>
+    <string name="desktop_search_clear">Obriši pretragu</string>
+    <string name="desktop_search_nothing">Nijedan razgovor ni poruka nema „%1$s”</string>
+    <string name="desktop_new_person">Za razgovor sa nekim novim, dodaj ga u Nyxu na telefonu. Razgovor se onda pojavi ovde.</string>
+    <string name="desktop_note_subtitle">Čuvaj beleške, linkove i fajlove za sebe</string>
+    <string name="desktop_no_chats_title">Još nema razgovora</string>
+    <string name="desktop_no_chats">Dodaj nekoga u Nyxu na telefonu. Razgovor se onda pojavi ovde.</string>
+    <string name="desktop_choose_chat">Izaberi razgovor</string>
+    <string name="desktop_choose_chat_hint">Ili pritisni %1$s da ga pronađeš.</string>
+</resources>

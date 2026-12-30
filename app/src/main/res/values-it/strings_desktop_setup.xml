@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">Ti serve Nyx sul telefono.</string>
+    <string name="desktop_setup_pin_again">Digita lo stesso PIN ancora una volta.</string>
+    <string name="desktop_setup_level_subtitle">Scegli lo stesso livello del telefono. Uno più basso non può essere collegato.</string>
+    <string name="desktop_setup_level_standard">Il più veloce. Il server vede il tuo indirizzo IP.</string>
+    <string name="desktop_setup_level_medium">I tuoi messaggi e contatti passano da Tor.</string>
+    <string name="desktop_setup_level_maximum">Medio, più una casella separata per ogni contatto, così il server non può collegare chi parla con chi. Più lento.</string>
+    <string name="desktop_setup_link_title">Collega questo computer</string>
+    <string name="desktop_setup_step_open">Apri Nyx sul telefono</string>
+    <string name="desktop_setup_step_settings">Vai a Impostazioni, Dispositivi collegati</string>
+    <string name="desktop_setup_step_scan">Premi Collega un dispositivo e scansiona questo codice</string>
+    <string name="desktop_setup_waiting">In attesa del telefono</string>
+    <string name="desktop_setup_making">Creazione del codice</string>
+    <string name="desktop_setup_arriving_title">Il tuo account è in arrivo</string>
+    <string name="desktop_setup_arriving_hint">Tieni Nyx aperto sul telefono e su questo computer.</string>
+    <string name="desktop_setup_receiving">Ricezione del tuo account</string>
+    <string name="desktop_setup_preparing">Preparazione delle chat</string>
+    <string name="desktop_setup_no_subscription_title">Il tuo account ha bisogno di un abbonamento</string>
+    <string name="desktop_setup_no_subscription">Collegare un computer ne fa parte. Abbonati in Nyx sul telefono, poi riprova.</string>
+    <string name="desktop_setup_level_below_title">Il tuo telefono usa un livello più alto</string>
+    <string name="desktop_setup_level_below">Scegli lo stesso livello di privacy su questo computer, poi collegalo di nuovo.</string>
+    <string name="desktop_setup_change_level">Cambia livello di privacy</string>
+    <string name="desktop_setup_limit_title">Hai già cinque dispositivi</string>
+    <string name="desktop_setup_limit">Rimuovine uno in Nyx sul telefono, poi riprova.</string>
+    <string name="desktop_setup_failed_title">Il tuo account non è arrivato</string>
+    <string name="desktop_setup_failed">Qualcosa è andato storto durante il trasferimento. Riprova con un nuovo codice.</string>
+    <string name="desktop_setup_refused_title">Questo computer non è stato collegato</string>
+</resources>

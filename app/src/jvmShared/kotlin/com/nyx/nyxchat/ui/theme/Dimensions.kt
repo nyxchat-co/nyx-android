@@ -307,9 +307,11 @@ object Dimensions {
     val buttonPaddingHorizontalLarge = 28.dp
     val buttonPaddingHorizontalMedium = 20.dp
     val buttonPaddingHorizontalSmall = 16.dp
+    val buttonPaddingHorizontalWindow = 24.dp
     val buttonPaddingVerticalLarge = 9.dp
     val buttonPaddingVerticalMedium = 12.dp
     val buttonPaddingVerticalSmall = 10.dp
+    val buttonPaddingVerticalWindow = 9.dp
     val buttonRingInset = 4.dp
     val buttonIconGap = 10.dp
     val buttonGap = 12.dp

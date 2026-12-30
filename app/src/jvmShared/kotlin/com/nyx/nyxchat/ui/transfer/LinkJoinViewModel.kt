@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
+import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.common.QrBitmap
 import com.nyx.nyxchat.ui.common.toBitmap
 import com.nyx.nyxchat.utils.logging.Logger
@@ -38,7 +39,12 @@ data class LinkJoinUiState(
     val refusal: LinkRefusal? = null,
 )
 
-enum class LinkJoinEvent { GoHome, GoWelcome }
+/** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */
+enum class LinkJoinEvent(val route: String) {
+    GoHome(Destinations.HOME),
+    GoWelcome(Destinations.WELCOME),
+    GoPrivacyLevel(Destinations.PRIVACY_LEVEL_SETUP),
+}
 
 /** Onboarding, after the PIN: this device shows the code the main device scans, then waits for the account to arrive. */
 @HiltViewModel
@@ -57,7 +63,8 @@ class LinkJoinViewModel @Inject constructor(
     private val _events = Channel<LinkJoinEvent>(Channel.BUFFERED)
     val events: Flow<LinkJoinEvent> = _events.receiveAsFlow()
 
-    private var sessionOpened = false
+    /** Open already after a change of the level: the session of the refused try goes on. */
+    private var sessionOpened = authState.isAuthenticated.value
     private var cancelling = false
     private var renewal: Job? = null
 
@@ -106,7 +113,15 @@ class LinkJoinViewModel @Inject constructor(
         }
     }
 
-    fun onCancelClicked() {
+    fun onCancelClicked() = leave(LinkJoinEvent.GoWelcome)
+
+    /**
+     * Back to the choice of a level after a refusal for a lower one. The session stays open: closing it would drop the keys the PIN
+     * unlocked, and the level moves the open connection to its own route.
+     */
+    fun onChangeLevelClicked() = leave(LinkJoinEvent.GoPrivacyLevel)
+
+    private fun leave(event: LinkJoinEvent) {
         if (cancelling) return
         cancelling = true
         renewal?.cancel()
@@ -119,10 +134,12 @@ class LinkJoinViewModel @Inject constructor(
                 // The type only: a throwable passed to Logger skips its sanitiser.
                 Logger.w(TAG, "The join was not cancelled cleanly: ${e.javaClass.simpleName}")
             }
-            authState.onSetupAbandoned()
-            sessionOpened = false
-            flow.clear()
-            _events.trySend(LinkJoinEvent.GoWelcome)
+            if (event == LinkJoinEvent.GoWelcome) {
+                authState.onSetupAbandoned()
+                sessionOpened = false
+                flow.clear()
+            }
+            _events.trySend(event)
             cancelling = false
         }
     }

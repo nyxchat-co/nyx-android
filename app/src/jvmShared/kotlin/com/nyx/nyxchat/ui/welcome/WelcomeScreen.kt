@@ -327,7 +327,7 @@ internal fun WelcomeContent(
 
 /** Says why the last restore did not finish, or that this phone is erased, until it is put away. */
 @Composable
-private fun RestoreNoticeEffect(restoreNotice: RestoreNotice?, onDismiss: () -> Unit) {
+internal fun RestoreNoticeEffect(restoreNotice: RestoreNotice?, onDismiss: () -> Unit) {
     val notifier = LocalInAppNotifier.current
     DisposableEffect(restoreNotice, notifier) {
         val notice = restoreNotice?.let { NyxNotice(NoticeTone.Error, NoticeText(it.messageRes()), onDismiss = onDismiss) }

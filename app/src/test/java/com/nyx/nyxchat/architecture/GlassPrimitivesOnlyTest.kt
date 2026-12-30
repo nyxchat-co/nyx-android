@@ -5,7 +5,7 @@ import org.junit.Test
 
 /**
  * Ratchet for the glass of the app: every ring, fill and blur is built by `ui/components/Glass.kt`
- * (`glassRing`, `glassFill`, `grayFill`, `GlassScene`, `GlassBackdrop`), so a button, a badge or a
+ * (`glassRing`, `glassFill`, `sheetPanel`, `grayFill`, `GlassScene`, `GlassBackdrop`), so a button, a badge or a
  * pill cannot frost, tint or border itself by hand and drift from the others.
  *
  * The accent gradient of a bubble or a theme preview is the one use outside it.
@@ -19,7 +19,7 @@ class GlassPrimitivesOnlyTest {
         val unexpected = LayerSources.scanLayer(LAYER, FORBIDDEN).filter { !it.isAllowed() }
 
         assertEquals(
-            "glass drawn outside ui/components/Glass.kt; use glassRing, glassFill or grayFill:\n" + unexpected.joinToString("\n"),
+            "glass drawn outside ui/components/Glass.kt; use glassRing, glassFill, sheetPanel or grayFill:\n" + unexpected.joinToString("\n"),
             emptyList<SourceReference>(),
             unexpected,
         )
@@ -68,7 +68,7 @@ class GlassPrimitivesOnlyTest {
         /** The sent bubble and the theme card preview are accent-filled by design, not glass. */
         val ACCENT_FILES = setOf("ui/chat/components/MessageItem.kt", "ui/appearance/ThemeChoiceCards.kt")
 
-        /** Sheets, dialogs and the FAB and tab branches that blur under a modal. */
+        /** Sheets, dialogs, the menus of the desktop window, and the FAB and tab branches that blur under a modal. */
         val MODAL_BLUR_FILES = setOf(
             "ui/chat/components/ExportConfirmationModal.kt",
             "ui/chat/components/LeaveGroupConfirmationModal.kt",
@@ -84,9 +84,11 @@ class GlassPrimitivesOnlyTest {
             "ui/components/InfoModal.kt",
             "ui/hidden/SecretCodeSheet.kt",
             "ui/invite/InviteLinkConfirmationModal.kt",
+            "ui/setup/WelcomeWindow.kt",
             "ui/whistles/WhistlesScreen.kt",
             "ui/whistles/components/CloseWhistleConfirmationModal.kt",
             "ui/whistles/components/ExternalLinkConfirmationModal.kt",
+            "ui/window/WindowMenu.kt",
         )
     }
 }

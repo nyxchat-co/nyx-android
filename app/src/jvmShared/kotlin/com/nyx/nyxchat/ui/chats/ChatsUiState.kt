@@ -94,6 +94,7 @@ data class ChatsUiState(
             when (searchFilter) {
                 SearchFilter.PEOPLE -> searchResults.isEmpty()
                 SearchFilter.MESSAGES, SearchFilter.GROUPS -> messageSearchResults.isEmpty()
+                SearchFilter.EVERYTHING -> filteredConversations.isEmpty() && messageSearchResults.isEmpty()
             }
 
     /**

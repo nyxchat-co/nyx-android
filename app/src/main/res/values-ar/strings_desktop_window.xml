@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">بحث</string>
+    <string name="desktop_search_clear">مسح البحث</string>
+    <string name="desktop_search_nothing">لا توجد محادثة أو رسالة تحتوي على \"%1$s\"</string>
+    <string name="desktop_new_person">للدردشة مع شخص جديد، أضفه في Nyx على هاتفك. ستظهر المحادثة هنا بعد ذلك.</string>
+    <string name="desktop_note_subtitle">احتفظ بالملاحظات والروابط والملفات لنفسك</string>
+    <string name="desktop_no_chats_title">لا توجد محادثات بعد</string>
+    <string name="desktop_no_chats">أضف شخصًا في Nyx على هاتفك. ستظهر المحادثة هنا بعد ذلك.</string>
+    <string name="desktop_choose_chat">اختر محادثة</string>
+    <string name="desktop_choose_chat_hint">أو اضغط %1$s للعثور على محادثة.</string>
+</resources>

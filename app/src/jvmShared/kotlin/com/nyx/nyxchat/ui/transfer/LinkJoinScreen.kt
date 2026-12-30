@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
-import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.backup.BackupScaffold
 import com.nyx.nyxchat.ui.backup.ErrorLine
 import com.nyx.nyxchat.ui.backup.KeepScreenOn
@@ -49,12 +48,7 @@ fun LinkJoinScreen(
     val busy = state.step == JoinStep.RECEIVING || state.step == JoinStep.IMPORTING || state.step == JoinStep.MINTING
 
     LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                LinkJoinEvent.GoHome -> navigationHandler.navigateAndClearStack(Destinations.HOME)
-                LinkJoinEvent.GoWelcome -> navigationHandler.navigateAndClearStack(Destinations.WELCOME)
-            }
-        }
+        viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
     }
     KeepScreenOn(enabled = true)
     // Once the account is arriving, Back does nothing: leaving would abandon a half-filed account

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -32,20 +34,21 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import java.awt.Cursor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import java.awt.Cursor
 
-/** The right pane's route while nothing is open: the pane draws nothing and, in the single-pane layout, the list takes the window. */
+/** The right pane's route while nothing is open: in the single-pane layout the list then takes the window. */
 const val PANE_EMPTY = "pane_empty"
 
 /** The window width from which the list and the open screen sit side by side. */
-val TWO_PANE_MIN_WIDTH = 720.dp
+val TWO_PANE_MIN_WIDTH = 820.dp
 
 val LIST_MIN_WIDTH = 320.dp
 val LIST_MAX_WIDTH = 380.dp
 
 private val DIVIDER_GRAB_WIDTH = Dimensions.spacingSmall
+private const val DIVIDER_ALPHA = 0.1f
 
 /** Shows [route] in the right pane in place of what is open there. */
 fun NavHostController.openInPane(route: String) {
@@ -56,9 +59,10 @@ fun NavHostController.openInPane(route: String) {
 }
 
 /**
- * The desktop window: [list] on the left with a draggable divider, the open screen on the right in its own `NavHost`. Below
+ * The desktop window: the [rail], then [list] with a draggable divider, the open screen on the right in its own `NavHost`. Below
  * [TWO_PANE_MIN_WIDTH] one of them fills the window: the list while the pane is empty, the open screen otherwise; back
- * returns to the list. A value from [showList] empties the pane.
+ * returns to the list. The rail goes with the list. A value from [showList] empties the pane, which then shows [nothingOpen].
+ * [paneFrame] stands around the open screen and is told whether that screen fills the window.
  */
 @Composable
 fun TwoPaneShell(
@@ -67,6 +71,9 @@ fun TwoPaneShell(
     modifier: Modifier = Modifier,
     paneNavigation: NavHostController = rememberNavController(),
     showList: Flow<Unit> = emptyFlow(),
+    rail: @Composable () -> Unit = {},
+    nothingOpen: @Composable () -> Unit = {},
+    paneFrame: @Composable (alone: Boolean, content: @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     val route = paneNavigation.currentBackStackEntryAsState().value?.destination?.route
     val listOnly = route == null || route == PANE_EMPTY
@@ -79,7 +86,8 @@ fun TwoPaneShell(
         val density = LocalDensity.current
         Row(Modifier.fillMaxSize()) {
             if (twoPanes || listOnly) {
-                Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.fillMaxSize()) {
+                rail()
+                Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
                     list { paneNavigation.openInPane(it) }
                 }
             }
@@ -89,9 +97,11 @@ fun TwoPaneShell(
                 })
             }
             Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
-                NavHost(paneNavigation, startDestination = PANE_EMPTY) {
-                    composable(PANE_EMPTY) {}
-                    pane()
+                paneFrame(!twoPanes) {
+                    NavHost(paneNavigation, startDestination = PANE_EMPTY) {
+                        composable(PANE_EMPTY) { nothingOpen() }
+                        pane()
+                    }
                 }
             }
         }
@@ -100,14 +110,21 @@ fun TwoPaneShell(
 
 @Composable
 private fun PaneDivider(onDrag: (Float) -> Unit) {
+    // The line takes one dp of the window; what is dragged reaches over both of its sides
     Box(
         Modifier
-            .width(DIVIDER_GRAB_WIDTH)
+            .zIndex(1f)
+            .width(Dimensions.borderWidthThin)
             .fillMaxHeight()
-            .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-            .draggable(rememberDraggableState(onDrag), Orientation.Horizontal),
-        contentAlignment = Alignment.Center,
+            .background(NyxTheme.colors.content.copy(alpha = DIVIDER_ALPHA)),
     ) {
-        Box(Modifier.width(Dimensions.borderWidthThin).fillMaxHeight().background(NyxTheme.colors.glassRimStops.first()))
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .requiredWidth(DIVIDER_GRAB_WIDTH)
+                .fillMaxHeight()
+                .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+                .draggable(rememberDraggableState(onDrag), Orientation.Horizontal),
+        )
     }
 }

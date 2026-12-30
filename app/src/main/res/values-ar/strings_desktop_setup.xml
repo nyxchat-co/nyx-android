@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">تحتاج إلى Nyx على هاتفك.</string>
+    <string name="desktop_setup_pin_again">اكتب رمز PIN نفسه مرة أخرى.</string>
+    <string name="desktop_setup_level_subtitle">اختر المستوى نفسه الذي على هاتفك. لا يمكن ربط مستوى أقل.</string>
+    <string name="desktop_setup_level_standard">الأسرع. يرى الخادم عنوان IP الخاص بك.</string>
+    <string name="desktop_setup_level_medium">تمر رسائلك وجهات اتصالك عبر Tor.</string>
+    <string name="desktop_setup_level_maximum">المستوى المتوسط، إضافةً إلى صندوق بريد منفصل لكل جهة اتصال، فلا يستطيع الخادم ربط من يتحدث مع من. أبطأ.</string>
+    <string name="desktop_setup_link_title">اربط هذا الكمبيوتر</string>
+    <string name="desktop_setup_step_open">افتح Nyx على هاتفك</string>
+    <string name="desktop_setup_step_settings">انتقل إلى الإعدادات، الأجهزة المرتبطة</string>
+    <string name="desktop_setup_step_scan">اضغط على ربط جهاز وامسح هذا الرمز</string>
+    <string name="desktop_setup_waiting">في انتظار هاتفك</string>
+    <string name="desktop_setup_making">جارٍ إنشاء الرمز</string>
+    <string name="desktop_setup_arriving_title">حسابك في الطريق</string>
+    <string name="desktop_setup_arriving_hint">أبقِ Nyx مفتوحًا على هاتفك وعلى هذا الكمبيوتر.</string>
+    <string name="desktop_setup_receiving">جارٍ استلام حسابك</string>
+    <string name="desktop_setup_preparing">جارٍ تجهيز محادثاتك</string>
+    <string name="desktop_setup_no_subscription_title">يحتاج حسابك إلى اشتراك</string>
+    <string name="desktop_setup_no_subscription">ربط الكمبيوتر جزء منه. اشترك في Nyx على هاتفك، ثم حاول مرة أخرى.</string>
+    <string name="desktop_setup_level_below_title">يستخدم هاتفك مستوى أعلى</string>
+    <string name="desktop_setup_level_below">اختر مستوى الخصوصية نفسه على هذا الكمبيوتر، ثم اربطه من جديد.</string>
+    <string name="desktop_setup_change_level">تغيير مستوى الخصوصية</string>
+    <string name="desktop_setup_limit_title">لديك خمسة أجهزة بالفعل</string>
+    <string name="desktop_setup_limit">أزل جهازًا في Nyx على هاتفك، ثم حاول مرة أخرى.</string>
+    <string name="desktop_setup_failed_title">لم يصل حسابك</string>
+    <string name="desktop_setup_failed">حدث خطأ في الطريق. حاول مرة أخرى برمز جديد.</string>
+    <string name="desktop_setup_refused_title">لم يتم ربط هذا الكمبيوتر</string>
+</resources>

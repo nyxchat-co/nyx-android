@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">جستجو</string>
+    <string name="desktop_search_clear">پاک کردن جستجو</string>
+    <string name="desktop_search_nothing">هیچ گفتگو یا پیامی «%1$s» ندارد</string>
+    <string name="desktop_new_person">برای گفتگو با فردی جدید، او را در Nyx روی گوشی خود اضافه کنید. سپس گفتگو اینجا نمایان می‌شود.</string>
+    <string name="desktop_note_subtitle">یادداشت‌ها، پیوندها و فایل‌ها را برای خودتان نگه دارید</string>
+    <string name="desktop_no_chats_title">هنوز گفتگویی نیست</string>
+    <string name="desktop_no_chats">کسی را در Nyx روی گوشی خود اضافه کنید. سپس گفتگو اینجا نمایان می‌شود.</string>
+    <string name="desktop_choose_chat">یک گفتگو انتخاب کنید</string>
+    <string name="desktop_choose_chat_hint">یا %1$s را بزنید تا یکی را پیدا کنید.</string>
+</resources>
