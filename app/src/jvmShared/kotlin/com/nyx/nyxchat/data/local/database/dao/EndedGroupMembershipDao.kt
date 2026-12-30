@@ -66,25 +66,27 @@ interface EndedGroupMembershipDao {
     suspend fun deleteSettledOfDeletedGroups(): Int
 
     /**
-     * The groups whose most recent ended membership is one the group's creator ended by removing
-     * us. A group we joined again keeps its row; whether the group is still closed is the
-     * conversation's to say.
+     * The groups the chat says we were removed from: the most recent ended membership is one the
+     * group's creator ended by removing us, or one in a group that never took us in
+     * (`NOT_TAKEN_IN`). A group we joined again keeps its row; whether the group is still closed
+     * is the conversation's to say.
      */
     @Query(
-        "SELECT ended.group_id FROM ended_group_memberships AS ended WHERE ended.reason = 'REMOVED' " +
+        "SELECT ended.group_id FROM ended_group_memberships AS ended WHERE ended.reason IN ('REMOVED', 'NOT_TAKEN_IN') " +
             "AND NOT EXISTS (SELECT 1 FROM ended_group_memberships AS later " +
             "WHERE later.group_id = ended.group_id AND later.ended_at > ended.ended_at)",
     )
     fun getGroupsWeWereRemovedFrom(): Flow<List<String>>
 
     /**
-     * Whether [groupId] is one of [getGroupsWeWereRemovedFrom]: its most recent ended membership is
-     * one the group's creator ended by removing us.
+     * Whether the group's creator removed us from [groupId] and nothing but a `NOT_TAKEN_IN` ended
+     * there since, so that only the creator may invite us back. A refusal is no removal, and it
+     * hides none.
      */
     @Query(
         "SELECT COUNT(*) > 0 FROM ended_group_memberships AS ended WHERE ended.group_id = :groupId " +
             "AND ended.reason = 'REMOVED' AND NOT EXISTS (SELECT 1 FROM ended_group_memberships AS later " +
-            "WHERE later.group_id = ended.group_id AND later.ended_at > ended.ended_at)",
+            "WHERE later.group_id = ended.group_id AND later.ended_at > ended.ended_at AND later.reason <> 'NOT_TAKEN_IN')",
     )
     suspend fun wereWeRemovedFrom(groupId: String): Boolean
 

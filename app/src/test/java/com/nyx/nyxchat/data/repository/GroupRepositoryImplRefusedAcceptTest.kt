@@ -1,9 +1,11 @@
 package com.nyx.nyxchat.data.repository
 
 import androidx.room.Room
+import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -14,13 +16,17 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -33,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -58,7 +65,9 @@ class GroupRepositoryImplRefusedAcceptTest {
         const val ERIN = "did:key:zErinGroupDid000000000"
         const val FRED = "did:key:zFredGroupDid000000000"
         const val ERIN_BEFORE = "did:key:zErinOldGroupDid0000000"
+        const val ERIN_AGAIN = "did:key:zErinNewGroupDid0000000"
         const val ERIN_PAIRWISE = "did:key:zErinPairwise00000000"
+        const val BOB_PAIRWISE = "did:key:zBobPairwise000000000"
         const val NONCE = "nonce-erin"
     }
 
@@ -72,6 +81,7 @@ class GroupRepositoryImplRefusedAcceptTest {
         val receiveDids: ReceiveDidFactory = mock()
         val advertiser: MediatorAuthAdvertiser = mock()
         private val navia: NaviaManager = mock()
+        val ratchet: NaviaRepository = mock()
         private val socket: WebSocketRepository = mock()
         val repository = GroupRepositoryImpl(
             groupInviteDao = database.groupInviteDao(),
@@ -86,7 +96,7 @@ class GroupRepositoryImplRefusedAcceptTest {
             conversationDao = database.conversationDao(),
             messageDao = database.messageDao(),
             naviaManager = navia,
-            naviaRepository = mock(),
+            naviaRepository = ratchet,
             webSocketRepository = socket,
             userRepository = mock<UserRepository>(),
             transaction = database.transactionRunner(),
@@ -181,7 +191,8 @@ class GroupRepositoryImplRefusedAcceptTest {
             // And Erin's device closes the group with it
             erin.handler.handleMessage(frame.toString())
             assertEquals(case.name, "CLOSED", erin.status())
-            assertTrue(case.name, erin.database.endedGroupMembershipDao().wereWeRemovedFrom(GROUP_ID))
+            assertEquals(case.name, listOf(GROUP_ID), erin.repository.getGroupsWeWereRemovedFrom().first().toList())
+            assertFalse(case.name, erin.database.endedGroupMembershipDao().wereWeRemovedFrom(GROUP_ID))
             verify(erin.advertiser).advertiseLater(ERIN)
             assertTrue(case.name, erin.packed.isEmpty())
             bob.database.close()
@@ -265,7 +276,55 @@ class GroupRepositoryImplRefusedAcceptTest {
         }
     }
 
+    @Test
+    fun `the same inviter's next invite goes through once the full group has room`() = runTest {
+        // Given Bob refused us into a full group, and our side closed it
+        inviter.group(self = BOB, creator = CAROL, others = listOf(CAROL) + (1..98).map { "did:key:zMember$it" })
+        inviter.invite(from = BOB)
+        invitee.joined(self = ERIN, inviterDid = BOB, creator = CAROL)
+        inviter.handler.handleMessage(accept(from = ERIN))
+        invitee.handler.handleMessage(inviter.packed.single().first.toString())
+        inviter.packed.clear()
+
+        // When a member leaves, Bob invites us again and we accept
+        inviter.handler.handleMessage(leave(from = "did:key:zMember1"))
+        inviter.invite(from = BOB, nonce = "nonce-again")
+        val answer = invitee.acceptInviteOf(inviterDid = BOB, creator = CAROL, nonce = "nonce-again", ourNewDid = ERIN_AGAIN)
+        inviter.handler.handleMessage(answer)
+
+        // Then Bob takes us in, and his roster opens the same chat again
+        assertEquals("ACTIVE", invitee.status())
+        val (roster, _) = inviter.packed.single { it.second == ERIN_AGAIN }
+        assertEquals(DidCommTypes.GROUP_MEMBERS, roster.getString("type"))
+        invitee.handler.handleMessage(roster.toString())
+        assertTrue(invitee.rows().any { it.groupDid == CAROL })
+    }
+
     // the accepter
+
+    @Test
+    fun `a refusal reads as a removal, bars nobody from inviting again and hides no removal`() = runTest {
+        data class Case(val ended: List<String>, val readsRemoved: Boolean, val onlyCreatorInvites: Boolean)
+
+        val cases = listOf(
+            Case(listOf("NOT_TAKEN_IN"), readsRemoved = true, onlyCreatorInvites = false),
+            Case(listOf("REMOVED", "NOT_TAKEN_IN"), readsRemoved = true, onlyCreatorInvites = true),
+            Case(listOf("NOT_TAKEN_IN", "REMOVED"), readsRemoved = true, onlyCreatorInvites = true),
+            Case(listOf("REMOVED", "LEFT", "NOT_TAKEN_IN"), readsRemoved = true, onlyCreatorInvites = false),
+            Case(listOf("REMOVED", "LEFT"), readsRemoved = false, onlyCreatorInvites = false),
+        )
+        for (case in cases) {
+            val erin = Device()
+            val memberships = erin.database.endedGroupMembershipDao()
+            case.ended.forEachIndexed { index, reason ->
+                memberships.record(EndedGroupMembershipEntity("did:key:zEnded$index", GROUP_ID, reason, endedAt = index.toLong()))
+            }
+
+            assertEquals("${case.ended}", case.readsRemoved, GROUP_ID in erin.repository.getGroupsWeWereRemovedFrom().first())
+            assertEquals("${case.ended}", case.onlyCreatorInvites, memberships.wereWeRemovedFrom(GROUP_ID))
+            erin.database.close()
+        }
+    }
 
     @Test
     fun `a leave of who invited us keeps the group where a group of two looks the same`() = runTest {
@@ -309,23 +368,48 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     private suspend fun Device.conversation(self: String, other: String) {
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(chat(GROUP_ID, ConversationType.GROUP, self, other)))
+    }
+
+    private fun chat(id: String, type: ConversationType, self: String, other: String) = Conversation(
+        id = id,
+        name = "Projekat",
+        participants = listOf(self, other).map { Participant(it, "M", null, ParticipantRole.MEMBER, 1_000L, isCurrentUser = it == self) },
+        lastMessage = null,
+        unreadCount = 0,
+        isPinned = false,
+        createdAt = 1_000L,
+        updatedAt = 1_000L,
+        type = type,
+        status = ConversationStatus.ACTIVE,
+        avatarUrl = null,
+    )
+
+    /** Stores the invite [inviterDid] sends us over our chat and accepts it, and returns the accept we packed. */
+    private suspend fun Device.acceptInviteOf(inviterDid: String, creator: String, nonce: String, ourNewDid: String): String {
         database.conversationDao().insertConversation(
-            ConversationMapper.toEntity(
-                Conversation(
-                    id = GROUP_ID,
-                    name = "Projekat",
-                    participants = listOf(self, other).map { Participant(it, "M", null, ParticipantRole.MEMBER, 1_000L, isCurrentUser = it == self) },
-                    lastMessage = null,
-                    unreadCount = 0,
-                    isPinned = false,
-                    createdAt = 1_000L,
-                    updatedAt = 1_000L,
-                    type = ConversationType.GROUP,
-                    status = ConversationStatus.ACTIVE,
-                    avatarUrl = null,
-                ),
-            ),
+            ConversationMapper.toEntity(chat("direct-bob", ConversationType.DIRECT, ERIN_PAIRWISE, BOB_PAIRWISE)),
         )
+        whenever(receiveDids.create(any(), any(), anyOrNull(), anyOrNull())).thenReturn(ourNewDid)
+        whenever(advertiser.advertise(any(), any(), any())).thenReturn(Result.Success(Unit))
+        whenever(ratchet.startRatchetSession(any(), any(), any())).thenReturn(Result.Success(Unit))
+        val accept = argumentCaptor<String>()
+        whenever(ratchet.packRouted(accept.capture(), any(), any())).thenReturn(Result.Success(routed("packed-accept")))
+        repository.storeIncomingInvite(
+            IncomingGroupInvite(
+                groupId = GROUP_ID,
+                inviterGroupDid = inviterDid,
+                inviterPairwiseDid = BOB_PAIRWISE,
+                inviterName = "Bob",
+                nonce = nonce,
+                receivedAt = 9_000L,
+                groupName = "Projekat",
+                bundle = TEST_PEER_BUNDLE,
+                adminDid = creator,
+            ),
+        ).getOrThrow()
+        repository.acceptIncomingInvite(database.groupInviteDao().findIncomingInvite(nonce, GROUP_ID)!!.id, "Erin").getOrThrow()
+        return accept.firstValue
     }
 
     private suspend fun Device.invite(from: String, nonce: String = NONCE, pairwise: String = ERIN_PAIRWISE) {

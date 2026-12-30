@@ -339,7 +339,7 @@ class GroupRepositoryImpl @Inject constructor(
             transaction {
                 val refusedUs = ourDidWhereNeverTakenIn(groupId, memberGroupDid)
                     ?: return@transaction applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt)
-                closeGroupWeWereRemovedFrom(groupId, refusedUs, leftAt)
+                closeGroupWeWereRemovedFrom(groupId, refusedUs, leftAt, GroupMemberLeftReason.NOT_TAKEN_IN)
                 closedGroupDid = refusedUs
                 GroupLeaveOutcome.NEVER_TAKEN_IN
             }

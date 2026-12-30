@@ -93,8 +93,10 @@ accept that matches no pending invite gets nothing. The creator answers with a `
 which closes the group there, on the first release too. Anybody else has only `group-leave`. The accepter closes
 the group on it, as on a removal, when it comes from who invited them, the invite named somebody else as the
 creator, the device has never held a row for that creator and it knows no other current member: no roster came.
-Everywhere else, and on the first release, it is read as any other leave. Either close records a removal, so only
-the creator may invite that person back.
+Everywhere else, and on the first release, it is read as any other leave. A close on such a leave shows "You were
+removed from this group" and is recorded as `NOT_TAKEN_IN`: unlike a removal, it lets any member invite that person
+again, and it hides no earlier removal. The creator's `group-remove` is a removal like any other, so after it only
+the creator may invite them back. The first release shows a restored `NOT_TAKEN_IN` as a leave.
 
 ## Reliability
 
