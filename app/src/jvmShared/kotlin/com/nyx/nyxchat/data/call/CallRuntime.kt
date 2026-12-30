@@ -114,8 +114,6 @@ class CallRuntime @Inject constructor(
     /** The ring follows the state and the screen one at a time, so a ring that ended is never raised again from a stale read. */
     private val ringLock = Mutex()
 
-    private val newRings = NewRings()
-
     /** When each call was first written to the log, for the length `call.end` records. */
     private val callStarts = ConcurrentHashMap<CallId, Long>()
 
@@ -134,10 +132,7 @@ class CallRuntime @Inject constructor(
         scope.launch {
             // The ringing call is part of the key, so a ring of another call is raised as a new one
             manager.state.map { listOf(it.phase, it.ringsHere, it.ringsWithSound, it.call?.callId?.takeIf { _ -> it.ringsHere }) }.distinctUntilChanged().collect {
-                ringLock.withLock {
-                    val state = manager.state.value
-                    surface.get().follow(state, newRings.isFirstRaise(state))
-                }
+                ringLock.withLock { surface.get().follow(manager.state.value) }
             }
         }
         scope.launch {

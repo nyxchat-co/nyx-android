@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.media.Ringtone
@@ -68,9 +69,13 @@ class GroupCallRingNotifierTest {
     private val directCall = MutableStateFlow(CallState())
     private val directCalls: CallController = mock { on { state } doReturn directCall }
 
-    private fun notifier() = GroupCallRingNotifier(app, calls, ringer, mock()) { directCalls }
+    private fun presenter(context: Context = app) = RingPresenter(context, { calls }, ringer, mock(), CallEngagement())
 
-    private val notifier = notifier()
+    private fun notifier(context: Context = app, presenter: RingPresenter = presenter(context)) = GroupCallRingNotifier(context, calls, presenter) { directCalls }
+
+    private val presenter = presenter()
+
+    private val notifier = notifier(presenter = presenter)
 
     private val call get() = call("c")
 
@@ -149,7 +154,7 @@ class GroupCallRingNotifierTest {
                 val background = object : ContextWrapper(app) {
                     override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
                 }
-                val notifier = GroupCallRingNotifier(background, calls, ringer, mock()) { directCalls }
+                val notifier = notifier(background)
                 shadowOf(app).clearNextStartedActivities()
 
                 notifier.ring(call)
@@ -202,9 +207,11 @@ class GroupCallRingNotifierTest {
     @Test
     fun `a ring goes on sounding at its screen when the other kind's screen closes, whichever showed first`() {
         val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
+
+        // The one-to-one ring as the runtime raises it when its screen comes or goes
         fun direct(shows: Boolean) {
-            ringer.callScreen(shows)
-            ringer.follow(aloud = shows)
+            presenter.screenVisible(shows)
+            presenter.follow(null, aloud = shows)
         }
         fun group(shows: Boolean) = notifier.screenShows("c", shows)
         for ((first, second) in listOf(::direct to ::group, ::group to ::direct)) {
@@ -227,11 +234,11 @@ class GroupCallRingNotifierTest {
         val tone: Ringtone = mock()
         Mockito.mockStatic(RingtoneManager::class.java).use { tones ->
             tones.`when`<Ringtone> { RingtoneManager.getRingtone(any(), anyOrNull()) }.thenReturn(tone)
-            ringer.play(CallRinger.Screen.GROUP)
+            ringer.ring(true)
             shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
             verify(tone, times(3)).play()
 
-            ringer.stop(CallRinger.Screen.GROUP)
+            ringer.ring(false)
             shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
             verify(tone, times(3)).play()
         }

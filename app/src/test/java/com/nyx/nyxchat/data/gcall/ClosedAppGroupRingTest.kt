@@ -272,7 +272,8 @@ class ClosedAppGroupRingTest {
         private val notifier = SystemIncomingNotifier(app, NotificationIntents(app), strings)
         private val notifications = CallNotifications(app, strings, NotificationIntents(app))
         private val engagement = CallEngagement()
-        private val surface = AndroidCallSurface(app, { notifications }, { socket }, RingPresenter(app, { notifications }, callRinger, mock()), engagement, mock(), notifier)
+        private val presenter = RingPresenter(app, { notifications }, callRinger, mock(), engagement)
+        private val surface = AndroidCallSurface(app, { notifications }, { socket }, presenter, engagement, mock(), notifier)
         val engine: CallMediaEngine = mock()
         val torWarmup: RingTorWarmup = mock()
         private val runtime = CallRuntime(
@@ -321,7 +322,7 @@ class ClosedAppGroupRingTest {
         private val gate: GroupCallGatePort = mock { onBlocking { peek(any(), any(), any()) } doReturn GroupCallPeek(2) }
         private val endCheck = GroupCallEndCheck({ controller }, test.backgroundScope)
         private val clock = StorageClock { now }
-        private val ringer = GroupCallRingNotifier(app, notifications, callRinger, mock()) { runtime }
+        private val ringer = GroupCallRingNotifier(app, notifications, presenter) { runtime }
         private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { repository }, test.backgroundScope, { test.testScheduler.currentTime }, clock)
         private val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
 

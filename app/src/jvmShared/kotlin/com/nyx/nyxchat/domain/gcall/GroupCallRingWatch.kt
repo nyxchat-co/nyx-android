@@ -19,7 +19,8 @@ const val PEEK_BUDGET_MS = 3_000L
  * 4 to 6 s, and an answer of no one in it ends the ring, since the end of a call is quiet and there is no cancel push. So does a room the
  * mediator does not hold, asked twice [NOT_FOUND_AGAIN_MS] apart. An answer that is unknown (offline, refused, busy) leaves the ring on
  * and waits at least as long as the server asked. The cap is the ring's own, which is [GroupCallRules.RING_MAX_AGE_MS] after the start
- * was received. Returns true when the room was found empty, false when the cap came first or [ringing] says the person answered.
+ * was received. While [ringing] is false, as during a group call, no peek goes out, and the watch goes on: the ring may still be up after.
+ * Returns true when the room was found empty, false when the cap came first.
  */
 suspend fun watchRing(
     call: GroupCall,
@@ -32,7 +33,7 @@ suspend fun watchRing(
     var missing = false
     while (now() + wait - call.receivedAtMs < GroupCallRules.RING_MAX_AGE_MS) {
         delay(wait)
-        if (!ringing()) return false
+        if (!ringing()) continue
         val answer = peek(call)
         if (answer.count == 0 || (missing && answer.notFound)) return true
         missing = answer.notFound
