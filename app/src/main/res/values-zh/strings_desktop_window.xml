@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">搜索</string>
+    <string name="desktop_search_clear">清除搜索</string>
+    <string name="desktop_search_nothing">没有包含“%1$s”的聊天或消息</string>
+    <string name="desktop_new_person">要与新联系人聊天，请在手机上的 Nyx 中添加对方。聊天随后会显示在这里。</string>
+    <string name="desktop_note_subtitle">为自己保存笔记、链接和文件</string>
+    <string name="desktop_no_chats_title">还没有聊天</string>
+    <string name="desktop_no_chats">请在手机上的 Nyx 中添加联系人。聊天随后会显示在这里。</string>
+    <string name="desktop_choose_chat">选择一个聊天</string>
+    <string name="desktop_choose_chat_hint">或按 %1$s 查找聊天。</string>
+</resources>

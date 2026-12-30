@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
@@ -81,11 +83,6 @@ fun ChatItem(
     isSelected: Boolean = false,
 ) {
     val isUnread = conversation.hasUnreadMessages
-    val markedUnreadLabel = stringResource(R.string.chat_item_marked_unread)
-    val mentionLabel = stringResource(R.string.chat_item_mention_mark)
-    val lastMessage = conversation.lastMessage
-    val reaction = conversation.lastReaction
-    val call = conversation.lastCall
     val previewColor = if (isUnread) NyxTheme.colors.content else NyxTheme.colors.contentSecondary
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
@@ -115,12 +112,7 @@ fun ChatItem(
             verticalArrangement = Arrangement.spacedBy(Dimensions.textGapTight),
         ) {
             HighlightedText(
-                text = when {
-                    conversation.isNoteToSelf -> stringResource(R.string.note_to_self_title)
-                    // A request made with a one-time code names no one until the owner accepts
-                    conversation.displayName.isBlank() && conversation.pendingConnectionState(System.currentTimeMillis()) != null -> stringResource(R.string.invite_code_pending_name)
-                    else -> conversation.displayName
-                },
+                text = conversationTitle(conversation),
                 searchQuery = searchQuery,
                 fontSize = 16.sp,
                 fontFamily = BricolageGrotesque,
@@ -131,73 +123,7 @@ fun ChatItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Group previews are prefixed with the sender, so the row says who said it. An
-            // attachment with no caption reads as its kind ("Photo", "Voice message", …).
-            val draft = conversation.draftText
-            if (draft != null || lastMessage != null || call != null || conversation.disappearSecs > 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (conversation.disappearSecs > 0) {
-                        DisappearingMark(secs = conversation.disappearSecs, color = previewColor, separated = draft != null || lastMessage != null || call != null)
-                    }
-                    if (draft != null) {
-                        val draftLabel = stringResource(R.string.chat_item_draft_a11y, draft)
-                        Row(
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .semantics(mergeDescendants = true) { contentDescription = draftLabel },
-                            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.chat_item_draft_prefix),
-                                fontSize = 14.sp,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.Light,
-                                color = NyxTheme.colors.accent,
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = draft,
-                                fontSize = 14.sp,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.Light,
-                                color = previewColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                        }
-                    } else if (call != null) {
-                        CallPreview(call, previewColor)
-                    } else {
-                        lastMessage?.let { message ->
-                            val preview = attachmentPreviewRes(message)?.let { stringResource(it) } ?: message.content
-                            Text(
-                                text = if (reaction != null) {
-                                    reactionPreviewText(conversation, reaction, leftMemberNames)
-                                } else if (conversation.type == ConversationType.GROUP) {
-                                    stringResource(
-                                        R.string.chat_item_group_preview,
-                                        groupSenderName(conversation, message.senderId, leftMemberNames),
-                                        preview,
-                                    )
-                                } else {
-                                    preview
-                                },
-                                fontSize = 14.sp,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.Light,
-                                color = previewColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                        }
-                    }
-                }
-            }
+            ConversationPreview(conversation, previewColor, leftMemberNames)
         }
 
         // A selected row shows its checkmark and nothing else on this side
@@ -214,19 +140,9 @@ fun ChatItem(
                     horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (conversation.isPinned && !conversation.isNoteToSelf) {
-                        NyxIcon(
-                            glyph = NyxIcons.Pin,
-                            contentDescription = stringResource(R.string.chat_item_pinned),
-                            modifier = Modifier.size(Dimensions.statusIconSize),
-                            tint = NyxTheme.colors.contentSecondary,
-                        )
-                    }
-                    if (conversation.isMuted) {
-                        MutedMark()
-                    }
+                    ConversationMarks(conversation)
 
-                    (call?.at ?: lastMessage?.let { reaction?.at ?: it.timestamp })?.let { at ->
+                    conversation.shownTime()?.let { at ->
                         Text(
                             text = timeFormatter.format(Date(at)),
                             fontSize = 12.sp,
@@ -237,47 +153,99 @@ fun ChatItem(
                     }
                 }
 
-                // Where a whistle stands, under the time rather than the preview. A DIRECT conversation
-                // wears a chip only while it is the connection the user asked for and the other person
-                // has not accepted; an accepted one is ACTIVE and has none. A group we left
-                // is CLOSED and says so with the closed whistle's chip, and a group whose creator
-                // removed us says that instead (`docs/protocols/groups.md`, "Leaving and removal").
-                val pendingConnection = conversation.pendingConnectionState(System.currentTimeMillis())
-                if (conversation.type == ConversationType.WHISTLE) {
-                    WhistleStatusChip(status = conversation.status)
-                } else if (conversation.type == ConversationType.GROUP && conversation.status == ConversationStatus.CLOSED) {
-                    WhistleStatusChip(
-                        status = conversation.status,
-                        closedLabelRes = if (wasRemovedFromGroup) R.string.group_status_removed else R.string.group_status_left,
+                ConversationStatusChip(conversation, wasRemovedFromGroup)
+                UnreadMark(conversation)
+            }
+        }
+    }
+}
+
+/** The name a list shows for [conversation]. */
+@Composable
+internal fun conversationTitle(conversation: Conversation): String = when {
+    conversation.isNoteToSelf -> stringResource(R.string.note_to_self_title)
+    // A request made with a one-time code names no one until the owner accepts
+    conversation.displayName.isBlank() && conversation.pendingConnectionState(System.currentTimeMillis()) != null -> stringResource(R.string.invite_code_pending_name)
+    else -> conversation.displayName
+}
+
+/** When the event the preview shows happened: a call, a reaction or the last message. */
+internal fun Conversation.shownTime(): Long? = lastCall?.at ?: lastMessage?.let { lastReaction?.at ?: it.timestamp }
+
+/** The line under the name: the timer, then the draft, the call, the reaction or the last message. */
+@Composable
+internal fun ConversationPreview(
+    conversation: Conversation,
+    color: Color,
+    leftMemberNames: Map<String, String>,
+    fontSize: TextUnit = 14.sp,
+    fontWeight: FontWeight = FontWeight.Light,
+) {
+    val lastMessage = conversation.lastMessage
+    val reaction = conversation.lastReaction
+    val call = conversation.lastCall
+    // Group previews are prefixed with the sender, so the row says who said it. An
+    // attachment with no caption reads as its kind ("Photo", "Voice message", …).
+    val draft = conversation.draftText
+    if (draft != null || lastMessage != null || call != null || conversation.disappearSecs > 0) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (conversation.disappearSecs > 0) {
+                DisappearingMark(secs = conversation.disappearSecs, color = color, fontSize = fontSize, fontWeight = fontWeight, separated = draft != null || lastMessage != null || call != null)
+            }
+            if (draft != null) {
+                val draftLabel = stringResource(R.string.chat_item_draft_a11y, draft)
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics(mergeDescendants = true) { contentDescription = draftLabel },
+                    horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_item_draft_prefix),
+                        fontSize = fontSize,
+                        fontFamily = Inter,
+                        fontWeight = fontWeight,
+                        color = NyxTheme.colors.accent,
+                        maxLines = 1,
                     )
-                } else if (pendingConnection != null) {
-                    // The connection the user asked for, which the other person has not accepted:
-                    // waiting while the invitation lives, expired once it has outlived its TTL
-                    WhistleStatusChip(
-                        status = ConversationStatus.PENDING,
-                        pendingLabelRes = if (pendingConnection == PendingConnectionState.EXPIRED) {
-                            R.string.connection_status_expired
-                        } else {
-                            R.string.connection_status_waiting
-                        },
+                    Text(
+                        text = draft,
+                        fontSize = fontSize,
+                        fontFamily = Inter,
+                        fontWeight = fontWeight,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                // Unread badge (only shown when there are unread messages); a row marked unread by hand
-                // with none of its own shows a dot instead
-                if (conversation.unreadCount > 0) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (conversation.showsMentionMark) MentionMark(contentDescription = mentionLabel)
-                        BadgeCount(count = conversation.unreadCount)
-                    }
-                } else if (conversation.markedUnread) {
-                    Box(
-                        modifier = Modifier
-                            .size(UNREAD_DOT_SIZE)
-                            .background(NyxTheme.colors.content, CircleShape)
-                            .semantics { contentDescription = markedUnreadLabel },
+            } else if (call != null) {
+                CallPreview(call, color, fontSize, fontWeight)
+            } else {
+                lastMessage?.let { message ->
+                    val preview = attachmentPreviewRes(message)?.let { stringResource(it) } ?: message.content
+                    Text(
+                        text = if (reaction != null) {
+                            reactionPreviewText(conversation, reaction, leftMemberNames)
+                        } else if (conversation.type == ConversationType.GROUP) {
+                            stringResource(
+                                R.string.chat_item_group_preview,
+                                groupSenderName(conversation, message.senderId, leftMemberNames),
+                                preview,
+                            )
+                        } else {
+                            preview
+                        },
+                        fontSize = fontSize,
+                        fontFamily = Inter,
+                        fontWeight = fontWeight,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
             }
@@ -285,9 +253,80 @@ fun ChatItem(
     }
 }
 
+/** The pin and the muted mark that stand before the time. */
+@Composable
+internal fun ConversationMarks(conversation: Conversation) {
+    if (conversation.isPinned && !conversation.isNoteToSelf) {
+        NyxIcon(
+            glyph = NyxIcons.Pin,
+            contentDescription = stringResource(R.string.chat_item_pinned),
+            modifier = Modifier.size(Dimensions.statusIconSize),
+            tint = NyxTheme.colors.contentSecondary,
+        )
+    }
+    if (conversation.isMuted) {
+        MutedMark()
+    }
+}
+
+/** Where a whistle, a left group or a connection not yet accepted stands; nothing for any other chat. */
+@Composable
+internal fun ConversationStatusChip(conversation: Conversation, wasRemovedFromGroup: Boolean) {
+    // Where a whistle stands, under the time rather than the preview. A DIRECT conversation
+    // wears a chip only while it is the connection the user asked for and the other person
+    // has not accepted; an accepted one is ACTIVE and has none. A group we left
+    // is CLOSED and says so with the closed whistle's chip, and a group whose creator
+    // removed us says that instead (`docs/protocols/groups.md`, "Leaving and removal").
+    val pendingConnection = conversation.pendingConnectionState(System.currentTimeMillis())
+    if (conversation.type == ConversationType.WHISTLE) {
+        WhistleStatusChip(status = conversation.status)
+    } else if (conversation.type == ConversationType.GROUP && conversation.status == ConversationStatus.CLOSED) {
+        WhistleStatusChip(
+            status = conversation.status,
+            closedLabelRes = if (wasRemovedFromGroup) R.string.group_status_removed else R.string.group_status_left,
+        )
+    } else if (pendingConnection != null) {
+        // The connection the user asked for, which the other person has not accepted:
+        // waiting while the invitation lives, expired once it has outlived its TTL
+        WhistleStatusChip(
+            status = ConversationStatus.PENDING,
+            pendingLabelRes = if (pendingConnection == PendingConnectionState.EXPIRED) {
+                R.string.connection_status_expired
+            } else {
+                R.string.connection_status_waiting
+            },
+        )
+    }
+}
+
+/** The unread count with its mention mark, or the dot of a chat marked unread by hand. */
+@Composable
+internal fun UnreadMark(conversation: Conversation) {
+    val markedUnreadLabel = stringResource(R.string.chat_item_marked_unread)
+    val mentionLabel = stringResource(R.string.chat_item_mention_mark)
+    // Unread badge (only shown when there are unread messages); a row marked unread by hand
+    // with none of its own shows a dot instead
+    if (conversation.unreadCount > 0) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (conversation.showsMentionMark) MentionMark(contentDescription = mentionLabel)
+            BadgeCount(count = conversation.unreadCount)
+        }
+    } else if (conversation.markedUnread) {
+        Box(
+            modifier = Modifier
+                .size(UNREAD_DOT_SIZE)
+                .background(NyxTheme.colors.content, CircleShape)
+                .semantics { contentDescription = markedUnreadLabel },
+        )
+    }
+}
+
 /** The direction glyph and "Voice call", "Video call" or "Missed call" a chat shows while its newest event is a call. */
 @Composable
-private fun RowScope.CallPreview(call: ConversationCall, color: Color) {
+private fun RowScope.CallPreview(call: ConversationCall, color: Color, fontSize: TextUnit, fontWeight: FontWeight) {
     NyxIcon(
         glyph = callRowGlyph(call),
         contentDescription = null,
@@ -302,9 +341,9 @@ private fun RowScope.CallPreview(call: ConversationCall, color: Color) {
                 else -> R.string.call_log_voice
             },
         ),
-        fontSize = 14.sp,
+        fontSize = fontSize,
         fontFamily = Inter,
-        fontWeight = FontWeight.Light,
+        fontWeight = fontWeight,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -314,7 +353,7 @@ private fun RowScope.CallPreview(call: ConversationCall, color: Color) {
 
 /** The timer icon and short duration a chat with disappearing messages on carries before its preview, set off from it by a dot. */
 @Composable
-private fun DisappearingMark(secs: Int, color: Color, separated: Boolean) {
+private fun DisappearingMark(secs: Int, color: Color, fontSize: TextUnit, fontWeight: FontWeight, separated: Boolean) {
     val locale = currentLocale()
     NyxIcon(
         glyph = NyxIcons.Clock,
@@ -324,18 +363,18 @@ private fun DisappearingMark(secs: Int, color: Color, separated: Boolean) {
     )
     Text(
         text = SystemLineText.duration(locale, secs, DurationWidth.SHORT),
-        fontSize = 14.sp,
+        fontSize = fontSize,
         fontFamily = Inter,
-        fontWeight = FontWeight.Light,
+        fontWeight = fontWeight,
         color = color,
         maxLines = 1,
     )
     if (separated) {
         Text(
             text = "\u00B7",
-            fontSize = 14.sp,
+            fontSize = fontSize,
             fontFamily = Inter,
-            fontWeight = FontWeight.Light,
+            fontWeight = fontWeight,
             color = color,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = Dimensions.spacingXSmall),
@@ -371,9 +410,11 @@ private fun groupSenderName(conversation: Conversation, senderId: String, leftMe
  * @param modifier applied to the tile in every branch: direct, group and whistle alike.
  */
 @Composable
-private fun ChatAvatar(
+internal fun ChatAvatar(
     conversation: Conversation,
     modifier: Modifier = Modifier,
+    size: Dp = Dimensions.avatarSizeListItem,
+    cornerRadius: Dp = Dimensions.avatarCornerRadiusListItem,
 ) {
     when (conversation.type) {
         ConversationType.DIRECT -> {
@@ -385,14 +426,14 @@ private fun ChatAvatar(
                     modifier = modifier,
                     imageUrl = participant.avatarUrl,
                     avatar = conversation.avatarRef,
-                    size = Dimensions.avatarSizeListItem,
-                    cornerRadius = Dimensions.avatarCornerRadiusListItem,
+                    size = size,
+                    cornerRadius = cornerRadius,
                     contentDescription = stringResource(R.string.content_desc_user_avatar, conversation.displayName),
                 )
             } else {
                 AvatarTile(
-                    size = Dimensions.avatarSizeListItem,
-                    cornerRadius = Dimensions.avatarCornerRadiusListItem,
+                    size = size,
+                    cornerRadius = cornerRadius,
                     modifier = modifier,
                 ) {
                     NyxIcon(
@@ -411,8 +452,8 @@ private fun ChatAvatar(
                 modifier = modifier,
                 imageUrl = conversation.avatarUrl, // Groups can also have custom images
                 avatar = conversation.avatarRef,
-                size = Dimensions.avatarSizeListItem,
-                cornerRadius = Dimensions.avatarCornerRadiusListItem,
+                size = size,
+                cornerRadius = cornerRadius,
                 contentDescription = stringResource(R.string.content_desc_group_avatar),
             )
         }
@@ -424,13 +465,13 @@ private fun ChatAvatar(
                 name = conversation.displayName,
                 logoUrl = conversation.avatarUrl,
                 modifier = modifier,
-                size = Dimensions.avatarSizeListItem,
-                cornerRadius = Dimensions.avatarCornerRadiusListItem,
+                size = size,
+                cornerRadius = cornerRadius,
             )
         }
         ConversationType.NOTE_TO_SELF -> NoteToSelfAvatar(
-            size = Dimensions.avatarSizeListItem,
-            cornerRadius = Dimensions.avatarCornerRadiusListItem,
+            size = size,
+            cornerRadius = cornerRadius,
             modifier = modifier,
         )
     }

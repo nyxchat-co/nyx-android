@@ -36,6 +36,16 @@ enum class ButtonSize(
         Dimensions.iconSizeSmall,
         ButtonLabelMinSize,
     ),
+
+    /** The button of a desktop window, which a pointer aims at. */
+    Window(
+        Dimensions.buttonHeightSmall,
+        ButtonLabelWindow,
+        Dimensions.buttonPaddingHorizontalWindow,
+        Dimensions.buttonPaddingVerticalWindow,
+        Dimensions.iconSizeSmall,
+        ButtonLabelMinSize,
+    ),
     Chip(
         Dimensions.chipHeight + Dimensions.buttonRingInset * 2,
         Typography.titleMedium,

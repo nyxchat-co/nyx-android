@@ -1,0 +1,96 @@
+package com.nyx.nyxchat.ui.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
+import com.nyx.nyxchat.ui.chat.components.textBubbleMaxWidth
+import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.ui.theme.ChatMessageBody
+import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxColors
+import com.nyx.nyxchat.ui.theme.NyxTheme
+
+/**
+ * The measures of an open chat, and its header where the phone's is not used. The defaults are the phone's.
+ *
+ * @param gutter the room between a bubble and the edge of the list
+ * @param textBubbleMax the widest a text bubble grows in a row of the given width
+ * @param metaStyle the time and the marks of a message; null for the theme's small text
+ * @param metaAlpha the strength of the time, the marks and the name over a bubble
+ * @param surface the fill of the other person's bubbles, the lines about the chat and the composer; null for the phone's bubble fill and glass
+ * @param linesInPills a line about the chat stands in a pill of its own width
+ * @param headerStart the room kept free at the start of a header, for window buttons that lie over it
+ * @param searchHeader holds the whole search, so the composer stays; without it the arrows take the place of the composer
+ * @param listEndsAtComposer the messages end above the composer instead of scrolling behind it
+ */
+@Immutable
+internal class ChatLook(
+    val gutter: Dp = Dimensions.contentPaddingHorizontal,
+    val textBubbleMax: (Dp) -> Dp = ::textBubbleMaxWidth,
+    val bubblePadding: PaddingValues = PaddingValues(Dimensions.messageBubblePadding),
+    val body: TextStyle = ChatMessageBody,
+    val metaStyle: TextStyle? = null,
+    val metaAlpha: Float = MessageItemDefaults.META_ALPHA,
+    val surface: ((NyxColors) -> Color)? = null,
+    val linesInPills: Boolean = false,
+    val composerPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 15.dp),
+    val headerStart: Dp = 0.dp,
+    val listEndsAtComposer: Boolean = false,
+    val header: (@Composable (ChatHeaderUi) -> Unit)? = null,
+    val searchHeader: (@Composable (ChatSearchUi) -> Unit)? = null,
+)
+
+internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
+
+/** The solid fill of what stands over the wallpaper. */
+@Composable
+internal fun chatSurface(): Color = NyxTheme.colors.let { LocalChatLook.current.surface?.invoke(it) ?: MessageItemDefaults.otherBubbleFill(it) }
+
+/** The composer and the bars around it: glass, or the look's solid surface with a hairline. */
+@Composable
+internal fun Modifier.composerFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) {
+    glassFill(shape)
+} else {
+    background(chatSurface(), shape)
+        .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA), shape)
+}
+
+/** What a header of a chat shows and does. [onCall] is null where the header offers no call. */
+internal class ChatHeaderUi(
+    val title: String,
+    val subtitle: String?,
+    val avatar: @Composable (size: Dp, corner: Dp) -> Unit,
+    val isGroup: Boolean,
+    val isMuted: Boolean,
+    val isMailbox: Boolean,
+    val onBack: () -> Unit,
+    val onOpenMembers: () -> Unit,
+    val onSearch: () -> Unit,
+    val onMore: () -> Unit,
+    val onCall: ((CallMedia) -> Unit)?,
+)
+
+/** The search inside a chat: [position] of [total] matches; Older goes up the chat, Newer down. */
+internal class ChatSearchUi(
+    val query: String,
+    val position: Int,
+    val total: Int,
+    val noResults: Boolean,
+    val canGoOlder: Boolean,
+    val canGoNewer: Boolean,
+    val onQueryChange: (String) -> Unit,
+    val onOlder: () -> Unit,
+    val onNewer: () -> Unit,
+    val onClose: () -> Unit,
+)

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">휴대폰에 Nyx가 필요합니다.</string>
+    <string name="desktop_setup_pin_again">같은 PIN을 한 번 더 입력하세요.</string>
+    <string name="desktop_setup_level_subtitle">휴대폰과 같은 수준을 선택하세요. 더 낮은 수준은 연결할 수 없습니다.</string>
+    <string name="desktop_setup_level_standard">가장 빠릅니다. 서버가 내 IP 주소를 볼 수 있습니다.</string>
+    <string name="desktop_setup_level_medium">메시지와 연락처가 Tor를 거칩니다.</string>
+    <string name="desktop_setup_level_maximum">‘중간’에 더해 연락처마다 별도의 메일함을 사용하므로, 서버가 누가 누구와 대화하는지 연결할 수 없습니다. 더 느립니다.</string>
+    <string name="desktop_setup_link_title">이 컴퓨터 연결</string>
+    <string name="desktop_setup_step_open">휴대폰에서 Nyx를 여세요</string>
+    <string name="desktop_setup_step_settings">설정, 연결된 기기로 이동하세요</string>
+    <string name="desktop_setup_step_scan">기기 연결을 누르고 이 코드를 스캔하세요</string>
+    <string name="desktop_setup_waiting">휴대폰을 기다리는 중</string>
+    <string name="desktop_setup_making">코드를 만드는 중</string>
+    <string name="desktop_setup_arriving_title">계정이 오고 있습니다</string>
+    <string name="desktop_setup_arriving_hint">휴대폰과 이 컴퓨터에서 Nyx를 열어 두세요.</string>
+    <string name="desktop_setup_receiving">계정을 받는 중</string>
+    <string name="desktop_setup_preparing">채팅을 준비하는 중</string>
+    <string name="desktop_setup_no_subscription_title">계정에 구독이 필요합니다</string>
+    <string name="desktop_setup_no_subscription">컴퓨터 연결은 구독에 포함됩니다. 휴대폰의 Nyx에서 구독한 뒤 다시 시도하세요.</string>
+    <string name="desktop_setup_level_below_title">휴대폰이 더 높은 수준을 사용합니다</string>
+    <string name="desktop_setup_level_below">이 컴퓨터에서 같은 개인정보 보호 수준을 선택한 뒤 다시 연결하세요.</string>
+    <string name="desktop_setup_change_level">개인정보 보호 수준 변경</string>
+    <string name="desktop_setup_limit_title">이미 기기가 다섯 대 있습니다</string>
+    <string name="desktop_setup_limit">휴대폰의 Nyx에서 하나를 제거한 뒤 다시 시도하세요.</string>
+    <string name="desktop_setup_failed_title">계정이 도착하지 않았습니다</string>
+    <string name="desktop_setup_failed">도중에 문제가 생겼습니다. 새 코드로 다시 시도하세요.</string>
+    <string name="desktop_setup_refused_title">이 컴퓨터가 연결되지 않았습니다</string>
+</resources>

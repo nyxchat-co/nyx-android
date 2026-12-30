@@ -16,9 +16,9 @@ class ButtonSizeTest {
     }
 
     @Test
-    fun `heights descend from Large to Chip`() {
+    fun `heights never grow from Large to Chip`() {
         val heights = ButtonSize.entries.map { it.height.value }
-        assertTrue(heights.zipWithNext().all { (taller, shorter) -> taller > shorter })
+        assertTrue(heights.zipWithNext().all { (taller, shorter) -> taller >= shorter })
     }
 
     @Test

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">Вам нужен Nyx на телефоне.</string>
+    <string name="desktop_setup_pin_again">Введите тот же PIN-код ещё раз.</string>
+    <string name="desktop_setup_level_subtitle">Выберите тот же уровень, что и на телефоне. С более низким связать нельзя.</string>
+    <string name="desktop_setup_level_standard">Быстрее всего. Сервер видит ваш IP-адрес.</string>
+    <string name="desktop_setup_level_medium">Ваши сообщения и контакты идут через Tor.</string>
+    <string name="desktop_setup_level_maximum">Средний плюс отдельный почтовый ящик для каждого контакта, чтобы сервер не мог связать, кто с кем общается. Медленнее.</string>
+    <string name="desktop_setup_link_title">Свяжите этот компьютер</string>
+    <string name="desktop_setup_step_open">Откройте Nyx на телефоне</string>
+    <string name="desktop_setup_step_settings">Перейдите в Настройки, Связанные устройства</string>
+    <string name="desktop_setup_step_scan">Нажмите Связать устройство и отсканируйте этот код</string>
+    <string name="desktop_setup_waiting">Ждём ваш телефон</string>
+    <string name="desktop_setup_making">Создаём код</string>
+    <string name="desktop_setup_arriving_title">Ваш аккаунт уже в пути</string>
+    <string name="desktop_setup_arriving_hint">Не закрывайте Nyx на телефоне и на этом компьютере.</string>
+    <string name="desktop_setup_receiving">Получаем аккаунт</string>
+    <string name="desktop_setup_preparing">Готовим ваши чаты</string>
+    <string name="desktop_setup_no_subscription_title">Вашему аккаунту нужна подписка</string>
+    <string name="desktop_setup_no_subscription">Связывание компьютера входит в неё. Оформите подписку в Nyx на телефоне и попробуйте снова.</string>
+    <string name="desktop_setup_level_below_title">На телефоне уровень выше</string>
+    <string name="desktop_setup_level_below">Выберите на этом компьютере тот же уровень приватности и свяжите его снова.</string>
+    <string name="desktop_setup_change_level">Изменить уровень приватности</string>
+    <string name="desktop_setup_limit_title">У вас уже пять устройств</string>
+    <string name="desktop_setup_limit">Удалите одно в Nyx на телефоне и попробуйте снова.</string>
+    <string name="desktop_setup_failed_title">Ваш аккаунт не пришёл</string>
+    <string name="desktop_setup_failed">По пути что-то сломалось. Попробуйте снова с новым кодом.</string>
+    <string name="desktop_setup_refused_title">Этот компьютер не связан</string>
+</resources>

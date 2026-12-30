@@ -36,24 +36,9 @@ import com.nyx.nyxchat.ui.theme.tracked
  * Chat header with conversation info and actions.
  *
  * In a group the title/subtitle block is tappable and opens the member list.
- *
- * @param subtitle second line under the title, or null to render the title alone.
- * @param avatar image drawn before the title: a person's or group's avatar, or the organisation's
- *   logo for a whistle.
  */
 @Composable
-internal fun ChatHeader(
-    title: String,
-    subtitle: String?,
-    avatar: @Composable () -> Unit,
-    isGroup: Boolean,
-    isMuted: Boolean,
-    isMailbox: Boolean = false,
-    onBackClick: () -> Unit,
-    onHeaderClick: () -> Unit,
-    onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun ChatHeader(header: ChatHeaderUi, modifier: Modifier = Modifier) {
     val openMembersLabel = stringResource(R.string.content_desc_group_open_members)
     val mutedLabel = stringResource(R.string.chat_muted_label)
 
@@ -66,7 +51,7 @@ internal fun ChatHeader(
     ) {
         // Back button
         IconButton(
-            onClick = onBackClick,
+            onClick = header.onBack,
             modifier = Modifier
                 .size(Dimensions.minTouchTarget)
                 .semantics { role = Role.Button },
@@ -83,9 +68,9 @@ internal fun ChatHeader(
             modifier = Modifier
                 .weight(1f)
                 .then(
-                    if (isGroup) {
+                    if (header.isGroup) {
                         Modifier
-                            .clickable(onClickLabel = openMembersLabel, onClick = onHeaderClick)
+                            .clickable(onClickLabel = openMembersLabel, onClick = header.onOpenMembers)
                             .semantics { role = Role.Button }
                     } else {
                         Modifier
@@ -95,7 +80,7 @@ internal fun ChatHeader(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Avatar
-            avatar()
+            header.avatar(Dimensions.avatarSizeChatHeader, Dimensions.avatarCornerRadiusChatHeader)
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -104,13 +89,13 @@ internal fun ChatHeader(
                 // Conversation name - Bricolage Grotesque 16sp with -0.8px letter spacing
                 Row(
                     modifier = Modifier.semantics(mergeDescendants = true) {
-                        if (isMuted) stateDescription = mutedLabel
+                        if (header.isMuted) stateDescription = mutedLabel
                     },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
                 ) {
                     Text(
-                        text = title,
+                        text = header.title,
                         fontFamily = BricolageGrotesque,
                         fontWeight = FontWeight.Normal,
                         fontSize = 16.sp,
@@ -120,10 +105,10 @@ internal fun ChatHeader(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isMuted) {
+                    if (header.isMuted) {
                         MutedMark(contentDescription = null)
                     }
-                    if (isMailbox) {
+                    if (header.isMailbox) {
                         NyxIcon(
                             glyph = NyxIcons.Mask,
                             contentDescription = stringResource(R.string.max_anonymity_chat_label),
@@ -136,9 +121,9 @@ internal fun ChatHeader(
                 // Member count for groups - Inter Regular 12sp.
                 // Deliberately not NyxTheme.colors.onlineGreen: that token means "this person is online", and
                 // a member count is not a presence signal.
-                if (subtitle != null) {
+                if (header.subtitle != null) {
                     Text(
-                        text = subtitle,
+                        text = header.subtitle,
                         fontFamily = Inter,
                         fontWeight = FontWeight.Normal,
                         fontSize = 12.sp,
@@ -152,7 +137,7 @@ internal fun ChatHeader(
 
         // More options button
         IconButton(
-            onClick = onMoreClick,
+            onClick = header.onMore,
             modifier = Modifier
                 .size(Dimensions.minTouchTarget)
                 .semantics { role = Role.Button },

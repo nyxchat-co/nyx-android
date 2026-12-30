@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">You need Nyx on your phone.</string>
+    <string name="desktop_setup_pin_again">Type the same PIN once more.</string>
+    <string name="desktop_setup_level_subtitle">Pick the same level as on your phone. A lower one cannot be linked.</string>
+    <string name="desktop_setup_level_standard">Fastest. The server sees your IP address.</string>
+    <string name="desktop_setup_level_medium">Your messages and contacts go over Tor.</string>
+    <string name="desktop_setup_level_maximum">Medium, plus a separate mailbox for each contact, so the server cannot link who talks to whom. Slower.</string>
+    <string name="desktop_setup_link_title">Link this computer</string>
+    <string name="desktop_setup_step_open">Open Nyx on your phone</string>
+    <string name="desktop_setup_step_settings">Go to Settings, Linked devices</string>
+    <string name="desktop_setup_step_scan">Press Link a device and scan this code</string>
+    <string name="desktop_setup_waiting">Waiting for your phone</string>
+    <string name="desktop_setup_making">Making your code</string>
+    <string name="desktop_setup_arriving_title">Your account is on its way</string>
+    <string name="desktop_setup_arriving_hint">Keep Nyx open on your phone and on this computer.</string>
+    <string name="desktop_setup_receiving">Receiving your account</string>
+    <string name="desktop_setup_preparing">Preparing your chats</string>
+    <string name="desktop_setup_no_subscription_title">Your account needs a subscription</string>
+    <string name="desktop_setup_no_subscription">Linking a computer is part of it. Subscribe in Nyx on your phone, then try again.</string>
+    <string name="desktop_setup_level_below_title">Your phone uses a higher level</string>
+    <string name="desktop_setup_level_below">Choose the same privacy level on this computer, then link it again.</string>
+    <string name="desktop_setup_change_level">Change privacy level</string>
+    <string name="desktop_setup_limit_title">You already have five devices</string>
+    <string name="desktop_setup_limit">Remove one in Nyx on your phone, then try again.</string>
+    <string name="desktop_setup_failed_title">Your account did not arrive</string>
+    <string name="desktop_setup_failed">Something broke on the way. Try again with a new code.</string>
+    <string name="desktop_setup_refused_title">This computer was not linked</string>
+</resources>

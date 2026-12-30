@@ -123,7 +123,7 @@ internal fun ChatSearchHeader(
  * query has been searched and found nothing, and nothing before that.
  */
 @Composable
-private fun searchStatusText(position: Int, total: Int, noResults: Boolean): String = when {
+internal fun searchStatusText(position: Int, total: Int, noResults: Boolean): String = when {
     noResults -> stringResource(R.string.chat_search_no_results)
     total > 0 -> stringResource(R.string.chat_search_position, position, total)
     else -> ""
