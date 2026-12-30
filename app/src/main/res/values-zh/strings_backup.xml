@@ -32,6 +32,7 @@
     <string name="backup_create_progress">正在创建备份…</string>
     <string name="backup_create_done_title">备份已保存</string>
     <string name="backup_create_done_message">请妥善保管文件和恢复短语。此短语只能打开这个文件，恢复时两者缺一不可。</string>
+    <string name="backup_create_done_incomplete">部分数据无法读取，未包含在此备份中。</string>
     <string name="backup_create_error_io">无法保存备份。请检查可用空间后重试。</string>
     <string name="backup_restore_title">从备份文件恢复</string>
     <string name="backup_restore_subtitle">选择您保存的备份文件并输入其 12 词恢复短语。</string>

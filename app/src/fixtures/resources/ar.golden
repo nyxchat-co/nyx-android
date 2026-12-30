@@ -158,6 +158,7 @@ s backup_confirm_error=إحدى الكلمات خاطئة. قارنها بنسخ
 s backup_confirm_instructions=للتأكد من أنك حفظت العبارة، اكتب الكلمات المطلوبة.
 s backup_confirm_word_label=الكلمة %1$d
 s backup_create_action=حفظ النسخة
+s backup_create_done_incomplete=تعذّرت قراءة جزء من بياناتك، وهو غير موجود في هذه النسخة الاحتياطية.
 s backup_create_done_message=احتفظ بالملف وعبارة الاسترداد في مكان آمن. تفتح هذه العبارة هذا الملف فقط، وتحتاج إلى الاثنين معًا للاسترداد.
 s backup_create_done_title=تم حفظ النسخة الاحتياطية
 s backup_create_error_io=تعذّر حفظ النسخة الاحتياطية. تحقق من المساحة الفارغة وحاول مرة أخرى.

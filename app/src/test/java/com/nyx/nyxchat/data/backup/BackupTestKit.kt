@@ -186,7 +186,7 @@ internal class BackupKit(
         }
     }
 
-    fun exporter() = BackupExporter(backupDatabase, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, epoch, 123, { now }, ioDispatcher)
+    fun exporter(database: BackupDatabase = backupDatabase) = BackupExporter(database, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, epoch, 123, { now }, ioDispatcher)
 
     fun importer() = BackupImporter(
         backupDatabase, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, epoch, marker, history,

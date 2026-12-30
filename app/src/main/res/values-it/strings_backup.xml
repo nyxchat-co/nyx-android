@@ -32,6 +32,7 @@
     <string name="backup_create_progress">Creazione del backup…</string>
     <string name="backup_create_done_title">Backup salvato</string>
     <string name="backup_create_done_message">Conserva al sicuro il file e la frase di recupero. Questa frase apre solo questo file e servono entrambi per ripristinare.</string>
+    <string name="backup_create_done_incomplete">Non è stato possibile leggere una parte dei dati, che quindi non è in questo backup.</string>
     <string name="backup_create_error_io">Impossibile salvare il backup. Controlla lo spazio libero e riprova.</string>
     <string name="backup_restore_title">Ripristina da file di backup</string>
     <string name="backup_restore_subtitle">Scegli il file di backup che hai salvato e inserisci la sua frase di recupero di 12 parole.</string>

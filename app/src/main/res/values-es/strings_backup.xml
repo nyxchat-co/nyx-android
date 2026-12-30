@@ -32,6 +32,7 @@
     <string name="backup_create_progress">Creando tu copia de seguridad…</string>
     <string name="backup_create_done_title">Copia guardada</string>
     <string name="backup_create_done_message">Guarda el archivo y la frase de recuperación en un lugar seguro. Esta frase abre solo este archivo y necesitas ambos para restaurar.</string>
+    <string name="backup_create_done_incomplete">No se pudo leer parte de tus datos y no está en esta copia de seguridad.</string>
     <string name="backup_create_error_io">No se pudo guardar la copia. Revisa el espacio libre e inténtalo de nuevo.</string>
     <string name="backup_restore_title">Restaurar desde un archivo de copia</string>
     <string name="backup_restore_subtitle">Elige el archivo de copia que guardaste e introduce su frase de recuperación de 12 palabras.</string>

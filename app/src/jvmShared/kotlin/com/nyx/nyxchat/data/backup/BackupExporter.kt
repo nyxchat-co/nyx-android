@@ -4,6 +4,7 @@ import com.nyx.nyxchat.domain.backup.BackupKeySource
 import com.nyx.nyxchat.domain.backup.BackupProgress
 import com.nyx.nyxchat.domain.backup.BackupSummary
 import com.nyx.nyxchat.domain.repository.DeviceEpochRepository
+import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -21,6 +22,10 @@ import java.io.OutputStream
  * What is carried is decided by [ExportScope] alone. The row reading runs in one read snapshot so
  * the tables agree with each other; media is streamed from the files, byte for byte, never a
  * `.part`. Nothing is held in memory beyond one record, and every navia value is wiped once written.
+ *
+ * A backup file, and only that, is written around damaged rows of the message tables ([TableSpec.mayBeLost]):
+ * it holds what reads and nothing that hangs off a row it left out, and its summary says so. A transfer erases
+ * the phone it leaves, so it fails instead, as does damage anywhere else.
  */
 internal class BackupExporter(
     private val database: BackupDatabase,
@@ -82,6 +87,9 @@ internal class BackupExporter(
 
             var rows = 0L
             var mediaNames: Set<String> = emptySet()
+            // Looked for ahead of the export's transaction: after a damaged page its connection reads nothing more
+            val backupFile = source is BackupKeySource.Passphrase && !link && !history
+            val salvage = if (backupFile) salvage() else null
 
             fun report() = progress(BackupProgress(counting.count, archiveWriter.recordCount))
 
@@ -95,10 +103,10 @@ internal class BackupExporter(
                 } else {
                     loaded
                 }
-                archiveWriter.writeRecord(RecordType.MANIFEST, manifest(this, scope, includeMedia, link || history))
+                archiveWriter.writeRecord(RecordType.MANIFEST, manifest(this, scope, includeMedia, link || history, salvage))
                 report()
                 for (table in scope.tables) {
-                    rows += writeTable(this, archiveWriter, scope, table, ::report)
+                    rows += writeTable(this, archiveWriter, scope, table, salvage, ::report)
                 }
                 var naviaEntries = 0
                 for ((category, entry) in carried) {
@@ -116,7 +124,7 @@ internal class BackupExporter(
                     archiveWriter.writeRecord(RecordType.PREFS, prefsRecord(link))
                     report()
                 }
-                if (includeMedia) mediaNames = attachmentFileNames(this, history)
+                if (includeMedia) mediaNames = salvage?.files ?: attachmentFileNames(this, history)
             }
 
             var mediaFiles = 0
@@ -135,7 +143,7 @@ internal class BackupExporter(
             writer = null
             progress(BackupProgress(counting.count, records))
             diag.exported(failed = false)
-            BackupSummary(records = records, rows = rows, mediaFiles = mediaFiles, bytes = counting.count)
+            BackupSummary(records = records, rows = rows, mediaFiles = mediaFiles, bytes = counting.count, incomplete = salvage != null)
         } catch (e: Throwable) {
             if (e !is CancellationException) diag.exported(failed = true)
             writer?.abort()
@@ -143,6 +151,40 @@ internal class BackupExporter(
         } finally {
             carried.forEach { it.second.value.fill(0) }
             pendingWhistles.forEach { it.value.fill(0) }
+        }
+    }
+
+    /** The damaged tables a backup file is written around, or null when they all read. */
+    private suspend fun salvage(): Salvage? {
+        val readable = HashMap<String, LongArray>()
+        val rows = DamagedRows(database)
+        for (table in ExportScope.TABLES) {
+            if (!table.mayBeLost) continue
+            val left = rows.readable(table.name) ?: continue
+            // Without one message there is no backup of the chats to speak of
+            if (table.name == MESSAGES && left.isEmpty()) throw ExportScopeException("No message can be read")
+            readable[table.name] = left
+        }
+        if (readable.isEmpty()) return null
+        Logger.w(TAG, "Part of the database could not be read; the backup file leaves it out")
+        return Salvage(readable)
+    }
+
+    /** An export around damage: the rows of each damaged table that read, and what was written, for the rows that hang off it. */
+    private class Salvage(val readable: Map<String, LongArray>) {
+        private val written = HashMap<String, HashSet<String>>()
+
+        /** The attachment files the written items name, as [ExportScope.ATTACHMENT_FILES_SQL] does for a whole database. */
+        val files = LinkedHashSet<String>()
+
+        fun hasParent(parent: ParentRow, row: Map<String, Any?>): Boolean = written[parent.table]?.contains(row[parent.column] as? String) == true
+
+        fun note(table: String, row: Map<String, Any?>) {
+            if (table != MESSAGES && table != ATTACHMENTS) return
+            written.getOrPut(table) { HashSet() }.add(row["id"] as String)
+            if (table != ATTACHMENTS) return
+            (row["local_file"] as? String)?.let { files.add(it) }
+            (row["source_uri"] as? String)?.takeIf { ':' !in it }?.let { files.add(it) }
         }
     }
 
@@ -167,8 +209,20 @@ internal class BackupExporter(
         return file
     }
 
-    private suspend fun writeTable(sql: RawSql, writer: ArchiveWriter, scope: ExportScope, table: TableSpec, report: () -> Unit): Long {
-        val select = "SELECT * FROM ${table.name}" + (table.where?.let { " WHERE $it" } ?: "") + " ORDER BY rowid"
+    private suspend fun writeTable(sql: RawSql, writer: ArchiveWriter, scope: ExportScope, table: TableSpec, salvage: Salvage?, report: () -> Unit): Long {
+        val parent = table.parent?.takeIf { salvage != null }
+        // A child's condition is a subquery over its parent table, which would run into that table's damaged pages
+        val where = table.where.takeIf { parent == null }
+        val readable = salvage?.readable?.get(table.name)
+        val selects: List<Pair<String, List<Any?>>> = if (readable == null) {
+            listOf("SELECT * FROM ${table.name}" + (where?.let { " WHERE $it" } ?: "") + " ORDER BY rowid" to emptyList())
+        } else {
+            // Looked up by rowid: a scan would step onto the damaged pages between the rows that read
+            readable.asList().chunked(MAX_LOOKUPS).map { rowids ->
+                val marks = rowids.joinToString(",") { "?" }
+                "SELECT * FROM ${table.name} NOT INDEXED WHERE rowid IN ($marks)" + (where?.let { " AND ($it)" } ?: "") + " ORDER BY rowid" to rowids
+            }
+        }
         var written = 0L
         var chunk = JSONArray()
         var chunkBytes = 0L
@@ -179,15 +233,19 @@ internal class BackupExporter(
             chunkBytes = 0
             report()
         }
-        sql.query(select) { cursor ->
-            while (cursor.next()) {
-                val read = RowCodec.readRow(cursor)
-                if (!scope.keepRow(table, read)) continue
-                val row = if (table.blanked.isEmpty()) read else read.mapValues { (column, value) -> value.takeIf { column !in table.blanked } }
-                chunk.put(RowCodec.encodeRow(row))
-                chunkBytes += estimate(row)
-                written++
-                if (chunk.length() >= MAX_ROWS_PER_RECORD || chunkBytes >= MAX_RECORD_BYTES) flush()
+        for ((select, args) in selects) {
+            sql.query(select, args) { cursor ->
+                while (cursor.next()) {
+                    val read = RowCodec.readRow(cursor)
+                    if (!scope.keepRow(table, read)) continue
+                    if (parent != null && salvage?.hasParent(parent, read) != true) continue
+                    salvage?.note(table.name, read)
+                    val row = if (table.blanked.isEmpty()) read else read.mapValues { (column, value) -> value.takeIf { column !in table.blanked } }
+                    chunk.put(RowCodec.encodeRow(row))
+                    chunkBytes += estimate(row)
+                    written++
+                    if (chunk.length() >= MAX_ROWS_PER_RECORD || chunkBytes >= MAX_RECORD_BYTES) flush()
+                }
             }
         }
         flush()
@@ -202,9 +260,11 @@ internal class BackupExporter(
         }
     }
 
-    private suspend fun manifest(sql: RawSql, scope: ExportScope, includeMedia: Boolean, link: Boolean): ByteArray {
+    private suspend fun manifest(sql: RawSql, scope: ExportScope, includeMedia: Boolean, link: Boolean, salvage: Salvage?): ByteArray {
         val counts = JSONObject()
         for (table in scope.tables) {
+            // No reader needs the counts, and these cannot be taken around damage
+            if (salvage != null && (table.parent != null || table.name in salvage.readable)) continue
             val count = "SELECT COUNT(*) FROM ${table.name}" + (table.where?.let { " WHERE $it" } ?: "")
             sql.query(count) { cursor -> if (cursor.next()) counts.put(table.name, cursor.long(0)) }
         }
@@ -252,6 +312,10 @@ internal class BackupExporter(
         const val PART_SUFFIX = ".part"
         private const val MAX_ROWS_PER_RECORD = 500
         private const val MAX_RECORD_BYTES = 512L * 1024
+        private const val MAX_LOOKUPS = 500
+        private const val MESSAGES = "messages"
+        private const val ATTACHMENTS = "attachments"
+        private const val TAG = "BackupExporter"
     }
 }
 

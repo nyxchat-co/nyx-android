@@ -32,6 +32,7 @@
     <string name="backup_create_progress">Pravim rezervnu kopiju…</string>
     <string name="backup_create_done_title">Rezervna kopija je sačuvana</string>
     <string name="backup_create_done_message">Čuvajte fajl i frazu za oporavak na sigurnom. Ova fraza otvara samo ovaj fajl, a za vraćanje su potrebni i jedno i drugo.</string>
+    <string name="backup_create_done_incomplete">Deo podataka nije mogao da se pročita i nije u ovoj rezervnoj kopiji.</string>
     <string name="backup_create_error_io">Rezervna kopija nije sačuvana. Proverite slobodan prostor i pokušajte ponovo.</string>
     <string name="backup_restore_title">Vrati iz fajla rezervne kopije</string>
     <string name="backup_restore_subtitle">Izaberite sačuvani fajl rezervne kopije i unesite njegovu frazu za oporavak od 12 reči.</string>

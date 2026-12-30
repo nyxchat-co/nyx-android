@@ -158,6 +158,7 @@ s backup_confirm_error=有一个词不正确。请与您记录的短语核对。
 s backup_confirm_instructions=为确认您已保存短语，请输入所要求的词。
 s backup_confirm_word_label=第 %1$d 个词
 s backup_create_action=保存备份
+s backup_create_done_incomplete=部分数据无法读取，未包含在此备份中。
 s backup_create_done_message=请妥善保管文件和恢复短语。此短语只能打开这个文件，恢复时两者缺一不可。
 s backup_create_done_title=备份已保存
 s backup_create_error_io=无法保存备份。请检查可用空间后重试。

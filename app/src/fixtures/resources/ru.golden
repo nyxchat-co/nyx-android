@@ -158,6 +158,7 @@ s backup_confirm_error=Какое-то слово неверно. Сверьте
 s backup_confirm_instructions=Чтобы убедиться, что вы сохранили фразу, введите запрошенные слова.
 s backup_confirm_word_label=Слово %1$d
 s backup_create_action=Сохранить копию
+s backup_create_done_incomplete=Часть данных прочитать не удалось, и в эту резервную копию она не вошла.
 s backup_create_done_message=Храните файл и фразу восстановления в надёжном месте. Эта фраза открывает только этот файл, а для восстановления нужны оба.
 s backup_create_done_title=Резервная копия сохранена
 s backup_create_error_io=Не удалось сохранить резервную копию. Проверьте свободное место и повторите.
