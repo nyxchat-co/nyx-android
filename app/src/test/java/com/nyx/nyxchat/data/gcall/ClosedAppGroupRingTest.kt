@@ -147,6 +147,8 @@ class ClosedAppGroupRingTest {
             }
         }
 
+        override fun onAuthenticated() = Unit
+
         private fun received(frame: JSONObject): Boolean {
             when (frame.getString("type").substringAfterLast('/')) {
                 "auth" -> write(plain(DidCommTypes.ACK, BuildConfig.FIXED_MEDIATOR_DID, SOCKET, """{"ids":["${frame.getString("id")}"],"session":{"nonce":"nxOV5L-Q5IU1RQVVwZqaVg","features":[]}}"""))

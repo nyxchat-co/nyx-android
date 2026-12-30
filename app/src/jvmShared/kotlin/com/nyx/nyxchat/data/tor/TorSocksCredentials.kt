@@ -44,6 +44,15 @@ internal object TorSocksCredentials : Authenticator() {
         entries[port.number] = Entry(ports, port)
     }
 
+    /**
+     * Whether the login kept for [port]'s number is still the one of its key and session. The login is
+     * looked up by number, and a closed port's number can be given to another key.
+     */
+    fun holds(port: TorPort): Boolean {
+        val kept = entries[port.number]?.port ?: return false
+        return kept.username == port.username && kept.generation == port.generation
+    }
+
     /** Drops the port whose username is [username], when its key is closed. */
     fun forget(username: String) {
         entries.values.removeAll { it.port.username == username }

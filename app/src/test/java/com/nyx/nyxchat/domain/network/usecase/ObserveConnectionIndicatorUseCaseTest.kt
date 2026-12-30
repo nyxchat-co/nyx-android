@@ -168,6 +168,21 @@ class ObserveConnectionIndicatorUseCaseTest {
         assertEquals(ConnectionIndicator.HIDDEN, seen.last())
     }
 
+    @Test
+    fun `should show a wait for Tor at once, the notice having waited, and nothing while it is quiet`() = runTest {
+        torNotice.value = MainTorNotice.QUIET
+        val seen = collected()
+        socket.value = false
+        runCurrent()
+        advanceTimeBy(10 * DELAY_MS)
+        assertEquals(listOf(ConnectionIndicator.HIDDEN), seen)
+
+        torNotice.value = MainTorNotice.CONNECTING
+        runCurrent()
+
+        assertEquals(listOf(ConnectionIndicator.HIDDEN, ConnectionIndicator.CONNECTING_THROUGH_TOR), seen)
+    }
+
     private data class Reading(
         val socketUp: Boolean,
         val dialling: Boolean,
@@ -184,6 +199,8 @@ class ObserveConnectionIndicatorUseCaseTest {
         val offline = NetworkStatus.NO_CONNECTION
         val table = listOf(
             Reading(false, true, connected, true, false, null, ConnectionIndicator.CONNECTING),
+            Reading(false, true, connected, true, false, MainTorNotice.QUIET, ConnectionIndicator.HIDDEN),
+            Reading(false, true, offline, true, false, MainTorNotice.QUIET, ConnectionIndicator.WAITING_FOR_NETWORK),
             Reading(false, true, connected, true, false, MainTorNotice.CONNECTING, ConnectionIndicator.CONNECTING_THROUGH_TOR),
             Reading(false, true, connected, true, false, MainTorNotice.STALLED, ConnectionIndicator.TOR_STALLED),
             Reading(false, true, offline, true, false, MainTorNotice.STALLED, ConnectionIndicator.WAITING_FOR_NETWORK),

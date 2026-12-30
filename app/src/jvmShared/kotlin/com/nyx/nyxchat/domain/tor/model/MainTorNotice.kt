@@ -5,6 +5,9 @@ package com.nyx.nyxchat.domain.tor.model
  * ("Use Tor for all chats"): the messages written meanwhile stay queued and go out on connecting.
  */
 enum class MainTorNotice {
+    /** Not connected yet, but not for long enough to say so: the chats show nothing. */
+    QUIET,
+
     /** Connecting through Tor. */
     CONNECTING,
 

@@ -42,7 +42,7 @@ class TorRoutePolicy @Inject constructor(private val store: TorBridgeStore) {
         }
     }
 
-    /** [route] reached Ready; [directBlocked] says direct was judged blocked earlier in this round. */
+    /** [route] reached Ready; [directBlocked] says direct was judged blocked earlier in this round, without ever having been Ready. */
     fun onReady(route: TorBridgeSetting, directBlocked: Boolean) {
         when {
             route == TorBridgeSetting.None -> store.rememberBridgeNeeded(false)

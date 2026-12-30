@@ -948,13 +948,17 @@ class WebSocketManager internal constructor(
         }
     }
 
+    /** How one turn of the dial loop ended. */
+    private enum class DialAttempt { DONE, FAILED, ROUTE_NOT_READY }
+
     /**
      * Caller holds [stateLock]. Cancels any pending dial and starts one after [initialDelayMs],
      * retrying with backoff until a socket is handed to OkHttp or the connection is no longer
-     * wanted.
+     * wanted. While the route is not up yet ([RouteNotReadyException]) no dial is made: the loop
+     * asks again after the first delay, and the backoff does not move on.
      *
      * The loop is the only place a dial is retried. [performConnection] reports a failure by
-     * returning false instead of scheduling a reconnect of its own: it runs inside this job, so a
+     * returning it instead of scheduling a reconnect of its own: it runs inside this job, so a
      * reconnect it scheduled would find the job still active and be dropped, which would stop
      * reconnection for good after a single failed pack.
      *
@@ -994,14 +998,17 @@ class WebSocketManager internal constructor(
                     }
                     _isDialling.value = true
                 }
-                if (performConnection()) return@launch
+                val attempt = performConnection()
+                if (attempt == DialAttempt.DONE) return@launch
                 wait = synchronized(stateLock) {
                     // A newer dial can cancel this one between its failed attempt and this lock.
                     // It reset the backoff, and stepping it here would lengthen its first wait.
                     if (!isActive) return@launch
-                    calculateReconnectDelay().also { dialWaitingInBackoff = it > 0 }
+                    // A route that is not up yet has had its own wait and no dial: the backoff stays
+                    val pause = if (attempt == DialAttempt.ROUTE_NOT_READY) BASE_RECONNECT_DELAY_MS else calculateReconnectDelay()
+                    pause.also { dialWaitingInBackoff = it > 0 }
                 }
-                Logger.d(TAG, "Dial failed - retrying in ${wait}ms")
+                Logger.d(TAG, "No dial made or it failed - retrying in ${wait}ms")
             }
         }
     }
@@ -1010,31 +1017,41 @@ class WebSocketManager internal constructor(
      * Makes one dial attempt: hands a socket to OkHttp. The AUTH is built on that socket, once the
      * mediator's hello has named the challenge it holds ([authenticate]).
      *
-     * @return true when the dial loop should stop, because a socket was handed to OkHttp, the
-     * connection is no longer wanted, or the session is closing after a lock
-     * ([LockDeadlineCheck]); false when the attempt failed and should be retried.
+     * @return [DialAttempt.DONE] when the dial loop should stop, because a socket was handed to
+     * OkHttp, the connection is no longer wanted, or the session is closing after a lock
+     * ([LockDeadlineCheck]); otherwise why it goes on.
      */
-    private suspend fun performConnection(): Boolean {
+    private suspend fun performConnection(): DialAttempt {
         try {
             // The app lock's deadline check, right before the attempt: after the backoff or the
             // network debounce, and before the mediator DID or the AUTH pack can use a key. A
             // session that is closing after a lock wants no connection, and its close disconnects.
             if (lockDeadlineCheck.lockIfDeadlinePassed()) {
                 Logger.i(TAG, "Session locked - dial abandoned")
-                return true
+                return DialAttempt.DONE
             }
 
             // The dialer makes the dial ready before anything else: the clearnet one refuses a host no
             // pin names, the onion one waits for Tor. An attempt it cannot make is retried like any
             // other failed dial, on the same route.
-            val dial = dialer.prepare(reconnectAttempts) ?: return false
+            val dial = try {
+                dialer.prepare(reconnectAttempts)
+            } catch (e: RouteNotReadyException) {
+                return DialAttempt.ROUTE_NOT_READY
+            } ?: return DialAttempt.FAILED
+
+            // Read again: the onion route may have waited for Tor, and the deadline passed meanwhile
+            if (lockDeadlineCheck.lockIfDeadlinePassed()) {
+                Logger.i(TAG, "Session locked - dial abandoned")
+                return DialAttempt.DONE
+            }
 
             val myDidForMediator = mediatorDidRepository.getOrCreateOwnMediatorDid()
             if (myDidForMediator.isNullOrEmpty()) {
                 // Retry rather than giving up: without this the app sits disconnected until the
                 // next auth-state transition, which for a logged-in user may never come.
                 Logger.e(TAG, "Failed to get DID for mediator - will retry")
-                return false
+                return DialAttempt.FAILED
             }
 
             // A fresh id per attempt, deliberately not cached. AckTracker keys waiters by message
@@ -1052,13 +1069,13 @@ class WebSocketManager internal constructor(
                 // newer dial that replaced this job owns the connection now.
                 if (intentionalDisconnect || job?.isActive == false) {
                     Logger.i(TAG, "Connection no longer wanted - dial abandoned")
-                    return@synchronized true
+                    return@synchronized DialAttempt.DONE
                 }
                 // The person changed the route while the dial was made ready: the dial is not made
                 // on the old one, and the route's change starts its own
                 if (dial.route != currentRoute()) {
                     Logger.i(TAG, "The route changed - dial abandoned")
-                    return@synchronized true
+                    return@synchronized DialAttempt.DONE
                 }
                 Logger.i(TAG, "📡 Making WebSocket request to OkHttp (${dial.route.name.lowercase()} route)...")
                 DiagLog.event(DiagCode.WS_DIAL, DiagKey.ROUTE to dial.route.ordinal)
@@ -1081,13 +1098,13 @@ class WebSocketManager internal constructor(
                 // the coroutine returns. A socket that fails at once can reach scheduleReconnect()
                 // in that gap, and must not mistake this job for a dial still pending.
                 if (reconnectJob === job) reconnectJob = null
-                true
+                DialAttempt.DONE
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Error during WebSocket connection: ${e.javaClass.simpleName}")
-            return false
+            return DialAttempt.FAILED
         }
     }
 
@@ -1144,6 +1161,7 @@ class WebSocketManager internal constructor(
                         // offers the cheaper proof, until it asks for the dearer one again
                         routeStore?.setOnionEstablished(true)
                         powRedialed.set(false)
+                        dialer.onAuthenticated()
                     }
                     _isConnected.value = true
                     reconnectAttempts = 0

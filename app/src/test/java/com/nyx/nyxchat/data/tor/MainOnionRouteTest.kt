@@ -85,7 +85,33 @@ class MainOnionRouteTest {
         assertEquals(listOf(MainOnionRoute.KEY_SOCKET), f.ports.opened.toList())
         assertEquals("nyx-main-socket", MainOnionRoute.KEY_SOCKET)
         assertEquals(0, client.readTimeoutMillis)
-        assertEquals(TimeUnit.SECONDS.toMillis(20).toInt(), client.pingIntervalMillis)
+        assertEquals(TimeUnit.SECONDS.toMillis(30).toInt(), client.pingIntervalMillis)
+    }
+
+    @Test
+    fun `the open of the socket has a deadline, since its upgrade has no read timeout`() = runTest {
+        val f = fixture()
+
+        assertEquals(90_000, f.route.socketClient().callTimeoutMillis)
+    }
+
+    @Test
+    fun `after two dials that did not authenticate the next one opens the port anew`() = runTest {
+        val f = fixture()
+
+        f.route.socketClient()
+        f.route.socketClient()
+        assertEquals("the first two share a circuit", emptyList<String>(), f.ports.closed.toList())
+        f.route.socketClient()
+
+        assertEquals(listOf(MainOnionRoute.KEY_SOCKET), f.ports.closed.toList())
+        assertEquals(3, f.ports.opened.size)
+
+        // One that authenticates starts the count again
+        f.route.socketAuthenticated()
+        f.route.socketClient()
+        f.route.socketClient()
+        assertEquals(1, f.ports.closed.size)
     }
 
     @Test
