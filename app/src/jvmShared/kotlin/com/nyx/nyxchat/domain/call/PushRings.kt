@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.call
 
+import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPhase
 
 /** What is known of one ring id. */
 internal sealed interface RingFact {
@@ -18,14 +20,93 @@ internal sealed interface RingFact {
 }
 
 /**
- * The facts by ring id, the mediator's name for one ring, which both its wake and its call-lane frame carry. The id ties the two, in
- * whichever order they come. Memory only: a process death forgets it, and so do a sign-out and an erase, which both end the process.
- * The caller holds [CallManager]'s lock.
+ * The push-woken rings, and the facts by ring id, the mediator's name for one ring, which both its wake and its call-lane frame carry.
+ * The id ties the two, in whichever order they come. Memory only: a process death forgets it, and so do a sign-out and an erase, which
+ * both end the process. The caller holds [CallManager]'s lock.
  */
 internal class PushRings(private val clock: CallClock) {
     private class Entry(val fact: RingFact, val atMs: Long)
 
     private val entries = LinkedHashMap<Long, Entry>()
+
+    /** The ring that is up and has no offer yet. */
+    var up: PushRing? = null
+        private set
+
+    /** The last push ring that ended without an offer, which the ended screen is about while no call ended. */
+    var ended: PushRing? = null
+        private set
+
+    /** [ended] while no offer and no group call has shown whose it was. */
+    private val unexplained: PushRing? get() = ended?.takeUnless { it.claimed || it.end == GenericRing.TAKEN || it.end == GenericRing.NONE }
+
+    fun start(wake: Wake) {
+        up = PushRing().apply { add(wake) }
+    }
+
+    /** A 1:1 offer is the call that rang: the ring is taken, and every wake of it with it. */
+    fun adopt(): PushRing? = up?.also { ring ->
+        ring.end = GenericRing.TAKEN
+        ring.wakes.forEach { settle(it.ringId) }
+        up = null
+    }
+
+    /** Ends the ring that is up. [remember] keeps the [outcome] for the offer that drains later. */
+    fun finish(outcome: CallOutcome, notify: Boolean, remember: Boolean) {
+        up?.let { ring ->
+            // A caller who gave up before the person declined the others has not been told of
+            val told = ring.wakes.filter { outcome != CallOutcome.DECLINED || it.ringId in ring.ringIds }
+            told.forEach { settle(it.ringId, outcome.takeIf { remember }) }
+            ring.end = when {
+                outcome == CallOutcome.DECLINED -> GenericRing.OVER
+                ring.consent.answered -> GenericRing.CONSENTED
+                else -> GenericRing.MISSED
+            }
+            ring.endedAtMs = clock.elapsedRealtimeMs()
+            ring.noticeStands = notify
+        }
+        ended = up
+        up = null
+    }
+
+    fun claim(ringId: Long): GenericRingPort.Ring? {
+        val settled = read(ringId)
+        // A caller who gave up has no part in a ring that still stands for others
+        val standing = up?.takeUnless { settled?.cancelled == true && it.ringIds.isNotEmpty() }
+        val ring = listOfNotNull(standing, unexplained).firstOrNull { it.holds(ringId) }
+        return when {
+            // It ran its course before the group call was read: what is left of it is taken all the same, and a declined one is over
+            ring == null -> settled?.outcome?.let { outcome -> PushRing().apply { end = if (outcome == CallOutcome.DECLINED) GenericRing.OVER else GenericRing.TAKEN } }
+            ring.claimed -> null
+            else -> {
+                ring.claimed = true
+                ring
+            }
+        }
+    }
+
+    fun besideStart(): GenericRingPort.Ring? = up ?: unexplained?.takeIf { it.endedLately() }
+
+    /** An offer of [ringId] was read: the ring that ended and was its own is no group call's, and its notice stays. */
+    fun explain(ringId: Long?) {
+        if (ringId != null) ended?.takeIf { it.end != GenericRing.NONE && it.holds(ringId) }?.end = GenericRing.TAKEN
+    }
+
+    /** How [ring] stands, with the manager in [phase]. */
+    fun standing(ring: PushRing, phase: CallPhase): GenericRing = when (val end = ring.end) {
+        null -> when {
+            phase == CallPhase.UNLOCKING -> GenericRing.UNLOCKING
+            ring.consent.intent == AnswerIntent.AWAITING_ADDRESS -> GenericRing.ASKED
+            // The app's PIN alone fetches too, and is no answer
+            ring.consent.answered -> GenericRing.ANSWERED
+            else -> GenericRing.WAITING
+        }
+        // Another call that rings or is on took the place of the one that was answered
+        GenericRing.CONSENTED -> if (ring.endedLately() && phase.isIdle) end else GenericRing.MISSED
+        else -> end
+    }
+
+    private fun PushRing.endedLately() = clock.elapsedRealtimeMs() - endedAtMs <= CallConstants.UNEXPLAINED_RING_KEPT_MS
 
     /** A wake came. False when its id is known already, so that it rings nothing. */
     fun open(ringId: Long): Boolean {
@@ -68,3 +149,35 @@ internal class PushRings(private val clock: CallClock) {
         const val CAPACITY = 64
     }
 }
+
+/** A push-woken ring that has no offer yet, with every wake it stands for. */
+internal class PushRing : GenericRingPort.Ring {
+    val wakes = ArrayList<Wake>()
+
+    /** The ids of the wakes whose caller may still call. */
+    val ringIds = HashSet<Long>()
+
+    /** The latest local deadline of those, or null when none is left. */
+    val deadlineMs: Long? get() = wakes.filter { it.ringId in ringIds }.maxOfOrNull { it.deadlineMs }
+
+    val consent = Consent()
+
+    override val addressConfirmed: Boolean get() = consent.addressConfirmed
+
+    /** A group call's `gcall-ring` was read for it. */
+    var claimed = false
+
+    /** How it ended, null while it is up. */
+    var end: GenericRing? = null
+    var endedAtMs = 0L
+    var noticeStands = false
+
+    fun add(wake: Wake) {
+        wakes.add(wake)
+        ringIds.add(wake.ringId)
+    }
+
+    fun holds(ringId: Long) = wakes.any { it.ringId == ringId }
+}
+
+internal class Wake(val ringId: Long, val deadlineMs: Long)

@@ -1239,6 +1239,17 @@ class LogInViewModelTest {
         }
     }
 
+    private fun viewModelWithDigits(): LogInViewModel = viewModel().also { it.onPinChange(PIN.dropLast(1)) }
+
+    @Test
+    fun `typed digits leave memory when the pad is gone`() = runTest {
+        val viewModel = viewModelWithDigits()
+
+        viewModel.forgetTypedPin()
+
+        assertEquals("", viewModel.typedPin)
+    }
+
     /**
      * Signs in the way a returning user does, then locks at the deadline. The close starts at once
      * and stops in Navia's close, holding the session's moves until [naviaClosing] completes.

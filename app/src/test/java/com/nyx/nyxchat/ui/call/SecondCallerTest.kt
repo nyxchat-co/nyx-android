@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.ui.call
 
 import android.Manifest
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +13,7 @@ import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.CallVideo
+import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -21,6 +24,8 @@ import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.FakePermissionDialog
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
+import com.nyx.nyxchat.ui.login.LogInUiState
+import com.nyx.nyxchat.ui.login.LogInViewModel
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -47,19 +52,32 @@ class SecondCallerTest {
         on { remoteVideoLive } doReturn MutableStateFlow(false)
         on { localVideo } doReturn MutableStateFlow(false)
     }
+    private val pad: LogInViewModel = mock {
+        on { uiState } doReturn MutableStateFlow(LogInUiState())
+        on { typedPin } doReturn ""
+    }
     private val controller: CallController = mock {
         on { state } doReturn call
         on { controls } doReturn MutableStateFlow(CallControls())
         on { video } doReturn pictures
-        onBlocking { handle(any()) } doAnswer { events.add(it.getArgument(0)) }
+        // The manager's part that the card reads back: what was tapped
+        onBlocking { handle(any()) } doAnswer {
+            val event: CallEvent = it.getArgument(0)
+            if (event is CallEvent.AnswerWaitingTapped) call.value = call.value.copy(waitingIntent = AnswerIntent.ANSWERING)
+            if (event == CallEvent.AnswerTakenBack) call.value = call.value.copy(waitingIntent = AnswerIntent.NONE)
+            events.add(event)
+        }
     }
+
+    private var back: OnBackPressedDispatcher? = null
 
     private fun screen(compact: Boolean = false): ComposeSemanticsHost {
         val viewModel = CallViewModel({ controller }, mock())
         return ComposeSemanticsHost {
             FakePermissionDialog(mapOf(Manifest.permission.RECORD_AUDIO to true)).Provide {
                 CompositionLocalProvider(LocalInAppNotifier provides InAppNotifier()) {
-                    MyApplicationTheme { CallRoot(viewModel, onClose = {}, compact = compact) }
+                    back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                    MyApplicationTheme { CallRoot(viewModel, onClose = {}, compact = compact, loginFor = { pad }) }
                 }
             }
         }
@@ -103,11 +121,38 @@ class SecondCallerTest {
                 host.click(host.nodeWithContentDescription("Decline"))
                 host.click(host.nodeWithContentDescription("Answer"))
                 if (warns) {
-                    assertEquals("nothing goes out before the warning", listOf<CallEvent>(CallEvent.DeclineWaiting), events)
+                    assertEquals("nothing goes out before the warning", listOf<CallEvent>(CallEvent.DeclineWaiting, CallEvent.AnswerWaitingTapped(CallIds.MID_ID), CallEvent.AnswerTakenBack), events)
                     ShadowDialog.getLatestDialog().click("Answer anyway")
                     host.settle()
                 }
-                assertEquals(listOf(CallEvent.DeclineWaiting, CallEvent.EndAndAnswerWaiting(CallIds.MID_ID, warned = warns)), events)
+                val answer = listOf(CallEvent.AnswerWaitingTapped(CallIds.MID_ID), CallEvent.AnswerTakenBack, CallEvent.EndAndAnswerWaiting(CallIds.MID_ID, warned = warns))
+                assertEquals(listOf<CallEvent>(CallEvent.DeclineWaiting) + answer, events)
+            }
+        }
+    }
+
+    @Test
+    fun `a tap that still waits for the PIN asks nothing once the phone is unlocked without it`() {
+        call.value = talking().copy(waitingIntent = AnswerIntent.AWAITING_PIN)
+        screen().use { host ->
+            assertTrue(host.showsStrip())
+            assertEquals(emptyList<CallEvent>(), events)
+        }
+    }
+
+    @Test
+    fun `Back on a PIN pad takes the Answer back, the ring's and the second caller's`() {
+        val ringing = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, false, false)
+        for (state in listOf(
+            CallState(CallPhase.UNLOCKING, ringing),
+            talking().copy(waiting = ringing.copy(callId = CallIds.MID_ID), waitingIntent = AnswerIntent.AWAITING_PIN),
+        )) {
+            call.value = state
+            events.clear()
+            screen().use { host ->
+                checkNotNull(back).onBackPressed()
+                host.settle()
+                assertEquals(listOf<CallEvent>(CallEvent.AnswerTakenBack), events)
             }
         }
     }

@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
@@ -834,6 +835,187 @@ class CallManagerPushRingTest {
             assertEquals(row.case, row.filed, device.effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome }.filter { it != CallOutcome.IN_PROGRESS })
             assertEquals(row.case, row.notices, device.effects.count { it == CallEffect.NotifyMissedCall })
         }
+    }
+
+    @Test
+    fun `calling back the caller whose ring was declined still settles the two offers by call id`() = runTest {
+        // Given a ring declined with the phone locked, then our call to that caller before the queued offer is read
+        for ((theirs, cancelled) in listOf(CallIds.LOW_ID to false, CallIds.HIGH_ID to false, CallIds.LOW_ID to true)) {
+            val device = CallHarness(this)
+            declinedLocked(device)
+            if (cancelled) device.handle(CallEvent.RingCancelled(1))
+            device.callUntilOffered()
+
+            // When
+            device.receive(offer(theirs), ageMs = 20_000, ringId = 1)
+
+            // Then the lower id wins on both devices: we answer theirs, or drop it and wait for their answer. A cancelled ring stays over
+            val case = "$theirs, cancelled=$cancelled"
+            val theyWin = theirs == CallIds.LOW_ID && !cancelled
+            assertEquals(case, if (theyWin) CallPhase.ACCEPTING else CallPhase.OFFERED, device.state.phase)
+            assertEquals(case, if (theyWin) theirs else CallIds.MID_ID, device.state.call?.callId)
+        }
+    }
+
+    /** A push ring declined on the locked phone, which is then unlocked and Nyx opened. */
+    private suspend fun declinedLocked(device: CallHarness) {
+        lockedWithoutKeys(device)
+        device.handle(wake())
+        device.handle(CallEvent.Decline)
+        device.environment.openKeys()
+        device.environment.keyguardLocked = false
+    }
+
+    @Test
+    fun `an Answer that a locking phone took back answers nothing once the phone is unlocked again`() = runTest {
+        // Given an Answer with the session usable, so the call is being fetched
+        val device = CallHarness(this)
+        device.handle(wake())
+        device.handle(CallEvent.AnswerTapped)
+
+        // When the phone locks and is unlocked before the offer lands
+        device.environment.keyguardLocked = true
+        device.handle(CallEvent.LockStateChanged)
+        device.environment.keyguardLocked = false
+        device.handle(CallEvent.LockStateChanged)
+        device.receive(offer(callId), ringId = 1)
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertTrue(device.state.ringsAloud)
+    }
+
+    @Test
+    fun `a ring the system ends is missed with nothing sent, and a call that is on hangs up`() = runTest {
+        class Row(val case: String, val outcome: CallOutcome = CallOutcome.MISSED, val sent: List<CallSignal> = emptyList(), val steps: suspend CallHarness.() -> Unit)
+        listOf(
+            Row("a push ring") { handle(wake()) },
+            Row("an answered one that still fetches") {
+                handle(wake())
+                handle(CallEvent.AnswerTapped)
+            },
+            Row("a ringing offer") { receive(offer(callId)) },
+            Row("an accepted call", CallOutcome.DECLINED, listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED))) {
+                receive(offer(callId))
+                handle(CallEvent.Accept(CallMedia.AUDIO))
+            },
+        ).forEach { row ->
+            val device = CallHarness(this)
+            row.steps(device)
+
+            assertTrue(row.case, device.handle(CallEvent.SystemEnded))
+
+            assertEquals(row.case, row.outcome, device.state.ended?.outcome)
+            assertEquals(row.case, row.sent, device.sent())
+        }
+    }
+
+    @Test
+    fun `a ring the system ended while it was being answered joins no group call`() = runTest {
+        for (pinEntered in listOf(false, true)) {
+            // Given a ring a group call claimed and the person answered: the PIN pad is up, or the call is being fetched
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake())
+            val ring = device.claimed()
+            device.handle(CallEvent.AnswerTapped)
+            if (pinEntered) {
+                device.environment.openKeys()
+                device.handle(CallEvent.PinVerified)
+            }
+
+            // When
+            device.handle(CallEvent.SystemEnded)
+
+            // Then
+            assertEquals("PIN entered: $pinEntered", GenericRing.MISSED, device.manager.look(ring))
+        }
+    }
+
+    @Test
+    fun `a real caller's dropped frame ends the ring with its notice, and leaves a wake that is still to come to ring`() = runTest {
+        // Given a ring that is up
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        device.handle(wake())
+        device.take()
+
+        // When
+        device.handle(CallEvent.RingRead(1, missed = true))
+
+        // Then
+        assertEquals(CallPhase.ENDED, device.state.phase)
+        assertTrue(CallEffect.NotifyMissedCall in device.take())
+
+        // A frame read before its wake
+        val early = CallHarness(this)
+        early.handle(CallEvent.RingRead(2, missed = true))
+        early.handle(wake(ringId = 2))
+        assertEquals(CallPhase.PENDING_UNLOCK, early.state.phase)
+    }
+
+    @Test
+    fun `a call back after the declined offer was read still settles the two offers by call id`() = runTest {
+        class Row(
+            val case: String,
+            val answers: Boolean,
+            val theirs: CallId = CallIds.LOW_ID,
+            val ageMs: Long = 20_000,
+            val callAfterMs: Long = 0,
+            val from: CallPeer = BOB,
+            val meanwhile: suspend CallHarness.() -> Unit = {},
+        )
+        val rows = listOf(
+            Row("their id wins", answers = true),
+            Row("ours wins", answers = false, theirs = CallIds.HIGH_ID),
+            Row("their chat is muted", answers = true, from = BOB.copy(muted = true)),
+            Row("still answerable", answers = true, callAfterMs = 29_999),
+            Row("past the answerable window", answers = false, callAfterMs = 30_000),
+            Row("read too late", answers = false, ageMs = 50_000),
+            Row("they gave up", answers = false) { receive(CallSignal.End(CallIds.LOW_ID, 2, CallEndReason.CANCELLED)) },
+            Row("another device took it", answers = false) { receive(CallSignal.End(CallIds.LOW_ID, 2, CallEndReason.ELSEWHERE)) },
+            Row("the session closed", answers = false) { handle(CallEvent.SessionClosed) },
+        )
+        for (row in rows) {
+            // Given their offer, filed as declined, and a candidate that followed it
+            val device = CallHarness(this)
+            declinedLocked(device)
+            device.receive(offer(row.theirs), from = row.from, ageMs = row.ageMs, ringId = 1)
+            device.receive(CallSignal.Ice(row.theirs, 3, "peer", listOf(candidate(1)), complete = false), from = row.from)
+            row.meanwhile(device)
+            device.advance(row.callAfterMs)
+            device.take()
+
+            // When
+            device.handle(CallEvent.StartCall(BOB, CallMedia.AUDIO))
+
+            // Then
+            assertEquals(row.case, if (row.answers) CallPhase.ACCEPTING else CallPhase.PREPARING, device.state.phase)
+            assertEquals(row.case, if (row.answers) row.theirs else CallIds.MID_ID, device.state.call?.callId)
+            if (!row.answers) continue
+            device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+            device.handle(CallEvent.LocalDescriptionReady(row.theirs, device.lastOp(), sdp("ours")))
+            assertEquals("${row.case}: only the answer goes out", listOf(row.theirs), device.sent().filterIsInstance<CallSignal.Answer>().map { it.callId })
+            assertEquals(row.case, 1, device.sent().size)
+            assertTrue("${row.case}: the candidate is kept", device.effects.any { it is CallEffect.AddRemoteCandidates })
+            assertEquals("${row.case}: one row", setOf(row.theirs), device.effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.callId }.toSet())
+        }
+    }
+
+    @Test
+    fun `a call back on a mailbox chat answers nothing before the IP warning`() = runTest {
+        // Given their declined offer on a mailbox chat
+        val mailbox = BOB.copy(mailbox = true)
+        val device = CallHarness(this)
+        declinedLocked(device)
+        device.receive(offer(CallIds.LOW_ID), from = mailbox, ringId = 1)
+        device.take()
+
+        // Then
+        assertFalse(device.handle(CallEvent.StartCall(mailbox, CallMedia.AUDIO)))
+        assertEquals(emptyList<CallEffect>(), device.take())
+        assertTrue(device.handle(CallEvent.StartCall(mailbox, CallMedia.AUDIO, warned = true)))
+        assertEquals(CallPhase.ACCEPTING, device.state.phase)
     }
 
     // an offer over a live socket

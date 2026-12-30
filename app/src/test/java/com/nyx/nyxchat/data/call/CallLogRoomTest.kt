@@ -6,10 +6,16 @@ import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.CallIds
+import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallLogEntry
+import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallOutcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +61,27 @@ class CallLogRoomTest {
         // Then
         assertEquals(listOf("call-open"), listed)
         assertEquals("the chat itself still shows its own calls", listOf("call-hidden"), store.observeFor("conv-hidden").first().map { it.callId })
+    }
+
+    @Test
+    fun `should open the row again for a call that was filed and then answered`() = runTest {
+        // Given a declined call
+        val id = CallIds.LOW_ID
+        fun entry(outcome: CallOutcome, connected: Boolean = false) = CallLogEntry(id, "conv-open", CallDirection.INCOMING, CallMedia.AUDIO, outcome, connected)
+        store.write(entry(CallOutcome.DECLINED))
+
+        // When it is answered after all, and lasts
+        now += 1_000
+        store.write(entry(CallOutcome.IN_PROGRESS))
+        assertNull(dao.get(id.value)?.endedAt)
+        now += 1_000
+        store.write(entry(CallOutcome.IN_PROGRESS, connected = true))
+        now += 60_000
+        store.write(entry(CallOutcome.ANSWERED, connected = true))
+
+        // Then it ends where it ended last
+        val row = checkNotNull(dao.get(id.value))
+        assertEquals(60_000, checkNotNull(row.endedAt) - checkNotNull(row.connectedAt))
     }
 
     @Test

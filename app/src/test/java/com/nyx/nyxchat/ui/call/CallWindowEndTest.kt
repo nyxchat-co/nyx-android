@@ -10,7 +10,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.WindowRecomposerFactory
 import androidx.compose.ui.platform.WindowRecomposerPolicy
-import androidx.lifecycle.ViewModelProvider
 import com.nyx.nyxchat.data.call.CallRuntime
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.data.gcall.GroupCallAnnouncerImpl
@@ -20,6 +19,7 @@ import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.CallVideo
+import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEnded
 import com.nyx.nyxchat.domain.call.model.CallFailure
@@ -217,9 +217,9 @@ class CallWindowEndTest {
         fun view(id: CallId) = CallView(id, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false)
         val talking = CallState(CallPhase.ACTIVE, view(CallIds.LOW_ID), waiting = view(CallIds.MID_ID))
         listOf(
-            Triple("the ring", CallState(CallPhase.UNLOCKING, view(CallIds.LOW_ID)), null),
-            Triple("a second caller", talking, CallIds.MID_ID),
-        ).forEach { (case, state, answered) ->
+            "the ring" to CallState(CallPhase.UNLOCKING, view(CallIds.LOW_ID)),
+            "a second caller" to talking.copy(waitingIntent = AnswerIntent.AWAITING_PIN),
+        ).forEach { (case, state) ->
             AskedKeyguard.asked = 0
             call.value = CallState(CallPhase.ACTIVE, view(CallIds.LOW_ID))
             val window = Robolectric.buildActivity(CallActivity::class.java).setup()
@@ -227,7 +227,6 @@ class CallWindowEndTest {
             assertEquals("no pad", 0, AskedKeyguard.asked)
 
             call.value = state
-            ViewModelProvider(window.get())[CallViewModel::class.java].setAnsweredSecond(answered)
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(case, 1, AskedKeyguard.asked)
             window.pause().stop().destroy()

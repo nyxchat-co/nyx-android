@@ -216,7 +216,11 @@ class TelecomCallAdapter @Inject constructor(
                 manager.addCall(
                     attributes,
                     { _ -> if (hooks == null && !runtime.get().handle(CallEvent.SystemAnswer)) surface.get().raiseRing(runtime.get().state.value.ringsWithSound) },
-                    { _ -> if (hooks != null) hooks.hangUp() else runtime.get().handle(CallEvent.HangUp) },
+                    { cause ->
+                        Logger.w(TAG, "Telecom ended the call, cause ${cause.code}")
+                        // The person's own refusal, on a car or a headset, declines; any other end of a ring says nothing to the caller
+                        if (hooks != null) hooks.hangUp() else runtime.get().handle(if (cause.code == DisconnectCause.REJECTED) CallEvent.HangUp else CallEvent.SystemEnded)
+                    },
                     // Not expected of a call registered without hold; one held all the same sends nothing until it is active again
                     { if (hooks != null) hooks.held(false) else runtime.get().setHeld(false) },
                     { if (hooks != null) hooks.held(true) else runtime.get().setHeld(true) },

@@ -40,6 +40,9 @@ enum class CallPhase {
      * under the `phoneCall` FGS (decision A). Ringing and the push-woken states are not engaged.
      */
     val isEngaged: Boolean get() = this == PREPARING || this == OFFERED || this == ACCEPTING || this == CONNECTING || this == ACTIVE || this == RECONNECTING
+
+    /** No call here: none yet, or the last one is over. */
+    val isIdle: Boolean get() = this == IDLE || this == ENDED
 }
 
 /**
@@ -92,6 +95,9 @@ enum class CallFailure {
     GROUP_CALL_UNAVAILABLE,
 }
 
+/** How far the person has got with answering one ring. */
+enum class AnswerIntent { NONE, AWAITING_PIN, AWAITING_ADDRESS, ANSWERING }
+
 /**
  * What the UI, Telecom and the call service observe. Commands that must run exactly once travel
  * as `CallEffect`s instead; everything that follows from the phase (the Telecom call, the FGS,
@@ -111,6 +117,8 @@ data class CallState(
     val pinRequested: Boolean = false,
     /** Answer was tapped and the app is open, on a device that uses Tor: the screen shows the IP warning while the call is fetched. */
     val asksAddress: Boolean = false,
+    /** How far the person has got with answering the [waiting] ring. */
+    val waitingIntent: AnswerIntent = AnswerIntent.NONE,
     /** The call is over, but its `end`, its TURN releases or its log write are still going out. */
     val finishing: Boolean = false,
     /** The mailbox links the calls in play hold: the current call, a waiting ring, and a call whose `end` or release is still going out. */
@@ -158,6 +166,9 @@ data class CallState(
      * rings, nor after a lock took the answer back.
      */
     val wantsRoute: Boolean get() = (phase == CallPhase.UNLOCKING && pinRequested) || phase == CallPhase.FETCHING
+
+    /** The PIN pad is for the second caller, answered on a locked phone: the PIN comes before the answer, as it does for a ring. */
+    val asksPinForSecond: Boolean get() = waitingIntent == AnswerIntent.AWAITING_PIN && secondCaller?.presentation == CallPresentation.GENERIC
 
     /** `CallActivity` shows the PIN pad: after Answer on a generic ring, whether it came from the push ring or an offer. */
     val showsPinPad: Boolean get() = phase == CallPhase.UNLOCKING || (pinRequested && phase == CallPhase.RINGING)

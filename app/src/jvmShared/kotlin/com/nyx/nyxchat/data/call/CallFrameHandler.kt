@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.websocket.CallFrameSink
 import com.nyx.nyxchat.data.websocket.InboundOrigin
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
@@ -49,6 +50,7 @@ class CallFrameHandler @Inject constructor(
                 // A verdict on the frame or a fault that redelivery will not change: settle it
                 Logger.w(TAG, "Call frame not unpacked (${e.javaClass.simpleName})")
                 deliveryId?.let(ack)
+                ringIdOf(frame).takeIf { origin == null }?.let { runtime.get().handle(CallEvent.RingRead(it, missed = true)) }
                 return
             }
             if (!CallSignalCodec.isCallType(unpacked.msgType)) {
@@ -69,23 +71,33 @@ class CallFrameHandler @Inject constructor(
                     return
                 }
             deliveryId?.let(ack)
-            val to = unpacked.to.firstOrNull() ?: return dropped("no recipient")
+            val ringId = ringIdOf(frame).takeIf { origin == null }
+
+            // A frame that rings and ends here still tells the ring its wake started that it was read, as a refused group ring does. The person
+            // hears of a missed call, but for a contact they blocked
+            suspend fun unrung(reason: String) {
+                dropped(reason)
+                val id = ringId ?: return
+                val blocked = unpacked.to.firstOrNull()?.let { peers.blocked(unpacked.from, it) } == true
+                runtime.get().handle(CallEvent.RingRead(id, missed = !blocked))
+            }
+            val to = unpacked.to.firstOrNull() ?: return unrung("no recipient")
             if (origin != null) {
                 if (!origin.isMailbox) return dropped("link is not a mailbox")
                 if (unpacked.to != listOf(origin.whistleDid)) return dropped("addressed to another account than its link")
             } else if (mailboxOnMain) {
-                return dropped("mailbox signal on the main socket")
+                return unrung("mailbox signal on the main socket")
             }
-            val body = JsonText.objectOf(unpacked.body) ?: return dropped("body is not JSON")
+            val body = JsonText.objectOf(unpacked.body) ?: return unrung("body is not JSON")
             val parsed = codec.parse(unpacked.msgType, body, unpacked.body.toByteArray(Charsets.UTF_8).size) as? CallSignalParseResult.Valid
-                ?: return dropped("signal failed validation")
+                ?: return unrung("signal failed validation")
             val peer = peers.inbound(unpacked.from, to)
                 ?: peers.live(unpacked.from, to, runtime.get().state.value.livePeers.peers)
-                ?: return dropped("no active direct chat for the pair")
+                ?: return unrung("no active direct chat for the pair")
             val signal = parsed.signal
             // The first device of the peer heard from settles the call; another device of the peer is not taken any more (protocol 10.4)
-            if (!routes.settle(signal.callId, unpacked.from)) return dropped("call is settled with another device")
-            val taken = runtime.get().onSignal(peer, signal, ageOf(frame), ringIdOf(frame).takeIf { origin == null })
+            if (!routes.settle(signal.callId, unpacked.from)) return unrung("call is settled with another device")
+            val taken = runtime.get().onSignal(peer, signal, ageOf(frame), ringId)
             if (taken && routes.isPlaced(signal.callId) && settlesOurCall(signal)) runtime.get().releaseOtherDevices(peer, signal.callId)
         } catch (e: CancellationException) {
             throw e

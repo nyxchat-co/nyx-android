@@ -4,13 +4,16 @@ import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.InboundOrigin
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.unpackedOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,6 +52,8 @@ class CallFrameHandlerTest {
     }
 
     private val frame = """{"delivery_id":"d1","lane":"call","age_ms":1840,"json":{"protected":"x"}}"""
+
+    private val ringing = frame.replace("\"json\"", "\"ring_id\":\"00000000000000ff\",\"json\"")
 
     @Test
     fun `should leave a frame unacked while navia is closed`() = runTest {
@@ -198,6 +203,47 @@ class CallFrameHandlerTest {
         handOver(frame, wide)
 
         verify(runtime, never()).onSignal(any(), any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun `should end the ring of a frame dropped before the call, quietly for a blocked contact only`() = runTest {
+        data class Case(val name: String, val body: String, val told: Boolean?, val chat: Boolean = true, val blocked: Boolean = false, val from: List<String> = listOf("did:peer:2.EzPhone"), val link: Boolean = false, val named: Boolean = true)
+        whenever(runtime.state).thenReturn(MutableStateFlow(CallState()))
+        whenever(navia.isMailboxDidIfOpen(any())).thenReturn(false)
+        for (case in listOf(
+            Case("no chat for the pair", callBody, told = true, chat = false),
+            Case("a blocked contact", callBody, told = false, chat = false, blocked = true),
+            Case("another device has the call", callBody, told = true, from = listOf("did:peer:2.EzPhone", "did:peer:2.EzTablet")),
+            Case("unreadable signal", "[]", told = true),
+            Case("handed to the call", callBody, told = null),
+            Case("no ring id", "[]", told = null, named = false),
+            Case("on a mailbox link", "[]", told = null, link = true),
+        )) {
+            clearInvocations(runtime)
+            val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer })
+            whenever(peers.inbound(any(), any())).thenReturn(CallPeer("c1", "did:peer:2.EzOwnDid", "did:peer:2.EzPeerDid").takeIf { case.chat })
+            whenever(peers.blocked(any(), any())).thenReturn(case.blocked)
+            val raw = if (case.named) ringing else frame
+
+            for (from in case.from) {
+                whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", CallSignalCodec.TYPE_ANSWER, body = case.body, from = from, to = listOf(BOX)))
+                handler.onCallFrame(raw, LinkOrigin(BOX, isMailbox = true).takeIf { case.link }) { acked += it }
+            }
+
+            val events = argumentCaptor<CallEvent>()
+            verify(runtime, times(if (case.told == null) 0 else 1)).handle(events.capture())
+            assertEquals(case.name, listOfNotNull(case.told?.let { CallEvent.RingRead(255, missed = it) }), events.allValues)
+        }
+    }
+
+    @Test
+    fun `should end the ring of a frame that cannot be unpacked`() = runTest {
+        whenever(navia.unpackIfOpen(any())).thenThrow(IllegalArgumentException("bad"))
+
+        handler.onCallFrame(ringing, null) { acked += it }
+
+        assertEquals(listOf("d1"), acked)
+        verify(runtime).handle(CallEvent.RingRead(255, missed = true))
     }
 
     private val callBody = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"rev":1,"sdp":"v=0","media":["audio"]}"""

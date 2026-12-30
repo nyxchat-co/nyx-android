@@ -396,9 +396,14 @@ constructor(
         if (unlocked) validatePin(pin, mayAskPhone = false)
     }
 
-    override fun onCleared() {
+    /** The digits and a PIN on hold leave memory: the pad is gone for good, which this view model may outlive. */
+    fun forgetTypedPin() {
         pinOnHold = null
         typedPin = ""
+    }
+
+    override fun onCleared() {
+        forgetTypedPin()
         super.onCleared()
     }
 

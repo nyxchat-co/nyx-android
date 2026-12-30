@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.call
 
+import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallEnded
@@ -941,6 +942,163 @@ class CallManagerIncomingTest {
             assertEquals(case.name, case.answers, answered)
             assertEquals(case.name, if (case.answers) CallIds.OTHER_ID else CallIds.MID_ID, device.state.call?.callId)
             assertEquals(case.name, if (case.answers) 1 else 0, device.sent().size)
+        }
+    }
+
+    @Test
+    fun `a second caller answered at the PIN pad is waited for as long as they ring`() = runTest {
+        class Row(val case: String, val pinAfterMs: Long, val answers: Boolean, val asksPin: Boolean = true, val tapped: Boolean = true, val meanwhile: suspend (CallHarness) -> Unit = {})
+        val lockNyx: suspend (CallHarness) -> Unit = { it.handle(CallEvent.AppLocked) }
+        val rows = listOf(
+            Row("answered", pinAfterMs = 59_999, answers = true),
+            Row("nobody answered", pinAfterMs = 50_000, answers = false, asksPin = false, tapped = false),
+            Row("past their own ring", pinAfterMs = 60_000, answers = false),
+            Row("the phone locks again over the pad", pinAfterMs = 55_000, answers = true, meanwhile = {
+                it.environment.keyguardLocked = false
+                it.handle(CallEvent.LockStateChanged)
+                it.environment.keyguardLocked = true
+                it.handle(CallEvent.LockStateChanged)
+            }),
+            Row("Nyx locks and takes the answer back", pinAfterMs = 1_000, answers = true, asksPin = false, meanwhile = lockNyx),
+        )
+        for (row in rows) {
+            // Given a locked phone with a call on, and a second caller whose Answer brought up the PIN pad
+            val device = CallHarness(this)
+            device.answerUntilActive(CallIds.MID_ID)
+            device.environment.keyguardLocked = true
+            device.handle(CallEvent.LockStateChanged)
+            device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+            if (row.tapped) device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+            row.meanwhile(device)
+
+            // Then
+            assertEquals(row.case, row.asksPin, device.state.asksPinForSecond)
+
+            // When
+            device.advance(row.pinAfterMs)
+            device.handle(CallEvent.PinVerified)
+
+            // Then
+            assertEquals(row.case, row.answers, device.handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = false)))
+        }
+    }
+
+    @Test
+    fun `the second caller answered at the PIN pad keeps it when the first call ends, and the PIN answers`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.environment.keyguardLocked = true
+        device.handle(CallEvent.LockStateChanged)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+        device.advance(55_000)
+
+        // When the first caller hangs up
+        device.receive(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))
+
+        // Then
+        assertTrue(device.state.showsPinPad)
+        device.handle(CallEvent.PinVerified)
+        assertEquals(CallPhase.ACCEPTING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+    }
+
+    @Test
+    fun `a second caller whose Answer is being asked through is not missed when the first call ends`() = runTest {
+        // Given an Answer on the card, which the card takes back while it asks about the address or the microphone
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+        device.handle(CallEvent.AnswerTakenBack)
+        device.advance(55_000)
+
+        // When the first caller hangs up
+        device.receive(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))
+        testScheduler.runCurrent()
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+    }
+
+    @Test
+    fun `a second caller's pad does not follow them to an unlocked phone`() = runTest {
+        // Given a tap on the locked card, then the phone unlocked without the pad
+        val device = CallHarness(this)
+        device.answerUntilActive(CallIds.MID_ID)
+        device.environment.keyguardLocked = true
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+        device.environment.keyguardLocked = false
+        device.handle(CallEvent.LockStateChanged)
+
+        // When
+        device.receive(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))
+
+        // Then
+        assertEquals(CallPhase.RINGING, device.state.phase)
+        assertTrue(device.state.ringsAloud)
+    }
+
+    @Test
+    fun `an Answer taken back at the pad lets the ring ring aloud again`() = runTest {
+        class Row(val case: String, val phase: CallPhase, val pad: suspend CallHarness.() -> Unit)
+        listOf(
+            Row("a push ring", CallPhase.PENDING_UNLOCK) {
+                environment.keyguardLocked = true
+                handle(CallEvent.RingWake(sentTimeMs = 0, networkNowMs = null, ringId = 1))
+                handle(CallEvent.AnswerTapped)
+            },
+            Row("an offer", CallPhase.RINGING) {
+                environment.keyguardLocked = true
+                receive(offer(CallIds.MID_ID))
+                handle(CallEvent.AnswerTapped)
+            },
+            Row("a second caller after the first call ended", CallPhase.RINGING) {
+                answerUntilActive(CallIds.MID_ID)
+                environment.keyguardLocked = true
+                receive(offer(CallIds.OTHER_ID), from = CAROL)
+                handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+                receive(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))
+            },
+        ).forEach { row ->
+            // Given the PIN pad
+            val device = CallHarness(this)
+            row.pad(device)
+            assertTrue(row.case, device.state.showsPinPad)
+
+            // When
+            assertTrue(row.case, device.handle(CallEvent.AnswerTakenBack))
+
+            // Then
+            assertEquals(row.case, row.phase, device.state.phase)
+            assertTrue(row.case, device.state.ringsAloud)
+            assertFalse(row.case, device.state.showsPinPad)
+        }
+    }
+
+    @Test
+    fun `a keyguard that locked without an event takes the Answer back at the next event or timer`() = runTest {
+        class Row(val case: String, val next: suspend CallHarness.() -> Unit)
+        listOf(
+            Row("an event") { handle(CallEvent.NetworkChanged) },
+            Row("a timer") { advance(5_000) },
+        ).forEach { row ->
+            // Given a second caller answered on the unlocked phone, with a timer of the first call running
+            val device = CallHarness(this)
+            device.answerUntilActive(CallIds.MID_ID)
+            device.handle(CallEvent.IceDisconnected(CallIds.MID_ID))
+            device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+            device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+
+            // When the keyguard locks with nothing to say so
+            device.environment.keyguardLocked = true
+            row.next(device)
+
+            // Then
+            assertEquals(row.case, AnswerIntent.NONE, device.state.waitingIntent)
         }
     }
 
