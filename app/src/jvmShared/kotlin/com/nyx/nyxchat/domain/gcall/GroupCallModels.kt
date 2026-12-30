@@ -142,6 +142,9 @@ object GroupCallRules {
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
 
+    /** A start that sat this long in the queue has its room looked at before it rings: the call may be over by now. */
+    const val PEEK_MIN_AGE_MS = 2_000L
+
     /** A starter's ring to a member leaves up to this long after the start. */
     const val RING_SPREAD_MAX_MS = 3_000L
 
@@ -163,4 +166,9 @@ object GroupCallRules {
     const val SECRET_BYTES = 32
     const val PID_HEX_CHARS = 32
     const val ROOM_HEX_CHARS = 32
+
+    /** Whether a chat takes a ring at [now]: not muted at all, a timed mute included, not hidden, and no group too large to ring ([members], 0 for a direct chat). */
+    fun rings(mutedUntil: Long?, hidden: Boolean, members: Int, now: Long): Boolean = !hidden &&
+        members <= RING_MAX_MEMBERS &&
+        (mutedUntil == null || mutedUntil <= now)
 }

@@ -16,7 +16,7 @@ enum class CallMedia {
 
     /**
      * This media, without video unless [other] has it too: what an answer may send when the
-     * offer asked for [other] (the calls protocol, an answer "may drop video", the glare loser answers
+     * offer asked for [other] (by the protocol an answer "may drop video", and the glare loser answers
      * with only what its own user chose).
      */
     fun coerceAtMost(other: CallMedia): CallMedia = if (this == VIDEO && other == VIDEO) VIDEO else AUDIO

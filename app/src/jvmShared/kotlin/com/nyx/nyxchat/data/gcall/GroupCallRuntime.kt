@@ -52,6 +52,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -95,7 +96,7 @@ class GroupCallRuntime @Inject constructor(
     private val engagement: CallEngagement,
     private val system: dagger.Lazy<CallSystem>,
     private val surface: dagger.Lazy<CallSurface>,
-    private val clock: CallClock,
+    private val monotonic: CallClock,
     private val mailboxes: dagger.Lazy<MailboxLinks>,
     private val routeStore: MediatorRouteStore,
     private val conversations: dagger.Lazy<ConversationDao>,
@@ -106,7 +107,7 @@ class GroupCallRuntime @Inject constructor(
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
-    private val manager = GroupCallManager(atPhone = { screenVisible && !auth.get().isLocked.value }, clock = clock::elapsedRealtimeMs)
+    private val manager = GroupCallManager(atPhone = { screenVisible && !auth.get().isLocked.value }, clock = monotonic::elapsedRealtimeMs)
     override val state: StateFlow<GroupCallState> = manager.state
 
     override val available: StateFlow<Boolean> = control.connection
@@ -125,6 +126,10 @@ class GroupCallRuntime @Inject constructor(
         var failedJoins = 0
         var keys: GroupCallKeys? = null
         var held = false
+
+        /** The members but us, by their group DID. */
+        @Volatile
+        var roster: Map<String, RosterEntry> = emptyMap()
 
         /** The call holds its room's route, given back once when it ends. */
         var holdsRoom = false
@@ -272,7 +277,7 @@ class GroupCallRuntime @Inject constructor(
         val before = calls.observeFor(groupId).firstOrNull().orEmpty().map { it.callId }
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
         val next = Live(record, secret, ourDid, warned)
-        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(groupId, ourDid), replaces)).also { if (it == null) watch(next, before) }
+        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(next), replaces)).also { if (it == null) watch(next, before) }
     }
 
     override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
@@ -282,7 +287,8 @@ class GroupCallRuntime @Inject constructor(
         val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
         if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
-        begin(Live(call, call.secret!!, ourDid, warned), GroupCallEvent.Join(call, ourDid, rosterOf(call.groupId, ourDid), join.origin, join.video, replaces))
+        val next = Live(call, call.secret!!, ourDid, warned)
+        begin(next, GroupCallEvent.Join(call, ourDid, rosterOf(next), join.origin, join.video, replaces))
     }
 
     /** What stands in the way of any group call on this device now, or null; the call [replaces], whose room is left already, does not. */
@@ -371,15 +377,22 @@ class GroupCallRuntime @Inject constructor(
 
     /** One effect that fails, as one that writes does once the lock has closed the database, is not the end of the others: the next call needs them all. */
     private suspend fun attempt(effect: GroupCallEffect) {
-        try {
+        val done = guarded("Group call ${effect.javaClass.simpleName} not carried out", failed = false) {
             carryOut(effect)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Group call ${effect.javaClass.simpleName} not carried out (${e.javaClass.simpleName})")
-            // Nobody was told of the call, so nobody would ever come
-            if (effect is GroupCallEffect.AnnounceStart && liveOf(effect.start.callId) != null) hangUp()
+            true
         }
+        // Nobody was told of the call, so nobody would ever come
+        if (!done && effect is GroupCallEffect.AnnounceStart && liveOf(effect.start.callId) != null) hangUp()
+    }
+
+    /** What [block] returns, or [failed] after a failure that is logged by its type under [what]. A cancellation goes on. */
+    private inline fun <T> guarded(what: String, failed: T, block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "$what (${e.javaClass.simpleName})")
+        failed
     }
 
     /** The call [callId] while it is the one we are in: an effect of the last one can still be on its way when the next begins. */
@@ -393,15 +406,7 @@ class GroupCallRuntime @Inject constructor(
                 // A start is a waking frame: it leaves now, not with whatever next flushes the outbox. One that does not
                 // leave stays owed, and the next connect sends it.
                 if (outbox.get().startGroupCall(effect.start)) {
-                    scope.launch {
-                        try {
-                            outbox.get().flush()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Logger.w(TAG, "Group call start not sent yet (${e.javaClass.simpleName})")
-                        }
-                    }
+                    scope.launch { guarded("Group call start not sent yet", failed = Unit) { outbox.get().flush() } }
                 }
             }
             is GroupCallEffect.AnnounceEnd -> {
@@ -409,13 +414,7 @@ class GroupCallRuntime @Inject constructor(
                 calls.end(effect.callId, now())
                 // Right after the start this stops the ring of every member; later the end waits for another frame to each of them
                 endJob = scope.launch {
-                    try {
-                        outbox.get().flush()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Logger.w(TAG, "Group call end not sent yet (${e.javaClass.simpleName})")
-                    }
+                    guarded("Group call end not sent yet", failed = Unit) { outbox.get().flush() }
                     // They wait a moment of their own, and need the session as the end does
                     rings.get().awaitCancels(effect.callId)
                 }
@@ -462,15 +461,10 @@ class GroupCallRuntime @Inject constructor(
 
     /** Another call of the group may have begun while the person waited in an empty one: it is joined, else a new one starts. */
     private suspend fun replace(left: GroupCallEffect.StartInstead, warned: Boolean) {
-        val refused = try {
+        val refused = guarded("Group call not replaced", failed = GroupCallFailure.UNAVAILABLE) {
             val other = callToJoin(left.groupId, except = left.callId)
             val video = manager.state.value.self.cameraOn
             if (other != null) join(GroupCallJoin(other, GroupCallOrigin.CALL_BUTTON, video), warned, left.callId) else start(left.groupId, video, warned, left.callId)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Group call not replaced (${e.javaClass.simpleName})")
-            GroupCallFailure.UNAVAILABLE
         }
         if (refused != null) manager.handle(GroupCallEvent.NotReplaced(left.callId))
     }
@@ -506,7 +500,7 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun connect(current: Live) {
         val grant = current.grant ?: return
         val pid = current.pid ?: return
-        val roster = { rosterDids(current) }
+        val roster = { current.roster.keys }
         val keys = GroupCallKeys(current.secret, current.ourDid, current.call.callId, pid, roster, cipher.get(), media.frameKeys)
         current.keys = keys
         current.plan = GroupCallKeyPlan()
@@ -534,15 +528,10 @@ class GroupCallRuntime @Inject constructor(
         media.connect(grant, pid, current.call.callId.toByteArray(Charsets.UTF_8)) { current.confirmed && live === current && manager.state.value.isEngaged }
     }
 
-    @Volatile
-    private var roster: Map<String, RosterEntry> = emptyMap()
-
-    private fun rosterDids(current: Live): Collection<String> = roster.keys
-
-    private suspend fun rosterOf(groupId: String, ourDid: String): Map<String, RosterEntry> {
-        val members = groups.get().getGroupMembers(groupId).firstOrRefusal()
-        roster = members.filter { it.groupDid != ourDid }.associate { it.groupDid to it.entry() }
-        return roster
+    private suspend fun rosterOf(current: Live): Map<String, RosterEntry> {
+        val members = groups.get().getGroupMembers(current.call.groupId).firstOrRefusal()
+        current.roster = members.filter { it.groupDid != current.ourDid }.associate { it.groupDid to it.entry() }
+        return current.roster
     }
 
     private fun GroupMember.entry() = RosterEntry(shownName, picture, chatId, firstDid)
@@ -568,11 +557,11 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallMediaEvent.Data -> when (val result = keys.receive(event.pid, event.payload)) {
                 is GroupCallKeys.Result.Proven -> {
                     proved(current, event.pid, result.memberDid)
-                    step(current, keys, GroupCallKeyPlan.Event.KeyReceived(event.pid, result.memberDid, clock.elapsedRealtimeMs()))
+                    step(current, keys, GroupCallKeyPlan.Event.KeyReceived(event.pid, result.memberDid, monotonic.elapsedRealtimeMs()))
                 }
                 is GroupCallKeys.Result.Needed -> {
                     proved(current, event.pid, result.memberDid)
-                    step(current, keys, GroupCallKeyPlan.Event.NeedReceived(event.pid, result.memberDid, clock.elapsedRealtimeMs()))
+                    step(current, keys, GroupCallKeyPlan.Event.NeedReceived(event.pid, result.memberDid, monotonic.elapsedRealtimeMs()))
                 }
                 GroupCallKeys.Result.Dropped -> Unit
             }
@@ -580,7 +569,7 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallMediaEvent.RemoteState -> manager.handle(GroupCallEvent.RemoteState(event.pid, event.muted, event.camera))
             is GroupCallMediaEvent.RemoteScreen -> manager.handle(GroupCallEvent.RemoteScreen(event.pid, event.sharing))
             GroupCallMediaEvent.ScreenShareEnded -> manager.handle(GroupCallEvent.ScreenShareEnded)
-            is GroupCallMediaEvent.FrameFailure -> if (event.failing) step(current, keys, GroupCallKeyPlan.Event.KeyMissing(event.pid, clock.elapsedRealtimeMs()))
+            is GroupCallMediaEvent.FrameFailure -> if (event.failing) step(current, keys, GroupCallKeyPlan.Event.KeyMissing(event.pid, monotonic.elapsedRealtimeMs()))
         }
     }
 
@@ -593,7 +582,7 @@ class GroupCallRuntime @Inject constructor(
         } else {
             seen(current, pid)
         }
-        val now = clock.elapsedRealtimeMs()
+        val now = monotonic.elapsedRealtimeMs()
         step(current, keys, if (existing) GroupCallKeyPlan.Event.PeerPresent(pid, member, now) else GroupCallKeyPlan.Event.PeerJoined(pid, member, now))
     }
 
@@ -614,7 +603,7 @@ class GroupCallRuntime @Inject constructor(
         current.unmapped.remove(pid)
         current.keyed.remove(pid)
         manager.handle(GroupCallEvent.RemoteLeft(pid))
-        step(current, keys, GroupCallKeyPlan.Event.PeerLeft(pid, clock.elapsedRealtimeMs()))
+        step(current, keys, GroupCallKeyPlan.Event.PeerLeft(pid, monotonic.elapsedRealtimeMs()))
     }
 
     /** The room came back with the same pseudonym: who is in it is looked at again, our key goes to everyone proven and a `need` to all. */
@@ -624,7 +613,7 @@ class GroupCallRuntime @Inject constructor(
             val room = media.participants() - current.leftPids
             (current.present + current.unmapped.keys).filter { it !in room }.forEach { departed(current, keys, it) }
             room.filter { it !in current.present && it !in current.unmapped }.forEach { appeared(current, keys, it, existing = false) }
-            step(current, keys, GroupCallKeyPlan.Event.Resend(clock.elapsedRealtimeMs()))
+            step(current, keys, GroupCallKeyPlan.Event.Resend(monotonic.elapsedRealtimeMs()))
         }
     }
 
@@ -661,14 +650,7 @@ class GroupCallRuntime @Inject constructor(
     }
 
     private suspend fun send(outgoing: Outgoing) {
-        val packet = try {
-            outgoing.message?.invoke()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Group call key not sealed (${e.javaClass.simpleName})")
-            null
-        }
+        val packet = guarded("Group call key not sealed", failed = null) { outgoing.message?.invoke() }
         media.sendData(outgoing.to, packet ?: outgoing.keys.cover(outgoing.to))
     }
 
@@ -676,7 +658,7 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun runPlan(current: Live, keys: GroupCallKeys) {
         while (true) {
             val wait = current.keysLock.withLock {
-                val now = clock.elapsedRealtimeMs()
+                val now = monotonic.elapsedRealtimeMs()
                 val due = current.plan.nextDue
                 if (due != null && due <= now) {
                     step(current, keys, GroupCallKeyPlan.Event.Tick(now))
@@ -704,16 +686,16 @@ class GroupCallRuntime @Inject constructor(
                 }
                 current.keysLock.withLock {
                     val next = members.filter { it.groupDid != current.ourDid }.associate { it.groupDid to it.entry() }
-                    val gone = roster.keys - next.keys
+                    val gone = current.roster.keys - next.keys
                     val pids = keys.pidsOf(gone, current.present)
-                    roster = next
+                    current.roster = next
                     manager.handle(GroupCallEvent.Roster(next))
                     pids.forEach { departed(current, keys, it) }
                     current.unmapped.keys.toList().forEach { pid ->
                         val member = keys.memberOf(pid) ?: return@forEach
                         current.unmapped.remove(pid)
                         seen(current, pid)
-                        step(current, keys, GroupCallKeyPlan.Event.Mapped(pid, member, clock.elapsedRealtimeMs()))
+                        step(current, keys, GroupCallKeyPlan.Event.Mapped(pid, member, monotonic.elapsedRealtimeMs()))
                     }
                 }
             }
@@ -728,11 +710,11 @@ class GroupCallRuntime @Inject constructor(
     private fun watch(current: Live, before: List<String>) {
         watchJob?.cancel()
         watchJob = scope.launch {
-            val startedAt = clock.elapsedRealtimeMs()
+            val startedAt = monotonic.elapsedRealtimeMs()
             val known = before.toHashSet()
             val asked = ConcurrentSkipListMap<String, Deferred<Boolean>>()
             calls.observeFor(current.call.groupId).collect { all ->
-                val seenAt = clock.elapsedRealtimeMs()
+                val seenAt = monotonic.elapsedRealtimeMs()
                 if (seenAt - startedAt >= GroupCallManager.OWN_START_MOVE_MS) return@collect
                 all.filter { it.status == GroupCallStatus.LIVE && it.callId < current.call.callId && known.add(it.callId) }.sortedBy { it.callId }.forEach { lower ->
                     val on = async { isOn(lower) }
@@ -788,13 +770,7 @@ class GroupCallRuntime @Inject constructor(
         sendJob = null
         watchJob = null
         rosterJob = null
-        try {
-            media.disconnect()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Group call room not closed (${e.javaClass.simpleName})")
-        }
+        guarded("Group call room not closed", failed = Unit) { media.disconnect() }
         releaseRoom(current)
         current.keys = null
         current.sends = null

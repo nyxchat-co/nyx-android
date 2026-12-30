@@ -11,12 +11,8 @@ import android.os.PowerManager
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
-import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,27 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPhase
-import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
-import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
 import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
-import com.nyx.nyxchat.ui.security.LocalScreenSecurity
-import com.nyx.nyxchat.ui.security.applyScreenSecurity
-import com.nyx.nyxchat.ui.security.excludeFromAutofill
-import com.nyx.nyxchat.ui.security.hideRecentsThumbnail
-import com.nyx.nyxchat.ui.theme.MyApplicationTheme
-import com.nyx.nyxchat.ui.theme.applyWindowTheme
-import com.nyx.nyxchat.ui.theme.nyxColorsFor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -77,11 +63,18 @@ class CallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
-        applyWindowTheme(nyxColorsFor(ThemeMode.DARK))
-        window.applyScreenSecurity(observeScreenSecurity().value)
-        window.excludeFromAutofill()
-        hideRecentsThumbnail()
-        lifecycleScope.launch { observeScreenSecurity().collect(window::applyScreenSecurity) }
+        setCallWindowContent(observeScreenSecurity) {
+            // Notices of its own: what the app says elsewhere has no place over a lock screen
+            CompositionLocalProvider(LocalInAppNotifier provides notifier) {
+                CallRoot(
+                    viewModel = viewModel,
+                    onClose = ::close,
+                    onPinAccepted = chatAfterCall::onPinAccepted,
+                    compact = inPip,
+                )
+            }
+            NyxNotificationHost(notifier, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+        }
         // Before the notification's Answer is sent, so that it sees the call answered
         lifecycleScope.launch { viewModel.state.collect(chatAfterCall::follow) }
         if (savedInstanceState == null) act(intent)
@@ -89,27 +82,6 @@ class CallActivity : ComponentActivity() {
         // The ended screen of a call that needs a subscription asks for the paywall, so it stays until it is seen
         closeWhenEndedUnseen(viewModel.state.map { (it.phase == CallPhase.ENDED && it.ended?.failure != CallFailure.NEEDS_SUBSCRIPTION) || it.handOver != null }, ::close)
         onBackPressedDispatcher.addCallback(this) { close() }
-        setContent {
-            val screenSecurity by observeScreenSecurity().collectAsStateWithLifecycle()
-            MyApplicationTheme(themeMode = ThemeMode.DARK) {
-                CompositionLocalProvider(LocalScreenSecurity provides screenSecurity) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        ModalHazeWindow {
-                            // Notices of its own: what the app says elsewhere has no place over a lock screen
-                            CompositionLocalProvider(LocalInAppNotifier provides notifier) {
-                                CallRoot(
-                                    viewModel = viewModel,
-                                    onClose = ::close,
-                                    onPinAccepted = chatAfterCall::onPinAccepted,
-                                    compact = inPip,
-                                )
-                            }
-                            NyxNotificationHost(notifier, Modifier.align(Alignment.TopCenter).statusBarsPadding())
-                        }
-                    }
-                }
-            }
-        }
     }
 
     override fun onNewIntent(intent: Intent) {

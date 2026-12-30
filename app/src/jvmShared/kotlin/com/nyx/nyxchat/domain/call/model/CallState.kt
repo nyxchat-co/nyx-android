@@ -63,7 +63,7 @@ enum class CallPresentation { GENERIC, NAMED }
 enum class CallOutcome { IN_PROGRESS, ANSWERED, MISSED, DECLINED, CANCELLED, FAILED, BUSY }
 
 /**
- * Why a call failed, for the user-facing reason of the calls protocol. The transport maps a NACK code onto
+ * Why a call failed, which picks the reason the user is shown. The transport maps a NACK code onto
  * it after its own single resend.
  */
 enum class CallFailure {

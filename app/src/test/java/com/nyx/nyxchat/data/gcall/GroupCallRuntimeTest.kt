@@ -250,7 +250,7 @@ class GroupCallRuntimeTest {
             engagement = engagement,
             system = { system },
             surface = { mock() },
-            clock = { testScheduler.currentTime },
+            monotonic = { testScheduler.currentTime },
             mailboxes = { mailboxes },
             routeStore = mock<MediatorRouteStore> {
                 on { isTor } doAnswer { tor.value }

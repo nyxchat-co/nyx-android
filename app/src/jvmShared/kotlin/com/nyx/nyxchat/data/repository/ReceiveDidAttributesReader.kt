@@ -105,7 +105,7 @@ class ReceiveDidAttributesReader internal constructor(
         // DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
         val ringKey = ringKeyOf(groupId, deviceOrRoot) ?: return attrs.copy(call = false)
         // A group call's ring is all that reaches this DID by its verifier: while none may ring here nobody is to pay for one
-        if (attrs.wake.isEmpty() || !rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())) return attrs.copy(call = false)
+        if (attrs.wake.isEmpty() || !GroupCallRules.rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())) return attrs.copy(call = false)
         return attrs.copy(call = true, callAuth = GroupRingToken.verifierOf(ringKey, deviceOrRoot), wake = attrs.wake + WakeType.RING)
     }
 
@@ -129,7 +129,7 @@ class ReceiveDidAttributesReader internal constructor(
     private fun callable(row: Conversation, attrs: AdvertiseAttrs): AdvertiseAttrs {
         val peer = row.participants.firstOrNull { !it.isCurrentUser }?.userId
         return if (!row.blocked && peer != null) {
-            attrs.copy(call = true, callPeer = peer, wake = if (attrs.wake.isEmpty() || !rings(row.mutedUntil, row.isHidden, members = 0, now())) attrs.wake else attrs.wake + WakeType.RING)
+            attrs.copy(call = true, callPeer = peer, wake = if (attrs.wake.isEmpty() || !GroupCallRules.rings(row.mutedUntil, row.isHidden, members = 0, now())) attrs.wake else attrs.wake + WakeType.RING)
         } else {
             attrs.copy(call = false)
         }
@@ -142,11 +142,4 @@ class ReceiveDidAttributesReader internal constructor(
         .filter { row -> row.type == type && row.participants.any { it.isCurrentUser && it.userId == did } }
         .sortedBy { if (it.status == ConversationStatus.ACTIVE) 0 else 1 }
         .firstOrNull()
-
-    companion object {
-        /** Whether a chat takes a ring now: not muted at all, a timed mute included, not hidden, and no group too large to ring ([members], 0 for a direct chat). */
-        internal fun rings(mutedUntil: Long?, hidden: Boolean, members: Int, now: Long): Boolean = !hidden &&
-            members <= GroupCallRules.RING_MAX_MEMBERS &&
-            (mutedUntil == null || mutedUntil <= now)
-    }
 }

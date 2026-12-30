@@ -4,6 +4,12 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.WindowRecomposerFactory
+import androidx.compose.ui.platform.WindowRecomposerPolicy
 import androidx.lifecycle.ViewModelProvider
 import com.nyx.nyxchat.data.call.CallRuntime
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
@@ -26,6 +32,8 @@ import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.domain.call.model.LivePeers
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
+import com.nyx.nyxchat.domain.gcall.GroupCallJoin
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
@@ -37,7 +45,13 @@ import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -47,6 +61,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -229,6 +244,41 @@ class CallWindowEndTest {
         companion object {
             var asked = 0
         }
+    }
+
+    @Test
+    @OptIn(InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+    fun `the group's chat opens after a call that was answered with Nyx closed, in a window that was recreated meanwhile`() {
+        whenever(lockObserver.checkLockDeadline()).thenReturn(true)
+        groupCall.value = GroupCallState(GroupCallPhase.ACTIVE, callId = "c", groupId = "g")
+        // The ended screen stays for a moment before the window closes, on a clock of the test's own
+        val scheduler = TestCoroutineScheduler()
+        val frames = BroadcastFrameClock()
+        val composition = CoroutineScope(StandardTestDispatcher(scheduler) + frames)
+        fun settle() = repeat(3) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Snapshot.sendApplyNotifications()
+            scheduler.runCurrent()
+            frames.sendFrame(scheduler.currentTime)
+        }
+        val recomposers = WindowRecomposerFactory { Recomposer(composition.coroutineContext).also { composition.launch { it.runRecomposeAndApplyChanges() } } }
+
+        WindowRecomposerPolicy.withFactory(recomposers) {
+            val answer = GroupCallActivity.join(RuntimeEnvironment.getApplication(), GroupCallJoin("c", GroupCallOrigin.RING))
+            val window = Robolectric.buildActivity(GroupCallActivity::class.java, answer).setup()
+            settle()
+            window.recreate()
+            settle()
+
+            groupCall.value = GroupCallState(GroupCallPhase.ENDED, callId = "c", groupId = "g", connectedAtElapsedMs = 1)
+            settle()
+            scheduler.advanceTimeBy(5_000)
+            settle()
+
+            assertEquals(true, window.get().isFinishing)
+        }
+        composition.cancel()
+        assertEquals("g", chatRequests.claim())
     }
 
     @Test

@@ -109,7 +109,9 @@ class GroupRingSender internal constructor(
         if (clock() - queuedAt > GroupCallRules.RING_MAX_AGE_MS) return
         guarded(callId) {
             delay(spreadMs())
-            if (memberCount(groupId) > GroupCallRules.RING_MAX_MEMBERS || rootOf(recipient) == rootOf(ourRoot) || !rings(callId)) return@guarded
+            // The size alone: our own mute or hiding of the chat says nothing about the member's ring
+            val fits = GroupCallRules.rings(mutedUntil = null, hidden = false, members = memberCount(groupId), now = clock())
+            if (!fits || rootOf(recipient) == rootOf(ourRoot) || !rings(callId)) return@guarded
             val ringKey = ringKeyOf(groupId, recipient) ?: return@guarded
             // The ring lasts what is left of the start's 45 s, read after the lookups above
             val ttlS = (GroupCallRules.RING_MAX_AGE_MS - (clock() - queuedAt)).coerceAtLeast(0) / 1_000

@@ -5,13 +5,15 @@ import androidx.lifecycle.ViewModel
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.ui.StartedActivities
 import com.nyx.nyxchat.ui.notification.PendingChatRequestStore
 import com.nyx.nyxchat.ui.share.ShareIntake
 
 /**
- * Where the person goes when the 1:1 calls of one window are over: to the chat of the last one that was answered in it and connected, if Nyx was
- * closed or locked then, and otherwise back to where they were. A ViewModel, so that a recreated window still knows.
+ * Where the person goes when the calls of one window are over: to the chat of the last one that was answered in it and connected, if Nyx was
+ * closed or locked then, and otherwise back to where they were. A ViewModel, so that a recreated window still knows. The 1:1 window
+ * [follow]s its calls; the group window notes how it joined and decides as it closes (`chatAfterCall` there).
  */
 internal class ChatAfterCall(
     private val appIsOpen: () -> Boolean = { StartedActivities.appIsOpen },
@@ -22,6 +24,14 @@ internal class ChatAfterCall(
 
     /** [appStarts] when a call was answered with Nyx closed or locked; null while none was. */
     private var startsAtAnswer: Int? = null
+
+    /** The group call of the window was answered from its ring while Nyx had no window of its own to go back to. */
+    var groupAnsweredClosed = false
+        private set
+
+    fun onGroupJoin(origin: GroupCallOrigin) {
+        groupAnsweredClosed = origin == GroupCallOrigin.RING && !appIsOpen()
+    }
 
     fun onPinAccepted() {
         startsAtAnswer = appStarts()
