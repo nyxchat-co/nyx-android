@@ -399,6 +399,16 @@ interface GroupRepository {
     ): Result<GroupLeaveOutcome>
 
     /**
+     * Records a `group-refused`: [inviterGroupDid] says that it did not take us into [groupId] (`docs/protocols/groups.md`,
+     * "A refused accept"). The caller has already checked that Navia authenticated the sender. The group closes here, as after
+     * a removal, when that sender invited us, the invite named somebody else as the creator, this device holds no row for the
+     * creator and knows no other current member. Anything else changes nothing.
+     *
+     * @return success with whether the group was closed; failure only when a read or write throws.
+     */
+    suspend fun recordInviteRefused(groupId: String, inviterGroupDid: String): Result<Boolean>
+
+    /**
      * Records a `group-remove` (`docs/protocols/groups.md`, "Leaving and removal"): [senderGroupDid] removed
      * [removedGroupDid] from [groupId].
      *

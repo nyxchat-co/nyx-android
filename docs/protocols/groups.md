@@ -88,20 +88,28 @@ creator, removals that pass the other checks are held (up to 64 per member-sende
 group) and applied when a roster names the creator.
 
 **A refused accept.** An accept the inviter refuses, because the group is full or because the creator removed the
-contact, is answered to the accepter's group DID alone, once, and the inviter's own group does not change. An
-accept that matches no pending invite gets nothing. The creator answers with a `group-remove` naming that DID,
-which closes the group there, on the first release too. Anybody else has only `group-leave`. The accepter closes
-the group on it, as on a removal, when it comes from who invited them, the invite named somebody else as the
-creator, the device has never held a row for that creator and it knows no other current member: no roster came.
-Everywhere else, and on the first release, it is read as any other leave. A close on such a leave shows "You were
-removed from this group" and is recorded as `NOT_TAKEN_IN`: unlike a removal, it lets any member invite that person
-again, and it hides no earlier removal. The creator's `group-remove` is a removal like any other, so after it only
-the creator may invite them back. The first release shows a restored `NOT_TAKEN_IN` as a leave.
+contact, is answered to the accepter's group DID alone (and their linked devices), once, and the inviter's own
+group does not change. An accept that matches no pending invite gets nothing. Taking the accepter in by a later
+invite drops an answer that has not gone yet. The creator answers with a `group-remove` naming that DID, which
+closes the group there, on the first release too. Anybody else answers with `group-refused`.
+
+**`group-refused`**, from the inviter's group DID to the accepter alone: `group_id`. It is sealed and sent as a
+`group-leave` is, from the same outbox, and has its size. The receiver closes the group, as on a removal, when the
+sender is authenticated and is who invited them, the invite named somebody else as the creator, the device holds no
+row for that creator, and the other current members are exactly the sender: no roster came. Otherwise, for a group
+it does not know and for one already closed, the frame does nothing. A `group-leave` never closes a group on its
+receiver. The first release does not know `group-refused` and drops it without telling anybody: it keeps the group,
+and a later invite to it is answered from the DID it already has.
+
+A group closed by `group-refused` shows "You were removed from this group" and is recorded as `NOT_TAKEN_IN`: unlike
+a removal, it lets any member invite that person again, and it hides no earlier removal. The creator's
+`group-remove` is a removal like any other, so after it only the creator may invite them back. The first release
+shows a restored `NOT_TAKEN_IN` as a leave.
 
 **Who a leave names.** The `to` of a `group-leave` lists more than its recipient only when all of them were members
-when the sender's membership ended. A leave that answers an accept, a refused one or one that arrives after that
-end, names its recipient alone, so that somebody who never was a member learns no other DID. A sender's own leave
-drops any refusal still queued from a DID it leaves from.
+when the sender's membership ended. A leave that answers an accept that arrives after that end, and every
+`group-refused`, names its recipient alone, so that somebody who never was a member learns no other DID. A sender's
+own leave or removal drops any refusal still queued from a DID it ends.
 
 ## Reliability
 

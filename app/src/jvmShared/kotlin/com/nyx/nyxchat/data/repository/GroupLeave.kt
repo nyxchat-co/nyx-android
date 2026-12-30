@@ -46,12 +46,11 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
 }
 
 /**
- * Our group DID in [groupId] when a `group-leave` from [memberGroupDid] says that the group never took
- * us in (`docs/protocols/groups.md`, "A refused accept"), else null. It does when [memberGroupDid] is
- * who invited us, the invite named somebody else as the group's creator, this device has never held a
- * row for that creator, and it knows no other current member: no roster ever came. Where the inviter is
- * the creator, or the invite named none, a group of two that lost its other member looks the same, and
- * the leave is read as any other.
+ * Our group DID in [groupId] when a `group-refused` from [memberGroupDid] closes the group here
+ * (`docs/protocols/groups.md`, "A refused accept"), else null. It does when [memberGroupDid] is who
+ * invited us, the invite named somebody else as the group's creator, this device has never held a row
+ * for that creator, and it knows no other current member: no roster ever came. A group we were taken
+ * into is left alone, and so is one whose creator invited us, who answers with `group-remove`.
  */
 internal suspend fun GroupRepositoryImpl.ourDidWhereNeverTakenIn(groupId: String, memberGroupDid: String): String? {
     val us = groupMemberDao.getSelfMember(groupId) ?: return null

@@ -368,10 +368,10 @@ internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String, from: Str
  * "Sent" means the mediator ACKed the frame, as for the roster. The receiver does not confirm a leave.
  *
  * Only the members owed the leave when our membership ended share an envelope: their rows were queued at
- * the moment recorded for it. Every other row answers an accept, one we refused or one that came after
- * the end, and goes in an envelope that names its recipient alone, so that somebody who never was a
- * member learns of none. A DID whose membership has not ended is one we are still in the group under,
- * and is not given up.
+ * the moment recorded for it. Every other row answers an accept and goes in an envelope that names its
+ * recipient alone, so that somebody who never was a member learns of none. A row from a DID whose
+ * membership has not ended answers one we refused: we are still in the group under that DID, which is not
+ * given up, and the frame is a `group-refused`. Any other came after the end, and is a leave.
  */
 internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, from: String?): GroupFanOutResult {
     val all = groupLeaveOutboxDao.getQueued(groupId).filter { from == null || it.ourGroupDid == from }
@@ -401,6 +401,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
             ourGroupDid = ourGroupDid,
             recipientDids = rows.map { it.recipientDid },
             erase = erase,
+            type = if (endedAt[ourGroupDid] == null) DidCommTypes.GROUP_REFUSED else DidCommTypes.GROUP_LEAVE,
         )
         for (row in rows) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives: a cancelled
@@ -448,17 +449,18 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
 }
 
 /**
- * The `group-leave` envelope from [ourGroupDid], naming the group and, with [erase], asking the
- * members to delete the messages we sent to it. Each call mints a fresh message id.
+ * The `group-leave` or `group-refused` envelope ([type]) from [ourGroupDid], naming the group and, with
+ * [erase], asking the members to delete the messages we sent to it. Each call mints a fresh message id.
  */
 internal fun GroupRepositoryImpl.leaveEnvelope(
     groupId: String,
     ourGroupDid: String,
     recipientDids: List<String>,
     erase: Boolean = false,
+    type: String = DidCommTypes.GROUP_LEAVE,
 ): String = JSONObject().apply {
     put("id", UUID.randomUUID().toString())
-    put("type", DidCommTypes.GROUP_LEAVE)
+    put("type", type)
     put("from", ourGroupDid)
     put("to", JSONArray(recipientDids))
     put(

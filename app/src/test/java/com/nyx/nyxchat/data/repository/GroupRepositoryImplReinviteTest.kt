@@ -283,7 +283,7 @@ class GroupRepositoryImplReinviteTest {
         assertTrue(database.groupRosterOutboxDao().getQueuedRecipients(G1).isEmpty())
         val envelope = argumentCaptor<String>()
         verify(naviaManager).packRouted(envelope.capture(), any(), eq(DAVID_G1_NEW_DID))
-        assertEquals("https://didcomm.org/navia/1.0/group-leave", JSONObject(envelope.firstValue).getString("type"))
+        assertEquals("https://didcomm.org/navia/1.0/group-refused", JSONObject(envelope.firstValue).getString("type"))
 
         // And the invite is settled as rejected, so the picker marks him as one only the creator
         // may invite back

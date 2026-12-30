@@ -11,6 +11,8 @@ import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.domain.control.SystemLine
+import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -164,7 +166,7 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     @Test
-    fun `a member who did not create the group answers with its leave, which closes the group for the accepter`() = runTest {
+    fun `a member who did not create the group says it refused, which closes the group for the accepter`() = runTest {
         data class Case(val name: String, val others: List<String>, val removedBefore: Boolean)
 
         val cases = listOf(
@@ -184,11 +186,12 @@ class GroupRepositoryImplRefusedAcceptTest {
             // When
             bob.handler.handleMessage(accept(from = ERIN))
 
-            // Then one leave of Bob's, to Erin alone, while Bob stays in the group under a DID he keeps
+            // Then one refusal of Bob's, to Erin alone, while Bob stays in the group under a DID he keeps
             val (frame, to) = bob.packed.single()
             assertEquals(case.name, ERIN, to)
-            assertEquals(case.name, DidCommTypes.GROUP_LEAVE, frame.getString("type"))
+            assertEquals(case.name, DidCommTypes.GROUP_REFUSED, frame.getString("type"))
             assertEquals(case.name, listOf(ERIN), frame.getJSONArray("to").strings())
+            assertEquals(case.name, listOf("group_id"), frame.getJSONObject("body").keys().asSequence().toList())
             assertEquals(case.name, rows, bob.rows())
             assertEquals(case.name, "ACTIVE", bob.status())
             verify(bob.receiveDids, never()).discard(any())
@@ -240,6 +243,7 @@ class GroupRepositoryImplRefusedAcceptTest {
 
         // Then
         assertEquals(listOf(listOf(ERIN), listOf(FRED)), inviter.packed.map { it.first.getJSONArray("to").strings() })
+        assertEquals(List(2) { DidCommTypes.GROUP_REFUSED }, inviter.packed.map { it.first.getString("type") })
     }
 
     @Test
@@ -331,6 +335,32 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     @Test
+    fun `taking somebody in drops the refusal still queued to them`() = runTest {
+        for (creator in listOf(ALICE, CAROL)) {
+            val device = Device()
+            // Given a refusal into a full group that has not gone out
+            device.group(self = ALICE, creator = creator, others = listOf(CAROL) + (1..98).map { "did:key:zMember$it" })
+            device.invite(from = ALICE)
+            device.connected.value = false
+            device.handler.handleMessage(accept(from = ERIN))
+
+            // When there is room, a second invite is accepted from the same DID, and the connection comes back
+            device.handler.handleMessage(leave(from = "did:key:zMember1"))
+            device.invite(from = ALICE, nonce = "nonce-again")
+            device.handler.handleMessage(accept(from = ERIN, nonce = "nonce-again"))
+            device.connected.value = true
+            device.repository.resendPendingLeave(GROUP_ID)
+            device.repository.resendPendingRemove(GROUP_ID)
+
+            // Then nothing tells the new member that it was refused
+            val toErin = device.packed.filter { it.second == ERIN }.map { it.first.getString("type") }
+            assertTrue(creator, toErin.none { it == DidCommTypes.GROUP_REFUSED || it == DidCommTypes.GROUP_REMOVE || it == DidCommTypes.GROUP_LEAVE })
+            assertTrue(creator, device.rows().any { it.groupDid == ERIN && it.leftAt == null })
+            device.database.close()
+        }
+    }
+
+    @Test
     fun `an accept that arrives after our membership ended gets a leave that names nobody else`() = runTest {
         val endings: List<Pair<String, suspend (Device) -> Unit>> = listOf(
             "we leave" to { device -> device.repository.leaveGroup(GROUP_ID).getOrThrow() },
@@ -355,6 +385,7 @@ class GroupRepositoryImplRefusedAcceptTest {
             // Then the accepter's frame names the accepter alone, and no frame to a member names them
             val named = bob.packed.associate { (frame, to) -> to to frame.getJSONArray("to").strings() }
             assertEquals(name, listOf(ERIN), named[ERIN])
+            assertEquals(name, DidCommTypes.GROUP_LEAVE, bob.packed.single { it.second == ERIN }.first.getString("type"))
             assertTrue(name, named.getValue(FRED).containsAll(listOf(FRED, GINA)))
             assertFalse(name, ERIN in named.getValue(FRED))
             bob.database.close()
@@ -388,10 +419,28 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     @Test
-    fun `a leave of who invited us keeps the group where a group of two looks the same`() = runTest {
-        data class Case(val name: String, val creator: String?, val alsoKnown: String? = null, val creatorLeft: Boolean = false)
+    fun `an ordinary leave of who invited us never closes the group`() = runTest {
+        // Given the creator left before we joined, so we never held a row for them, and a chat of two
+        invitee.joined(self = ERIN, inviterDid = BOB, creator = CAROL)
+
+        // When the inviter leaves like anybody else
+        invitee.handler.handleMessage(leave(from = BOB))
+
+        // Then the group stays and says who left
+        assertEquals("ACTIVE", invitee.status())
+        assertEquals("LEFT", invitee.database.groupMemberDao().getMember(GROUP_ID, BOB)?.leftReason)
+        val lines = invitee.database.messageDao().getMessagesForConversation(GROUP_ID).first().mapNotNull { SystemLineCodec.decode(it.content) as? SystemLine.MemberChanged }
+        assertEquals(listOf(SystemLine.MemberEvent.LEFT), lines.map { it.event })
+        assertTrue(invitee.database.endedGroupMembershipDao().wereWeRemovedFrom(GROUP_ID).not())
+    }
+
+    @Test
+    fun `a refusal changes nothing unless who invited us is all we know of a group somebody else created`() = runTest {
+        data class Case(val name: String, val creator: String?, val from: String = BOB, val alsoKnown: String? = null, val creatorLeft: Boolean = false)
 
         val cases = listOf(
+            Case("from somebody who did not invite us", creator = CAROL, from = FRED),
+            Case("from another member than the inviter", creator = CAROL, from = FRED, alsoKnown = FRED),
             Case("the inviter created the group", creator = BOB),
             Case("the invite named no creator", creator = null),
             Case("a roster named the creator", creator = CAROL, alsoKnown = CAROL),
@@ -404,15 +453,33 @@ class GroupRepositoryImplRefusedAcceptTest {
             erin.joined(self = ERIN, inviterDid = BOB, creator = case.creator)
             case.alsoKnown?.let { erin.database.groupMemberDao().insertMember(member(it)) }
             if (case.creatorLeft) erin.database.groupMemberDao().markLeft(GROUP_ID, CAROL, leftAt = 5_000L, reason = "LEFT")
+            val rows = erin.rows()
 
             // When
-            erin.handler.handleMessage(leave(from = BOB))
+            erin.handler.handleMessage(refused(from = case.from))
 
-            // Then only Bob has left
+            // Then
             assertEquals(case.name, "ACTIVE", erin.status())
-            assertEquals(case.name, "LEFT", erin.database.groupMemberDao().getMember(GROUP_ID, BOB)?.leftReason)
+            assertEquals(case.name, rows, erin.rows())
             erin.database.close()
         }
+    }
+
+    @Test
+    fun `a refusal for a group we do not have, or have closed already, does nothing`() = runTest {
+        // Given a group a first refusal closed
+        invitee.joined(self = ERIN, inviterDid = BOB, creator = CAROL)
+        invitee.handler.handleMessage(refused(from = BOB))
+        assertEquals("CLOSED", invitee.status())
+
+        // When it comes again, and one for a group we never had
+        invitee.handler.handleMessage(refused(from = BOB))
+        invitee.handler.handleMessage(refused(from = BOB, groupId = "group-unknown"))
+
+        // Then
+        assertEquals("CLOSED", invitee.status())
+        assertEquals(listOf(GROUP_ID), invitee.repository.getGroupsWeWereRemovedFrom().first().toList())
+        verify(invitee.advertiser).advertiseLater(ERIN)
     }
 
     private suspend fun Device.group(self: String, creator: String, others: List<String>) {
@@ -519,6 +586,8 @@ class GroupRepositoryImplRefusedAcceptTest {
     }
 
     private fun leave(from: String) = frame(DidCommTypes.GROUP_LEAVE, from) { put("group_id", GROUP_ID) }
+
+    private fun refused(from: String, groupId: String = GROUP_ID) = frame(DidCommTypes.GROUP_REFUSED, from) { put("group_id", groupId) }
 
     private fun remove(from: String, did: String) = frame(DidCommTypes.GROUP_REMOVE, from) {
         put("group_id", GROUP_ID)

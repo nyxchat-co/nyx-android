@@ -334,24 +334,35 @@ class GroupRepositoryImpl @Inject constructor(
         // The checks share the transaction with the writes they guard, as an accept's do.
         // rosterLock keeps a delivery that is mid-flight from sending a roster built before the
         // tombstone, or to the member whose queued rows this removes.
-        var closedGroupDid: String? = null
         val outcome = rosterLock.withLock {
-            transaction {
-                val refusedUs = ourDidWhereNeverTakenIn(groupId, memberGroupDid)
-                    ?: return@transaction applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt)
-                closeGroupWeWereRemovedFrom(groupId, refusedUs, leftAt, GroupMemberLeftReason.NOT_TAKEN_IN)
-                closedGroupDid = refusedUs
-                GroupLeaveOutcome.NEVER_TAKEN_IN
-            }
+            transaction { applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt) }
         }
-        // As after a removal of us: nothing receives on that DID any more
-        closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
         Result.success(outcome)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
         Logger.e(GROUP_FLOW_TAG, "Recording a group-leave failed: ${e.javaClass.simpleName}")
+        Result.failure(e)
+    }
+
+    override suspend fun recordInviteRefused(groupId: String, inviterGroupDid: String): Result<Boolean> = try {
+        val refusedAt = System.currentTimeMillis()
+        val closed = rosterLock.withLock {
+            transaction {
+                ourDidWhereNeverTakenIn(groupId, inviterGroupDid)?.also {
+                    closeGroupWeWereRemovedFrom(groupId, it, refusedAt, GroupMemberLeftReason.NOT_TAKEN_IN)
+                }
+            }
+        }
+        // As after a removal of us: nothing receives on that DID any more
+        closed?.let(mediatorAuthAdvertiser::advertiseLater)
+        Result.success(closed != null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only, as above
+        Logger.e(GROUP_FLOW_TAG, "Recording a group-refused failed: ${e.javaClass.simpleName}")
         Result.failure(e)
     }
 

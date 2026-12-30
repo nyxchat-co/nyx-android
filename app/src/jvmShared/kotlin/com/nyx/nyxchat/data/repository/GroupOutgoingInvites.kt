@@ -437,6 +437,9 @@ internal suspend fun GroupRepositoryImpl.recordInviteAccept(
     controlOutbox.get().oweGroupInfo(invite.groupId, listOf(accepterGroupDid))
     onJoined(invite.groupId)
 
+    // A refusal of an earlier invite that has not gone out yet would tell them they are not in
+    groupLeaveOutboxDao.remove(invite.groupId, invite.inviterGroupDid, accepterGroupDid)
+    groupRemoveOutboxDao.remove(invite.groupId, accepterGroupDid, accepterGroupDid)
     writeMemberLine(invite.groupId, SystemLine.MemberEvent.JOINED, accepterGroupDid, byDid = null, at = lineAt)
     return InviteAcceptOutcome.JOINED
 }
@@ -445,8 +448,8 @@ internal suspend fun GroupRepositoryImpl.recordInviteAccept(
  * Queues the answer to an accept of [invite] that we refuse (`docs/protocols/groups.md`, "A refused
  * accept"), inside [recordInviteAccept]'s transaction: for [accepterGroupDid] alone, from the group
  * DID the invite came from, and with nothing written about the group here. The group's creator
- * removes the accepter, which closes the group on their side; anybody else says that they left, the
- * only word a member other than the creator has.
+ * removes the accepter, which closes the group on their side; anybody else queues a row for the leave
+ * outbox, which goes out as `group-refused` because our membership has not ended.
  */
 private suspend fun GroupRepositoryImpl.queueRefusal(invite: GroupInviteEntity, accepterGroupDid: String, queuedAt: Long) {
     val us = groupMemberDao.getSelfMember(invite.groupId) ?: return

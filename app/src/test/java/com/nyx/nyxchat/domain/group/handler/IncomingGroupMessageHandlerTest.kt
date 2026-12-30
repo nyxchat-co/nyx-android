@@ -775,7 +775,7 @@ class IncomingGroupMessageHandlerTest {
 
             // And a refused leave is a warning in every build
             val warnings = ShadowLog.getLogsForTag(LOG_TAG).filter { it.type == Log.WARN }
-            val refused = outcome !in setOf(GroupLeaveOutcome.LEFT, GroupLeaveOutcome.NEVER_TAKEN_IN, GroupLeaveOutcome.ALREADY_LEFT)
+            val refused = outcome !in setOf(GroupLeaveOutcome.LEFT, GroupLeaveOutcome.ALREADY_LEFT)
             assertEquals("Warnings for $outcome", if (refused) 1 else 0, warnings.size)
         }
     }
@@ -907,6 +907,11 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should report group-leave as a group message`() {
         assertTrue(handler.isGroupMessage(TYPE_GROUP_LEAVE))
+    }
+
+    @Test
+    fun `should report group-refused as a group message`() {
+        assertTrue(handler.isGroupMessage("https://didcomm.org/navia/1.0/group-refused"))
     }
 
     @Test
