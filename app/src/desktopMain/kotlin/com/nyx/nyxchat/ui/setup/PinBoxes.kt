@@ -93,7 +93,7 @@ private fun PinBox(active: Boolean, isError: Boolean, content: @Composable () ->
     val colors = NyxTheme.colors
     val edge = when {
         isError -> colors.errorTextSoft
-        active -> colors.accent
+        active -> colors.content
         else -> colors.content.copy(alpha = if (colors.isDark) EDGE_ALPHA_DARK else EDGE_ALPHA_LIGHT)
     }
     Box(
@@ -124,7 +124,7 @@ private fun Caret(still: Boolean) {
         )
         blink
     }
-    Box(Modifier.alpha(shown).width(1.5.dp).height(22.dp).background(NyxTheme.colors.accent))
+    Box(Modifier.alpha(shown).width(1.5.dp).height(22.dp).background(NyxTheme.colors.content))
 }
 
 /**
