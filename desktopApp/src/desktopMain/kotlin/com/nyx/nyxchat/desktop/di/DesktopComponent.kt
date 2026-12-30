@@ -45,6 +45,7 @@ import com.nyx.nyxchat.ui.call.CallDeviceSelector
 import com.nyx.nyxchat.desktop.storage.DesktopSettings
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
+import com.nyx.nyxchat.domain.conversation.usecase.ObserveUnreadCountUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import dagger.Component
 import javax.inject.Singleton
@@ -116,6 +117,7 @@ interface DesktopComponent {
     val runMessageExpiry: RunMessageExpiryUseCase
 
     val observeThemeMode: ObserveThemeModeUseCase
+    val observeUnreadCount: ObserveUnreadCountUseCase
 
     val observeMessageTextSize: ObserveMessageTextSizeUseCase
 

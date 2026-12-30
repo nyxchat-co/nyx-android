@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
@@ -127,7 +128,7 @@ private const val DELETE_END_MILLIS = 350f
 private const val FILL_SHRUNK_SCALE = 0.43f
 private const val RING_SHRUNK_SCALE = 0.65f
 
-private const val CLEAR_STAGGER_MILLIS = 33L
+internal const val CLEAR_STAGGER_MILLIS = 33L
 
 private val ShapeSettleEasing = CubicBezierEasing(0.7f, 0f, 0.6f, 1f)
 private val BlobMorphEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 1f)
@@ -304,14 +305,16 @@ fun PinIndicators(
 /** The gap between cells in dp for a row that may be [availableDp] wide: 12 when it fits, down to 0. */
 internal fun pinCellGap(availableDp: Float): Float = ((availableDp - PIN_INDICATOR_COUNT * CELL_DP) / (PIN_INDICATOR_COUNT - 1)).coerceIn(0f, CELL_GAP_DP)
 
+/** One slot in a [cell] square; a transparent [ringColor] leaves the empty slot clean. */
 @Composable
-private fun PinSlot(
+internal fun PinSlot(
     star: PinStar?,
     filled: Boolean,
     clearDelayMillis: Long,
     ringColor: Color,
     dotColor: Color,
     reducedMotion: Boolean,
+    cell: Dp = CellSize,
 ) {
     // Both clocks count milliseconds. `append` rests at its end when filled; `delete` rests at 0
     // while the dot is showing and at its end once the ring is back.
@@ -343,7 +346,7 @@ private fun PinSlot(
         }
     }
 
-    Canvas(modifier = Modifier.size(CellSize)) {
+    Canvas(modifier = Modifier.size(cell)) {
         val unit = size.minDimension / SHAPE_UNITS
         val center = Offset(size.width / 2, size.height / 2)
         if (filled && outline != null) {

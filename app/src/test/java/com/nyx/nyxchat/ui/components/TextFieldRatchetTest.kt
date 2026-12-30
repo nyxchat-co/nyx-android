@@ -7,7 +7,8 @@ import java.io.File
 
 /**
  * Every form input is [GlassTextField], so the app has one field look. The chat composer is not a
- * form field and keeps its own text input; nothing else may build a Material or raw one.
+ * form field and keeps its own text input, and the desktop window has one search field of its own, WindowSearchField;
+ * nothing else may build a Material or raw one.
  */
 class TextFieldRatchetTest {
     @Test
@@ -28,7 +29,7 @@ class TextFieldRatchetTest {
     }
 
     private companion object {
-        val ALLOWED = setOf("GlassTextField.kt", "ChatComposerBar.kt")
+        val ALLOWED = setOf("GlassTextField.kt", "ChatComposerBar.kt", "WindowSearchField.kt")
         val PATTERN = Regex("""(?<![A-Za-z])(Outlined|BasicSecure|Basic)?TextField\(""")
     }
 }

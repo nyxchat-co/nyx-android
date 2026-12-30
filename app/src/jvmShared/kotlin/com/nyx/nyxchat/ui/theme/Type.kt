@@ -180,6 +180,15 @@ val ButtonLabelSmall =
         letterSpacing = (-0.8).sp,
     )
 
+val ButtonLabelWindow =
+    TextStyle(
+        fontFamily = BricolageGrotesque,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.5).sp,
+    )
+
 val ButtonLabelMinSize = 14.sp
 
 val ChipLabelMinSize = 11.sp

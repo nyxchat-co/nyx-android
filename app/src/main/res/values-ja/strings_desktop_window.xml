@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_search">検索</string>
+    <string name="desktop_search_clear">検索をクリア</string>
+    <string name="desktop_search_nothing">「%1$s」を含むチャットやメッセージはありません</string>
+    <string name="desktop_new_person">新しい相手とチャットするには、スマートフォンのNyxで追加してください。チャットがここに表示されます。</string>
+    <string name="desktop_note_subtitle">メモ、リンク、ファイルを自分用に保存</string>
+    <string name="desktop_no_chats_title">チャットはまだありません</string>
+    <string name="desktop_no_chats">スマートフォンのNyxで相手を追加してください。チャットがここに表示されます。</string>
+    <string name="desktop_choose_chat">チャットを選択</string>
+    <string name="desktop_choose_chat_hint">または %1$s を押して検索できます。</string>
+</resources>

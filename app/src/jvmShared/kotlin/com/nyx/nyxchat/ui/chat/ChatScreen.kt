@@ -3,8 +3,10 @@ package com.nyx.nyxchat.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -85,7 +87,6 @@ import com.nyx.nyxchat.ui.components.CenteredProgress
 import com.nyx.nyxchat.ui.components.ErrorState
 import com.nyx.nyxchat.ui.components.GlassBackdrop
 import com.nyx.nyxchat.ui.components.GlassScene
-import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.gcall.ChatGroupCallViewModel
 import com.nyx.nyxchat.ui.gcall.GroupCallHeader
 import com.nyx.nyxchat.ui.gcall.GroupCallStrip
@@ -205,6 +206,8 @@ fun ChatScreen(
         }
     }
 
+    val look = LocalChatLook.current
+    val headerFrame = if (look.header == null) Modifier else Modifier.background(NyxTheme.colors.background).padding(start = look.headerStart)
     val microphone = rememberChatMicrophone(viewModel, uiState.isWhistle)
 
     TransientNotices(viewModel.transientMessages)
@@ -364,6 +367,12 @@ fun ChatScreen(
         Dimensions.chatListTopPadding
     }
 
+    // What stands under the messages, measured for a look whose list ends above it
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }
+    val showsBar = selecting || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
+    val barHeight = if (look.listEndsAtComposer && showsBar) with(LocalDensity.current) { barHeightPx.toDp() } else 0.dp
+
     // A whistle can close mid-draft; the field leaves with the composer, so the keyboard must not
     // stay up over nothing to type into. Also runs on entry, which drops a keyboard carried over
     // from the previous screen, and when the camera covers the composer.
@@ -408,15 +417,28 @@ fun ChatScreen(
                         SelectionTopBar(
                             count = selection.count,
                             onExit = selectionViewModel::clear,
+                            modifier = headerFrame,
                         )
                     } else if (isSearching) {
-                        ChatSearchHeader(
+                        val search = ChatSearchUi(
+                            query = uiState.searchQuery,
+                            position = uiState.searchIndex + 1,
+                            total = uiState.searchMatchIds.size,
+                            noResults = uiState.searchHasNoResults,
+                            canGoOlder = uiState.canSearchOlder,
+                            canGoNewer = uiState.canSearchNewer,
+                            onQueryChange = viewModel::onSearchQueryChanged,
+                            onOlder = viewModel::onSearchOlder,
+                            onNewer = viewModel::onSearchNewer,
+                            onClose = viewModel::onSearchClosed,
+                        )
+                        look.searchHeader?.invoke(search) ?: ChatSearchHeader(
                             query = uiState.searchQuery,
                             onQueryChange = viewModel::onSearchQueryChanged,
                             onClose = viewModel::onSearchClosed,
                         )
                     } else {
-                        ChatHeader(
+                        val header = ChatHeaderUi(
                             title = headerTitle,
                             // One-to-one chats show nothing: there is no presence signal. A group we are
                             // no longer in shows nothing either: its member list is frozen.
@@ -431,14 +453,17 @@ fun ChatScreen(
                             } else {
                                 null
                             },
-                            avatar = { ChatHeaderAvatar(uiState, headerTitle, conversationId) },
+                            avatar = { size, corner -> ChatHeaderAvatar(uiState, headerTitle, conversationId, size, corner) },
                             isGroup = uiState.isGroup,
                             isMuted = uiState.isMuted,
                             isMailbox = callMailbox,
-                            onBackClick = viewModel::navigateBack,
-                            onHeaderClick = viewModel::onHeaderClicked,
-                            onMoreClick = viewModel::onMoreOptions,
+                            onBack = viewModel::navigateBack,
+                            onOpenMembers = viewModel::onHeaderClicked,
+                            onSearch = viewModel::onSearchStarted,
+                            onMore = viewModel::onMoreOptions,
+                            onCall = if (!uiState.isGroup && callEntry.isCallable()) requestCall else null,
                         )
+                        look.header?.invoke(header) ?: ChatHeader(header)
                     }
 
                     // Without a composer, this is the only thing saying why
@@ -487,7 +512,7 @@ fun ChatScreen(
                                 onReactionClick = reactionsViewModel::react,
                                 onDoubleTap = onDoubleTap.takeIf { doubleTap.kind != DoubleTapKind.OFF },
                                 onShowReactors = reactionsViewModel::showReactors,
-                                bottomPadding = listBottomPadding,
+                                bottomPadding = if (look.listEndsAtComposer) Dimensions.spacingSmall else listBottomPadding,
                                 topPadding = with(LocalDensity.current) { bannerHeightPx.toDp() },
                                 onFloatingPill = { floatingPill = it },
                                 modifier = Modifier.fillMaxSize(),
@@ -509,6 +534,7 @@ fun ChatScreen(
                             )
                         }
                     }
+                    if (look.listEndsAtComposer) Spacer(Modifier.height(barHeight))
                 }
             }
 
@@ -560,13 +586,13 @@ fun ChatScreen(
                 onClick = { scope.launch { listState.animateScrollToItem(0) } },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp - JumpToLatestHalo, bottom = listBottomPadding + JUMP_BUTTON_GAP - JumpToLatestHalo),
+                    .padding(end = 16.dp - JumpToLatestHalo, bottom = ((if (look.listEndsAtComposer) barHeight else listBottomPadding) + JUMP_BUTTON_GAP - JumpToLatestHalo).coerceAtLeast(0.dp)),
             )
 
             // None until the conversation row loads, so a closed whistle never flashes one
             if (selecting) {
                 MessageSelectionPanel(
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(barMeasure),
                     reactions = reactionTarget?.let { target ->
                         {
                             ReactionPickerBar(
@@ -614,7 +640,7 @@ fun ChatScreen(
                         }
                     },
                 )
-            } else if (isSearching) {
+            } else if (isSearching && look.searchHeader == null) {
                 // Where the composer is, so the arrows stay under the thumb and above the keyboard
                 ChatSearchNavigationBar(
                     position = uiState.searchIndex + 1,
@@ -626,8 +652,9 @@ fun ChatScreen(
                     onNewer = viewModel::onSearchNewer,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp, vertical = 15.dp)
-                        .glassFill(ComposerGlassShape),
+                        .then(barMeasure)
+                        .padding(look.composerPadding)
+                        .composerFill(ComposerGlassShape),
                 )
             } else if (uiState.isBlocked) {
                 ChatBlockedBar(
@@ -635,12 +662,13 @@ fun ChatScreen(
                     onUnblock = { callViewModel.block(conversationId, false) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp, vertical = 15.dp)
-                        .glassFill(ComposerGlassShape),
+                        .then(barMeasure)
+                        .padding(look.composerPadding)
+                        .composerFill(ComposerGlassShape),
                 )
             } else if (showsComposer) {
                 Box(
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(barMeasure),
                 ) {
                     MessageInputSection(
                         fieldState = viewModel.inputField,

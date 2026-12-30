@@ -55,7 +55,6 @@ import com.nyx.nyxchat.ui.chat.components.SystemLineItem
 import com.nyx.nyxchat.ui.chat.components.SystemMessageItem
 import com.nyx.nyxchat.ui.chat.components.rememberSwipeToReplyStyle
 import com.nyx.nyxchat.ui.chat.components.swipeToReply
-import com.nyx.nyxchat.ui.chat.components.textBubbleMaxWidth
 import com.nyx.nyxchat.ui.chat.selection.MessageSelectionRules
 import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.components.ScrollbarOverlay
@@ -157,7 +156,7 @@ internal fun MessagesContent(
     GlassScene {
         BoxWithConstraints(modifier = modifier) {
             // Worked out from the list, not the row: a row the selection mode shifts sideways keeps its bubble's width
-            val textBubbleMax = textBubbleMaxWidth(maxWidth - Dimensions.contentPaddingHorizontal * 2)
+            val textBubbleMax = LocalChatLook.current.run { textBubbleMax(maxWidth - gutter * 2) }
             CompositionLocalProvider(LocalTextBubbleMaxWidth provides textBubbleMax) {
                 ScrollbarOverlay(listState) {
                     LazyColumn(

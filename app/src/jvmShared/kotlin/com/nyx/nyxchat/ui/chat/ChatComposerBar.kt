@@ -84,7 +84,6 @@ import com.nyx.nyxchat.ui.chat.components.VoiceRecordButton
 import com.nyx.nyxchat.ui.chat.components.VoiceRecordingIndicator
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
-import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -306,7 +305,7 @@ internal fun MessageInputSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 15.dp),
+            .padding(LocalChatLook.current.composerPadding),
     ) {
         // The message the text will reply to, on the same glass as the field and measured with its
         // bottom gap, so the newest bubble stays clear of it
@@ -317,7 +316,7 @@ internal fun MessageInputSection(
                 modifier = Modifier
                     .onSizeChanged { size -> replyBarHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
-                    .glassFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
+                    .composerFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
             )
         } else if (replyingTo != null) {
             ReplyBar(
@@ -327,7 +326,7 @@ internal fun MessageInputSection(
                 modifier = Modifier
                     .onSizeChanged { size -> replyBarHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
-                    .glassFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
+                    .composerFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
             )
         }
 
@@ -343,7 +342,7 @@ internal fun MessageInputSection(
                 modifier = Modifier
                     .onSizeChanged { size -> linkPreviewHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
-                    .glassFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
+                    .composerFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
             )
         }
 
@@ -368,14 +367,14 @@ internal fun MessageInputSection(
                 warning = voiceNoteWarning.takeIf { pendingVoiceNote != null },
                 // A voice note is a chip and a line, each on its own glass; one balloon around
                 // both would be a tall pill, so only the picks share a surface
-                surface = { chip, shape -> chip.glassFill(shape) },
+                surface = { chip, shape -> chip.composerFill(shape) },
                 modifier = Modifier
                     .onSizeChanged { size -> stripHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
                     .then(
                         if (pendingVoiceNote == null) {
                             Modifier
-                                .glassFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge))
+                                .composerFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge))
                                 .padding(vertical = Dimensions.spacingSmall)
                         } else {
                             Modifier
@@ -401,7 +400,7 @@ internal fun MessageInputSection(
                 modifier = Modifier
                     .onSizeChanged { size -> mentionHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
-                    .glassFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
+                    .composerFill(RoundedCornerShape(Dimensions.cornerRadiusXLarge)),
             )
         }
 
@@ -414,7 +413,7 @@ internal fun MessageInputSection(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .glassFill(ComposerGlassShape),
+                    .composerFill(ComposerGlassShape),
             ) {
                 // Always in a whistle, in a direct or group chat when the user turned on "Incognito
                 // keyboard", and two requests to the keyboard. NoPersonalizedLearning sets
@@ -683,7 +682,7 @@ private fun ComposerHintFooter(
     ) {
         Column(
             modifier = Modifier
-                .glassFill(ComposerGlassShape)
+                .composerFill(ComposerGlassShape)
                 .padding(horizontal = Dimensions.paddingMedium, vertical = Dimensions.paddingSmall),
         ) {
             Text(
@@ -714,7 +713,7 @@ private fun ComposerHintFooter(
 /**
  * The reason a whistle draft over the limit cannot leave (`docs/protocols/whistles.md`, "Messages, receipts and the ratchet"), shown only
  * while it is over. The message list scrolls behind the composer, so the text sits on the field's
- * glass ([glassFill]) rather than straight on whatever bubble passes underneath. [onHeightChange] reports the height this footer adds to the
+ * glass ([composerFill]) rather than straight on whatever bubble passes underneath. [onHeightChange] reports the height this footer adds to the
  * composer, the gap above it included, so the message list keeps its newest bubble clear of it.
  */
 @Composable
@@ -733,7 +732,7 @@ private fun ComposerLimitFooter(
     ) {
         Column(
             modifier = Modifier
-                .glassFill(ComposerGlassShape)
+                .composerFill(ComposerGlassShape)
                 .padding(horizontal = Dimensions.paddingMedium, vertical = Dimensions.paddingSmall),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),

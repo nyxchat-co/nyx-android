@@ -4,18 +4,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
-import com.nyx.nyxchat.R
+import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.domain.devices.JoinStep
+import com.nyx.nyxchat.domain.devices.LinkRefusal
+import com.nyx.nyxchat.domain.model.Language
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.common.QrBitmap
 import com.nyx.nyxchat.ui.components.BadgeCount
@@ -25,16 +35,21 @@ import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
 import com.nyx.nyxchat.ui.login.LogInScreen
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
-import com.nyx.nyxchat.ui.pinsetup.PinSetupContent
-import com.nyx.nyxchat.ui.platform.ChatListSearch
-import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupScreen
+import com.nyx.nyxchat.ui.pinsetup.PinSetupUiState
+import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupUiState
 import com.nyx.nyxchat.ui.settings.SettingsScreen
+import com.nyx.nyxchat.ui.setup.AppearanceWindow
+import com.nyx.nyxchat.ui.setup.LinkWindowContent
+import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
+import com.nyx.nyxchat.ui.setup.PinSetupWindowContent
+import com.nyx.nyxchat.ui.setup.PrivacyLevelWindow
+import com.nyx.nyxchat.ui.setup.PrivacyLevelWindowContent
+import com.nyx.nyxchat.ui.setup.SetupWindowHeight
+import com.nyx.nyxchat.ui.setup.SetupWindowWidth
+import com.nyx.nyxchat.ui.setup.WelcomeWindow
+import com.nyx.nyxchat.ui.setup.WelcomeWindowContent
 import com.nyx.nyxchat.ui.theme.ButtonSize
-import com.nyx.nyxchat.ui.transfer.LinkJoinScreen
 import com.nyx.nyxchat.ui.transfer.LinkJoinUiState
-import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
-import com.nyx.nyxchat.ui.welcome.WelcomeScreen
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.AfterClass
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -48,54 +63,47 @@ import org.junit.Test
 class DesignExportTest {
     @Test
     fun onboarding() {
-        val component = fresh.component
         val nav = NavigationHandlerImpl()
-        capture(Shot("onboarding", "welcome", "default", "com.nyx.nyxchat.ui.welcome.WelcomeScreen", "First screen of a new install: the promise of the app and the way in by linking to an existing account.")) { mode ->
-            Stage(component, mode) { WelcomeScreen(nav) }
+        setupShot("welcome", "default", "WelcomeWindow", "First screen of a new install: the promise of the app and the way in by linking to an existing account.") { WelcomeWindow(nav) }
+        val languages = listOf("English", "العربية", "Deutsch", "Español", "فارسی", "Français", "Italiano", "日本語", "한국어", "Português", "Русский", "Srpski", "中文")
+            .mapIndexed { index, name -> Language("$index", name, isSelected = index == 0) }
+        setupShot("welcome", "language", "WelcomeWindow", "The menu of the languages over the first screen.") {
+            WelcomeWindowContent(languages, "English", menuOpen = true, {}, {}, {}, {}, {})
         }
-        for ((state, entered, status, error) in listOf(
-            PinCase("set", "123", null, false),
-            PinCase("confirm", "12", "confirm", false),
-            PinCase("mismatch", "", null, true),
+        for ((state, ui) in listOf(
+            "set" to PinSetupUiState(currentPin = "123"),
+            "confirm" to PinSetupUiState(confirmPin = "12", isConfirmationStep = true),
+            "mismatch" to PinSetupUiState(confirmPin = "123456", isConfirmationStep = true, isError = true),
         )) {
-            capture(Shot("onboarding", "pin-setup", state, "com.nyx.nyxchat.ui.pinsetup.PinSetupContent", "Choosing the PIN that protects the app: a six digit pad, then the same PIN once more to confirm.")) { mode ->
-                Stage(component, mode) {
-                    PinSetupContent(
-                        title = stringResource(R.string.pin_setup_main_title),
-                        subtitle = stringResource(R.string.pin_setup_main_description),
-                        enteredPin = entered,
-                        isError = error,
-                        errorMessage = stringResource(R.string.pin_setup_mismatch_error),
-                        statusMessage = if (status != null) stringResource(R.string.pin_setup_confirm_instruction) else null,
-                        onDigitPressed = {},
-                        onBackspacePressed = {},
-                    )
-                }
+            setupShot("pin-setup", state, "PinSetupWindow", "Choosing the PIN that protects the app, typed on the keyboard, then the same PIN once more to confirm.") {
+                PinSetupWindowContent(ui, {}, {}, {}, {})
             }
         }
-        capture(Shot("onboarding", "privacy-level", "default", "com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupScreen", "Choosing how much anonymity to trade for convenience: Standard, Medium or Maximum.")) { mode ->
-            Stage(component, mode) { PrivacyLevelSetupScreen(nav) }
+        setupShot("privacy-level", "default", "PrivacyLevelWindow", "Choosing how much anonymity to trade for convenience: Standard, Medium or Maximum.") { PrivacyLevelWindow(nav) }
+        setupShot("privacy-level", "failed", "PrivacyLevelWindow", "The level could not be stored.") {
+            PrivacyLevelWindowContent(PrivacyLevelSetupUiState(selected = PrivacyLevel.TOR, failed = true), {}, {})
         }
-        val joinCases = listOf(
-            "qr" to LinkJoinUiState(step = JoinStep.SHOWING_CODE, qr = fakeQr()),
-            "waiting" to LinkJoinUiState(step = JoinStep.PAIRED),
-            "importing" to LinkJoinUiState(step = JoinStep.IMPORTING),
-            "refused" to LinkJoinUiState(step = JoinStep.REFUSED),
+        setupShot("appearance", "default", "AppearanceWindow", "Choosing the look: dark, light or the system's.") { AppearanceWindow(nav) }
+        for ((state, ui) in listOf(
+            "making" to LinkJoinUiState(),
+            "code" to LinkJoinUiState(step = JoinStep.SHOWING_CODE, qr = fakeQr()),
+            "code-failed" to LinkJoinUiState(step = JoinStep.FAILED, codeFailed = true),
+            "receiving" to LinkJoinUiState(step = JoinStep.PAIRED),
+            "preparing" to LinkJoinUiState(step = JoinStep.MINTING),
             "failed" to LinkJoinUiState(step = JoinStep.FAILED),
-        )
-        for ((state, ui) in joinCases) {
-            var model: LinkJoinViewModel? = null
-            capture(
-                Shot("onboarding", "link-join", state, "com.nyx.nyxchat.ui.transfer.LinkJoinScreen", "Joining an existing account as a linked device: this screen shows the code the main device scans, then waits while the account arrives."),
-                act = { forceState(model!!, ui) },
-            ) { mode ->
-                Stage(component, mode) {
-                    val viewModel = remember { component.viewModel(LinkJoinViewModel::class.java).also { model = it } }
-                    LinkJoinScreen(nav, viewModel = viewModel)
-                }
+        ) + LinkRefusal.entries.map { "refused-${it.name.lowercase()}" to LinkJoinUiState(step = JoinStep.REFUSED, refusal = it) }) {
+            setupShot("link", state, "LinkWindow", "Joining an existing account as a linked device: the code the main device scans, then the account on its way, or why it does not come.") {
+                LinkWindowContent(ui, {}, {}, {})
             }
         }
     }
+
+    /** One step of the setup in its own small window, under the room the window buttons of macOS take. */
+    private fun setupShot(screen: String, state: String, component: String, description: String, content: @Composable () -> Unit) = capture(
+        Shot("onboarding", screen, state, "com.nyx.nyxchat.ui.setup.$component", description),
+        heightDp = SetupWindowHeight.value.toInt(),
+        widthDp = SetupWindowWidth.value.toInt(),
+    ) { mode -> Stage(fresh.component, mode) { CompositionLocalProvider(LocalSetupTopInset provides MacTitleBarHeight, content = content) } }
 
     @Test
     fun lock() {
@@ -122,8 +130,17 @@ class DesignExportTest {
         capture(shot("chat-list", "items", "Two-pane window: the chat list with pinned, unread, muted, draft, group, pending and Note to Self rows, and nothing open on the right.")) { mode ->
             ShellStage(component, mode, null)
         }
-        capture(shot("chat-list", "search", "The chat list in search mode, opened by the quick switcher shortcut."), act = {
-            component.shellCommands.requestChatListSearch(ChatListSearch.QUICK_SWITCH)
+        capture(shot("chat-list", "search", "The search of the chat list: the chats by name, then the messages."), act = {
+            onNodeWithContentDescription("Search").performTextInput("sam")
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "search-nothing", "A search that finds no chat and no message."), act = {
+            onNodeWithContentDescription("Search").performTextInput("turbine")
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "row-menu", "The menu of a chat, opened with the secondary button: only that chat stays sharp."), act = {
+            onNodeWithText("Alex").performMouseInput { rightClick() }
+        }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("chat-list", "new-menu", "The menu that starts something new: only its button stays sharp."), act = {
+            onNodeWithContentDescription("Start a new conversation").performClick()
         }) { mode -> ShellStage(component, mode, null) }
     }
 
@@ -133,17 +150,23 @@ class DesignExportTest {
         openChat(component, Fake.alexChat, "conversation", "direct", "A one to one chat: text, a reply, a picture, a voice note, a file, reactions and a message still sending.") {}
         openChat(component, Fake.teamChat, "conversation", "group", "A group chat: sender names above each person's bubbles.") {}
         openChat(component, Fake.alexChat, "composer", "typed", "The composer with a draft typed into it: the send button is active.") {
-            onNode(hasSetTextAction()).performTextInput("Almost there, one more thing to check")
+            onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Almost there, one more thing to check")
         }
         openChat(component, Fake.alexChat, "search-in-chat", "open", "Searching inside the open chat (the in-chat search shortcut).") {
             component.shellCommands.chatSearches.tryEmit(Unit)
+            waitForIdle()
+            onNodeWithContentDescription("Search in this conversation").performTextReplacement("the")
+            mainClock.advanceTimeBy(1_000)
         }
         openChat(component, "chat-note", "conversation", "note-to-self", "The Note to Self chat: notes that stay on the account's own devices.") {}
+        capture(Shot("chat", "conversation", "narrow", "com.nyx.nyxchat.ui.chat.ChatScreen", "A chat that fills a narrow window: a way back stands beside the window buttons."), widthDp = 480) { mode ->
+            ShellStage(component, mode, Destinations.chatRoute(Fake.alexChat))
+        }
     }
 
     private fun openChat(component: DesktopComponent, id: String, screen: String, state: String, description: String, extra: SkikoComposeUiTest.() -> Unit) {
         capture(Shot("chat", screen, state, "com.nyx.nyxchat.ui.chat.ChatScreen", description), act = { extra() }) { mode ->
-            PaneStage(component, mode, Destinations.chatRoute(id))
+            ShellStage(component, mode, Destinations.chatRoute(id))
         }
     }
 
@@ -223,8 +246,6 @@ class DesignExportTest {
         }
     }
 
-    private data class PinCase(val state: String, val entered: String, val status: String?, val error: Boolean)
-
     companion object {
         private lateinit var fresh: World
         private lateinit var lockWorld: World
@@ -253,12 +274,6 @@ class DesignExportTest {
         fun finish() {
             if (!Export.enabled) return
             listOf(fresh, lockWorld, emptyWorld, account).forEach { runCatching { it.close() } }
-        }
-
-        private fun forceState(model: LinkJoinViewModel, ui: LinkJoinUiState) {
-            val field = LinkJoinViewModel::class.java.getDeclaredField("_uiState").also { it.isAccessible = true }
-            @Suppress("UNCHECKED_CAST")
-            (field.get(model) as MutableStateFlow<LinkJoinUiState>).value = ui
         }
 
         /** A code-shaped grid of modules, made up here: it decodes to nothing. */

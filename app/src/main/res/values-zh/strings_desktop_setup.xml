@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">你的手机上需要有 Nyx。</string>
+    <string name="desktop_setup_pin_again">请再输入一次相同的 PIN 码。</string>
+    <string name="desktop_setup_level_subtitle">请选择与手机相同的级别。较低的级别无法关联。</string>
+    <string name="desktop_setup_level_standard">最快。服务器可以看到你的 IP 地址。</string>
+    <string name="desktop_setup_level_medium">你的消息和联系人都经由 Tor 传输。</string>
+    <string name="desktop_setup_level_maximum">在“中等”的基础上，为每位联系人使用独立邮箱，服务器无法关联谁在和谁交谈。速度更慢。</string>
+    <string name="desktop_setup_link_title">关联这台电脑</string>
+    <string name="desktop_setup_step_open">在手机上打开 Nyx</string>
+    <string name="desktop_setup_step_settings">进入“设置”中的“关联设备”</string>
+    <string name="desktop_setup_step_scan">点按“关联设备”并扫描此二维码</string>
+    <string name="desktop_setup_waiting">正在等待你的手机</string>
+    <string name="desktop_setup_making">正在生成二维码</string>
+    <string name="desktop_setup_arriving_title">你的账号正在传输</string>
+    <string name="desktop_setup_arriving_hint">请让手机和这台电脑上的 Nyx 保持打开。</string>
+    <string name="desktop_setup_receiving">正在接收你的账号</string>
+    <string name="desktop_setup_preparing">正在准备你的聊天</string>
+    <string name="desktop_setup_no_subscription_title">你的账号需要订阅</string>
+    <string name="desktop_setup_no_subscription">关联电脑包含在订阅中。请在手机上的 Nyx 中订阅，然后重试。</string>
+    <string name="desktop_setup_level_below_title">你的手机使用更高的级别</string>
+    <string name="desktop_setup_level_below">请在这台电脑上选择相同的隐私级别，然后重新关联。</string>
+    <string name="desktop_setup_change_level">更改隐私级别</string>
+    <string name="desktop_setup_limit_title">你已有五台设备</string>
+    <string name="desktop_setup_limit">请在手机上的 Nyx 中移除一台，然后重试。</string>
+    <string name="desktop_setup_failed_title">你的账号没有送达</string>
+    <string name="desktop_setup_failed">传输途中出了问题。请用新的二维码重试。</string>
+    <string name="desktop_setup_refused_title">这台电脑未能关联</string>
+</resources>
