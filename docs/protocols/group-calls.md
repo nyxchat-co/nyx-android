@@ -102,6 +102,7 @@ Neither holds up the lane it came on.
 | Declined | Any | Nothing more |
 | Ran out, or was cancelled | Any | With its `gcall-ring`: the generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands. With the start alone: the plain notification beside the generic missed call, for nothing ties the two |
 | Answered, for another ring id | Live | With its `gcall-ring`, the Answer is not this call's. It rings only if the answered ring ends without a call within 10 s of the start being read; otherwise the plain notification, which is final |
+| Answered, and the fetch ran out before a `gcall-ring` claimed the ring | Any | The generic missed call, which stays beside what the start alone gets, unless that rings or joins |
 | Answered, and the app locked or another call rings since | Any | One missed call |
 | Ended, and a 1:1 offer with its `ring_id` was read | Any | The plain notification; the generic missed call stays that caller's |
 | Rings | Over, not started by the member that rang, or no start in time | One missed call |

@@ -137,7 +137,11 @@ the next at once; those after it wait as always.
   already entered stays; a ring that was fetching sounds again, and says it was missed if it runs out). The first fresh
   offer drained takes the ring whoever sent it, so where another caller's offer is read first, the answered caller loses
   their Answer: the other rings and asks, and the answered one is the second caller when their offer comes. Glare keeps
-  its own consent. A group call that still rings from its start ends as missed as soon as a push-woken ring's Answer is
+  its own consent. A fetch that runs out gives up the callers the Answer was given to, with a missed-call notice; where a
+  caller who rang since is still in time, the ring goes back to `PENDING_UNLOCK` for them until their own deadline and
+  asks for its own Answer. A hang-up of an answered ring goes the same way, declining the callers that were answered and
+  no others; a decline of a ring nobody answered declines all of it. A fetch that runs out otherwise ends the ring with the notice too, unless a group call claimed
+  it, which then says what became of it. A group call that still rings from its start ends as missed as soon as a push-woken ring's Answer is
   taken. A 1:1 call is started only while the session is usable, so a lock that came while the
   person was asked about the IP address or the microphone stops it.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that

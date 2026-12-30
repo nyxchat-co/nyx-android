@@ -266,7 +266,9 @@ class CallManager(
         val record = current
         when (phase) {
             CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING -> if (record == null) {
-                finishPushRing(CallOutcome.DECLINED, notify = false, remember = true)
+                // A hang-up on an answered ring is of the callers that were answered: who rang since was never heard, and rings on
+                val ringsOn = rings.up?.consent?.answered == true && ringOnForOthers(CallOutcome.DECLINED)
+                if (!ringsOn) finishPushRing(CallOutcome.DECLINED, notify = false, remember = true)
                 return true
             }
             CallPhase.RINGING -> Unit
@@ -552,7 +554,7 @@ class CallManager(
         // Nobody the Answer was given to calls any more: who rings on is answered anew. A claimed ring's answer is its group call's.
         val withdrawn = !ring.claimed && ring.consent.answered && ring.ringIds.none(ring::answeredFor)
         if (withdrawn) ring.consent.withdraw()
-        // A fetch nobody answered is silent and ends without a word, so a withdrawn one goes back to ringing
+        // A fetch sounds nothing, so a withdrawn one goes back to ringing
         if (phase == CallPhase.FETCHING && !withdrawn) return
         val next = if (withdrawn) CallPhase.PENDING_UNLOCK else phase
         enter(next, ring.deadlineMs?.let { deadlineOf(it, ring.consent) })
@@ -565,7 +567,7 @@ class CallManager(
     private fun ringRead(ringId: Long, missed: Boolean): Boolean {
         if (missed && rings.up?.holds(ringId) != true) return false
         rings.read(ringId)
-        // While the call is being fetched the screen says that it ended, as at its deadline
+        // While the call is being fetched the screen says that it ended
         return rings.up?.claimed != true && endWaitingRing(ringId, notify = missed && phase != CallPhase.FETCHING)
     }
 
@@ -596,7 +598,8 @@ class CallManager(
         if (!stands) return false
         if (ring === rings.up) finishPushRing(CallOutcome.MISSED, notify = false, remember = false)
         ring.end = if (settled.over) GenericRing.NONE else GenericRing.TAKEN
-        ring.wakes.forEach { rings.forget(it.ringId) }
+        // A caller given up on before this keeps the outcome they got then
+        ring.wakes.filter { it.ringId !in ring.givenUp }.forEach { rings.forget(it.ringId) }
         if (settled.over) {
             if ((seen == GenericRing.ANSWERED || seen == GenericRing.ASKED) && !settled.endSeen) ended = ended?.copy(failure = CallFailure.GROUP_CALL_UNAVAILABLE)
             return true
@@ -1497,11 +1500,32 @@ class CallManager(
             CallPhase.PREPARING -> if (record != null) failCall(record, if (record.grant == null) CallFailure.NO_REPLY else CallFailure.MEDIA)
             CallPhase.OFFERED -> if (record != null) endCall(record, CallOutcome.MISSED, CallEndReason.TIMEOUT, send = CallEndReason.TIMEOUT)
             CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.RINGING -> missRing()
-            CallPhase.FETCHING -> finishPushRing(CallOutcome.MISSED, notify = false, remember = true)
+            CallPhase.FETCHING -> fetchRanOut()
             CallPhase.ACCEPTING -> if (record != null) failCall(record, CallFailure.NO_REPLY)
             CallPhase.CONNECTING, CallPhase.RECONNECTING -> if (record != null) failCall(record, CallFailure.MEDIA)
             CallPhase.IDLE, CallPhase.ACTIVE, CallPhase.ENDED -> Unit
         }
+    }
+
+    /**
+     * The offer did not come in time. The person is told, since the screen says it only while they look at it, unless a group call has
+     * the ring and says it itself. A caller who rang since the Answer has not had their time, and rings on for an Answer of their own.
+     */
+    private fun fetchRanOut() {
+        if (ringOnForOthers(CallOutcome.MISSED)) {
+            emit(CallEffect.NotifyMissedCall)
+        } else {
+            finishPushRing(CallOutcome.MISSED, notify = rings.up?.claimed != true, remember = true)
+        }
+    }
+
+    /** Ends the callers the Answer was given to as [outcome] and rings on for who rang since; false when nobody is left to ring. */
+    private fun ringOnForOthers(outcome: CallOutcome): Boolean {
+        val ring = rings.up ?: return false
+        if (!rings.giveUpAnswered(outcome, now())) return false
+        ring.consent.withdraw()
+        enter(CallPhase.PENDING_UNLOCK, ring.deadlineMs)
+        return true
     }
 
     /** The ring is missed, and nothing goes to the caller, who rings on to their own timeout. */
