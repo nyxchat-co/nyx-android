@@ -36,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import java.awt.Cursor
@@ -63,8 +64,12 @@ val LIST_MAX_WIDTH = 380.dp
 private val DIVIDER_GRAB_WIDTH = Dimensions.spacingSmall
 private const val DIVIDER_ALPHA = 0.1f
 
-/** Shows [route] in the right pane in place of what is open there. */
+/** Shows [route] in the right pane in place of what is open there. One that is open below something else keeps what it holds. */
 fun NavHostController.openInPane(route: String) {
+    if (holds(route)) {
+        popBackStack(route, inclusive = false)
+        return
+    }
     navigate(route) {
         popUpTo(PANE_EMPTY)
         launchSingleTop = true
@@ -84,18 +89,47 @@ fun NavHostController.openCalls() {
     when {
         holds(CALLS_PANE) -> Unit
         holds(SETTINGS_PANE) -> openInPane(CALLS_PANE)
-        else -> navigate(CALLS_PANE)
+        // The viewer ends a view-once look and its player only as it closes, so it does not stay below
+        else -> navigate(CALLS_PANE) { popUpTo(Destinations.ATTACHMENT_VIEWER_ROUTE) { inclusive = true } }
     }
 }
 
 /** Shows the calls of one contact in place of the page of another. */
 fun NavHostController.openCallsOf(conversationId: String) {
+    if (currentBackStackEntry?.callContactId() == conversationId) return
     navigate(Destinations.callInfoRoute(conversationId)) { popUpTo(CALLS_PANE) }
 }
 
 /** Leaves the Calls section for what was open before it. */
 fun NavHostController.closeCalls() {
     popBackStack(CALLS_PANE, inclusive = true)
+}
+
+/** Goes back to [route]. The Calls section over it stays: a chat that is deleted below asks for this too. */
+fun NavHostController.popInPane(route: String, inclusive: Boolean) {
+    val inCalls = holds(CALLS_PANE)
+    val contact = currentBackStackEntry?.callContactId()
+    popBackStack(route, inclusive)
+    if (inCalls && !holds(CALLS_PANE)) {
+        openCalls()
+        contact?.let(::openCallsOf)
+    }
+}
+
+/** The section of the rail that the right pane belongs to. */
+fun NavHostController.section(): BottomNavItem = when {
+    holds(SETTINGS_PANE) -> BottomNavItem.SETTINGS
+    holds(CALLS_PANE) -> BottomNavItem.CALLS
+    else -> BottomNavItem.CHATS
+}
+
+/** Shows the section [item] of the rail. */
+fun NavHostController.openSection(item: BottomNavItem) {
+    when (item) {
+        BottomNavItem.SETTINGS -> openInPane(SETTINGS_PANE)
+        BottomNavItem.CALLS -> openCalls()
+        else -> if (holds(CALLS_PANE)) closeCalls() else popBackStack(PANE_EMPTY, inclusive = false)
+    }
 }
 
 /**
