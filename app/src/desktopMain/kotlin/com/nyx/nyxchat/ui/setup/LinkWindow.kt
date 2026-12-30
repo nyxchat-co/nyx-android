@@ -69,7 +69,9 @@ fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
         JoinStep.MINTING, JoinStep.DONE -> ArrivingStep(current = 2)
-        JoinStep.FAILED -> if (state.codeFailed) CodeStep(state, onRetry, onCancel) else {
+        JoinStep.FAILED -> if (state.codeFailed) {
+            CodeStep(state, onRetry, onCancel)
+        } else {
             ProblemStep(R.string.desktop_setup_failed_title, R.string.desktop_setup_failed, R.string.link_join_try_again, onRetry, onCancel)
         }
         JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)

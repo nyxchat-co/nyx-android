@@ -89,8 +89,7 @@ class PrivacyLevelSetupViewModel @Inject constructor(
      * A device whose link was refused for its level comes back here with its session open and a connection made: that is a change,
      * which moves the connection too, and not a first choice.
      */
-    private suspend fun store(level: PrivacyLevel): Boolean =
-        if (isReturn) setLevel(level) == PrivacyLevelResult.APPLIED else chooseInitialLevel(level)
+    private suspend fun store(level: PrivacyLevel): Boolean = if (isReturn) setLevel(level) == PrivacyLevelResult.APPLIED else chooseInitialLevel(level)
 
     /** The screen sent the person to the app's settings. */
     fun onBatteryPromptShown() {

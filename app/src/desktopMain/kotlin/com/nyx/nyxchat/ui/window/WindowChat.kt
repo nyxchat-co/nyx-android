@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -86,7 +85,7 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             body = ChatMessageBody.copy(fontSize = 15.sp, lineHeight = 21.sp),
             metaStyle = MetaStyle,
             metaAlpha = META_ALPHA,
-            surface = { colors -> if (colors.isDark) MessageItemDefaults.otherBubbleFill(colors) else Color.White },
+            surface = { colors -> if (colors.isDark) MessageItemDefaults.otherBubbleFill(colors) else colors.paper },
             linesInPills = true,
             composerPadding = if (alone) PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 14.dp) else PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 18.dp),
             headerStart = windowButtons,

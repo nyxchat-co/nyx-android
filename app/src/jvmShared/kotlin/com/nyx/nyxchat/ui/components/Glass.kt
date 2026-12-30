@@ -124,6 +124,12 @@ fun Modifier.glassFill(shape: Shape, rim: Boolean = true, rimBrush: Brush? = nul
         },
     )
 
+/** The panel of a sheet or a menu that stands on a blurred window: it needs no frost of its own. */
+@Composable
+fun Modifier.sheetPanel(shape: Shape): Modifier = clip(shape)
+    .background(NyxTheme.colors.sheetGlass)
+    .border(GlassRimWidth, NyxTheme.colors.glassRim, shape)
+
 /** The hairline rim of [shape] on its top and sides only: the bottom edge is left to the caller. */
 private fun Modifier.rimWithoutBottom(shape: Shape, brush: Brush): Modifier = drawWithContent {
     drawContent()

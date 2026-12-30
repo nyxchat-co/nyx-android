@@ -2,7 +2,6 @@ package com.nyx.nyxchat.ui.setup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,19 +54,20 @@ import com.nyx.nyxchat.domain.model.Language
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.glassBlur
 import com.nyx.nyxchat.ui.components.openTermsPage
+import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
-import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
-import com.nyx.nyxchat.utils.rememberPlatformContext
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.ui.welcome.RestoreNoticeEffect
 import com.nyx.nyxchat.ui.welcome.WelcomeRestoreViewModel
 import com.nyx.nyxchat.ui.welcome.WelcomeViewModel
+import com.nyx.nyxchat.utils.rememberPlatformContext
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 
 private val MenuShape = RoundedCornerShape(16.dp)
 private const val MENU_SCRIM_ALPHA = 0.25f
@@ -113,7 +113,7 @@ fun WelcomeWindowContent(
     onMenuDismiss: () -> Unit,
     onLanguagePicked: (String) -> Unit,
 ) {
-    val haze = rememberHazeState()
+    val haze = remember { HazeState() }
     val changeLanguage = stringResource(R.string.content_desc_change_language)
     Box(Modifier.fillMaxSize()) {
         SetupFrame(
@@ -193,9 +193,7 @@ private fun LanguageMenu(languages: List<Language>, onPicked: (String) -> Unit, 
     Column(
         modifier = modifier
             .width(220.dp)
-            .clip(MenuShape)
-            .background(colors.sheetGlass)
-            .border(0.5.dp, colors.glassRim, MenuShape)
+            .sheetPanel(MenuShape)
             .verticalScroll(rememberScrollState())
             .selectableGroup()
             .padding(6.dp),

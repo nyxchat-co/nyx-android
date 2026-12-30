@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.ui.window
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -71,6 +70,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.ui.components.glassBlur
+import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.platform.BackHandler
@@ -214,9 +214,7 @@ private fun MenuPanel(menu: OpenMenu) {
             }
             .semantics { paneTitle = menu.label }
             .width(menu.width)
-            .clip(MenuShape)
-            .background(NyxTheme.colors.sheetGlass)
-            .border(0.5.dp, NyxTheme.colors.glassRim, MenuShape)
+            .sheetPanel(MenuShape)
             // A press between two items stays in the menu
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = false) {}
             .focusRequester(focus)
