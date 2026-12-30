@@ -6,7 +6,7 @@ package com.nyx.nyxchat.domain.call.model
  *
  * The inbound path resolves it from a signal's `from` and `to[0]` before the signal reaches
  * `CallManager`, so a signal arrives already tied to the conversation that authorises it.
- * Two peers are the same peer when every member matches.
+ * Two of them are the same peer by [isSame], never by equality: the rest is how the chat stood when it was looked up.
  *
  * [toString] leaves every member out: a DID in a log links a relationship.
  */
@@ -24,5 +24,7 @@ data class CallPeer(
     /** Our DID in the chat is a mailbox: a call shows the mediator's TURN server our IP address, so it starts or is answered only after the warning. */
     val mailbox: Boolean = false,
 ) {
+    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && ourDid == other.ourDid && peerDid == other.peerDid
+
     override fun toString(): String = "CallPeer(…)"
 }
