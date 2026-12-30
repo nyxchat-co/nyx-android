@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation.NavBackStackEntry
@@ -164,7 +167,8 @@ fun NavHostController.openSection(item: BottomNavItem) {
  * The desktop window: the [rail], then [list] with a draggable divider, the open screen on the right in its own `NavHost`. Below
  * [TWO_PANE_MIN_WIDTH] one of them fills the window: the list while the pane is empty, the open screen otherwise; back
  * returns to the list. The rail goes with the list. A value from [showList] empties the pane, which then shows [nothingOpen].
- * [paneFrame] stands around the open screen and is told whether that screen fills the window.
+ * [paneFrame] stands around the open screen and is told whether that screen fills the window. [banners] stand over the list
+ * and the open screen, beside the rail.
  */
 @Composable
 fun TwoPaneShell(
@@ -176,6 +180,7 @@ fun TwoPaneShell(
     rail: @Composable () -> Unit = {},
     nothingOpen: @Composable () -> Unit = {},
     paneFrame: @Composable (alone: Boolean, content: @Composable () -> Unit) -> Unit = { _, content -> content() },
+    banners: @Composable () -> Unit = {},
 ) {
     val route = paneNavigation.currentBackStackEntryAsState().value?.destination?.route
     val listOnly = isListRoute(route)
@@ -188,22 +193,27 @@ fun TwoPaneShell(
         val density = LocalDensity.current
         CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
             Row(Modifier.fillMaxSize()) {
-                if (twoPanes || listOnly) {
-                    rail()
-                    Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
-                        list { paneNavigation.openInPane(it) }
-                    }
-                }
-                if (twoPanes) {
-                    PaneDivider(onDrag = { delta ->
-                        listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
-                    })
-                }
-                Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
-                    paneFrame(!twoPanes) {
-                        NavHost(paneNavigation, startDestination = PANE_EMPTY) {
-                            composable(PANE_EMPTY) { nothingOpen() }
-                            pane()
+                if (twoPanes || listOnly) rail()
+                Column(Modifier.weight(1f)) {
+                    banners()
+                    Row(Modifier.weight(1f)) {
+                        if (twoPanes || listOnly) {
+                            Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
+                                list { paneNavigation.openInPane(it) }
+                            }
+                        }
+                        if (twoPanes) {
+                            PaneDivider(onDrag = { delta ->
+                                listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
+                            })
+                        }
+                        Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
+                            paneFrame(!twoPanes) {
+                                NavHost(paneNavigation, startDestination = PANE_EMPTY) {
+                                    composable(PANE_EMPTY) { nothingOpen() }
+                                    pane()
+                                }
+                            }
                         }
                     }
                 }
@@ -214,6 +224,8 @@ fun TwoPaneShell(
 
 @Composable
 private fun PaneDivider(onDrag: (Float) -> Unit) {
+    // The list is on the other side in a language written from the right, so the drag counts the other way
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The line takes one dp of the window; what is dragged reaches over both of its sides
     Box(
         Modifier
@@ -228,7 +240,7 @@ private fun PaneDivider(onDrag: (Float) -> Unit) {
                 .requiredWidth(DIVIDER_GRAB_WIDTH)
                 .fillMaxHeight()
                 .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-                .draggable(rememberDraggableState(onDrag), Orientation.Horizontal),
+                .draggable(rememberDraggableState(onDrag), Orientation.Horizontal, reverseDirection = mirrored),
         )
     }
 }

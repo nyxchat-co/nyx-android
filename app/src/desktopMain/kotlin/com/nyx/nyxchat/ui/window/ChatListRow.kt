@@ -56,6 +56,7 @@ import com.nyx.nyxchat.ui.components.UnreadMark
 import com.nyx.nyxchat.ui.components.conversationTitle
 import com.nyx.nyxchat.ui.components.formatSearchResultTimestamp
 import com.nyx.nyxchat.ui.components.shownTime
+import com.nyx.nyxchat.ui.platform.onMenuKey
 import com.nyx.nyxchat.ui.platform.onSecondaryClickAt
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Inter
@@ -76,7 +77,7 @@ private val SnippetStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight
  *
  * @param isOpen its chat is the one on the right
  * @param isSelected it is one of the chats picked for an action on all of them
- * @param onMenu a press of the secondary button at a point of the root; null for a row that has no menu
+ * @param onMenu a press of the secondary button at a point of the root, or the menu key with no point; null for a row that has no menu
  */
 @Composable
 internal fun ChatListRow(
@@ -88,7 +89,7 @@ internal fun ChatListRow(
     wasRemovedFromGroup: Boolean = false,
     searchQuery: String = "",
     isSelected: Boolean = false,
-    onMenu: ((MenuAnchor, Offset) -> Unit)? = null,
+    onMenu: ((MenuAnchor, Offset?) -> Unit)? = null,
 ) {
     val colors = NyxTheme.colors
     ListRow(highlighted = isOpen || isSelected, onClick = onClick, modifier = modifier, onMenu = onMenu) {
@@ -194,7 +195,7 @@ internal fun ListRow(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(10.dp),
     alignment: Alignment.Vertical = Alignment.CenterVertically,
-    onMenu: ((MenuAnchor, Offset) -> Unit)? = null,
+    onMenu: ((MenuAnchor, Offset?) -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -205,6 +206,13 @@ internal fun ListRow(
             .clip(RowShape)
             .background(NyxTheme.colors.content.copy(alpha = if (highlighted) OPEN_ROW_ALPHA else 0f))
             .semantics { selected = highlighted }
+            .then(
+                if (onMenu == null) {
+                    Modifier
+                } else {
+                    Modifier.onMenuKey { place?.takeIf { it.isAttached }?.let { onMenu(MenuAnchor(it.boundsInRoot(), RowCorner, ofRow = true), null) } }
+                },
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .then(
                 if (onMenu == null) {

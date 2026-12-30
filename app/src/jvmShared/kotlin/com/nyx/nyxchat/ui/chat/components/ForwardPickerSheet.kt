@@ -31,6 +31,7 @@ import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerState
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerViewModel
 import com.nyx.nyxchat.ui.components.BottomSheetModal
+import com.nyx.nyxchat.ui.components.ChatSearchField
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.FloatingSheetActions
 import com.nyx.nyxchat.ui.components.GlassButton
@@ -41,6 +42,8 @@ import com.nyx.nyxchat.ui.components.NoteToSelfAvatar
 import com.nyx.nyxchat.ui.components.SearchBar
 import com.nyx.nyxchat.ui.components.WindowActions
 import com.nyx.nyxchat.ui.groupmembers.components.SelectableMemberRow
+import com.nyx.nyxchat.ui.groupmembers.components.WindowPickAvatarCorner
+import com.nyx.nyxchat.ui.groupmembers.components.WindowPickAvatarSize
 import com.nyx.nyxchat.ui.selection.ConversationSelectionDialogs
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -111,15 +114,19 @@ internal fun ColumnScope.ForwardPickerContent(
     val sections = state.sections
     val noteTitle = stringResource(R.string.note_to_self_title)
 
-    // What is searched for is as private as what is written, and the bar keeps it out of the keyboard's learning
-    SearchBar(
-        query = state.query,
-        onQueryChange = onQueryChange,
-        onBack = null,
-        placeholder = stringResource(R.string.forward_search_hint),
-        isActive = false,
-        horizontalPadding = inset,
-    )
+    // What is searched for is as private as what is written, and either field keeps it out of the keyboard's learning
+    if (isWindow) {
+        ChatSearchField(state.query, onQueryChange, Modifier.padding(horizontal = inset), label = stringResource(R.string.forward_search_hint))
+    } else {
+        SearchBar(
+            query = state.query,
+            onQueryChange = onQueryChange,
+            onBack = null,
+            placeholder = stringResource(R.string.forward_search_hint),
+            isActive = false,
+            horizontalPadding = inset,
+        )
+    }
 
     val count = state.selectedIds.size
     val list = @Composable { commentModifier: Modifier ->
@@ -128,14 +135,15 @@ internal fun ColumnScope.ForwardPickerContent(
                 sections.note?.let { note ->
                     item(key = "note_to_self") { PickerRow(note, noteTitle, note.id in state.selectedIds, inset) { onToggle(note.id) } }
                 }
+                // A window's panel is one list, in the same order
                 if (sections.recent.isNotEmpty()) {
-                    item(key = "header_recent") { SectionLabel(stringResource(R.string.forward_recent), inset) }
+                    if (!isWindow) item(key = "header_recent") { SectionLabel(stringResource(R.string.forward_recent), inset) }
                     items(sections.recent, key = { "recent_${it.id}" }) { chat ->
                         PickerRow(chat, noteTitle, chat.id in state.selectedIds, inset) { onToggle(chat.id) }
                     }
                 }
                 if (sections.others.isNotEmpty()) {
-                    if (!sections.searching) item(key = "header_all") { SectionLabel(stringResource(R.string.forward_all_chats), inset) }
+                    if (!sections.searching && !isWindow) item(key = "header_all") { SectionLabel(stringResource(R.string.forward_all_chats), inset) }
                     items(sections.others, key = { "all_${it.id}" }) { chat ->
                         PickerRow(chat, noteTitle, chat.id in state.selectedIds, inset) { onToggle(chat.id) }
                     }
@@ -209,6 +217,7 @@ internal fun ColumnScope.ForwardPickerContent(
 @Composable
 private fun PickerRow(chat: Conversation, noteTitle: String, selected: Boolean, inset: Dp, onToggle: () -> Unit) {
     val name = if (chat.isNoteToSelf) noteTitle else chat.displayName
+    val inWindow = LocalModalLook.current.isWindow
     SelectableMemberRow(
         name = name,
         seed = chat.id,
@@ -219,7 +228,12 @@ private fun PickerRow(chat: Conversation, noteTitle: String, selected: Boolean, 
         avatarUrl = chat.avatarUrl,
         avatar = chat.avatarRef,
         leading = if (chat.isNoteToSelf) {
-            { NoteToSelfAvatar(size = Dimensions.avatarSizeListItem, cornerRadius = Dimensions.avatarCornerRadiusListItem) }
+            {
+                NoteToSelfAvatar(
+                    size = if (inWindow) WindowPickAvatarSize else Dimensions.avatarSizeListItem,
+                    cornerRadius = if (inWindow) WindowPickAvatarCorner else Dimensions.avatarCornerRadiusListItem,
+                )
+            }
         } else {
             null
         },

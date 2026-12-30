@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.window
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -12,13 +13,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -42,7 +49,9 @@ import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.onMenuKey
 import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxTheme
 
 private val MessageMenuWidth = 232.dp
 private val ReactionShape = RoundedCornerShape(24.dp)
@@ -55,7 +64,7 @@ private val HoverGap = 8.dp
 
 /**
  * One message of the window: a press of the secondary button opens its menu at the pointer, and while the pointer is over
- * the row a few buttons stand at the free side of its bubble.
+ * the row a few buttons stand at the free side of its bubble. It also takes the keyboard, where the menu key opens the menu.
  */
 @Composable
 internal fun WindowMessage(menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) {
@@ -65,13 +74,16 @@ internal fun WindowMessage(menu: (() -> MessageMenuUi?)?, own: Boolean, content:
     val place = remember { MessagePlace() }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val openMenu = remember(window, label) {
-        {
+    var focused by remember { mutableStateOf(false) }
+    val rim = NyxTheme.colors.content
+    val openAt = remember(window, label) {
+        { at: Offset? ->
             val ui = current?.invoke()
             val anchor = place.anchor()
-            if (ui != null && anchor != null) window.showMessageMenu(label, ui, anchor, place.pointerInRoot())
+            if (ui != null && anchor != null) window.showMessageMenu(label, ui, anchor, at)
         }
     }
+    val openMenu = remember(openAt) { { openAt(place.pointerInRoot()) } }
     val openReactions = remember(window, label) {
         {
             val choices = current?.invoke()?.reactions
@@ -82,11 +94,17 @@ internal fun WindowMessage(menu: (() -> MessageMenuUi?)?, own: Boolean, content:
         }
     }
     // A bubble that moves or goes leaves its menu pointing at nothing
-    val bubble = remember(window) {
-        Modifier.onGloballyPositioned {
-            place.bubble = it
-            if (place.shown?.bounds != it.boundsInRoot()) window.closeAt(place.shown)
-        }
+    val bubble = remember(window, rim) {
+        Modifier
+            .onGloballyPositioned {
+                place.bubble = it
+                if (place.shown?.bounds != it.boundsInRoot()) window.closeAt(place.shown)
+            }
+            // Where the keyboard is
+            .drawWithContent {
+                drawContent()
+                if (focused) drawRoundRect(rim, cornerRadius = CornerRadius(Dimensions.cornerRadiusXLarge.toPx()), style = Stroke(1.dp.toPx()))
+            }
     }
     DisposableEffect(window) { onDispose { window.closeAt(place.shown) } }
     val startIsFree = own == (LocalLayoutDirection.current == LayoutDirection.Ltr)
@@ -100,6 +118,14 @@ internal fun WindowMessage(menu: (() -> MessageMenuUi?)?, own: Boolean, content:
         },
         modifier = Modifier
             .onGloballyPositioned { place.row = it }
+            .then(
+                if (menu == null) {
+                    Modifier
+                } else {
+                    // Its own focus only: a link or a picture inside has its own
+                    Modifier.onFocusChanged { focused = it.isFocused }.onMenuKey { openAt(null) }.focusable()
+                },
+            )
             .hoverable(hover)
             .pointerInput(place) {
                 awaitPointerEventScope {

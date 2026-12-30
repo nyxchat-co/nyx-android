@@ -82,7 +82,7 @@ class ChatsScreenRenderTest {
         setContent {
             MyApplicationTheme {
                 GlassScene {
-                    TwoPaneShell(list = { ChatListPane(null, viewModel, moveBanner()) }, pane = {}, showList = flowOf())
+                    TwoPaneShell(list = { ChatListPane(null, viewModel, moveBanner(), onArchive = {}) }, pane = {}, showList = flowOf())
                 }
             }
         }
@@ -174,7 +174,7 @@ class ChatsScreenRenderTest {
             MyApplicationTheme {
                 GlassScene {
                     Box(Modifier.onEscape { BackHandlers.dispatch() || true.also { escapesLeft++ } }) {
-                        WindowMenuHost(remember { WindowMenuState() }) { ChatListPane(null, viewModel, moveBanner()) }
+                        WindowMenuHost(remember { WindowMenuState() }) { ChatListPane(null, viewModel, moveBanner(), onArchive = {}) }
                     }
                 }
             }

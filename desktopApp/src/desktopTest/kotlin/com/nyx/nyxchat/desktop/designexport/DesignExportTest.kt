@@ -293,6 +293,12 @@ class DesignExportTest {
     fun more() = moreShots(account.component)
 
     @Test
+    fun states() {
+        account.seedCalls()
+        stateShots(account.component)
+    }
+
+    @Test
     fun components() {
         val component = account.component
         capture(Shot("components", "glass-button", "sizes", "com.nyx.nyxchat.ui.components.GlassButton", "The primary button in its sizes, with a trailing arrow, without one, round and disabled.")) { mode ->

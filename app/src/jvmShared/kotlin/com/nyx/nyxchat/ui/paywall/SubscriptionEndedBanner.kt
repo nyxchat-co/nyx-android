@@ -1,8 +1,6 @@
 package com.nyx.nyxchat.ui.paywall
 
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,10 +15,9 @@ import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.pay.PaywallRequests
 import com.nyx.nyxchat.domain.pay.Plan
 import com.nyx.nyxchat.domain.pay.PlansBack
-import com.nyx.nyxchat.ui.icons.NyxIcon
-import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.whistles.components.WhistleBanner
 import com.nyx.nyxchat.ui.whistles.components.WhistleBannerAction
+import com.nyx.nyxchat.ui.whistles.components.WhistleBannerClose
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,13 +71,7 @@ fun SubscriptionEndedBannerHost(
         modifier = modifier,
         action = {
             WhistleBannerAction(label = stringResource(R.string.subscription_see_plans), onClick = viewModel::openPaywall)
-            IconButton(onClick = viewModel::dismiss) {
-                NyxIcon(
-                    glyph = NyxIcons.X,
-                    contentDescription = stringResource(R.string.update_flexible_dismiss),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
+            WhistleBannerClose(onClick = viewModel::dismiss)
         },
     )
 }
@@ -113,14 +104,6 @@ fun PlansBackBannerHost(
     WhistleBanner(
         message = label,
         modifier = modifier.clickable(onClickLabel = label, role = Role.Button, onClick = viewModel::open),
-        action = {
-            IconButton(onClick = viewModel::close) {
-                NyxIcon(
-                    glyph = NyxIcons.X,
-                    contentDescription = stringResource(R.string.update_flexible_dismiss),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        },
+        action = { WhistleBannerClose(onClick = viewModel::close) },
     )
 }

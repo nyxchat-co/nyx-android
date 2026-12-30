@@ -38,6 +38,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param searchHeader holds the whole search, so the composer stays; without it the arrows take the place of the composer
  * @param listEndsAtComposer the messages end above the composer instead of scrolling behind it
  * @param selectionHeader holds the whole selection, its actions included; without it they stand in a panel where the composer is
+ * @param checkedEdit the bar of a message being edited carries the quote's mark, and a check saves the edit
  * @param chatMenu the menu of the chat, in place of the phone's sheet
  * @param attachMenu the choice of what to attach, in place of the phone's sheet
  * @param attachButton goes on the composer's attach button, so [attachMenu] knows where to stand
@@ -62,6 +63,7 @@ internal class ChatLook(
     val header: (@Composable (ChatHeaderUi) -> Unit)? = null,
     val searchHeader: (@Composable (ChatSearchUi) -> Unit)? = null,
     val selectionHeader: (@Composable (ChatSelectionUi) -> Unit)? = null,
+    val checkedEdit: Boolean = false,
     val chatMenu: (@Composable (ChatMenuUi) -> Unit)? = null,
     val attachMenu: (@Composable (AttachMenuUi) -> Unit)? = null,
     val attachButton: Modifier = Modifier,

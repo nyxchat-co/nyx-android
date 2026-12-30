@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -106,6 +107,7 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             header = { header -> WindowChatHeader(header, alone, windowButtons, onMorePlaced = { more.value = it }) },
             searchHeader = { WindowSearchHeader(it, alone, windowButtons) },
             selectionHeader = { WindowSelectionHeader(it, alone, windowButtons) },
+            checkedEdit = true,
             chatMenu = { WindowChatMenu(it, alone, more.value) },
             attachMenu = { WindowAttachMenu(it, attach.value) },
             attachButton = Modifier.onGloballyPositioned { attach.value = it },
@@ -177,7 +179,7 @@ internal fun WindowSelectionHeader(selection: ChatSelectionUi, alone: Boolean, w
     HeaderBar(alone, windowButtons, spacing = 6.dp) {
         WindowIconButton(NyxIcons.X, stringResource(R.string.selection_exit), selection.onExit, Modifier.focusRequester(exit))
         Text(
-            text = stringResource(R.string.selection_count, selection.count),
+            text = pluralStringResource(R.plurals.calls_selected_count, selection.count, selection.count),
             style = NameStyle.copy(letterSpacing = tracked((-0.5).sp)),
             color = NyxTheme.colors.content,
             maxLines = 1,
