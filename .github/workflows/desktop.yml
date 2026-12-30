@@ -57,7 +57,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           java=$(readlink -f "$JAVA_HOME/bin/java")
-          sed -e "s|/opt/nyx/bin/nyx|$java|" -e 's|co.nyxchat.desktop|co.nyxchat.desktop.tests|' desktopApp/packaging/linux/apparmor-profile | sudo tee /etc/apparmor.d/co.nyxchat.desktop.tests
+          sed -e "s|/opt/nyx/bin/Nyx|$java|" -e 's|co.nyxchat.desktop|co.nyxchat.desktop.tests|' desktopApp/packaging/linux/apparmor-profile | sudo tee /etc/apparmor.d/co.nyxchat.desktop.tests
           sudo apparmor_parser --replace /etc/apparmor.d/co.nyxchat.desktop.tests
 
       - name: Test and compile
@@ -125,7 +125,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ./desktopApp/build/compose/binaries/main/deb/*.deb
           result="$RUNNER_TEMP/self-check.txt"
           status=0
-          /opt/nyx/bin/nyx --self-check "$result" || status=$?
+          /opt/nyx/bin/Nyx --self-check "$result" || status=$?
           cat "$result"
           [ "$status" -eq 0 ]
           grep -qx 'ok BWRAP' "$result"

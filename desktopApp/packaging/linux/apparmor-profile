@@ -4,7 +4,7 @@
 abi <abi/4.0>,
 include <tunables/global>
 
-profile co.nyxchat.desktop "/opt/nyx/bin/nyx" flags=(unconfined) {
+profile co.nyxchat.desktop "/opt/nyx/bin/Nyx" flags=(unconfined) {
   userns,
 
   include if exists <local/co.nyxchat.desktop>
