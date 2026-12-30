@@ -139,8 +139,9 @@ class TorRouteWatchTest {
         watch.seconds(14)
 
         assertFalse(watch.isBlocked)
-        watch.onStatus(TorStatus.Failed("offline"))
-        watch.seconds(26)
+        // Arti still says offline, and the status flow does not deliver the same value twice
+        watch.seconds(1)
         assertTrue(watch.isBlocked)
+        assertEquals("code", watch.trigger)
     }
 }

@@ -69,12 +69,15 @@ class TorRouteWatch(private val route: TorBridgeSetting, var patience: Int = 1) 
         trigger = verdict()
     }
 
-    /** The phone came back online: what Arti reported while it had no network says nothing about this one. */
+    /**
+     * The phone came back online: the time counted without a network says nothing about this one, so
+     * the clocks start over. A stall Arti still names stays, as the status flow does not deliver the
+     * same value twice.
+     */
     fun restartWindow() {
         activeMs = 0
         sinceProgressMs = 0
         stallMs = 0
-        stallCode = null
         trigger = null
     }
 

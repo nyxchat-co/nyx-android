@@ -48,8 +48,8 @@ interface MediatorSocketDialer {
      */
     suspend fun prepare(attempt: Int): MediatorDial?
 
-    /** The socket of the last onion dial authenticated. */
-    fun onAuthenticated() = Unit
+    /** The socket of the last dial authenticated. */
+    fun onAuthenticated()
 
     /** The session ended (a lock, a logout): what the onion route held is given back, unless a newer dial took it up. Returns at once. */
     fun endSession() = Unit
@@ -85,6 +85,9 @@ class ClearnetMediatorDialer(
             override fun open(listener: WebSocketListener): WebSocket = client.newWebSocket(request, listener)
         }
     }
+
+    /** Nothing is kept between clearnet dials. */
+    override fun onAuthenticated() = Unit
 
     private companion object {
         const val TAG = "MediatorDialer"
