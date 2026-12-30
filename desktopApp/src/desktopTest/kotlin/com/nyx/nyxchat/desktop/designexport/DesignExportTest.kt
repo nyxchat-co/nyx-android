@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -157,6 +158,34 @@ class DesignExportTest {
             waitForIdle()
             onNodeWithContentDescription("Search in this conversation").performTextReplacement("the")
             mainClock.advanceTimeBy(1_000)
+        }
+        val messageMenu: SkikoComposeUiTest.() -> Unit = {
+            onAllNodesWithText("Sounds good, I will update the file tonight.").onLast().performMouseInput { rightClick() }
+            waitForIdle()
+        }
+        openChat(component, Fake.alexChat, "message-menu", "open", "The menu of one message, opened with the secondary button: only that message stays sharp.", messageMenu)
+        openChat(component, Fake.alexChat, "message-menu", "delete", "The choice of how a message is deleted.") {
+            messageMenu()
+            onNodeWithText("Delete").performClick()
+        }
+        openChat(component, Fake.alexChat, "message-menu", "forward", "The chats a message is forwarded to.") {
+            messageMenu()
+            onNodeWithText("Forward").performClick()
+        }
+        openChat(component, Fake.alexChat, "message-menu", "select", "Choosing several messages.") {
+            messageMenu()
+            onNodeWithText("Select messages").performClick()
+        }
+        val more: SkikoComposeUiTest.() -> Unit = { onNodeWithContentDescription("More options").performClick() }
+        openChat(component, Fake.alexChat, "chat-menu", "direct", "The menu of a one to one chat, under its button.", more)
+        openChat(component, Fake.teamChat, "chat-menu", "group", "The menu of a group, under its button.", more)
+        openChat(component, Fake.alexChat, "timer", "open", "The dialog with the disappearing-messages timer of a chat.") {
+            more()
+            onNodeWithText("Disappearing messages").performClick()
+        }
+        openChat(component, Fake.alexChat, "contact-info", "open", "The dialog about a contact.") {
+            more()
+            onNodeWithText("Contact info").performClick()
         }
         openChat(component, "chat-note", "conversation", "note-to-self", "The Note to Self chat: notes that stay on the account's own devices.") {}
         capture(Shot("chat", "conversation", "narrow", "com.nyx.nyxchat.ui.chat.ChatScreen", "A chat that fills a narrow window: a way back stands beside the window buttons."), widthDp = 480) { mode ->

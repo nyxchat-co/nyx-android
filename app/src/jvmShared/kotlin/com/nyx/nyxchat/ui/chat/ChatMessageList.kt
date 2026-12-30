@@ -86,6 +86,7 @@ import java.time.ZoneId
  * @param selectedIds the messages selected; none selected means the list is not in selection mode.
  * @param onSelectStart a long press on a message, with its id.
  * @param onSelectToggle a tap on a message while selecting, with its id.
+ * @param messageMenu the menu of a message by its id, for a look that opens one at the pointer.
  * @param onScheduledClick a tap or a long press on a scheduled message, with its id: its menu opens, and it is never selected.
  * @param topPadding room above the oldest message for glass the list scrolls under, such as the pin banner.
  * @param bottomPadding room under the newest message: the composer the list scrolls behind, or
@@ -115,6 +116,7 @@ internal fun MessagesContent(
     onSelectStart: (String) -> Unit,
     onSelectToggle: (String) -> Unit,
     onScheduledClick: (String) -> Unit,
+    messageMenu: (String) -> MessageMenuUi?,
     reactions: Map<String, ReactionStripUi>,
     onReactionClick: (String, String) -> Unit,
     onDoubleTap: ((String) -> Unit)?,
@@ -125,6 +127,7 @@ internal fun MessagesContent(
     modifier: Modifier = Modifier,
 ) {
     val selecting = selectedIds.isNotEmpty()
+    val marksOnOwnSide = LocalChatLook.current.marksOnOwnSide
     // Our own bubbles carry no name, the end edge is the attribution; "You" names us only inside a quote.
     val unknownLabel = stringResource(R.string.chat_unknown_user)
     val youLabel = stringResource(R.string.chat_reply_to_you)
@@ -197,111 +200,119 @@ internal fun MessagesContent(
                                         row.media?.items?.any { it.id == playing.attachmentId } == true
                                     }
 
-                                    // Branched rather than routed through one component taking an isOwn flag: an
-                                    // own bubble draws no name, so resolving one for it would be a lookup per
-                                    // row per recomposition for a value nobody renders.
-                                    SelectableMessage(
-                                        selecting = selecting,
-                                        selected = row.id in selectedIds,
-                                        // A scheduled message has its menu in place of the selection: nothing of it can be copied, forwarded or reacted to
-                                        onStart = { if (MessageSelectionRules.isSelectable(row)) onSelectStart(row.id) else onScheduledClick(row.id) },
-                                        onToggle = { if (MessageSelectionRules.isSelectable(row)) onSelectToggle(row.id) else onScheduledClick(row.id) },
-                                        onDoubleTap = onDoubleTap?.let { double -> { double(row.id) } },
-                                    ) {
-                                        if (row.isOwn) {
-                                            OwnMessageRow(
-                                                content = row.content,
-                                                time = row.time,
-                                                status = row.status,
-                                                startsRun = row.startsRun,
-                                                joinsNext = row.joinsNext,
-                                                modifier = Modifier.swipeToReply(
-                                                    enabled = canReply && !selecting && row.scheduledAt == null,
-                                                    onReply = { onReply(row.id) },
-                                                    style = swipeStyle,
-                                                    // A text row is one focusable node; an attachment bubble keeps its tiles
-                                                    // separately focusable, so its action sits on a node of its own. So does
-                                                    // a link preview card, which is a button
-                                                    mergeDescendants = row.media == null && row.preview == null,
-                                                    description = row.time.takeIf { row.media != null || row.preview != null },
-                                                ).background(highlight).currentMatchSemantics(
-                                                    isCurrent = row.id == currentSearchMatchId,
-                                                    mergesText = row.media == null && row.preview == null,
-                                                ),
-                                                media = row.media,
-                                                playback = playback,
-                                                quote = row.quote,
-                                                quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
-                                                onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
-                                                canRetry = state.canRetrySend,
-                                                onRetryClick = { onRetryMessage(row.id) },
-                                                onCancelClick = {
-                                                    row.media?.items?.firstOrNull()?.let { onAttachmentAction(it, AttachmentAction.CANCEL) }
-                                                },
-                                                onAttachmentAction = onAttachmentAction,
-                                                onVoiceSeek = onVoiceSeek,
-                                                onVoiceSpeedCycle = onVoiceSpeedCycle,
-                                                searchQuery = searchQuery,
-                                                isCurrentSearchMatch = row.id == currentSearchMatchId,
-                                                mentions = row.mentions,
-                                                preview = row.preview,
-                                                messageId = row.id,
-                                                onLinkClick = onLinkClick,
-                                                onLinkCopy = onLinkCopy,
-                                                timed = row.timed,
-                                                viewOnce = row.viewOnce,
-                                                edited = row.edited,
-                                                pinned = row.pinned,
-                                                reactions = reactions[row.id],
-                                                onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
-                                                onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
-                                                scheduledAt = row.scheduledAt,
-                                                onScheduledClick = { onScheduledClick(row.id) },
-                                                reminder = row.reminder,
-                                            )
-                                        } else {
-                                            OtherMessageRow(
-                                                content = row.content,
-                                                time = row.time,
-                                                senderName = state.senderNameFor(row.senderId) ?: unknownLabel,
-                                                showSenderName = showsSenderName(state.isGroup, row.startsRun),
-                                                startsRun = row.startsRun,
-                                                joinsNext = row.joinsNext,
-                                                modifier = Modifier.swipeToReply(
-                                                    enabled = canReply && !selecting,
-                                                    onReply = { onReply(row.id) },
-                                                    style = swipeStyle,
-                                                    mergeDescendants = row.media == null && row.preview == null,
-                                                    description = row.takeIf { it.media != null || it.preview != null }
-                                                        ?.let { "${state.senderNameFor(it.senderId) ?: unknownLabel}, ${it.time}" },
-                                                ).background(highlight).currentMatchSemantics(
-                                                    isCurrent = row.id == currentSearchMatchId,
-                                                    mergesText = row.media == null && row.preview == null,
-                                                ),
-                                                media = row.media,
-                                                playback = playback,
-                                                quote = row.quote,
-                                                quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
-                                                onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
-                                                onAttachmentAction = onAttachmentAction,
-                                                onVoiceSeek = onVoiceSeek,
-                                                onVoiceSpeedCycle = onVoiceSpeedCycle,
-                                                searchQuery = searchQuery,
-                                                isCurrentSearchMatch = row.id == currentSearchMatchId,
-                                                mentions = row.mentions,
-                                                preview = row.preview,
-                                                messageId = row.id,
-                                                onLinkClick = onLinkClick,
-                                                onLinkCopy = onLinkCopy,
-                                                timed = row.timed,
-                                                viewOnce = row.viewOnce,
-                                                onViewOnceClick = { row.viewOnce?.attachmentId?.let(onOpenViewOnce) },
-                                                edited = row.edited,
-                                                pinned = row.pinned,
-                                                reactions = reactions[row.id],
-                                                onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
-                                                onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
-                                            )
+                                    // A scheduled message has its own menu, and while selecting a press only marks
+                                    MessageFrame(
+                                        menu = { messageMenu(row.id) }.takeIf { !selecting && MessageSelectionRules.isSelectable(row) },
+                                        own = row.isOwn,
+                                    ) { onMenu ->
+                                        // Branched rather than routed through one component taking an isOwn flag: an
+                                        // own bubble draws no name, so resolving one for it would be a lookup per
+                                        // row per recomposition for a value nobody renders.
+                                        SelectableMessage(
+                                            selecting = selecting,
+                                            selected = row.id in selectedIds,
+                                            // A scheduled message has its menu in place of the selection: nothing of it can be copied, forwarded or reacted to
+                                            onStart = { if (MessageSelectionRules.isSelectable(row)) onSelectStart(row.id) else onScheduledClick(row.id) },
+                                            onToggle = { if (MessageSelectionRules.isSelectable(row)) onSelectToggle(row.id) else onScheduledClick(row.id) },
+                                            onDoubleTap = onDoubleTap?.let { double -> { double(row.id) } },
+                                            onMenu = onMenu,
+                                            markAtEnd = row.isOwn && marksOnOwnSide,
+                                        ) {
+                                            if (row.isOwn) {
+                                                OwnMessageRow(
+                                                    content = row.content,
+                                                    time = row.time,
+                                                    status = row.status,
+                                                    startsRun = row.startsRun,
+                                                    joinsNext = row.joinsNext,
+                                                    modifier = Modifier.swipeToReply(
+                                                        enabled = canReply && !selecting && row.scheduledAt == null,
+                                                        onReply = { onReply(row.id) },
+                                                        style = swipeStyle,
+                                                        // A text row is one focusable node; an attachment bubble keeps its tiles
+                                                        // separately focusable, so its action sits on a node of its own. So does
+                                                        // a link preview card, which is a button
+                                                        mergeDescendants = row.media == null && row.preview == null,
+                                                        description = row.time.takeIf { row.media != null || row.preview != null },
+                                                    ).background(highlight).currentMatchSemantics(
+                                                        isCurrent = row.id == currentSearchMatchId,
+                                                        mergesText = row.media == null && row.preview == null,
+                                                    ),
+                                                    media = row.media,
+                                                    playback = playback,
+                                                    quote = row.quote,
+                                                    quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
+                                                    onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
+                                                    canRetry = state.canRetrySend,
+                                                    onRetryClick = { onRetryMessage(row.id) },
+                                                    onCancelClick = {
+                                                        row.media?.items?.firstOrNull()?.let { onAttachmentAction(it, AttachmentAction.CANCEL) }
+                                                    },
+                                                    onAttachmentAction = onAttachmentAction,
+                                                    onVoiceSeek = onVoiceSeek,
+                                                    onVoiceSpeedCycle = onVoiceSpeedCycle,
+                                                    searchQuery = searchQuery,
+                                                    isCurrentSearchMatch = row.id == currentSearchMatchId,
+                                                    mentions = row.mentions,
+                                                    preview = row.preview,
+                                                    messageId = row.id,
+                                                    onLinkClick = onLinkClick,
+                                                    onLinkCopy = onLinkCopy,
+                                                    timed = row.timed,
+                                                    viewOnce = row.viewOnce,
+                                                    edited = row.edited,
+                                                    pinned = row.pinned,
+                                                    reactions = reactions[row.id],
+                                                    onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
+                                                    onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
+                                                    scheduledAt = row.scheduledAt,
+                                                    onScheduledClick = { onScheduledClick(row.id) },
+                                                    reminder = row.reminder,
+                                                )
+                                            } else {
+                                                OtherMessageRow(
+                                                    content = row.content,
+                                                    time = row.time,
+                                                    senderName = state.senderNameFor(row.senderId) ?: unknownLabel,
+                                                    showSenderName = showsSenderName(state.isGroup, row.startsRun),
+                                                    startsRun = row.startsRun,
+                                                    joinsNext = row.joinsNext,
+                                                    modifier = Modifier.swipeToReply(
+                                                        enabled = canReply && !selecting,
+                                                        onReply = { onReply(row.id) },
+                                                        style = swipeStyle,
+                                                        mergeDescendants = row.media == null && row.preview == null,
+                                                        description = row.takeIf { it.media != null || it.preview != null }
+                                                            ?.let { "${state.senderNameFor(it.senderId) ?: unknownLabel}, ${it.time}" },
+                                                    ).background(highlight).currentMatchSemantics(
+                                                        isCurrent = row.id == currentSearchMatchId,
+                                                        mergesText = row.media == null && row.preview == null,
+                                                    ),
+                                                    media = row.media,
+                                                    playback = playback,
+                                                    quote = row.quote,
+                                                    quoteAuthor = row.quote?.let { quoteAuthorOf(it, youLabel, unknownLabel, state) }.orEmpty(),
+                                                    onQuoteClick = { row.quote?.let { onQuoteClick(it.targetId) } },
+                                                    onAttachmentAction = onAttachmentAction,
+                                                    onVoiceSeek = onVoiceSeek,
+                                                    onVoiceSpeedCycle = onVoiceSpeedCycle,
+                                                    searchQuery = searchQuery,
+                                                    isCurrentSearchMatch = row.id == currentSearchMatchId,
+                                                    mentions = row.mentions,
+                                                    preview = row.preview,
+                                                    messageId = row.id,
+                                                    onLinkClick = onLinkClick,
+                                                    onLinkCopy = onLinkCopy,
+                                                    timed = row.timed,
+                                                    viewOnce = row.viewOnce,
+                                                    onViewOnceClick = { row.viewOnce?.attachmentId?.let(onOpenViewOnce) },
+                                                    edited = row.edited,
+                                                    pinned = row.pinned,
+                                                    reactions = reactions[row.id],
+                                                    onReactionClick = { emoji -> onReactionClick(row.id, emoji) },
+                                                    onShowReactors = if (state.isGroup) ({ emoji -> onShowReactors(row.id, emoji) }) else null,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -370,6 +381,13 @@ internal fun MessagesContent(
             }
         }
     }
+}
+
+/** The look's frame of a message, or the message alone where the look has none. */
+@Composable
+private fun MessageFrame(menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) {
+    val frame = LocalChatLook.current.messageFrame
+    if (frame == null) content(null) else frame(menu, own, content)
 }
 
 /**

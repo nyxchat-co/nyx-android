@@ -1,13 +1,11 @@
 package com.nyx.nyxchat.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -26,8 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import com.nyx.nyxchat.ui.security.SecureDialogWindow
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -35,8 +31,7 @@ import com.nyx.nyxchat.ui.theme.tracked
 import dev.chrisbanes.haze.HazeState
 
 /**
- * Reusable bottom sheet modal component with blur backdrop
- * Styled to match Nyx design system with glass morphism effect
+ * A titled modal over the blurred app: a sheet on the phone, a panel in the middle of a desktop window.
  *
  * The sheet runs at most [Dimensions.contentMaxWidth] wide, centred, and never taller than the
  * window: its content scrolls under the title when a sideways phone is too short for it. A
@@ -53,48 +48,36 @@ fun BottomSheetModal(
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val modalHaze = rememberModalHaze(hazeState)
-
-    Dialog(
-        onDismissRequest = onDismiss,
+    ModalFrame(
+        onDismiss = onDismiss,
         properties = sheetDialogProperties(),
+        scrim = NyxTheme.colors.scrim,
+        hazeState = hazeState,
+        scrolls = false,
     ) {
-        SecureDialogWindow()
-        Box(
-            modifier = Modifier.fillMaxSize(),
+        val isWindow = LocalModalLook.current.isWindow
+        Column(
+            modifier = modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = Dimensions.contentMaxWidth)
+                .fillMaxWidth()
+                // A sheet's rows are inset by 8 dp, which puts them in line with the title at the panel's 24 dp
+                .sheetOnPhone(window = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                    windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.ime)
+                        .background(
+                            NyxTheme.colors.sheetGlass,
+                            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                        )
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(12.dp)
+                },
         ) {
-            // Backdrop overlay with blur effect
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .let { mod ->
-                        if (modalHaze != null) {
-                            mod.glassBlur(modalHaze)
-                        } else {
-                            mod
-                        }
-                    }
-                    .background(NyxTheme.colors.scrim)
-                    .clickable { onDismiss() },
-            )
-
-            // Bottom sheet modal container
-            Column(
-                modifier = modifier
-                    .align(Alignment.BottomCenter)
-                    .widthIn(max = Dimensions.contentMaxWidth)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .windowInsetsPadding(WindowInsets.ime)
-                    .background(
-                        NyxTheme.colors.sheetGlass,
-                        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    )
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(12.dp),
-            ) {
-                // Title section - only show if title is not empty
-                if (title.isNotEmpty()) {
+            // Title section - only show if title is not empty
+            if (title.isNotEmpty()) {
+                if (isWindow) {
+                    WindowTitle(title, Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 20.dp))
+                } else {
                     Text(
                         text = title,
                         fontFamily = BricolageGrotesque,
@@ -105,18 +88,18 @@ fun BottomSheetModal(
                         modifier = Modifier.padding(start = 8.dp, top = 10.dp, end = 8.dp, bottom = Dimensions.textGap),
                     )
                 }
+            }
 
-                // Custom content
-                if (scrollable) {
-                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        content()
-                    }
-                } else {
+            // Custom content
+            if (scrollable) {
+                Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     content()
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
+            } else {
+                content()
             }
+
+            if (!isWindow) Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

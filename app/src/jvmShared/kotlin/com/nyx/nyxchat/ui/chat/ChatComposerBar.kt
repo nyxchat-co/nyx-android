@@ -474,6 +474,7 @@ internal fun MessageInputSection(
                             AttachButton(
                                 enabled = enabled && attachAvailability is AttachmentSendAvailability.Available,
                                 onClick = onAttachClick,
+                                modifier = LocalChatLook.current.attachButton,
                                 busy = isAddingAttachments,
                             )
                         }

@@ -68,26 +68,13 @@ class GlassPrimitivesOnlyTest {
         /** The sent bubble and the theme card preview are accent-filled by design, not glass. */
         val ACCENT_FILES = setOf("ui/chat/components/MessageItem.kt", "ui/appearance/ThemeChoiceCards.kt")
 
-        /** Sheets, dialogs, the menus of the desktop window, and the FAB and tab branches that blur under a modal. */
+        /** The chat menu, the menus and welcome of the desktop window, and the FAB and tab branches that blur under a modal. */
         val MODAL_BLUR_FILES = setOf(
-            "ui/chat/components/ExportConfirmationModal.kt",
-            "ui/chat/components/LeaveGroupConfirmationModal.kt",
-            "ui/chat/components/LinkConfirmModal.kt",
-            "ui/chat/components/RemoveGroupMemberConfirmationModal.kt",
-            "ui/chat/components/WhistleAttachmentWarningModal.kt",
-            "ui/chat/components/WhistleVoiceWarningModal.kt",
             "ui/chats/ChatsScreen.kt",
             "ui/components/BottomNavigation.kt",
-            "ui/components/BottomSheetModal.kt",
             "ui/components/ChatMenuModal.kt",
-            "ui/components/DeleteConfirmationModal.kt",
-            "ui/components/InfoModal.kt",
-            "ui/hidden/SecretCodeSheet.kt",
-            "ui/invite/InviteLinkConfirmationModal.kt",
             "ui/setup/WelcomeWindow.kt",
             "ui/whistles/WhistlesScreen.kt",
-            "ui/whistles/components/CloseWhistleConfirmationModal.kt",
-            "ui/whistles/components/ExternalLinkConfirmationModal.kt",
             "ui/window/WindowMenu.kt",
         )
     }

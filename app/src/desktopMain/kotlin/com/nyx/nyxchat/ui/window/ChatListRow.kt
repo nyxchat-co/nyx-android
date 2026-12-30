@@ -203,7 +203,7 @@ private fun ListRow(
                     Modifier
                 } else {
                     Modifier.onSecondaryClickAt { point ->
-                        place?.takeIf { it.isAttached }?.let { onMenu(MenuAnchor(it.boundsInRoot(), RowCorner), it.localToRoot(point)) }
+                        place?.takeIf { it.isAttached }?.let { onMenu(MenuAnchor(it.boundsInRoot(), RowCorner, ofRow = true), it.localToRoot(point)) }
                     }
                 },
             )

@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">Dodaj nekoga u Nyxu na telefonu. Razgovor se onda pojavi ovde.</string>
     <string name="desktop_choose_chat">Izaberi razgovor</string>
     <string name="desktop_choose_chat_hint">Ili pritisni %1$s da ga pronađeš.</string>
+    <string name="desktop_timer_set">Postavi</string>
+    <string name="desktop_group_subtitle">%1$s, %2$s</string>
+    <string name="desktop_delete_for_me">Uklanja je sa svih tvojih uređaja, ne i sa njihovih.</string>
+    <string name="desktop_timer_explainer">Nove poruke u ovom razgovoru brišu se na svakom uređaju nakon izabranog vremena, računajući od čitanja.</string>
 </resources>

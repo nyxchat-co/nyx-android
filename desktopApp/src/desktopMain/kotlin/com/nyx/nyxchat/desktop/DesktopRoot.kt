@@ -104,6 +104,7 @@ import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.WindowModals
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
@@ -150,44 +151,46 @@ fun DesktopRoot(
         LocalSetupTopInset provides topInset,
     ) {
         MyApplicationTheme(themeMode = themeMode) {
-            GlassScene {
-                val route by navController.currentBackStackEntryAsState()
-                val shownRoute = route?.destination?.route
-                val signedIn = shownRoute == Destinations.HOME
-                val inSetup = isSetupRoute(shownRoute ?: startRoute)
-                val setupShown by rememberUpdatedState(onSetupShown)
-                LaunchedEffect(inSetup) { setupShown(inSetup) }
-                val modals = component.globalModals
-                Column(Modifier.fillMaxSize().background(NyxTheme.colors.background)) {
-                    Column(Modifier.insetTopWhenShown(topInset)) {
-                        AppBanners()
-                        if (signedIn) {
-                            val os = remember { System.getProperty("os.name") }
-                            SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
-                        }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        val superseded = hiltViewModel<SupersededViewModel>()
-                        val isSuperseded by superseded.isSuperseded.collectAsState()
-                        val mainReplaced = hiltViewModel<MainReplacedViewModel>()
-                        val isReplaced by mainReplaced.isReplaced.collectAsState()
-                        GlobalModalsOver(modals, signedIn) { modalHaze ->
-                            when {
-                                isSuperseded -> SupersededScreen(viewModel = superseded)
-                                isReplaced -> MainReplacedScreen(viewModel = mainReplaced)
-                                else -> NavHost(
-                                    navController,
-                                    startDestination = startRoute,
-                                    modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
-                                ) {
-                                    windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
-                                }
+            WindowModals {
+                GlassScene {
+                    val route by navController.currentBackStackEntryAsState()
+                    val shownRoute = route?.destination?.route
+                    val signedIn = shownRoute == Destinations.HOME
+                    val inSetup = isSetupRoute(shownRoute ?: startRoute)
+                    val setupShown by rememberUpdatedState(onSetupShown)
+                    LaunchedEffect(inSetup) { setupShown(inSetup) }
+                    val modals = component.globalModals
+                    Column(Modifier.fillMaxSize().background(NyxTheme.colors.background)) {
+                        Column(Modifier.insetTopWhenShown(topInset)) {
+                            AppBanners()
+                            if (signedIn) {
+                                val os = remember { System.getProperty("os.name") }
+                                SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
                             }
                         }
-                        CallOverlay(component.calls, component.groupCalls)
-                        PaywallNotice(component.paywallRequests)
-                        VideoCodecNotice(component.video::recheck)
-                        NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), rememberNoticeController(component.authState.isLocked))
+                        Box(Modifier.weight(1f)) {
+                            val superseded = hiltViewModel<SupersededViewModel>()
+                            val isSuperseded by superseded.isSuperseded.collectAsState()
+                            val mainReplaced = hiltViewModel<MainReplacedViewModel>()
+                            val isReplaced by mainReplaced.isReplaced.collectAsState()
+                            GlobalModalsOver(modals, signedIn) { modalHaze ->
+                                when {
+                                    isSuperseded -> SupersededScreen(viewModel = superseded)
+                                    isReplaced -> MainReplacedScreen(viewModel = mainReplaced)
+                                    else -> NavHost(
+                                        navController,
+                                        startDestination = startRoute,
+                                        modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
+                                    ) {
+                                        windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
+                                    }
+                                }
+                            }
+                            CallOverlay(component.calls, component.groupCalls)
+                            PaywallNotice(component.paywallRequests)
+                            VideoCodecNotice(component.video::recheck)
+                            NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), rememberNoticeController(component.authState.isLocked))
+                        }
                     }
                 }
             }

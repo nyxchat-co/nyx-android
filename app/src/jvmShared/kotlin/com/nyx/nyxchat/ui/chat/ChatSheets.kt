@@ -48,6 +48,7 @@ internal fun ChatSheets(
     onCallClick: (CallMedia) -> Unit,
 ) {
     val callViewModel: ChatCallViewModel = hiltViewModel()
+    val look = LocalChatLook.current
     // The attach sheet's pickers (docs/protocols/attachments.md, "On the device"): the Photo Picker, at most a descriptor's
     // worth of items, photos and videos where a peer receives videos and photos only elsewhere,
     // which needs no storage permission and falls back to GET_CONTENT on API 26-29; and the
@@ -62,10 +63,9 @@ internal fun ChatSheets(
     // whistle thread offers only what its organisation receives: the camera and the photos for
     // images, the files for files, and never a video (docs/protocols/attachments.md).
     if (uiState.showAttachSheet) {
-        AttachSheet(
-            onDismiss = viewModel::onAttachSheetDismissed,
-            onCameraClick = if (uiState.offersPhotos && canCapturePhotos) viewModel::onCameraRequested else null,
-            onPhotosClick = if (uiState.offersPhotos) {
+        val attach = AttachMenuUi(
+            onCamera = if (uiState.offersPhotos && canCapturePhotos) viewModel::onCameraRequested else null,
+            onPhotos = if (uiState.offersPhotos) {
                 {
                     viewModel.onAttachSheetDismissed()
                     pickPhotos(uiState.offersVideo)
@@ -73,7 +73,7 @@ internal fun ChatSheets(
             } else {
                 null
             },
-            onFilesClick = if (uiState.offersFiles) {
+            onFiles = if (uiState.offersFiles) {
                 {
                     viewModel.onAttachSheetDismissed()
                     pickDocuments()
@@ -81,6 +81,13 @@ internal fun ChatSheets(
             } else {
                 null
             },
+            onDismiss = viewModel::onAttachSheetDismissed,
+        )
+        look.attachMenu?.invoke(attach) ?: AttachSheet(
+            onDismiss = attach.onDismiss,
+            onCameraClick = attach.onCamera,
+            onPhotosClick = attach.onPhotos,
+            onFilesClick = attach.onFiles,
             hazeState = hazeState,
         )
     }
@@ -136,34 +143,36 @@ internal fun ChatSheets(
     // Overflow menu from the header — the same sheet a long press on the chat list raises
     if (uiState.showChatMenu) {
         uiState.conversation?.let { conversation ->
-            ChatMenuModal(
+            val menu = ChatMenuUi(
                 conversation = conversation,
-                onDismiss = viewModel::onChatMenuDismissed,
-                onActionClick = viewModel::onChatMenuActionClicked,
-                hazeState = hazeState,
-                // Null for anything that is not a live whistle, which is what keeps the entry
-                // off one-to-one chats, groups, and whistles that are already closed.
-                onCloseWhistleClick = if (uiState.canCloseWhistle) {
-                    viewModel::onCloseWhistleClicked
-                } else {
-                    null
-                },
-                // Null for anything that is not an ACTIVE group, the same way
-                onLeaveGroupClick = if (uiState.canLeaveGroup) {
-                    viewModel::onLeaveGroupClicked
-                } else {
-                    null
-                },
-                // Every conversation can be searched, a closed one included
-                onSearchClick = { viewModel.onChatMenuActionClicked(ChatMenuAction.SEARCH) },
-                blocked = conversation.blocked,
                 callEntry = callEntry,
-                onCallClick = { media ->
+                headerCalls = headerOffersCall(uiState.isGroup, callEntry),
+                timerSecs = uiState.timerSecs,
+                onCall = { media ->
                     viewModel.onChatMenuDismissed()
                     onCallClick(media)
                 },
+                // Every conversation can be searched, a closed one included
+                onSearch = { viewModel.onChatMenuActionClicked(ChatMenuAction.SEARCH) },
+                // Every conversation has a media screen, a whistle thread and a closed chat included
+                onMedia = viewModel::onMediaClicked,
+                // Null where the chat cannot have a timer: a whistle, the note to self, a closed chat
+                onTimer = if (uiState.canSetTimer) {
+                    viewModel::onTimerSheetRequested
+                } else {
+                    null
+                },
+                // Null in a group, a whistle, the note to self and a chat that is not live
+                onContactInfo = if (conversation.offersContactInfo()) {
+                    {
+                        viewModel.onChatMenuDismissed()
+                        showContactInfo = true
+                    }
+                } else {
+                    null
+                },
                 // Only an ACTIVE one-to-one chat can be blocked
-                onBlockClick = if (conversation.type == ConversationType.DIRECT && conversation.status == ConversationStatus.ACTIVE) {
+                onBlock = if (conversation.type == ConversationType.DIRECT && conversation.status == ConversationStatus.ACTIVE) {
                     {
                         viewModel.onChatMenuDismissed()
                         if (conversation.blocked) callViewModel.block(conversationId, false) else confirmingBlock = true
@@ -172,7 +181,7 @@ internal fun ChatSheets(
                     null
                 },
                 // A chat with a person or a group; not a whistle thread, not the note to self
-                onReportClick = if (conversation.type == ConversationType.DIRECT || conversation.type == ConversationType.GROUP) {
+                onReport = if (conversation.type == ConversationType.DIRECT || conversation.type == ConversationType.GROUP) {
                     {
                         viewModel.onChatMenuDismissed()
                         reporting = true
@@ -180,23 +189,38 @@ internal fun ChatSheets(
                 } else {
                     null
                 },
-                // Every conversation has a media screen, a whistle thread and a closed chat included
-                onMediaClick = viewModel::onMediaClicked,
-                // Null where the chat cannot have a timer: a whistle, the note to self, a closed chat
-                onTimerClick = if (uiState.canSetTimer) {
-                    viewModel::onTimerSheetRequested
+                // Null for anything that is not a live whistle, which is what keeps the entry
+                // off one-to-one chats, groups, and whistles that are already closed.
+                onCloseWhistle = if (uiState.canCloseWhistle) {
+                    viewModel::onCloseWhistleClicked
                 } else {
                     null
                 },
-                // Null in a group, a whistle, the note to self and a chat that is not live
-                onContactInfoClick = if (conversation.offersContactInfo()) {
-                    {
-                        viewModel.onChatMenuDismissed()
-                        showContactInfo = true
-                    }
+                // Null for anything that is not an ACTIVE group, the same way
+                onLeaveGroup = if (uiState.canLeaveGroup) {
+                    viewModel::onLeaveGroupClicked
                 } else {
                     null
                 },
+                onAction = viewModel::onChatMenuActionClicked,
+                onDismiss = viewModel::onChatMenuDismissed,
+            )
+            look.chatMenu?.invoke(menu) ?: ChatMenuModal(
+                conversation = conversation,
+                onDismiss = menu.onDismiss,
+                onActionClick = menu.onAction,
+                hazeState = hazeState,
+                onCloseWhistleClick = menu.onCloseWhistle,
+                onLeaveGroupClick = menu.onLeaveGroup,
+                onSearchClick = menu.onSearch,
+                blocked = conversation.blocked,
+                callEntry = menu.callEntry,
+                onCallClick = menu.onCall,
+                onBlockClick = menu.onBlock,
+                onReportClick = menu.onReport,
+                onMediaClick = menu.onMedia,
+                onTimerClick = menu.onTimer,
+                onContactInfoClick = menu.onContactInfo,
             )
         }
     }

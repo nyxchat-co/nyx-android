@@ -65,6 +65,7 @@ import com.nyx.nyxchat.ui.chat.AttachmentUi
 import com.nyx.nyxchat.ui.chat.ChatSearch
 import com.nyx.nyxchat.ui.chat.LinkDetector
 import com.nyx.nyxchat.ui.chat.LinkPreviewUi
+import com.nyx.nyxchat.ui.chat.LocalBubbleModifier
 import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.chat.MediaSummary
 import com.nyx.nyxchat.ui.chat.PlaybackUi
@@ -233,7 +234,7 @@ internal fun OwnMessageRow(
             sent = true,
         ) {
             BubbleColumn(
-                modifier = Modifier
+                modifier = LocalBubbleModifier.current
                     .then(bubbleWidth(edge, media))
                     .then(if (emojiSize == null) Modifier.background(bubbleBrush, bubbleShape) else Modifier.alpha(bubbleStrength))
                     // The dimmed accent alone is hard to tell on a dark screen, so what has not left this phone dims its text and pictures too
@@ -435,7 +436,7 @@ internal fun OtherMessageRow(
             onShowReactors = onShowReactors,
         ) {
             BubbleColumn(
-                modifier = Modifier
+                modifier = LocalBubbleModifier.current
                     .then(bubbleWidth(edge, media))
                     .then(
                         if (emojiSize == null) {

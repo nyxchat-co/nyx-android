@@ -2,6 +2,7 @@
 <resources>
     <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
     <string name="chat_message_select_action">Izaberi poruku</string>
+    <string name="message_action_select_messages">Izaberi poruke</string>
     <string name="message_action_copy">Kopiraj</string>
     <string name="message_action_select_text">Izaberi tekst</string>
     <string name="select_text_sheet_title">Izaberi tekst</string>

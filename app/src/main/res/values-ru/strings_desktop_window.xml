@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">Добавьте кого-нибудь в Nyx на телефоне. Чат появится здесь.</string>
     <string name="desktop_choose_chat">Выберите чат</string>
     <string name="desktop_choose_chat_hint">Или нажмите %1$s, чтобы найти его.</string>
+    <string name="desktop_timer_set">Установить</string>
+    <string name="desktop_group_subtitle">%1$s, %2$s</string>
+    <string name="desktop_delete_for_me">Убирает его со всех ваших устройств, но не с чужих.</string>
+    <string name="desktop_timer_explainer">Новые сообщения в этом чате удаляются на всех устройствах через выбранное время после прочтения.</string>
 </resources>

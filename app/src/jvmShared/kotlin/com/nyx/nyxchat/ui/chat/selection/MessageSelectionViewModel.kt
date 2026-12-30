@@ -25,14 +25,16 @@ import javax.inject.Inject
  * @property selectedIds the selected messages, in the order they were selected
  * @property confirmingDelete the delete sheet is up
  * @property forwarding the forward picker is up
+ * @property marked false while one message is picked by its own menu for a sheet, with no selection mode around it
  */
 data class MessageSelectionState(
     val selectedIds: Set<String> = emptySet(),
     val confirmingDelete: Boolean = false,
     val forwarding: Boolean = false,
+    val marked: Boolean = true,
 ) {
     /** The chat is in selection mode: checkmarks, the count in the top bar and the action bar. */
-    val isSelecting: Boolean get() = selectedIds.isNotEmpty()
+    val isSelecting: Boolean get() = marked && selectedIds.isNotEmpty()
 
     val count: Int get() = selectedIds.size
 
@@ -90,10 +92,10 @@ class MessageSelectionViewModel @Inject constructor(
         }
     }
 
-    /** The "Delete" action: opens the sheet that asks how. */
-    fun askDelete() = _state.update { if (it.isSelecting) it.copy(confirmingDelete = true) else it }
+    /** The "Delete" action: opens the sheet that asks how. [fromMenu] is the message whose own menu asks. */
+    fun askDelete(fromMenu: String? = null) = openSheet(fromMenu) { it.copy(confirmingDelete = true) }
 
-    fun dismissDelete() = _state.update { it.copy(confirmingDelete = false) }
+    fun dismissDelete() = closeSheet { it.copy(confirmingDelete = false) }
 
     /** "Delete for me": the selected messages leave this phone only; one that must stay says so through [notices]. */
     fun deleteForMe() {
@@ -125,10 +127,20 @@ class MessageSelectionViewModel @Inject constructor(
         }
     }
 
-    /** "Forward": opens the picker. */
-    fun openForward() = _state.update { if (it.isSelecting) it.copy(forwarding = true) else it }
+    /** "Forward": opens the picker. [fromMenu] is the message whose own menu asks. */
+    fun openForward(fromMenu: String? = null) = openSheet(fromMenu) { it.copy(forwarding = true) }
 
-    fun closeForward() = _state.update { it.copy(forwarding = false) }
+    fun closeForward() = closeSheet { it.copy(forwarding = false) }
+
+    private fun openSheet(fromMenu: String?, open: (MessageSelectionState) -> MessageSelectionState) = _state.update { state ->
+        val picked = fromMenu?.let { MessageSelectionState(setOf(it), marked = false) } ?: state
+        if (picked.selectedIds.isEmpty()) picked else open(picked)
+    }
+
+    /** A message picked for the sheet alone is let go with it. */
+    private fun closeSheet(close: (MessageSelectionState) -> MessageSelectionState) = _state.update {
+        if (it.marked) close(it) else MessageSelectionState()
+    }
 
     /** The ids to act on, in selection order, with selection mode ended; null when nothing is selected. */
     private fun takeSelection(): List<String>? {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,22 +22,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.chat.GroupMemberUi
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.BottomSheetModal
+import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.rememberImagePicker
+import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
+import com.nyx.nyxchat.ui.theme.NyxTheme
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -66,6 +74,7 @@ fun GroupMembersSheet(
     hazeState: HazeState? = null,
 ) {
     val pickPicture = rememberImagePicker { uri -> uri?.let { onGroupPictureChosen?.invoke(it) } }
+    val isWindow = LocalModalLook.current.isWindow
     BottomSheetModal(
         title = stringResource(R.string.group_members_title),
         onDismiss = onDismiss,
@@ -73,11 +82,20 @@ fun GroupMembersSheet(
         hazeState = hazeState,
         scrollable = false,
     ) {
+        if (isWindow && groupName.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.desktop_group_subtitle, groupName, pluralStringResource(R.plurals.group_member_count, members.size, members.size)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NyxTheme.colors.contentSecondary,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 20.dp),
+            )
+        }
         GroupMembersSheetContent(
             // Gives up height before "Add members" does: that row is measured first
             modifier = Modifier.weight(1f, fill = false),
             members = members,
-            onAddMembersClick = onAddMembersClick,
+            // A window's panel has it as a button beside Done
+            onAddMembersClick = onAddMembersClick.takeUnless { isWindow },
             onRemoveMemberClick = onRemoveMemberClick,
             groupName = groupName,
             groupId = groupId,
@@ -86,6 +104,13 @@ fun GroupMembersSheet(
             onChangePicture = onGroupPictureChosen?.let { pickPicture },
             onRemovePicture = onGroupPictureChosen?.let { choose -> { choose(null) } },
         )
+        if (isWindow) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, end = 8.dp)) {
+                onAddMembersClick?.let { FlatButton(text = stringResource(R.string.group_members_add), onClick = it, size = ButtonSize.Window) }
+                Spacer(Modifier.weight(1f))
+                GlassButton(text = stringResource(R.string.editor_done), onClick = onDismiss, size = ButtonSize.Window, icon = null)
+            }
+        }
     }
 }
 

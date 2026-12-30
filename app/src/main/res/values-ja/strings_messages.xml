@@ -2,6 +2,7 @@
 <resources>
     <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
     <string name="chat_message_select_action">メッセージを選択</string>
+    <string name="message_action_select_messages">複数のメッセージを選択</string>
     <string name="message_action_copy">コピー</string>
     <string name="message_action_select_text">テキストを選択</string>
     <string name="select_text_sheet_title">テキストを選択</string>

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
@@ -31,6 +32,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * The emoji we already hold is marked when it is one of them, and tapping it takes it back, as under the bubble.
  *
  * @param held the emoji we hold on the selected message, or null.
+ * @param target the size of each choice.
  */
 @Composable
 internal fun ReactionPickerBar(
@@ -39,6 +41,7 @@ internal fun ReactionPickerBar(
     onPick: (String) -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
+    target: Dp = Dimensions.minTouchTarget,
 ) {
     Row(
         modifier = modifier
@@ -51,7 +54,7 @@ internal fun ReactionPickerBar(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
-                        .size(Dimensions.minTouchTarget)
+                        .size(target)
                         .background(if (isHeld) NyxTheme.colors.content.copy(alpha = HELD_ALPHA) else Color.Transparent, CircleShape)
                         .clickable(onClickLabel = label, role = Role.Button, onClick = { onPick(emoji) })
                         .semantics { selected = isHeld },
@@ -64,7 +67,7 @@ internal fun ReactionPickerBar(
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size(Dimensions.minTouchTarget)
+                    .size(target)
                     .clickable(onClickLabel = stringResource(R.string.chat_reaction_more), role = Role.Button, onClick = onMore),
                 contentAlignment = Alignment.Center,
             ) {
