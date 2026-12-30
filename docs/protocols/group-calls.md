@@ -71,12 +71,19 @@ advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the
 and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the
 key is taken back and the DID says `call: false`; below it a new key goes out.
 
-On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and
-a `gcall-ring` from the DID that sent the call's start takes it over. It rings as "Group call" once the start is known, unless
-the chat is muted or hidden, the call is ours or was declined here, it is older than 45 s, the group has more than 8 members,
-or another call is on. In all of those cases, and when the start does not come in time, the call is ended at once. Do Not
-Disturb filters the report itself. Answer joins, Decline only stops this phone, and the ring stops on the call's end and at
-45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN, and the call then joins.
+On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and a
+`gcall-ring` takes over the one that holds the `ring_id` of its frame, unless a later push of another caller shares that ring or
+it already holds a 1:1 offer. It takes nothing over when it is not addressed to us in that group, the chat is muted or hidden, the
+call was turned down or joined here, or another group ring from a push is up. For a call that already rang here it takes an
+answered ring alone, and the call is joined, which withdraws a missed-call notice left for it. It rings as "Group call" once a
+start of the call from the member that rang is known, unless the call is ours, it is older than 45 s (an answered ring is not
+dropped for its age), the group has more than 8 members, or another call is on. In all of those cases, and when the start does not
+come in time, the call is ended at once. Do Not Disturb filters the report itself. Answer joins, Decline only stops this phone,
+and the ring stops on the call's end and at 45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN,
+and the call then joins. A `gcall-ring` read after its push ring was over takes nothing over. A declined one brings no
+notification and its start never rings; one nobody answered leaves the start's notification with no ring, though a new push of the
+call still rings; after one that was answered, whose call did not come in time, the start rings by its own rule. Answering a 1:1
+ring that waited for the PIN or its offer ends a group ring that still sounds, as missed; an answered one goes on.
 
 Both apps wait for the start in the same way. The ring overtakes the mediator's queue and the start is its newest message, so the wait is
 10 s from where the queue is drained, and starts again when the queue moves. It lasts 45 s at most, from the ring's sending, or from the
