@@ -133,7 +133,7 @@ internal class CallHarness(
 
     fun sent(): List<CallSignal> = effects.filterIsInstance<CallEffect.SendSignal>().map { it.signal }
 
-    suspend fun receive(signal: CallSignal, from: CallPeer = BOB, ageMs: Long = 0): Boolean = handle(CallEvent.SignalReceived(from, signal, ageMs))
+    suspend fun receive(signal: CallSignal, from: CallPeer = BOB, ageMs: Long = 0, ringId: Long? = null): Boolean = handle(CallEvent.SignalReceived(from, signal, ageMs, ringId))
 
     /** The token of the last `ice-servers-request`. */
     fun lastGrantToken(): Long = effects.filterIsInstance<CallEffect.RequestIceServers>().last().token

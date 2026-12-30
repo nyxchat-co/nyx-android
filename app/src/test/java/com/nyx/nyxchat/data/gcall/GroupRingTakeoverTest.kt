@@ -127,8 +127,9 @@ class GroupRingTakeoverTest {
             pass(0)
         }
 
-        fun ring(callId: String = this.callId) {
-            announcer.rang(GroupRingFrame(GROUP, callId, THEM, US, ageMs = now - began.getValue(callId)))
+        /** The call's `gcall-ring` is read, with the id [ringId] of its wake: the first call's is 1 and the next one's 2. */
+        fun ring(callId: String = this.callId, ringId: Long? = if (callId == NEXT_CALL) 2 else 1) {
+            announcer.rang(GroupRingFrame(GROUP, callId, THEM, US, ageMs = now - began.getValue(callId), ringId))
             pass(0)
         }
 
@@ -553,7 +554,7 @@ class GroupRingTakeoverTest {
             start()
             ring()
         },
-        Row("missed, and its ring expired: the group call says so", listOf("missed")) {
+        Row("missed, and its ring expired: nothing ties the start to the ring", listOf("notice", "generic missed"), CallPhase.ENDED) {
             wake()
             pass(3_600_000)
             start()
@@ -612,7 +613,7 @@ class GroupRingTakeoverTest {
             wake(id = 2)
             pass(1_250)
         },
-        Row("answered, over a minute ago", listOf("missed")) {
+        Row("answered, over a minute ago, and only the start is read", listOf("notice"), CallPhase.ENDED) {
             wake()
             answer()
             pass(90_000)
@@ -625,22 +626,32 @@ class GroupRingTakeoverTest {
     fun `the start of a muted or hidden chat, or of a call another ring was up for, leaves the generic ring to its own call`() = check(
         Row("muted", emptyList(), CallPhase.PENDING_UNLOCK, muted = true) {
             wake()
-            ring()
+            ring(ringId = 2)
             start()
             pass(12_000)
         },
         Row("hidden: the start's own notification", listOf("notice"), CallPhase.PENDING_UNLOCK, hidden = true) {
             wake()
-            ring()
+            ring(ringId = 2)
             start()
             pass(12_000)
         },
-        Row("a wake that left before the call began", listOf("notice"), CallPhase.PENDING_UNLOCK) {
+        Row("muted, and the wake was its own: the generic ring ends", emptyList(), CallPhase.ENDED, muted = true) {
+            wake()
+            ring()
+        },
+        Row("a ring without an id claims nothing", listOf("notice"), CallPhase.PENDING_UNLOCK) {
+            wake()
+            ring(ringId = null)
+            start()
+            pass(12_000)
+        },
+        Row("a wake of another ring", listOf("notice"), CallPhase.PENDING_UNLOCK) {
             wake()
             pass(6_000)
             callBegins()
             start()
-            ring()
+            ring(ringId = 2)
             pass(12_000)
         },
     )
@@ -689,7 +700,7 @@ class GroupRingTakeoverTest {
 
         phone.start()
         assertEquals(emptyList<String>(), phone.got())
-        phone.ring()
+        phone.ring(ringId = 2)
         phone.pass(1_500)
 
         assertEquals(listOf("group ring"), phone.got())

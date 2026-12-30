@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.call
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallEnded
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.call.model.GroupHandOver
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +22,7 @@ import org.junit.Test
 /**
  * The push-woken ring (`docs/protocols/calls.md`, "State machine"): a ring wake rings generically from
  * memory and dials nothing by itself; Answer leads through the PIN to `FETCHING`; the drained
- * offer is tied to the ring by time, and an outcome given without keys files the offer that
+ * offer is tied to the ring by its ring id, and an outcome given without keys files the offer that
  * drains after the next PIN. Pure JVM on virtual time.
  */
 class CallManagerPushRingTest {
@@ -312,7 +314,7 @@ class CallManagerPushRingTest {
         device.advance(1)
         val endedEffects = device.take()
         device.advance(1_000)
-        device.receive(offer(callId), ageMs = 30_000)
+        device.receive(offer(callId), ageMs = 30_000, ringId = 1)
 
         // Then
         assertEquals(CallPhase.FETCHING, stillFetching)
@@ -334,7 +336,7 @@ class CallManagerPushRingTest {
         device.take()
 
         // When
-        device.receive(offer(callId), ageMs = 60_000)
+        device.receive(offer(callId), ageMs = 60_000, ringId = 1)
         val afterStale = device.state
         val staleEffects = device.take()
         device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 3_000)
@@ -405,10 +407,12 @@ class CallManagerPushRingTest {
         device.advance(20_000)
         device.environment.openKeys()
         device.handle(CallEvent.SessionOpened)
-        device.receive(offer(callId), ageMs = 23_000)
+        device.receive(offer(callId), ageMs = 23_000, ringId = 5)
+        device.advance(CallConstants.QUEUED_OFFER_HOLD_MS + 1)
 
         // Then
         assertTrue(taken)
+        assertEquals(CallPhase.ENDED, device.state.phase)
         assertEquals(CallEnded(CallOutcome.MISSED, null, null), device.state.ended)
         assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), effects)
         assertEquals(listOf(missedLog()), device.take())
@@ -498,14 +502,13 @@ class CallManagerPushRingTest {
 
     @Test
     fun `should end an answered ring only for a stale offer of its own last caller`() = runTest {
-        class Case(val name: String, val offerAge: Long, val second: Boolean = false, val cancelled: Long? = null, val ends: Boolean)
-        // The first wake came 60 s ago and the second 20 s ago
+        class Case(val name: String, val ringId: Long = 5, val second: Boolean = false, val cancelled: Long? = null, val ends: Boolean)
         val cases = listOf(
-            Case("its own", offerAge = 60_000, ends = true),
-            Case("its own, given up", offerAge = 60_000, cancelled = 5, ends = true),
-            Case("one from hours before", offerAge = 6 * 3_600_000, ends = false),
-            Case("the first caller's, and a second calls", offerAge = 60_000, second = true, ends = false),
-            Case("the first caller's who gave up, and a second calls", offerAge = 60_000, second = true, cancelled = 5, ends = false),
+            Case("its own", ends = true),
+            Case("its own, given up", cancelled = 5, ends = true),
+            Case("one of another ring", ringId = 9, ends = false),
+            Case("the first caller's, and a second calls", second = true, ends = false),
+            Case("the first caller's who gave up, and a second calls", second = true, cancelled = 5, ends = false),
         )
         for (case in cases) {
             // Given
@@ -522,7 +525,7 @@ class CallManagerPushRingTest {
             device.take()
 
             // When
-            device.receive(offer(callId), ageMs = case.offerAge)
+            device.receive(offer(callId), ageMs = 60_000, ringId = case.ringId)
             val phase = device.state.phase
             val notices = device.take().count { it is CallEffect.NotifyMissedCall }
             device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 1_000)
@@ -543,7 +546,7 @@ class CallManagerPushRingTest {
 
         // When
         val early = device.handle(wake(ringId = 5L))
-        device.advance(CallConstants.SETTLED_RING_KEPT_MS + 1)
+        device.advance(CallConstants.OFFER_TTL_MS + 1)
         val late = device.handle(wake(ringId = 5L))
 
         // Then
@@ -603,81 +606,234 @@ class CallManagerPushRingTest {
         assertTrue(device.take().isEmpty())
     }
 
-    // matching without a token
+    // a wake and its frame, tied by the ring id
+
+    /** An offer read off the call lane, on the frame of the ring [ring]. */
+    private suspend fun CallHarness.read(ring: Long?, ageMs: Long = 0, id: CallId = callId) = receive(offer(id), ageMs = ageMs, ringId = ring)
 
     @Test
-    fun `should file an offer queued before a decline as declined and ring one queued after it`() = runTest {
-        // Given: a generic ring without keys, declined at t = 10 s
-        val device = CallHarness(this, ids = emptyList())
-        lockedWithoutKeys(device)
-        device.handle(wake())
-        device.advance(10_000)
-        device.handle(CallEvent.Decline)
-        val declineEffects = device.take()
-        val afterDecline = device.state.ended
-
-        // When: the next PIN at t = 25 s, and the call lane drains
-        device.advance(15_000)
-        device.environment.openKeys()
-        device.environment.keyguardLocked = false
-        device.handle(CallEvent.SessionOpened)
-        device.receive(offer(callId), ageMs = 16_000)
-        val queuedBefore = device.state.phase
-        val filed = device.take()
-        device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 14_000)
-        device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
-
-        // Then
-        assertTrue("a decline without keys sends and writes nothing", declineEffects.isEmpty())
-        assertEquals(CallEnded(CallOutcome.DECLINED, null, null), afterDecline)
-        assertEquals(CallPhase.ENDED, queuedBefore)
-        assertEquals(
-            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.DECLINED, connected = false))),
-            filed,
-        )
-        assertTrue("nothing is sent for a decline filed later", device.sent().isEmpty())
-        assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
-        assertEquals(CallPhase.RINGING, device.state.phase)
-        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
-    }
-
-    @Test
-    fun `should file an offer queued before a ring that reached its deadline as missed`() = runTest {
-        // Given: the ring runs out at t = 48 s
+    fun `should answer the other caller of a ring when the one who rang first had given up`() = runTest {
+        // Given a ring for two callers, the first of whom gave up, answered without keys
         val device = CallHarness(this)
         lockedWithoutKeys(device)
-        device.handle(wake())
-        device.advance(48_000)
-        device.take()
-
-        // When: the next PIN 2 min later; the offer is still in the queue and stale by then
-        device.advance(120_000)
+        device.handle(wake(ringId = 5L))
+        device.handle(wake(ringId = 6L))
+        device.handle(CallEvent.RingCancelled(5L))
+        device.handle(CallEvent.AnswerTapped)
         device.environment.openKeys()
-        device.handle(CallEvent.SessionOpened)
-        device.receive(offer(callId), ageMs = 169_000)
+        device.handle(CallEvent.PinVerified)
+
+        // When the queue gives the first caller's offer and end, then the other's offer
+        device.receive(offer(callId), ageMs = 3_000, ringId = 5)
+        device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED), ageMs = 2_000)
+        val between = device.state.phase
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 2_000, ringId = 6)
 
         // Then
-        assertEquals(
-            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
-            device.take(),
-        )
+        assertEquals(CallPhase.FETCHING, between)
+        assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
+        assertEquals("the answer is for the one who still calls", CallPhase.ACCEPTING, device.state.phase)
     }
 
     @Test
-    fun `should forget the outcome on a process death so a fresh drained offer rings again`() = runTest {
-        // Given: a decline without keys, then the process dies
-        val first = CallHarness(this)
-        lockedWithoutKeys(first)
-        first.handle(wake())
-        first.handle(CallEvent.Decline)
-        val restarted = CallHarness(this, seen = first.seen)
+    fun `should tie a wake to its frame by the ring id alone, in whichever order they come`() = runTest {
+        class Row(val case: String, val phase: CallPhase, val filed: List<CallOutcome> = emptyList(), val notices: Int = 0, val steps: suspend CallHarness.() -> Unit)
 
-        // When
-        restarted.receive(offer(callId), ageMs = 5_000)
-        restarted.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
+        suspend fun CallHarness.wakes(ring: Long) = handle(wake(ringId = ring))
 
-        // Then
-        assertEquals(CallPhase.RINGING, restarted.state.phase)
+        /** A ring without keys that the person declines, with the keys open after it. */
+        suspend fun CallHarness.declinedThenOpened() {
+            lockedWithoutKeys(this)
+            wakes(5)
+            handle(CallEvent.Decline)
+            environment.openKeys()
+        }
+
+        /** A generic ring without keys for the two callers of the rings 5 and 6, with the keys open after it. */
+        suspend fun CallHarness.twoCallers() {
+            lockedWithoutKeys(this)
+            wakes(5)
+            wakes(6)
+            environment.openKeys()
+        }
+        listOf(
+            Row("wake first: its offer takes the ring", CallPhase.RINGING) {
+                wakes(5)
+                read(5)
+                assertFalse(wakes(5))
+            },
+            Row("frame first: its wake rings nothing, however late, and the next one rings", CallPhase.PENDING_UNLOCK, listOf(CallOutcome.DECLINED)) {
+                read(5)
+                handle(CallEvent.Decline)
+                lockedWithoutKeys(this)
+                advance(20_000)
+                assertFalse(wakes(5))
+                assertTrue(wakes(6))
+            },
+            Row("a frame read over a minute ago is forgotten", CallPhase.PENDING_UNLOCK, listOf(CallOutcome.DECLINED)) {
+                read(5)
+                handle(CallEvent.Decline)
+                lockedWithoutKeys(this)
+                advance(CallConstants.READ_RING_KEPT_MS + 1)
+                assertTrue(wakes(5))
+            },
+            Row("a group frame first: its wake rings nothing", CallPhase.PENDING_UNLOCK) {
+                assertNull(manager.claim(5))
+                assertFalse(wakes(5))
+                assertTrue(wakes(6))
+            },
+            Row("cancel first: the wake of that id rings nothing", CallPhase.PENDING_UNLOCK) {
+                handle(CallEvent.RingCancelled(5))
+                assertFalse(wakes(5))
+                assertTrue(wakes(6))
+            },
+            Row("declined then read: filed as declined, with no notice", CallPhase.ENDED, listOf(CallOutcome.DECLINED)) {
+                declinedThenOpened()
+                read(5, ageMs = 1_000)
+            },
+            Row("declined, then its offer a day on: the outcome is forgotten with the offer's lifetime", CallPhase.ENDED, listOf(CallOutcome.MISSED), notices = 1) {
+                declinedThenOpened()
+                advance(CallConstants.OFFER_TTL_MS + 1)
+                read(5, ageMs = CallConstants.OFFER_TTL_MS)
+            },
+            Row("a group frame of a ring declined before the last one: nothing more is said of its call", CallPhase.ENDED) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                handle(CallEvent.Decline)
+                wakes(6)
+                handle(CallEvent.Decline)
+                assertEquals(GenericRing.OVER, manager.look(checkNotNull(manager.claim(5))))
+            },
+            Row("a group frame of a ring that ran out before the last one takes what is left of it", CallPhase.ENDED, notices = 1) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                advance(CallConstants.RING_WAKE_MAX_MS)
+                wakes(6)
+                handle(CallEvent.Decline)
+                assertEquals(GenericRing.TAKEN, manager.look(checkNotNull(manager.claim(5))))
+            },
+            Row("cancelled, then read: the one notice stands", CallPhase.ENDED, listOf(CallOutcome.MISSED), notices = 1) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                handle(CallEvent.RingCancelled(5))
+                environment.openKeys()
+                read(5, ageMs = 3_000)
+                advance(CallConstants.QUEUED_OFFER_HOLD_MS + 1)
+            },
+            Row("cancel first, then read: missed with its notice, and it never rings", CallPhase.IDLE, listOf(CallOutcome.MISSED), notices = 1) {
+                handle(CallEvent.RingCancelled(5))
+                read(5, ageMs = 3_000)
+                advance(CallConstants.QUEUED_OFFER_HOLD_MS + 1)
+            },
+            Row("a caller who gave up before the other was declined still has a notice", CallPhase.ENDED, listOf(CallOutcome.MISSED, CallOutcome.DECLINED), notices = 1) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                wakes(6)
+                handle(CallEvent.RingCancelled(5))
+                handle(CallEvent.Decline)
+                environment.openKeys()
+                read(5, ageMs = 3_000)
+                read(6, ageMs = 3_000, id = CallIds.OTHER_ID)
+            },
+            Row("a caller who gave up stays given up once the other's offer took the ring", CallPhase.RINGING, listOf(CallOutcome.MISSED), notices = 1) {
+                twoCallers()
+                handle(CallEvent.RingCancelled(5))
+                read(6, id = CallIds.OTHER_ID)
+                read(5)
+                assertNull(state.waiting)
+            },
+            Row("and once a group call has settled the ring", CallPhase.IDLE, listOf(CallOutcome.MISSED), notices = 1) {
+                twoCallers()
+                handle(CallEvent.RingCancelled(5))
+                val ring = checkNotNull(manager.claim(6))
+                assertTrue(handle(CallEvent.GroupRingSettled(ring, GenericRing.WAITING, over = false)))
+                read(5, ageMs = 3_000)
+                advance(CallConstants.QUEUED_OFFER_HOLD_MS + 1)
+            },
+            Row("a group frame of a caller who gave up does not claim the other's ring", CallPhase.PENDING_UNLOCK) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                wakes(6)
+                handle(CallEvent.RingCancelled(5))
+                assertNull(manager.claim(5))
+                assertNotNull(manager.claim(6))
+            },
+            Row("but a ring that fetches for that caller alone is still its own", CallPhase.FETCHING) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                handle(CallEvent.AnswerTapped)
+                environment.openKeys()
+                handle(CallEvent.PinVerified)
+                handle(CallEvent.RingCancelled(5))
+                assertNotNull(manager.claim(5))
+            },
+            Row("run out then read: the one notice stands", CallPhase.ENDED, listOf(CallOutcome.MISSED), notices = 1) {
+                lockedWithoutKeys(this)
+                wakes(5)
+                advance(CallConstants.RING_WAKE_MAX_MS)
+                environment.openKeys()
+                read(5, ageMs = CallConstants.RING_WAKE_MAX_MS)
+            },
+            Row("a stale offer closes only its own id", CallPhase.PENDING_UNLOCK, listOf(CallOutcome.MISSED), notices = 1) {
+                twoCallers()
+                read(5, ageMs = 60_000)
+            },
+            Row("and the ring ends with its last open id", CallPhase.ENDED, listOf(CallOutcome.MISSED, CallOutcome.MISSED), notices = 2) {
+                twoCallers()
+                read(5, ageMs = 60_000)
+                read(6, ageMs = 60_000, id = CallIds.OTHER_ID)
+            },
+            Row("a stale offer of another ring leaves it", CallPhase.PENDING_UNLOCK, listOf(CallOutcome.MISSED), notices = 1) {
+                twoCallers()
+                read(9, ageMs = 60_000)
+            },
+            Row("a stale offer of an answered ring explains it, so no start waits beside it", CallPhase.ENDED, listOf(CallOutcome.MISSED)) {
+                environment.inForeground = false
+                wakes(5)
+                handle(CallEvent.AnswerTapped)
+                read(5, ageMs = CallConstants.CALLER_RING_TIMEOUT_MS)
+                assertNull(manager.besideStart())
+            },
+            Row("a second entry of one call: its wake rings nothing", CallPhase.ENDED, listOf(CallOutcome.DECLINED)) {
+                read(5)
+                handle(CallEvent.Decline)
+                read(6)
+                assertFalse(wakes(6))
+            },
+            Row("a second entry whose wake came first ends the ring it started, with no notice", CallPhase.ENDED, listOf(CallOutcome.DECLINED)) {
+                read(5)
+                handle(CallEvent.Decline)
+                assertTrue(wakes(6))
+                read(6)
+            },
+            Row("a group frame that rings nothing closes its own id", CallPhase.ENDED) {
+                wakes(5)
+                handle(CallEvent.RingRead(5))
+            },
+            Row("but not one of a ring a group call claimed", CallPhase.PENDING_UNLOCK) {
+                wakes(5)
+                checkNotNull(manager.claim(5))
+                handle(CallEvent.RingRead(5))
+            },
+            Row("no id: a declined ring files nothing, so the offer rings by its freshness", CallPhase.RINGING) {
+                declinedThenOpened()
+                read(null)
+            },
+            Row("no id: the wake after it rings as an unknown call", CallPhase.PENDING_UNLOCK, listOf(CallOutcome.DECLINED)) {
+                read(null)
+                handle(CallEvent.Decline)
+                lockedWithoutKeys(this)
+                assertTrue(wakes(5))
+            },
+        ).forEach { row ->
+            val device = CallHarness(this)
+
+            row.steps(device)
+
+            assertEquals(row.case, row.phase, device.state.phase)
+            assertEquals(row.case, row.filed, device.effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome }.filter { it != CallOutcome.IN_PROGRESS })
+            assertEquals(row.case, row.notices, device.effects.count { it == CallEffect.NotifyMissedCall })
+        }
     }
 
     // an offer over a live socket
@@ -750,233 +906,9 @@ class CallManagerPushRingTest {
             device.handle(CallEvent.SessionOpened)
             device.handle(CallEvent.Authenticated)
             device.advance(case.readAtAgeMs - case.pinAtAgeMs)
-            device.receive(offer(callId), ageMs = case.readAtAgeMs)
+            device.receive(offer(callId), ageMs = case.readAtAgeMs, ringId = 1)
 
             assertEquals("$case", case.phase, device.state.phase)
-        }
-    }
-
-    // a wake after its offer
-
-    private val wakeWithoutNetworkTime = CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = null, ringId = 1L)
-
-    /** The keyguard is locked and the socket is live: an offer that rings over it at t = 0, queued 400 ms before. */
-    private suspend fun ringOverLiveSocket(device: CallHarness) {
-        device.environment.keyguardLocked = true
-        device.environment.inForeground = false
-        check(device.receive(offer(callId), ageMs = 400))
-    }
-
-    @Test
-    fun `should ignore a ring wake that arrives after its call rang over the live socket and ended`() = runTest {
-        for (declined in listOf(true, false)) {
-            for (networkTime in listOf(true, false)) {
-                // Given: the call rings, then the user declines or the caller cancels
-                val device = CallHarness(this)
-                ringOverLiveSocket(device)
-                device.advance(1_000)
-                if (declined) device.handle(CallEvent.Decline) else device.receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED))
-                val ended = device.state.ended
-                device.take()
-
-                // When: FCM delivers the offer's wake 2 s later
-                device.advance(2_000)
-                val taken = device.handle(if (networkTime) wake(transitMs = 2_500) else wakeWithoutNetworkTime)
-                device.advance(CallConstants.RING_WAKE_MAX_MS)
-
-                // Then: no second ring, no second missed call, and no outcome kept to file an offer
-                // queued while that ring would have run
-                val case = "declined: $declined, network time: $networkTime"
-                assertFalse(case, taken)
-                assertEquals(case, CallPhase.ENDED, device.state.phase)
-                assertEquals(case, ended, device.state.ended)
-                assertTrue(case, device.take().isEmpty())
-                device.receive(offer(CallIds.OTHER_ID), from = CAROL, ageMs = 12_000)
-                device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
-                assertEquals(case, CallPhase.RINGING, device.state.phase)
-            }
-        }
-    }
-
-    @Test
-    fun `should ring a wake that left after the last delivered offer's wake could have`() = runTest {
-        for (networkTime in listOf(true, false)) {
-            // Given: a call rang over the live socket and was declined
-            val device = CallHarness(this)
-            ringOverLiveSocket(device)
-            device.handle(CallEvent.Decline)
-
-            // When: a wake arrives 9 s on, 1 s after it left: past the 6 s presence check and the 2 s margin
-            device.advance(9_000)
-            val taken = device.handle(if (networkTime) wake(transitMs = 1_000) else wakeWithoutNetworkTime)
-
-            // Then
-            val case = "network time: $networkTime"
-            assertTrue(case, taken)
-            assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
-        }
-    }
-
-    @Test
-    fun `should tell by the network time that a wake FCM held left with an ended call, and ring it without one`() = runTest {
-        for (networkTime in listOf(true, false)) {
-            // Given: a call rang over the live socket and was declined
-            val device = CallHarness(this)
-            ringOverLiveSocket(device)
-            device.handle(CallEvent.Decline)
-
-            // When: its wake, sent at once, arrives 20 s later
-            device.advance(20_000)
-            val taken = device.handle(if (networkTime) wake(transitMs = 19_600) else wakeWithoutNetworkTime)
-
-            // Then: without a network time it may as well be another call's
-            assertEquals("network time: $networkTime", !networkTime, taken)
-        }
-    }
-
-    // the next call within seconds
-
-    /** The wake of [ringId], sent now, with the network time or without one. */
-    private fun wakeNow(ringId: Long, networkTime: Boolean) = if (networkTime) wake(transitMs = 0, ringId = ringId) else CallEvent.RingWake(sentTimeMs = 0, networkNowMs = null, ringId = ringId)
-
-    private suspend fun CallHarness.shutSession() {
-        lockedWithoutKeys(this)
-        handle(CallEvent.AppLocked)
-        handle(CallEvent.SessionClosed)
-    }
-
-    @Test
-    fun `should ring for the next call seconds after one that was declined, missed, ended or taken back, with the session shut since`() = runTest {
-        val firsts = mapOf<String, suspend CallHarness.(Boolean) -> Unit>(
-            "woken, read at once" to { networkTime ->
-                handle(wakeNow(1, networkTime))
-                advance(400)
-                receive(offer(callId), ageMs = 400)
-            },
-            "woken, read 4 s later" to { networkTime ->
-                handle(wakeNow(1, networkTime))
-                advance(4_000)
-                receive(offer(callId), ageMs = 4_000)
-            },
-            "read 4 s later, woken while it rings" to { networkTime ->
-                advance(4_000)
-                receive(offer(callId), ageMs = 4_000)
-                advance(CallConstants.QUEUED_OFFER_HOLD_MS)
-                handle(wakeNow(1, networkTime))
-            },
-        )
-        val endings = mapOf<String, suspend CallHarness.() -> Unit>(
-            "declined" to { handle(CallEvent.Decline) },
-            "missed" to { advance(CallConstants.ANSWERABLE_OFFER_AGE_MS) },
-            "ended" to {
-                handle(CallEvent.Accept(CallMedia.AUDIO, warned = false))
-                receive(CallSignal.End(callId, 2, CallEndReason.HANGUP))
-            },
-            "taken back" to { receive(CallSignal.End(callId, 2, CallEndReason.CANCELLED)) },
-        )
-        for ((first, reads) in firsts) {
-            for ((ending, end) in endings) {
-                for (gap in listOf(3_000L, 10_000L, 30_000L)) {
-                    for (caller in listOf(BOB, CAROL)) {
-                        for (networkTime in listOf(true, false)) {
-                            val case = "$first, $ending, ${caller.conversationId} $gap ms later, network time: $networkTime"
-                            val device = CallHarness(this)
-                            device.reads(networkTime)
-                            check(device.state.call?.callId == callId) { case }
-                            device.advance(250)
-                            device.end()
-                            check(device.state.phase == CallPhase.ENDED) { case + device.state.phase }
-                            device.shutSession()
-                            device.advance(gap)
-
-                            // No push is delivered again after a minute, when its id is forgotten
-                            if (gap == 3_000L) assertFalse("$case, the first wake again", device.handle(wakeNow(1, networkTime)))
-                            assertTrue(case, device.handle(wakeNow(2, networkTime)))
-                            device.environment.openKeys()
-                            device.handle(CallEvent.SessionOpened)
-                            device.advance(1_000)
-                            device.receive(offer(CallIds.OTHER_ID), from = caller, ageMs = 1_000)
-
-                            assertEquals(case, CallIds.OTHER_ID, device.state.call?.callId)
-                            assertEquals(case, CallPhase.RINGING, device.state.phase)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `should drop one late wake for an offer the socket delivered, also when that is delivered again, and ring for the next`() = runTest {
-        for (networkTime in listOf(true, false)) {
-            val device = CallHarness(this)
-            device.advance(4_000)
-            repeat(2) { device.receive(offer(callId), ageMs = 4_000) }
-            device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
-            device.handle(CallEvent.Decline)
-            device.shutSession()
-
-            assertFalse("the late wake, network time: $networkTime", device.handle(wakeNow(1, networkTime)))
-            assertTrue("the next, network time: $networkTime", device.handle(wakeNow(2, networkTime)))
-        }
-    }
-
-    @Test
-    fun `should ring for the next call 3 s after one that was read before the mediator would have woken for it`() = runTest {
-        val device = CallHarness(this)
-        device.receive(offer(callId), ageMs = 400)
-        device.handle(CallEvent.Decline)
-        device.shutSession()
-        device.advance(3_000)
-
-        assertTrue(device.handle(wakeNow(2, networkTime = true)))
-    }
-
-    @Test
-    fun `should not ring for a declined call that the mediator wakes for after its check, and ring for the next`() = runTest {
-        for (networkTime in listOf(true, false)) {
-            val device = CallHarness(this)
-            device.receive(offer(callId), ageMs = 400)
-            device.handle(CallEvent.Decline)
-            device.shutSession()
-            device.advance(6_000)
-
-            assertFalse("network time: $networkTime", device.handle(wakeNow(1, networkTime)))
-            assertTrue("the next, network time: $networkTime", device.handle(wakeNow(2, networkTime)))
-        }
-    }
-
-    @Test
-    fun `should ring for the next call seconds after one that a locked phone rang for and never read, and answer it`() = runTest {
-        val endings = mapOf<String, suspend CallHarness.() -> Unit>(
-            "declined" to { handle(CallEvent.Decline) },
-            "missed" to { advance(CallConstants.RING_WAKE_MAX_MS) },
-            "taken back" to { handle(CallEvent.RingCancelled(1)) },
-        )
-        for ((ending, end) in endings) {
-            for (gap in listOf(3_000L, 10_000L, 30_000L)) {
-                for (caller in listOf(BOB, CAROL)) {
-                    val case = "$ending, ${caller.conversationId} $gap ms later"
-                    val device = CallHarness(this)
-                    lockedWithoutKeys(device)
-                    val began = device.now
-                    device.handle(wakeNow(1, networkTime = true))
-                    device.advance(1_000)
-                    device.end()
-                    device.advance(gap)
-
-                    assertTrue(case, device.handle(wakeNow(2, networkTime = true)))
-                    device.handle(CallEvent.AnswerTapped)
-                    device.environment.openKeys()
-                    device.handle(CallEvent.PinVerified)
-                    device.advance(1_000)
-                    device.receive(offer(callId), ageMs = device.now - began)
-                    device.receive(offer(CallIds.OTHER_ID), from = caller, ageMs = 1_000)
-
-                    assertEquals(case, CallIds.OTHER_ID, device.state.call?.callId)
-                    assertEquals(case, CallPhase.ACCEPTING, device.state.phase)
-                }
-            }
         }
     }
 
@@ -1158,7 +1090,7 @@ class CallManagerPushRingTest {
             },
             Row("declined before the offer", CallPhase.ENDED) {
                 handle(CallEvent.Decline)
-                receive(offer(callId), ageMs = 1_000)
+                receive(offer(callId), ageMs = 1_000, ringId = 1)
             },
             Row("the ring is over before the person says it", CallPhase.ENDED) {
                 advance(CallConstants.FETCH_WAIT_TOR_MS)
@@ -1217,8 +1149,8 @@ class CallManagerPushRingTest {
 
     // a group call's ring wake
 
-    /** The generic ring, claimed for a group call that reached the queue now. */
-    private suspend fun CallHarness.claimed(): GenericRingPort.Ring = checkNotNull(manager.claim(now))
+    /** The generic ring of the ring 1, claimed for a group call. */
+    private suspend fun CallHarness.claimed(): GenericRingPort.Ring = checkNotNull(manager.claim(1))
 
     @Test
     fun `should end a ring a group call claimed without a notice, and ring an offer that drains after it`() = runTest {
@@ -1228,7 +1160,7 @@ class CallManagerPushRingTest {
             device.handle(wake(transitMs = 0))
             if (answered) device.handle(CallEvent.AnswerTapped)
             val ring = device.claimed()
-            val seen = device.manager.look(ring, device.now)
+            val seen = device.manager.look(ring)
             assertEquals(if (answered) GenericRing.ANSWERED else GenericRing.WAITING, seen)
             device.take()
 
@@ -1239,7 +1171,7 @@ class CallManagerPushRingTest {
             assertEquals(CallPhase.IDLE, device.state.phase)
             assertNull("nothing to say has ended", device.state.ended)
             assertTrue(device.take().isEmpty())
-            device.receive(offer(callId), ageMs = 1_000)
+            device.receive(offer(callId), ageMs = 1_000, ringId = 1)
             assertEquals("answered=$answered", CallPhase.RINGING, device.state.phase)
         }
     }
@@ -1270,7 +1202,7 @@ class CallManagerPushRingTest {
             device.handle(wake(transitMs = 0))
             if (answered) device.handle(CallEvent.AnswerTapped)
             val ring = device.claimed()
-            val seen = device.manager.look(ring, device.now)
+            val seen = device.manager.look(ring)
 
             // When
             device.receive(offer(callId))
@@ -1279,7 +1211,7 @@ class CallManagerPushRingTest {
 
             // Then
             assertEquals(if (answered) CallPhase.ACCEPTING else CallPhase.RINGING, phase)
-            assertEquals(GenericRing.TAKEN, device.manager.look(ring, device.now))
+            assertEquals(GenericRing.TAKEN, device.manager.look(ring))
             assertFalse(device.handle(CallEvent.GroupRingSettled(ring, seen, over = false)))
             assertEquals(phase, device.state.phase)
             assertEquals(callId, device.state.call?.callId)
@@ -1297,7 +1229,7 @@ class CallManagerPushRingTest {
             device.handle(CallEvent.AnswerTapped)
             device.advance(14_000)
 
-            device.receive(offer(callId), ageMs = ageMs)
+            device.receive(offer(callId), ageMs = ageMs, ringId = 1)
 
             assertEquals("claimed=$claimed", if (claimed) CallPhase.FETCHING else CallPhase.ENDED, device.state.phase)
         }
@@ -1309,13 +1241,12 @@ class CallManagerPushRingTest {
         val device = CallHarness(this)
         device.handle(wake(transitMs = 0))
         device.handle(CallEvent.AnswerTapped)
-        val queuedAt = device.now
         val ring = device.claimed()
 
         // When
         repeat(40) {
             device.advance(500)
-            assertEquals(GenericRing.ANSWERED, device.manager.look(ring, queuedAt))
+            assertEquals(GenericRing.ANSWERED, device.manager.look(ring))
         }
 
         // Then
@@ -1325,31 +1256,13 @@ class CallManagerPushRingTest {
     }
 
     @Test
-    fun `should give a ring only to a group call whose wake can have started it`() = runTest {
-        data class Case(val name: String, val transitMs: Long?, val callAfterMs: Long, val claims: Boolean)
-        listOf(
-            Case("sent at once", transitMs = 3_000, callAfterMs = -3_000, claims = true),
-            Case("sent after the presence check", transitMs = 0, callAfterMs = -8_000, claims = true),
-            Case("sent long after the call began", transitMs = 0, callAfterMs = -8_001, claims = false),
-            Case("sent before the call began", transitMs = 0, callAfterMs = 5_001, claims = false),
-            Case("no send time, 30 s late", transitMs = null, callAfterMs = -38_000, claims = true),
-            Case("no send time, before the call began", transitMs = null, callAfterMs = 5_001, claims = false),
-        ).forEach { case ->
-            val device = CallHarness(this)
-            device.advance(60_000)
-            device.handle(case.transitMs?.let { wake(it) } ?: CallEvent.RingWake(0, null, 1))
-
-            assertEquals(case.name, case.claims, device.manager.claim(device.now + case.callAfterMs) != null)
-        }
-    }
-
-    @Test
     fun `should give one ring to one group call`() = runTest {
         val device = CallHarness(this)
         device.handle(wake(transitMs = 0))
+        assertNull("another ring's id", device.manager.claim(9))
         device.claimed()
 
-        assertNull(device.manager.claim(device.now))
+        assertNull(device.manager.claim(1))
     }
 
     @Test
@@ -1374,14 +1287,13 @@ class CallManagerPushRingTest {
             },
         ).forEach { case ->
             val device = CallHarness(this)
-            val queuedAt = device.now
             device.handle(wake(transitMs = 0))
             case.end(device)
             device.advance(case.lateMs)
 
-            val ring = checkNotNull(device.manager.claim(queuedAt)) { case.name }
+            val ring = checkNotNull(device.manager.claim(1)) { case.name }
 
-            assertEquals(case.name, case.seen, device.manager.look(ring, queuedAt))
+            assertEquals(case.name, case.seen, device.manager.look(ring))
         }
     }
 
@@ -1390,22 +1302,21 @@ class CallManagerPushRingTest {
         val device = CallHarness(this)
         device.handle(wake(transitMs = 0))
         device.handle(CallEvent.Decline)
-        assertTrue(device.manager.besideStart(device.now) != null)
+        assertTrue(device.manager.besideStart() != null)
 
         device.advance(1_000)
-        device.receive(offer(callId), ageMs = 1_000)
+        device.receive(offer(callId), ageMs = 1_000, ringId = 1)
 
-        assertNull(device.manager.besideStart(device.now))
+        assertNull(device.manager.besideStart())
     }
 
     @Test
     fun `should take back the missed-call notice of a ring that was a group call's, once`() = runTest {
         val device = CallHarness(this)
-        val queuedAt = device.now
         device.handle(wake(transitMs = 0))
         device.handle(CallEvent.RingCancelled(1))
         assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), device.take())
-        val ring = checkNotNull(device.manager.claim(queuedAt))
+        val ring = checkNotNull(device.manager.claim(1))
 
         assertTrue(device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false)))
         assertFalse(device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false)))
@@ -1418,16 +1329,14 @@ class CallManagerPushRingTest {
         for (settledFirst in listOf(false, true)) {
             // Given
             val device = CallHarness(this)
-            device.advance(60_000)
-            val queuedAt = device.now
             device.handle(wake(transitMs = 0))
             device.handle(CallEvent.RingCancelled(1))
-            val ring = checkNotNull(device.manager.claim(queuedAt))
+            val ring = checkNotNull(device.manager.claim(1))
 
             // When
             if (settledFirst) device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false))
             device.advance(60_000)
-            device.receive(offer(callId), ageMs = 60_000)
+            device.receive(offer(callId), ageMs = 60_000, ringId = 1)
             val settledLast = device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false))
 
             // Then
@@ -1436,39 +1345,5 @@ class CallManagerPushRingTest {
             val expected = if (settledFirst) listOf(CallEffect.NotifyMissedCall, CallEffect.ClearMissedCall, CallEffect.NotifyMissedCall) else listOf(CallEffect.NotifyMissedCall)
             assertEquals("settled first: $settledFirst", expected, notices)
         }
-    }
-
-    @Test
-    fun `should ring for a wake after a group call's ring was read unless it can be that call's, and never while one holds the phone`() = runTest {
-        data class Case(val name: String, val readMs: Long, val wakeMs: Long, val rings: Boolean, val engaged: Boolean = false)
-        listOf(
-            Case("read at once, the wake was sent at once", readMs = 0, wakeMs = 2_000, rings = false),
-            Case("read at once, so none was sent later", readMs = 3_999, wakeMs = 4_000, rings = true),
-            Case("read late, the wake was sent after the presence check", readMs = 4_000, wakeMs = 8_000, rings = false),
-            Case("read late, and another caller's wake", readMs = 4_000, wakeMs = 8_001, rings = true),
-            Case("another caller's while a group call is on", readMs = 0, wakeMs = 20_000, rings = false, engaged = true),
-        ).forEach { case ->
-            val device = CallHarness(this)
-            val queuedAt = device.now
-            device.advance(case.readMs)
-            assertNull(device.manager.claim(queuedAt))
-            device.advance(case.wakeMs - case.readMs)
-            device.environment.otherCallEngaged = case.engaged
-
-            assertEquals(case.name, case.rings, device.handle(wake(transitMs = 0)))
-        }
-    }
-
-    @Test
-    fun `should take one wake for the late one of a group call, and ring for the next`() = runTest {
-        val device = CallHarness(this)
-        val queuedAt = device.now
-        device.advance(4_000)
-        assertNull(device.manager.claim(queuedAt))
-
-        val late = List(2) { device.handle(CallEvent.RingWake(0, null, ringId = 1)) }
-
-        assertEquals("the late wake and its replay", listOf(false, false), late)
-        assertTrue(device.handle(CallEvent.RingWake(0, null, ringId = 2)))
     }
 }

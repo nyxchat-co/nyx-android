@@ -76,7 +76,7 @@ class GroupRingTakeover @Inject constructor(
     /** The calls whose `gcall-ring` was read: one that is delivered again asks for no other ring. */
     private val claims = ConcurrentHashMap.newKeySet<String>()
 
-    /** The calls whose `gcall-ring` found no generic ring that could be theirs. */
+    /** The calls whose `gcall-ring` found no generic ring of its id. */
     private val ofLaterCalls = ConcurrentHashMap.newKeySet<String>()
 
     /** The calls that rang here from their start. */
@@ -94,37 +94,35 @@ class GroupRingTakeover @Inject constructor(
             show(call, false)
             return true
         }
-        val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), wallClock.nowMillis() - call.receivedAtMs)
         // Read before [taken]: a ring that is claimed in between has its call there already
-        val ring = generic.get().besideStart(queuedAt)
-        return when (GroupRingMerge.onStart(call.callId in taken, ring?.let { generic.get().look(it, queuedAt) } ?: GenericRing.NONE)) {
+        val ring = generic.get().besideStart()
+        return when (GroupRingMerge.onStart(call.callId in taken, ring?.let { generic.get().look(it) } ?: GenericRing.NONE)) {
             StartStep.ANNOUNCE -> false
             StartStep.WAIT -> {
-                if (ring != null) launchGuarded(waits) { awaitRingOf(call, queuedAt, ring, show) }
+                if (ring != null) launchGuarded(waits) { awaitRingOf(call, ring, show) }
                 true
             }
             else -> true
         }
     }
 
-    private suspend fun awaitRingOf(call: GroupCall, queuedAt: Long, ring: GenericRingPort.Ring, show: ShowStart) {
-        var seen = generic.get().look(ring, queuedAt)
+    private suspend fun awaitRingOf(call: GroupCall, ring: GenericRingPort.Ring, show: ShowStart) {
+        var seen = generic.get().look(ring)
         var waited = 0L
         while (seen.isUp && waited < START_WAIT_MS) {
             delay(POLL_MS)
             waited += POLL_MS
-            seen = generic.get().look(ring, queuedAt)
+            seen = generic.get().look(ring)
         }
         // The call's own frame comes right behind the start, if it still comes
         if (!seen.isUp && call.callId !in ofLaterCalls) delay(RING_BEHIND_START_MS)
         if (call.callId in taken) return
         val live = calls.get(call.callId)?.status == GroupCallStatus.LIVE
-        seen = generic.get().look(ring, queuedAt)
-        when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId)).takeIf { live || it == StartStep.MISSED }) {
+        seen = generic.get().look(ring)
+        when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId)).takeIf { live }) {
             StartStep.ANNOUNCE -> show(call, true)
             // As old as makes the announcer look into the room first
             StartStep.RING_AFTER_ANSWER -> show(call.aged(GroupCallRules.PEEK_MIN_AGE_MS), settle(ring, seen, over = false))
-            StartStep.MISSED -> if (settle(ring, seen, over = false)) ringer.missed(call.callId)
             else -> show(call, false)
         }
     }
@@ -137,10 +135,9 @@ class GroupRingTakeover @Inject constructor(
 
     /** Whether [call] may ring from its start now: not beside a generic ring. */
     suspend fun mayRing(call: GroupCall): Boolean {
-        val now = monotonic.elapsedRealtimeMs()
         // Noted before the look, so that a `gcall-ring` which claims a ring in between finds this one
         rang += call.callId
-        if (generic.get().besideStart(now)?.let { generic.get().look(it, now).isUp } != true) return true
+        if (generic.get().besideStart()?.let { generic.get().look(it).isUp } != true) return true
         rang -= call.callId
         return false
     }
@@ -152,10 +149,15 @@ class GroupRingTakeover @Inject constructor(
 
     /** A `gcall-ring` was read off the call lane. */
     fun received(ring: GroupRingFrame, show: ShowStart) {
+        // Without an id nothing ties the frame to a wake, and a claim is all it is for
+        val ringId = ring.ringId ?: return
         val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), ring.ageMs)
         launchGuarded {
-            if (members.get().getOurGroupDid(ring.groupId) != ring.to || !wakes(ring.groupId) || !claims.add(ring.callId)) return@launchGuarded
-            val claimed = generic.get().claim(queuedAt)
+            if (members.get().getOurGroupDid(ring.groupId) != ring.to || !wakes(ring.groupId) || !claims.add(ring.callId)) {
+                generic.get().handle(CallEvent.RingRead(ringId))
+                return@launchGuarded
+            }
+            val claimed = generic.get().claim(ringId)
             if (claimed == null) {
                 ofLaterCalls += ring.callId
             } else {
@@ -170,7 +172,7 @@ class GroupRingTakeover @Inject constructor(
         var waited = 0L
         var askedAt: Long? = null
         while (true) {
-            val seen = generic.get().look(claimed, queuedAt)
+            val seen = generic.get().look(claimed)
             val now = monotonic.elapsedRealtimeMs()
             askedAt = if (seen == GenericRing.ASKED) askedAt ?: now else null
             val open = environment.keysOpen()

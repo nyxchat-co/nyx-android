@@ -1,7 +1,5 @@
 package com.nyx.nyxchat.domain.call
 
-import com.nyx.nyxchat.domain.call.model.CallOutcome
-
 /**
  * The last [capacity] inbound `seq` values of one call (`docs/protocols/calls.md`, "State machine"): a `(call_id, sender,
  * seq)` seen before is a redelivery and is dropped. A call has one sender of inbound signals, its
@@ -17,44 +15,6 @@ internal class SeqWindow(private val capacity: Int = CallConstants.SEQ_WINDOW) {
         order.addLast(seq)
         if (order.size > capacity) seen.remove(order.removeFirst())
         return true
-    }
-}
-
-/**
- * Outcomes the user gave on push-woken rings that had no offer yet: a decline, a ring that
- * reached its local deadline, or a `FETCHING` that found nothing. Memory only, so a process death
- * forgets them, as the calls protocol accepts.
- *
- * A ring wake carries no token, so a drained offer is matched by time on the device's monotonic
- * clock: it belongs to the first outcome given at or after the moment it entered the queue
- * (`receipt − age_ms`). An outcome is kept for the offer TTL, after which no offer it could match
- * is still queued, and is not used up by a match: every offer queued before it was covered by
- * that ring.
- */
-internal class RingOutcomes(private val capacity: Int = CAPACITY) {
-    private class Entry(val outcome: CallOutcome, val atMs: Long)
-
-    private val entries = ArrayDeque<Entry>()
-
-    fun remember(outcome: CallOutcome, atMs: Long) {
-        entries.addLast(Entry(outcome, atMs))
-        if (entries.size > capacity) entries.removeFirst()
-    }
-
-    /** Takes back what was remembered at [atMs]. */
-    fun forget(atMs: Long) {
-        entries.removeAll { it.atMs == atMs }
-    }
-
-    /** The outcome an offer that entered the queue at [queuedAtMs] is filed with, or null when it may ring. */
-    fun match(queuedAtMs: Long, nowMs: Long): CallOutcome? {
-        while (entries.isNotEmpty() && nowMs - entries.first().atMs > CallConstants.OFFER_TTL_MS) entries.removeFirst()
-        return entries.firstOrNull { CallFreshness.predates(queuedAtMs, it.atMs) }?.outcome
-    }
-
-    private companion object {
-        /** Far more push-woken rings than fit in a day of the mediator's ring-wake cap (30 per hour) would need. */
-        const val CAPACITY = 64
     }
 }
 

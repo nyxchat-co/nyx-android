@@ -32,7 +32,9 @@ All frames below are control frames from the socket DID to the mediator with the
 - **The call lane.** The mediator delivers the call stream on the same socket ahead of the main stream, as
   `{delivery_id, lane: "call", age_ms, json}`. `age_ms` is the time the entry spent queued on the mediator's own
   clock; no client clock is ever sent. A frame with no `age_ms` cannot be shown to be fresh, so it is filed as a
-  missed call and never rings. An entry past its TTL is never delivered. The app uses `lane` for routing
+  missed call and never rings. A ring's frame also has `ring_id` (16 lowercase hex), the id of its wake. Only a
+  non-zero value of that shape on a main-socket call-lane frame counts. It ties frame to wake and authorises
+  nothing. An entry past its TTL is never delivered. The app uses `lane` for routing
   only; what authorises a signal are the checks below. The stream holds at most 64 unexpired entries and is never
   refused for room: the heaviest sender loses its oldest entry first, keeping each sender's newest offer last.
 - **TURN credentials.** `navia/1.0/ice-servers-request` gets `navia/1.0/ice-servers` with `ttl_s` 600,
@@ -119,22 +121,24 @@ the next at once; those after it wait as always.
   with network time and the push's send time when both are known and 40 s otherwise (UnifiedPush names no send time). `call_seen` holds `sha256(call_id)` for 30 days, separately
   from the visible call log (kept 90 days). A seq seen before is dropped (each call keeps the last 256). An `end`
   for an unknown call is recorded so a later offer with that id does not ring.
-- **Tying a push-woken ring to its offer.** The wake has no token, so the device matches by time on its own
-  monotonic clock: the first drained offer that passes the checks is the call that rang. A decline or a missed ring
-  made without keys is kept in memory with its time; after the PIN, a drained offer queued before that moment is
-  filed with that outcome and does not ring. A `gcall-ring` may claim the ring for a group call first (see
-  [group calls](group-calls.md), "One ring on Android"): an offer that rings still takes it, one that is stale does not end it, and
-  it goes on fetching for as long as the group call looks at it.
-- **A wake that comes after its call.** Every call has one wake. A call whose wake rang here, or came while another call held the phone,
-  expects no other. For a call that the socket delivered first, one later wake rings nothing: one that left within 2 s of the relay when the
-  offer was read under 4 s old, or 5 s to 8 s after it, as when the acknowledgement was lost; and any within 8 s when it was read later or the
-  way of the push is unknown. The next wake is another call's and rings, also within those seconds.
+- **Tying a wake to its frame.** The device ties the two by the ring id alone, never by time, and keeps what it knows of
+  the last 64 ids in memory: a wake whose frame is unread, a frame read before its wake (that wake then rings nothing;
+  kept 60 s), and a ring that is over, with its outcome (kept 24 h, the life of a queued offer). The id is noted before
+  calls are told apart, so the wake of a second entry of one call rings nothing. A frame with no `ring_id` is tied to no
+  wake: its freshness alone decides, and its wake rings as an unknown call.
+- **Tying a push-woken ring to its offer.** The first drained offer that passes the checks is the call that rang. A
+  decline or a missed ring made without keys is kept under the ids of its wakes; after the PIN, a drained offer with one
+  of them is filed with that outcome, with no second notice, and does not ring. A `gcall-ring` may claim the ring that
+  holds its id for a group call first (see [group calls](group-calls.md), "One ring on Android"): an offer that rings
+  still takes it, one that is stale does not end it, and it goes on fetching for as long as the group call looks at it.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that
   has no offer yet (`PENDING_UNLOCK` or `UNLOCKING`). A cancel wake removes its id; when none is left the ring ends
   as missed with one missed-call notice (Telecom call and ringtone end with it), and the outcome is remembered as at the
   deadline, so the offer drained after the PIN is filed missed without a second notice. A cancel in `FETCHING`,
-  `RINGING` or after the ring ended is ignored: the lane's `end` decides. A cancel whose id no ring holds is kept 60 s,
-  and a ring wake with a cancelled or finished id does not ring (a cancel that overtook its ring, or a provider replay).
+  `RINGING` or after the ring ended changes nothing on the screen: the lane's `end` decides. A cancelled id is kept 24 h:
+  its wake does not ring (a cancel that overtook its ring, or a provider replay), and its offer, read later, is filed
+  missed and never rings or adopts the ring, with a missed-call notice unless the person was told already (the ring ran
+  out, or the cancel ended it). An offer held for the 1.5 s is filed the same way only by the cancel of its own id.
   The cancel path reads no database, Navia or other PIN-gated store.
 - **Several calls at once.** A caller learns nothing from a person who is on another call: what goes out is what goes out from a phone that is
   off or not answered, which is nothing, and the caller's own 60 s end the call. An offer that comes during a group call is filed as a missed
@@ -144,9 +148,9 @@ the next at once; those after it wait as always.
   the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
   card or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
   that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
-  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the first
-  unread wake whose send time fits its queue time: from 5 s before it entered the queue to 8 s after. The ring ends only when its last open wake is closed.
-  An offer that fits no wake of the ring is filed with its notice and changes nothing about the ring, answered or not.
+  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the wake
+  of its own `ring_id` and no other. The ring ends only when its last open wake is closed.
+  An offer whose id the ring does not hold is filed with its notice and changes nothing about the ring, answered or not.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,

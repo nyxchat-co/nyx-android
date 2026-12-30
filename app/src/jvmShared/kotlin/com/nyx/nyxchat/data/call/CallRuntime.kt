@@ -228,11 +228,11 @@ class CallRuntime @Inject constructor(
 
     override suspend fun handle(event: CallEvent): Boolean = manager.handle(event)
 
-    override suspend fun claim(queuedAtMs: Long): GenericRingPort.Ring? = manager.claim(queuedAtMs)
+    override suspend fun claim(ringId: Long): GenericRingPort.Ring? = manager.claim(ringId)
 
-    override suspend fun besideStart(queuedAtMs: Long): GenericRingPort.Ring? = manager.besideStart(queuedAtMs)
+    override suspend fun besideStart(): GenericRingPort.Ring? = manager.besideStart()
 
-    override suspend fun look(ring: GenericRingPort.Ring, queuedAtMs: Long): GenericRing = manager.look(ring, queuedAtMs)
+    override suspend fun look(ring: GenericRingPort.Ring): GenericRing = manager.look(ring)
 
     override suspend fun peerAvatar(conversationId: String): AvatarRef? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it).avatarRef }
 
@@ -294,7 +294,7 @@ class CallRuntime @Inject constructor(
     override suspend fun needsWarning(conversationId: String): Boolean = peers.outbound(conversationId)?.mailbox == true || routeStore.isTor
 
     /** A signal off the call lane, already past Navia's `authenticated` check and the calls protocol peer checks. */
-    suspend fun onSignal(peer: CallPeer, signal: CallSignal, ageMs: Long): Boolean = manager.handle(CallEvent.SignalReceived(peer, signal, ageMs))
+    suspend fun onSignal(peer: CallPeer, signal: CallSignal, ageMs: Long, ringId: Long? = null): Boolean = manager.handle(CallEvent.SignalReceived(peer, signal, ageMs, ringId))
 
     /** One device of the callee took or refused [callId]: every other device of it that still rings is told it was taken elsewhere (protocol 10.4). */
     fun releaseOtherDevices(peer: CallPeer, callId: CallId) {

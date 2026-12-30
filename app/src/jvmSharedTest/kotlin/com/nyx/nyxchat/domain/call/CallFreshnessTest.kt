@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.call
 
-import com.nyx.nyxchat.domain.call.model.CallOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,16 +27,6 @@ class CallFreshnessTest {
     fun `should ring until receipt plus 50 000 minus age_ms`() {
         assertEquals(1_000_000L + 48_160, CallFreshness.ringDeadline(receiptMs = 1_000_000, ageMs = 1_840))
         assertEquals(1_000_000L + 50_000, CallFreshness.ringDeadline(receiptMs = 1_000_000, ageMs = -20))
-    }
-
-    @Test
-    fun `should place the queue entry at receipt minus age_ms and match outcomes at or after it`() {
-        val queuedAt = CallFreshness.queuedAt(receiptMs = 30_000, ageMs = 12_000)
-
-        assertEquals(18_000L, queuedAt)
-        assertTrue(CallFreshness.predates(queuedAt, outcomeAtMs = 18_000))
-        assertTrue(CallFreshness.predates(queuedAt, outcomeAtMs = 25_000))
-        assertFalse(CallFreshness.predates(queuedAt, outcomeAtMs = 17_999))
     }
 
     // the ring-wake deadline
@@ -79,36 +68,6 @@ class CallFreshnessTest {
         assertEquals(100L + 10_000, CallFreshness.ringWakeDeadline(receiptMs = 100, sentTimeMs = sent, networkNowMs = fastDeviceNow))
     }
 
-    // a wake after its call
-
-    @Test
-    fun `should take a wake for the late one of a call by when it left the mediator and when the call was read`() {
-        class Case(val name: String, val late: Boolean, val leftAfterMs: Long, val readAfterMs: Long = 1_000, val offer: Boolean = true, val transitMs: Long? = 1_000)
-        val sent = 1_700_000_000_000
-        listOf(
-            Case("sent at once", late = true, leftAfterMs = 0),
-            Case("sent at once, at the edge", late = true, leftAfterMs = 2_000),
-            Case("sent before the check", late = false, leftAfterMs = 2_001),
-            Case("sent before the check, at the edge", late = false, leftAfterMs = 4_999),
-            Case("sent after the check, as for a lost acknowledgement", late = true, leftAfterMs = 6_000),
-            Case("sent after the check, at the edge", late = true, leftAfterMs = 8_000),
-            Case("sent later", late = false, leftAfterMs = 8_001),
-            Case("sent before the check, for a call read late", late = true, leftAfterMs = 3_000, readAfterMs = 4_000),
-            Case("sent later, for a call read late", late = false, leftAfterMs = 8_001, readAfterMs = 4_000),
-            Case("an unknown way", late = true, leftAfterMs = 3_000, transitMs = null),
-            Case("an unknown way, for a group", late = false, leftAfterMs = 3_000, offer = false, transitMs = null),
-            Case("an unknown way, for a group, after the check", late = true, leftAfterMs = 6_000, offer = false, transitMs = null),
-            Case("an unknown way, later", late = false, leftAfterMs = 8_001, transitMs = null),
-            Case("on its way for all of FCM's 30 s", late = true, leftAfterMs = 8_000, transitMs = 30_000),
-            Case("on its way for longer", late = false, leftAfterMs = 7_000, transitMs = 31_001),
-        ).forEach { case ->
-            val receipt = 10_000 + case.leftAfterMs + (case.transitMs ?: 0)
-            assertEquals(case.name, case.late, CallFreshness.isLateWake(case.offer, 10_000, 10_000 + case.readAfterMs, receipt, sent, case.transitMs?.let { sent + it }))
-        }
-        assertFalse("a network clock behind FCM's reads as no transit", CallFreshness.isLateWake(true, 10_000, 14_000, 18_001, sent, sent - 5_000))
-        assertFalse("no send time reads as an unknown way", CallFreshness.isLateWake(true, 10_000, 14_000, 18_001, 0, sent))
-    }
-
     // process death
 
     @Test
@@ -130,27 +89,6 @@ class CallFreshnessTest {
         (2L..257L).forEach { assertTrue(window.add(it)) }
         assertTrue("seq 1 left the window", window.add(1))
         assertFalse(window.add(257))
-    }
-
-    @Test
-    fun `should match an offer to the first outcome given at or after its queue time`() {
-        val outcomes = RingOutcomes()
-        outcomes.remember(CallOutcome.DECLINED, atMs = 10_000)
-        outcomes.remember(CallOutcome.MISSED, atMs = 60_000)
-
-        assertEquals(CallOutcome.DECLINED, outcomes.match(queuedAtMs = 9_000, nowMs = 70_000))
-        assertEquals(CallOutcome.DECLINED, outcomes.match(queuedAtMs = 10_000, nowMs = 70_000))
-        assertEquals(CallOutcome.MISSED, outcomes.match(queuedAtMs = 10_001, nowMs = 70_000))
-        assertNull(outcomes.match(queuedAtMs = 60_001, nowMs = 70_000))
-    }
-
-    @Test
-    fun `should forget an outcome once no offer it could match is still queued`() {
-        val outcomes = RingOutcomes()
-        outcomes.remember(CallOutcome.DECLINED, atMs = 0)
-
-        assertEquals(CallOutcome.DECLINED, outcomes.match(queuedAtMs = -1, nowMs = CallConstants.OFFER_TTL_MS))
-        assertNull(outcomes.match(queuedAtMs = -1, nowMs = CallConstants.OFFER_TTL_MS + 1))
     }
 
     @Test
