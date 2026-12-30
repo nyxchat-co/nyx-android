@@ -1402,4 +1402,53 @@ class QrScanViewModelTest {
         verify(takeInviteCodeUseCase, never()).invoke(any(), any(), any())
         assertEquals(CodeEntryState(), viewModel.uiState.value.codeEntry)
     }
+
+    @Test
+    fun `should ask about a link again after the PIN when a lock ends it while it connects`() = runTest(testDispatcher) {
+        viewModel = linkTappedWhileConnecting()
+
+        locked.value = true
+        locked.value = false
+        connectionStateFlow.value = true
+
+        assertEquals(scannedQr, pendingInvites.waiting())
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+    }
+
+    @Test
+    fun `should not put back a link whose request already went when a lock ends the flow`() = runTest(testDispatcher) {
+        whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(true)
+        viewModel = scanThroughAuth(ScanIntake.LINK)
+        assertTrue(viewModel.uiState.value.showInviteModal)
+
+        locked.value = true
+        locked.value = false
+
+        assertNull(pendingInvites.waiting())
+    }
+
+    @Test
+    fun `should keep a link for another try when no receive DID could be made`() = runTest(testDispatcher) {
+        stubScanReady()
+        whenever(generatePairwiseDidUseCase(any(), any())).thenReturn(Result.Error(AppError.CryptoError("navia unavailable")))
+        viewModel = createViewModel()
+
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.LINK)
+
+        assertEquals(scannedQr, pendingInvites.waiting())
+    }
+
+    @Test
+    fun `should end a waiting scan when the screen closes, a code entered after it as well`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        connectionStateFlow.value = false
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.CAMERA)
+        viewModel.onCodeSubmitted(codeText, "")
+
+        viewModel.onScanScreenClosed()
+        connectionStateFlow.value = true
+
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+        verify(takeInviteCodeUseCase, never()).invoke(any(), any(), any())
+    }
 }

@@ -179,17 +179,26 @@ class QrScanViewModel @Inject constructor(
         clearOnLock()
     }
 
-    /** The flow that runs, which a lock ends. */
-    private var flowJob: Job? = null
+    /** The flow of a scanned code, which a lock ends. */
+    private var scanJob: Job? = null
 
     /** The request of the last one-time code. */
     private var codeJob: Job? = null
 
+    /** The link of a flow that waits for a connection, which a lock that ends the wait puts back. */
+    private var waitingLink: String? = null
+
     /** Waits for the connection a scan's flow needs: null when a frame can leave, else why not. */
-    private suspend fun connectionProblem(): QrScanError? = when (awaitInviteConnection { _uiState.value = _uiState.value.copy(isConnecting = it) }) {
-        AwaitInviteConnectionUseCase.Outcome.CONNECTED -> null
-        AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> QrScanError.NO_INTERNET
-        AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> QrScanError.NO_CONNECTION
+    private suspend fun connectionProblem(): QrScanError? {
+        waitingLink = _uiState.value.scannedCode.takeIf { flowIntake == ScanIntake.LINK }
+        val outcome = awaitInviteConnection { _uiState.value = _uiState.value.copy(isConnecting = it) }
+        // Left set when the wait is cancelled
+        waitingLink = null
+        return when (outcome) {
+            AwaitInviteConnectionUseCase.Outcome.CONNECTED -> null
+            AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> QrScanError.NO_INTERNET
+            AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> QrScanError.NO_CONNECTION
+        }
     }
 
     /**
@@ -197,8 +206,11 @@ class QrScanViewModel @Inject constructor(
      * again and the link need not be opened a second time. A newer link that waits there is left.
      */
     private fun keepLink() {
-        val code = _uiState.value.scannedCode
-        if (flowIntake == ScanIntake.LINK && code.isNotEmpty() && pendingInvites.waiting() == null) pendingInvites.offer(code)
+        if (flowIntake == ScanIntake.LINK) putBack(_uiState.value.scannedCode)
+    }
+
+    private fun putBack(link: String) {
+        if (link.isNotEmpty() && pendingInvites.waiting() == null) pendingInvites.offer(link)
     }
 
     /**
@@ -206,7 +218,7 @@ class QrScanViewModel @Inject constructor(
      * A link's flow is not this screen's.
      */
     fun onScanScreenClosed() {
-        if (_uiState.value.isConnecting && flowIntake != ScanIntake.LINK) flowJob?.cancel()
+        if (_uiState.value.isConnecting && flowIntake != ScanIntake.LINK) scanJob?.cancel()
         if (_uiState.value.codeEntry.isConnecting) codeJob?.cancel()
     }
 
@@ -218,9 +230,11 @@ class QrScanViewModel @Inject constructor(
         viewModelScope.launch {
             authState.isLocked.collect { locked ->
                 if (!locked) return@collect
-                val running = flowJob
-                running?.cancel()
-                flowJob = null
+                waitingLink?.let(::putBack)
+                waitingLink = null
+                val running = listOfNotNull(scanJob, codeJob)
+                running.forEach { it.cancel() }
+                scanJob = null
                 codesInFlight.clear()
                 answeredCode = null
                 flowIntake = null
@@ -243,7 +257,7 @@ class QrScanViewModel @Inject constructor(
                     codeEntry = CodeEntryState(),
                 )
                 // A request past its take runs to its INVITE whatever the lock; its attempt is wiped after that
-                running?.join()
+                running.forEach { it.join() }
                 forgetOpenAttempts()
             }
         }
@@ -424,7 +438,7 @@ class QrScanViewModel @Inject constructor(
         answeredCode = AnsweredCode(code, currentTime)
         flowIntake = intake
 
-        flowJob = viewModelScope.launch {
+        scanJob = viewModelScope.launch {
             var cameraStopped = false
             try {
                 _uiState.value = _uiState.value.copy(
@@ -517,7 +531,10 @@ class QrScanViewModel @Inject constructor(
      */
     private suspend fun generateDidForContact(scannedData: ScannedQrData) {
         when (val minted = mintReceiveDid()) {
-            is MintedDid.Failed -> _uiState.value = _uiState.value.copy(error = minted.error)
+            is MintedDid.Failed -> {
+                keepLink()
+                _uiState.value = _uiState.value.copy(error = minted.error)
+            }
             is MintedDid.Ready -> {
                 _uiState.value = _uiState.value.copy(myDidForContact = minted.did)
                 sendAuthMessage(minted.did, scannedData)
@@ -677,7 +694,6 @@ class QrScanViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(codeEntry = _uiState.value.codeEntry.copy(isSending = false))
             }
         }
-        flowJob = codeJob
     }
 
     /** A linked device holds no root key, so the main device takes the code and sends the INVITE (protocol 7.7, `ask` with `take-code`). The note stays on this device. */
