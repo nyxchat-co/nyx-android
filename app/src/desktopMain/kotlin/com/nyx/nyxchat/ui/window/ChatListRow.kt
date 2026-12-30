@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,7 +93,7 @@ internal fun ChatListRow(
         ChatAvatar(conversation, size = AvatarSize, cornerRadius = AvatarCorner)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                RowTitle(conversationTitle(conversation), searchQuery)
+                RowTitle(conversationTitle(conversation), Modifier.weight(1f), searchQuery)
                 ConversationMarks(conversation)
                 conversation.shownTime()?.let { Text(formatSearchResultTimestamp(it), style = TimeStyle, color = colors.contentHint, maxLines = 1) }
             }
@@ -136,7 +137,7 @@ internal fun FoundMessageRow(result: MessageSearchResult, searchQuery: String, o
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RowTitle(if (isNote) stringResource(R.string.note_to_self_title) else result.conversationName)
+                RowTitle(if (isNote) stringResource(R.string.note_to_self_title) else result.conversationName, Modifier.weight(1f))
                 Text(formatSearchResultTimestamp(result.timestamp), style = TimeStyle, color = colors.contentHint, maxLines = 1)
             }
             Text(foundText(result, searchQuery), style = SnippetStyle, color = colors.contentSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -163,8 +164,7 @@ private fun foundText(result: MessageSearchResult, searchQuery: String): Annotat
 }
 
 @Composable
-private fun RowScope.RowTitle(text: String, searchQuery: String = "") {
-    val modifier = Modifier.weight(1f)
+internal fun RowTitle(text: String, modifier: Modifier = Modifier, searchQuery: String = "") {
     ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 21.sp)) {
         HighlightedText(
             text = text,
@@ -181,10 +181,11 @@ private fun RowScope.RowTitle(text: String, searchQuery: String = "") {
 }
 
 @Composable
-private fun ListRow(
+internal fun ListRow(
     highlighted: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(10.dp),
     alignment: Alignment.Vertical = Alignment.CenterVertically,
     onMenu: ((MenuAnchor, Offset) -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
@@ -207,7 +208,7 @@ private fun ListRow(
                     }
                 },
             )
-            .padding(10.dp),
+            .padding(padding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = alignment,
         content = content,

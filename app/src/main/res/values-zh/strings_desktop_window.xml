@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s，%2$s</string>
     <string name="desktop_delete_for_me">从你的所有设备中移除，但不会从对方的设备中移除。</string>
     <string name="desktop_timer_explainer">此聊天中的新消息在被阅读后，经过你选择的时间会从所有设备上删除。</string>
+    <string name="desktop_key_up">上</string>
+    <string name="desktop_key_down">下</string>
+    <string name="desktop_goto_choose">选择</string>
+    <string name="desktop_goto_open">打开</string>
+    <string name="desktop_goto_close">关闭</string>
+    <string name="desktop_call_outgoing_video">拨出视频通话</string>
+    <string name="desktop_call_minutes">%1$d 分钟</string>
+    <string name="desktop_call_seconds">%1$d 秒</string>
 </resources>

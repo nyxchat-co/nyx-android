@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s، %2$s</string>
     <string name="desktop_delete_for_me">از همهٔ دستگاه‌های شما حذف می‌شود، نه از دستگاه‌های طرف مقابل.</string>
     <string name="desktop_timer_explainer">پیام‌های جدید این چت پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ دستگاه‌ها حذف می‌شوند.</string>
+    <string name="desktop_key_up">بالا</string>
+    <string name="desktop_key_down">پایین</string>
+    <string name="desktop_goto_choose">انتخاب</string>
+    <string name="desktop_goto_open">باز کردن</string>
+    <string name="desktop_goto_close">بستن</string>
+    <string name="desktop_call_outgoing_video">تماس تصویری خروجی</string>
+    <string name="desktop_call_minutes">%1$d دقیقه</string>
+    <string name="desktop_call_seconds">%1$d ثانیه</string>
 </resources>

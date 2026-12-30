@@ -61,7 +61,7 @@ internal class ModalLook(val window: ((dismissible: Boolean) -> DialogProperties
 
 internal val LocalModalLook = staticCompositionLocalOf { ModalLook() }
 
-private val PanelWidth = 400.dp
+internal val PanelWidth = 400.dp
 private val PanelMargin = 24.dp
 private val PanelPadding = PaddingValues(24.dp)
 private val BlockGap = 20.dp
@@ -77,6 +77,8 @@ private val BlockGap = 20.dp
  * @param scrim the phone's backdrop
  * @param blursBehind false for a screen that blurs its own content
  * @param scrolls false for content that scrolls by itself
+ * @param width the widest a window's panel is
+ * @param top how far under the window's top its panel starts; null puts it in the middle
  */
 @Composable
 internal fun ModalFrame(
@@ -88,6 +90,8 @@ internal fun ModalFrame(
     hazeState: HazeState? = null,
     blursBehind: Boolean = true,
     scrolls: Boolean = true,
+    width: Dp = PanelWidth,
+    top: Dp? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val look = LocalModalLook.current
@@ -115,7 +119,8 @@ internal fun ModalFrame(
                     ),
             )
             if (look.isWindow) {
-                WindowPanel(scrolls, Modifier.align(Alignment.Center), content)
+                val place = if (top == null) Modifier.align(Alignment.Center) else Modifier.align(Alignment.TopCenter).padding(top = top - PanelMargin)
+                WindowPanel(scrolls, width, place, content)
             } else {
                 content()
             }
@@ -124,14 +129,14 @@ internal fun ModalFrame(
 }
 
 @Composable
-private fun WindowPanel(scrolls: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+private fun WindowPanel(scrolls: Boolean, width: Dp, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     val focus = remember { FocusRequester() }
     // Launched ahead of the content, so a field that asks for the focus itself still gets it
     LaunchedEffect(Unit) { focus.requestFocus() }
     Box(
         modifier = modifier
             .padding(PanelMargin)
-            .widthIn(max = PanelWidth)
+            .widthIn(max = width)
             .fillMaxWidth()
             .sheetPanel(RoundedCornerShape(Dimensions.modalCornerRadius))
             // A tap on the panel does not reach the backdrop under it

@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,8 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
+import com.nyx.nyxchat.ui.groupmembers.NewGroupViewModel
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.rememberImagePicker
@@ -45,6 +49,9 @@ import java.util.UUID
  *
  * Similar to InviteConnectionModal but for group creation.
  * Uses green avatar color to differentiate from person invites.
+ *
+ * A desktop window also picks who to invite ([CreateGroupWindowContent]) and offers no picture: the group is made by the main
+ * device, the request has no field for one, and one set here before anybody joins would not reach it.
  */
 @Composable
 fun CreateGroupModal(
@@ -56,7 +63,7 @@ fun CreateGroupModal(
     onGroupNameChange: (String) -> Unit,
     onPictureChosen: (String) -> Unit,
     onCancel: () -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (members: List<String>) -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
 ) {
@@ -67,18 +74,34 @@ fun CreateGroupModal(
         modifier = modifier,
         hazeState = hazeState,
         scrollable = false,
+        windowWidth = 440.dp,
     ) {
-        CreateGroupModalContent(
-            groupName = groupName,
-            profileInitials = profileInitials,
-            pictureUri = pictureUri,
-            isLoading = isLoading,
-            error = error,
-            onGroupNameChange = onGroupNameChange,
-            onPickPicture = pickPicture,
-            onCancel = onCancel,
-            onCreate = onCreate,
-        )
+        if (LocalModalLook.current.isWindow) {
+            val viewModel = hiltViewModel<NewGroupViewModel>()
+            val candidates by viewModel.candidates.collectAsStateWithLifecycle(null)
+            CreateGroupWindowContent(
+                groupName = groupName,
+                candidates = candidates,
+                invitesOffered = remember { viewModel.invitesOffered },
+                isLoading = isLoading,
+                error = error,
+                onGroupNameChange = onGroupNameChange,
+                onCancel = onCancel,
+                onCreate = onCreate,
+            )
+        } else {
+            CreateGroupModalContent(
+                groupName = groupName,
+                profileInitials = profileInitials,
+                pictureUri = pictureUri,
+                isLoading = isLoading,
+                error = error,
+                onGroupNameChange = onGroupNameChange,
+                onPickPicture = pickPicture,
+                onCancel = onCancel,
+                onCreate = { onCreate(emptyList()) },
+            )
+        }
     }
 }
 

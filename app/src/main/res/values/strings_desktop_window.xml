@@ -13,4 +13,14 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Removes it from all your devices, not from theirs.</string>
     <string name="desktop_timer_explainer">New messages in this chat are deleted on every device after the time you choose, counted from when they are read.</string>
+    <string name="desktop_key_enter" translatable="false">Enter</string>
+    <string name="desktop_key_esc" translatable="false">Esc</string>
+    <string name="desktop_key_up">Up</string>
+    <string name="desktop_key_down">Down</string>
+    <string name="desktop_goto_choose">choose</string>
+    <string name="desktop_goto_open">open</string>
+    <string name="desktop_goto_close">close</string>
+    <string name="desktop_call_outgoing_video">Outgoing video call</string>
+    <string name="desktop_call_minutes">%1$d min</string>
+    <string name="desktop_call_seconds">%1$d sec</string>
 </resources>

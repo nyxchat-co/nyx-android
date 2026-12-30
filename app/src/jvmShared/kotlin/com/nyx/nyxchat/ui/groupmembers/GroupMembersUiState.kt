@@ -2,6 +2,9 @@ package com.nyx.nyxchat.ui.groupmembers
 
 import androidx.compose.runtime.Immutable
 import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.search.SearchText
 
 /**
@@ -24,6 +27,28 @@ data class MemberCandidate(
     val avatarUrl: String?,
     val avatar: AvatarRef? = null,
 )
+
+/** This chat's person as someone to invite, or null: only an active one-to-one chat with a reachable peer can carry an invite. */
+internal fun Conversation.toCandidateOrNull(): MemberCandidate? {
+    if (type != ConversationType.DIRECT || status != ConversationStatus.ACTIVE) return null
+    val other = getOtherParticipant() ?: return null
+    if (other.userId.isBlank()) return null
+    return MemberCandidate(
+        conversationId = id,
+        pairwiseDid = other.userId,
+        displayName = displayName,
+        ownName = other.displayName,
+        avatarUrl = other.avatarUrl,
+        avatar = avatarRef,
+    )
+}
+
+/** Those whose name, ours or their own, holds [query]; all of them for a blank one. */
+internal fun List<MemberCandidate>.matching(query: String): List<MemberCandidate> {
+    if (query.isBlank()) return this
+    val matches = SearchText.matcherFor(query)
+    return filter { matches(it.displayName) || matches(it.ownName) }
+}
 
 /**
  * State for the group member picker.
@@ -65,11 +90,7 @@ data class GroupMembersUiState(
 ) {
     /** Candidates matching the current search query. */
     val visibleCandidates: List<MemberCandidate>
-        get() = if (searchQuery.isBlank()) {
-            candidates
-        } else {
-            SearchText.matcherFor(searchQuery).let { matches -> candidates.filter { matches(it.displayName) || matches(it.ownName) } }
-        }
+        get() = candidates.matching(searchQuery)
 
     val selectedCount: Int
         get() = selectedDids.size

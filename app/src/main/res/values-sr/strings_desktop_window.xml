@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Uklanja je sa svih tvojih uređaja, ne i sa njihovih.</string>
     <string name="desktop_timer_explainer">Nove poruke u ovom razgovoru brišu se na svakom uređaju nakon izabranog vremena, računajući od čitanja.</string>
+    <string name="desktop_key_up">Gore</string>
+    <string name="desktop_key_down">Dole</string>
+    <string name="desktop_goto_choose">izaberi</string>
+    <string name="desktop_goto_open">otvori</string>
+    <string name="desktop_goto_close">zatvori</string>
+    <string name="desktop_call_outgoing_video">Odlazni video poziv</string>
+    <string name="desktop_call_minutes">%1$d min</string>
+    <string name="desktop_call_seconds">%1$d s</string>
 </resources>

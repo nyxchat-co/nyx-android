@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s、%2$s</string>
     <string name="desktop_delete_for_me">自分のすべての端末から削除します。相手の端末からは削除されません。</string>
     <string name="desktop_timer_explainer">このチャットの新しいメッセージは、既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="desktop_key_up">上</string>
+    <string name="desktop_key_down">下</string>
+    <string name="desktop_goto_choose">選択</string>
+    <string name="desktop_goto_open">開く</string>
+    <string name="desktop_goto_close">閉じる</string>
+    <string name="desktop_call_outgoing_video">ビデオ通話の発信</string>
+    <string name="desktop_call_minutes">%1$d分</string>
+    <string name="desktop_call_seconds">%1$d秒</string>
 </resources>

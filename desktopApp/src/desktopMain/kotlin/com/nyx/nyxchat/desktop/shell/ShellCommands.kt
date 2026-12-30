@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.desktop.shell
 
-import com.nyx.nyxchat.ui.platform.ChatListSearch
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,13 +38,13 @@ class ShellCommands @Inject constructor() {
         commands.tryEmit(command)
     }
 
-    private val searches = Channel<ChatListSearch>(Channel.CONFLATED)
+    private val searches = Channel<Unit>(Channel.CONFLATED)
 
-    /** Searches the chat list is to open; they wait for the list to be on screen. */
-    val chatListSearches: Flow<ChatListSearch> = searches.receiveAsFlow()
+    /** Searches of messages the chat list is to open; they wait for the list to be on screen. */
+    val chatListSearches: Flow<Unit> = searches.receiveAsFlow()
 
-    fun requestChatListSearch(search: ChatListSearch) {
-        searches.trySend(search)
+    fun requestChatListSearch() {
+        searches.trySend(Unit)
     }
 
     /** Searches the open chat is to start; they go to a chat that is showing and to none otherwise. */

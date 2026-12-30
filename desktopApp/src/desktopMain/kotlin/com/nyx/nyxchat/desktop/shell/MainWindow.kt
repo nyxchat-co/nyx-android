@@ -3,10 +3,12 @@ package com.nyx.nyxchat.desktop.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -19,9 +21,12 @@ import androidx.savedstate.read
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.paneDestinations
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.window.CallListPane
 import com.nyx.nyxchat.ui.window.ChatListPane
+import com.nyx.nyxchat.ui.window.GoToChat
 import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowChatLook
 import com.nyx.nyxchat.ui.window.WindowMenuHost
@@ -30,7 +35,7 @@ import com.nyx.nyxchat.ui.window.WindowRail
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The window of a signed-in account: the rail, the chats and what is open.
+ * The window of a signed-in account: the rail, the list of its section and what is open.
  *
  * @param topInset the room of window buttons that lie over the rail
  */
@@ -47,21 +52,35 @@ internal fun MainWindow(
     val unread by unreadCount.collectAsState(0)
     var hasChats by remember { mutableStateOf(false) }
     val entry by paneNavigation.currentBackStackEntryAsState()
-    val inSettings = remember(entry) { paneNavigation.holdsSettings() }
+    val section = remember(entry) { paneNavigation.section() }
+    val lists = rememberSaveableStateHolder()
     val keys = remember { listOf(if (System.getProperty("os.name").startsWith("Mac")) "Cmd" else "Ctrl", "K") }
+    var goingToChat by remember { mutableStateOf(false) }
+    LaunchedEffect(commands) {
+        // Every shortcut closes Go to chat; its own opens it when it was not open
+        commands.shortcuts.collect { goingToChat = it == ShortcutCommand.QuickSwitcher && !goingToChat }
+    }
     WindowMenuHost(menu, modifier) {
         TwoPaneShell(
             rail = {
                 WindowRail(
-                    selected = if (inSettings) BottomNavItem.SETTINGS else BottomNavItem.CHATS,
+                    selected = section,
                     unread = unread,
-                    onSelect = { item ->
-                        if (item == BottomNavItem.SETTINGS) paneNavigation.openInPane(SETTINGS_PANE) else if (inSettings) commands.requestList()
-                    },
+                    onSelect = paneNavigation::openSection,
                     topInset = topInset,
                 )
             },
-            list = { ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it }) },
+            list = {
+                val calls = section == BottomNavItem.CALLS
+                // Each list keeps its place while the other is shown
+                lists.SaveableStateProvider(calls) {
+                    if (calls) {
+                        CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
+                    } else {
+                        ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it })
+                    }
+                }
+            },
             pane = { paneDestinations(navigationHandler, paneNavigation, commands::requestList) },
             paneFrame = { alone, content ->
                 val underButtons = alone && topInset > 0.dp
@@ -76,6 +95,21 @@ internal fun MainWindow(
             showList = commands.showList,
         )
     }
+    if (goingToChat) {
+        // The list's own, so a chat opens from here as from a click on its row
+        val chats: ChatsViewModel = hiltViewModel()
+        val conversations by chats.conversations.collectAsState()
+        val state by chats.uiState.collectAsState()
+        GoToChat(
+            conversations = conversations,
+            loaded = !state.isLoadingConversations && !state.conversationsLoadFailed,
+            onOpen = { id ->
+                chats.selection.exit()
+                chats.onConversationClicked(id)
+            },
+            onDismiss = { goingToChat = false },
+        )
+    }
 }
 
 /** The room the three window buttons of macOS take from the start edge. */
@@ -85,10 +119,6 @@ private val WindowButtonsWidth = 72.dp
 internal fun NavBackStackEntry.chatId(): String? = takeIf { destination.route?.startsWith("${Destinations.CHAT}/") == true }
     ?.arguments?.read { getStringOrNull("conversationId") }
 
-/** Whether Settings, or a page opened from it, is in the right pane. */
-private fun NavHostController.holdsSettings(): Boolean = try {
-    getBackStackEntry(SETTINGS_PANE)
-    true
-} catch (_: IllegalArgumentException) {
-    false
-}
+/** The contact whose calls this entry of the right pane shows, or null when it shows something else. */
+internal fun NavBackStackEntry.callContactId(): String? = takeIf { destination.route == Destinations.CALL_INFO_ROUTE }
+    ?.arguments?.read { getStringOrNull("conversationId") }
