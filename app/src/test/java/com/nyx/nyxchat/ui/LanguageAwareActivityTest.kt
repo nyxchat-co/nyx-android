@@ -57,7 +57,7 @@ class LanguageAwareActivityTest {
     @Test
     fun `should open anew when its resources have lost the picked language, and only then`() {
         // Given
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("sr"))
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("sr-Latn"))
         val activity = Robolectric.buildActivity(ProbeActivity::class.java).setup().get()
 
         // When / Then
@@ -66,6 +66,9 @@ class LanguageAwareActivityTest {
         activity.losePick()
         activity.onConfigurationChanged(Configuration(activity.resources.configuration))
         assertEquals(1, activity.recreations)
+        activity.losePick(Locale.forLanguageTag("sr-Cyrl-RS"))
+        activity.onConfigurationChanged(Configuration(activity.resources.configuration))
+        assertEquals(2, activity.recreations)
     }
 
     @Test
@@ -98,7 +101,7 @@ class LanguageAwareActivityTest {
         }
 
         @Suppress("DEPRECATION")
-        fun losePick() = resources.updateConfiguration(Configuration(resources.configuration).apply { setLocale(Locale.FRENCH) }, null)
+        fun losePick(to: Locale = Locale.FRENCH) = resources.updateConfiguration(Configuration(resources.configuration).apply { setLocale(to) }, null)
 
         override fun onCreate(savedInstanceState: Bundle?) {
             setTheme(R.style.Theme_NyxKotlin)

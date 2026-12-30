@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The languages the system offers for Nyx (Android 13+). Serbian is asked for as sr-Latn (LocaleManager). The bare sr stays for
+    people who picked it in the system's settings before 1.0.3: from Android 14 an update drops a pick that is not listed, and Nyx
+    would turn to the phone's language. SerbianLatinTest holds the list to SupportedLanguages.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android" android:defaultLocale="en">
+    <locale android:name="en" />
+    <locale android:name="sr-Latn" />
+    <locale android:name="sr" />
+    <locale android:name="ru" />
+    <locale android:name="es" />
+    <locale android:name="fr" />
+    <locale android:name="de" />
+    <locale android:name="it" />
+    <locale android:name="pt" />
+    <locale android:name="zh" />
+    <locale android:name="ja" />
+    <locale android:name="ko" />
+    <locale android:name="ar" />
+    <locale android:name="fa" />
+</locale-config>

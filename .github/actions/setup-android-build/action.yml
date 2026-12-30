@@ -201,20 +201,6 @@ runs:
 
         echo "Release keystore decoded to androidApp/release.keystore ($(wc -c < "$keystore_path" | tr -d ' ') bytes); release artifacts will be SIGNED."
 
-    - name: Ensure resources.properties exists for AGP locale extraction
-      shell: bash
-      run: |
-        # Ensure resources.properties exists for AGP 8.1.0+ extractDebugSupportedLocales task
-        mkdir -p androidApp/src/main/res
-        if [ ! -f "androidApp/src/main/res/resources.properties" ]; then
-          echo "unqualifiedResLocale=en" > androidApp/src/main/res/resources.properties
-        fi
-        # Verify file exists and is readable
-        echo "Resources.properties content:"
-        cat androidApp/src/main/res/resources.properties
-        echo "File permissions:"
-        ls -la androidApp/src/main/res/resources.properties
-    
     - name: Grant execute permission for gradlew
       shell: bash
       run: chmod +x gradlew

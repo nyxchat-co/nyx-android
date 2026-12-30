@@ -32,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -55,6 +54,7 @@ import com.nyx.nyxchat.ui.components.GlassTextField
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.whistles.components.OrgListItem
@@ -379,7 +379,7 @@ private fun FacetSection(
 
     val labelled = options.map { it to label(it.key) }
     val shown = if (sortByLabel) {
-        val collator = Collator.getInstance(LocalResources.current.configuration.locales[0])
+        val collator = Collator.getInstance(currentLocale())
         labelled.sortedWith { a, b -> collator.compare(a.second, b.second) }
     } else {
         labelled
@@ -407,12 +407,12 @@ private fun FacetSection(
 /**
  * A language tag as its name in the reader's locale.
  *
- * Resolved from `LocalResources` rather than `Locale.getDefault()` so it re-resolves when the
+ * Resolved from [currentLocale] rather than `Locale.getDefault()` so it re-resolves when the
  * user changes the app language, which does not recreate the Activity (see `navigation.md`).
  */
 @Composable
 internal fun languageDisplayName(tag: String): String {
-    val locale = LocalResources.current.configuration.locales[0]
+    val locale = currentLocale()
     return remember(tag, locale) {
         val display = Locale.forLanguageTag(tag).getDisplayLanguage(locale)
         display.ifBlank { tag.uppercase(locale) }
@@ -423,11 +423,11 @@ internal fun languageDisplayName(tag: String): String {
 /**
  * A country code as its name in the reader's locale.
  *
- * Resolved from `LocalResources` for the same reason as [languageDisplayName].
+ * Resolved from [currentLocale] for the same reason as [languageDisplayName].
  */
 @Composable
 internal fun countryDisplayName(code: String): String {
-    val locale = LocalResources.current.configuration.locales[0]
+    val locale = currentLocale()
     return remember(code, locale) {
         Locale("", code).getDisplayCountry(locale).ifBlank { code }
     }

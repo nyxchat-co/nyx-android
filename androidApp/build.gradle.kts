@@ -210,11 +210,9 @@ android {
         }
     }
 
-    // Auto-generate locale config for Android 13+ per-app language support (AGP 8.1.0+)
     androidResources {
-        generateLocaleConfig = true // AGP auto-generates LocaleConfig from resources
-        // Match exactly with your actual locale directories
-        localeFilters.addAll(listOf("en", "sr", "ru", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ar", "fa"))
+        // Match exactly with your actual locale directories. What Android 13+ offers for the app is res/xml/locales_config.xml
+        localeFilters.addAll(listOf("en", "sr", "b+sr+Latn", "ru", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ar", "fa"))
     }
 
     packaging {

@@ -20,7 +20,7 @@ class TrackingTest {
     @Test
     fun `a bare Serbian locale formats in Latin, an explicit script is kept`() {
         assertEquals("sr-Latn", Locale.forLanguageTag("sr").inAppScript().toLanguageTag())
-        assertEquals("sr-Cyrl", Locale.forLanguageTag("sr-Cyrl").inAppScript().toLanguageTag())
+        assertEquals("sr-Latn-RS", Locale.forLanguageTag("sr-Cyrl-RS").inAppScript().toLanguageTag())
         assertEquals("de", Locale.GERMAN.inAppScript().toLanguageTag())
     }
 

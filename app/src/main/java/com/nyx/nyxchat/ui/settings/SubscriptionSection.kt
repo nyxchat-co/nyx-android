@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +50,7 @@ import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import com.nyx.nyxchat.ui.settings.components.SettingsSection
 import com.nyx.nyxchat.ui.settings.components.SettingsSectionDivider
@@ -106,7 +106,7 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
     val status by viewModel.status.collectAsStateWithLifecycle()
     if (!status.showsSettings) return
     val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = currentLocale()
     var redeeming by remember { mutableStateOf(false) }
     val redeemer = hiltViewModel<RedeemViewModel>()
     val canRedeem by produceState(false, redeemer) { value = redeemer.canRedeem() }

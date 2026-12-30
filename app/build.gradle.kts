@@ -19,6 +19,7 @@
 // Explicit: inside a Kotlin DSL script `java` resolves to the JavaPluginExtension
 // accessor, so fully-qualified java.* references do not compile here.
 import java.security.MessageDigest
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.library)
@@ -340,6 +341,29 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn(verifyOnionHosts)
 }
 
+// Android matches a request for sr-Latn to values-b+sr+Latn only, as values-sr counts as Cyrillic there. The strings are
+// written once, in values-sr, and copied under the Latin tag.
+@CacheableTask
+abstract class GenerateSerbianLatinStrings : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun generate() {
+        files.sync {
+            from(sourceDir)
+            into(outputDir.dir("values-b+sr+Latn"))
+        }
+    }
+}
+
 // The desktop target has no aapt: R is generated from the same res/ tree, with ids that only have to be stable within one
 // build, and the resource files travel in the jar for the compat layer to read (src/desktopMain, com.nyx.nyxchat.resources).
 abstract class GenerateDesktopResourceIds : DefaultTask() {
@@ -518,6 +542,14 @@ androidComponents {
                 template.set(file("src/main/netsec/network_security_config.template.xml"))
             }
         variant.sources.res?.addGeneratedSourceDirectory(networkSecurityConfig, GenerateNetworkSecurityConfig::outputDir)
+
+        val serbianLatin =
+            tasks.register<GenerateSerbianLatinStrings>(
+                "generate${variant.name.replaceFirstChar(Char::uppercaseChar)}SerbianLatinStrings",
+            ) {
+                sourceDir.set(layout.projectDirectory.dir("src/main/res/values-sr"))
+            }
+        variant.sources.res?.addGeneratedSourceDirectory(serbianLatin, GenerateSerbianLatinStrings::outputDir)
 
         val variantName = variant.name.replaceFirstChar(Char::uppercaseChar)
         val mergedManifest =
