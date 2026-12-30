@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.desktop.shell
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -156,6 +158,8 @@ fun NavHostController.openSection(item: BottomNavItem) {
         else -> {
             closeSettings()
             closeCalls()
+            // A page of Settings that a chat or a banner opened has no section to close
+            while (SettingsTopic.of(currentDestination?.route) != null && popBackStack()) Unit
         }
     }
 }
@@ -201,7 +205,13 @@ fun TwoPaneShell(
                 }
                 Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
                     paneFrame(!twoPanes) {
-                        NavHost(paneNavigation, startDestination = PANE_EMPTY) {
+                        // At once, as a screen that fades out still takes clicks and Escape, and answers a second time
+                        NavHost(
+                            paneNavigation,
+                            startDestination = PANE_EMPTY,
+                            enterTransition = { EnterTransition.None },
+                            exitTransition = { ExitTransition.None },
+                        ) {
                             composable(PANE_EMPTY) { nothingOpen() }
                             pane()
                         }

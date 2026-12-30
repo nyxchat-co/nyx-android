@@ -65,7 +65,7 @@ class SystemFfmpeg(
 
         /** The version in a first line such as `ffmpeg version 6.1.1-3ubuntu5` or `ffmpeg version n7.1`; null for `N-118000-g...` and the like. */
         fun parseVersion(line: String): Pair<Int, Int>? {
-            val match = Regex("""^ffmpeg version [nN]?(\d+)\.(\d+)""").find(line) ?: return null
+            val match = Regex("""^ffmpeg version [nN]?([0-9]+)\.([0-9]+)""").find(line) ?: return null
             return match.groupValues[1].toInt() to match.groupValues[2].toInt()
         }
 

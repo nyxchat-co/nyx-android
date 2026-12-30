@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=The system key store is unavailable, so the saved settings cannot be opened
 s desktop_key_up=Up
 s desktop_link_previews_description=This computer loads a page you link, to build a preview. Received previews still show.
+s desktop_maximum_slow=Messages can take longer.
 s desktop_menu_jump_to_chat=Chat %1$d
 s desktop_menu_next_chat=Next chat
 s desktop_menu_previous_chat=Previous chat

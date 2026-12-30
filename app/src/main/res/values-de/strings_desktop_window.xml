@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">Eine zweite PIN, die Nyx auf diesem Computer löscht</string>
     <string name="desktop_duress_explainer">Wenn du diese PIN statt deiner eigenen eingibst, wird Nyx auf diesem Computer endgültig gelöscht und die App steht da wie neu installiert.</string>
     <string name="desktop_link_previews_description">Dieser Computer lädt eine Seite, die du verlinkst, um eine Vorschau zu erstellen. Empfangene Vorschauen werden weiterhin angezeigt.</string>
+    <string name="desktop_maximum_slow">Nachrichten können länger dauern.</string>
     <string name="desktop_advanced_summary">Bridge-Zeilen und Tor zurücksetzen</string>
     <string name="desktop_tor_reset_description">Löscht, was Tor auf diesem Computer gespeichert hat. Die nächste Verbindung beginnt von vorn und dauert länger.</string>
     <string name="desktop_tor_reset_confirm">Dadurch wird Tor beendet und alles gelöscht, was es auf diesem Computer gespeichert hat. Deine Hinweise und Nachrichten bleiben unberührt. Die nächste Verbindung beginnt bei null und dauert länger.</string>

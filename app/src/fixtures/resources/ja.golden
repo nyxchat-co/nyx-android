@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=システムのキーストアを利用できないため、保存された設定を開けません
 s desktop_key_up=上
 s desktop_link_previews_description=リンクしたページをこのコンピュータが読み込み、プレビューを作成します。受信したプレビューは引き続き表示されます。
+s desktop_maximum_slow=メッセージの到着に時間がかかることがあります。
 s desktop_menu_jump_to_chat=チャット %1$d
 s desktop_menu_next_chat=次のチャット
 s desktop_menu_previous_chat=前のチャット

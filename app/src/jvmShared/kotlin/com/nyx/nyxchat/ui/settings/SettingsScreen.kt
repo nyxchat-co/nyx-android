@@ -92,6 +92,8 @@ fun SettingsScreen(
     onBack: (() -> Unit)? = null,
     // Drawn in place of the phone's list, by a window that lays the settings out in pages
     page: (@Composable (SettingsUiState) -> Unit)? = null,
+    // A [page] with something to show even when the profile could not be read
+    pageStandsAlone: Boolean = false,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = rememberPlatformContext()
@@ -187,7 +189,7 @@ fun SettingsScreen(
     ) {
         when {
             uiState.isLoading -> SettingsLoading()
-            uiState.loadFailed -> SettingsError(onRetry = viewModel::load)
+            uiState.loadFailed && !pageStandsAlone -> SettingsError(onRetry = viewModel::load)
             page != null -> page(uiState)
             else -> SettingsContent(
                 modifier = Modifier.widthIn(max = Dimensions.contentMaxWidth),

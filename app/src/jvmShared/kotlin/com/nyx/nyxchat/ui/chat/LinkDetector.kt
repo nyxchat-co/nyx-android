@@ -42,7 +42,7 @@ internal object LinkDetector {
      */
     private val PATTERN = Regex(
         "(?<![\\p{L}\\p{N}@._%+\\-])(?:(?i:https?)://[^\\s<>/?#]+(?:[/?#][^\\s<>]*)?" +
-            "|(?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}\\-]{0,61}[\\p{L}\\p{N}])?\\.){1,10}\\p{L}{2,24}(?::\\d{1,5})?(?:[/?#][^\\s<>]*)?)",
+            "|(?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}\\-]{0,61}[\\p{L}\\p{N}])?\\.){1,10}\\p{L}{2,24}(?::[0-9]{1,5})?(?:[/?#][^\\s<>]*)?)",
     )
     private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.\\-]*)://")
     private const val TRAILING_PUNCTUATION = ".,;:!?'\"’”»"
