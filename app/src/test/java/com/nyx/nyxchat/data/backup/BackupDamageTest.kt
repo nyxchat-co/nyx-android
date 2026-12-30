@@ -76,6 +76,30 @@ class BackupDamageTest {
     }
 
     @Test
+    fun `the rows that read between two damaged places are kept, with the index or without it`() = runTest {
+        // A short stretch that reads, then damage long enough to swallow every doubling jump that lands past it
+        val lost = ((300..420) + (426..700)).map { "n$it" }.toSet()
+        for (indexDamaged in listOf(false, true)) {
+            val restored = BackupKit(tmp.newFolder("dst-$indexDamaged"))
+            val database = DamagedDatabase(source.backupDatabase, mapOf("messages" to lost), indexDamaged = indexDamaged)
+
+            val (bytes, summary) = backup(database)
+            restored.importer().restore(ByteArrayInputStream(bytes), BackupKit.passphrase()) {}
+
+            assertTrue(summary.incomplete)
+            assertEquals("index damaged: $indexDamaged", source.dump("messages").filter { it["id"] !in lost }, restored.dump("messages"))
+            restored.close()
+        }
+    }
+
+    @Test
+    fun `every table that may be lost has the index its rows are found by`() = runTest {
+        for (table in ExportScope.TABLES.filter { it.mayBeLost }) {
+            source.backupDatabase.transaction { query("SELECT rowid FROM ${table.name} INDEXED BY sqlite_autoindex_${table.name}_1") { it.next() } }
+        }
+    }
+
+    @Test
     fun `damage elsewhere, a transfer and a refusal of the lock fail the export as before`() = runTest {
         val messages = mapOf("messages" to setOf("n5"))
         val everyMessage = source.dump("messages").map { it["id"] as String }.toSet()
@@ -94,7 +118,7 @@ class BackupDamageTest {
 }
 
 /**
- * The database with the rows of [lost], by table and id, on damaged pages: a query that reads one fails as one over
+ * The database with the rows of [lost], by table and id, on damaged pages (and, with [indexDamaged], the indexes over them): a query that reads one fails as one over
  * SQLCipher does, and so does a count of its table or a subquery over it. The first [takenByAnother] reads fail as
  * those of a connection another query's damage took.
  */
@@ -102,6 +126,7 @@ private class DamagedDatabase(
     private val real: BackupDatabase,
     private val lost: Map<String, Set<String>>,
     private var takenByAnother: Int = 0,
+    private val indexDamaged: Boolean = false,
     private val failure: () -> Exception = { ChatsDamagedException(IllegalStateException("page")) },
 ) : BackupDatabase {
     override suspend fun <T> transaction(block: suspend RawSql.() -> T): T = real.transaction { Damaged(this).block() }
@@ -111,6 +136,11 @@ private class DamagedDatabase(
     private inner class Damaged(private val sql: RawSql) : RawSql {
         override suspend fun <T> query(sql: String, args: List<Any?>, read: (RawCursor) -> T): T {
             if (lost.keys.any { "SELECT id FROM $it WHERE" in sql || "SELECT COUNT(*) FROM $it" in sql }) throw failure()
+            // An index has pages of its own: a read of it meets none of the table's
+            if ("INDEXED BY" in sql && "NOT INDEXED" !in sql) {
+                if (indexDamaged) throw failure()
+                return this.sql.query(sql, args, read)
+            }
             val table = lost.keys.firstOrNull { Regex("FROM $it\\b").containsMatchIn(sql) }
             if (table != null && takenByAnother > 0) {
                 takenByAnother--
