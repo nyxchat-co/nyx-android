@@ -18,4 +18,7 @@ class RootAccess @Inject constructor(
     suspend fun isMain(): Boolean = capabilities.canMintRoots && devices.isMain()
 
     suspend fun ask(op: String, args: JSONObject = JSONObject()): RootRequests.Reply = requests.get().ask(op, args)
+
+    /** [RootRequests.askOnce]. */
+    suspend fun askOnce(op: String, args: JSONObject): RootRequests.Reply = requests.get().askOnce(op, args)
 }

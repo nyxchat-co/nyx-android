@@ -44,14 +44,18 @@ import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.files.ClipboardPaste
 import com.nyx.nyxchat.desktop.files.ComposerInbox
 import com.nyx.nyxchat.desktop.files.IncomingMedia
+import com.nyx.nyxchat.desktop.shell.CALLS_PANE
+import com.nyx.nyxchat.desktop.shell.LocalPaneAlone
 import com.nyx.nyxchat.desktop.shell.MainWindow
-import com.nyx.nyxchat.desktop.shell.PANE_EMPTY
 import com.nyx.nyxchat.desktop.shell.ShellCommands
 import com.nyx.nyxchat.desktop.shell.ShortcutCommand
 import com.nyx.nyxchat.desktop.shell.TWO_PANE_MIN_WIDTH
 import com.nyx.nyxchat.desktop.shell.chatId
+import com.nyx.nyxchat.desktop.shell.closeCalls
+import com.nyx.nyxchat.desktop.shell.isListRoute
 import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.desktop.shell.openInPane
+import com.nyx.nyxchat.desktop.shell.popInPane
 import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
@@ -87,7 +91,6 @@ import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
 import com.nyx.nyxchat.ui.platform.BackHandlers
-import com.nyx.nyxchat.ui.platform.ChatListSearch
 import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalChatSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
@@ -104,6 +107,8 @@ import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.CallInfoPane
+import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowModals
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
@@ -206,11 +211,11 @@ fun DesktopRoot(
 private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navController: NavHostController, paneNavigation: NavHostController) {
     LaunchedEffect(navigationHandler, navController, paneNavigation) {
         navigationHandler.navigationEvents.collect { event ->
-            val paneOpen = paneNavigation.currentDestination?.route.let { it != null && it != PANE_EMPTY }
+            val paneOpen = !isListRoute(paneNavigation.currentDestination?.route)
             when {
                 event is NavigationEvent.Navigate && event.route.startsWith("${Destinations.CHAT}/") -> paneNavigation.openInPane(event.route)
                 event is NavigationEvent.Navigate && paneNavigation.serves(event.route) -> paneNavigation.navigate(event.route, event.builder)
-                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popBackStack(event.route, event.inclusive)
+                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popInPane(event.route, event.inclusive)
                 paneOpen && event is NavigationEvent.NavigateUp -> paneNavigation.popBackStack()
                 paneOpen && event is NavigationEvent.ReturnToChat -> paneNavigation.handleNavigationEvent(event)
                 else -> navController.handleNavigationEventIfRouted(event)
@@ -241,6 +246,17 @@ internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandl
     settingsDestinations(paneNavigation, navigationHandler)
     composable(SETTINGS_PANE) {
         SettingsScreen(navigationHandler, onBack = onBack)
+    }
+    composable(CALLS_PANE) { NothingOpen(hasChats = false, keys = emptyList()) }
+    composable(Destinations.CALL_INFO_ROUTE) {
+        CallInfoPane(
+            viewModel = hiltViewModel(),
+            log = hiltViewModel(),
+            callViewModel = hiltViewModel(),
+            onChat = { navigationHandler.navigate(Destinations.chatRoute(it)) },
+            onGone = { paneNavigation.popBackStack(CALLS_PANE, inclusive = false) },
+            onBack = if (LocalPaneAlone.current) navigationHandler::navigateUp else null,
+        )
     }
     composable(Destinations.LINKED_DEVICES) {
         BackupScaffold(
@@ -273,8 +289,13 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
     LaunchedEffect(commands, paneNavigation) {
         commands.shortcuts.collect { command ->
             when (command) {
-                ShortcutCommand.QuickSwitcher -> searchChatList(commands, twoPanes, ChatListSearch.QUICK_SWITCH)
-                ShortcutCommand.SearchMessages -> searchChatList(commands, twoPanes, ChatListSearch.MESSAGES)
+                // The main window's own
+                ShortcutCommand.QuickSwitcher -> Unit
+                ShortcutCommand.SearchMessages -> {
+                    // The search is the chat list's
+                    paneNavigation.closeCalls()
+                    searchMessages(commands, twoPanes)
+                }
                 ShortcutCommand.SearchInChat -> commands.chatSearches.tryEmit(Unit)
                 ShortcutCommand.Settings -> paneNavigation.openInPane(SETTINGS_PANE)
                 ShortcutCommand.LockNow -> {
@@ -289,7 +310,7 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
     }
     Box(
         Modifier.onEscape {
-            val paneOpen = paneNavigation.currentDestination?.route.let { it != null && it != PANE_EMPTY }
+            val paneOpen = !isListRoute(paneNavigation.currentDestination?.route)
             when {
                 BackHandlers.dispatch() -> true
                 paneOpen -> {
@@ -304,10 +325,10 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
     }
 }
 
-/** Opens a search of the chat list, bringing the list back first when the open screen covers it. */
-private fun searchChatList(commands: ShellCommands, listShown: Boolean, search: ChatListSearch) {
+/** Opens the chat list's search of messages, bringing the list back first when the open screen covers it. */
+private fun searchMessages(commands: ShellCommands, listShown: Boolean) {
     if (!listShown) commands.requestList()
-    commands.requestChatListSearch(search)
+    commands.requestChatListSearch()
 }
 
 private fun NavHostController.openChatId(): String? = currentBackStackEntry?.chatId()

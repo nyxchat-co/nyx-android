@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">내 모든 기기에서 삭제하며, 상대방의 기기에서는 삭제되지 않습니다.</string>
     <string name="desktop_timer_explainer">이 채팅의 새 메시지는 읽은 시점부터 선택한 시간이 지나면 모든 기기에서 삭제됩니다.</string>
+    <string name="desktop_key_up">위</string>
+    <string name="desktop_key_down">아래</string>
+    <string name="desktop_goto_choose">선택</string>
+    <string name="desktop_goto_open">열기</string>
+    <string name="desktop_goto_close">닫기</string>
+    <string name="desktop_call_outgoing_video">발신 영상 통화</string>
+    <string name="desktop_call_minutes">%1$d분</string>
+    <string name="desktop_call_seconds">%1$d초</string>
 </resources>

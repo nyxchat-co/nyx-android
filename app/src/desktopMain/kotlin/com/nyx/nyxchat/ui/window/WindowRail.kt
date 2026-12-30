@@ -63,6 +63,7 @@ fun WindowRail(selected: BottomNavItem, unread: Int, onSelect: (BottomNavItem) -
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RailItem(BottomNavItem.CHATS, selected, onSelect, unread)
+            RailItem(BottomNavItem.CALLS, selected, onSelect)
             Spacer(Modifier.weight(1f))
             RailItem(BottomNavItem.SETTINGS, selected, onSelect)
         }

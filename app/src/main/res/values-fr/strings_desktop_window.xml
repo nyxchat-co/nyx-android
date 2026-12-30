@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Le retire de tous vos appareils, pas des leurs.</string>
     <string name="desktop_timer_explainer">Les nouveaux messages de cette discussion sont supprimés sur chaque appareil après la durée choisie, à compter de leur lecture.</string>
+    <string name="desktop_key_up">Haut</string>
+    <string name="desktop_key_down">Bas</string>
+    <string name="desktop_goto_choose">choisir</string>
+    <string name="desktop_goto_open">ouvrir</string>
+    <string name="desktop_goto_close">fermer</string>
+    <string name="desktop_call_outgoing_video">Appel vidéo sortant</string>
+    <string name="desktop_call_minutes">%1$d min</string>
+    <string name="desktop_call_seconds">%1$d s</string>
 </resources>

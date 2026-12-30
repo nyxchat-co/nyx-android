@@ -48,9 +48,9 @@ class LinkedRootRoutingTest {
     @Test
     fun `a linked device asks the main device to create a group and makes none itself`() = runTest {
         val args = argumentCaptor<JSONObject>()
-        whenever(requests.ask(eq("create-group"), args.capture(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
         assertEquals("Friends", args.firstValue.getString("name"))
@@ -58,10 +58,35 @@ class LinkedRootRoutingTest {
     }
 
     @Test
-    fun `a linked device whose main device does not answer creates no group`() = runTest {
-        whenever(requests.ask(any(), any(), any())).thenReturn(RootRequests.Reply.TimedOut)
+    fun `a linked device sends the chosen contacts with the group it asks for, and none at Maximum`() = runTest {
+        val args = argumentCaptor<JSONObject>()
+        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        var atMaximum = false
+        val create = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode { atMaximum })
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
+        create("Friends", members = listOf("did:peer:ana", "did:peer:ben"))
+        create("Friends")
+        atMaximum = true
+        create("Friends", members = listOf("did:peer:ana"))
+
+        assertEquals(
+            listOf("""["did:peer:ana","did:peer:ben"]""", "[]", "[]"),
+            args.allValues.map { it.getJSONArray("members").toString() },
+        )
+    }
+
+    @Test
+    fun `a linked device whose clock the main device refuses says the clocks differ`() = runTest {
+        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.Failed(RootRequests.ERROR_STALE))
+
+        assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends").exceptionOrNull() is GroupFailure.DeviceClocksDiffer)
+    }
+
+    @Test
+    fun `a linked device whose main device does not answer creates no group`() = runTest {
+        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.TimedOut)
+
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.MainDeviceAway)
         verifyNoInteractions(groups)
@@ -126,9 +151,9 @@ class LinkedRootRoutingTest {
 
     @Test
     fun `a platform that mints no roots asks for a group even when its book calls it main`() = runTest {
-        whenever(requests.ask(eq("create-group"), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        whenever(requests.askOnce(eq("create-group"), any(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), desktop)("Friends")
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), desktop, maximumMode())("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
         verifyNoInteractions(groups)

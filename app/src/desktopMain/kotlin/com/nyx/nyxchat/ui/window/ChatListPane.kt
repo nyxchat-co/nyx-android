@@ -98,7 +98,7 @@ private const val MESSAGE_KEY = "message_"
 private const val DISABLED_ALPHA = 0.3f
 internal val ButtonCorner = 12.dp
 private val PillShape = RoundedCornerShape(percent = 50)
-private val SectionText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp)
+internal val SectionText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp)
 private val BodyText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 20.sp)
 private val ChipText = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 20.sp)
 
@@ -393,7 +393,7 @@ private fun rememberRowMenu(viewModel: ChatsViewModel): (Conversation, MenuAncho
 }
 
 /** The chats whose own name, or the name of someone in them, has the [query]. */
-private fun List<Conversation>.namedLike(query: String): List<Conversation> {
+internal fun List<Conversation>.namedLike(query: String): List<Conversation> {
     val matches = SearchText.matcherFor(query.trim())
     return filter { chat -> matches(chat.displayName) || chat.participants.any { !it.isCurrentUser && matches(it.displayName) } }
 }
@@ -437,9 +437,13 @@ private fun Found(state: ChatsUiState, chats: List<Conversation>, openChatId: St
     }
 }
 
-private fun LazyListScope.section(title: Int) = item(key = title) {
+private fun LazyListScope.section(title: Int) = item(key = title) { SectionHeading(stringResource(title)) }
+
+/** The name of a group of rows in a list of the window. */
+@Composable
+internal fun SectionHeading(text: String) {
     Text(
-        text = stringResource(title),
+        text = text,
         style = SectionText,
         color = NyxTheme.colors.contentHint,
         modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 4.dp).semantics { heading() },
@@ -447,7 +451,7 @@ private fun LazyListScope.section(title: Int) = item(key = title) {
 }
 
 @Composable
-private fun RowList(content: LazyListScope.() -> Unit) {
+internal fun RowList(content: LazyListScope.() -> Unit) {
     val list = rememberLazyListState()
     ScrollbarOverlay(list, Modifier.fillMaxSize()) {
         LazyColumn(

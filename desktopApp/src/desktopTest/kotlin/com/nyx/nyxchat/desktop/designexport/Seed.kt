@@ -1,15 +1,19 @@
 package com.nyx.nyxchat.desktop.designexport
 
 import com.nyx.nyxchat.data.local.database.dao.AttachmentDao
+import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.data.local.database.entity.AttachmentPreviewEntity
+import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageReactionEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
+import com.nyx.nyxchat.data.websocket.control.ControlCorrelator
+import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.security.FakeDeviceSecretStore
 import com.nyx.nyxchat.desktop.testComponent
@@ -23,6 +27,9 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
+import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.ui.calls.CallsViewModel
+import com.nyx.nyxchat.ui.chat.ChatCallViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import kotlinx.coroutines.runBlocking
 import java.awt.Color
@@ -31,6 +38,9 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import javax.imageio.ImageIO
 
 internal const val PIN = "123456"
@@ -59,7 +69,7 @@ internal class World(label: String) {
     }
 
     private inline fun <reified T : Any> dao(): T {
-        val models = listOf(ChatsViewModel::class.java)
+        val models = listOf(ChatsViewModel::class.java, CallsViewModel::class.java)
         for (type in models) findDependency(component.viewModel(type), T::class.java)?.let { return it }
         error("No ${T::class.java.simpleName} reachable from the view models")
     }
@@ -77,6 +87,16 @@ internal class World(label: String) {
         Fake.previews().forEach { attachments.insertPreview(it) }
         Fake.reactions().forEach { messages.upsertReaction(it) }
         contacts.insertContacts(Fake.contacts())
+    }
+
+    /** A call log of its own, with a mediator that offers calls, so the buttons to call show. */
+    fun seedCalls() = runBlocking {
+        val conversations = dao<ConversationDao>()
+        val calls = dao<CallDao>()
+        Fake.callers().forEach { conversations.insertConversation(ConversationMapper.toEntity(it.conversation)) }
+        Fake.calls().forEach { calls.put(it) }
+        val connection = findDependency(component.viewModel(ChatCallViewModel::class.java), ControlCorrelator::class.java)
+        checkNotNull(connection).onAuthenticated(1, MediatorSession("design", setOf(MediatorFeature.CALL, MediatorFeature.ICE_SERVERS)))
     }
 }
 
@@ -176,6 +196,28 @@ internal object Fake {
     ): FakeChat {
         val message = text("$id-m", id, person(name), last, ago)
         return FakeChat(conversation(id, name, ConversationType.DIRECT, participants(name), message, pinned = pinned, mutedUntil = mutedUntil, archived = archived, status = status, draft = draft, updated = now - ago), listOf(message))
+    }
+
+    private val callerNames = listOf("Daniel Moreau", "Lena Varga", "Noor", "Dr. Halvorsen")
+
+    fun callers() = callerNames.mapIndexed { at, name -> single("caller-$at", name, "See you", (at + 1) * HOUR) }
+
+    fun calls(): List<CallEntity> {
+        val today = LocalDate.now()
+        fun call(caller: Int, daysAgo: Long, time: String, direction: String, outcome: String, minutes: Int = 0, media: String = "AUDIO"): CallEntity {
+            val at = today.minusDays(daysAgo).atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val connected = at.takeIf { outcome == "ANSWERED" }
+            return CallEntity("call-$daysAgo-$time", "caller-$caller", direction, media, outcome, at, connected, at + minutes * MINUTE)
+        }
+        return listOf(
+            call(0, 0, "13:24", "INCOMING", "ANSWERED", minutes = 12),
+            call(1, 0, "11:02", "INCOMING", "MISSED"),
+            call(2, 1, "20:15", "OUTGOING", "ANSWERED", minutes = 3, media = "VIDEO"),
+            call(3, 1, "16:40", "OUTGOING", "CANCELLED"),
+            call(0, 1, "09:12", "INCOMING", "ANSWERED", minutes = 4),
+            call(0, 2, "18:05", "OUTGOING", "CANCELLED"),
+            call(0, 2, "17:30", "OUTGOING", "ANSWERED", minutes = 31, media = "VIDEO"),
+        )
     }
 
     fun contacts() = people.map { ContactEntity("contact-${it.lowercase()}", it, "did:example:${it.lowercase()}") }

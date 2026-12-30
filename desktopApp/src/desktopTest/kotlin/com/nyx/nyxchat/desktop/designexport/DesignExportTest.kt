@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.di.DesktopComponent
+import com.nyx.nyxchat.desktop.shell.ShortcutCommand
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.domain.model.Language
@@ -51,6 +53,11 @@ import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.setup.WelcomeWindowContent
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.transfer.LinkJoinUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.AfterClass
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -143,6 +150,47 @@ class DesignExportTest {
         capture(shot("chat-list", "new-menu", "The menu that starts something new: only its button stays sharp."), act = {
             onNodeWithContentDescription("Start a new conversation").performClick()
         }) { mode -> ShellStage(component, mode, null) }
+        capture(shot("go-to-chat", "typed", "Go to chat, opened by its shortcut, with a letter typed into it."), act = {
+            component.shellCommands.run(ShortcutCommand.QuickSwitcher)
+            waitForIdle()
+            onNodeWithContentDescription("Go to chat").performTextInput("a")
+        }) { mode -> ShellStage(component, mode, null) }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun callLog() {
+        // The rail and the rows navigate on the thread that clicks, which the navigation takes only for the main one
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val world = World("calls").apply {
+            open()
+            seedCalls()
+        }
+        val shot = { state: String, description: String ->
+            Shot("calls", "call-log", state, "com.nyx.nyxchat.desktop.DesktopRoot", description)
+        }
+        val log: SkikoComposeUiTest.() -> Unit = {
+            onNodeWithText("Calls").performClick()
+            settle()
+        }
+        val contact: SkikoComposeUiTest.() -> Unit = {
+            log()
+            onAllNodesWithText("Daniel Moreau").onFirst().performClick()
+        }
+        capture(shot("list", "The calls of the last days by day, with nothing chosen on the right."), act = log) { mode ->
+            ShellStage(world.component, mode, null)
+        }
+        capture(shot("contact", "The calls with one contact beside the list, with the chat and the two kinds of call above them."), act = contact) { mode ->
+            ShellStage(world.component, mode, null)
+        }
+        capture(shot("contact-narrow", "The same page filling a narrow window, with the way back to the list."), widthDp = 700, act = contact) { mode ->
+            ShellStage(world.component, mode, null)
+        }
+        capture(shot("empty", "The Calls section before the first call."), act = log) { mode ->
+            ShellStage(emptyWorld.component, mode, null)
+        }
+        world.close()
+        Dispatchers.resetMain()
     }
 
     @Test

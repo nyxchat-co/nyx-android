@@ -24,7 +24,7 @@ class NetworkOnlyGroupUseCasesTest {
     fun `should refuse to create a group with no connection, before a DID is minted`() = runTest {
         whenever(webSocketRepository.awaitConnected(any())).thenReturn(false)
 
-        val result = CreateGroupUseCase(groupRepository, requireConnection, mock(), mock(), com.nyx.nyxchat.domain.devices.rootAccess())("Friends")
+        val result = CreateGroupUseCase(groupRepository, requireConnection, mock(), mock(), com.nyx.nyxchat.domain.devices.rootAccess(), com.nyx.nyxchat.domain.devices.maximumMode())("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.SocketNotConnected)
         verifyNoInteractions(groupRepository)

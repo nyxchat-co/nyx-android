@@ -23,7 +23,7 @@ interface RootOps {
     /** Takes what a contact showed: a word code, or the text of a contact's QR code or invite link. What came of it. */
     suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome
 
-    /** A new group called [name] with the contacts [members] (their roots) invited; its id. */
+    /** A new group called [name] with the contacts [members] (their DIDs in our chats with them) invited; its id. */
     suspend fun createGroup(name: String, members: List<String>): String?
 
     /** Invites the contacts [members] (their DIDs in our chats with them) into the group [groupId]; false when one of the invites did not go. */
@@ -66,21 +66,58 @@ class RootRequests @Inject constructor(
         data object TimedOut : Reply
     }
 
+    /** An ask on its way: its id, when it was made and its answer to come. */
+    private class Sent(val id: String, val atMs: Long, val answer: CompletableDeferred<Answer>)
+
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
+
+    /** The asks of [askOnce] that have no answer yet, by what they ask for. */
+    private val unanswered = ConcurrentHashMap<String, Sent>()
 
     /** Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. */
     suspend fun ask(op: String, args: JSONObject = JSONObject(), timeoutMs: Long = TIMEOUT_MS): Reply {
-        val main = devices.ownDevices().firstOrNull { it.main } ?: return Reply.NoMainDevice
-        val id = UUID.randomUUID().toString()
-        val pending = CompletableDeferred<Answer>()
-        waiting[id] = pending
+        val main = mainDevice() ?: return Reply.NoMainDevice
+        val sent = send(main, op, args)
         try {
-            outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(id, op, args))))
-            val answer = withTimeoutOrNull(timeoutMs) { pending.await() } ?: return Reply.TimedOut
-            return if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+            return sent.reply(timeoutMs)
         } finally {
-            waiting.remove(id)
+            waiting.remove(sent.id)
         }
+    }
+
+    /**
+     * Like [ask], for what must not be done twice. The ask carries its time, `at`, and the main device can still serve it after
+     * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
+     */
+    suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis()): Reply {
+        val main = mainDevice() ?: return Reply.NoMainDevice
+        unanswered.filterValues { nowMs - it.atMs > ASK_MAX_AGE_MS }.keys.forEach(::forget)
+        val what = "$op $args"
+        val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
+        return sent.reply(timeoutMs).also { if (it != Reply.TimedOut) forget(what) }
+    }
+
+    private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
+
+    private suspend fun send(main: OwnDevice, op: String, args: JSONObject, nowMs: Long = 0): Sent {
+        val sent = Sent(UUID.randomUUID().toString(), nowMs, CompletableDeferred())
+        waiting[sent.id] = sent.answer
+        try {
+            outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
+        } catch (e: Throwable) {
+            waiting.remove(sent.id)
+            throw e
+        }
+        return sent
+    }
+
+    private suspend fun Sent.reply(timeoutMs: Long): Reply {
+        val answer = withTimeoutOrNull(timeoutMs) { answer.await() } ?: return Reply.TimedOut
+        return if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+    }
+
+    private fun forget(what: String) {
+        unanswered.remove(what)?.let { waiting.remove(it.id) }
     }
 
     /** The main device answered. */
@@ -119,8 +156,14 @@ class RootRequests @Inject constructor(
         }
         LinkItems.OP_CREATE_GROUP -> {
             val name = ask.args.optString("name").takeIf { it.isNotBlank() }
-            val members = ask.args.optJSONArray("members")?.let(::strings) ?: emptyList()
-            name?.let { ops.createGroup(it, members) }?.let { done(ask.id, JSONObject().put("group_id", it)) } ?: failed(ask.id, ERROR_FAILED)
+            // Nobody is invited on a request at Maximum, for the reason given at the invite below: the group is made empty
+            val members = if (maximum.isLevelChosen && maximum.isOn()) emptyList() else ask.args.optJSONArray("members")?.let(::strings).orEmpty()
+            when {
+                // 1.0 sends no time with this ask
+                ask.args.has("at") && isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
+                name == null -> failed(ask.id, ERROR_FAILED)
+                else -> ops.createGroup(name, members)?.let { done(ask.id, JSONObject().put("group_id", it)) } ?: failed(ask.id, ERROR_FAILED)
+            }
         }
         LinkItems.OP_INVITE_GROUP -> {
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
@@ -128,8 +171,7 @@ class RootRequests @Inject constructor(
             when {
                 // The request on the link pair and the invite on the contact's mailbox would tie the two for the mediator
                 maximum.isLevelChosen && maximum.isOn() -> failed(ask.id, ERROR_MAIN_ONLY)
-                // An ask can wait hours for this device, and the person has long given up on it by then
-                abs(nowMs - ask.args.optLong("at", 0)) > INVITE_MAX_AGE_MS -> failed(ask.id, ERROR_STALE)
+                isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
                 id != null && members.isNotEmpty() && ops.inviteToGroup(id, members) -> done(ask.id, JSONObject())
                 else -> failed(ask.id, ERROR_FAILED)
             }
@@ -141,6 +183,9 @@ class RootRequests @Inject constructor(
         LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put("qr", it)) } ?: failed(ask.id, ERROR_FAILED)
         else -> failed(ask.id, ERROR_UNSUPPORTED)
     }
+
+    /** An ask can wait hours for this device, and the person has long given up on it by then. */
+    private fun isStale(ask: Ask, nowMs: Long) = abs(nowMs - ask.args.optLong("at", 0)) > ASK_MAX_AGE_MS
 
     private fun done(id: String, result: JSONObject) = Answer(id, true, result)
 
@@ -161,7 +206,7 @@ class RootRequests @Inject constructor(
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
         private const val MAX_MEMBERS = 100
-        private const val INVITE_MAX_AGE_MS = 10 * 60 * 1_000L
+        private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
     }
 }

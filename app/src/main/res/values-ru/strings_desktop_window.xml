@@ -13,4 +13,12 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Убирает его со всех ваших устройств, но не с чужих.</string>
     <string name="desktop_timer_explainer">Новые сообщения в этом чате удаляются на всех устройствах через выбранное время после прочтения.</string>
+    <string name="desktop_key_up">Вверх</string>
+    <string name="desktop_key_down">Вниз</string>
+    <string name="desktop_goto_choose">выбрать</string>
+    <string name="desktop_goto_open">открыть</string>
+    <string name="desktop_goto_close">закрыть</string>
+    <string name="desktop_call_outgoing_video">Исходящий видеозвонок</string>
+    <string name="desktop_call_minutes">%1$d мин</string>
+    <string name="desktop_call_seconds">%1$d с</string>
 </resources>
