@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.CallQuality
+import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallMedia
@@ -67,6 +69,7 @@ fun CallRoot(
     onClose: () -> Unit,
     compact: Boolean = false,
     onPinAccepted: () -> Unit = {},
+    loginFor: @Composable (pad: String) -> LogInViewModel = { hiltViewModel(key = it) },
 ) {
     val state by viewModel.state.collectAsState()
     val controls by viewModel.controls.collectAsState()
@@ -104,10 +107,10 @@ fun CallRoot(
     // A group call that took the ring opens its own window over this one, which shows the same until it is gone
     var shown by remember { mutableStateOf(state) }
     if (state.phase != CallPhase.IDLE) shown = state
-    val answered by viewModel.answeredSecond.collectAsState()
     val second = state.secondCaller.takeUnless { compact }
-    val unlocksSecond = second != null && state.asksPinForSecond(answered)
-    BackHandler(enabled = unlocksSecond) { viewModel.setAnsweredSecond(null) }
+    val unlocksSecond = !compact && state.asksPinForSecond
+    // Back from a pad leaves the ring ringing in its window
+    BackHandler(enabled = state.showsPinPad || unlocksSecond) { viewModel.send(CallEvent.AnswerTakenBack) }
     Box(modifier = Modifier.callBackdrop()) {
         when {
             state.showsPinPad || unlocksSecond -> Box(modifier = Modifier.navigationBarsPadding()) {
@@ -116,6 +119,7 @@ fun CallRoot(
                         onPinAccepted()
                         viewModel.send(CallEvent.PinVerified)
                     },
+                    loginFor = loginFor,
                 )
             }
             shown.phase == CallPhase.IDLE -> Unit
@@ -128,7 +132,13 @@ fun CallRoot(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     second?.let {
-                        SecondCaller(it, answered = it.callId == answered, onAnswer = { viewModel.setAnsweredSecond(it.callId) }, onAsked = { viewModel.setAnsweredSecond(null) }, viewModel)
+                        SecondCaller(
+                            it,
+                            answered = state.waitingIntent == AnswerIntent.ANSWERING,
+                            onAnswer = { viewModel.send(CallEvent.AnswerWaitingTapped(it.callId)) },
+                            onAsked = { viewModel.send(CallEvent.AnswerTakenBack) },
+                            viewModel,
+                        )
                     }
                 }
                 CallContent(shown, controls, name, avatar, viewModel, compact, crowded = second != null, cardHeight = with(LocalDensity.current) { cardHeight.toDp() })
@@ -192,6 +202,8 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
     val ui by login.uiState.collectAsState()
     LaunchedEffect(Unit) { login.loadUserData() }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
+    // The view model lives as long as the window, so what was typed goes with the pad
+    DisposableEffect(login) { onDispose { login.forgetTypedPin() } }
     PhoneUnlockEffect(ui.phoneUnlockDue, login)
     PinInputSection(
         isError = ui.showError,

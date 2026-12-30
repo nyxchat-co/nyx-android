@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -24,6 +25,16 @@ class CallPeerResolver @Inject constructor(
      * a root we know has no chat, so its signal ends here.
      */
     suspend fun inbound(fromDid: String, toDid: String): CallPeer? {
+        val (entity, ourRoot, peerRoot) = chatOf(fromDid, toDid) ?: return null
+        if (entity.blocked) return null
+        return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()))
+    }
+
+    /** The chat the pair belongs to is one the person blocked. */
+    suspend fun blocked(fromDid: String, toDid: String): Boolean = chatOf(fromDid, toDid)?.first?.blocked == true
+
+    /** The `ACTIVE` `DIRECT` chat of the pair, with our root and the peer's. */
+    private suspend fun chatOf(fromDid: String, toDid: String): Triple<ConversationEntity, String, String>? {
         val peerRoot = devices.get().rootOf(fromDid)
         val ourRoot = devices.get().rootOf(toDid)
         // A ring to the new DID of our own move that the contact has not answered yet: the chat still names the DID it leaves
@@ -31,8 +42,7 @@ class CallPeerResolver @Inject constructor(
         val entity = conversations.get().findDirectConversationCandidates(peerRoot)
             .firstOrNull { it.status == ACTIVE && ConversationMapper.hasParticipant(it, peerRoot) && ConversationMapper.hasParticipant(it, chatDid) }
             ?: return null
-        if (entity.blocked) return null
-        return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()))
+        return Triple(entity, ourRoot, peerRoot)
     }
 
     /** The peer among [calls], the calls in play, that [fromDid] and [toDid] belong to: a move of the chat since the call began changes its DIDs, not the call. */

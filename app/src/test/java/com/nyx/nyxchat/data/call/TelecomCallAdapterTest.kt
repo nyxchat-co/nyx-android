@@ -87,7 +87,7 @@ class TelecomCallAdapterTest {
         runBlocking { added.first().onDisconnect(DisconnectCause(DisconnectCause.REMOTE)) }
 
         // Then
-        verifyBlocking(runtime) { handle(CallEvent.HangUp) }
+        verifyBlocking(runtime) { handle(CallEvent.SystemEnded) }
         assertEquals(false, groupHungUp)
 
         // When
@@ -95,6 +95,13 @@ class TelecomCallAdapterTest {
 
         // Then
         assertEquals(true, groupHungUp)
+
+        // When the person refuses it, on a car or a headset
+        adapter.follow(ringing(CallIds.MID_ID))
+        runBlocking { added.last().onDisconnect(DisconnectCause(DisconnectCause.REJECTED)) }
+
+        // Then
+        verifyBlocking(runtime) { handle(CallEvent.HangUp) }
     }
 
     @Test

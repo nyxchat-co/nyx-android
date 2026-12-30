@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -25,6 +26,7 @@ class CallPinPadTest {
         val checks = mutableListOf<MutableStateFlow<LogInUiState>>()
         val shown = mutableStateOf(true)
         var verified = 0
+        val pads = mutableListOf<LogInViewModel>()
         ComposeSemanticsHost {
             MyApplicationTheme {
                 if (shown.value) {
@@ -34,7 +36,7 @@ class CallPinPadTest {
                             mock<LogInViewModel> {
                                 on { uiState } doReturn ui
                                 on { typedPin } doReturn ""
-                            }
+                            }.also(pads::add)
                         }
                     }
                 }
@@ -46,6 +48,7 @@ class CallPinPadTest {
 
             shown.value = false
             host.settle()
+            verify(pads.single()).forgetTypedPin()
             shown.value = true
             host.settle()
             assertEquals("the second pad waits for its own PIN", 1, verified)

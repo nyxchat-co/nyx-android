@@ -109,7 +109,7 @@ On Android at a Tor level the wait for AUTH is 30 s, and the person's tap on Ans
 typed. Only the client starts: no port, no onion descriptor, no socket, key or database before the PIN, so the mediator hears
 nothing, and there is no other route. A bridge that worked last time is tried first. A ring starts nothing, however often it
 rings, nor does a headset or the system answering, which only brings the ring to the front. The client stops with the ring
-(a decline, a cancel, the deadline, a lock), unless something else needs it. The first dial of the answered ring that fails is followed by
+(a decline, a cancel, the deadline, a lock, Back on the PIN pad), unless something else needs it. The first dial of the answered ring that fails is followed by
 the next at once; those after it wait as always.
 
 - **Freshness.** An offer rings only if it passes the checks above, its `call_id` is not in `call_seen`, and
@@ -148,13 +148,18 @@ the next at once; those after it wait as always.
   the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
   card or rung after the first; only after glare does the person's mute stay, as theirs is still the same call. A push-woken ring that holds no offer yet stands for every wake
   that came while it rang. It lasts until the latest deadline of the wakes that are still open, each counted from that wake's own arrival. A
-  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many), which closes the wake
-  of its own `ring_id` and no other. The ring ends only when its last open wake is closed.
+  cancel closes its wake, and so does an offer that is read and does not ring (stale, ended or one ring too many, or dropped before the
+  call takes it: no chat for the pair, another device of the caller has the call, a failed check), which closes the wake
+  of its own `ring_id` and no other. The ring ends only when its last open wake is closed. A real caller's frame that is dropped so, or does
+  not unpack, ends it with the missed-call notification, and one dropped before its wake leaves that wake to ring to its deadline; a blocked
+  contact's ends it with none.
   An offer whose id the ring does not hold is filed with its notice and changes nothing about the ring, answered or not.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,
-  the caller ignores a colliding offer.
+  the caller ignores a colliding offer. This holds too for a peer whose ring the person declined without keys: a fresh offer of theirs,
+  read while we call them back, is settled by `call_id` and not filed by that decline. So is one that was read and filed before the call back,
+  while it may still be answered: where theirs wins, the call back answers it and nothing of ours goes out.
 - **Reconnection.** ICE `disconnected` for 3 s, ICE `failed` or a default-network change starts an ICE restart
   (`renegotiate{ice_restart}`); giving up takes 30 s without a connection or 3 restarts in 60 s, with `end{failed}`.
   A fresh offer from the same peer during a call ends the old call as failed and rings the new one. After a process
@@ -224,10 +229,13 @@ The desktop app shares a screen or one window; the phones only view it.
   unlocked, as the system's question cannot show over the keyguard. A refusal is told on that screen, with a way to the
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
-  group, with an ordinary hang-up. The iPhone does the same.
+  group, with an ordinary hang-up. A one-to-one ring that Telecom ends so is filed as missed and nothing goes to the caller, who rings on;
+  on Android only a disconnect with the cause `REJECTED`, the person's own refusal on a car or a headset, declines.
 - A second caller shows as a card at the top of the call screen that says "Incoming call" and names nobody, with Answer and
   Decline, also for a muted chat. It lies over the picture in a video call. It makes no sound and does not vibrate. It goes when the caller gives up, at the
-  offer's deadline, or when the first call ends, after which the second rings on the same screen. While the first call only rings, the card
+  offer's deadline (60 s once its Answer was tapped), or when the first call ends, after which the second rings on the same screen. A PIN pad
+  that its Answer brought up stays when the first call ends, and the PIN answers; a phone unlocked by then rings them by name and takes that
+  tap back. Back on any PIN pad takes the Answer back, and the ring goes on ringing in its window. While the first call only rings, the card
   shows on an unlocked phone; on a locked one the PIN is the first ring's. Picture-in-picture has no card, and with the call screen
   closed or the phone at the ear nothing tells of the second caller but the missed-call notice after it.
 - The screen stays on while the call window shows a picture of either side.

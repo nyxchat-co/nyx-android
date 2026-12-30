@@ -49,11 +49,10 @@ internal class CallRecord(
     /** A screen asked for in an audio call: it starts once the renegotiation to video is answered. */
     var screenSourceAfterUpgrade: String? = null
 
-    /** The app PIN was entered for this call, so `CallActivity` may name it over the keyguard. */
-    var pinUnlocked: Boolean = false
+    var consent = Consent()
 
-    /** The person confirmed the IP warning for this call before it was answered. */
-    var addressConfirmed: Boolean = false
+    /** Answer was tapped on its card as a second caller, so it may ring here for as long as its caller does. */
+    var waitedFor = false
 
     /** The call reached `ACTIVE` at least once. */
     var connected: Boolean = false

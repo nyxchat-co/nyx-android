@@ -37,6 +37,15 @@ sealed interface CallEvent {
     /** The person confirmed the IP warning that an answered ring shows ([com.nyx.nyxchat.domain.call.model.CallState.asksAddress]). Refusing it is a [Decline]. */
     data object AddressConfirmed : CallEvent
 
+    /**
+     * Answer on the call-waiting ring [callId]: on a locked phone it brings up the PIN pad, and the ring is waited for as long as its
+     * caller rings.
+     */
+    data class AnswerWaitingTapped(val callId: CallId) : CallEvent
+
+    /** Back on the PIN pad, or the second caller's card once it has something to ask first: the ring is as it was before the tap. */
+    data object AnswerTakenBack : CallEvent
+
     /** Accept audio or Accept video on the named screen. A [callId] names the ring the person answered: another call that rings by then is not answered. */
     data class Accept(val media: CallMedia, val warned: Boolean = false, val callId: CallId? = null) : CallEvent
 
@@ -75,6 +84,12 @@ sealed interface CallEvent {
     // The session and the device.
 
     /**
+     * The system ended the call without the person refusing it: Telecom's disconnect, as when an ordinary phone call is taken. A ring
+     * ends as missed and nothing goes to its caller; an engaged call hangs up.
+     */
+    data object SystemEnded : CallEvent
+
+    /**
      * A decrypted push of kind `call`. [sentTimeMs] is FCM's `sentTime`; [networkNowMs]
      * is `SystemClock.currentNetworkTimeClock()` at receipt, or null when it has no time; [ringId] is the mediator's id of the ring.
      */
@@ -83,8 +98,11 @@ sealed interface CallEvent {
     /** A decrypted push that says the caller ended the ring [ringId] before it was answered. */
     data class RingCancelled(val ringId: Long) : CallEvent
 
-    /** A group call's frame of the ring [ringId] was read and rings nothing: not for us, not one that wakes, or a second one of its call. */
-    data class RingRead(val ringId: Long) : CallEvent
+    /**
+     * A frame of the ring [ringId] was read and rings nothing: a group call's that is not for us, does not wake or is a second one of its
+     * call, or a call's that was dropped. [missed]: a real caller's, which the person is told of.
+     */
+    data class RingRead(val ringId: Long, val missed: Boolean = false) : CallEvent
 
     /**
      * A group call is done with the generic [ring]: the call is [over], or what is left of the ring gives way to the group call's own

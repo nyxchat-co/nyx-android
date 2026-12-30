@@ -66,7 +66,8 @@ class CallLogStore @Inject constructor(
                 outcome = entry.outcome.name,
                 createdAt = existing?.createdAt ?: now,
                 connectedAt = existing?.connectedAt ?: now.takeIf { entry.connected },
-                endedAt = existing?.endedAt ?: now.takeIf { finished },
+                // A call filed and then answered after all is open again
+                endedAt = if (finished) existing?.endedAt ?: now else null,
             ),
         )
     }

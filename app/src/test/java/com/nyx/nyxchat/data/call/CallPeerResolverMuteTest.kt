@@ -10,6 +10,9 @@ import com.nyx.nyxchat.domain.model.ParticipantRole
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +55,17 @@ class CallPeerResolverMuteTest {
 
             assertEquals(name, expected, peer?.muted)
         }
+    }
+
+    @Test
+    fun `should tell a blocked contact from a pair with no chat`() = runTest {
+        database.conversationDao().insertConversation(directConversation("ana", null))
+        database.conversationDao().setBlocked("ana", true)
+        val resolver = CallPeerResolver(dagger.Lazy { database.conversationDao() }, dagger.Lazy { NoMailboxes })
+
+        assertNull(resolver.inbound(peerOf("ana"), OURS))
+        assertTrue(resolver.blocked(peerOf("ana"), OURS))
+        assertFalse(resolver.blocked(peerOf("nobody"), OURS))
     }
 
     private fun peerOf(id: String) = "did:key:zPeer-$id"
