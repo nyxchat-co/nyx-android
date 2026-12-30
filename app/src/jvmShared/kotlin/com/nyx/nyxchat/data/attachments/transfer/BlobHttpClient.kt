@@ -353,13 +353,13 @@ class BlobHttpClient internal constructor(
         val RELAY_TOKEN = Regex("[A-Za-z0-9_-]{43}")
 
         /** `Range: bytes=0-<last>` of a `308`. */
-        val STORED_RANGE = Regex("bytes=0-(\\d{1,15})")
+        val STORED_RANGE = Regex("bytes=0-([0-9]{1,15})")
 
         /** `Content-Range: bytes <first>-<last>/<total>` of a `206`. */
-        val SERVED_RANGE = Regex("bytes (\\d{1,15})-(\\d{1,15})/(\\d{1,15})")
+        val SERVED_RANGE = Regex("bytes ([0-9]{1,15})-([0-9]{1,15})/([0-9]{1,15})")
 
         /** `Retry-After` in whole seconds; an HTTP date is not read. */
-        val RETRY_AFTER = Regex("\\d{1,9}")
+        val RETRY_AFTER = Regex("[0-9]{1,9}")
     }
 }
 
