@@ -203,6 +203,13 @@ android {
         }
     }
 
+    // Play leaves out the languages the phone is not set to. One picked in the app would come later, and show only after a restart
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     // Auto-generate locale config for Android 13+ per-app language support (AGP 8.1.0+)
     androidResources {
         generateLocaleConfig = true // AGP auto-generates LocaleConfig from resources
