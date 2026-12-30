@@ -44,6 +44,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param messageFrame holds one message and gives it a menu of its own, which is null while it has none; [content] opens that
  *   menu with [onMenu] on a press of the secondary button
  * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
+ * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
  */
 @Immutable
 internal class ChatLook(
@@ -66,6 +67,7 @@ internal class ChatLook(
     val attachButton: Modifier = Modifier,
     val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
     val marksOnOwnSide: Boolean = false,
+    val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
 )
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }

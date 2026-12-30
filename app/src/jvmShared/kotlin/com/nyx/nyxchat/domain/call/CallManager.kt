@@ -451,7 +451,8 @@ class CallManager(
 
     private fun setScreenShare(sourceId: String?): Boolean {
         val record = current ?: return false
-        if (phase != CallPhase.ACTIVE) return false
+        // A stop goes through while the call reconnects too, or the share would come back with it
+        if (phase != CallPhase.ACTIVE && (sourceId != null || !phase.isEngaged)) return false
         if (sourceId == null) {
             record.screenSourceAfterUpgrade = null
             if (!record.screenSharing && !record.screenStarting) return false

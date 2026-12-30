@@ -29,7 +29,8 @@ import uniffi.navia_call.VideoSlot as NativeSlot
 /**
  * The pictures of the one 1:1 call there can be: a [FrameView] per slot, fed by the link's video sinks. The camera runs only
  * while the engine wants it and the call window is up and the call is not on hold; the requests are applied one at a time,
- * newest first, and none after [detach].
+ * newest first, and none after [detach]. While no view shows the peer's picture its frames are still timed, which is how the
+ * screen learns there is one to show.
  */
 @Singleton
 class RustCallVideo internal constructor(
@@ -63,10 +64,19 @@ class RustCallVideo internal constructor(
         link = native
         wanted = false
         views.forEach { (slot, view) -> sink(native, slot, view) }
+        if (VideoSlot.REMOTE !in views) watchRemote(native)
         camera = scope.launch {
+            var running = false
+            var device: String? = null
             for (on in cameraRequests) {
+                val chosen = devices.selected(DeviceKind.CAMERA)
                 try {
+                    // A running camera keeps its device, so another one takes a stop and a start
+                    if (on && running && chosen != device) native.setCameraEnabled(false)
+                    running = false
                     native.setCameraEnabled(on)
+                    running = on
+                    device = chosen
                 } catch (e: CallException) {
                     Logger.w(TAG, "The camera did not switch: ${e.javaClass.simpleName}")
                     localOn.value = false
@@ -74,9 +84,16 @@ class RustCallVideo internal constructor(
             }
         }
         watcher = scope.launch {
+            var chosen = devices.selected(DeviceKind.CAMERA)
             while (isActive) {
                 delay(WATCH_MS)
                 remoteLive.value = clock() - lastRemoteFrame < LIVE_MS
+                // The menu chooses on the selector alone, so another camera is noticed here
+                val camera = devices.selected(DeviceKind.CAMERA)
+                if (camera != chosen) {
+                    chosen = camera
+                    synchronized(this@RustCallVideo) { applyCamera() }
+                }
             }
         }
     }
@@ -112,7 +129,8 @@ class RustCallVideo internal constructor(
     override fun release(view: PlatformView) {
         val slot = views.entries.firstOrNull { it.value === view }?.key ?: return
         views.remove(slot)
-        link?.setVideoSink(slot.toNative(), null, 0u)
+        val native = link ?: return
+        if (slot == VideoSlot.REMOTE) watchRemote(native) else native.setVideoSink(slot.toNative(), null, 0u)
     }
 
     @Synchronized
@@ -153,6 +171,19 @@ class RustCallVideo internal constructor(
         )
     }
 
+    /** A sink that only times the peer's frames, small since nobody looks at them. */
+    private fun watchRemote(native: PeerLinkInterface) {
+        native.setVideoSink(
+            NativeSlot.REMOTE,
+            object : VideoSink {
+                override fun onFrame(frame: VideoFrame) {
+                    lastRemoteFrame = clock()
+                }
+            },
+            WATCH_EDGE,
+        )
+    }
+
     private fun deliver(slot: VideoSlot, view: FrameView, frame: VideoFrame) {
         if (slot == VideoSlot.REMOTE) lastRemoteFrame = clock()
         view.show(frame.width.toInt(), frame.height.toInt(), frame.rotation.toInt(), frame.rgba)
@@ -165,5 +196,6 @@ class RustCallVideo internal constructor(
         const val WATCH_MS = 500L
         const val LIVE_MS = 1_000L
         const val MAX_EDGE = 1280u
+        const val WATCH_EDGE = 16u
     }
 }

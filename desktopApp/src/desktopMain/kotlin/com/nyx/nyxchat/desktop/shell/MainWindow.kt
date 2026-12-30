@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.desktop.shell
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +18,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.savedstate.read
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
+import com.nyx.nyxchat.desktop.call.PaneUnderCall
+import com.nyx.nyxchat.desktop.call.ShareWindowWithCall
 import com.nyx.nyxchat.desktop.paneDestinations
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.call.LocalCallPlace
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -51,6 +53,8 @@ internal fun MainWindow(
     topInset: Dp = 0.dp,
 ) {
     val menu = remember { WindowMenuState() }
+    val call = LocalCallPlace.current
+    ShareWindowWithCall(paneNavigation, if (topInset > 0.dp) WindowButtonsWidth else 0.dp)
     val unread by unreadCount.collectAsState(0)
     var hasChats by remember { mutableStateOf(false) }
     val entry by paneNavigation.currentBackStackEntryAsState()
@@ -69,7 +73,11 @@ internal fun MainWindow(
                 WindowRail(
                     selected = section,
                     unread = unread,
-                    onSelect = paneNavigation::openSection,
+                    // The section already open may lie under a call, which then steps aside as for any other
+                    onSelect = {
+                        call.aside = true
+                        paneNavigation.openSection(it)
+                    },
                     topInset = topInset,
                 )
             },
@@ -77,7 +85,15 @@ internal fun MainWindow(
                 // Each list keeps its place while another is shown
                 lists.SaveableStateProvider(section) {
                     when (section) {
-                        BottomNavItem.CALLS -> CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
+                        BottomNavItem.CALLS -> CallListPane(
+                            entry?.callContactId(),
+                            hiltViewModel(),
+                            hiltViewModel(),
+                            onOpen = {
+                                call.aside = true
+                                paneNavigation.openCallsOf(it)
+                            },
+                        )
                         BottomNavItem.SETTINGS -> {
                             // Beside the pane the front page is the profile's; alone, the list marks nothing
                             val front = SettingsTopic.PROFILE.takeUnless { LocalPaneAlone.current }
@@ -97,7 +113,7 @@ internal fun MainWindow(
                 val isChat = entry?.chatId() != null
                 WindowChatLook(alone, windowButtons = if (underButtons) WindowButtonsWidth else 0.dp) {
                     // A chat makes room beside the window buttons, any other screen under them
-                    Box(Modifier.padding(top = if (underButtons && !isChat) topInset else 0.dp)) { content() }
+                    PaneUnderCall(alone, Modifier.padding(top = if (underButtons && !isChat) topInset else 0.dp), content)
                 }
             },
             nothingOpen = { NothingOpen(hasChats, keys) },

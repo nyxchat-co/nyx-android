@@ -76,6 +76,7 @@ private val MembersStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight
 private val StatusStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 20.sp)
 private val DoneStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp)
 private const val DONE_ALPHA = 0.08f
+private const val STRIP_ALPHA = 0.05f
 private val MetaStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 16.sp)
 
 /**
@@ -110,9 +111,28 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             attachButton = Modifier.onGloballyPositioned { attach.value = it },
             messageFrame = { menu, own, content -> WindowMessage(menu, own, content) },
             marksOnOwnSide = true,
+            liveGroupStrip = { WindowGroupStrip(it) },
         )
     }
     CompositionLocalProvider(LocalChatLook provides look, content = content)
+}
+
+/** A call of the group is on. A linked device joins none, so the strip says where it can be joined. */
+@Composable
+internal fun WindowGroupStrip(modifier: Modifier) {
+    val colors = NyxTheme.colors
+    Column(modifier.fillMaxWidth().background(colors.solid(colors.content, STRIP_ALPHA))) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NyxIcon(glyph = NyxIcons.Phone, contentDescription = null, tint = colors.content, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.gcall_strip_title), style = DoneStyle.copy(fontWeight = FontWeight.Normal), color = colors.content, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.desktop_call_join_on_phone), style = DoneStyle.copy(fontWeight = FontWeight.Normal), color = colors.contentSecondary)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.content.copy(alpha = LINE_ALPHA)))
+    }
 }
 
 @Composable

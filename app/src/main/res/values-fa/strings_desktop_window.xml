@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s، %2$s</string>
     <string name="desktop_delete_for_me">از همهٔ دستگاه‌های شما حذف می‌شود، نه از دستگاه‌های طرف مقابل.</string>
     <string name="desktop_timer_explainer">پیام‌های جدید این چت پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ دستگاه‌ها حذف می‌شوند.</string>
+    <string name="desktop_call_row">در تماس، %1$s</string>
+    <string name="desktop_call_fill">پر کردن پنجره</string>
+    <string name="desktop_call_unfill">نمایش گفتگوها</string>
+    <string name="desktop_call_return">بازگشت به تماس</string>
+    <string name="desktop_call_back_to_chat">بازگشت به گفتگو</string>
+    <string name="desktop_call_join_on_phone">با گوشی خود بپیوندید</string>
+    <string name="desktop_sharing_notice">در حال اشتراک‌گذاری صفحه خود هستید</string>
+    <string name="desktop_sharing_stop">توقف</string>
+    <string name="desktop_call_ip_message">تماس‌ها نمی‌توانند از طریق Tor انجام شوند. فقط برای این تماس، این رایانه مستقیم به سرور تماس Nyx وصل می‌شود که نشانی IP شما را می‌بیند و می‌تواند آن را به این مخاطب مرتبط کند. تماس‌هایی که از یک شبکه انجام می‌شوند نیز می‌توانند به هم مرتبط شوند. طرف مقابل هرگز آن را نمی‌بیند. پیام‌های شما در Tor می‌مانند و سطح حریم خصوصی شما تغییر نمی‌کند.</string>
     <string name="desktop_key_up">بالا</string>
     <string name="desktop_key_down">پایین</string>
     <string name="desktop_goto_choose">انتخاب</string>

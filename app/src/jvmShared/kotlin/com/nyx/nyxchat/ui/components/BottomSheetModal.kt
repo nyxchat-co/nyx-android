@@ -39,6 +39,8 @@ import dev.chrisbanes.haze.HazeState
  * [content] that scrolls by itself (a lazy list, a column with its own `verticalScroll`) passes
  * `scrollable = false` and keeps that scroll, since two nested scrolls would measure the inner
  * one without a height limit.
+ *
+ * @param windowDismissible false where Escape and a click beside a window's panel must not do what [onDismiss] does
  */
 @Composable
 fun BottomSheetModal(
@@ -48,10 +50,11 @@ fun BottomSheetModal(
     hazeState: HazeState? = null,
     scrollable: Boolean = true,
     windowWidth: Dp = PanelWidth,
+    windowDismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalFrame(
-        onDismiss = onDismiss,
+        onDismiss = onDismiss.takeIf { windowDismissible || !LocalModalLook.current.isWindow },
         properties = sheetDialogProperties(),
         scrim = NyxTheme.colors.scrim,
         hazeState = hazeState,
