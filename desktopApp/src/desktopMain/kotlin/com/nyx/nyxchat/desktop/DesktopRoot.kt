@@ -4,15 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -23,19 +27,27 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.desktop.call.CallOverlay
@@ -64,15 +76,16 @@ import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.resources.LocalResourceLocale
+import com.nyx.nyxchat.resources.layoutDirectionOf
 import com.nyx.nyxchat.ui.AppBanners
 import com.nyx.nyxchat.ui.Destinations
-import com.nyx.nyxchat.ui.archivedChatsDestination
 import com.nyx.nyxchat.ui.attachmentViewerDestination
 import com.nyx.nyxchat.ui.backup.SupersededScreen
 import com.nyx.nyxchat.ui.backup.SupersededViewModel
 import com.nyx.nyxchat.ui.call.CallPlace
 import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
 import com.nyx.nyxchat.ui.call.LocalCallPlace
+import com.nyx.nyxchat.ui.call.UnderCall
 import com.nyx.nyxchat.ui.call.LocalScreenShare
 import com.nyx.nyxchat.ui.chat.DroppedMedia
 import com.nyx.nyxchat.ui.chat.LocalDragOver
@@ -86,7 +99,8 @@ import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.conversationMediaDestination
 import com.nyx.nyxchat.ui.devices.MainReplacedScreen
 import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
-import com.nyx.nyxchat.ui.groupMembersDestination
+import com.nyx.nyxchat.ui.groupmembers.GroupMembersScreen
+import com.nyx.nyxchat.ui.groupmembers.GroupMembersViewModel
 import com.nyx.nyxchat.ui.hiddenChatsDestination
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
@@ -95,6 +109,7 @@ import com.nyx.nyxchat.ui.login.LockWindow
 import com.nyx.nyxchat.ui.modal.GlobalModalsOver
 import com.nyx.nyxchat.ui.navigation.NavigationEvent
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.navigation.LocalAppLocked
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
 import com.nyx.nyxchat.ui.platform.BackHandlers
@@ -115,6 +130,7 @@ import com.nyx.nyxchat.ui.window.AboveModals
 import com.nyx.nyxchat.ui.window.CallInfoPane
 import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowModals
+import com.nyx.nyxchat.ui.window.WindowStrips
 import com.nyx.nyxchat.ui.window.settings.SettingsBack
 import com.nyx.nyxchat.ui.window.settings.SettingsFrontPage
 import com.nyx.nyxchat.ui.window.settings.windowSettingsDestinations
@@ -139,6 +155,7 @@ fun DesktopRoot(
     val themeMode by component.observeThemeMode().collectAsState()
     val messageTextSize by component.observeMessageTextSize().collectAsState()
     val screenSecurity by component.observeScreenSecurity().collectAsState()
+    val locked by component.authState.isLocked.collectAsState()
     val viewModelFactory = remember(component) { ComponentViewModelFactory(component.viewModelComponentFactory()) }
     val assistedFactories = remember(component) { component.viewModelComponentFactory().create(SavedStateHandle()).assistedFactories }
     val navigationHandler = component.navigationHandler
@@ -152,6 +169,7 @@ fun DesktopRoot(
         LocalViewModelFactory provides viewModelFactory,
         LocalAssistedFactories provides assistedFactories,
         LocalResourceLocale provides locale,
+        LocalLayoutDirection provides layoutDirectionOf(locale),
         LocalPictures provides { model: Any -> component.pictures.load(model) },
         LocalDroppedMedia provides dropped,
         LocalDragOver provides component.composerInbox.dragOver,
@@ -167,6 +185,7 @@ fun DesktopRoot(
         LocalScreenSecurity provides screenSecurity,
         LocalInAppNotifier provides component.inApp,
         LocalSetupTopInset provides topInset,
+        LocalAppLocked provides locked,
     ) {
         MyApplicationTheme(themeMode = themeMode) {
             WindowModals {
@@ -178,19 +197,22 @@ fun DesktopRoot(
                     val setupShown by rememberUpdatedState(onSetupShown)
                     LaunchedEffect(inSetup) { setupShown(inSetup) }
                     val modals = component.globalModals
-                    Column(Modifier.fillMaxSize().background(NyxTheme.colors.background)) {
-                        Column(Modifier.insetTopWhenShown(topInset)) {
-                            AppBanners()
-                            if (signedIn) {
-                                val os = remember { System.getProperty("os.name") }
-                                SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
-                            }
+                    val windowStore = checkNotNull(LocalViewModelStoreOwner.current)
+                    val keepReading = remember { mutableStateOf(false) }
+                    val strips: @Composable () -> Unit = { Strips(component, windowStore, signedIn, keepReading) }
+                    val superseded = hiltViewModel<SupersededViewModel>()
+                    val isSuperseded by superseded.isSuperseded.collectAsState()
+                    val mainReplaced = hiltViewModel<MainReplacedViewModel>()
+                    val isReplaced by mainReplaced.isReplaced.collectAsState()
+                    // The window buttons of macOS stay at the left, which in a language written from the right is nobody's start: a signed-in
+                    // window then begins under them
+                    val underButtons = signedIn && topInset > 0.dp && layoutDirectionOf(locale) == LayoutDirection.Rtl
+                    Column(Modifier.fillMaxSize().background(NyxTheme.colors.background).padding(top = if (underButtons) MacTitleBarHeight else 0.dp)) {
+                        // The main window draws the strips beside its rail; other screens, and a call that fills the window, have them on top
+                        if (!signedIn || isSuperseded || isReplaced || callPlace.covers == UnderCall.WINDOW) {
+                            Column(Modifier.insetTopWhenShown(topInset)) { WindowStrips(content = strips) }
                         }
                         Box(Modifier.weight(1f)) {
-                            val superseded = hiltViewModel<SupersededViewModel>()
-                            val isSuperseded by superseded.isSuperseded.collectAsState()
-                            val mainReplaced = hiltViewModel<MainReplacedViewModel>()
-                            val isReplaced by mainReplaced.isReplaced.collectAsState()
                             CallOverlay(component.calls, component.groupCalls) {
                                 GlobalModalsOver(modals, signedIn) { modalHaze ->
                                     when {
@@ -201,7 +223,7 @@ fun DesktopRoot(
                                             startDestination = startRoute,
                                             modifier = pasted.then(modalHaze),
                                         ) {
-                                            windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
+                                            windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset, strips) }
                                         }
                                     }
                                 }
@@ -214,6 +236,19 @@ fun DesktopRoot(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The strips over the window. Their models are [store]'s, so each stays the one wherever the strips stand. */
+@Composable
+private fun Strips(component: DesktopComponent, store: ViewModelStoreOwner, signedIn: Boolean, keepReading: MutableState<Boolean>) {
+    CompositionLocalProvider(LocalViewModelStoreOwner provides store) {
+        AppBanners()
+        if (signedIn) {
+            val locale by component.languages.locale.collectAsState()
+            val os = remember { System.getProperty("os.name") }
+            SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) }, keepReading)
         }
     }
 }
@@ -254,10 +289,16 @@ internal fun NavGraphBuilder.windowDestinations(navigationHandler: NavigationHan
 internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandler, paneNavigation: NavController) {
     chatDestination(navigationHandler)
     attachmentViewerDestination()
-    archivedChatsDestination()
     hiddenChatsDestination(navigationHandler)
     conversationMediaDestination()
-    groupMembersDestination()
+    // A panel over the chat, which stays on the screen behind it. Like pastPin, it draws nothing while the app is locked
+    dialog(
+        route = Destinations.GROUP_MEMBERS_ROUTE,
+        arguments = listOf(navArgument(GroupMembersViewModel.ARG_GROUP_ID) { type = NavType.StringType }),
+        dialogProperties = DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent),
+    ) {
+        if (!LocalAppLocked.current) GroupMembersScreen()
+    }
     // A page opened outside the section, from a chat or a banner, has a model of its own
     windowSettingsDestinations(paneNavigation, navigationHandler, section = { paneNavigation.entryOf(SETTINGS_PANE) ?: it }) {
         when {
@@ -296,7 +337,13 @@ internal fun NavController.handleNavigationEventIfRouted(event: NavigationEvent)
 }
 
 @Composable
-private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopComponent, paneNavigation: NavHostController, topInset: Dp) {
+private fun Home(
+    navigationHandler: NavigationHandlerImpl,
+    component: DesktopComponent,
+    paneNavigation: NavHostController,
+    topInset: Dp,
+    strips: @Composable () -> Unit,
+) {
     val commands = component.shellCommands
     val twoPanes by rememberUpdatedState(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= TWO_PANE_MIN_WIDTH)
     val unreadCount = remember(component) { component.observeUnreadCount().catch { emit(0) } }
@@ -326,6 +373,9 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
             }
         }
     }
+    // Written from the right, the rail stands away from the window buttons and the whole window starts under them
+    val railUnderButtons = topInset > 0.dp && LocalLayoutDirection.current == LayoutDirection.Ltr
+    val callPlace = LocalCallPlace.current
     Box(
         Modifier.onEscape {
             val paneOpen = !isListRoute(paneNavigation.currentDestination?.route)
@@ -339,7 +389,14 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
             }
         },
     ) {
-        MainWindow(navigationHandler, commands, unreadCount, paneNavigation, topInset = if (topInset > 0.dp) RailTopInset else 0.dp)
+        MainWindow(
+            navigationHandler,
+            commands,
+            unreadCount,
+            paneNavigation,
+            topInset = if (railUnderButtons) RailTopInset else 0.dp,
+            banners = { if (callPlace.covers != UnderCall.WINDOW) strips() },
+        )
     }
 }
 

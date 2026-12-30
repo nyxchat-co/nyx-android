@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">جستجو</string>
+    <string name="desktop_phone_changed_title">گوشی شما تغییر کرد</string>
+    <string name="desktop_phone_changed_message">همین‌جا تأیید کنید که خودتان بوده‌اید. تا آن زمان، این رایانه هیچ چیزی از گوشی شما نمی‌پذیرد.</string>
+    <string name="desktop_update_required_message">این نسخه دیگر نمی‌تواند پیام بفرستد یا دریافت کند. چت‌های قبلی‌تان در دسترس می‌مانند.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d پیام انتخاب شد</item>
+        <item quantity="other">%d پیام انتخاب شد</item>
+    </plurals>
     <string name="desktop_search_clear">پاک کردن جستجو</string>
     <string name="desktop_search_nothing">هیچ گفتگو یا پیامی «%1$s» ندارد</string>
     <string name="desktop_new_person">برای گفتگو با فردی جدید، او را در Nyx روی گوشی خود اضافه کنید. سپس گفتگو اینجا نمایان می‌شود.</string>

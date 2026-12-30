@@ -601,7 +601,7 @@ internal fun MessageInputSection(
                         text = "",
                         onClick = onSendMessage,
                         isRound = true,
-                        icon = NyxIcons.Send,
+                        icon = if (editingOriginal != null && LocalChatLook.current.checkedEdit) NyxIcons.Check else NyxIcons.Send,
                         contentDescription = stringResource(R.string.content_desc_send_message),
                         onLongClick = onScheduleClick,
                         onLongClickLabel = stringResource(R.string.schedule_send_action),

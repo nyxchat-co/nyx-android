@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
@@ -33,6 +34,7 @@ import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.resources.LocalResourceLocale
+import com.nyx.nyxchat.resources.layoutDirectionOf
 import com.nyx.nyxchat.ui.appearance.AppearanceViewModel
 import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
 import com.nyx.nyxchat.ui.call.LocalScreenShare
@@ -53,6 +55,7 @@ import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.window.WindowModals
 import java.io.File
+import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.first
 import org.jetbrains.skia.EncodedImageFormat
@@ -243,11 +246,13 @@ internal fun SkikoComposeUiTest.settle(rounds: Int = 4) {
 
 /** The wrapper a screen lives in outside [com.nyx.nyxchat.desktop.DesktopRoot]: the theme, the glass and the locals the window provides. */
 @Composable
-internal fun Stage(component: DesktopComponent, mode: ThemeMode, content: @Composable () -> Unit) {
+internal fun Stage(component: DesktopComponent, mode: ThemeMode, language: Locale? = null, content: @Composable () -> Unit) {
     val factory = remember(component) { ComponentViewModelFactory(component.viewModelComponentFactory()) }
     val assisted = remember(component) { component.viewModelComponentFactory().create(SavedStateHandle()).assistedFactories }
-    val locale by component.languages.locale.collectAsState()
+    val chosen by component.languages.locale.collectAsState()
+    val locale = language ?: chosen
     CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirectionOf(locale),
         LocalViewModelFactory provides factory,
         LocalAssistedFactories provides assisted,
         LocalResourceLocale provides locale,

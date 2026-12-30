@@ -33,6 +33,9 @@ class SharedActionsTest {
         "STORAGE" to { it.canManageStorage },
     )
 
+    /** The routes the desktop shows in a place of its own in place of a screen: the archive takes the chat list's. */
+    private val inPlace = setOf("archivedChatsRoute")
+
     private val routeBuilders: Map<String, String> = mapOf(
         "chatRoute" to Destinations.chatRoute("c1"),
         "chatRouteWithMessage" to Destinations.chatRouteWithMessage("c1", "m1"),
@@ -61,7 +64,7 @@ class SharedActionsTest {
         val opened = routesOpenedBySharedScreens()
         assertTrue(opened.isNotEmpty())
         val served = opened.filterValues { route -> window.graph.findNode(route) != null || pane.graph.findNode(route) != null }.keys
-        val offered = opened.keys.filter { it !in served && hidden[it]?.invoke(capabilities) != false }
+        val offered = opened.keys.filter { it !in served && it !in inPlace && hidden[it]?.invoke(capabilities) != false }
         assertEquals(emptyList(), offered, "routes that are neither served nor hidden")
         assertEquals(emptySet(), served.intersect(hidden.keys), "routes that are served and also named as hidden")
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -92,6 +93,7 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
     // Where the two buttons that open a menu stand
     val more = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val attach = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val stop = remember { MessageStop() }
     val look = remember(alone, windowButtons) {
         ChatLook(
             gutter = if (alone) 16.dp else 24.dp,
@@ -105,13 +107,16 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             composerPadding = if (alone) PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 14.dp) else PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 18.dp),
             headerStart = windowButtons,
             listEndsAtComposer = true,
-            header = { header -> WindowChatHeader(header, alone, windowButtons, onMorePlaced = { more.value = it }) },
-            searchHeader = { WindowSearchHeader(it, alone, windowButtons) },
-            selectionHeader = { WindowSelectionHeader(it, alone, windowButtons) },
+            header = { header -> AboveList(stop) { WindowChatHeader(header, alone, windowButtons, onMorePlaced = { more.value = it }) } },
+            searchHeader = { search -> AboveList(stop) { WindowSearchHeader(search, alone, windowButtons) } },
+            selectionHeader = { selection -> AboveList(stop) { WindowSelectionHeader(selection, alone, windowButtons) } },
+            checkedEdit = true,
             chatMenu = { WindowChatMenu(it, alone, more.value) },
             attachMenu = { WindowAttachMenu(it, attach.value) },
             attachButton = Modifier.onGloballyPositioned { attach.value = it },
-            messageFrame = { menu, own, content -> WindowMessage(menu, own, content) },
+            messageFrame = { menu, own, content -> WindowMessage(menu, own, stop, content) },
+            messageList = stop.list,
+            belowList = stop.below,
             marksOnOwnSide = true,
             liveGroupStrip = { WindowGroupStrip(it) },
             sendWindow = { WindowSendPanel(it) },
@@ -125,6 +130,11 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
         LocalViewerLook provides remember(windowButtons) { windowViewerLook(windowButtons) },
         content = content,
     )
+}
+
+@Composable
+private fun AboveList(stop: MessageStop, header: @Composable () -> Unit) {
+    Box(stop.above) { header() }
 }
 
 /** A call of the group is on. A linked device joins none, so the strip says where it can be joined. */
@@ -187,7 +197,7 @@ internal fun WindowSelectionHeader(selection: ChatSelectionUi, alone: Boolean, w
     HeaderBar(alone, windowButtons, spacing = 6.dp) {
         WindowIconButton(NyxIcons.X, stringResource(R.string.selection_exit), selection.onExit, Modifier.focusRequester(exit))
         Text(
-            text = stringResource(R.string.selection_count, selection.count),
+            text = pluralStringResource(R.plurals.desktop_messages_selected_count, selection.count, selection.count),
             style = NameStyle.copy(letterSpacing = tracked((-0.5).sp)),
             color = NyxTheme.colors.content,
             maxLines = 1,

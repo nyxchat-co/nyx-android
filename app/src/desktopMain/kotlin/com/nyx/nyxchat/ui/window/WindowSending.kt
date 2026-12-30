@@ -108,7 +108,7 @@ internal fun WindowSendPanel(send: SendUi) {
     val media = items.any { it.kind == AttachmentKind.IMAGE || it.kind == AttachmentKind.VIDEO }
     // More of what is here already: photos go through the photo picker, which keeps them photos
     val add: (() -> Unit)? = when {
-        items.size >= SendAttachmentsUseCase.MAX_ITEMS -> null
+        state.viewOnce || items.size >= SendAttachmentsUseCase.MAX_ITEMS -> null
         media && state.offersPhotos -> {
             { pickPhotos(state.offersVideo) }
         }
@@ -148,7 +148,7 @@ internal fun WindowSendPanel(send: SendUi) {
                     modifier = rowInset,
                 )
             }
-            if (state.viewOnceOffered) {
+            if (state.showsViewOnce) {
                 SettingsToggleRow(
                     label = stringResource(R.string.view_once_toggle_label),
                     checked = state.viewOnce,
@@ -222,8 +222,8 @@ private fun AddTile(onAdd: () -> Unit) {
 private fun Caption(send: SendUi, tooLong: Boolean) {
     val state = send.state
     val field = send.field
-    // A view-once item takes no caption, and typing one would quietly turn the choice off
-    val takesText = !(state.viewOnce && state.viewOnceOffered)
+    // A view-once item takes no caption. One that is there already can still be taken out
+    val takesText = !state.viewOnce || field.text.isNotEmpty()
     GlassTextField(
         state = field,
         label = stringResource(R.string.attachment_caption_placeholder),

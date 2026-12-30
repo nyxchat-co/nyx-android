@@ -219,11 +219,23 @@ class WindowMediaTest {
     }
 
     @Test
-    fun `an item that goes to be seen once takes no caption, which would turn the choice off`() {
+    fun `an item that goes to be seen once takes neither a caption nor another item`() {
         val once = ChatUiState(conversation = chat(ConversationType.DIRECT), viewOnce = true)
         window({ WindowSendPanel(sending(photo("a"), state = once)) }) {
             onNodeWithContentDescription("Add a caption").assertIsNotEnabled()
             onNodeWithText("View once").assertExists()
+        }
+    }
+
+    @Test
+    fun `what cannot be seen once waits, with the switch in sight, until the user decides`() {
+        val once = ChatUiState(conversation = chat(ConversationType.DIRECT), viewOnce = true)
+        window({ WindowSendPanel(sending(photo("a"), photo("b"), state = once)) }) {
+            onNodeWithText("Send").assertIsNotEnabled()
+
+            onNodeWithText("View once").performClick()
+
+            assertEquals(listOf("once false"), done)
         }
     }
 

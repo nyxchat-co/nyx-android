@@ -208,7 +208,13 @@ private fun MenuLayer(menu: OpenMenu, origin: Offset, state: WindowMenuState) {
         val gap = MenuGap.roundToPx()
         val panel = measurables.single().measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = (constraints.maxHeight - 2 * margin).coerceAtLeast(0)))
         val point = menu.at?.minus(origin)
-        val left = point?.x?.roundToInt() ?: (anchor.right.roundToInt() - panel.width)
+        // From the point on in the direction of reading, or along the end edge
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val left = when {
+            point != null -> point.x.roundToInt() - if (rtl) panel.width else 0
+            rtl -> anchor.left.roundToInt()
+            else -> anchor.right.roundToInt() - panel.width
+        }
         val below = anchor.bottom.roundToInt() + gap
         val above = anchor.top.roundToInt() - gap - panel.height
         val top = if (below + panel.height + margin <= constraints.maxHeight || above < margin) below else above

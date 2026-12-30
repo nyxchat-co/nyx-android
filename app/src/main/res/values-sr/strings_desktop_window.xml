@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Pretraga</string>
+    <string name="desktop_phone_changed_title">Tvoj telefon se promenio</string>
+    <string name="desktop_phone_changed_message">Potvrdi ovde da si to bio ti. Dok to ne uradiš, ovaj računar ne prihvata ništa od tvog telefona.</string>
+    <string name="desktop_update_required_message">Ova verzija više ne može da šalje ni da prima poruke. Stari razgovori ostaju dostupni.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">Izabrana %d</item>
+        <item quantity="few">Izabrane %d</item>
+        <item quantity="many">Izabrano %d</item>
+        <item quantity="other">Izabrano %d</item>
+    </plurals>
     <string name="desktop_search_clear">Obriši pretragu</string>
     <string name="desktop_search_nothing">Nijedan razgovor ni poruka nema „%1$s”</string>
     <string name="desktop_new_person">Za razgovor sa nekim novim, dodaj ga u Nyxu na telefonu. Razgovor se onda pojavi ovde.</string>

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">検索</string>
+    <string name="desktop_phone_changed_title">スマートフォンが変更されました</string>
+    <string name="desktop_phone_changed_message">あなた自身が行ったことを、ここで確認してください。確認するまで、このパソコンはスマートフォンからの内容を一切受け付けません。</string>
+    <string name="desktop_update_required_message">このバージョンではメッセージの送受信ができなくなりました。これまでのチャットは引き続き開けます。</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="other">%d 件選択中</item>
+    </plurals>
     <string name="desktop_search_clear">検索をクリア</string>
     <string name="desktop_search_nothing">「%1$s」を含むチャットやメッセージはありません</string>
     <string name="desktop_new_person">新しい相手とチャットするには、スマートフォンのNyxで追加してください。チャットがここに表示されます。</string>

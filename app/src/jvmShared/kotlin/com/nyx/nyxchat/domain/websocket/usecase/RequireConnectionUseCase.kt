@@ -29,6 +29,6 @@ constructor(
 
     companion object {
         /** The banner's [AppError] for an action refused for want of a connection. */
-        fun needsConnection(): AppError = AppError.ActionFailed(message = "Needs a connection", messageResId = ErrorMessages.Network.NEEDS_CONNECTION)
+        fun needsConnection(): AppError.ActionFailed = AppError.ActionFailed(message = "Needs a connection", messageResId = ErrorMessages.Network.NEEDS_CONNECTION)
     }
 }

@@ -52,13 +52,7 @@ internal fun ReplyBar(
             .padding(start = Dimensions.spacingMedium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .padding(vertical = Dimensions.spacingSmall)
-                .fillMaxHeight()
-                .width(QuoteBlockDefaults.BarWidth)
-                .background(onSurface),
-        )
+        QuoteMark()
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -89,4 +83,16 @@ internal fun ReplyBar(
             )
         }
     }
+}
+
+/** The line down the start of a bar above the composer's field, in the text colour. */
+@Composable
+internal fun QuoteMark() {
+    Box(
+        modifier = Modifier
+            .padding(vertical = Dimensions.spacingSmall)
+            .fillMaxHeight()
+            .width(QuoteBlockDefaults.BarWidth)
+            .background(MaterialTheme.colorScheme.onSurface),
+    )
 }

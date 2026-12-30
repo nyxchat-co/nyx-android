@@ -2,10 +2,9 @@ package com.nyx.nyxchat.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import com.nyx.nyxchat.desktop.shell.SystemCommands
@@ -18,11 +17,19 @@ import com.nyx.nyxchat.ui.update.UpdateRequiredSheet
 import com.nyx.nyxchat.ui.update.target
 import java.util.Locale
 
-/** The banners above the signed-in app, in the order the phone stacks them. */
+/**
+ * The banners above the signed-in app, in the order the phone stacks them. [keepReading] is the answer to the update sheet,
+ * which the caller holds: the strips can move within the window, and the sheet does not come back for that.
+ */
 @Composable
-internal fun SignedInBanners(observeUpdateRequired: ObserveUpdateRequiredUseCase, locale: Locale, openDateSettings: (() -> Unit)?) {
+internal fun SignedInBanners(
+    observeUpdateRequired: ObserveUpdateRequiredUseCase,
+    locale: Locale,
+    openDateSettings: (() -> Unit)?,
+    keepReading: MutableState<Boolean>,
+) {
     ClockFaultStrip(onOpenSettings = openDateSettings)
-    UpdateRequiredSurfaces(observeUpdateRequired, locale.language)
+    UpdateRequiredSurfaces(observeUpdateRequired, locale.language, keepReading)
     SubscriptionEndedBannerHost()
 }
 
@@ -31,9 +38,9 @@ internal fun SignedInBanners(observeUpdateRequired: ObserveUpdateRequiredUseCase
  * mediator takes the build again. The update is the download page; the desktop has no store.
  */
 @Composable
-private fun UpdateRequiredSurfaces(observe: ObserveUpdateRequiredUseCase, language: String) {
+private fun UpdateRequiredSurfaces(observe: ObserveUpdateRequiredUseCase, language: String, answer: MutableState<Boolean>) {
     val required by observe().collectAsState()
-    var keepReading by remember { mutableStateOf(false) }
+    var keepReading by answer
     LaunchedEffect(required == null) { if (required == null) keepReading = false }
     if (required == null) return
     val uriHandler = LocalUriHandler.current

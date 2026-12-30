@@ -419,7 +419,7 @@ fun ChatScreen(
 
     // What stands under the messages, measured for a look whose list ends above it
     var barHeightPx by remember { mutableIntStateOf(0) }
-    val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }
+    val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }.then(look.belowList)
     val selectionPanel = selecting && look.selectionHeader == null
     val showsBar = selectionPanel || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
     val barHeight = if (look.listEndsAtComposer && showsBar) with(LocalDensity.current) { barHeightPx.toDp() } else 0.dp

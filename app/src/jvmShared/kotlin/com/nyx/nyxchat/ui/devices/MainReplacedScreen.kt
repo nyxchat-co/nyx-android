@@ -20,7 +20,9 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.InfoModal
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.ScrollingScreenColumn
+import com.nyx.nyxchat.ui.components.WindowStatement
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -38,40 +40,58 @@ fun MainReplacedScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = true) { }
 
-    ScrollingScreenColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingXLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.main_replaced_title),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.main_replaced_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
-            textAlign = TextAlign.Center,
-        )
-        GlassButton(
-            text = stringResource(R.string.main_replaced_confirm),
-            onClick = viewModel::onConfirmClicked,
-            enabled = !uiState.isLeaving,
-            icon = null,
-            size = ButtonSize.Medium,
-        )
-        FlatButton(
-            text = stringResource(R.string.main_replaced_unlink),
-            onClick = viewModel::onUnlinkClicked,
-            enabled = !uiState.isLeaving,
-            size = ButtonSize.Medium,
-        )
+    if (LocalModalLook.current.isWindow) {
+        WindowStatement(stringResource(R.string.desktop_phone_changed_title), stringResource(R.string.desktop_phone_changed_message), modifier) {
+            FlatButton(
+                text = stringResource(R.string.desktop_unlink_computer),
+                onClick = viewModel::onUnlinkClicked,
+                enabled = !uiState.isLeaving,
+                size = ButtonSize.Window,
+            )
+            GlassButton(
+                text = stringResource(R.string.main_replaced_confirm),
+                onClick = viewModel::onConfirmClicked,
+                enabled = !uiState.isLeaving,
+                icon = null,
+                size = ButtonSize.Window,
+            )
+        }
+    } else {
+        ScrollingScreenColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingXLarge),
+            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.main_replaced_title),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = stringResource(R.string.main_replaced_message),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                textAlign = TextAlign.Center,
+            )
+            GlassButton(
+                text = stringResource(R.string.main_replaced_confirm),
+                onClick = viewModel::onConfirmClicked,
+                enabled = !uiState.isLeaving,
+                icon = null,
+                size = ButtonSize.Medium,
+            )
+            FlatButton(
+                text = stringResource(R.string.main_replaced_unlink),
+                onClick = viewModel::onUnlinkClicked,
+                enabled = !uiState.isLeaving,
+                size = ButtonSize.Medium,
+            )
+        }
     }
 
     InfoModal(
