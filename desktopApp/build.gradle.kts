@@ -216,7 +216,8 @@ val appResources by tasks.registering(Sync::class) {
 }
 
 // jpackage drops the executable bit of the resources it copies, so the helpers would be unusable once installed. The app image is
-// fixed in place; the deb is unpacked, fixed and packed again. The release variants write to main-release.
+// fixed in place; the deb is unpacked, fixed and packed again. The release variants write to main-release. The deb also gets
+// the AppArmor profile without which Ubuntu 24.04 lets no decode child start, and the script lines that install and remove it.
 val helperSuffixes = listOf("/resources/ffmpeg/ffmpeg", "/resources/nyx-pt")
 
 for ((variant, binaries) in mapOf("" to "main", "Release" to "main-release")) {
@@ -230,6 +231,8 @@ for ((variant, binaries) in mapOf("" to "main", "Release" to "main-release")) {
         val debs = layout.buildDirectory.dir("compose/binaries/$binaries/deb").get().asFile
         val unpacked = layout.buildDirectory.dir("compose/tmp/deb-fix-$binaries").get().asFile
         val helpers = helperSuffixes
+        val linuxPackaging = layout.projectDirectory.dir("packaging/linux").asFile
+        inputs.dir(linuxPackaging)
         doLast {
             unpacked.deleteRecursively()
             for (deb in debs.listFiles { file -> file.extension == "deb" }.orEmpty()) {
@@ -242,6 +245,14 @@ for ((variant, binaries) in mapOf("" to "main", "Release" to "main-release")) {
                 // Only a suggestion: a Recommends would have apt install a codec with Nyx, and Nyx does not bring one.
                 File(unpacked, "DEBIAN/control").let { control -> val text = control.readText(); if (!text.contains("\nSuggests:")) control.writeText(text.trimEnd() + "\nSuggests: ffmpeg\n") }
                 unpacked.walkTopDown().filter { file -> file.isFile && helpers.any { file.invariantSeparatorsPath.endsWith(it) } }.forEach { it.setExecutable(true, false) }
+                check(File(unpacked, "opt/nyx/bin/nyx").isFile) { "The AppArmor profile names /opt/nyx/bin/nyx, which the deb does not hold" }
+                File(linuxPackaging, "apparmor-profile").copyTo(File(unpacked, "opt/nyx/lib/apparmor-profile")).setReadable(true, false)
+                for (name in listOf("postinst", "postrm")) {
+                    val script = File(unpacked, "DEBIAN/$name")
+                    val parts = script.readText().split("\nset -e\n")
+                    check(parts.size == 2) { "The $name of jpackage has changed" }
+                    script.writeText(parts[0] + "\nset -e\n" + File(linuxPackaging, name).readText() + parts[1])
+                }
                 dpkg("--root-owner-group", "-b", unpacked.path, deb.path)
                 unpacked.deleteRecursively()
             }

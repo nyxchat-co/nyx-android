@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
  *   service but the [macServices] and no IOKit user client but the [macIoKit] ones the codec of the entry point needs.
  * - Linux: `bwrap` in new namespaces that see only the runtime and that folder, with no network, no abstract socket and no
  *   session bus or X server socket; Landlock cannot keep a child from `connect()` to a named UNIX socket, so no weaker
- *   tier exists and the child does not start without `bwrap`.
+ *   tier exists and the child does not start without `bwrap`. From bubblewrap 0.8 on the child can make no user namespace of
+ *   its own either.
  * - Windows: an AppContainer without capabilities, in a job object of its own ([WindowsAppContainerProcess]): no user
  *   file, no network and no process of its own. When it cannot start, the child does not start at all.
  */
@@ -34,6 +35,9 @@ class DecodeChildLauncher(
     internal val nativeDir: File get() = File(workDir.absoluteFile.parentFile, "${workDir.name}-native")
 
     val tier: Tier by lazy { chooseTier().also { Logger.d(TAG, "decode child isolation: $it") } }
+
+    /** The options that keep the child from a user namespace of its own; empty where bubblewrap is older than 0.8 and has none. */
+    private val namespaceLock: List<String> by lazy { NAMESPACE_LOCK.takeIf { works(bwrapProbe(it)) }.orEmpty() }
 
     private val mac = os.startsWith("Mac")
     private val windows = os.startsWith("Windows")
@@ -125,9 +129,11 @@ class DecodeChildLauncher(
         mac -> if (File(SANDBOX_EXEC).canExecute()) Tier.MAC_SANDBOX else Tier.NONE
         windows -> Tier.WINDOWS_APPCONTAINER
         !linux -> Tier.NONE
-        works(listOf(BWRAP, "--unshare-all", "--ro-bind", "/", "/", TRUE)) -> Tier.BWRAP
+        works(bwrapProbe(emptyList())) -> Tier.BWRAP
         else -> Tier.NONE
     }
+
+    private fun bwrapProbe(options: List<String>): List<String> = listOf(BWRAP, "--unshare-all") + options + listOf("--ro-bind", "/", "/", "--proc", "/proc", TRUE)
 
     private fun works(command: List<String>): Boolean {
         if (!File(command.first()).canExecute()) return false
@@ -141,6 +147,7 @@ class DecodeChildLauncher(
 
     private fun bwrapArguments(readable: List<File>): List<String> {
         val arguments = mutableListOf(BWRAP, "--unshare-all", "--die-with-parent", "--new-session", "--proc", "/proc", "--dev", "/dev")
+        arguments += namespaceLock
         SYSTEM_PATHS.forEach { arguments += listOf("--ro-bind-try", it, it) }
         readable.forEach { arguments += listOf("--ro-bind", it.path, it.path) }
         arguments += listOf("--bind", workDir.canonicalPath, workDir.canonicalPath, "--chdir", workDir.canonicalPath)
@@ -172,6 +179,7 @@ class DecodeChildLauncher(
         private const val NO_ISOLATION = "This system offers no isolation for a decode child"
         private const val BWRAP = "/usr/bin/bwrap"
         private const val TRUE = "/usr/bin/true"
+        private val NAMESPACE_LOCK = listOf("--unshare-user", "--disable-userns")
         private val FORWARDED_PROPERTIES = listOf("skiko.library.path", "jna.boot.library.path", "jna.library.path", "jna.nosys", "user.home")
         private val SYSTEM_PATHS = listOf("/usr", "/lib", "/lib64", "/lib32", "/etc/ld.so.cache")
     }
