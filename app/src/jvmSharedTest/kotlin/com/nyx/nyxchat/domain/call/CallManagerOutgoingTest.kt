@@ -650,6 +650,21 @@ class CallManagerOutgoingTest {
     }
 
     @Test
+    fun `should take the answer of a contact whose chat is muted, or hidden since we called`() = runTest {
+        listOf(BOB.copy(muted = true), BOB.copy(hidden = true)).forEach { bob ->
+            // Given
+            val device = CallHarness(this)
+            device.callUntilOffered()
+
+            // When
+            val taken = device.receive(CallSignal.Answer(callId, 1, 1, CallMedia.AUDIO, sdp("theirs")), from = bob)
+
+            // Then
+            assertTrue(taken)
+        }
+    }
+
+    @Test
     fun `should drop a signal for our call that comes from another peer`() = runTest {
         // Given
         val device = CallHarness(this)

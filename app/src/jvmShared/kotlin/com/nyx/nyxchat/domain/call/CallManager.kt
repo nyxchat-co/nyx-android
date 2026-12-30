@@ -720,7 +720,7 @@ class CallManager(
         heldOffer?.takeIf { it.offer.callId == signal.callId }?.let { return heldOfferSignal(it, peer, signal) }
         val held = listOfNotNull(current, waiting).firstOrNull { it.callId == signal.callId }
         if (held != null) {
-            if (held.peer != peer || !held.inboundSeqs.add(signal.seq)) return false
+            if (!held.peer.isSame(peer) || !held.inboundSeqs.add(signal.seq)) return false
             return if (held === waiting) waitingSignal(held, signal) else callSignal(held, signal)
         }
         val mark = try {
@@ -788,7 +788,7 @@ class CallManager(
     }
 
     private suspend fun heldOfferSignal(held: HeldOffer, peer: CallPeer, signal: CallSignal): Boolean {
-        if (held.peer != peer || !held.seqs.add(signal.seq)) return false
+        if (!held.peer.isSame(peer) || !held.seqs.add(signal.seq)) return false
         if (signal !is CallSignal.End) {
             held.signals.add(signal)
             return true
@@ -846,10 +846,10 @@ class CallManager(
             if (phase == CallPhase.RINGING) answerAfterPin(adopted)
             return true
         }
-        if (record.peer == peer) return offerFromCurrentPeer(record, peer, offer, deadline)
+        if (record.peer.isSame(peer)) return offerFromCurrentPeer(record, peer, offer, deadline)
         if (!ringSpam.admit(peer.conversationId, now)) return fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
         // A waiting caller who calls again supersedes its own waiting ring, silently.
-        waiting?.takeIf { it.peer == peer }?.let { endWaiting(it, CallOutcome.MISSED, send = null, notify = false) }
+        waiting?.takeIf { it.peer.isSame(peer) }?.let { endWaiting(it, CallOutcome.MISSED, send = null, notify = false) }
         if (waiting != null) return fileOffer(peer, offer, CallOutcome.MISSED, notify = true)
         val call = incoming(peer, offer, deadline)
         waiting = call
