@@ -181,6 +181,8 @@ class DecodeChildLauncher(
         private const val TRUE = "/usr/bin/true"
         private val NAMESPACE_LOCK = listOf("--unshare-user", "--disable-userns")
         private val FORWARDED_PROPERTIES = listOf("skiko.library.path", "jna.boot.library.path", "jna.library.path", "jna.nosys", "user.home")
-        private val SYSTEM_PATHS = listOf("/usr", "/lib", "/lib64", "/lib32", "/etc/ld.so.cache")
+
+        /** Debian and Ubuntu reach some libraries, such as the libblas of their FFmpeg, through links in `/etc/alternatives`. */
+        private val SYSTEM_PATHS = listOf("/usr", "/lib", "/lib64", "/lib32", "/etc/ld.so.cache", "/etc/alternatives")
     }
 }
