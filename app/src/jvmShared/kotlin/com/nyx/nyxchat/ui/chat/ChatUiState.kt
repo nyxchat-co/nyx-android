@@ -402,7 +402,9 @@ data class ChatUiState(
             // Saving an edit needs a text that differs from the message's own
             messageCharacterCount > 0 && messageInput.trim() != editing.original.trim()
         } else {
-            (messageCharacterCount > 0 || hasPendingAttachments || pendingVoiceNote != null) && !isMessageOverLimit && !isRecordingVoice &&
+            (messageCharacterCount > 0 || hasPendingAttachments || pendingVoiceNote != null) &&
+                !isMessageOverLimit &&
+                !isRecordingVoice &&
                 !viewOnceHoldsSend
         }
 
