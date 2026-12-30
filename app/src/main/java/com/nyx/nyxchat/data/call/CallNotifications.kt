@@ -17,6 +17,7 @@ import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
 import com.nyx.nyxchat.ui.notification.NotificationIntents
 import com.nyx.nyxchat.ui.notification.NotificationRoute
+import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +31,6 @@ import javax.inject.Singleton
 class CallNotifications @Inject constructor(
     @ApplicationContext private val context: Context,
     private val strings: AppLanguageStrings,
-    private val ringer: CallRinger,
     private val intents: NotificationIntents,
 ) {
     private val caller: Person = Person.Builder().setName(strings.getString(R.string.call_caller_generic)).setImportant(true).build()
@@ -45,7 +45,7 @@ class CallNotifications @Inject constructor(
      * channel, with its full-screen intent: `setSilent` would lose that as well as the heads-up. [timeoutMs] takes a ring posted without the call service away
      * by itself, so it cannot outlive the call in a process that froze or died.
      */
-    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null, onScreen: Boolean = ringer.screenOwnsRing(), rungByApp: Boolean = false): Notification {
+    fun incoming(fullScreenAllowed: Boolean, aloud: Boolean, timeoutMs: Long? = null, onScreen: Boolean = false, rungByApp: Boolean = false): Notification {
         val open = activity(CallActivity.ACTION_SHOW, REQUEST_SHOW)
         val loud = isLoud(aloud) && !onScreen
         val channel = when {
@@ -178,3 +178,21 @@ class CallNotifications @Inject constructor(
         private const val REQUEST_GROUP_HANG_UP = 7
     }
 }
+
+internal fun Context.postCallNotification(id: Int, notification: Notification) {
+    try {
+        getSystemService(NotificationManager::class.java)?.notify(id, notification)
+    } catch (e: SecurityException) {
+        Logger.w(TAG, "Call notification refused: ${e.javaClass.simpleName}")
+    }
+}
+
+internal fun Context.cancelCallNotification(id: Int) {
+    try {
+        getSystemService(NotificationManager::class.java)?.cancel(id)
+    } catch (e: RuntimeException) {
+        Logger.w(TAG, "Call notification not cleared: ${e.javaClass.simpleName}")
+    }
+}
+
+private const val TAG = "CallNotifications"

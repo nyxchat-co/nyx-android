@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
@@ -36,13 +35,14 @@ import javax.inject.Singleton
 class CallRinger @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    /** The 1:1 call screen is on screen; it owns the ring, and the notification stays quiet. */
+    /** The 1:1 call screen is on screen; it owns the ring, and the app rings under it. */
     @Volatile
     var screenVisible = false
+        private set
 
-    /** When the call screen was last launched and has not shown yet, or 0. */
-    @Volatile
-    var launchedAt = 0L
+    fun callScreen(visible: Boolean) {
+        screenVisible = visible
+    }
 
     /**
      * An activity of the app is started on an unlocked device: the platform lets a new ring open its screen. The 1:1 call screen alone
@@ -87,9 +87,6 @@ class CallRinger @Inject constructor(
         if (power.isInteractive) return
         power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, WAKE_TAG).acquire(WAKE_MS)
     }
-
-    /** The notification stays quiet while the screen shows or its launch is still pending. */
-    fun screenOwnsRing(): Boolean = ringQuiet(screenVisible, launchedAt, SystemClock.elapsedRealtime())
 
     /** Whose screen a ring sounds at. One screen can close while the other already shows. */
     enum class Screen { DIRECT, GROUP }

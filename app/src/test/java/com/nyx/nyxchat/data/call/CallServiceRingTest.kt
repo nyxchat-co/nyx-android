@@ -13,7 +13,6 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Looper
-import android.os.SystemClock
 import android.os.Vibrator
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallControls
@@ -89,8 +88,11 @@ class CallServiceRingTest {
     @After
     fun tearDown() = tones.close()
 
-    /** The surface, the service and the group ring as the app has them, with a service that starts at once unless [refused]. */
-    private inner class Phone(refused: Boolean = false) {
+    /**
+     * The surface, the service and the group ring as the app has them, with a service that starts at once unless [refused], and then goes
+     * foreground unless [noForeground].
+     */
+    private inner class Phone(refused: Boolean = false, private val noForeground: Boolean = false) {
         private val context = object : ContextWrapper(app) {
             override fun startForegroundService(service: Intent): ComponentName {
                 if (refused) throw IllegalStateException("not allowed from the background")
@@ -102,16 +104,19 @@ class CallServiceRingTest {
         }
         var controller: ServiceController<CallService>? = null
         val ringer = CallRinger(app)
-        val notifications = spy(CallNotifications(app, AppLanguageStrings(app), ringer, NotificationIntents(app)))
+        val notifications = spy(CallNotifications(app, AppLanguageStrings(app), NotificationIntents(app)))
         val call = MutableStateFlow(CallState())
         private val calls: CallRuntime = mock {
             on { state } doReturn call
             on { controls } doReturn MutableStateFlow(CallControls())
         }
         private val engagement = CallEngagement()
+        private val newRings = NewRings()
+        val telecom: TelecomCallAdapter = mock()
         val offer: LockScreenCallsPrompt = mock()
         private val hiddenRings = HiddenRings(app, ringer, offer) { calls }
-        val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, ringer, engagement, offer, hiddenRings, mock())
+        private val presenter = RingPresenter(context, { notifications }, ringer, hiddenRings)
+        val surface: AndroidCallSurface = AndroidCallSurface(context, { notifications }, { error("no socket for a ring") }, presenter, engagement, offer, mock())
         val group: GroupCallRingNotifier = GroupCallRingNotifier(context, notifications, ringer, hiddenRings) { calls }
 
         private fun started(): ServiceController<CallService> = Robolectric.buildService(CallService::class.java).also {
@@ -120,9 +125,10 @@ class CallServiceRingTest {
                 service.notifications = notifications
                 service.ringer = ringer
                 service.groupRings = dagger.Lazy { group }
-                service.telecom = mock()
+                service.telecom = telecom
                 service.engagement = engagement
-                service.surface = surface
+                service.presenter = presenter
+                if (noForeground) shadowOf(service).setThrowInStartForeground(SecurityException("no type is allowed"))
             }
         }
 
@@ -134,14 +140,18 @@ class CallServiceRingTest {
         fun rings(phase: CallPhase, muted: Boolean = false, hidden: Boolean = false) {
             val view = CallView(CallIds.LOW_ID, CallDirection.INCOMING, CallPresentation.GENERIC, null, null, null, null, null, false, muted = muted)
             call.value = CallState(phase, call = view, livePeers = LivePeers(listOf(CallPeer("c", "did:peer:2.us", "did:peer:2.them", hidden = hidden))))
-            surface.follow(call.value)
+            follow()
+        }
+
+        /** As the runtime does with each state: the first raise of a ring is told apart. */
+        fun follow() {
+            surface.follow(call.value, newRings.isFirstRaise(call.value))
             settle()
         }
 
         fun screen(shows: Boolean) {
             surface.setScreenVisible(shows)
-            surface.follow(call.value)
-            settle()
+            follow()
         }
 
         fun settle() {
@@ -168,18 +178,19 @@ class CallServiceRingTest {
 
     @Test
     fun `the ring that waits for its screen, the loud one and the one under the screen follow each other as new notifications, one at a time`() {
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        ShadowSettings.setCanDrawOverlays(true)
         val phone = Phone()
         phone.call.value = CallState(CallPhase.RINGING)
         val steps = listOf<Triple<String, String, () -> Unit>>(
-            Triple("its screen is opening", ongoing) { phone.ringer.launchedAt = SystemClock.elapsedRealtime() },
-            Triple("the screen did not show", loud) { phone.ringer.launchedAt = 0L },
-            Triple("the screen shows after all", ongoing) { phone.ringer.screenVisible = true },
-            Triple("the screen went", loud) { phone.ringer.screenVisible = false },
+            Triple("its screen is opening", ongoing) { phone.follow() },
+            Triple("the screen did not show", loud) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CallRinger.LAUNCH_TIMEOUT_MS)) },
+            Triple("the screen shows after all", ongoing) { phone.screen(true) },
+            Triple("the screen went", loud) { phone.screen(false) },
         )
         var before: Int? = null
         steps.forEach { (step, channel, change) ->
             change()
-            phone.surface.follow(phone.call.value)
 
             val shown = manager.activeNotifications.single()
             assertEquals(step, channel, shown.notification.channelId)
@@ -194,6 +205,7 @@ class CallServiceRingTest {
         phone.call.value = CallState(CallPhase.IDLE)
         phone.settle()
         assertTrue(manager.activeNotifications.isEmpty())
+        ShadowSettings.setCanDrawOverlays(false)
     }
 
     @Test
@@ -238,8 +250,7 @@ class CallServiceRingTest {
         assertFalse(phone.vibrates)
 
         phone.call.value = CallState(CallPhase.IDLE)
-        phone.surface.follow(phone.call.value)
-        phone.settle()
+        phone.follow()
         assertEquals(listOf(silent), shown())
         assertTrue(phone.vibrates)
 
@@ -379,7 +390,7 @@ class CallServiceRingTest {
             "its chat is muted" to { it.rings(CallPhase.RINGING, muted = true) },
             "Do Not Disturb" to {
                 manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-                it.surface.follow(it.call.value)
+                it.follow()
             },
         )
         ends.forEach { (end, happens) ->
@@ -392,12 +403,10 @@ class CallServiceRingTest {
             phone.settle()
             phone.assertSilent(end)
 
-            phone.surface.follow(phone.call.value)
-            phone.settle()
+            phone.follow()
             phone.assertSilent("$end, raised again")
             phone.call.value = CallState(CallPhase.IDLE)
-            phone.surface.follow(phone.call.value)
-            phone.settle()
+            phone.follow()
         }
     }
 
@@ -429,6 +438,16 @@ class CallServiceRingTest {
             phone.rings(CallPhase.ENDED)
             assertEquals(case.name, null, phone.shown)
         }
+    }
+
+    @Test
+    fun `a ring the service could not go foreground for leaves Telecom to the call that goes on`() {
+        val phone = Phone(noForeground = true)
+
+        phone.rings(CallPhase.RINGING)
+
+        assertEquals("the service has gone", null, phone.controller)
+        verify(phone.telecom, never()).end()
     }
 
     @Test
