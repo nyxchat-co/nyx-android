@@ -648,23 +648,41 @@ class CallManagerIncomingTest {
     }
 
     @Test
-    fun `should file a held offer as missed without a second notice when its ring is cancelled during the hold`() = runTest {
+    fun `should file a held offer as missed with one notice when its own ring is cancelled during the hold`() = runTest {
         // Given
         val device = CallHarness(this)
-        device.receive(offer(callId), ageMs = 3_000)
+        device.receive(offer(callId), ageMs = 3_000, ringId = 1)
         device.take()
 
         // When
+        device.handle(CallEvent.RingCancelled(ringId = 1))
         device.handle(CallEvent.RingCancelled(ringId = 1))
         device.advance(5_000)
 
         // Then
         assertEquals(CallPhase.IDLE, device.state.phase)
         assertEquals(
-            listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
+            listOf(
+                CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
+                CallEffect.NotifyMissedCall,
+            ),
             device.take(),
         )
         assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
+    }
+
+    @Test
+    fun `should ring a held offer when the ring of another is cancelled during the hold`() = runTest {
+        for (heldRingId in listOf(2L, null)) {
+            val device = CallHarness(this)
+            device.receive(offer(callId), ageMs = 3_000, ringId = heldRingId)
+
+            device.handle(CallEvent.RingCancelled(ringId = 1))
+            device.advance(CallConstants.QUEUED_OFFER_HOLD_MS)
+
+            assertEquals("ring $heldRingId", CallPhase.RINGING, device.state.phase)
+            assertEquals("ring $heldRingId", callId, device.state.call?.callId)
+        }
     }
 
     @Test

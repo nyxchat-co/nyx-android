@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
@@ -83,12 +84,12 @@ class CallFrameHandlerTest {
             clearInvocations(announcer)
             whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", DidCommTypes.GCALL_RING, body = body))
 
-            handler.onCallFrame(frame, origin) { acked += it }
+            handler.onCallFrame(frame.replace("\"json\"", "\"ring_id\":\"00000000000000ff\",\"json\""), origin) { acked += it }
 
             assertEquals(case, listOf("d1"), acked)
             val rings = argumentCaptor<GroupRingFrame>()
             verify(announcer, times(if (handed) 1 else 0)).rang(rings.capture())
-            if (handed) assertEquals(case, listOf("g1", callId, 1840L), rings.firstValue.let { listOf(it.groupId, it.callId, it.ageMs) })
+            if (handed) assertEquals(case, listOf("g1", callId, 1840L, 255L), rings.firstValue.let { listOf(it.groupId, it.callId, it.ageMs, it.ringId) })
         }
         verifyNoInteractions(runtime)
     }
@@ -147,9 +148,36 @@ class CallFrameHandlerTest {
         )
         for ((raw, expected) in cases) {
             handOver(raw, body)
-            verify(runtime).onSignal(any(), any(), eq(expected))
+            verify(runtime).onSignal(any(), any(), eq(expected), anyOrNull())
             clearInvocations(runtime)
         }
+    }
+
+    @Test
+    fun `should take a ring_id only as 16 lowercase hex, not zero, from a frame of the main socket`() = runTest {
+        fun framed(member: String) = """{"delivery_id":"d1","lane":"call","age_ms":1840,$member"json":{"protected":"x"}}"""
+        val body = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1}"""
+        val cases = mapOf(
+            framed(""""ring_id":"00000000000000ff",""") to 255L,
+            framed(""""ring_id":"ffffffffffffffff",""") to -1L,
+            framed("") to null,
+            framed(""""ring_id":"0000000000000000",""") to null,
+            framed(""""ring_id":"00000000000000FF",""") to null,
+            framed(""""ring_id":"ff",""") to null,
+            framed(""""ring_id":"+0000000000000ff",""") to null,
+            framed(""""ring_id":1234567812345678,""") to null,
+        )
+        for ((raw, expected) in cases) {
+            handOver(raw, body)
+            val ids = argumentCaptor<Long>()
+            verify(runtime).onSignal(any(), any(), any(), ids.capture())
+            assertEquals(raw, expected, ids.allValues.single())
+            clearInvocations(runtime)
+        }
+
+        whenever(navia.unpackIfOpen(any())).thenReturn(unpackedOf("m1", CallSignalCodec.TYPE_END, body = body, to = listOf(BOX)))
+        handler.onCallFrame(framed(""""ring_id":"00000000000000ff","""), LinkOrigin(BOX, isMailbox = true)) { acked += it }
+        verify(runtime).onSignal(any(), any(), any(), eq(null))
     }
 
     @Test
@@ -157,7 +185,7 @@ class CallFrameHandlerTest {
         handOver(frame, """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"pad":""" + "[".repeat(100_000))
 
         assertEquals(listOf("d1"), acked)
-        verify(runtime, never()).onSignal(any(), any(), any())
+        verify(runtime, never()).onSignal(any(), any(), any(), anyOrNull())
     }
 
     @Test
@@ -169,7 +197,7 @@ class CallFrameHandlerTest {
 
         handOver(frame, wide)
 
-        verify(runtime, never()).onSignal(any(), any(), any())
+        verify(runtime, never()).onSignal(any(), any(), any(), anyOrNull())
     }
 
     private val callBody = """{"call_id":"6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e","seq":1,"rev":1,"sdp":"v=0","media":["audio"]}"""
@@ -183,17 +211,17 @@ class CallFrameHandlerTest {
 
     @Test
     fun `should take no signal from a second device of the peer once the first has settled the call`() = runTest {
-        whenever(runtime.onSignal(any(), any(), any())).thenReturn(true)
+        whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         answerFrom("did:peer:2.EzPhone")
         answerFrom("did:peer:2.EzTablet")
 
-        verify(runtime, times(1)).onSignal(any(), any(), any())
+        verify(runtime, times(1)).onSignal(any(), any(), any(), anyOrNull())
     }
 
     @Test
     fun `should tell the other devices of the callee when one answers a call we placed, and when we placed none say nothing`() = runTest {
-        whenever(runtime.onSignal(any(), any(), any())).thenReturn(true)
+        whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(true)
         val callId = requireNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
 
         answerFrom("did:peer:2.EzPhone")
@@ -209,7 +237,7 @@ class CallFrameHandlerTest {
 
     @Test
     fun `should not release the other devices for an answer the call did not take`() = runTest {
-        whenever(runtime.onSignal(any(), any(), any())).thenReturn(false)
+        whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(false)
         val callId = requireNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
         val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, CallRoutes().also { it.placed(callId) })
         answerFrom("did:peer:2.EzPhone")

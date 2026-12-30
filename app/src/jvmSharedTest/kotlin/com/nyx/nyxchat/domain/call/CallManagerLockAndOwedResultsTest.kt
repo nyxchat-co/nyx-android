@@ -239,7 +239,7 @@ class CallManagerLockAndOwedResultsTest {
         device.take()
 
         // When
-        device.receive(offer(ids[3]), ageMs = 1_000)
+        device.receive(offer(ids[3]), ageMs = 1_000, ringId = 1)
 
         // Then
         assertEquals(CallPhase.ENDED, device.state.phase)
@@ -258,7 +258,7 @@ class CallManagerLockAndOwedResultsTest {
         device.handle(wake(transitMs = 48_000))
 
         // When
-        device.receive(offer(callId), ageMs = 50_000)
+        device.receive(offer(callId), ageMs = 50_000, ringId = 1)
 
         // Then
         assertEquals(CallPhase.ENDED, device.state.phase)
