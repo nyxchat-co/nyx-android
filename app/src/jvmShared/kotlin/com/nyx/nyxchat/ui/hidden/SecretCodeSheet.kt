@@ -241,7 +241,8 @@ fun SecretCodeForm(
  */
 @Composable
 private fun rememberSecretCodeDraft(): SecretCodeDraft {
-    val draft: SecretCodeDraft = viewModel()
+    // Built here, as a computer has no factory that would make it
+    val draft = viewModel { SecretCodeDraft() }
     val isChangingConfigurations = rememberIsChangingConfigurations()
     DisposableEffect(draft) {
         onDispose { if (!isChangingConfigurations()) draft.clear() }

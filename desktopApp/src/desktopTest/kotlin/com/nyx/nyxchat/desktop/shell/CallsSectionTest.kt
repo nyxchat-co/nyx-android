@@ -23,7 +23,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +63,6 @@ class CallsSectionTest {
                                     ReportsStarted(entry)
                                     Text("Open chat Amy")
                                 }
-                                composable(SETTINGS_PANE) { Text("Settings") }
                                 composable(CALLS_PANE) { Text("No calls chosen") }
                                 composable(Destinations.CALL_INFO_ROUTE) { Text("Calls of ${if (LocalPaneAlone.current) "one, alone" else "one"}") }
                             },
@@ -138,14 +136,5 @@ class CallsSectionTest {
 
         act { popBackStack() }
         onNodeWithText("The list").assertIsDisplayed()
-    }
-
-    @Test
-    fun `the calls take the place of Settings`() = shellTest(1000) {
-        act { openInPane(SETTINGS_PANE) }
-
-        act { openCalls() }
-
-        assertFalse(navigation.holds(SETTINGS_PANE))
     }
 }

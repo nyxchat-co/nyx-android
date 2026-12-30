@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -49,9 +51,9 @@ const val PANE_EMPTY = "pane_empty"
 const val CALLS_PANE = "calls_pane"
 
 /** Whether the right pane's [route] has nothing to show by itself: a narrow window then shows the list. */
-fun isListRoute(route: String?): Boolean = route == null || route == PANE_EMPTY || route == CALLS_PANE
+fun isListRoute(route: String?): Boolean = route == null || route == PANE_EMPTY || route == CALLS_PANE || route == SETTINGS_PANE
 
-/** Whether the open screen fills the window, so it needs its own way back to the list. */
+/** Whether the window is too narrow for two panes, so the open screen fills it and needs its own way back to the list. */
 val LocalPaneAlone = compositionLocalOf { false }
 
 /** The window width from which the list and the open screen sit side by side. */
@@ -71,21 +73,20 @@ fun NavHostController.openInPane(route: String) {
     }
 }
 
-/** Whether [route] is in the right pane, on top or below what was opened over it. */
-fun NavHostController.holds(route: String): Boolean = try {
+/** The entry of [route] in the right pane, on top or below what was opened over it, or null when it is not there. */
+fun NavController.entryOf(route: String): NavBackStackEntry? = try {
     getBackStackEntry(route)
-    true
 } catch (_: IllegalArgumentException) {
-    false
+    null
 }
 
-/** Shows the Calls section: over the chat that is open, which the way back to Chats shows again, or in place of Settings. */
+/** Whether [route] is in the right pane, as [entryOf] finds it. */
+fun NavController.holds(route: String): Boolean = entryOf(route) != null
+
+/** Shows the Calls section over the chat that is open, which the way back to Chats shows again. */
 fun NavHostController.openCalls() {
-    when {
-        holds(CALLS_PANE) -> Unit
-        holds(SETTINGS_PANE) -> openInPane(CALLS_PANE)
-        else -> navigate(CALLS_PANE)
-    }
+    closeSettings()
+    if (!holds(CALLS_PANE)) navigate(CALLS_PANE)
 }
 
 /** Shows the calls of one contact in place of the page of another. */
@@ -96,6 +97,25 @@ fun NavHostController.openCallsOf(conversationId: String) {
 /** Leaves the Calls section for what was open before it. */
 fun NavHostController.closeCalls() {
     popBackStack(CALLS_PANE, inclusive = true)
+}
+
+/** Shows the Settings section over the chat that is open, as [openCalls] does. */
+fun NavHostController.openSettings() {
+    closeCalls()
+    if (!holds(SETTINGS_PANE)) navigate(SETTINGS_PANE)
+}
+
+/** Shows one page of Settings in place of another. */
+fun NavHostController.openSettingsPage(route: String) {
+    navigate(route) {
+        popUpTo(SETTINGS_PANE)
+        launchSingleTop = true
+    }
+}
+
+/** Leaves the Settings section for what was open before it. */
+fun NavHostController.closeSettings() {
+    popBackStack(SETTINGS_PANE, inclusive = true)
 }
 
 /**
@@ -124,20 +144,20 @@ fun TwoPaneShell(
         val twoPanes = maxWidth >= TWO_PANE_MIN_WIDTH
         var listWidth by remember { mutableStateOf(LIST_MIN_WIDTH) }
         val density = LocalDensity.current
-        Row(Modifier.fillMaxSize()) {
-            if (twoPanes || listOnly) {
-                rail()
-                Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
-                    list { paneNavigation.openInPane(it) }
+        CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
+            Row(Modifier.fillMaxSize()) {
+                if (twoPanes || listOnly) {
+                    rail()
+                    Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
+                        list { paneNavigation.openInPane(it) }
+                    }
                 }
-            }
-            if (twoPanes) {
-                PaneDivider(onDrag = { delta ->
-                    listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
-                })
-            }
-            Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
-                CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
+                if (twoPanes) {
+                    PaneDivider(onDrag = { delta ->
+                        listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
+                    })
+                }
+                Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
                     paneFrame(!twoPanes) {
                         NavHost(paneNavigation, startDestination = PANE_EMPTY) {
                             composable(PANE_EMPTY) { nothingOpen() }

@@ -31,6 +31,8 @@ import com.nyx.nyxchat.ui.window.WindowChatLook
 import com.nyx.nyxchat.ui.window.WindowMenuHost
 import com.nyx.nyxchat.ui.window.WindowMenuState
 import com.nyx.nyxchat.ui.window.WindowRail
+import com.nyx.nyxchat.ui.window.settings.SettingsListPane
+import com.nyx.nyxchat.ui.window.settings.SettingsTopic
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -51,9 +53,10 @@ internal fun MainWindow(
     val unread by unreadCount.collectAsState(0)
     var hasChats by remember { mutableStateOf(false) }
     val entry by paneNavigation.currentBackStackEntryAsState()
+    val settings = remember(entry) { paneNavigation.entryOf(SETTINGS_PANE) }
     val section = remember(entry) {
         when {
-            paneNavigation.holds(SETTINGS_PANE) -> BottomNavItem.SETTINGS
+            settings != null -> BottomNavItem.SETTINGS
             paneNavigation.holds(CALLS_PANE) -> BottomNavItem.CALLS
             else -> BottomNavItem.CHATS
         }
@@ -72,9 +75,9 @@ internal fun MainWindow(
                     unread = unread,
                     onSelect = { item ->
                         when {
-                            item == BottomNavItem.SETTINGS -> paneNavigation.openInPane(SETTINGS_PANE)
+                            item == BottomNavItem.SETTINGS -> paneNavigation.openSettings()
                             item == BottomNavItem.CALLS -> paneNavigation.openCalls()
-                            section == BottomNavItem.SETTINGS -> commands.requestList()
+                            section == BottomNavItem.SETTINGS -> paneNavigation.closeSettings()
                             else -> paneNavigation.closeCalls()
                         }
                     },
@@ -82,13 +85,21 @@ internal fun MainWindow(
                 )
             },
             list = {
-                if (section == BottomNavItem.CALLS) {
-                    CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
-                } else {
-                    ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it })
+                when (section) {
+                    BottomNavItem.CALLS -> CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
+                    BottomNavItem.SETTINGS -> {
+                        // Beside the pane the front page is the profile's; alone, the list marks nothing
+                        val front = SettingsTopic.PROFILE.takeUnless { LocalPaneAlone.current }
+                        SettingsListPane(
+                            open = SettingsTopic.of(entry?.destination?.route) ?: front,
+                            viewModel = hiltViewModel(checkNotNull(settings)),
+                            onOpen = { paneNavigation.openSettingsPage(it.route) },
+                        )
+                    }
+                    else -> ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it })
                 }
             },
-            pane = { paneDestinations(navigationHandler, paneNavigation, commands::requestList) },
+            pane = { paneDestinations(navigationHandler, paneNavigation) },
             paneFrame = { alone, content ->
                 val underButtons = alone && topInset > 0.dp
                 val isChat = entry?.chatId() != null

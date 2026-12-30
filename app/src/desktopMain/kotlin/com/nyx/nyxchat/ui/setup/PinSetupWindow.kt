@@ -1,13 +1,10 @@
 package com.nyx.nyxchat.ui.setup
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,31 +18,24 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.Destinations
-import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.pinsetup.PinSetupUiState
 import com.nyx.nyxchat.ui.pinsetup.PinSetupViewModel
 import com.nyx.nyxchat.ui.pinsetup.PostPinRouteViewModel
 import com.nyx.nyxchat.ui.theme.NyxTheme
-
-private const val SHAKE_MILLIS = 400
 
 /** Setup on a computer: the PIN is typed on the keyboard, twice. */
 @Composable
@@ -80,8 +70,7 @@ fun PinSetupWindowContent(
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
-    // A key held down repeats: it types one digit, or it would fill the PIN and confirm it too
-    var held by remember { mutableStateOf<Key?>(null) }
+    val keys = rememberPinKeys(onDigit, onBackspace) { key -> (key == Key.Escape).also { if (it) onBack() } }
 
     // The state drops a mismatch once it has emptied the boxes; the reason stays until the next digit
     var mismatch by remember { mutableStateOf(false) }
@@ -97,44 +86,12 @@ fun PinSetupWindowContent(
         else -> ""
     }
 
-    val shake = remember { Animatable(0f) }
-    val still = rememberMotionReduced()
-    LaunchedEffect(state.shouldTriggerShakeAnimation) {
-        if (!state.shouldTriggerShakeAnimation) return@LaunchedEffect
-        if (!still) {
-            shake.animateTo(
-                0f,
-                keyframes {
-                    durationMillis = SHAKE_MILLIS
-                    -10f at 50
-                    10f at 100
-                    -10f at 150
-                    10f at 200
-                    -10f at 250
-                },
-            )
-        }
-        onShakeHandled()
-    }
+    val shake = rememberShake(state.shouldTriggerShakeAnimation, onShakeHandled)
 
     SetupFrame(
         modifier = Modifier
             .pointerInput(focus) { detectTapGestures { focus.requestFocus() } }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp && event.key == held) held = null
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val repeated = event.key == held
-                held = event.key
-                if (repeated && event.key != Key.Backspace) return@onKeyEvent true
-                val digit = event.pinDigit()
-                when {
-                    digit != null -> onDigit(digit)
-                    event.key == Key.Backspace -> onBackspace()
-                    event.key == Key.Escape -> onBack()
-                    else -> return@onKeyEvent false
-                }
-                true
-            },
+            .onKeyEvent(keys),
         footer = {
             SetupTextButton(
                 text = stringResource(R.string.content_desc_back),
@@ -160,8 +117,7 @@ fun PinSetupWindowContent(
                     enteredPin = state.enteredPin,
                     isError = state.isError,
                     focused = focused,
-                    modifier = Modifier
-                        .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
+                    modifier = shake
                         .focusRequester(focus)
                         .onFocusChanged { focused = it.isFocused }
                         .focusable(),

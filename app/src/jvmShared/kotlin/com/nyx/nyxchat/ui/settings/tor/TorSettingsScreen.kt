@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.settings.tor
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,23 @@ fun TorSettingsScreen(
     viewModel: TorSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    TorSettingsEffects(state, viewModel)
+
+    TorSettingsContent(
+        state = state,
+        onBack = navigationHandler::navigateUp,
+        onUseSnowflake = viewModel::onUseSnowflakeClicked,
+        onPrivacyLevelSelected = viewModel::onPrivacyLevelSelected,
+        onLevelConfirm = viewModel::onLevelConfirmed,
+        onLevelDismiss = viewModel::onLevelDismissed,
+        onAdvancedClick = onAdvancedClick,
+        modifier = modifier,
+    )
+}
+
+/** What the level screen does while it is up, whatever draws it. */
+@Composable
+internal fun TorSettingsEffects(state: TorSettingsUiState, viewModel: TorSettingsViewModel) {
     val context = rememberPlatformContext()
 
     LaunchedEffect(state.batteryPromptPending) {
@@ -72,17 +90,6 @@ fun TorSettingsScreen(
             viewModel.refreshProgress()
         }
     }
-
-    TorSettingsContent(
-        state = state,
-        onBack = navigationHandler::navigateUp,
-        onUseSnowflake = viewModel::onUseSnowflakeClicked,
-        onPrivacyLevelSelected = viewModel::onPrivacyLevelSelected,
-        onLevelConfirm = viewModel::onLevelConfirmed,
-        onLevelDismiss = viewModel::onLevelDismissed,
-        onAdvancedClick = onAdvancedClick,
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -190,19 +197,20 @@ private fun MoveProgressCard(state: TorSettingsUiState) {
                 )
             }
             Text(
-                text = stringResource(
-                    when {
-                        state.chatsWaiting > 0 -> R.string.max_anonymity_progress_waiting
-                        state.chatsQuiet -> R.string.max_anonymity_progress_quiet
-                        state.chatsBack -> R.string.max_anonymity_progress_back_next
-                        else -> R.string.max_anonymity_progress_next
-                    },
-                ),
+                text = stringResource(state.moveNoteRes()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SUPPORTING_ALPHA),
             )
         }
     }
+}
+
+/** Why the chats that have not moved yet are still to move. */
+internal fun TorSettingsUiState.moveNoteRes(): Int = when {
+    chatsWaiting > 0 -> R.string.max_anonymity_progress_waiting
+    chatsQuiet -> R.string.max_anonymity_progress_quiet
+    chatsBack -> R.string.max_anonymity_progress_back_next
+    else -> R.string.max_anonymity_progress_next
 }
 
 /** The way into the bridges and Reset Tor, at Medium and Maximum. */
@@ -276,6 +284,8 @@ internal fun ResetTorOptions(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    // What the reset deletes is named for the device it runs on
+    @StringRes message: Int = R.string.tor_reset_confirm_message,
 ) {
     Column(
         modifier = modifier
@@ -284,7 +294,7 @@ internal fun ResetTorOptions(
         verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
     ) {
         Text(
-            text = stringResource(R.string.tor_reset_confirm_message),
+            text = stringResource(message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
             modifier = Modifier.padding(bottom = Dimensions.sectionGap - Dimensions.spacingMedium),
@@ -334,7 +344,7 @@ private fun StatusSection(state: TorSettingsUiState, onUseSnowflake: () -> Unit)
 }
 
 @Composable
-private fun TorSettingsUiState.statusText(): String {
+internal fun TorSettingsUiState.statusText(): String {
     val via = route.via
     return when (val tor = torState) {
         TorState.Off -> stringResource(R.string.tor_status_off)
@@ -358,7 +368,7 @@ private fun TorSettingsUiState.statusText(): String {
 }
 
 /** The line under the status while Tor is not connected: the first reason that applies, or none. */
-private fun TorSettingsUiState.reasonRes(): Int? {
+internal fun TorSettingsUiState.reasonRes(): Int? {
     val failure = (torState as? TorState.Failed)?.reason
     return when {
         torState == TorState.Off || torState == TorState.Connected -> null
@@ -392,7 +402,7 @@ internal fun TorNotice(notice: TorSettingsNotice, modifier: Modifier = Modifier)
     )
 }
 
-private fun TorSettingsNotice.textRes(): Int = when (this) {
+internal fun TorSettingsNotice.textRes(): Int = when (this) {
     TorSettingsNotice.LINES_SAVED -> R.string.tor_notice_applied
     TorSettingsNotice.LINES_REMOVED -> R.string.tor_notice_lines_removed
     TorSettingsNotice.RESET -> R.string.tor_notice_reset

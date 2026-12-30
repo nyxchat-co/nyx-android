@@ -90,6 +90,8 @@ fun SettingsScreen(
     onModalStateChanged: ((Boolean) -> Unit)? = null,
     // Where Settings is not a tab, the way back to what it was opened from
     onBack: (() -> Unit)? = null,
+    // Drawn in place of the phone's list, by a window that lays the settings out in pages
+    page: (@Composable (SettingsUiState) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = rememberPlatformContext()
@@ -186,6 +188,7 @@ fun SettingsScreen(
         when {
             uiState.isLoading -> SettingsLoading()
             uiState.loadFailed -> SettingsError(onRetry = viewModel::load)
+            page != null -> page(uiState)
             else -> SettingsContent(
                 modifier = Modifier.widthIn(max = Dimensions.contentMaxWidth),
                 state = uiState,
