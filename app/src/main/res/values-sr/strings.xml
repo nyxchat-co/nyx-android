@@ -279,9 +279,9 @@
     <string name="chat_date_yesterday">Juče</string>
     <string name="chat_message_placeholder">Unesite poruku</string>
     <!-- Delivery status shown on our own messages, and the retry affordance a failed one offers -->
-    <string name="chat_message_status_failed">Није послато</string>
-    <string name="chat_message_retry">Додирните да покушате поново</string>
-    <string name="chat_message_retry_action">Пошаљи ову поруку поново</string>
+    <string name="chat_message_status_failed">Nije poslato</string>
+    <string name="chat_message_retry">Dodirnite da pokušate ponovo</string>
+    <string name="chat_message_retry_action">Pošalji ovu poruku ponovo</string>
     <string name="chat_reply_action">Odgovori</string>
     <string name="chat_reply_cancel">Otkaži odgovor</string>
     <string name="chat_reply_to_you">Vi</string>

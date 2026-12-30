@@ -54,8 +54,8 @@ internal class PushRings(private val clock: CallClock) {
     /** Ends the ring that is up. [remember] keeps the [outcome] for the offer that drains later. */
     fun finish(outcome: CallOutcome, notify: Boolean, remember: Boolean) {
         up?.let { ring ->
-            // A caller who gave up before the person declined the others has not been told of
-            val told = ring.wakes.filter { outcome != CallOutcome.DECLINED || it.ringId in ring.ringIds }
+            // A caller who left before the person declined the others has not been told of, and one who has an outcome keeps it
+            val told = ring.wakes.filter { it.ringId in ring.ringIds || (outcome != CallOutcome.DECLINED && settledOf(it.ringId).outcome == null) }
             told.forEach { settle(it.ringId, outcome.takeIf { remember }) }
             ring.end = when {
                 outcome == CallOutcome.DECLINED -> GenericRing.OVER
@@ -69,10 +69,24 @@ internal class PushRings(private val clock: CallClock) {
         up = null
     }
 
+    /**
+     * Gives up the callers the Answer was given to, when a caller who was not among them is still in time. False leaves the ring as it
+     * is, and always does one that a group call claimed, whose Answer is that call's.
+     */
+    fun giveUpAnswered(outcome: CallOutcome, nowMs: Long): Boolean {
+        val ring = up?.takeIf { !it.claimed && it.othersInTime(nowMs) } ?: return false
+        ring.ringIds.filter(ring::answeredFor).forEach {
+            ring.ringIds.remove(it)
+            ring.givenUp.add(it)
+            settle(it, outcome)
+        }
+        return true
+    }
+
     fun claim(ringId: Long): GenericRingPort.Ring? {
         val settled = read(ringId)
-        // A caller who gave up has no part in a ring that still stands for others
-        val standing = up?.takeUnless { settled?.cancelled == true && it.ringIds.isNotEmpty() }
+        // A caller who gave up, or was given up on, has no part in a ring that still stands for others
+        val standing = up?.takeUnless { (settled?.cancelled == true || settled?.outcome != null) && ringId !in it.ringIds && it.ringIds.isNotEmpty() }
         val ring = listOfNotNull(standing, unexplained).firstOrNull { it.holds(ringId) }
         return when {
             // It ran its course before the group call was read: what is left of it is taken all the same, and a declined one is over
@@ -162,6 +176,9 @@ internal class PushRing : GenericRingPort.Ring {
     /** The ids of the wakes whose caller may still call. */
     val ringIds = HashSet<Long>()
 
+    /** The ids that left with an outcome of their own while the ring went on for others. */
+    val givenUp = HashSet<Long>()
+
     /** The latest local deadline of those, or null when none is left. */
     val deadlineMs: Long? get() = wakes.filter { it.ringId in ringIds }.maxOfOrNull { it.deadlineMs }
 
@@ -176,6 +193,9 @@ internal class PushRing : GenericRingPort.Ring {
 
     /** Whether an Answer given here is one for the ring [ringId]; a frame with no id is tied to no push. */
     fun answeredFor(ringId: Long?) = ringId in answeredIds
+
+    /** An Answer was given, and a caller who was not among those it was given to may still call at [nowMs]. */
+    fun othersInTime(nowMs: Long) = answeredIds.isNotEmpty() && wakes.any { it.ringId in ringIds && it.ringId !in answeredIds && it.deadlineMs > nowMs }
 
     override val addressConfirmed: Boolean get() = consent.addressConfirmed
 

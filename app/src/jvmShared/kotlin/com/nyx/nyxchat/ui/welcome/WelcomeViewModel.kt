@@ -153,7 +153,7 @@ constructor(
 
             when (val result = setLanguageUseCase(SetLanguageUseCase.Params(languageCode))) {
                 is SetLanguageUseCase.Result.Success -> {
-                    // Activity will be recreated by AppCompatDelegate.setApplicationLocales()
+                    // AppCompatDelegate.setApplicationLocales() shows the language in place
                 }
                 is SetLanguageUseCase.Result.Error -> {
                     Logger.e(TAG, "Language change failed: ${result.message}")

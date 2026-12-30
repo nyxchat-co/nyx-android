@@ -27,6 +27,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.ui.MainActivity
 import com.nyx.nyxchat.ui.StartedActivities
+import com.nyx.nyxchat.ui.applyPickedLanguage
 import com.nyx.nyxchat.ui.call.ChatAfterCall
 import com.nyx.nyxchat.ui.call.ConnectingCall
 import com.nyx.nyxchat.ui.call.callBackdrop
@@ -85,6 +86,11 @@ class GroupCallActivity : ComponentActivity() {
 
     /** A join waits for the phone to be unlocked, so there is no call to show yet. */
     private var unlocking by mutableStateOf(false)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyPickedLanguage()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

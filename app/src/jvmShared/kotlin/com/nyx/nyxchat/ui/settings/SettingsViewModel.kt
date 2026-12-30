@@ -668,7 +668,7 @@ constructor(
      *
      * Mirrors `WelcomeViewModel.onLanguageSelected`: the state is updated optimistically so the
      * checkmark moves on the same frame, then `SetLanguageUseCase` drives `LocaleManager`,
-     * which recreates the Activity to apply the locale.
+     * and the screen shows the language in place.
      */
     fun onLanguageSelected(languageCode: String) {
         launchWithErrorHandling {

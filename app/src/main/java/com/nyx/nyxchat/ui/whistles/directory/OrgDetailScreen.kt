@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -44,6 +43,7 @@ import com.nyx.nyxchat.ui.components.ErrorState
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.whistles.components.ExternalLinkConfirmationModal
@@ -377,12 +377,12 @@ private fun OrganizationIdentity(
 /**
  * A verification day as the reader's locale writes it.
  *
- * Resolved from `LocalResources` rather than `Locale.getDefault()` so it re-resolves when the
+ * Resolved from [currentLocale] rather than `Locale.getDefault()` so it re-resolves when the
  * user changes the app language, which keeps the Activity alive (see `navigation.md`).
  */
 @Composable
 private fun verificationDateText(date: LocalDate): String {
-    val locale = LocalResources.current.configuration.locales[0]
+    val locale = currentLocale()
     return remember(date, locale) { formatVerificationDate(date, locale) }
 }
 

@@ -319,7 +319,7 @@ class CallManagerPushRingTest {
 
         // Then
         assertEquals(CallPhase.FETCHING, stillFetching)
-        assertTrue("the screen says Call ended; no notification", endedEffects.isEmpty())
+        assertEquals("the screen says Call ended, and a notice stays for who did not look", listOf<CallEffect>(CallEffect.NotifyMissedCall), endedEffects)
         assertEquals(CallPhase.ENDED, device.state.phase)
         assertEquals(
             listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
@@ -1429,16 +1429,6 @@ class CallManagerPushRingTest {
         // Then the other caller's group call finds a ring that nobody answered
         assertEquals(GenericRing.WAITING, other.manager.look(checkNotNull(other.manager.claim(2))))
 
-        // Given an answered ring that ran out after a second wake joined it
-        val late = CallHarness(this)
-        late.handle(wake(transitMs = 0))
-        late.handle(CallEvent.AnswerTapped)
-        late.handle(wake(ringId = 2L))
-        late.advance(CallConstants.FETCH_WAIT_MS)
-
-        // Then
-        assertNull(late.manager.claim(2))
-
         // Given a group call that claimed the answered ring
         val claimed = CallHarness(this)
         claimed.handle(wake(transitMs = 0))
@@ -1504,6 +1494,129 @@ class CallManagerPushRingTest {
             assertEquals(case, 0, device.take().count { it == CallEffect.MissGroupRings })
             assertEquals(case, CallPhase.ACCEPTING, device.state.phase)
         }
+    }
+
+    @Test
+    fun `should give up only the answered caller when the fetch runs out, and ring on for who rang since`() = runTest {
+        // Given an answered ring that is fetching with no socket, and a second caller's wake
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        device.handle(wake(transitMs = 0, ringId = 5L))
+        device.handle(CallEvent.AnswerTapped)
+        device.handle(CallEvent.PinVerified)
+        device.advance(5_000)
+        device.handle(wake(transitMs = 0, ringId = 6L))
+        device.take()
+
+        // When
+        device.advance(CallConstants.FETCH_WAIT_MS - 5_000)
+
+        // Then the person who answered is told, and the other caller rings, unanswered, until their own deadline
+        assertEquals(CallPhase.PENDING_UNLOCK, device.state.phase)
+        assertTrue(device.state.ringsAloud)
+        assertEquals(1, device.take().count { it == CallEffect.NotifyMissedCall })
+        assertEquals("a late group call of the caller given up takes nothing of it", GenericRing.TAKEN, device.manager.look(checkNotNull(device.manager.claim(5))))
+        assertEquals(GenericRing.WAITING, device.manager.look(checkNotNull(device.manager.claim(6))))
+        device.advance(CallConstants.RING_WAKE_MAX_MS - (CallConstants.FETCH_WAIT_MS - 5_000) - 1)
+        assertEquals(CallPhase.PENDING_UNLOCK, device.state.phase)
+        device.advance(1)
+        assertEquals(CallPhase.ENDED, device.state.phase)
+    }
+
+    @Test
+    fun `should leave a missed call when a fetch runs out, unless a group call has the ring`() = runTest {
+        class Row(val case: String, val notices: Int, val answer: Boolean = true, val claim: Boolean = false, val spentSecond: Boolean = false)
+        for (row in listOf(Row("answered", 1), Row("only the app was unlocked", 1, answer = false), Row("a group call's", 0, claim = true), Row("a second caller whose time is up by then", 1, spentSecond = true))) {
+            // Given
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake())
+            if (row.answer) device.handle(CallEvent.AnswerTapped)
+            if (row.claim) device.claimed()
+            device.handle(CallEvent.PinVerified)
+            if (row.spentSecond) device.handle(wake(transitMs = 45_000, ringId = 2L))
+            device.take()
+
+            // When
+            device.advance(CallConstants.FETCH_WAIT_MS)
+
+            // Then
+            assertEquals(row.case, CallPhase.ENDED, device.state.phase)
+            assertEquals(row.case, row.notices, device.take().count { it == CallEffect.NotifyMissedCall })
+        }
+    }
+
+    @Test
+    fun `should decline only the answered callers on a hang-up, and ring on for who rang since`() = runTest {
+        for (fetching in listOf(true, false)) {
+            // Given an answered ring, connecting or at its PIN pad, and a second caller's wake
+            val device = CallHarness(this)
+            lockedWithoutKeys(device)
+            device.handle(wake(transitMs = 0, ringId = 5L))
+            device.handle(CallEvent.AnswerTapped)
+            if (fetching) device.handle(CallEvent.PinVerified)
+            device.advance(5_000)
+            device.handle(wake(transitMs = 0, ringId = 6L))
+            device.take()
+
+            // When
+            device.handle(CallEvent.HangUp)
+
+            // Then the other caller rings, unanswered
+            val case = "fetching: $fetching"
+            assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
+            assertTrue(case, device.state.ringsAloud)
+            assertEquals(case, 0, device.take().count { it == CallEffect.NotifyMissedCall })
+            assertEquals(case, GenericRing.OVER, device.manager.look(checkNotNull(device.manager.claim(5))))
+
+            // And the declined call stays declined after the other ran out
+            device.advance(CallConstants.RING_WAKE_MAX_MS)
+            device.environment.openKeys()
+            device.take()
+            device.receive(offer(callId), ageMs = 40_000, ringId = 5)
+            assertEquals(case, listOf(CallOutcome.DECLINED), device.take().filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome })
+        }
+    }
+
+    @Test
+    fun `should decline all of a ring that nobody answered`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        device.handle(wake(transitMs = 0, ringId = 5L))
+        device.handle(wake(transitMs = 0, ringId = 6L))
+
+        // When
+        device.handle(CallEvent.Decline)
+
+        // Then
+        assertEquals(CallPhase.ENDED, device.state.phase)
+    }
+
+    @Test
+    fun `should keep the outcome of a caller given up on once a group call takes the ring`() = runTest {
+        // Given an answered caller given up on, while another rings on
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        device.handle(wake(transitMs = 0, ringId = 5L))
+        device.handle(CallEvent.AnswerTapped)
+        device.handle(CallEvent.PinVerified)
+        device.handle(wake(transitMs = 0, ringId = 6L))
+        device.advance(CallConstants.FETCH_WAIT_MS)
+        val ring = checkNotNull(device.manager.claim(6))
+
+        // When
+        assertTrue(device.handle(CallEvent.GroupRingSettled(ring, device.manager.look(ring), over = false)))
+        device.environment.openKeys()
+        device.take()
+        device.receive(offer(callId), ageMs = 20_000, ringId = 5)
+        device.advance(2_000)
+
+        // Then the late offer is filed with it, rings nothing and tells the person nothing twice
+        assertFalse(device.state.phase == CallPhase.RINGING)
+        val effects = device.take()
+        assertEquals(listOf(CallOutcome.MISSED), effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome })
+        assertEquals(0, effects.count { it == CallEffect.NotifyMissedCall })
     }
 
     // a group call's ring wake

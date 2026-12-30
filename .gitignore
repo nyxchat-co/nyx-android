@@ -280,7 +280,6 @@ MANIFEST
 *.properties
 !gradle.properties
 !gradle-wrapper.properties
-!androidApp/src/main/res/resources.properties
 
 # But still ignore local overrides
 signing.properties

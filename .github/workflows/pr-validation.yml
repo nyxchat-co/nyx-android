@@ -96,7 +96,8 @@ jobs:
 
       - name: Run Android Lint
         timeout-minutes: 25
-        run: ./gradlew lintPlayDebug --no-daemon
+        # Lint runs inside Gradle, and at 4 GB it ran out of memory or of time
+        run: ./gradlew lintPlayDebug --no-daemon -Dorg.gradle.jvmargs='-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g'
 
       - name: Build the play debug APK
         timeout-minutes: 15

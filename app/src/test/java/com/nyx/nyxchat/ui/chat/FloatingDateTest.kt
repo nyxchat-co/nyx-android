@@ -151,10 +151,10 @@ class FloatingDateTest {
     }
 
     @Test
-    fun `a bare Serbian locale names the weekday in Latin, capitalised like Today and Yesterday`() {
+    fun `every Serbian locale names the weekday in Latin, capitalised like Today and Yesterday`() {
         assertEquals(FloatingDate.Text("Ponedeljak"), label(at(23), locale = Locale.forLanguageTag("sr")))
         assertEquals(FloatingDate.Text("Ponedeljak"), label(at(23), locale = Locale.forLanguageTag("sr-Latn")))
-        assertEquals(FloatingDate.Text("Понедељак"), label(at(23), locale = Locale.forLanguageTag("sr-Cyrl")))
+        assertEquals(FloatingDate.Text("Ponedeljak"), label(at(23), locale = Locale.forLanguageTag("sr-Cyrl")))
     }
 
     @Test

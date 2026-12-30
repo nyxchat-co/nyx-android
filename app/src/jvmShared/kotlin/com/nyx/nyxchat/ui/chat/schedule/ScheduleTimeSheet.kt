@@ -38,6 +38,7 @@ import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.InAppScriptConfiguration
 import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.platform.is24HourClock
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -149,22 +150,24 @@ internal fun DatePickerStep(today: LocalDate, pickedDay: Long?, onBack: () -> Un
             override fun isSelectableYear(year: Int): Boolean = year >= today.year
         }
     }
-    val state = rememberDatePickerState(initialSelectedDateMillis = pickedDay ?: todayUtc, selectableDates = dates)
-    Text(
-        text = stringResource(R.string.schedule_picker_date_title),
-        fontFamily = Inter,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        color = NyxTheme.colors.content,
-        modifier = Modifier.padding(horizontal = 20.dp),
-    )
-    DatePicker(state = state, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = Color.Transparent))
-    PickerButtons(
-        confirm = stringResource(R.string.schedule_picker_next),
-        enabled = state.selectedDateMillis != null,
-        onBack = onBack,
-        onConfirm = { state.selectedDateMillis?.let(onNext) },
-    )
+    InAppScriptConfiguration {
+        val state = rememberDatePickerState(initialSelectedDateMillis = pickedDay ?: todayUtc, selectableDates = dates)
+        Text(
+            text = stringResource(R.string.schedule_picker_date_title),
+            fontFamily = Inter,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = NyxTheme.colors.content,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        DatePicker(state = state, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = Color.Transparent))
+        PickerButtons(
+            confirm = stringResource(R.string.schedule_picker_next),
+            enabled = state.selectedDateMillis != null,
+            onBack = onBack,
+            onConfirm = { state.selectedDateMillis?.let(onNext) },
+        )
+    }
 }
 
 /** The time step of a time sheet: a clock to set from [start], [refusal] under it when the time was refused, and the [confirm] button. */
