@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +31,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -61,6 +59,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.ui.components.ChatAvatar
 import com.nyx.nyxchat.ui.components.ModalFrame
+import com.nyx.nyxchat.ui.components.SearchInput
 import com.nyx.nyxchat.ui.components.UnreadMark
 import com.nyx.nyxchat.ui.components.conversationTitle
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -197,27 +196,16 @@ fun GoToChat(conversations: List<Conversation>, loaded: Boolean, onOpen: (String
 @Composable
 private fun QueryField(query: String, label: String, focus: FocusRequester, onQueryChange: (String) -> Unit) {
     val colors = NyxTheme.colors
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        textStyle = QueryStyle.copy(color = colors.content),
-        cursorBrush = SolidColor(colors.content),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label },
-        decorationBox = { input ->
-            Row(
-                modifier = Modifier.height(60.dp).padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NyxIcon(glyph = NyxIcons.Search, contentDescription = null, tint = colors.content.copy(alpha = GLYPH_ALPHA), modifier = Modifier.size(20.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(label, style = QueryStyle, color = colors.contentHint, maxLines = 1)
-                    input()
-                }
-            }
-        },
-    )
+    SearchInput(query, label, QueryStyle, onQueryChange, Modifier.fillMaxWidth().focusRequester(focus)) { input ->
+        Row(
+            modifier = Modifier.height(60.dp).padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NyxIcon(glyph = NyxIcons.Search, contentDescription = null, tint = colors.content.copy(alpha = GLYPH_ALPHA), modifier = Modifier.size(20.dp))
+            Box(Modifier.weight(1f)) { input() }
+        }
+    }
 }
 
 @Composable
