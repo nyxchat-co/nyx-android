@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=مخزن مفاتيح النظام غير متاح، لذا يتعذر فتح الإعدادات المحفوظة
 s desktop_key_up=أعلى
 s desktop_link_previews_description=يحمّل هذا الحاسوب الصفحة التي ترسل رابطها لإنشاء معاينة. تظهر المعاينات المستلمة كما هي.
+s desktop_maximum_slow=قد تستغرق الرسائل وقتاً أطول.
 s desktop_menu_jump_to_chat=دردشة %1$d
 s desktop_menu_next_chat=الدردشة التالية
 s desktop_menu_previous_chat=الدردشة السابقة

@@ -5,7 +5,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +20,10 @@ import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.duress.DuressPinUiState
+import com.nyx.nyxchat.ui.duress.DuressPinViewModel
+import com.nyx.nyxchat.ui.hidden.HiddenCodeUiState
+import com.nyx.nyxchat.ui.hidden.HiddenCodeViewModel
 import com.nyx.nyxchat.ui.security.PinStepUp
 import com.nyx.nyxchat.ui.settings.LinkedHistoryViewModel
 import com.nyx.nyxchat.ui.settings.SettingsUiState
@@ -30,8 +36,10 @@ import com.nyx.nyxchat.ui.window.WindowMenuHost
 import com.nyx.nyxchat.ui.window.WindowMenuState
 import com.nyx.nyxchat.ui.window.WindowModals
 import dagger.Lazy
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -163,6 +171,40 @@ class SettingsPanesTest {
     }
 
     @Test
+    fun `the levels are there when the profile cannot be read, the choices that come with it are not`() {
+        val tor = mock<TorSettingsViewModel> {
+            on { uiState } doReturn MutableStateFlow(TorSettingsUiState(torForAllAvailable = true))
+        }
+
+        window({ PrivacyPage(SettingsUiState(isLoading = false, loadFailed = true), settings(), tor, onAdvanced = {}, back = null) }) {
+            onNodeWithText("Maximum").assertExists()
+            onNodeWithText("Link previews", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `nothing says that a duress PIN or a secret code is set before the PIN is given`() {
+        val prompt = PinStepUp(mock()).prompt(CoroutineScope(Dispatchers.Main))
+        val duress = mock<DuressPinViewModel> {
+            on { uiState } doReturn MutableStateFlow(DuressPinUiState(unlocked = false, isSet = true))
+            on { events } doReturn MutableSharedFlow()
+            on { stepUp } doReturn prompt
+        }
+        val code = mock<HiddenCodeViewModel> {
+            on { uiState } doReturn MutableStateFlow(HiddenCodeUiState(unlocked = false, isSet = true))
+            on { events } doReturn MutableSharedFlow()
+            on { stepUp } doReturn prompt
+        }
+
+        window({
+            DuressPinPanel(duress, onClose = {})
+            SecretCodePanel(code, onClose = {})
+        }) {
+            onAllNodes(hasText("", substring = true)).assertCountEquals(0)
+        }
+    }
+
+    @Test
     fun `unlinking asks for the PIN and then whether to unlink`() {
         val leaver = mock<DeviceLeaver>()
         val history = LinkedHistoryViewModel(
@@ -170,6 +212,7 @@ class SettingsPanesTest {
             leaver = Lazy { leaver },
             left = LeftNotice.None,
             pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
+            appScope = CoroutineScope(Dispatchers.Main),
         )
 
         window({ ComputerPage(history, back = null) }) {

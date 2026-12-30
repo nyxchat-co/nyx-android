@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,9 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +90,7 @@ import kotlin.math.roundToInt
 
 private val IncomingWidth = 340.dp
 private val BarWidth = 300.dp
+private val BarGap = 12.dp
 private val BarShape = RoundedCornerShape(20.dp)
 private val PillShape = RoundedCornerShape(18.dp)
 private val ControlsShape = RoundedCornerShape(48.dp)
@@ -126,13 +129,16 @@ private fun WindowCall(ui: CallScreenUi, place: CallPlace) {
     var rang by remember { mutableStateOf(false) }
     if (state.phase != CallPhase.ENDED) rang = state.phase == CallPhase.RINGING || state.phase == CallPhase.PENDING_UNLOCK
     MarkRow(ui, place)
+    // Moved, not composed anew, as the call changes its picture or turns into a bar: what its Answer asks stays open
+    val card = remember { movableContentOf { second: (@Composable () -> Unit)? -> second?.invoke() } }
+    val second = @Composable { card(ui.second) }
     val pinPad = ui.pinPad
     when {
         pinPad != null -> CallSurface(place, whole = true) { Box(Modifier.callBackdrop().navigationBarsPadding()) { pinPad() } }
         state.phase == CallPhase.IDLE -> Unit
         rang -> IncomingDialog(ui)
-        place.isAside -> CallBar(ui, place)
-        else -> CallSurface(place, whole = place.pane == null || place.filled) { RunningCall(ui, place) }
+        place.isAside -> CallBar(ui, place, second)
+        else -> CallSurface(place, whole = place.pane == null || place.filled) { RunningCall(ui, place, second) }
     }
 }
 
@@ -159,12 +165,13 @@ private fun CallSurface(place: CallPlace, whole: Boolean, content: @Composable (
         place.covers = if (whole) UnderCall.WINDOW else UnderCall.PANE
         onDispose { place.covers = UnderCall.NOTHING }
     }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+    // The pane was measured from the window's left edge, so the call is placed from it in a right-to-left language too
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }, contentAlignment = AbsoluteAlignment.TopLeft) {
         val pane = place.pane?.takeUnless { whole }?.translate(-origin)
         val where = if (pane == null) {
             Modifier.fillMaxSize()
         } else {
-            with(LocalDensity.current) { Modifier.offset { IntOffset(pane.left.roundToInt(), pane.top.roundToInt()) }.size(pane.width.toDp(), pane.height.toDp()) }
+            with(LocalDensity.current) { Modifier.absoluteOffset { IntOffset(pane.left.roundToInt(), pane.top.roundToInt()) }.size(pane.width.toDp(), pane.height.toDp()) }
         }
         // A pointer handler makes this a hit target, so nothing under it can be clicked
         Box(where.pointerInput(Unit) {}.focusRequester(focus).focusable()) { content() }
@@ -172,7 +179,7 @@ private fun CallSurface(place: CallPlace, whole: Boolean, content: @Composable (
 }
 
 @Composable
-private fun RunningCall(ui: CallScreenUi, place: CallPlace) {
+private fun RunningCall(ui: CallScreenUi, place: CallPlace, second: @Composable () -> Unit) {
     val video = ui.viewModel.video
     val remote by video.remoteVideoLive.collectAsState()
     val local by video.localVideo.collectAsState()
@@ -180,11 +187,11 @@ private fun RunningCall(ui: CallScreenUi, place: CallPlace) {
     KeepScreenOn(enabled = ui.state.named && up && (remote || local))
     // Escape leads back to what was there: out of the whole window first, then out of the call's screen
     BackHandler(enabled = place.signedIn) { if (place.filled && place.pane != null) place.filled = false else place.aside = true }
-    if (up && remote) VideoCall(ui, place, local) else VoiceCall(ui, place, ownPicture = up && local && ui.state.named)
+    if (up && remote) VideoCall(ui, place, local, second) else VoiceCall(ui, place, ownPicture = up && local && ui.state.named, second)
 }
 
 @Composable
-private fun VoiceCall(ui: CallScreenUi, place: CallPlace, ownPicture: Boolean) {
+private fun VoiceCall(ui: CallScreenUi, place: CallPlace, ownPicture: Boolean, second: @Composable () -> Unit) {
     val colors = NyxTheme.colors
     val state = ui.state
     val title = callTitle(state, ui.name)
@@ -214,13 +221,13 @@ private fun VoiceCall(ui: CallScreenUi, place: CallPlace, ownPicture: Boolean) {
         if (ownPicture) {
             VideoStage(ui.viewModel.video, named = true, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize(), selfView = OwnPicture)
         }
-        SecondCard(ui)
+        SecondCard(second)
         Corners(place)
     }
 }
 
 @Composable
-private fun VideoCall(ui: CallScreenUi, place: CallPlace, local: Boolean) {
+private fun VideoCall(ui: CallScreenUi, place: CallPlace, local: Boolean, second: @Composable () -> Unit) {
     val state = ui.state
     val onPicture = NyxDarkColors.content
     CompositionLocalProvider(LocalOverMedia provides true) {
@@ -246,7 +253,7 @@ private fun VideoCall(ui: CallScreenUi, place: CallPlace, local: Boolean) {
                     PoorConnection(ui)
                 }
                 ControlRow(ui, place, Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).mediaGlass(ControlsShape).padding(horizontal = 20.dp, vertical = 12.dp))
-                SecondCard(ui)
+                SecondCard(second)
                 Corners(place, Modifier.mediaGlass(RoundedCornerShape(14.dp)), tint = onPicture)
             }
         }
@@ -282,8 +289,8 @@ private fun BoxScope.Corners(place: CallPlace, surface: Modifier = Modifier, tin
 
 /** A second caller's card, under the buttons of the corners; here before anyone calls, so that a screen reader says what comes into it. */
 @Composable
-private fun BoxScope.SecondCard(ui: CallScreenUi) {
-    Box(Modifier.align(Alignment.TopCenter).padding(top = 56.dp).semantics { liveRegion = LiveRegionMode.Polite }) { ui.second?.invoke() }
+private fun BoxScope.SecondCard(card: @Composable () -> Unit) {
+    Box(Modifier.align(Alignment.TopCenter).padding(top = 56.dp).semantics { liveRegion = LiveRegionMode.Polite }) { card() }
 }
 
 @Composable
@@ -361,18 +368,21 @@ private fun HangUpGlyph(size: Dp) {
     NyxIcon(glyph = NyxIcons.PhoneFilled, contentDescription = null, modifier = Modifier.size(size).rotate(HANG_UP_TURN), tint = NyxTheme.colors.onSolid)
 }
 
-/** The call while something else is open: who, how long, the microphone and the way out; a click leads back to it. */
+/** The call while something else is open: who, how long, the microphone and the way out, and the stop of a share; a click leads back to it. */
 @Composable
-private fun CallBar(ui: CallScreenUi, place: CallPlace) {
+private fun CallBar(ui: CallScreenUi, place: CallPlace, second: @Composable () -> Unit) {
     val colors = NyxTheme.colors
     val state = ui.state
     val viewModel = ui.viewModel
     val title = callTitle(state, ui.name)
+    // A share would otherwise go on with nothing on the screen that says so or stops it
+    val sharing = state.call?.run { screenSharing || screenStarting } == true
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.TopEnd).padding(top = 80.dp, end = 20.dp).width(BarWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val width = if (sharing) BarWidth + CornerButton + BarGap else BarWidth
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 80.dp, end = 20.dp).width(width), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.shadow(16.dp, BarShape).glassFill(BarShape).pointerInput(Unit) {}.padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(BarGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -391,9 +401,13 @@ private fun CallBar(ui: CallScreenUi, place: CallPlace) {
                     val muted = ui.controls.muted
                     WindowControl(controlLook(CallControl.MUTE, muted), muteLabel(muted), { viewModel.setMuted(!muted) }, size = CornerButton, corner = 12.dp)
                 }
+                if (sharing) {
+                    val stop = stringResource(R.string.call_screen_share_stop)
+                    WindowControl(controlLook(CallControl.SCREEN, true), stop, { viewModel.setScreenShare(null) }, size = CornerButton, corner = 12.dp)
+                }
                 if (state.phase != CallPhase.ENDED) WindowHangUp(CornerButton) { viewModel.send(CallEvent.HangUp) }
             }
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ui.second?.invoke() }
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { second() }
         }
     }
 }

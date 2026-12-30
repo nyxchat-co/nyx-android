@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">在这台电脑上清除 Nyx 的第二个 PIN 码</string>
     <string name="desktop_duress_explainer">输入此 PIN 码而不是你自己的 PIN 码，将永久清除这台电脑上的 Nyx，应用会恢复到刚安装时的状态。</string>
     <string name="desktop_link_previews_description">这台电脑会加载你所发链接的页面，以生成预览。收到的预览仍会显示。</string>
+    <string name="desktop_maximum_slow">消息可能需要更长时间。</string>
     <string name="desktop_advanced_summary">网桥行与重置 Tor</string>
     <string name="desktop_tor_reset_description">删除 Tor 在这台电脑上保存的内容。下次连接将从头开始，耗时更长。</string>
     <string name="desktop_tor_reset_confirm">这会停止 Tor，并删除它在这台电脑上保存的所有内容。你的举报和消息不受影响。下次连接将从头开始，耗时更长。</string>

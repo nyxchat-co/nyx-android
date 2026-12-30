@@ -1,0 +1,27 @@
+id: http-client-owner
+language: kotlin
+severity: error
+message: An HTTP client is built only in the files that pin its host or route it over Tor
+note: |
+  A default client follows redirects, uses the system proxy and goes around Tor. Take one of the clients that exist. A new
+  owner is added to `ignores` here once its route, redirects and proxy have been reviewed.
+rule:
+  any:
+    - pattern: OkHttpClient()
+    - pattern: OkHttpClient.Builder()
+    - pattern: $PACKAGE.OkHttpClient()
+    - pattern: $PACKAGE.OkHttpClient.Builder()
+    - pattern: $URL.openConnection($$$)
+    - pattern: $URL?.openConnection($$$)
+    - pattern: $URL.openStream()
+    - pattern: $URL?.openStream()
+    - pattern: URL($$$).readText($$$)
+    - pattern: URL($$$).readBytes()
+ignores:
+  - '**/*.gradle.kts'
+  - '*/src/*[tT]est*/**'
+  - app/src/jvmShared/kotlin/com/nyx/nyxchat/data/network/ClearnetClient.kt
+  - app/src/jvmShared/kotlin/com/nyx/nyxchat/data/gcall/GroupCallHttpClient.kt
+  - app/src/jvmShared/kotlin/com/nyx/nyxchat/data/tor/TorHttp.kt
+  - app/src/jvmShared/kotlin/com/nyx/nyxchat/data/attachments/transfer/BlobHttpClientFactory.kt
+  - app/src/main/java/com/nyx/nyxchat/data/linkpreview/LinkPreviewFetcher.kt

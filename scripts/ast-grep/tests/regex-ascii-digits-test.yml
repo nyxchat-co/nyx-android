@@ -1,0 +1,12 @@
+id: regex-ascii-digits
+valid:
+  - 'val code = Regex("[0-9]{6}")'
+  - 'val path = "C:\\data"'
+invalid:
+  - 'val code = Regex("\\d{6}")'
+  - 'val code = Regex("""(\d+)\.(\d+)""")'
+  - 'val code = Pattern.compile("\\b\\d{6}\\b")'
+  - 'val code = kotlin.text.Regex("\\d+")'
+  - 'val code = java.util.regex.Pattern.compile("\\d+")'
+  - 'val found = Pattern.matches("\\d+", text)'
+  - 'val code = "a|" + "\\d".toRegex()'

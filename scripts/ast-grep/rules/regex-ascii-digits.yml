@@ -1,0 +1,22 @@
+id: regex-ascii-digits
+language: kotlin
+severity: error
+message: Write [0-9] in a regular expression, not \d
+note: |
+  Android's regular expressions are ICU, where \d is every digit of every script; on the JVM that runs the tests it is
+  0 to 9. A test therefore passes on input that the phone reads differently.
+  A pattern that is kept in a constant of its own is not checked.
+rule:
+  kind: string_literal
+  regex: \\d
+  inside:
+    stopBy: end
+    any:
+      - pattern: Regex($$$)
+      - pattern: $PACKAGE.Regex($$$)
+      - pattern: Pattern.compile($$$)
+      - pattern: Pattern.matches($$$)
+      - pattern: $PACKAGE.Pattern.compile($$$)
+      - pattern: $TEXT.toRegex($$$)
+ignores:
+  - '*/src/*[tT]est*/**'

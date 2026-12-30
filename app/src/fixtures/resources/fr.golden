@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=Le trousseau de clés du système est indisponible, les réglages enregistrés ne peuvent pas être ouverts
 s desktop_key_up=Haut
 s desktop_link_previews_description=Cet ordinateur charge la page que vous liez pour créer un aperçu. Les aperçus reçus s'affichent toujours.
+s desktop_maximum_slow=Les messages peuvent être plus lents.
 s desktop_menu_jump_to_chat=Conversation %1$d
 s desktop_menu_next_chat=Conversation suivante
 s desktop_menu_previous_chat=Conversation précédente

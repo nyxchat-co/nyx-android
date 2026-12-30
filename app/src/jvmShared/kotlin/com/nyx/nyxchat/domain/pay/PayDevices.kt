@@ -69,7 +69,7 @@ object TokenItems {
         null
     }
 
-    private val EPOCH = Regex("\\d{4}-(0[1-9]|1[0-2])")
+    private val EPOCH = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
 }
 
 /** How the main device splits the tokens it holds among the devices of the account, by what each needs and not by a batch size. */

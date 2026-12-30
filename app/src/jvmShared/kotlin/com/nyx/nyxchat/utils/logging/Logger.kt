@@ -74,7 +74,8 @@ object Logger {
             // Message bodies: everything after a `body:` / `body=` / `"body":` marker is
             // dropped, including any following lines — DIDComm plaintext lives there.
             Pattern.compile("\\bbody\\b\"?\\s*[:=]\\s*[\\s\\S]*", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b\\d{6}\\b"), // 6-digit PINs
+            // ast-grep-ignore: regex-ascii-digits
+            Pattern.compile("\\b\\d{6}\\b"), // 6-digit PINs, on Android in the digits of every script
             Pattern.compile("pin\\s*[:=]\\s*\\S+", Pattern.CASE_INSENSITIVE),
             Pattern.compile("password\\s*[:=]\\s*\\S+", Pattern.CASE_INSENSITIVE),
             Pattern.compile("token\\s*[:=]\\s*\\S+", Pattern.CASE_INSENSITIVE),

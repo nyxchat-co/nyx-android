@@ -35,6 +35,7 @@ import com.nyx.nyxchat.ui.backup.BackupScaffold
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.GlassButton
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.glassRing
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.openBatterySettings
@@ -245,7 +246,8 @@ internal fun MaxAnonymityOptions(
         ) {
             val lines = if (entering) {
                 listOf(
-                    R.string.max_anonymity_cost_slow,
+                    // How often a phone looks for messages says nothing about a computer
+                    if (LocalModalLook.current.isWindow) R.string.desktop_maximum_slow else R.string.max_anonymity_cost_slow,
                     R.string.max_anonymity_cost_calls,
                     R.string.max_anonymity_cost_battery,
                     R.string.max_anonymity_cost_existing,

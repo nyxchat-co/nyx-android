@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=O cofre de chaves do sistema não está disponível, por isso as definições guardadas não podem ser abertas
 s desktop_key_up=Cima
 s desktop_link_previews_description=Este computador carrega a página que você liga, para criar uma pré-visualização. As pré-visualizações recebidas continuam a aparecer.
+s desktop_maximum_slow=As mensagens podem demorar mais.
 s desktop_menu_jump_to_chat=Conversa %1$d
 s desktop_menu_next_chat=Conversa seguinte
 s desktop_menu_previous_chat=Conversa anterior

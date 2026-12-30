@@ -581,6 +581,7 @@ s desktop_key_esc=Esc
 s desktop_key_store_unavailable=Der Schlüsselspeicher des Systems ist nicht verfügbar, die gespeicherten Einstellungen lassen sich nicht öffnen
 s desktop_key_up=Auf
 s desktop_link_previews_description=Dieser Computer lädt eine Seite, die du verlinkst, um eine Vorschau zu erstellen. Empfangene Vorschauen werden weiterhin angezeigt.
+s desktop_maximum_slow=Nachrichten können länger dauern.
 s desktop_menu_jump_to_chat=Chat %1$d
 s desktop_menu_next_chat=Nächster Chat
 s desktop_menu_previous_chat=Vorheriger Chat

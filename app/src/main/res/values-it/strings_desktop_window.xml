@@ -42,6 +42,7 @@
     <string name="desktop_duress_description">Un secondo PIN che cancella Nyx su questo computer</string>
     <string name="desktop_duress_explainer">Digitare questo PIN al posto del tuo cancella Nyx da questo computer per sempre e lascia l\'app come appena installata.</string>
     <string name="desktop_link_previews_description">Questo computer carica la pagina che colleghi per creare un\'anteprima. Le anteprime ricevute vengono comunque mostrate.</string>
+    <string name="desktop_maximum_slow">I messaggi possono arrivare più tardi.</string>
     <string name="desktop_advanced_summary">Righe dei bridge e reimpostazione di Tor</string>
     <string name="desktop_tor_reset_description">Elimina ciò che Tor ha salvato su questo computer. La prossima connessione riparte da zero e richiede più tempo.</string>
     <string name="desktop_tor_reset_confirm">Questo ferma Tor ed elimina tutto ciò che ha salvato su questo computer. Le tue segnalazioni e i tuoi messaggi non vengono toccati. La prossima connessione riparte da zero e richiede più tempo.</string>
