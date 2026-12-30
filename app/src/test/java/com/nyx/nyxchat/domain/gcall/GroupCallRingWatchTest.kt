@@ -91,4 +91,23 @@ class GroupCallRingWatchTest {
         assertFalse(stopped)
         assertEquals(1, asked)
     }
+
+    @Test
+    fun `no peek goes out while a group call is on, and the ring is still watched once it is left`() = runTest {
+        val at = mutableListOf<Long>()
+
+        val stopped = watchRing(
+            call,
+            peek = {
+                at += testScheduler.currentTime
+                GroupCallPeek(0)
+            },
+            now = { started + testScheduler.currentTime },
+            ringing = { testScheduler.currentTime > 9_000 },
+            period = { 4_000 },
+        )
+
+        assertTrue(stopped)
+        assertEquals(listOf(12_000L), at)
+    }
 }

@@ -107,9 +107,7 @@ class CallNotifications @Inject constructor(
         .setOngoing(true)
 
     /** Whether a ring that is [aloud] may sound: only with the system's Do Not Disturb off, whatever exceptions the user allowed it. */
-    fun isLoud(aloud: Boolean): Boolean = aloud && doNotDisturbOff()
-
-    private fun doNotDisturbOff(): Boolean = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+    fun isLoud(aloud: Boolean): Boolean = aloud && context.doNotDisturbOff()
 
     /** The call that is on; a [group] call's opens the group call window and its Hang up leaves the group call. */
     fun ongoing(group: Boolean = false): Notification = NotificationChannelSpec.CALLS_ONGOING.builder(context)
@@ -131,7 +129,7 @@ class CallNotifications @Inject constructor(
         .setContentIntent(intents.forRoute(if (group) NotificationRoute.CHAT_LIST else NotificationRoute.CALLS))
         .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
         .setAutoCancel(true)
-        .setSilent(!doNotDisturbOff())
+        .setSilent(!context.doNotDisturbOff())
         .build()
 
     private fun decline(): PendingIntent {

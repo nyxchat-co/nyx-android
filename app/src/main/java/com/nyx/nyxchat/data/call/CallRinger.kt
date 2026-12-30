@@ -35,15 +35,6 @@ import javax.inject.Singleton
 class CallRinger @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    /** The 1:1 call screen is on screen; it owns the ring, and the app rings under it. */
-    @Volatile
-    var screenVisible = false
-        private set
-
-    fun callScreen(visible: Boolean) {
-        screenVisible = visible
-    }
-
     /**
      * An activity of the app is started on an unlocked device: the platform lets a new ring open its screen. The 1:1 call screen alone
      * counts only [withCallScreen].
@@ -88,17 +79,10 @@ class CallRinger @Inject constructor(
         power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, WAKE_TAG).acquire(WAKE_MS)
     }
 
-    /** Whose screen a ring sounds at. One screen can close while the other already shows. */
-    enum class Screen { DIRECT, GROUP }
-
-    /** The screens the ringtone plays for; it goes on until the last of them stops it. */
-    private val sounding = mutableSetOf<Screen>()
+    private var ringing = false
     private var ringtone: Ringtone? = null
     private var focus: AudioFocusRequest? = null
     private val handler = Handler(Looper.getMainLooper())
-
-    /** The rings that go on from the call service while no screen shows. */
-    private val hosted = mutableSetOf<Screen>()
 
     /**
      * ColorOS lowers the notification of a ring and neither sounds nor vibrates for it, so there the app rings itself, unless the person
@@ -113,29 +97,13 @@ class CallRinger @Inject constructor(
             importanceOf(NotificationChannelSpec.CALLS_INCOMING_SILENT) > NotificationManagerCompat.IMPORTANCE_NONE
     }
 
-    /** Plays while a 1:1 ring is [aloud] under a visible screen or from the call service, and stops otherwise. */
+    /** Which ring wants the app's own ringtone is [RingPresenter]'s to say. Under Do Not Disturb none starts. */
     @Synchronized
-    fun follow(aloud: Boolean) {
-        if (aloud && (screenVisible || Screen.DIRECT in hosted)) play(Screen.DIRECT) else stop(Screen.DIRECT)
-    }
+    fun ring(on: Boolean) = if (on) play() else stop()
 
-    /** Rings for [screen] from the call service, which holds the foreground: no process that is frozen or gone rings on. */
-    @Synchronized
-    fun host(screen: Screen) {
-        hosted += screen
-        play(screen)
-    }
-
-    /** The call service rings no more for [screen]. */
-    @Synchronized
-    fun stopHosted(screen: Screen) {
-        if (screen in hosted) stop(screen)
-    }
-
-    @Synchronized
-    fun stop(screen: Screen) {
-        hosted -= screen
-        if (!sounding.remove(screen) || sounding.isNotEmpty()) return
+    private fun stop() {
+        if (!ringing) return
+        ringing = false
         handler.removeCallbacksAndMessages(null)
         ringtone?.stop()
         ringtone = null
@@ -145,10 +113,9 @@ class CallRinger @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    @Synchronized
-    fun play(screen: Screen) {
-        val doNotDisturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        if (doNotDisturb || !sounding.add(screen) || sounding.size > 1) return
+    private fun play() {
+        if (!context.doNotDisturbOff() || ringing) return
+        ringing = true
         val audio = context.getSystemService(AudioManager::class.java)
         val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
         val attributes = AudioAttributes.Builder()
@@ -190,6 +157,8 @@ class CallRinger @Inject constructor(
         private const val WAKE_MS = 3_000L
     }
 }
+
+internal fun Context.doNotDisturbOff(): Boolean = getSystemService(NotificationManager::class.java)?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
 
 internal fun ringQuiet(screenVisible: Boolean, launchedAt: Long, now: Long): Boolean = screenVisible || (launchedAt != 0L && now - launchedAt < CallRinger.LAUNCH_TIMEOUT_MS)
 
