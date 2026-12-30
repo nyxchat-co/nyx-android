@@ -175,6 +175,11 @@ request needs none of them: it builds without Firebase and unsigned. The product
 hold credentials, commit messages with a tool trailer, a changed export of the first release's schema and a database
 version above it that has no migration in `Migrations.kt`, and gitleaks scans the tree with `.gitleaks.toml`.
 
+It also runs the code rules in `scripts/ast-grep/rules` with [ast-grep](https://ast-grep.github.io); each has its test in
+`scripts/ast-grep/tests`. Run them with `ast-grep test --skip-snapshot-tests` and
+`ast-grep scan --error=unused-suppression`. A file that may break a rule is in the `ignores` of that rule, a single line has
+`// ast-grep-ignore: <rule>` above it.
+
 Runner labels come from the repository variables `RUNNER_LINUX_X64`, `RUNNER_LINUX_ARM64`, `RUNNER_MAC`,
 `RUNNER_WINDOWS` and `RUNNER_LINUX_BWRAP`; a fork without them runs on GitHub-hosted runners.
 

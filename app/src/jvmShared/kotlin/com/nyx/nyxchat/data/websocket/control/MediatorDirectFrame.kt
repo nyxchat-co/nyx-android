@@ -20,7 +20,7 @@ internal object MediatorDirectFrame {
     private const val FIELD_FEATURES = "features"
     private const val FIELD_MIN_CLIENT = "min_client"
     private const val FIELD_PAY = "pay"
-    private val EPOCH_FORMAT = Regex("\\d{4}-(0[1-9]|1[0-2])")
+    private val EPOCH_FORMAT = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
     private const val FIELD_RECOMMENDED_CLIENT = "recommended_client"
     private const val FIELD_LATEST_CLIENT = "latest_client"
     private const val FIELD_VAPID = "vapid"
