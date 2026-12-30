@@ -100,10 +100,9 @@ class WelcomeScreenRenderTest {
         setContent { DesktopRoot(component, Destinations.WELCOME) }
         waitForIdle()
 
-        component.navigationHandler.navigate(Destinations.PIN_CODE_SET_UP)
+        runOnUiThread { component.navigationHandler.navigate(Destinations.PIN_CODE_SET_UP) }
 
         waitForText("Set a PIN")
-        waitForIdle()
     }
 
     @Test
