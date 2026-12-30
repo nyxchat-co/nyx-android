@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.ThemeMode
@@ -50,24 +52,28 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * stands for, with the phone's own setting shown as the two halves side by side. One card is
  * selected, with a check as well as a border so the choice does not rest on colour alone; a card
  * is a radio button of one group, as a screen reader and a keyboard read it.
+ *
+ * @param low cards of a window, wide and low, for a page that a computer shows without scrolling
  */
 @Composable
 fun ThemeChoiceCards(
     selected: ThemeMode,
     onSelect: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    low: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
+        horizontalArrangement = Arrangement.spacedBy(if (low) LOW_CARD_GAP else Dimensions.spacingSmall),
     ) {
-        ThemeMode.entries.forEach { mode ->
+        (if (low) LOW_CARD_ORDER else ThemeMode.entries).forEach { mode ->
             ThemeChoiceCard(
                 mode = mode,
                 selected = mode == selected,
                 onSelect = { onSelect(mode) },
+                low = low,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -79,9 +85,10 @@ private fun ThemeChoiceCard(
     mode: ThemeMode,
     selected: Boolean,
     onSelect: () -> Unit,
+    low: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(Dimensions.cornerRadiusXLarge)
+    val shape = RoundedCornerShape(if (low) LOW_CARD_RADIUS else Dimensions.cornerRadiusXLarge)
     val colors = NyxTheme.colors
     Column(
         modifier = modifier
@@ -93,7 +100,7 @@ private fun ThemeChoiceCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(CARD_ASPECT_RATIO)
+                .then(if (low) Modifier.height(LOW_CARD_HEIGHT) else Modifier.aspectRatio(CARD_ASPECT_RATIO))
                 .clip(shape)
                 .border(
                     width = if (selected) Dimensions.borderWidthMedium else Dimensions.borderWidthThin,
@@ -105,9 +112,9 @@ private fun ThemeChoiceCard(
             GlassScene {
                 GlassBackdrop(Modifier.matchParentSize()) {
                     when (mode) {
-                        ThemeMode.DARK -> ThemePreview(NyxDarkColors)
-                        ThemeMode.LIGHT -> ThemePreview(NyxLightColors)
-                        ThemeMode.SYSTEM -> SystemPreview()
+                        ThemeMode.DARK -> ThemePreview(NyxDarkColors, low)
+                        ThemeMode.LIGHT -> ThemePreview(NyxLightColors, low)
+                        ThemeMode.SYSTEM -> SystemPreview(low)
                     }
                 }
                 if (selected) {
@@ -124,7 +131,7 @@ private fun ThemeChoiceCard(
         Text(
             text = stringResource(mode.labelRes()),
             fontFamily = Inter,
-            fontSize = LABEL_SIZE,
+            fontSize = if (low) LOW_LABEL_SIZE else LABEL_SIZE,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = colors.content,
             textAlign = TextAlign.Center,
@@ -134,10 +141,10 @@ private fun ThemeChoiceCard(
 
 /** The phone's own setting: the dark preview on the left half and the light one on the right. */
 @Composable
-private fun SystemPreview() {
+private fun SystemPreview(low: Boolean) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val fullWidth = maxWidth
-        ThemePreview(NyxDarkColors)
+        ThemePreview(NyxDarkColors, low)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -145,20 +152,25 @@ private fun SystemPreview() {
                 .fillMaxHeight()
                 .clipToBounds(),
         ) {
-            ThemePreview(NyxLightColors, modifier = Modifier.requiredWidth(fullWidth).align(Alignment.CenterEnd))
+            ThemePreview(
+                NyxLightColors,
+                low,
+                modifier = if (low) Modifier.wrapContentWidth(Alignment.End, unbounded = true).width(fullWidth) else Modifier.requiredWidth(fullWidth).align(Alignment.CenterEnd),
+            )
         }
     }
 }
 
 /** A small chat in [colors]: a title, a received and a sent bubble, and the message field. */
 @Composable
-private fun ThemePreview(colors: NyxColors, modifier: Modifier = Modifier) {
-    val line = RoundedCornerShape(PREVIEW_LINE_RADIUS)
+private fun ThemePreview(colors: NyxColors, low: Boolean, modifier: Modifier = Modifier) {
+    val line = RoundedCornerShape(if (low) LOW_LINE_RADIUS else PREVIEW_LINE_RADIUS)
+    val bubbleHeight = if (low) LOW_BUBBLE_HEIGHT else PREVIEW_BUBBLE_HEIGHT
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(PREVIEW_PADDING),
+            .padding(if (low) LOW_PREVIEW_PADDING else PREVIEW_PADDING),
         verticalArrangement = Arrangement.spacedBy(PREVIEW_GAP),
     ) {
         Box(
@@ -170,28 +182,36 @@ private fun ThemePreview(colors: NyxColors, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .fillMaxWidth(PREVIEW_RECEIVED_WIDTH)
-                .height(PREVIEW_BUBBLE_HEIGHT)
+                .height(bubbleHeight)
                 .background(colors.content.copy(alpha = PREVIEW_RECEIVED_ALPHA), line),
         )
         Box(
             Modifier
                 .align(Alignment.End)
                 .fillMaxWidth(PREVIEW_SENT_WIDTH)
-                .height(PREVIEW_BUBBLE_HEIGHT)
+                .height(bubbleHeight)
                 .background(colors.accentBrush, line),
         )
-        Box(
-            Modifier
-                .fillMaxWidth(PREVIEW_RECEIVED_WIDTH)
-                .height(PREVIEW_BUBBLE_HEIGHT)
-                .background(colors.content.copy(alpha = PREVIEW_RECEIVED_ALPHA), line),
-        )
+        if (!low) {
+            Box(
+                Modifier
+                    .fillMaxWidth(PREVIEW_RECEIVED_WIDTH)
+                    .height(bubbleHeight)
+                    .background(colors.content.copy(alpha = PREVIEW_RECEIVED_ALPHA), line),
+            )
+        }
         Spacer(Modifier.weight(1f))
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(PREVIEW_FIELD_HEIGHT)
-                .border(Dimensions.borderWidthThin, colors.content.copy(alpha = PREVIEW_FIELD_BORDER_ALPHA), line),
+                .height(if (low) LOW_FIELD_HEIGHT else PREVIEW_FIELD_HEIGHT)
+                .then(
+                    if (low) {
+                        Modifier.background(colors.content.copy(alpha = PREVIEW_RECEIVED_ALPHA), line)
+                    } else {
+                        Modifier.border(Dimensions.borderWidthThin, colors.content.copy(alpha = PREVIEW_FIELD_BORDER_ALPHA), line)
+                    },
+                ),
         )
     }
 }
@@ -217,3 +237,12 @@ private val PREVIEW_TITLE_HEIGHT = Dimensions.spacingSmall
 private val PREVIEW_BUBBLE_HEIGHT = Dimensions.spacingLarge
 private val PREVIEW_FIELD_HEIGHT = Dimensions.spacingLarge
 private val LABEL_SIZE = 14.sp
+private val LOW_CARD_ORDER = listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM)
+private val LOW_CARD_HEIGHT = 132.dp
+private val LOW_CARD_RADIUS = 16.dp
+private val LOW_CARD_GAP = 14.dp
+private val LOW_PREVIEW_PADDING = 14.dp
+private val LOW_BUBBLE_HEIGHT = 18.dp
+private val LOW_FIELD_HEIGHT = 14.dp
+private val LOW_LINE_RADIUS = 6.dp
+private val LOW_LABEL_SIZE = 13.sp

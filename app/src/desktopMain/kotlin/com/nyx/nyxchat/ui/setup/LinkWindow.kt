@@ -1,0 +1,220 @@
+package com.nyx.nyxchat.ui.setup
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.JoinStep
+import com.nyx.nyxchat.domain.devices.LinkRefusal
+import com.nyx.nyxchat.ui.common.toImageBitmap
+import com.nyx.nyxchat.ui.components.GlassButton
+import com.nyx.nyxchat.ui.icons.NyxIcon
+import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.theme.ButtonSize
+import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.transfer.LinkJoinUiState
+import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
+
+private val CodeSide = 328.dp
+private val CodeShape = RoundedCornerShape(16.dp)
+private const val EDGE_ALPHA = 0.3f
+private const val FILL_ALPHA = 0.05f
+
+/** Setup on a computer: the code the phone scans, then the account on its way, or why it does not come. */
+@Composable
+fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
+    }
+    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked)
+}
+
+@Composable
+fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit) {
+    when (state.step) {
+        JoinStep.IDLE, JoinStep.SHOWING_CODE -> CodeStep(state, onRetry, onCancel)
+        // Until the account starts to arrive the phone may still give up, so the way out stays
+        JoinStep.PAIRED -> ArrivingStep(current = 0, onCancel = onCancel)
+        JoinStep.RECEIVING -> ArrivingStep(current = 0)
+        JoinStep.IMPORTING -> ArrivingStep(current = 1)
+        JoinStep.MINTING, JoinStep.DONE -> ArrivingStep(current = 2)
+        JoinStep.FAILED -> if (state.codeFailed) CodeStep(state, onRetry, onCancel) else {
+            ProblemStep(R.string.desktop_setup_failed_title, R.string.desktop_setup_failed, R.string.link_join_try_again, onRetry, onCancel)
+        }
+        JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)
+    }
+}
+
+@Composable
+private fun CodeStep(state: LinkJoinUiState, onRetry: () -> Unit, onCancel: () -> Unit) {
+    SetupFrame(gutter = 32.dp, footer = { CancelButton(onCancel) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                SetupTitle(stringResource(R.string.desktop_setup_link_title))
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Instruction("1", stringResource(R.string.desktop_setup_step_open))
+                    Instruction("2", stringResource(R.string.desktop_setup_step_settings))
+                    Instruction("3", stringResource(R.string.desktop_setup_step_scan))
+                }
+                Row(
+                    modifier = Modifier.height(20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!state.codeFailed) {
+                        SetupSpinner(16.dp)
+                        Text(
+                            text = stringResource(if (state.qr == null) R.string.desktop_setup_making else R.string.desktop_setup_waiting),
+                            style = SetupCaption,
+                            color = NyxTheme.colors.contentSecondary,
+                        )
+                    }
+                }
+            }
+            CodeCard(state, onRetry)
+        }
+    }
+}
+
+@Composable
+private fun Instruction(number: String, text: String) {
+    val style = SetupBody.copy(lineHeight = 21.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(text = number, style = style.copy(fontWeight = FontWeight.SemiBold), color = NyxTheme.colors.content, modifier = Modifier.width(12.dp))
+        Text(text = text, style = style, color = NyxTheme.colors.content)
+    }
+}
+
+@Composable
+private fun CodeCard(state: LinkJoinUiState, onRetry: () -> Unit) {
+    val colors = NyxTheme.colors
+    val code = state.qr.takeIf { !state.codeFailed }
+    if (code != null) {
+        Image(
+            bitmap = remember(code) { code.toImageBitmap() },
+            contentDescription = stringResource(R.string.link_join_qr_content_desc),
+            modifier = Modifier.size(CodeSide).background(colors.paper, CodeShape).padding(13.dp),
+            filterQuality = FilterQuality.None,
+        )
+        return
+    }
+    Box(
+        modifier = Modifier
+            .size(CodeSide)
+            .background(colors.content.copy(alpha = FILL_ALPHA), CodeShape)
+            .border(1.dp, colors.content.copy(alpha = EDGE_ALPHA), CodeShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (state.codeFailed) {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(
+                    text = stringResource(R.string.link_join_code_failed),
+                    style = SetupBody,
+                    color = colors.errorTextSoft,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                GlassButton(text = stringResource(R.string.link_join_try_again), onClick = onRetry, size = ButtonSize.Window, icon = null)
+            }
+        } else {
+            SetupSpinner(32.dp)
+        }
+    }
+}
+
+/** The three stages of the account on its way; those before [current] are done. */
+@Composable
+private fun ArrivingStep(current: Int, onCancel: (() -> Unit)? = null) {
+    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing)
+    SetupFrame(footer = { onCancel?.let { CancelButton(it) } }) {
+        MiddleColumn {
+            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(R.string.desktop_setup_arriving_hint))
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stage(text: String, done: Boolean, running: Boolean) {
+    val colors = NyxTheme.colors
+    Row(
+        modifier = if (running) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            when {
+                done -> NyxIcon(glyph = NyxIcons.Check, contentDescription = null, tint = colors.content, modifier = Modifier.fillMaxSize())
+                running -> SetupSpinner(20.dp)
+            }
+        }
+        Text(
+            text = text,
+            style = if (running) SetupBody.copy(fontWeight = FontWeight.SemiBold) else SetupBody,
+            color = if (running) colors.content else colors.contentSecondary,
+        )
+    }
+}
+
+@Composable
+private fun RefusedStep(refusal: LinkRefusal?, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit) {
+    val again = R.string.link_join_try_again
+    when (refusal) {
+        LinkRefusal.NO_SUBSCRIPTION -> ProblemStep(R.string.desktop_setup_no_subscription_title, R.string.desktop_setup_no_subscription, again, onRetry, onCancel)
+        LinkRefusal.LEVEL_BELOW -> ProblemStep(R.string.desktop_setup_level_below_title, R.string.desktop_setup_level_below, R.string.desktop_setup_change_level, onChangeLevel, onCancel)
+        LinkRefusal.LIMIT -> ProblemStep(R.string.desktop_setup_limit_title, R.string.desktop_setup_limit, again, onRetry, onCancel)
+        LinkRefusal.ALREADY_LINKED -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_already, again, onRetry, onCancel)
+        LinkRefusal.NOT_MAIN, null -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_not_main, again, onRetry, onCancel)
+    }
+}
+
+@Composable
+private fun ProblemStep(title: Int, text: Int, action: Int, onAction: () -> Unit, onCancel: () -> Unit) {
+    SetupFrame(footer = { CancelButton(onCancel) }) {
+        MiddleColumn {
+            SetupHeading(stringResource(title), stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            GlassButton(text = stringResource(action), onClick = onAction, size = ButtonSize.Window, icon = null)
+        }
+    }
+}
+
+@Composable
+private fun MiddleColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(32.dp), content = content)
+}
+
+@Composable
+private fun CancelButton(onCancel: () -> Unit) = SetupTextButton(stringResource(R.string.backup_action_cancel), onCancel)

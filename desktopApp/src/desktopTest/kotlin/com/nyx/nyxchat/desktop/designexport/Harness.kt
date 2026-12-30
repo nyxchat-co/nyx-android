@@ -184,6 +184,7 @@ private val THEMES = listOf(ThemeMode.LIGHT, ThemeMode.DARK)
 internal fun capture(
     shot: Shot,
     heightDp: Int = HEIGHT_DP,
+    widthDp: Int = WIDTH_DP,
     beforeTheme: (ThemeMode) -> Unit = {},
     manualClock: Boolean = false,
     act: SkikoComposeUiTest.() -> Unit = {},
@@ -193,7 +194,7 @@ internal fun capture(
     try {
         for (mode in THEMES) {
             beforeTheme(mode)
-            val scene = SkikoComposeUiTest(WIDTH_DP * DENSITY, heightDp * DENSITY, EmptyCoroutineContext, Density(DENSITY.toFloat()))
+            val scene = SkikoComposeUiTest(widthDp * DENSITY, heightDp * DENSITY, EmptyCoroutineContext, Density(DENSITY.toFloat()))
             run {
                 var original: Throwable? = null
                 try {

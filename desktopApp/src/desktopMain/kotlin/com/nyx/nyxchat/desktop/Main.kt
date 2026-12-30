@@ -8,8 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.nyx.nyxchat.R
@@ -36,7 +38,6 @@ import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.desktop.shell.WindowClose
 import com.nyx.nyxchat.resources.AndroidResources
 import java.awt.Desktop
-import java.awt.Dimension
 import java.awt.desktop.AppReopenedListener
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -136,7 +137,8 @@ fun main(args: Array<String>) {
     val mac = System.getProperty("os.name").startsWith("Mac")
     val startRoute = runBlocking { component.openingRoute() }
     application {
-        val windowState = rememberWindowState(width = 1000.dp, height = 720.dp)
+        var setup by remember { mutableStateOf(isSetupRoute(startRoute)) }
+        val windowState = rememberWindowState(size = windowSize(setup), position = WindowPosition(Alignment.Center))
         val scope = rememberCoroutineScope()
         val quit: () -> Unit = {
             scope.launch {
@@ -210,7 +212,7 @@ fun main(args: Array<String>) {
             visible = windowShown && !windowHidden,
             onPreviewKeyEvent = { handleShortcut(it, mac, component.shellCommands::run) },
         ) {
-            window.minimumSize = Dimension(420, 560)
+            remember(setup) { window.applyForm(setup, mac) }
             if (mac) ShortcutMenuBar(locale, component.shellCommands::run)
             DisposableEffect(window) {
                 window.acceptMediaDrops(component.composerInbox::offer)
@@ -256,7 +258,17 @@ fun main(args: Array<String>) {
                 window.addWindowFocusListener(focus)
                 onDispose { window.removeWindowFocusListener(focus) }
             }
-            DesktopRoot(component, startRoute)
+            DesktopRoot(
+                component = component,
+                startRoute = startRoute,
+                setupTopInset = if (mac) MacTitleBarHeight else 0.dp,
+                onSetupShown = { shown ->
+                    if (shown != setup) {
+                        setup = shown
+                        windowState.resizeFor(shown)
+                    }
+                },
+            )
         }
         ScreenShareStopWindow(component)
     }

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.privacylevel
 
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
 import com.nyx.nyxchat.domain.backup.RestoreMode
 import com.nyx.nyxchat.domain.push.model.GooglePush
@@ -9,11 +10,13 @@ import com.nyx.nyxchat.domain.push.usecase.GetBackgroundDeliverySettingUseCase
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.ChooseInitialPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import com.nyx.nyxchat.ui.Destinations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,6 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -46,11 +50,15 @@ class PrivacyLevelSetupViewModelTest {
     }
 
     private val flow = RestoreFlowStore()
+    private val sessionOpen = MutableStateFlow(false)
+    private val authState: AuthenticationStateManager = mock { on { isAuthenticated } doReturn sessionOpen }
 
     private fun viewModel(routes: FakeMediatorRouteRepository = this.routes) = PrivacyLevelSetupViewModel(
         ChooseInitialPrivacyLevelUseCase(routes, mock<PushRegistrationRepository>(), SetStayConnectedUseCase(FakeStayConnectedRepository())),
         GetBackgroundDeliverySettingUseCase(delivery),
         flow,
+        SetPrivacyLevelUseCase(routes, mock(), SetStayConnectedUseCase(FakeStayConnectedRepository())),
+        authState,
     )
 
     @Test
@@ -93,6 +101,22 @@ class PrivacyLevelSetupViewModelTest {
             assertTrue("$level", routes.isLevelChosen && routes.privacyLevel.value == level)
             assertTrue(viewModel.uiState.value.done)
         }
+    }
+
+    @Test
+    fun `with a session open Continue changes the level and moves the connection, and is no first choice`() = runTest(dispatcher) {
+        val routes = FakeMediatorRouteRepository()
+        routes.startAt(PrivacyLevel.STANDARD)
+        sessionOpen.value = true
+        val viewModel = viewModel(routes)
+        viewModel.onLevelSelected(PrivacyLevel.TOR)
+
+        viewModel.onContinueClicked()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.isReturn)
+        assertEquals(listOf(PrivacyLevel.TOR), routes.calls)
+        assertTrue(viewModel.uiState.value.done)
     }
 
     @Test

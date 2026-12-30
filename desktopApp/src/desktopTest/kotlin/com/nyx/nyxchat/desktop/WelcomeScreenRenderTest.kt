@@ -1,11 +1,16 @@
 package com.nyx.nyxchat.desktop
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import com.nyx.nyxchat.ui.Destinations
 import java.nio.file.Files
@@ -40,6 +45,33 @@ class WelcomeScreenRenderTest {
         val image = onNodeWithText("Link to my account").captureToImage()
         val pixels = IntArray(image.width * image.height).also { image.readPixels(it) }
         assertTrue(pixels.toSet().size > 1)
+    }
+
+    @Test
+    fun `the PIN is typed on the keyboard, a mismatch says so, and the level and the look follow`() = runComposeUiTest {
+        setContent { DesktopRoot(testComponent(root), Destinations.PIN_CODE_SET_UP) }
+        type("123456")
+        waitForText("Confirm PIN")
+        type("654321")
+        waitForText("Set a PIN")
+        waitForText("PINs don't match")
+
+        type("123456")
+        waitForText("Confirm PIN")
+        type("123456")
+        waitForText("Choose your privacy level")
+        onNodeWithText("Standard").performClick()
+        onNodeWithText("Continue").performClick()
+        waitForText("Choose how Nyx looks")
+    }
+
+    private fun ComposeUiTest.waitForText(text: String) =
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun ComposeUiTest.type(digits: String) {
+        waitForIdle()
+        val keys = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
+        digits.forEach { digit -> onNode(isFocused()).performKeyInput { pressKey(keys[digit.digitToInt()]) } }
     }
 
     @Test

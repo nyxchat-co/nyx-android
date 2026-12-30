@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,8 @@ import com.nyx.nyxchat.ui.modal.GlobalModalsOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyEvent
@@ -89,23 +92,35 @@ import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.navigation.handleNavigationEvent
 import com.nyx.nyxchat.ui.login.LogInScreen
-import com.nyx.nyxchat.ui.pinsetup.PinSetupScreen
-import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupScreen
 import com.nyx.nyxchat.ui.settings.LinkedHistorySection
 import com.nyx.nyxchat.ui.settings.SettingsScreen
 import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
+import com.nyx.nyxchat.ui.setup.AppearanceWindow
+import com.nyx.nyxchat.ui.setup.LinkWindow
+import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
+import com.nyx.nyxchat.ui.setup.PinSetupWindow
+import com.nyx.nyxchat.ui.setup.PrivacyLevelWindow
+import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
-import com.nyx.nyxchat.ui.transfer.LinkJoinScreen
-import com.nyx.nyxchat.ui.welcome.WelcomeScreen
+import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
+/**
+ * @param setupTopInset the room kept free above a step of the setup, for window buttons that lie over the content
+ * @param onSetupShown told whether the open screen is a step of the setup, each time that changes
+ */
 @Composable
-fun DesktopRoot(component: DesktopComponent, startRoute: String) {
+fun DesktopRoot(
+    component: DesktopComponent,
+    startRoute: String,
+    setupTopInset: Dp = 0.dp,
+    onSetupShown: (Boolean) -> Unit = {},
+) {
     val locale by component.languages.locale.collectAsState()
     val themeMode by component.observeThemeMode().collectAsState()
     val messageTextSize by component.observeMessageTextSize().collectAsState()
@@ -132,14 +147,19 @@ fun DesktopRoot(component: DesktopComponent, startRoute: String) {
         LocalMessageTextSize provides messageTextSize,
         LocalScreenSecurity provides screenSecurity,
         LocalInAppNotifier provides component.inApp,
+        LocalSetupTopInset provides setupTopInset,
     ) {
         MyApplicationTheme(themeMode = themeMode) {
             GlassScene {
                 val route by navController.currentBackStackEntryAsState()
-                val signedIn = route?.destination?.route == Destinations.HOME
+                val shownRoute = route?.destination?.route
+                val signedIn = shownRoute == Destinations.HOME
+                val inSetup = isSetupRoute(shownRoute ?: startRoute)
+                val setupShown by rememberUpdatedState(onSetupShown)
+                LaunchedEffect(inSetup) { setupShown(inSetup) }
                 val modals = component.globalModals
-                Column(Modifier.fillMaxSize()) {
-                    AppBanners()
+                Column(Modifier.fillMaxSize().background(NyxTheme.colors.background)) {
+                    Column(Modifier.insetTopWhenShown(if (inSetup) setupTopInset else 0.dp)) { AppBanners() }
                     if (signedIn) {
                         val os = remember { System.getProperty("os.name") }
                         SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) })
@@ -196,11 +216,12 @@ private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navCon
 
 /** The screens of the window itself: the way in, and [home], the two-pane shell. */
 internal fun NavGraphBuilder.windowDestinations(navigationHandler: NavigationHandler, home: @Composable () -> Unit) {
-    composable(Destinations.WELCOME) { WelcomeScreen(navigationHandler) }
+    composable(Destinations.WELCOME) { WelcomeWindow(navigationHandler) }
     composable(Destinations.LOGIN) { LogInScreen(navigationHandler, routeToResume = { null }) }
-    composable(Destinations.PIN_CODE_SET_UP) { PinSetupScreen(navigationHandler) }
-    composable(Destinations.PRIVACY_LEVEL_SETUP) { PrivacyLevelSetupScreen(navigationHandler) }
-    composable(Destinations.LINK_JOIN) { LinkJoinScreen(navigationHandler) }
+    composable(Destinations.PIN_CODE_SET_UP) { PinSetupWindow(navigationHandler) }
+    composable(Destinations.PRIVACY_LEVEL_SETUP) { PrivacyLevelWindow(navigationHandler) }
+    composable(Destinations.APPEARANCE_SETUP) { AppearanceWindow(navigationHandler) }
+    composable(Destinations.LINK_JOIN) { LinkWindow(navigationHandler) }
     composable(Destinations.HOME) { home() }
 }
 

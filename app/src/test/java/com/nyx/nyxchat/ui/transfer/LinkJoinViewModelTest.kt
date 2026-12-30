@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.transfer
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
+import com.nyx.nyxchat.domain.backup.RestoreMode
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
@@ -11,6 +12,8 @@ import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,10 +22,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -31,7 +37,9 @@ import org.mockito.kotlin.whenever
 class LinkJoinViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val join: JoinAccountUseCase = mock()
-    private val authState: AuthenticationStateManager = mock()
+    private val sessionOpen = MutableStateFlow(false)
+    private val authState: AuthenticationStateManager = mock { on { isAuthenticated } doReturn sessionOpen }
+    private val flow = RestoreFlowStore()
 
     @Before
     fun setUp() {
@@ -45,7 +53,7 @@ class LinkJoinViewModelTest {
 
     private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
 
-    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), RestoreFlowStore(), authState, dispatcher)
+    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), flow, authState, dispatcher)
 
     @Test
     fun `the session opens before the first code and only once across a retry`() = runTest(dispatcher) {
@@ -85,6 +93,26 @@ class LinkJoinViewModelTest {
         advanceUntilIdle()
 
         verify(authState, times(1)).onSetupAbandoned()
+    }
+
+    @Test
+    fun `a change of the level keeps the session and the link mode, and the next code does not open the session again`() = runTest(dispatcher) {
+        flow.choose(RestoreMode.LinkDevice)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        sessionOpen.value = true
+
+        viewModel.onChangeLevelClicked()
+        advanceUntilIdle()
+
+        assertEquals(LinkJoinEvent.GoPrivacyLevel, viewModel.events.first())
+        verify(join).cancel()
+        verify(authState, never()).onSetupAbandoned()
+        assertEquals(RestoreMode.LinkDevice, flow.mode.value)
+
+        viewModel()
+        advanceUntilIdle()
+        verify(authState, times(1)).onSetupCompleted()
     }
 
     @Test

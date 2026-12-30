@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_setup_need_phone">スマートフォンにNyxが必要です。</string>
+    <string name="desktop_setup_pin_again">同じPINをもう一度入力してください。</string>
+    <string name="desktop_setup_level_subtitle">スマートフォンと同じレベルを選んでください。</string>
+    <string name="desktop_setup_level_standard">最速です。サーバーにはIPアドレスが見えます。</string>
+    <string name="desktop_setup_level_medium">メッセージと連絡先はTor経由になります。</string>
+    <string name="desktop_setup_level_maximum">「中」に加え、連絡先ごとに別のメールボックスを使い、誰と話しているかをサーバーから隠します。低速です。</string>
+    <string name="desktop_setup_link_title">このパソコンをリンク</string>
+    <string name="desktop_setup_step_open">スマートフォンでNyxを開く</string>
+    <string name="desktop_setup_step_settings">「設定」の「リンクされたデバイス」を開く</string>
+    <string name="desktop_setup_step_scan">「デバイスをリンク」を押してこのコードをスキャン</string>
+    <string name="desktop_setup_waiting">スマートフォンを待っています</string>
+    <string name="desktop_setup_making">コードを作成中</string>
+    <string name="desktop_setup_arriving_title">アカウントを転送しています</string>
+    <string name="desktop_setup_arriving_hint">スマートフォンとこのパソコンでNyxを開いたままにしてください。</string>
+    <string name="desktop_setup_receiving">アカウントを受信中</string>
+    <string name="desktop_setup_preparing">チャットを準備中</string>
+    <string name="desktop_setup_no_subscription_title">アカウントにサブスクリプションが必要です</string>
+    <string name="desktop_setup_no_subscription">パソコンのリンクはサブスクリプションに含まれます。スマートフォンのNyxで登録してから、もう一度お試しください。</string>
+    <string name="desktop_setup_level_below_title">スマートフォンのレベルの方が高くなっています</string>
+    <string name="desktop_setup_level_below">このパソコンで同じプライバシーレベルを選び、もう一度リンクしてください。</string>
+    <string name="desktop_setup_change_level">プライバシーレベルを変更</string>
+    <string name="desktop_setup_limit_title">すでに5台の端末があります</string>
+    <string name="desktop_setup_limit">スマートフォンのNyxで1台を削除してから、もう一度お試しください。</string>
+    <string name="desktop_setup_failed_title">アカウントが届きませんでした</string>
+    <string name="desktop_setup_failed">途中で問題が発生しました。新しいコードでもう一度お試しください。</string>
+    <string name="desktop_setup_refused_title">このパソコンはリンクされませんでした</string>
+</resources>
