@@ -5,14 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +47,13 @@ import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.components.ListEntryRow
 import com.nyx.nyxchat.ui.components.SearchEmptyState
 import com.nyx.nyxchat.ui.components.SearchHeader
+import com.nyx.nyxchat.ui.components.TabHeader
+import com.nyx.nyxchat.ui.components.TabHeaderState
+import com.nyx.nyxchat.ui.components.TabScaffold
 import com.nyx.nyxchat.ui.components.glassBlur
+import com.nyx.nyxchat.ui.components.offsetFromTop
+import com.nyx.nyxchat.ui.components.rememberTabHeaderState
+import com.nyx.nyxchat.ui.components.stayAtTop
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -102,42 +108,55 @@ fun WhistlesScreen(
                     },
                 ),
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
+            val listState = if (!uiState.isSearchActive && uiState.shouldShowWhistles) rememberLazyListState() else null
+            // The search has a bar of its own, above what it finds
+            val header = rememberTabHeaderState(collapses = !uiState.isSearchActive) { listState?.offsetFromTop() ?: 0 }
+            TabScaffold(
+                state = header,
+                header = {
+                    if (uiState.isSearchActive) {
+                        if (isSelecting) {
+                            SelectionTopBar(
+                                count = selectionState.count,
+                                onExit = viewModel.selection::exit,
+                                onSelectAll = viewModel::onSelectAllClicked,
+                            )
+                        } else {
+                            SearchHeader(
+                                query = uiState.searchQuery,
+                                onQueryChange = viewModel::onSearchQueryChanged,
+                                onBack = viewModel::onSearchDeactivated,
+                                placeholder = stringResource(R.string.search_whistles),
+                            )
+                        }
+                    } else {
+                        TabHeader(
+                            title = stringResource(R.string.whistles_title),
+                            state = header,
+                            selection = if (isSelecting) {
+                                {
+                                    SelectionTopBar(
+                                        count = selectionState.count,
+                                        onExit = viewModel.selection::exit,
+                                        onSelectAll = viewModel::onSelectAllClicked,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            actions = { SearchButton(viewModel::onSearchActivated) },
+                        )
+                    }
+                },
             ) {
-                // Header
-                if (isSelecting) {
-                    SelectionTopBar(
-                        count = selectionState.count,
-                        onExit = viewModel.selection::exit,
-                        onSelectAll = viewModel::onSelectAllClicked,
-                    )
-                } else if (uiState.isSearchActive) {
-                    SearchHeader(
-                        query = uiState.searchQuery,
-                        onQueryChange = viewModel::onSearchQueryChanged,
-                        onBack = viewModel::onSearchDeactivated,
-                        placeholder = stringResource(R.string.search_whistles),
-                    )
-                } else {
-                    HeaderSection(
-                        isCompactMode = uiState.shouldShowCompactHeader,
-                        onSearchClick = viewModel::onSearchActivated,
-                    )
-                }
-
-                // Content
                 when {
                     uiState.showSearchEmptyState -> {
-                        SearchEmptyState(
-                            query = uiState.searchQuery,
-                            modifier = Modifier.weight(1f),
-                        )
+                        SearchEmptyState(query = uiState.searchQuery)
                     }
                     uiState.shouldShowEmptyState -> {
                         EmptyStateSection(
                             onBrowseClick = viewModel::onNewWhistleSelected,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.padding(header.contentPadding()),
                         )
                     }
                     uiState.shouldShowWhistles || uiState.isSearchActive -> {
@@ -148,7 +167,8 @@ fun WhistlesScreen(
                             onWhistleLongClick = viewModel::onWhistleLongPressed,
                             selectedIds = selectedIds,
                             searchQuery = uiState.searchQuery,
-                            modifier = Modifier.weight(1f),
+                            listState = listState ?: rememberLazyListState(),
+                            header = header,
                             bottomContentPadding = bottomContentPadding,
                             archivedCount = if (uiState.isSearchActive) 0 else uiState.archivedCount,
                             onArchivedClick = viewModel::onArchivedWhistlesRowClicked,
@@ -158,8 +178,8 @@ fun WhistlesScreen(
                         if (uiState.isLoadingWhistles) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
+                                    .padding(header.contentPadding())
+                                    .fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(
@@ -171,7 +191,7 @@ fun WhistlesScreen(
                         } else {
                             EmptyStateSection(
                                 onBrowseClick = viewModel::onNewWhistleSelected,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.padding(header.contentPadding()),
                             )
                         }
                     }
@@ -234,43 +254,16 @@ fun WhistlesScreen(
     ConversationSelectionDialogs(selection = viewModel.selection, hazeState = effectiveModalHazeState)
 }
 
+// Always there, as on Chats: the header looks the same with or without whistles
 @Composable
-private fun HeaderSection(
-    isCompactMode: Boolean,
-    onSearchClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = Dimensions.contentPaddingHorizontal,
-                vertical = if (isCompactMode) {
-                    Dimensions.tabHeaderVerticalPaddingCompact
-                } else {
-                    Dimensions.tabHeaderVerticalPadding
-                },
-            ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.whistles_title),
-            fontSize = if (isCompactMode) 24.sp else 36.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = tracked(if (isCompactMode) (-1.2).sp else (-1.8).sp),
-            fontFamily = BricolageGrotesque,
+private fun SearchButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        NyxIcon(
+            glyph = NyxIcons.Search,
+            contentDescription = stringResource(R.string.search_whistles),
+            modifier = Modifier.size(Dimensions.iconSizeMedium),
+            tint = MaterialTheme.colorScheme.onBackground,
         )
-
-        // Always there, as on Chats: the header looks the same with or without whistles
-        IconButton(onClick = onSearchClick) {
-            NyxIcon(
-                glyph = NyxIcons.Search,
-                contentDescription = stringResource(R.string.search_whistles),
-                modifier = Modifier.size(Dimensions.iconSizeMedium),
-                tint = MaterialTheme.colorScheme.onBackground,
-            )
-        }
     }
 }
 
@@ -281,6 +274,8 @@ private fun WhistlesListSection(
     onWhistleClick: (String) -> Unit,
     onWhistleLongClick: (Conversation) -> Unit,
     selectedIds: Set<String>,
+    listState: LazyListState,
+    header: TabHeaderState,
     modifier: Modifier = Modifier,
     searchQuery: String = "",
     bottomContentPadding: Dp = Dimensions.bottomNavHeight,
@@ -293,14 +288,16 @@ private fun WhistlesListSection(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.padding(Dimensions.emptyStatePadding),
+                modifier = Modifier.padding(header.contentPadding()).padding(Dimensions.emptyStatePadding),
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = WhistleDefaults.PROGRESS_ALPHA),
             )
         } else {
+            listState.stayAtTop(header)
             GlassBackdrop(Modifier.fillMaxSize()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
+                    state = listState,
+                    contentPadding = header.contentPadding(
                         top = Dimensions.tabListTopPadding,
                         // Clears the translucent nav bar the list scrolls behind
                         bottom = bottomContentPadding + Dimensions.bottomBarContentSpacing,

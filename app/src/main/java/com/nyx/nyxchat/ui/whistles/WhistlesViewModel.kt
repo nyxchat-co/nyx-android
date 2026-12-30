@@ -233,9 +233,6 @@ data class WhistlesUiState(
     private val hasAnyWhistle: Boolean
         get() = filteredWhistles.isNotEmpty() || archivedCount > 0
 
-    val shouldShowCompactHeader: Boolean
-        get() = hasAnyWhistle && !isLoadingWhistles && !isSearchActive
-
     val shouldShowEmptyState: Boolean
         get() = !isSearchActive && !hasAnyWhistle && !isLoadingWhistles
 
