@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.security.usecase
 
+import com.nyx.nyxchat.domain.security.model.DeviceIntegrity
 import com.nyx.nyxchat.domain.security.repository.DeviceIntegrityRepository
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -16,10 +17,10 @@ class AcknowledgeDeviceIntegrityRiskUseCaseTest {
     private val useCase = AcknowledgeDeviceIntegrityRiskUseCase(repository)
 
     @Test
-    fun `records the risk acknowledgement`() {
-        useCase()
+    fun `records the acknowledgement of the finding it is given`() {
+        useCase(DeviceIntegrity.Finding.DEBUGGER)
 
-        verify(repository).acknowledgeRisk()
+        verify(repository).acknowledgeRisk(DeviceIntegrity.Finding.DEBUGGER)
         verifyNoMoreInteractions(repository)
     }
 }

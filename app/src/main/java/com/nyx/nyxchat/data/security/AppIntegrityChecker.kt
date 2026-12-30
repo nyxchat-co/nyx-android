@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.security.model.DeviceIntegrity.Finding
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -80,6 +81,7 @@ constructor(
         val currentPackage = context.packageName
         return IntegrityCheck(
             name = "Package Name",
+            finding = Finding.APP_CHANGED,
             passed = currentPackage == EXPECTED_PACKAGE_NAME,
             details = "Current: $currentPackage",
         )
@@ -94,6 +96,7 @@ constructor(
 
         return IntegrityCheck(
             name = DEBUGGABLE,
+            finding = Finding.TEST_BUILD,
             passed = !isDebuggable || BuildConfig.DEBUG,
             details = if (isDebuggable) "App is debuggable" else "App is not debuggable",
         )
@@ -134,6 +137,7 @@ constructor(
 
         return IntegrityCheck(
             name = HOOKS,
+            finding = Finding.INJECTED_TOOL,
             passed = detectedHooks.isEmpty(),
             details =
             if (detectedHooks.isEmpty()) {
@@ -178,6 +182,7 @@ constructor(
 
         return IntegrityCheck(
             name = "Emulator Detection",
+            finding = Finding.EMULATOR,
             passed = emulatorIndicators.isEmpty() || BuildConfig.DEBUG,
             details =
             if (emulatorIndicators.isEmpty()) {
@@ -196,6 +201,7 @@ constructor(
 
         return IntegrityCheck(
             name = DEBUGGER,
+            finding = Finding.DEBUGGER,
             passed = !isDebuggerConnected || BuildConfig.DEBUG,
             details = if (isDebuggerConnected) "Debugger is attached" else "No debugger detected",
         )
@@ -239,6 +245,7 @@ constructor(
         val name: String,
         val passed: Boolean,
         val details: String,
+        val finding: Finding,
     )
 
     /**

@@ -14,7 +14,7 @@ import javax.inject.Singleton
 
 /**
  * [DeviceIntegrityRepository] over [SecurityManager], which runs the checks and applies the
- * security policy, and [SecurityPreferences], which holds the user's risk acknowledgement.
+ * security policy, and [SecurityPreferences], which holds the findings the user accepted.
  *
  * @property ioDispatcher Where the security checks run, since they fork processes and make binder
  *   calls; `Dispatchers.IO` in production, a test dispatcher in unit tests
@@ -42,8 +42,10 @@ constructor(
 
     override fun isAppUsageAllowed(): Boolean = securityManager.shouldAllowAppUsage()
 
-    override fun acknowledgeRisk() {
-        securityPreferences.setUserAcknowledgedRisk(true)
+    override fun acknowledgedFindings(): Set<DeviceIntegrity.Finding> = securityPreferences.acknowledgedFindings()
+
+    override fun acknowledgeRisk(finding: DeviceIntegrity.Finding) {
+        securityPreferences.acknowledge(finding)
     }
 
     private fun SecurityManager.SecurityState.toDomain() = DeviceIntegrity(
@@ -53,6 +55,7 @@ constructor(
         threatLevel = threatLevel.toDomain(),
         rootDetails = rootDetails,
         integrityDetails = integrityDetails,
+        findings = findings,
     )
 
     private fun SecurityManager.ThreatLevel.toDomain() = when (this) {
