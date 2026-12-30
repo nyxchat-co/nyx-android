@@ -90,7 +90,7 @@ import com.nyx.nyxchat.utils.rememberPlatformContext
  * @param onVoicePlay the play or pause control; null leaves the chip a label only.
  * @param onVoiceSeek a tap or a drag on the track, as a fraction of the note's length.
  * @param onVoiceSpeedCycle a tap on the speed chip.
- * @param viewOnceOffered whether the selection can go view-once, which shows the "View once" row.
+ * @param viewOnceOffered whether the "View once" row shows: the selection can go view-once, or the switch is on.
  * @param viewOnce the state of that row.
  * @param onViewOnceChange the row was flipped.
  * @param surface the glass a voice note's chip and its warning stand on, given the shape to clip
