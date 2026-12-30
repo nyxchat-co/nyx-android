@@ -19,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.window.settings.SettingsTopic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -51,6 +52,7 @@ class SettingsSectionTest {
                             pane = {
                                 composable("chat/Amy") { Text("Open chat Amy") }
                                 composable(SETTINGS_PANE) { Text("Front page") }
+                                composable(SettingsTopic.CHATS.route) { Text("Chats page") }
                                 composable("security") { Text("Security page") }
                                 composable("privacy") { Text("Privacy page") }
                                 composable(CALLS_PANE) { Text("No calls chosen") }
@@ -98,6 +100,18 @@ class SettingsSectionTest {
 
         assertFalse(navigation.holds(SETTINGS_PANE))
         onNodeWithText("No calls chosen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a chat that is deleted below Settings leaves the open page on the screen`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        act { openSettings() }
+        act { openSettingsPage(SettingsTopic.CHATS.route) }
+
+        act { popInPane("chat/Amy", inclusive = true) }
+
+        onNodeWithText("Chats page").assertIsDisplayed()
+        assertFalse(navigation.holds("chat/Amy"))
     }
 
     @Test

@@ -110,6 +110,7 @@ class ModalHazeTest {
                     CompositionLocalProvider(LocalModalHaze provides modal) {
                         SecurityWarningDialog(
                             securityState = DeviceIntegrity(isSecure = false, isRooted = true, threatLevel = level),
+                            finding = DeviceIntegrity.Finding.ROOTED,
                             onAcknowledge = {},
                             onDismiss = {},
                             onExitApp = {},

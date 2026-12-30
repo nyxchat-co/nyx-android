@@ -52,6 +52,7 @@ class DeviceIntegrityRepositoryImplTest {
                     lastCheckTime = 1_234L,
                     rootDetails = listOf("SU_BINARY", "MAGISK"),
                     integrityDetails = listOf("SIGNATURE"),
+                    findings = setOf(DeviceIntegrity.Finding.ROOTED),
                 ),
             ),
         )
@@ -66,6 +67,7 @@ class DeviceIntegrityRepositoryImplTest {
                 threatLevel = DeviceIntegrity.ThreatLevel.CRITICAL,
                 rootDetails = listOf("SU_BINARY", "MAGISK"),
                 integrityDetails = listOf("SIGNATURE"),
+                findings = setOf(DeviceIntegrity.Finding.ROOTED),
             ),
             integrity,
         )
@@ -153,10 +155,13 @@ class DeviceIntegrityRepositoryImplTest {
     }
 
     @Test
-    fun `stores the risk acknowledgement in the security preferences`() {
-        repository.acknowledgeRisk()
+    fun `stores and reads the acknowledgements in the security preferences`() {
+        whenever(securityPreferences.acknowledgedFindings()).thenReturn(setOf(DeviceIntegrity.Finding.ROOTED))
 
-        verify(securityPreferences).setUserAcknowledgedRisk(true)
+        repository.acknowledgeRisk(DeviceIntegrity.Finding.DEBUGGER)
+
+        verify(securityPreferences).acknowledge(DeviceIntegrity.Finding.DEBUGGER)
+        assertEquals(setOf(DeviceIntegrity.Finding.ROOTED), repository.acknowledgedFindings())
         verifyNoInteractions(securityManager)
     }
 }

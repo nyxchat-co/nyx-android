@@ -82,13 +82,20 @@
     <string name="button_i_understand">I Understand</string>
 
     <!-- Security warning -->
-    <string name="security_title_phone_unsafe">This phone may not be safe</string>
-    <string name="security_msg_phone_rooted">It looks rooted, so other apps could read your messages in Nyx.</string>
-    <string name="security_msg_app_watched">Another program may be watching Nyx and could read your messages.</string>
+    <string name="security_title_phone_rooted">This phone looks rooted</string>
+    <string name="security_msg_phone_rooted">On a rooted phone, other apps could read your messages in Nyx.</string>
     <string name="security_title_phone_blocked">Nyx can\'t open on this phone</string>
     <string name="security_msg_phone_blocked">The phone is rooted, so other apps could read your messages in Nyx.</string>
     <string name="security_title_app_changed">This isn\'t the original Nyx</string>
     <string name="security_msg_app_changed">Someone has changed this app. Delete it and install Nyx again from nyxchat.co.</string>
+    <string name="security_title_injected_tool">Another tool is running inside Nyx</string>
+    <string name="security_msg_injected_tool">It can read your messages and change what Nyx does. Don\'t use Nyx on this phone until it is removed.</string>
+    <string name="security_title_debugger">A debugger is connected to Nyx</string>
+    <string name="security_msg_debugger">It can read your messages while it is connected. Unplug the phone from the computer, then close Nyx and open it again.</string>
+    <string name="security_title_test_build">This is a developer version of Nyx</string>
+    <string name="security_msg_test_build">Other programs can look inside it and read your messages. If you didn\'t build it yourself, delete it and install Nyx from nyxchat.co.</string>
+    <string name="security_title_emulator">Nyx is running on an emulator</string>
+    <string name="security_msg_emulator">The computer that runs it can read your messages. Use Nyx on a real phone.</string>
 
     <!-- Message Screen -->
 

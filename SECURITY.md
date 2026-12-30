@@ -440,7 +440,8 @@ Other keys are derived from them or live in the Keystore:
 no hit and rises with the number of hits (`AppConstants.Security.RootDetectionConfidence`).
 `SecurityManager` turns it and the integrity result into a threat level. A low level shows nothing, a medium
 one shows a warning the user can accept, and a high or critical one shows a warning whose only way on is to
-leave the app. Nothing erases data.
+leave the app. Nothing erases data. Acceptance is per finding, and a tool inside the app or a debugger is
+asked about again at every start.
 
 ### Anti-Tampering
 

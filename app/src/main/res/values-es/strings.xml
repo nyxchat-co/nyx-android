@@ -64,13 +64,20 @@
     <string name="button_i_understand">Entiendo</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">Es posible que este teléfono no sea seguro</string>
-    <string name="security_msg_phone_rooted">Parece tener root, así que otras apps podrían leer tus mensajes en Nyx.</string>
-    <string name="security_msg_app_watched">Puede que otro programa esté vigilando Nyx y pueda leer tus mensajes.</string>
+    <string name="security_title_phone_rooted">Este teléfono parece tener root</string>
+    <string name="security_msg_phone_rooted">En un teléfono con root, otras apps podrían leer tus mensajes en Nyx.</string>
     <string name="security_title_phone_blocked">Nyx no se puede abrir en este teléfono</string>
     <string name="security_msg_phone_blocked">El teléfono tiene root, así que otras apps podrían leer tus mensajes en Nyx.</string>
     <string name="security_title_app_changed">Este no es el Nyx original</string>
     <string name="security_msg_app_changed">Alguien ha modificado esta app. Bórrala e instala Nyx de nuevo desde nyxchat.co.</string>
+    <string name="security_title_injected_tool">Otra herramienta está funcionando dentro de Nyx</string>
+    <string name="security_msg_injected_tool">Puede leer tus mensajes y cambiar lo que hace Nyx. No uses Nyx en este teléfono hasta que se elimine.</string>
+    <string name="security_title_debugger">Hay un depurador conectado a Nyx</string>
+    <string name="security_msg_debugger">Puede leer tus mensajes mientras está conectado. Desconecta el teléfono del ordenador y, después, cierra Nyx y vuelve a abrirlo.</string>
+    <string name="security_title_test_build">Esta es una versión de desarrollo de Nyx</string>
+    <string name="security_msg_test_build">Otros programas pueden mirar en su interior y leer tus mensajes. Si no la compilaste tú, bórrala e instala Nyx desde nyxchat.co.</string>
+    <string name="security_title_emulator">Nyx se está ejecutando en un emulador</string>
+    <string name="security_msg_emulator">El ordenador que lo ejecuta puede leer tus mensajes. Usa Nyx en un teléfono real.</string>
 
     <!-- Message Screen -->
 

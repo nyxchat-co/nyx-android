@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.security
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.nyx.nyxchat.domain.security.model.DeviceIntegrity.Finding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,22 @@ class AppIntegrityCheckerTest {
     }
 
     @Test
+    fun `should report each check as its own finding`() {
+        val findings = AppIntegrityChecker(ApplicationProvider.getApplicationContext()).checkIntegrity().checks.associate { it.name to it.finding }
+
+        assertEquals(
+            mapOf(
+                "Package Name" to Finding.APP_CHANGED,
+                "Debuggable Flag" to Finding.TEST_BUILD,
+                "Hooking Frameworks" to Finding.INJECTED_TOOL,
+                "Emulator Detection" to Finding.EMULATOR,
+                "Debugger Detection" to Finding.DEBUGGER,
+            ),
+            findings,
+        )
+    }
+
+    @Test
     fun `should not take a class of Android itself for a hooking framework`() {
         Class.forName("com.android.internal.os.ZygoteInit")
 
@@ -41,7 +58,10 @@ class AppIntegrityCheckerTest {
             "Emulator Detection" to AppIntegrityChecker.RiskLevel.LOW,
         )
 
-        val actual = expected.keys.associateWith { checker.calculateRiskLevel(listOf(AppIntegrityChecker.IntegrityCheck(it, passed = false, details = ""))) }
+        val findings = checker.checkIntegrity().checks.associate { it.name to it.finding }
+        val actual = expected.keys.associateWith {
+            checker.calculateRiskLevel(listOf(AppIntegrityChecker.IntegrityCheck(it, passed = false, details = "", finding = findings.getValue(it))))
+        }
 
         assertEquals(expected, actual)
     }

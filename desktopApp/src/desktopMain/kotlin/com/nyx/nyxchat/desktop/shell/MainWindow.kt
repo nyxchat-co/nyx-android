@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -54,13 +55,8 @@ internal fun MainWindow(
     var hasChats by remember { mutableStateOf(false) }
     val entry by paneNavigation.currentBackStackEntryAsState()
     val settings = remember(entry) { paneNavigation.entryOf(SETTINGS_PANE) }
-    val section = remember(entry) {
-        when {
-            settings != null -> BottomNavItem.SETTINGS
-            paneNavigation.holds(CALLS_PANE) -> BottomNavItem.CALLS
-            else -> BottomNavItem.CHATS
-        }
-    }
+    val section = remember(entry) { paneNavigation.section() }
+    val lists = rememberSaveableStateHolder()
     val keys = remember { listOf(if (System.getProperty("os.name").startsWith("Mac")) "Cmd" else "Ctrl", "K") }
     var goingToChat by remember { mutableStateOf(false) }
     LaunchedEffect(commands) {
@@ -73,30 +69,26 @@ internal fun MainWindow(
                 WindowRail(
                     selected = section,
                     unread = unread,
-                    onSelect = { item ->
-                        when {
-                            item == BottomNavItem.SETTINGS -> paneNavigation.openSettings()
-                            item == BottomNavItem.CALLS -> paneNavigation.openCalls()
-                            section == BottomNavItem.SETTINGS -> paneNavigation.closeSettings()
-                            else -> paneNavigation.closeCalls()
-                        }
-                    },
+                    onSelect = paneNavigation::openSection,
                     topInset = topInset,
                 )
             },
             list = {
-                when (section) {
-                    BottomNavItem.CALLS -> CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
-                    BottomNavItem.SETTINGS -> {
-                        // Beside the pane the front page is the profile's; alone, the list marks nothing
-                        val front = SettingsTopic.PROFILE.takeUnless { LocalPaneAlone.current }
-                        SettingsListPane(
-                            open = SettingsTopic.of(entry?.destination?.route) ?: front,
-                            viewModel = hiltViewModel(checkNotNull(settings)),
-                            onOpen = { paneNavigation.openSettingsPage(it.route) },
-                        )
+                // Each list keeps its place while another is shown
+                lists.SaveableStateProvider(section) {
+                    when (section) {
+                        BottomNavItem.CALLS -> CallListPane(entry?.callContactId(), hiltViewModel(), hiltViewModel(), onOpen = paneNavigation::openCallsOf)
+                        BottomNavItem.SETTINGS -> {
+                            // Beside the pane the front page is the profile's; alone, the list marks nothing
+                            val front = SettingsTopic.PROFILE.takeUnless { LocalPaneAlone.current }
+                            SettingsListPane(
+                                open = SettingsTopic.of(entry?.destination?.route) ?: front,
+                                viewModel = hiltViewModel(checkNotNull(settings)),
+                                onOpen = { paneNavigation.openSettingsPage(it.route) },
+                            )
+                        }
+                        else -> ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it })
                     }
-                    else -> ChatListPane(entry?.chatId(), hiltViewModel(), hiltViewModel(), onHasChats = { hasChats = it })
                 }
             },
             pane = { paneDestinations(navigationHandler, paneNavigation) },
@@ -138,5 +130,5 @@ internal fun NavBackStackEntry.chatId(): String? = takeIf { destination.route?.s
     ?.arguments?.read { getStringOrNull("conversationId") }
 
 /** The contact whose calls this entry of the right pane shows, or null when it shows something else. */
-private fun NavBackStackEntry.callContactId(): String? = takeIf { destination.route == Destinations.CALL_INFO_ROUTE }
+internal fun NavBackStackEntry.callContactId(): String? = takeIf { destination.route == Destinations.CALL_INFO_ROUTE }
     ?.arguments?.read { getStringOrNull("conversationId") }

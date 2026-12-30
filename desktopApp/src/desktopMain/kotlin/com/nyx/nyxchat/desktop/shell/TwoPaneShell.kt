@@ -38,8 +38,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.settings.SettingsTopic
 import java.awt.Cursor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -65,8 +67,12 @@ val LIST_MAX_WIDTH = 380.dp
 private val DIVIDER_GRAB_WIDTH = Dimensions.spacingSmall
 private const val DIVIDER_ALPHA = 0.1f
 
-/** Shows [route] in the right pane in place of what is open there. */
+/** Shows [route] in the right pane in place of what is open there. One that is open below something else keeps what it holds. */
 fun NavHostController.openInPane(route: String) {
+    if (holds(route)) {
+        popBackStack(route, inclusive = false)
+        return
+    }
     navigate(route) {
         popUpTo(PANE_EMPTY)
         launchSingleTop = true
@@ -86,11 +92,12 @@ fun NavController.holds(route: String): Boolean = entryOf(route) != null
 /** Shows the Calls section over the chat that is open, which the way back to Chats shows again. */
 fun NavHostController.openCalls() {
     closeSettings()
-    if (!holds(CALLS_PANE)) navigate(CALLS_PANE)
+    layOver(CALLS_PANE)
 }
 
 /** Shows the calls of one contact in place of the page of another. */
 fun NavHostController.openCallsOf(conversationId: String) {
+    if (currentBackStackEntry?.callContactId() == conversationId) return
     navigate(Destinations.callInfoRoute(conversationId)) { popUpTo(CALLS_PANE) }
 }
 
@@ -102,7 +109,12 @@ fun NavHostController.closeCalls() {
 /** Shows the Settings section over the chat that is open, as [openCalls] does. */
 fun NavHostController.openSettings() {
     closeCalls()
-    if (!holds(SETTINGS_PANE)) navigate(SETTINGS_PANE)
+    layOver(SETTINGS_PANE)
+}
+
+/** Lays [section] over what is open. The viewer ends a view-once look and its player only as it closes, so it does not stay below. */
+private fun NavHostController.layOver(section: String) {
+    if (!holds(section)) navigate(section) { popUpTo(Destinations.ATTACHMENT_VIEWER_ROUTE) { inclusive = true } }
 }
 
 /** Shows one page of Settings in place of another. */
@@ -116,6 +128,37 @@ fun NavHostController.openSettingsPage(route: String) {
 /** Leaves the Settings section for what was open before it. */
 fun NavHostController.closeSettings() {
     popBackStack(SETTINGS_PANE, inclusive = true)
+}
+
+/** Goes back to [route]. A section that lies over it stays: a chat that is deleted below asks for this too. */
+fun NavHostController.popInPane(route: String, inclusive: Boolean) {
+    val section = section()
+    val contact = currentBackStackEntry?.callContactId()
+    val page = SettingsTopic.of(currentDestination?.route)
+    popBackStack(route, inclusive)
+    if (section == section()) return
+    openSection(section)
+    contact?.let(::openCallsOf)
+    page?.let { openSettingsPage(it.route) }
+}
+
+/** The section of the rail that the right pane belongs to. */
+fun NavHostController.section(): BottomNavItem = when {
+    holds(SETTINGS_PANE) -> BottomNavItem.SETTINGS
+    holds(CALLS_PANE) -> BottomNavItem.CALLS
+    else -> BottomNavItem.CHATS
+}
+
+/** Shows the section [item] of the rail. */
+fun NavHostController.openSection(item: BottomNavItem) {
+    when (item) {
+        BottomNavItem.SETTINGS -> openSettings()
+        BottomNavItem.CALLS -> openCalls()
+        else -> {
+            closeSettings()
+            closeCalls()
+        }
+    }
 }
 
 /**

@@ -64,13 +64,20 @@
     <string name="button_i_understand">Entendo</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">Este telemóvel pode não ser seguro</string>
-    <string name="security_msg_phone_rooted">Parece ter root, por isso outras apps podem ler as suas mensagens no Nyx.</string>
-    <string name="security_msg_app_watched">Outro programa pode estar a vigiar o Nyx e conseguir ler as suas mensagens.</string>
+    <string name="security_title_phone_rooted">Este telemóvel parece ter root</string>
+    <string name="security_msg_phone_rooted">Num telemóvel com root, outras apps podem ler as suas mensagens no Nyx.</string>
     <string name="security_title_phone_blocked">O Nyx não abre neste telemóvel</string>
     <string name="security_msg_phone_blocked">O telemóvel tem root, por isso outras apps podem ler as suas mensagens no Nyx.</string>
     <string name="security_title_app_changed">Este não é o Nyx original</string>
     <string name="security_msg_app_changed">Alguém alterou esta app. Apague-a e instale o Nyx de novo a partir de nyxchat.co.</string>
+    <string name="security_title_injected_tool">Há outra ferramenta a funcionar dentro do Nyx</string>
+    <string name="security_msg_injected_tool">Pode ler as suas mensagens e alterar o que o Nyx faz. Não use o Nyx neste telemóvel até ela ser removida.</string>
+    <string name="security_title_debugger">Há um depurador ligado ao Nyx</string>
+    <string name="security_msg_debugger">Pode ler as suas mensagens enquanto estiver ligado. Desligue o telemóvel do computador, depois feche o Nyx e volte a abri-lo.</string>
+    <string name="security_title_test_build">Esta é uma versão de desenvolvimento do Nyx</string>
+    <string name="security_msg_test_build">Outros programas podem ver o seu interior e ler as suas mensagens. Se não foi você que a compilou, apague-a e instale o Nyx a partir de nyxchat.co.</string>
+    <string name="security_title_emulator">O Nyx está a correr num emulador</string>
+    <string name="security_msg_emulator">O computador que o executa pode ler as suas mensagens. Use o Nyx num telemóvel verdadeiro.</string>
 
     <!-- Message Screen -->
 

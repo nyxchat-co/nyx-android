@@ -17,9 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,13 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -163,35 +158,19 @@ private fun Explanation(text: String, isError: Boolean = false) {
 private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = NyxTheme.colors
     val label = stringResource(R.string.group_members_picker_search_placeholder)
-    val style = MaterialTheme.typography.bodyMedium
-    // What is searched for is as private as what is written
-    NoPersonalizedLearning {
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
-            singleLine = true,
-            textStyle = style.copy(color = colors.content),
-            cursorBrush = SolidColor(colors.content),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-            decorationBox = { field ->
-                Row(
-                    modifier = Modifier
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.content.copy(alpha = 0.05f))
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NyxIcon(glyph = NyxIcons.Search, contentDescription = null, tint = colors.contentHint, modifier = Modifier.size(18.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text(label, style = style, color = colors.contentHint, maxLines = 1)
-                        field()
-                    }
-                }
-            },
-        )
+    SearchInput(query, label, MaterialTheme.typography.bodyMedium, onQueryChange, modifier.fillMaxWidth()) { input ->
+        Row(
+            modifier = Modifier
+                .height(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.content.copy(alpha = 0.05f))
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NyxIcon(glyph = NyxIcons.Search, contentDescription = null, tint = colors.contentHint, modifier = Modifier.size(18.dp))
+            Box(Modifier.weight(1f)) { input() }
+        }
     }
 }
 

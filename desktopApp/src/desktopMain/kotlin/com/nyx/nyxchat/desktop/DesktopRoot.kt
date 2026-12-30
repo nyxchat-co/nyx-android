@@ -59,6 +59,7 @@ import com.nyx.nyxchat.desktop.shell.isListRoute
 import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.desktop.shell.openInPane
 import com.nyx.nyxchat.desktop.shell.openSettings
+import com.nyx.nyxchat.desktop.shell.popInPane
 import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
@@ -217,7 +218,7 @@ private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navCon
             when {
                 event is NavigationEvent.Navigate && event.route.startsWith("${Destinations.CHAT}/") -> paneNavigation.openInPane(event.route)
                 event is NavigationEvent.Navigate && paneNavigation.serves(event.route) -> paneNavigation.navigate(event.route, event.builder)
-                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popBackStack(event.route, event.inclusive)
+                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popInPane(event.route, event.inclusive)
                 paneOpen && event is NavigationEvent.NavigateUp -> paneNavigation.popBackStack()
                 paneOpen && event is NavigationEvent.ReturnToChat -> paneNavigation.handleNavigationEvent(event)
                 else -> navController.handleNavigationEventIfRouted(event)
