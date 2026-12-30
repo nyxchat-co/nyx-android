@@ -199,8 +199,8 @@ data class ChatUiState(
     /** The choice of how long to mute is up. */
     val showMuteSheet: Boolean = false,
     /**
-     * The composer's "View once" switch. Only counted while [viewOnceOffered] holds, so a switch
-     * left on does not carry over to a selection that cannot be view-once.
+     * The composer's "View once" switch. While it is on the composer takes neither a caption nor
+     * another item, and only the user turns it off: see [viewOnceHoldsSend].
      */
     val viewOnce: Boolean = false,
     /** In-conversation search is open: the header and composer give way to the search bar. */
@@ -402,7 +402,8 @@ data class ChatUiState(
             // Saving an edit needs a text that differs from the message's own
             messageCharacterCount > 0 && messageInput.trim() != editing.original.trim()
         } else {
-            (messageCharacterCount > 0 || hasPendingAttachments || pendingVoiceNote != null) && !isMessageOverLimit && !isRecordingVoice
+            (messageCharacterCount > 0 || hasPendingAttachments || pendingVoiceNote != null) && !isMessageOverLimit && !isRecordingVoice &&
+                !viewOnceHoldsSend
         }
 
     /**
@@ -484,10 +485,11 @@ data class ChatUiState(
 
     /**
      * Whether a picked photo's chip offers "Send as file". Never in a whistle thread, where
-     * every photo is re-encoded and the original goes only as a document, with its warning.
+     * every photo is re-encoded and the original goes only as a document, with its warning. Nor
+     * while "View once" is on, which a file cannot be.
      */
     val offersSendAsFile: Boolean
-        get() = !isWhistle
+        get() = !isWhistle && !viewOnce
 
     /** The warning on screen of those Send is waiting on in a whistle thread, if any. */
     val whistleConfirmation: WhistleConfirmation?
@@ -524,6 +526,18 @@ data class ChatUiState(
                 !MessageText.hasText(messageInput) &&
                 (conversation?.type == ConversationType.DIRECT || conversation?.type == ConversationType.GROUP)
         }
+
+    /** Whether the "View once" row shows: while it is offered, and while it is on, so it is never on unseen. */
+    val showsViewOnce: Boolean
+        get() = viewOnceOffered || viewOnce
+
+    /**
+     * "View once" is on for a selection that cannot go view-once, as when a share or a slow pick
+     * lands after it was turned on. Send waits until the user turns it off or removes what is in
+     * the way, so the photo never leaves as one that stays.
+     */
+    val viewOnceHoldsSend: Boolean
+        get() = viewOnce && !viewOnceOffered
 
     /** Closing is offered on a live whistle only — a closed one has nothing left to close. */
     val canCloseWhistle: Boolean

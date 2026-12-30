@@ -737,19 +737,49 @@ class ChatViewModelAttachmentsTest {
     }
 
     @Test
-    fun `should send an ordinary selection as not view once even if the switch was left on`() = runTest {
+    fun `should hold the send while a caption or a second item stands in the way of view once`() = runTest {
         val vm = directViewModel()
         holdOne(vm, OutgoingAttachment(PHOTO, AttachmentKind.IMAGE), fromPhotoPicker = true)
-        vm.onViewOnceChanged(true)
-        vm.updateMessageInput("a caption")
         whenever(sendAttachmentsUseCase.invoke(any())).thenReturn(sentMessage())
+        vm.onViewOnceChanged(true)
+        assertFalse(vm.uiState.value.offersSendAsFile)
 
+        // A share can still bring a text, and a slow pick a second photo
+        vm.updateMessageInput("a caption")
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canSendDraft)
+        assertTrue(vm.uiState.value.showsViewOnce)
+
+        vm.updateMessageInput("")
+        holdOne(vm, OutgoingAttachment(CAPTURE, AttachmentKind.IMAGE), fromPhotoPicker = true)
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canSendDraft)
+        verify(sendAttachmentsUseCase, never()).invoke(any())
+
+        vm.onRemoveAttachment(vm.uiState.value.pendingAttachments.last())
+        assertTrue(vm.uiState.value.viewOnce)
         vm.sendMessage()
         advanceUntilIdle()
 
         val params = argumentCaptor<SendAttachmentsParams>()
         verify(sendAttachmentsUseCase).invoke(params.capture())
-        assertFalse(params.firstValue.viewOnce)
+        assertTrue(params.firstValue.viewOnce)
+    }
+
+    @Test
+    fun `should bring the view once switch back with the selection when the send is refused`() = runTest {
+        val vm = directViewModel()
+        holdOne(vm, OutgoingAttachment(PHOTO, AttachmentKind.IMAGE), fromPhotoPicker = true)
+        whenever(sendAttachmentsUseCase.invoke(any())).thenThrow(IllegalStateException("not stored"))
+        vm.onViewOnceChanged(true)
+
+        vm.sendMessage()
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.pendingAttachments.size)
+        assertTrue(vm.uiState.value.viewOnce)
     }
 
     // Send
