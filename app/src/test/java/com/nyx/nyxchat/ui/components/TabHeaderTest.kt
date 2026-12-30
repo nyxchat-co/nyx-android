@@ -291,7 +291,7 @@ class TabHeaderTest {
 
     private fun ComposeSemanticsHost.titleBounds(): Rect = unmergedNodeWithText(title).boundsInRoot
 
-    private fun ComposeSemanticsHost.rowTop(row: Int): Float = nodeWithText("row $row").boundsInRoot.top
+    private fun ComposeSemanticsHost.rowTop(row: Int): Float = nodeWithText("row $row").positionInRoot.y
 
     private fun ComposeSemanticsHost.scrollBy(pixels: Float) {
         list.dispatchRawDelta(pixels)
