@@ -96,6 +96,14 @@ class DecodeChildLauncherTest {
     }
 
     @Test
+    fun `a child in bubblewrap makes no user namespace of its own`() {
+        assumeTrue(launcher.tier == Tier.BWRAP)
+        assertEquals("this system lets a program outside make one", 0, ProcessBuilder(UNSHARE_USER).start().waitFor())
+
+        assertEquals("false", probe().getValue("userns"))
+    }
+
+    @Test
     fun `a child in an AppContainer cannot open its parent for reading`() {
         assumeTrue(launcher.tier == Tier.WINDOWS_APPCONTAINER)
 

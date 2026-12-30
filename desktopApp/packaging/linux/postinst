@@ -1,0 +1,9 @@
+
+# An AppArmor older than 4.0 cannot read the profile, and its system does not need it. A profile that is only copied here,
+# as in a chroot, is loaded at the next boot.
+if [ "$1" = configure ] && command -v apparmor_parser >/dev/null 2>&1; then
+    if apparmor_parser --skip-kernel-load --skip-cache /opt/nyx/lib/apparmor-profile >/dev/null 2>&1; then
+        install -m 644 /opt/nyx/lib/apparmor-profile /etc/apparmor.d/co.nyxchat.desktop
+        apparmor_parser --replace /etc/apparmor.d/co.nyxchat.desktop >/dev/null 2>&1 || true
+    fi
+fi
