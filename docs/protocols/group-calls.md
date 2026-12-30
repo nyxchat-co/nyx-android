@@ -85,8 +85,10 @@ takeover once the person answered.
 ### One ring on Android
 
 On Android the ring wake is the generic ring of a 1:1 call until the call lane says otherwise. A `gcall-ring`, which is ACKed as it is read,
-claims the generic ring whose wake can have been sent for it: one that left between 5 s before and 8 s after the relay reached the mediator,
-or, when the way of the push is unknown, one that arrived by 38 s after. A 1:1 offer still takes a claimed ring, and the group call then ends
+claims the generic ring that holds the `ring_id` of its frame (see [calls](calls.md), "Tying a wake to its frame"); read before its wake, it
+makes that wake ring nothing. One that rings nothing (not for us, a chat that sends no wake, or a second one of its call) closes its own id
+alone, and one without a `ring_id` does nothing. A cancelled id claims no ring that still stands for another caller, and the `gcall-ring` of a
+declined one brings no notification. A 1:1 offer still takes a claimed ring, and the group call then ends
 nothing. The wait for the start counts only while the app is unlocked, and the ring goes on through an app lock. The PIN on the call screen
 registers every message handler, so the start is read in a process where nothing but that screen was opened. Tor starts at the tap on
 Answer and the wait for the connection is 30 s over it, both as for a 1:1 call. The start of a call that is not claimed yet waits up to 10 s beside a generic ring, and 1.5 s after one that ended with no call to explain it.
@@ -98,9 +100,9 @@ Neither holds up the lane it came on.
 | Answered | Live | It joins, once the PIN is in and, at the Tor levels, the IP sheet that comes right after it is confirmed. With the start alone it rings after the 10 s |
 | Answered, and it ended before the call was read, less than 60 s ago | Live | With its `gcall-ring`: the room is peeked, and it joins with someone in it, shows the plain notification when empty, and rings when the peek does not come back within 1.5 s or the app is not in front. With the start alone it rings, however old it is |
 | Declined | Any | Nothing more |
-| Ran out, or was cancelled | Any | The generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands |
+| Ran out, or was cancelled | Any | With its `gcall-ring`: the generic missed call becomes the group call's, and stays beside it if the ring held a second wake or an earlier missed call still stands. With the start alone: the plain notification beside the generic missed call, for nothing ties the two |
 | Answered, and the app locked or another call rings since | Any | One missed call |
-| Ended, and a 1:1 offer it may have been for was read | Any | The plain notification; the generic missed call stays that caller's |
+| Ended, and a 1:1 offer with its `ring_id` was read | Any | The plain notification; the generic missed call stays that caller's |
 | Rings | Over, not started by the member that rang, or no start in time | One missed call |
 | Rings or answered | Said to be over by a member who did not start it | It waits for the first look at the room, within the 10 s, and then goes by the rows of a live call or of one that is over |
 | Answered | Over | "Call ended" |
@@ -109,7 +111,7 @@ Neither holds up the lane it came on.
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
 | Rings | Rings here already from its start | The generic ring ends |
-| None | Its `gcall-ring` was read | The start's own rule; a wake that left within 8 s of the relay, or within 2 s or 5 s to 8 s when the ring was read under 4 s old, does not ring, once for each such call: the group may call again within those seconds |
+| None | Its `gcall-ring` was read | The start's own rule; the wake with that `ring_id` does not ring, and the next call of the group, with its own id, does |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
 
 A join after an answer opens the call's window. Android refuses that without a word when the person has left the app meanwhile, so a silent

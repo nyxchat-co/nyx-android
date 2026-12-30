@@ -29,7 +29,7 @@ class GroupRingMergeTest {
             Row(GenericRing.ASKED, StartStep.RING_AFTER_ANSWER, ofLaterCall = StartStep.NOTICE),
             Row(GenericRing.TAKEN, StartStep.NOTICE),
             Row(GenericRing.CONSENTED, StartStep.RING_AFTER_ANSWER, ofLaterCall = StartStep.ANNOUNCE),
-            Row(GenericRing.MISSED, StartStep.MISSED, ofLaterCall = StartStep.ANNOUNCE),
+            Row(GenericRing.MISSED, StartStep.NOTICE, ofLaterCall = StartStep.ANNOUNCE),
             Row(GenericRing.OVER, StartStep.NOTICE, ofLaterCall = StartStep.ANNOUNCE),
         ).also { rows -> assertEquals(GenericRing.entries.toSet(), rows.map { it.generic }.toSet()) }.forEach { row ->
             assertEquals(row.generic.name, row.step, GroupRingMerge.afterWait(row.generic, ofLaterCall = false, wakes = true))

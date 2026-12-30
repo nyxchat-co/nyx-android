@@ -29,12 +29,6 @@ object CallConstants {
     /** The local ring deadline after a ring wake when no network time is available. */
     const val RING_WAKE_WITHOUT_NETWORK_TIME_MS = 40_000L
 
-    /** The mediator sends a ring wake at once, or this long after the relay when a live presence entry has not ACKed it. */
-    const val RING_WAKE_PRESENCE_CHECK_MS = 6_000L
-
-    /** The FCM TTL of a ring wake: FCM drops one it could not deliver within this. */
-    const val RING_WAKE_FCM_TTL_MS = 30_000L
-
     /** `FETCHING` gives up this long after it starts, and again this long after AUTH. */
     const val FETCH_WAIT_MS = 15_000L
 
@@ -115,8 +109,8 @@ object CallConstants {
     /** A `did:peer:2` DID in a relay's `next` or `sender`, in bytes. */
     const val MAX_DID_BYTES = 2_048
 
-    /** How long a cancelled or finished ring id is remembered: past the 50 s a ring wake can still be redelivered. */
-    const val SETTLED_RING_KEPT_MS = 60_000L
+    /** How long a ring id whose frame was read is remembered: past the 30 s in which its wake can still arrive. */
+    const val READ_RING_KEPT_MS = 60_000L
 
     /** How long an answer to a generic ring that ended with no call found still stands for a group call's, and that ring keeps a start from ringing. */
     const val UNEXPLAINED_RING_KEPT_MS = 60_000L
