@@ -1062,6 +1062,25 @@ class TorControllerTest {
     }
 
     @Test
+    fun `a route that had been ready is given longer, and losing it teaches nothing about a bridge`() = runTest {
+        val controller = controller(scope = backgroundScope)
+        controller.start({ TorBridgeChoice() }, TorHold.WHISTLES)
+        runCurrent()
+        engine.emit(TorStatus.Ready)
+        runCurrent()
+        engine.emit(TorStatus.Failed("offline"))
+
+        advance(59_000)
+        assertEquals("still direct", listOf(true), started)
+        advance(2_000)
+        assertEquals(listOf(true, false), started)
+
+        engine.emit(TorStatus.Ready)
+        runCurrent()
+        assertFalse(bridgeStore.bridgeNeeded())
+    }
+
+    @Test
     fun `a choice change while a round runs starts the round over`() = runTest {
         val controller = controller(scope = backgroundScope)
         controller.start({ TorBridgeChoice() }, TorHold.WHISTLES)

@@ -92,18 +92,40 @@ class TorRouteWatchTest {
     }
 
     @Test
-    fun `leaving Ready opens a new window`() {
-        val watch = TorRouteWatch(TorBridgeSetting.None)
-        watch.onStatus(TorStatus.Bootstrapping(100))
-        watch.onStatus(TorStatus.Ready)
-        watch.seconds(1_000)
-        assertFalse(watch.isBlocked)
+    fun `leaving Ready opens a new window, four times as long`() {
+        // the status after Ready, seconds of it that are not yet enough, seconds that are, and the trigger
+        listOf(
+            listOf(TorStatus.Failed("offline"), 59, 60, "code"),
+            listOf(TorStatus.Bootstrapping(5), 159, 160, "no_progress"),
+        ).forEach { (after, before, enough, trigger) ->
+            val watch = TorRouteWatch(TorBridgeSetting.None)
+            watch.onStatus(TorStatus.Bootstrapping(100))
+            watch.onStatus(TorStatus.Ready)
+            watch.seconds(1_000)
+            assertFalse(watch.isBlocked)
 
+            watch.onStatus(after as TorStatus)
+            watch.seconds(before as Int)
+            assertFalse("$after at ${before}s", watch.isBlocked)
+            watch.seconds((enough as Int) - before)
+            assertTrue("$after at ${enough}s", watch.isBlocked)
+            assertEquals(trigger, watch.trigger)
+        }
+    }
+
+    @Test
+    fun `after Ready a named stall has to hold for 40 s`() {
+        val watch = TorRouteWatch(TorBridgeSetting.None)
+        watch.onStatus(TorStatus.Ready)
+        watch.onStatus(TorStatus.Bootstrapping(5))
+        watch.seconds(100)
         watch.onStatus(TorStatus.Failed("offline"))
-        watch.seconds(14)
+
+        watch.seconds(39)
         assertFalse(watch.isBlocked)
         watch.seconds(1)
         assertTrue(watch.isBlocked)
+        assertEquals("code", watch.trigger)
     }
 
     @Test

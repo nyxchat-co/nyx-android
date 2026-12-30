@@ -896,6 +896,12 @@ object AppConstants {
         /** The same for Snowflake: the broker and WebRTC come before the first tick. */
         const val NO_PROGRESS_SNOWFLAKE_MS = 120_000L
 
+        /**
+         * Every window of a session that has been Ready is this much longer: a route that worked is
+         * more likely to have lost one connection than to have become blocked.
+         */
+        const val AFTER_READY_PATIENCE = 4
+
         /** Every window doubles after a round in which every route failed, up to this factor. */
         const val PATIENCE_MAX = 8
 

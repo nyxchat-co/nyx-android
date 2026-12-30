@@ -147,7 +147,7 @@ in `app/src/test/resources/control_frames_fixture.json`.
 `data/tor/`. `com.nyx:navia` carries a second native library (Arti) with its own bindings; `navia-pt` is a
 gomobile build of Snowflake and webtunnel only (no obfs4: Lyrebird is GPL-3). `TorController` owns the client
 and its route (`start`, `stop`, `wipe`, `status`, `route`, `openPort(isolationKey)`): direct first, a bridge when
-direct is judged blocked (`TorRouteWatch`, `TorRoutePolicy`); nothing starts until a caller asks, and state
+direct is judged blocked (`TorRouteWatch`, `TorRoutePolicy`; a session that has been ready is given longer); nothing starts until a caller asks, and state
 lives in `noBackupFilesDir/tor`. Two routes use it: each whistle account has its own socket over Tor, and the
 setting "Use Tor for all chats" moves the main account's socket and blob transfers onto the onion route
 (`MediatorRouteController`). Both share the onion hosts baked into the build (`OnionHosts`) and a

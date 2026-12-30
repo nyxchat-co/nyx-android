@@ -70,9 +70,10 @@ separate fixed isolation key so the organisation a device looks at is not seen n
 - **Tor settings.** Settings, Advanced, Tor shows Tor's state and the route in use. `TorController` picks the route:
   it connects directly and, when a connection makes no progress, moves to a bridge by itself (pasted webtunnel
   lines when there are any, else Snowflake; never both), starting again from direct on a network change and on a
-  cold start. "Always use a bridge" removes the direct attempt. It makes no request of its own to find out
-  whether Tor is blocked. The switch and the lines are kept in the encrypted preferences, with one bit: direct
-  was blocked and a bridge worked. "Reset Tor" deletes Tor's state and that bit, and keeps the choice.
+  cold start. A connection that had been ready is given four times as long before it is judged blocked, and such a
+  verdict is not remembered. "Always use a bridge" removes the direct attempt. It makes no request of its own to
+  find out whether Tor is blocked. The switch and the lines are kept in the encrypted preferences, with one bit:
+  direct was blocked and a bridge worked. "Reset Tor" deletes Tor's state and that bit, and keeps the choice.
 
 The setting "Use Tor for all chats" moves the main account the same way (same hosts, own isolation keys for the
 socket and for blobs; the AUTH adds `"account": "main"`). It is off until chosen, a stored value that cannot be
