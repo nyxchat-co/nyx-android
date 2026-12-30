@@ -57,8 +57,11 @@ enum class QrScanError {
     /** DID generation answered with a state it never should. */
     UNEXPECTED_STATE,
 
-    /** The WebSocket is down, so nothing can be sent. */
+    /** The phone has no network, so nothing can be sent. */
     NO_INTERNET,
+
+    /** The phone has a network and Nyx did not connect over it. */
+    NO_CONNECTION,
 
     /** The AUTH message could not be sent. */
     AUTH_SEND_FAILED,
@@ -108,6 +111,7 @@ fun QrScanError.messageRes(): Int = when (this) {
     QrScanError.AUTH_SEND_FAILED,
     -> R.string.qr_scan_error_setup_failed
     QrScanError.NO_INTERNET -> R.string.error_no_internet
+    QrScanError.NO_CONNECTION -> R.string.error_needs_connection
     QrScanError.NO_PROFILE -> R.string.qr_generate_error_no_profile
     QrScanError.CONVERSATION_CREATE_FAILED -> R.string.qr_scan_error_chat_create_failed
     QrScanError.INVITATION_SEND_FAILED -> R.string.qr_scan_error_invite_send_failed
@@ -136,6 +140,9 @@ sealed interface CodeEntryProblem {
 
     data object NoInternet : CodeEntryProblem
 
+    /** The phone has a network and Nyx did not connect over it. */
+    data object NoConnection : CodeEntryProblem
+
     /** The mediator could not be reached or something on this device failed; nothing says the code is bad. */
     data object Failed : CodeEntryProblem
 
@@ -158,6 +165,8 @@ class KnownContactFound(
 /** The state of the code entry sheet. */
 data class CodeEntryState(
     val isSending: Boolean = false,
+    /** The request waits for a connection; nothing has left, and the sheet can still be closed. */
+    val isConnecting: Boolean = false,
     val problem: CodeEntryProblem? = null,
     /** The request went out: the sheet says so and closes. */
     val sent: Boolean = false,
@@ -175,6 +184,8 @@ data class QrScanUiState(
     val isValidCode: Boolean = false,
     val error: QrScanError? = null,
     val isProcessingCode: Boolean = false,
+    /** The flow of a scanned code or a link waits for a connection. */
+    val isConnecting: Boolean = false,
     val hasRequestedPermission: Boolean = false,
     // New fields for QR scan flow
     val scannedQrData: ScannedQrData? = null,

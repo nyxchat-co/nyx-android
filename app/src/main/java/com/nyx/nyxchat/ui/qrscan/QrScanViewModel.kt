@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.invite.WordCode
 import com.nyx.nyxchat.domain.invite.WordCodeParse
 import com.nyx.nyxchat.domain.invite.model.CodeTake
 import com.nyx.nyxchat.domain.invite.model.pendingDirectConversation
+import com.nyx.nyxchat.domain.invite.usecase.AwaitInviteConnectionUseCase
 import com.nyx.nyxchat.domain.invite.usecase.ConfirmInPersonUseCase
 import com.nyx.nyxchat.domain.invite.usecase.GeneratePairwiseDidUseCase
 import com.nyx.nyxchat.domain.invite.usecase.GetMediatorServiceEndpointUseCase
@@ -97,6 +98,7 @@ class QrScanViewModel @Inject constructor(
     private val takeInviteCodeUseCase: TakeInviteCodeUseCase,
     private val paywall: PaywallRequests,
     private val roots: RootAccess,
+    private val awaitInviteConnection: AwaitInviteConnectionUseCase,
 ) : BaseViewModel() {
 
     companion object {
@@ -180,6 +182,34 @@ class QrScanViewModel @Inject constructor(
     /** The flow that runs, which a lock ends. */
     private var flowJob: Job? = null
 
+    /** The request of the last one-time code. */
+    private var codeJob: Job? = null
+
+    /** Waits for the connection a scan's flow needs: null when a frame can leave, else why not. */
+    private suspend fun connectionProblem(): QrScanError? = when (awaitInviteConnection { _uiState.value = _uiState.value.copy(isConnecting = it) }) {
+        AwaitInviteConnectionUseCase.Outcome.CONNECTED -> null
+        AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> QrScanError.NO_INTERNET
+        AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> QrScanError.NO_CONNECTION
+    }
+
+    /**
+     * A link was taken from its store when the person tapped Add, so a flow that could not send puts it back: "Add <name>?" shows
+     * again and the link need not be opened a second time. A newer link that waits there is left.
+     */
+    private fun keepLink() {
+        val code = _uiState.value.scannedCode
+        if (flowIntake == ScanIntake.LINK && code.isNotEmpty() && pendingInvites.waiting() == null) pendingInvites.offer(code)
+    }
+
+    /**
+     * The Scan screen was closed: a camera or image scan and a typed code that still wait for a connection end, with nothing sent.
+     * A link's flow is not this screen's.
+     */
+    fun onScanScreenClosed() {
+        if (_uiState.value.isConnecting && flowIntake != ScanIntake.LINK) flowJob?.cancel()
+        if (_uiState.value.codeEntry.isConnecting) codeJob?.cancel()
+    }
+
     /**
      * This view model is kept by the activity, so it outlives a lock. A scanned code, a running flow
      * and the answered code are of the session that ended: none may be there when the PIN opens the next one.
@@ -198,6 +228,7 @@ class QrScanViewModel @Inject constructor(
                     scannedCode = "",
                     isValidCode = false,
                     isProcessingCode = false,
+                    isConnecting = false,
                     scannedQrData = null,
                     myDidForContact = null,
                     isSendingAuth = false,
@@ -361,8 +392,8 @@ class QrScanViewModel @Inject constructor(
      * PENDING row, where it decides whether the contact can be verified, so there is no default.
      */
     fun onQrCodeScanned(code: String, intake: String) {
-        // While "Add <name>?" waits, a camera or image code starts no flow behind it
-        if (intake != ScanIntake.LINK && pendingInvites.waiting() != null) return
+        // While "Add <name>?" waits, or a flow waits for a connection, a camera or image code starts no flow behind it
+        if (intake != ScanIntake.LINK && (pendingInvites.waiting() != null || _uiState.value.isConnecting)) return
 
         // The scanned payload carries an invitation DID and its routing keys. It is never
         // logged — a logcat reader would otherwise be able to impersonate the invite.
@@ -496,14 +527,18 @@ class QrScanViewModel @Inject constructor(
 
     /** A linked device holds no root key, so the main device takes the scanned code and sends the INVITE (protocol 7.7, `ask` with `take-code`). Nobody names the contact: the chat takes the name the code carries. */
     private suspend fun requestQrThroughMainDevice(qr: String) {
-        if (!_uiState.value.isWebSocketConnected && !observeWebSocketConnectionUseCase.canSend()) {
-            _uiState.value = _uiState.value.copy(isProcessingCode = false, error = QrScanError.NO_INTERNET)
+        connectionProblem()?.let { problem ->
+            keepLink()
+            _uiState.value = _uiState.value.copy(isProcessingCode = false, error = problem)
             return
         }
         val reply = roots.ask(LinkItems.OP_TAKE_CODE, JSONObject().put("code", qr))
         _uiState.value = when (reply) {
             is RootRequests.Reply.Done -> _uiState.value.copy(isProcessingCode = false, connectionFlowComplete = true)
-            RootRequests.Reply.TimedOut, RootRequests.Reply.NoMainDevice -> _uiState.value.copy(isProcessingCode = false, error = QrScanError.MAIN_DEVICE_AWAY)
+            RootRequests.Reply.TimedOut, RootRequests.Reply.NoMainDevice -> {
+                keepLink()
+                _uiState.value.copy(isProcessingCode = false, error = QrScanError.MAIN_DEVICE_AWAY)
+            }
             is RootRequests.Reply.Failed -> _uiState.value.copy(
                 isProcessingCode = false,
                 error = when (reply.error) {
@@ -623,12 +658,13 @@ class QrScanViewModel @Inject constructor(
             WordCodeParse.Length -> return codeProblem(CodeEntryProblem.Length)
         }
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(isSending = true))
-        flowJob = viewModelScope.launch {
+        codeJob = viewModelScope.launch {
             try {
-                if (!_uiState.value.isWebSocketConnected && !observeWebSocketConnectionUseCase.canSend()) {
-                    codeProblem(CodeEntryProblem.NoInternet)
-                } else {
-                    if (roots.isMain()) requestWithCode(code, DisplayNameSanitizer.cut(note.trim(), MAX_NOTE)) else requestThroughMainDevice(code)
+                when (awaitInviteConnection { _uiState.value = _uiState.value.copy(codeEntry = _uiState.value.codeEntry.copy(isConnecting = it)) }) {
+                    AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> codeProblem(CodeEntryProblem.NoInternet)
+                    AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> codeProblem(CodeEntryProblem.NoConnection)
+                    AwaitInviteConnectionUseCase.Outcome.CONNECTED ->
+                        if (roots.isMain()) requestWithCode(code, DisplayNameSanitizer.cut(note.trim(), MAX_NOTE)) else requestThroughMainDevice(code)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -641,6 +677,7 @@ class QrScanViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(codeEntry = _uiState.value.codeEntry.copy(isSending = false))
             }
         }
+        flowJob = codeJob
     }
 
     /** A linked device holds no root key, so the main device takes the code and sends the INVITE (protocol 7.7, `ask` with `take-code`). The note stays on this device. */
@@ -751,9 +788,11 @@ class QrScanViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(problem = problem))
     }
 
-    /** The sheet was closed or its sent notice was shown. */
+    /** The sheet was closed or its sent notice was shown. While the request still waits for a connection, closing ends it. */
     fun onCodeEntryDismissed() {
-        if (_uiState.value.codeEntry.isSending) return
+        val entry = _uiState.value.codeEntry
+        if (entry.isSending && !entry.isConnecting) return
+        if (entry.isConnecting) codeJob?.cancel()
         forgetOpenAttempts()
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState())
     }
@@ -762,10 +801,9 @@ class QrScanViewModel @Inject constructor(
      * Step 2: Send AUTH message to establish connection
      */
     private suspend fun sendAuthMessage(myDid: String, scannedData: ScannedQrData) {
-        if (!_uiState.value.isWebSocketConnected && !observeWebSocketConnectionUseCase.canSend()) {
-            _uiState.value = _uiState.value.copy(
-                error = QrScanError.NO_INTERNET,
-            )
+        connectionProblem()?.let { problem ->
+            keepLink()
+            _uiState.value = _uiState.value.copy(error = problem)
             discardMinted(myDid)
             return
         }
@@ -783,6 +821,7 @@ class QrScanViewModel @Inject constructor(
 
             sendInviteMessage(myDid, scannedData)
         } else {
+            keepLink()
             _uiState.value = _uiState.value.copy(
                 isSendingAuth = false,
                 // No text: the failure's message can quote DIDs
@@ -840,10 +879,9 @@ class QrScanViewModel @Inject constructor(
      * Step 3: Send INVITE message with nonce and my name
      */
     private suspend fun sendInviteMessage(myDid: String, scannedData: ScannedQrData) {
-        if (!_uiState.value.isWebSocketConnected && !observeWebSocketConnectionUseCase.canSend()) {
-            _uiState.value = _uiState.value.copy(
-                error = QrScanError.NO_INTERNET,
-            )
+        connectionProblem()?.let { problem ->
+            keepLink()
+            _uiState.value = _uiState.value.copy(error = problem)
             discardMinted(myDid)
             return
         }
