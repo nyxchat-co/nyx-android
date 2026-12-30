@@ -70,7 +70,9 @@ import com.nyx.nyxchat.ui.archivedChatsDestination
 import com.nyx.nyxchat.ui.attachmentViewerDestination
 import com.nyx.nyxchat.ui.backup.SupersededScreen
 import com.nyx.nyxchat.ui.backup.SupersededViewModel
+import com.nyx.nyxchat.ui.call.CallPlace
 import com.nyx.nyxchat.ui.call.LocalCallDeviceSelector
+import com.nyx.nyxchat.ui.call.LocalCallPlace
 import com.nyx.nyxchat.ui.call.LocalScreenShare
 import com.nyx.nyxchat.ui.chat.DroppedMedia
 import com.nyx.nyxchat.ui.chat.LocalDroppedMedia
@@ -139,6 +141,7 @@ fun DesktopRoot(
     val navigationHandler = component.navigationHandler
     val navController = rememberNavController()
     val paneNavigation = rememberNavController()
+    val callPlace = remember { CallPlace() }
     PaneAwareNavigation(navigationHandler, navController, paneNavigation)
     val dropped = remember(component) { component.composerInbox.incoming().map { batch -> droppedOf(batch) } }
     CompositionLocalProvider(
@@ -148,6 +151,7 @@ fun DesktopRoot(
         LocalPictures provides { model: Any -> component.pictures.load(model) },
         LocalDroppedMedia provides dropped,
         LocalCallDeviceSelector provides component.callDevices,
+        LocalCallPlace provides callPlace,
         LocalScreenShare provides component.screenShare,
         LocalChatListSearches provides component.shellCommands.chatListSearches,
         LocalChatSearches provides component.shellCommands.chatSearches,
@@ -181,20 +185,21 @@ fun DesktopRoot(
                             val isSuperseded by superseded.isSuperseded.collectAsState()
                             val mainReplaced = hiltViewModel<MainReplacedViewModel>()
                             val isReplaced by mainReplaced.isReplaced.collectAsState()
-                            GlobalModalsOver(modals, signedIn) { modalHaze ->
-                                when {
-                                    isSuperseded -> SupersededScreen(viewModel = superseded)
-                                    isReplaced -> MainReplacedScreen(viewModel = mainReplaced)
-                                    else -> NavHost(
-                                        navController,
-                                        startDestination = startRoute,
-                                        modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
-                                    ) {
-                                        windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
+                            CallOverlay(component.calls, component.groupCalls) {
+                                GlobalModalsOver(modals, signedIn) { modalHaze ->
+                                    when {
+                                        isSuperseded -> SupersededScreen(viewModel = superseded)
+                                        isReplaced -> MainReplacedScreen(viewModel = mainReplaced)
+                                        else -> NavHost(
+                                            navController,
+                                            startDestination = startRoute,
+                                            modifier = Modifier.pasteMedia(component.composerInbox).then(modalHaze),
+                                        ) {
+                                            windowDestinations(navigationHandler) { Home(navigationHandler, component, paneNavigation, topInset) }
+                                        }
                                     }
                                 }
                             }
-                            CallOverlay(component.calls, component.groupCalls)
                             PaywallNotice(component.paywallRequests)
                             VideoCodecNotice(component.video::recheck)
                             NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), rememberNoticeController(component.authState.isLocked))

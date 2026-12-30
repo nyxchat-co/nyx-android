@@ -28,7 +28,16 @@ private val SelfViewInset = 16.dp
  * media keeps running underneath (`docs/protocols/calls.md`, "State machine").
  */
 @Composable
-internal fun VideoStage(video: CallVideo, named: Boolean, remote: Boolean, local: Boolean, remoteScreen: Boolean, modifier: Modifier, selfViewTop: Dp = 0.dp) {
+internal fun VideoStage(
+    video: CallVideo,
+    named: Boolean,
+    remote: Boolean,
+    local: Boolean,
+    remoteScreen: Boolean,
+    modifier: Modifier,
+    selfViewTop: Dp = 0.dp,
+    selfView: Modifier = Modifier.padding(SelfViewInset).size(SelfViewSize),
+) {
     Box(modifier = modifier) {
         if (!named) {
             if (remote || local) Box(modifier = Modifier.fillMaxSize().background(NyxTheme.colors.content.copy(alpha = 0.06f)))
@@ -44,7 +53,7 @@ internal fun VideoStage(video: CallVideo, named: Boolean, remote: Boolean, local
                 video,
                 VideoSlot.LOCAL,
                 whole = false,
-                Modifier.align(Alignment.TopEnd).padding(top = selfViewTop).padding(SelfViewInset).size(SelfViewSize).clip(RoundedCornerShape(16.dp)),
+                Modifier.align(Alignment.TopEnd).padding(top = selfViewTop).then(selfView).clip(RoundedCornerShape(16.dp)),
             )
         }
     }

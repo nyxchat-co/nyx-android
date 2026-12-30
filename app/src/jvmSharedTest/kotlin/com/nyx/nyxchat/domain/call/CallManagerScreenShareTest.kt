@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.call
 
 import com.nyx.nyxchat.domain.call.model.CallMedia
+import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -161,6 +162,23 @@ class CallManagerScreenShareTest {
         // Then
         assertFalse(late)
         assertEquals(false, device.state.call?.remoteScreenSharing)
+    }
+
+    @Test
+    fun `should take the screen down when the person stops while the call reconnects`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        val callId = device.callUntilActive(media = CallMedia.VIDEO)
+        device.handle(CallEvent.ScreenShareChanged(callId, sharing = true))
+        device.handle(CallEvent.IceFailed(callId))
+        device.take()
+
+        // When
+        device.handle(CallEvent.SetScreenShare(null))
+
+        // Then
+        assertEquals(CallPhase.RECONNECTING, device.state.phase)
+        assertEquals(listOf<CallEffect>(CallEffect.SetScreenShare(callId, null)), device.take())
     }
 
     @Test

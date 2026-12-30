@@ -13,7 +13,9 @@ import com.nyx.nyxchat.domain.call.model.IceServersGrant
 import com.nyx.nyxchat.ui.call.CallDeviceSelector
 import com.nyx.nyxchat.ui.call.DeviceKind
 import com.nyx.nyxchat.ui.call.MediaDevice
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -217,11 +219,49 @@ class RustPeerLinkTest {
 
     @Test
     fun `views created before the link get their sinks once it is attached`() {
-        val view = video.createView(com.nyx.nyxchat.utils.PlatformContext(java.util.Locale.ENGLISH), com.nyx.nyxchat.domain.call.VideoSlot.REMOTE)
+        val view = video.createView(com.nyx.nyxchat.utils.PlatformContext(java.util.Locale.ENGLISH), com.nyx.nyxchat.domain.call.VideoSlot.LOCAL)
         video.attach(native)
-        assertTrue(native.sinks[VideoSlot.REMOTE] != null)
+        assertTrue(native.sinks[VideoSlot.LOCAL] != null)
 
         video.release(view)
-        assertEquals(null, native.sinks[VideoSlot.REMOTE])
+        assertEquals(null, native.sinks[VideoSlot.LOCAL])
+    }
+
+    @Test
+    fun `the peer's picture is noticed while no view shows it, also after the last view went`() {
+        var now = 10_000L
+        val video = RustCallVideo(NoDevices) { now }
+        val frame = uniffi.navia_call.VideoFrame(2u, 2u, 0.toUShort(), ByteArray(16))
+        fun arrives(live: Boolean) = runBlocking { withTimeout(5_000) { video.remoteVideoLive.first { it == live } } }
+        video.attach(native)
+        assertFalse(video.remoteVideoLive.value)
+
+        checkNotNull(native.sinks[VideoSlot.REMOTE]).onFrame(frame)
+        arrives(true)
+        video.release(video.createView(com.nyx.nyxchat.utils.PlatformContext(java.util.Locale.ENGLISH), com.nyx.nyxchat.domain.call.VideoSlot.REMOTE))
+        now += 5_000
+        arrives(false)
+
+        checkNotNull(native.sinks[VideoSlot.REMOTE]).onFrame(frame)
+        arrives(true)
+        video.detach()
+    }
+
+    @Test
+    fun `another camera chosen while one runs takes a stop and a start`() {
+        var chosen: String? = null
+        val devices = object : CallDeviceSelector by NoDevices {
+            override fun selected(kind: DeviceKind): String? = chosen
+        }
+        val video = RustCallVideo(devices) { 0L }
+        video.attach(native)
+        video.wantCamera(true)
+        Thread.sleep(200)
+
+        chosen = "second"
+        Thread.sleep(900)
+
+        assertEquals(listOf("camera(true)", "camera(false)", "camera(true)"), native.calls.filter { it.startsWith("camera") })
+        video.detach()
     }
 }

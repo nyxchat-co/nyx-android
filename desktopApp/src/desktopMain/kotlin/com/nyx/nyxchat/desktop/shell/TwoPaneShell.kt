@@ -71,12 +71,11 @@ private const val DIVIDER_ALPHA = 0.1f
 
 /** Shows [route] in the right pane in place of what is open there. One that is open below something else keeps what it holds. */
 fun NavHostController.openInPane(route: String) {
-    if (holds(route)) {
-        popBackStack(route, inclusive = false)
-        return
-    }
+    val open = holds(route)
+    if (open) popBackStack(route, inclusive = false)
+    // One that is on top already is named again, which is how a call over it learns to step aside
     navigate(route) {
-        popUpTo(PANE_EMPTY)
+        if (!open) popUpTo(PANE_EMPTY)
         launchSingleTop = true
     }
 }

@@ -42,6 +42,8 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageSearchResult
+import com.nyx.nyxchat.ui.call.LocalCallPlace
+import com.nyx.nyxchat.ui.call.callClock
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.ChatAvatar
 import com.nyx.nyxchat.ui.components.ConversationMarks
@@ -99,14 +101,19 @@ internal fun ChatListRow(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 20.sp)) {
-                        ConversationPreview(
-                            conversation = conversation,
-                            color = if (conversation.hasUnreadMessages) colors.content else colors.contentSecondary,
-                            leftMemberNames = leftMemberNames,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Normal,
-                        )
+                    val call = LocalCallPlace.current.row?.takeIf { it.conversationId == conversation.id }
+                    if (call != null) {
+                        Text(stringResource(R.string.desktop_call_row, callClock(call.connectedAtMs)), style = SnippetStyle, color = colors.content, maxLines = 1)
+                    } else {
+                        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 20.sp)) {
+                            ConversationPreview(
+                                conversation = conversation,
+                                color = if (conversation.hasUnreadMessages) colors.content else colors.contentSecondary,
+                                leftMemberNames = leftMemberNames,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                            )
+                        }
                     }
                 }
                 ConversationStatusChip(conversation, wasRemovedFromGroup)

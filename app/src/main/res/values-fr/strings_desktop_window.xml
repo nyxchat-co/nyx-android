@@ -13,6 +13,15 @@
     <string name="desktop_group_subtitle">%1$s, %2$s</string>
     <string name="desktop_delete_for_me">Le retire de tous vos appareils, pas des leurs.</string>
     <string name="desktop_timer_explainer">Les nouveaux messages de cette discussion sont supprimés sur chaque appareil après la durée choisie, à compter de leur lecture.</string>
+    <string name="desktop_call_row">En appel, %1$s</string>
+    <string name="desktop_call_fill">Occuper toute la fenêtre</string>
+    <string name="desktop_call_unfill">Afficher les discussions</string>
+    <string name="desktop_call_return">Revenir à l’appel</string>
+    <string name="desktop_call_back_to_chat">Revenir à la discussion</string>
+    <string name="desktop_call_join_on_phone">Rejoignez-le sur votre téléphone</string>
+    <string name="desktop_sharing_notice">Vous partagez votre écran</string>
+    <string name="desktop_sharing_stop">Arrêter</string>
+    <string name="desktop_call_ip_message">Les appels ne peuvent pas passer par Tor. Pour cet appel seulement, cet ordinateur se connecte directement au serveur d\'appels de Nyx, qui voit votre adresse IP et peut la relier à ce contact. Les appels passés depuis le même réseau peuvent aussi être reliés entre eux. L\'autre personne ne la voit jamais. Vos messages restent sur Tor et votre niveau de confidentialité ne change pas.</string>
     <string name="desktop_key_up">Haut</string>
     <string name="desktop_key_down">Bas</string>
     <string name="desktop_goto_choose">choisir</string>
