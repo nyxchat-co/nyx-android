@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">请在手机上的 Nyx 中添加联系人。聊天随后会显示在这里。</string>
     <string name="desktop_choose_chat">选择一个聊天</string>
     <string name="desktop_choose_chat_hint">或按 %1$s 查找聊天。</string>
+    <string name="desktop_timer_set">设置</string>
+    <string name="desktop_group_subtitle">%1$s，%2$s</string>
+    <string name="desktop_delete_for_me">从你的所有设备中移除，但不会从对方的设备中移除。</string>
+    <string name="desktop_timer_explainer">此聊天中的新消息在被阅读后，经过你选择的时间会从所有设备上删除。</string>
 </resources>

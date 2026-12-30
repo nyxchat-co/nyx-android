@@ -9,4 +9,8 @@
     <string name="desktop_no_chats">Ajoutez quelqu’un dans Nyx sur votre téléphone. La discussion apparaît ensuite ici.</string>
     <string name="desktop_choose_chat">Choisissez une discussion</string>
     <string name="desktop_choose_chat_hint">Ou appuyez sur %1$s pour en trouver une.</string>
+    <string name="desktop_timer_set">Définir</string>
+    <string name="desktop_group_subtitle">%1$s, %2$s</string>
+    <string name="desktop_delete_for_me">Le retire de tous vos appareils, pas des leurs.</string>
+    <string name="desktop_timer_explainer">Les nouveaux messages de cette discussion sont supprimés sur chaque appareil après la durée choisie, à compter de leur lecture.</string>
 </resources>

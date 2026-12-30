@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +84,6 @@ import com.nyx.nyxchat.ui.platform.OpenableChat
 import com.nyx.nyxchat.ui.selection.ConversationActionBar
 import com.nyx.nyxchat.ui.selection.ConversationSelectionDialogs
 import com.nyx.nyxchat.ui.selection.SelectionTopBar
-import com.nyx.nyxchat.ui.selection.hasDialog
 import com.nyx.nyxchat.ui.selection.icon
 import com.nyx.nyxchat.ui.selection.labelRes
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
@@ -98,7 +96,7 @@ private const val NOTE_KEY = "note_to_self"
 private const val CHAT_KEY = "chat_"
 private const val MESSAGE_KEY = "message_"
 private const val DISABLED_ALPHA = 0.3f
-private val ButtonCorner = 12.dp
+internal val ButtonCorner = 12.dp
 private val PillShape = RoundedCornerShape(percent = 50)
 private val SectionText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp)
 private val BodyText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 20.sp)
@@ -131,7 +129,6 @@ fun ChatListPane(
 
     LaunchedEffect(hasChats) { onHasChats(hasChats) }
     LaunchedEffect(searching, chats.map { it.id }) { menu.closeRowMenu() }
-    SideEffect { menu.dialogShown = selection.hasDialog }
     BackHandler(enabled = state.isSearchActive, onBack = viewModel::onSearchDeactivated)
     BackHandler(enabled = selection.isSelecting, onBack = viewModel.selection::exit)
     val searches = LocalChatListSearches.current
@@ -228,19 +225,13 @@ private fun Header(onNewGroup: () -> Unit, onNoteToSelf: () -> Unit) {
                         icon = NyxIcons.Users,
                         text = stringResource(R.string.group_new_group),
                         detail = stringResource(R.string.new_chat_chooser_group_subtitle),
-                        onClick = {
-                            menu.close()
-                            onNewGroup()
-                        },
+                        onClick = onNewGroup,
                     )
                     WindowMenuItem(
                         icon = NyxIcons.Bookmark,
                         text = stringResource(R.string.note_to_self_title),
                         detail = stringResource(R.string.desktop_note_subtitle),
-                        onClick = {
-                            menu.close()
-                            onNoteToSelf()
-                        },
+                        onClick = onNoteToSelf,
                     )
                     WindowMenuDivider()
                     WindowMenuNote(stringResource(R.string.desktop_new_person))
@@ -392,10 +383,7 @@ private fun rememberRowMenu(viewModel: ChatsViewModel): (Conversation, MenuAncho
                             icon = action.icon(),
                             text = stringResource(action.labelRes()),
                             destructive = action.isDestructive,
-                            onClick = {
-                                menu.close()
-                                viewModel.selection.actOn(chat, action)
-                            },
+                            onClick = { viewModel.selection.actOn(chat, action) },
                         )
                     }
                 }

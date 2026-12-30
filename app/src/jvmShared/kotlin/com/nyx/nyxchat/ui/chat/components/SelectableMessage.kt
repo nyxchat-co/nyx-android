@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +50,8 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * hands its long press back to the row ([LocalMessageLongPress]).
  * In selection the row is covered by a layer that takes every tap and calls [onToggle], so nothing
  * inside the row is operated while messages are being picked; the layer is a checkbox to a screen
- * reader, and a selected row is tinted, and the row slides over for the app's selection mark at the start edge.
+ * reader, and a selected row is tinted, and the row slides over for the app's selection mark at the start edge, or at the
+ * end edge with [markAtEnd]. [onMenu], where the row has a menu of its own, takes the press of the secondary button.
  */
 @Composable
 internal fun SelectableMessage(
@@ -59,9 +61,12 @@ internal fun SelectableMessage(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     onDoubleTap: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
+    markAtEnd: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val selectLabel = stringResource(R.string.chat_message_select_action)
+    val menuLabel = stringResource(R.string.chat_more_options)
     val tint = if (selected) NyxTheme.colors.content.copy(alpha = SELECTED_TINT_ALPHA) else Color.Transparent
 
     val shift by animateDpAsState(
@@ -81,7 +86,7 @@ internal fun SelectableMessage(
                     Modifier
                         .pointerInput(onStart) { detectTapGestures(onLongPress = { onStart() }) }
                         .then(if (onDoubleTap != null) Modifier.pointerInput(onDoubleTap) { detectQuickDoubleTap(onDoubleTap) } else Modifier)
-                        .onSecondaryClick(onStart)
+                        .onSecondaryClick(onMenu ?: onStart)
                         .semantics {
                             customActions = listOf(
                                 CustomAccessibilityAction(selectLabel) {
@@ -89,11 +94,18 @@ internal fun SelectableMessage(
                                     true
                                 },
                             )
+                            // The desktop's screen readers are offered no custom actions
+                            if (onMenu != null) {
+                                onLongClick(menuLabel) {
+                                    onMenu()
+                                    true
+                                }
+                            }
                         }
                 },
             ),
     ) {
-        Box(modifier = Modifier.padding(start = shift)) {
+        Box(modifier = Modifier.padding(start = if (markAtEnd) 0.dp else shift, end = if (markAtEnd) shift else 0.dp)) {
             CompositionLocalProvider(LocalMessageLongPress provides onStart.takeUnless { selecting }, content = content)
         }
         if (selecting) {
@@ -109,7 +121,9 @@ internal fun SelectableMessage(
         }
         AnimatedVisibility(
             visible = selecting,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = Dimensions.spacingMedium),
+            modifier = Modifier
+                .align(if (markAtEnd) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(horizontal = Dimensions.spacingMedium),
             enter = fadeIn(tween(SHIFT_MS)),
             exit = fadeOut(tween(SHIFT_MS)),
         ) {

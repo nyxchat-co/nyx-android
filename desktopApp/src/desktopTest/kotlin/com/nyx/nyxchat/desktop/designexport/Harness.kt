@@ -51,6 +51,7 @@ import com.nyx.nyxchat.ui.settings.SettingsScreen
 import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.WindowModals
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.first
@@ -260,9 +261,12 @@ internal fun Stage(component: DesktopComponent, mode: ThemeMode, content: @Compo
         LocalAttachmentDragSource provides component.attachmentDrag,
     ) {
         MyApplicationTheme(themeMode = mode) {
-            GlassScene {
-                androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = NyxTheme.colors.background) { content() }
+            val scene = @Composable {
+                GlassScene {
+                    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = NyxTheme.colors.background) { content() }
+                }
             }
+            if (PHONE) scene() else WindowModals { scene() }
         }
     }
 }

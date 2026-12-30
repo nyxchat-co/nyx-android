@@ -2,6 +2,7 @@
 <resources>
     <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
     <string name="chat_message_select_action">选择消息</string>
+    <string name="message_action_select_messages">选择多条消息</string>
     <string name="message_action_copy">复制</string>
     <string name="message_action_select_text">选择文本</string>
     <string name="select_text_sheet_title">选择文本</string>

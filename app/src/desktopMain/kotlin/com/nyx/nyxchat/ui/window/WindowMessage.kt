@@ -1,0 +1,199 @@
+package com.nyx.nyxchat.ui.window
+
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.ui.chat.LocalBubbleModifier
+import com.nyx.nyxchat.ui.chat.MessageMenuUi
+import com.nyx.nyxchat.ui.chat.ReactionChoicesUi
+import com.nyx.nyxchat.ui.chat.components.ReactionPickerBar
+import com.nyx.nyxchat.ui.chat.components.icon
+import com.nyx.nyxchat.ui.chat.components.labelRes
+import com.nyx.nyxchat.ui.chat.selection.MessageAction
+import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.ui.components.sheetPanel
+import com.nyx.nyxchat.ui.icons.NyxGlyph
+import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.theme.Dimensions
+
+private val MessageMenuWidth = 232.dp
+private val ReactionShape = RoundedCornerShape(24.dp)
+private val ReactionTarget = 38.dp
+private val HoverShape = RoundedCornerShape(19.dp)
+private val HoverButton = 34.dp
+private val HoverButtonCorner = 17.dp
+private val HoverIcon = 18.dp
+private val HoverGap = 8.dp
+
+/**
+ * One message of the window: a press of the secondary button opens its menu at the pointer, and while the pointer is over
+ * the row a few buttons stand at the free side of its bubble.
+ */
+@Composable
+internal fun WindowMessage(menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) {
+    val window = LocalWindowMenu.current
+    val label = stringResource(R.string.chat_more_options)
+    val current by rememberUpdatedState(menu)
+    val place = remember { MessagePlace() }
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val openMenu = remember(window, label) {
+        {
+            val ui = current?.invoke()
+            val anchor = place.anchor()
+            if (ui != null && anchor != null) window.showMessageMenu(label, ui, anchor, place.pointerInRoot())
+        }
+    }
+    val openReactions = remember(window, label) {
+        {
+            val choices = current?.invoke()?.reactions
+            val anchor = place.anchor()
+            if (choices != null && anchor != null) {
+                window.show(label, anchor, MessageMenuWidth, place.pointerInRoot(), above = { QuickReactions(choices, window::close) }, content = null)
+            }
+        }
+    }
+    // A bubble that moves or goes leaves its menu pointing at nothing
+    val bubble = remember(window) {
+        Modifier.onGloballyPositioned {
+            place.bubble = it
+            if (place.shown?.bounds != it.boundsInRoot()) window.closeAt(place.shown)
+        }
+    }
+    DisposableEffect(window) { onDispose { window.closeAt(place.shown) } }
+    val startIsFree = own == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+
+    Layout(
+        content = {
+            Box(propagateMinConstraints = true) {
+                CompositionLocalProvider(LocalBubbleModifier provides bubble) { content(openMenu.takeIf { menu != null }) }
+            }
+            if (hovered) menu?.invoke()?.let { HoverButtons(it, openReactions, openMenu) }
+        },
+        modifier = Modifier
+            .onGloballyPositioned { place.row = it }
+            .hoverable(hover)
+            .pointerInput(place) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()?.let { place.pointer = it.position }
+                    }
+                }
+            },
+    ) { measurables, constraints ->
+        val row = measurables.first().measure(constraints)
+        val buttons = measurables.getOrNull(1)?.measure(Constraints())
+        layout(row.width, row.height) {
+            row.place(0, 0)
+            val bounds = place.shownBubbleInRow() ?: return@layout
+            buttons?.let {
+                val gap = HoverGap.roundToPx()
+                val x = if (startIsFree) bounds.left.toInt() - gap - it.width else bounds.right.toInt() + gap
+                it.place(x.coerceIn(0, (row.width - it.width).coerceAtLeast(0)), bounds.center.y.toInt() - it.height / 2)
+            }
+        }
+    }
+}
+
+/** Where a message stands, read when it is asked for rather than on every frame. */
+private class MessagePlace {
+    var row: LayoutCoordinates? = null
+    var bubble: LayoutCoordinates? = null
+    var pointer = Offset.Zero
+
+    /** The anchor of the last menu this message opened. */
+    var shown: MenuAnchor? = null
+        private set
+
+    fun anchor(): MenuAnchor? = bubble?.takeIf { it.isAttached }
+        ?.let { MenuAnchor(it.boundsInRoot(), Dimensions.cornerRadiusXLarge) }
+        .also { shown = it }
+
+    fun pointerInRoot(): Offset? = row?.takeIf { it.isAttached }?.localToRoot(pointer)
+
+    /** The part of the bubble that is on the screen: the middle of a long message may be scrolled out of it. */
+    fun shownBubbleInRow(): Rect? {
+        val row = row?.takeIf { it.isAttached } ?: return null
+        return bubble?.takeIf { it.isAttached }?.boundsInRoot()?.translate(-row.localToRoot(Offset.Zero))
+    }
+}
+
+/** React, Reply and More, for the pointer alone: a screen reader opens the menu with the long press of the message. */
+@Composable
+private fun HoverButtons(ui: MessageMenuUi, onReact: () -> Unit, onMore: () -> Unit) {
+    Row(Modifier.clip(HoverShape).glassFill(HoverShape).padding(2.dp)) {
+        if (ui.reactions != null) HoverButton(NyxIcons.MoodSmile, stringResource(R.string.settings_double_tap_react), onReact)
+        ui.onReply?.let { HoverButton(NyxIcons.ArrowBackUp, stringResource(R.string.chat_reply_action), it) }
+        HoverButton(NyxIcons.DotsVertical, stringResource(R.string.chat_more_options), onMore)
+    }
+}
+
+@Composable
+private fun HoverButton(icon: NyxGlyph, label: String, onClick: () -> Unit) {
+    WindowIconButton(icon, label, onClick, Modifier.focusProperties { canFocus = false }, iconSize = HoverIcon, size = HoverButton, corner = HoverButtonCorner)
+}
+
+@Composable
+private fun QuickReactions(choices: ReactionChoicesUi, close: () -> Unit) {
+    ReactionPickerBar(
+        slots = choices.slots,
+        held = choices.held,
+        onPick = {
+            close()
+            choices.onPick(it)
+        },
+        onMore = {
+            close()
+            choices.onMore()
+        },
+        modifier = Modifier.width(ReactionTarget * (choices.slots.size + 1) + Dimensions.spacingSmall * 2).sheetPanel(ReactionShape),
+        target = ReactionTarget,
+    )
+}
+
+private fun WindowMenuState.showMessageMenu(label: String, ui: MessageMenuUi, anchor: MenuAnchor, at: Offset?) {
+    show(label, anchor, MessageMenuWidth, at, above = ui.reactions?.let { { QuickReactions(it, ::close) } }) {
+        ui.onReply?.let { WindowMenuItem(NyxIcons.ArrowBackUp, stringResource(R.string.chat_reply_action), it) }
+        ui.actions.filter { it != MessageAction.DELETE }.forEach { action ->
+            WindowMenuItem(action.icon(), stringResource(action.labelRes()), { ui.onAction(action) })
+        }
+        WindowMenuItem(NyxIcons.Check, stringResource(R.string.message_action_select_messages), ui.onSelect)
+        if (MessageAction.DELETE in ui.actions) {
+            WindowMenuDivider()
+            WindowMenuItem(
+                MessageAction.DELETE.icon(),
+                stringResource(MessageAction.DELETE.labelRes()),
+                { ui.onAction(MessageAction.DELETE) },
+                destructive = true,
+            )
+        }
+    }
+}

@@ -2,6 +2,7 @@
 <resources>
     <!-- Selecting messages, deleting them for me or for everyone, and forwarding them -->
     <string name="chat_message_select_action">Seleziona messaggio</string>
+    <string name="message_action_select_messages">Seleziona messaggi</string>
     <string name="message_action_copy">Copia</string>
     <string name="message_action_select_text">Seleziona testo</string>
     <string name="select_text_sheet_title">Seleziona testo</string>

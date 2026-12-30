@@ -67,6 +67,22 @@ class MessageSelectionViewModelTest {
     }
 
     @Test
+    fun `should open a sheet for the message of a menu without selection mode, and let it go with the sheet`() {
+        listOf<Pair<() -> Unit, () -> Unit>>(
+            { viewModel.askDelete(fromMenu = "a") } to viewModel::dismissDelete,
+            { viewModel.openForward(fromMenu = "a") } to viewModel::closeForward,
+        ).forEach { (open, dismiss) ->
+            open()
+            assertEquals(listOf("a"), viewModel.state.value.selectedIds.toList())
+            assertFalse(viewModel.state.value.isSelecting)
+
+            dismiss()
+
+            assertEquals(MessageSelectionState(), viewModel.state.value)
+        }
+    }
+
+    @Test
     fun `should open the sheets only while something is selected`() {
         viewModel.askDelete()
         viewModel.openForward()

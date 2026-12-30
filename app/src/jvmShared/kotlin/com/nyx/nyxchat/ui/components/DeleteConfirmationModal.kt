@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,14 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
-import com.nyx.nyxchat.ui.security.SecureDialogWindow
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -87,35 +83,29 @@ fun DeleteConfirmationModal(
         DeleteConfirmationType.SELECTION -> stringResource(R.string.delete_confirmation_selection, count)
     }
 
-    val modalHaze = rememberModalHaze(hazeState)
+    val confirm = confirmLabel ?: stringResource(R.string.delete_confirmation_delete)
+    val cancel = stringResource(R.string.delete_confirmation_cancel)
+    val onConfirm = {
+        onDeleteConfirmed(alsoDelete != null && alsoChecked)
+        onDismiss()
+    }
+    val onSecondaryChosen = {
+        onSecondary()
+        onDismiss()
+    }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        SecureDialogWindow()
-        Box(
-            modifier = modifier.fillMaxSize(),
-        ) {
-            // Semi-transparent backdrop overlay with blur
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(NyxTheme.colors.scrim)
-                    .then(
-                        if (modalHaze != null) {
-                            Modifier.glassBlur(modalHaze)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onDismiss() },
-            )
-
+    ModalFrame(onDismiss = onDismiss, modifier = modifier, scrim = NyxTheme.colors.scrim, hazeState = hazeState) {
+        if (LocalModalLook.current.isWindow) {
+            WindowNotice(
+                title = title,
+                message = text,
+                extra = { alsoDelete?.let { AlsoDeleteRow(it, checked = alsoChecked, onCheckedChange = { alsoChecked = it }) } },
+            ) {
+                secondaryLabel?.let { FlatButton(text = it, onClick = onSecondaryChosen, size = ButtonSize.Window) }
+                FlatButton(text = cancel, onClick = onDismiss, size = ButtonSize.Window)
+                GlassButton(text = confirm, onClick = onConfirm, size = ButtonSize.Window, icon = null)
+            }
+        } else {
             // Bottom modal
             Box(
                 modifier = Modifier
@@ -173,17 +163,14 @@ fun DeleteConfirmationModal(
 
                     Column(verticalArrangement = Arrangement.spacedBy(Dimensions.buttonGap)) {
                         GlassButton(
-                            text = confirmLabel ?: stringResource(R.string.delete_confirmation_delete),
-                            onClick = {
-                                onDeleteConfirmed(alsoDelete != null && alsoChecked)
-                                onDismiss()
-                            },
+                            text = confirm,
+                            onClick = onConfirm,
                             fillMaxWidth = true,
                             icon = null,
                             size = ButtonSize.Medium,
                         )
                         FlatButton(
-                            text = stringResource(R.string.delete_confirmation_cancel),
+                            text = cancel,
                             onClick = onDismiss,
                             fillMaxWidth = true,
                             size = ButtonSize.Medium,
@@ -200,10 +187,7 @@ fun DeleteConfirmationModal(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.Button) {
-                                    onSecondary()
-                                    onDismiss()
-                                }
+                                .clickable(role = Role.Button, onClick = onSecondaryChosen)
                                 .padding(vertical = 8.dp),
                         )
                     }

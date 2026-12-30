@@ -89,10 +89,6 @@ internal fun callShots(component: DesktopComponent) {
 }
 
 internal fun moreShots(component: DesktopComponent) {
-    capture(Shot("chat", "message-context-menu", "default", "com.nyx.nyxchat.ui.chat.components.MessageItem", "The actions of one message (reply, react, copy, forward, delete), opened with a right click."), act = {
-        onAllNodesWithText("Sounds good, I will update the file tonight.")[0].performMouseInput { rightClick() }
-    }) { mode -> PaneStage(component, mode, Destinations.chatRoute(Fake.alexChat)) }
-
     capture(Shot("global", "attachment-viewer", "image", "com.nyx.nyxchat.ui.attachmentviewer.AttachmentViewerScreen", "A picture of a chat full screen.")) { mode ->
         PaneStage(component, mode, Destinations.attachmentViewerRoute(Fake.alexChat, "att-image", true))
     }
