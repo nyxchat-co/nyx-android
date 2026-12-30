@@ -72,19 +72,19 @@ fun ChangePinScreen(
 }
 
 @StringRes
-private fun ChangePinStep.titleRes(): Int = when (this) {
+internal fun ChangePinStep.titleRes(): Int = when (this) {
     ChangePinStep.VERIFY_CURRENT -> R.string.change_pin_verify_title
     ChangePinStep.ENTER_NEW, ChangePinStep.CONFIRM_NEW -> R.string.change_pin_new_title
 }
 
 @StringRes
-private fun ChangePinStep.subtitleRes(): Int = when (this) {
+internal fun ChangePinStep.subtitleRes(): Int = when (this) {
     ChangePinStep.VERIFY_CURRENT -> R.string.change_pin_verify_subtitle
     ChangePinStep.ENTER_NEW, ChangePinStep.CONFIRM_NEW -> R.string.change_pin_new_subtitle
 }
 
 @StringRes
-private fun ChangePinError.messageRes(): Int = when (this) {
+internal fun ChangePinError.messageRes(): Int = when (this) {
     ChangePinError.INCORRECT_CURRENT -> R.string.change_pin_error_incorrect
     ChangePinError.MISMATCH -> R.string.change_pin_error_mismatch
     ChangePinError.SAME_AS_CURRENT -> R.string.change_pin_error_same_as_current

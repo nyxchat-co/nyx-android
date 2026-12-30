@@ -282,6 +282,13 @@ object NyxIcons {
         "M8 11v-4a4 4 0 1 1 8 0v4",
     )
 
+    val Shield = outline(
+        "M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3",
+    )
+    val DeviceLaptop = outline(
+        "M3 19l18 0",
+        "M5 7a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z",
+    )
     val InfoCircle = outline(
         "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
         "M12 9h.01",

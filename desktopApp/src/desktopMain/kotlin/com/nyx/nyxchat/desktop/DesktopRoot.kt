@@ -52,9 +52,14 @@ import com.nyx.nyxchat.desktop.shell.ShortcutCommand
 import com.nyx.nyxchat.desktop.shell.TWO_PANE_MIN_WIDTH
 import com.nyx.nyxchat.desktop.shell.chatId
 import com.nyx.nyxchat.desktop.shell.closeCalls
+import com.nyx.nyxchat.desktop.shell.closeSettings
+import com.nyx.nyxchat.desktop.shell.entryOf
+import com.nyx.nyxchat.desktop.shell.holds
 import com.nyx.nyxchat.desktop.shell.isListRoute
 import com.nyx.nyxchat.desktop.shell.onEscape
 import com.nyx.nyxchat.desktop.shell.openInPane
+import com.nyx.nyxchat.desktop.shell.openSettings
+import com.nyx.nyxchat.desktop.shell.popInPane
 import com.nyx.nyxchat.di.LocalAssistedFactories
 import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
@@ -63,7 +68,6 @@ import com.nyx.nyxchat.ui.AppBanners
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.archivedChatsDestination
 import com.nyx.nyxchat.ui.attachmentViewerDestination
-import com.nyx.nyxchat.ui.backup.BackupScaffold
 import com.nyx.nyxchat.ui.backup.SupersededScreen
 import com.nyx.nyxchat.ui.backup.SupersededViewModel
 import com.nyx.nyxchat.ui.call.CallPlace
@@ -96,9 +100,6 @@ import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalChatSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
 import com.nyx.nyxchat.ui.security.LocalScreenSecurity
-import com.nyx.nyxchat.ui.settings.LinkedHistorySection
-import com.nyx.nyxchat.ui.settings.SettingsScreen
-import com.nyx.nyxchat.ui.settingsDestinations
 import com.nyx.nyxchat.ui.setup.AppearanceWindow
 import com.nyx.nyxchat.ui.setup.LinkWindow
 import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
@@ -111,6 +112,9 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.window.CallInfoPane
 import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowModals
+import com.nyx.nyxchat.ui.window.settings.SettingsBack
+import com.nyx.nyxchat.ui.window.settings.SettingsFrontPage
+import com.nyx.nyxchat.ui.window.settings.windowSettingsDestinations
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
@@ -219,7 +223,7 @@ private fun PaneAwareNavigation(navigationHandler: NavigationHandlerImpl, navCon
             when {
                 event is NavigationEvent.Navigate && event.route.startsWith("${Destinations.CHAT}/") -> paneNavigation.openInPane(event.route)
                 event is NavigationEvent.Navigate && paneNavigation.serves(event.route) -> paneNavigation.navigate(event.route, event.builder)
-                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popBackStack(event.route, event.inclusive)
+                event is NavigationEvent.PopUpTo && paneNavigation.serves(event.route) -> paneNavigation.popInPane(event.route, event.inclusive)
                 paneOpen && event is NavigationEvent.NavigateUp -> paneNavigation.popBackStack()
                 paneOpen && event is NavigationEvent.ReturnToChat -> paneNavigation.handleNavigationEvent(event)
                 else -> navController.handleNavigationEventIfRouted(event)
@@ -239,17 +243,26 @@ internal fun NavGraphBuilder.windowDestinations(navigationHandler: NavigationHan
     composable(Destinations.HOME) { home() }
 }
 
-/** The screens of the right pane; [onBack] leaves Settings for the list. */
-internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandler, paneNavigation: NavController, onBack: () -> Unit) {
+/** The screens of the right pane. */
+internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandler, paneNavigation: NavController) {
     chatDestination(navigationHandler)
     attachmentViewerDestination()
     archivedChatsDestination()
     hiddenChatsDestination(navigationHandler)
     conversationMediaDestination()
     groupMembersDestination()
-    settingsDestinations(paneNavigation, navigationHandler)
+    // A page opened outside the section, from a chat or a banner, has a model of its own
+    windowSettingsDestinations(paneNavigation, navigationHandler, section = { paneNavigation.entryOf(SETTINGS_PANE) ?: it }) {
+        when {
+            // Opened from a chat or a banner, outside the section
+            !paneNavigation.holds(SETTINGS_PANE) -> SettingsBack(stringResource(R.string.chat_back), navigationHandler::navigateUp)
+            LocalPaneAlone.current -> SettingsBack(stringResource(R.string.settings_title), navigationHandler::navigateUp)
+            else -> null
+        }
+    }
     composable(SETTINGS_PANE) {
-        SettingsScreen(navigationHandler, onBack = onBack)
+        // Alone, the pane leaves the window to the list
+        if (!LocalPaneAlone.current) SettingsFrontPage(navigationHandler)
     }
     composable(CALLS_PANE) { NothingOpen(hasChats = false, keys = emptyList()) }
     composable(Destinations.CALL_INFO_ROUTE) {
@@ -261,13 +274,6 @@ internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandl
             onGone = { paneNavigation.popBackStack(CALLS_PANE, inclusive = false) },
             onBack = if (LocalPaneAlone.current) navigationHandler::navigateUp else null,
         )
-    }
-    composable(Destinations.LINKED_DEVICES) {
-        BackupScaffold(
-            title = stringResource(R.string.linked_devices_title),
-            subtitle = stringResource(R.string.linked_devices_is_linked),
-            onBack = navigationHandler::navigateUp,
-        ) { LinkedHistorySection() }
     }
 }
 
@@ -298,10 +304,11 @@ private fun Home(navigationHandler: NavigationHandlerImpl, component: DesktopCom
                 ShortcutCommand.SearchMessages -> {
                     // The search is the chat list's
                     paneNavigation.closeCalls()
+                    paneNavigation.closeSettings()
                     searchMessages(commands, twoPanes)
                 }
                 ShortcutCommand.SearchInChat -> commands.chatSearches.tryEmit(Unit)
-                ShortcutCommand.Settings -> paneNavigation.openInPane(SETTINGS_PANE)
+                ShortcutCommand.Settings -> paneNavigation.openSettings()
                 ShortcutCommand.LockNow -> {
                     component.callHangup.endAll()
                     component.sessionLock.lockNow()

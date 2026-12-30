@@ -27,14 +27,18 @@ interface DeviceIntegrityRepository {
      *
      * Debug builds always allow it. Release builds allow [DeviceIntegrity.ThreatLevel.NONE] and
      * [DeviceIntegrity.ThreatLevel.LOW], allow [DeviceIntegrity.ThreatLevel.MEDIUM] once the user
-     * has acknowledged the risk ([acknowledgeRisk]), and withhold it for
+     * has acknowledged every one of its findings ([acknowledgeRisk]), and withhold it for
      * [DeviceIntegrity.ThreatLevel.HIGH] and [DeviceIntegrity.ThreatLevel.CRITICAL].
      */
     fun isAppUsageAllowed(): Boolean
 
+    /** The findings the user has accepted. */
+    fun acknowledgedFindings(): Set<DeviceIntegrity.Finding>
+
     /**
-     * Records that the user accepted the risk of running on this device. The acknowledgement is
-     * persisted, outlives the process and covers every later medium-level finding.
+     * Records that the user accepted the risk of [finding], which covers that finding alone. It
+     * outlives the process, except for [DeviceIntegrity.Finding.INJECTED_TOOL] and
+     * [DeviceIntegrity.Finding.DEBUGGER], which are asked about again at the next start.
      */
-    fun acknowledgeRisk()
+    fun acknowledgeRisk(finding: DeviceIntegrity.Finding)
 }

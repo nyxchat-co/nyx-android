@@ -253,10 +253,17 @@ class DesignExportTest {
         capture(Shot("settings", "settings", "pane", "com.nyx.nyxchat.ui.settings.SettingsScreen", "Settings opened in the right pane of the two-pane window.")) { mode ->
             if (PHONE) PhoneShell(component, mode, com.nyx.nyxchat.ui.components.BottomNavItem.SETTINGS) else PaneStage(component, mode, SETTINGS_PANE)
         }
-        capture(
-            Shot("settings", "settings", "full-page", "com.nyx.nyxchat.ui.settings.SettingsScreen", "The whole Settings page in one tall frame: profile, privacy, security, notifications, appearance, chat options and about."),
-            heightDp = 2600,
-        ) { mode -> Stage(component, mode) { SettingsScreen(NavigationHandlerImpl(), onBack = {}) } }
+        if (PHONE) {
+            capture(
+                Shot("settings", "settings", "full-page", "com.nyx.nyxchat.ui.settings.SettingsScreen", "The whole Settings page in one tall frame: profile, privacy, security, notifications, appearance, chat options and about."),
+                heightDp = 2600,
+            ) { mode -> Stage(component, mode) { SettingsScreen(NavigationHandlerImpl(), onBack = {}) } }
+        }
+    }
+
+    @Test
+    fun settingsSection() {
+        if (!PHONE) settingsShots(account.component)
     }
 
     @Test

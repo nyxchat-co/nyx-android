@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -36,8 +38,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import com.nyx.nyxchat.ui.window.settings.SettingsTopic
 import java.awt.Cursor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -49,9 +53,9 @@ const val PANE_EMPTY = "pane_empty"
 const val CALLS_PANE = "calls_pane"
 
 /** Whether the right pane's [route] has nothing to show by itself: a narrow window then shows the list. */
-fun isListRoute(route: String?): Boolean = route == null || route == PANE_EMPTY || route == CALLS_PANE
+fun isListRoute(route: String?): Boolean = route == null || route == PANE_EMPTY || route == CALLS_PANE || route == SETTINGS_PANE
 
-/** Whether the open screen fills the window, so it needs its own way back to the list. */
+/** Whether the window is too narrow for two panes, so the open screen fills it and needs its own way back to the list. */
 val LocalPaneAlone = compositionLocalOf { false }
 
 /** The window width from which the list and the open screen sit side by side. */
@@ -63,39 +67,97 @@ val LIST_MAX_WIDTH = 380.dp
 private val DIVIDER_GRAB_WIDTH = Dimensions.spacingSmall
 private const val DIVIDER_ALPHA = 0.1f
 
-/** Shows [route] in the right pane in place of what is open there. */
+/** Shows [route] in the right pane in place of what is open there. One that is open below something else keeps what it holds. */
 fun NavHostController.openInPane(route: String) {
+    val open = holds(route)
+    if (open) popBackStack(route, inclusive = false)
+    // One that is on top already is named again, which is how a call over it learns to step aside
     navigate(route) {
-        popUpTo(PANE_EMPTY)
+        if (!open) popUpTo(PANE_EMPTY)
         launchSingleTop = true
     }
 }
 
-/** Whether [route] is in the right pane, on top or below what was opened over it. */
-fun NavHostController.holds(route: String): Boolean = try {
+/** The entry of [route] in the right pane, on top or below what was opened over it, or null when it is not there. */
+fun NavController.entryOf(route: String): NavBackStackEntry? = try {
     getBackStackEntry(route)
-    true
 } catch (_: IllegalArgumentException) {
-    false
+    null
 }
 
-/** Shows the Calls section: over the chat that is open, which the way back to Chats shows again, or in place of Settings. */
+/** Whether [route] is in the right pane, as [entryOf] finds it. */
+fun NavController.holds(route: String): Boolean = entryOf(route) != null
+
+/** Shows the Calls section over the chat that is open, which the way back to Chats shows again. */
 fun NavHostController.openCalls() {
-    when {
-        holds(CALLS_PANE) -> Unit
-        holds(SETTINGS_PANE) -> openInPane(CALLS_PANE)
-        else -> navigate(CALLS_PANE)
-    }
+    closeSettings()
+    layOver(CALLS_PANE)
 }
 
 /** Shows the calls of one contact in place of the page of another. */
 fun NavHostController.openCallsOf(conversationId: String) {
+    if (currentBackStackEntry?.callContactId() == conversationId) return
     navigate(Destinations.callInfoRoute(conversationId)) { popUpTo(CALLS_PANE) }
 }
 
 /** Leaves the Calls section for what was open before it. */
 fun NavHostController.closeCalls() {
     popBackStack(CALLS_PANE, inclusive = true)
+}
+
+/** Shows the Settings section over the chat that is open, as [openCalls] does. */
+fun NavHostController.openSettings() {
+    closeCalls()
+    layOver(SETTINGS_PANE)
+}
+
+/** Lays [section] over what is open. The viewer ends a view-once look and its player only as it closes, so it does not stay below. */
+private fun NavHostController.layOver(section: String) {
+    if (!holds(section)) navigate(section) { popUpTo(Destinations.ATTACHMENT_VIEWER_ROUTE) { inclusive = true } }
+}
+
+/** Shows one page of Settings in place of another. */
+fun NavHostController.openSettingsPage(route: String) {
+    navigate(route) {
+        popUpTo(SETTINGS_PANE)
+        launchSingleTop = true
+    }
+}
+
+/** Leaves the Settings section for what was open before it. */
+fun NavHostController.closeSettings() {
+    popBackStack(SETTINGS_PANE, inclusive = true)
+}
+
+/** Goes back to [route]. A section that lies over it stays: a chat that is deleted below asks for this too. */
+fun NavHostController.popInPane(route: String, inclusive: Boolean) {
+    val section = section()
+    val contact = currentBackStackEntry?.callContactId()
+    val page = SettingsTopic.of(currentDestination?.route)
+    popBackStack(route, inclusive)
+    if (section == section()) return
+    openSection(section)
+    contact?.let(::openCallsOf)
+    page?.let { openSettingsPage(it.route) }
+}
+
+/** The section of the rail that the right pane belongs to. */
+fun NavHostController.section(): BottomNavItem = when {
+    holds(SETTINGS_PANE) -> BottomNavItem.SETTINGS
+    holds(CALLS_PANE) -> BottomNavItem.CALLS
+    else -> BottomNavItem.CHATS
+}
+
+/** Shows the section [item] of the rail. */
+fun NavHostController.openSection(item: BottomNavItem) {
+    when (item) {
+        BottomNavItem.SETTINGS -> openSettings()
+        BottomNavItem.CALLS -> openCalls()
+        else -> {
+            closeSettings()
+            closeCalls()
+        }
+    }
 }
 
 /**
@@ -124,20 +186,20 @@ fun TwoPaneShell(
         val twoPanes = maxWidth >= TWO_PANE_MIN_WIDTH
         var listWidth by remember { mutableStateOf(LIST_MIN_WIDTH) }
         val density = LocalDensity.current
-        Row(Modifier.fillMaxSize()) {
-            if (twoPanes || listOnly) {
-                rail()
-                Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
-                    list { paneNavigation.openInPane(it) }
+        CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
+            Row(Modifier.fillMaxSize()) {
+                if (twoPanes || listOnly) {
+                    rail()
+                    Box(if (twoPanes) Modifier.width(listWidth).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
+                        list { paneNavigation.openInPane(it) }
+                    }
                 }
-            }
-            if (twoPanes) {
-                PaneDivider(onDrag = { delta ->
-                    listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
-                })
-            }
-            Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
-                CompositionLocalProvider(LocalPaneAlone provides !twoPanes) {
+                if (twoPanes) {
+                    PaneDivider(onDrag = { delta ->
+                        listWidth = (listWidth + with(density) { delta.toDp() }).coerceIn(LIST_MIN_WIDTH, LIST_MAX_WIDTH)
+                    })
+                }
+                Box(if (twoPanes || !listOnly) Modifier.weight(1f).fillMaxHeight() else Modifier.width(0.dp)) {
                     paneFrame(!twoPanes) {
                         NavHost(paneNavigation, startDestination = PANE_EMPTY) {
                             composable(PANE_EMPTY) { nothingOpen() }

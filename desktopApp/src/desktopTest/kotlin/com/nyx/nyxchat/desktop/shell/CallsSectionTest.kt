@@ -25,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,6 +65,7 @@ class CallsSectionTest {
                                     ReportsStarted(entry)
                                     Text("Open chat Amy")
                                 }
+                                composable(Destinations.ATTACHMENT_VIEWER_ROUTE) { Text("A photo") }
                                 composable(SETTINGS_PANE) { Text("Settings") }
                                 composable(CALLS_PANE) { Text("No calls chosen") }
                                 composable(Destinations.CALL_INFO_ROUTE) { Text("Calls of ${if (LocalPaneAlone.current) "one, alone" else "one"}") }
@@ -141,11 +143,57 @@ class CallsSectionTest {
     }
 
     @Test
-    fun `the calls take the place of Settings`() = shellTest(1000) {
-        act { openInPane(SETTINGS_PANE) }
+    fun `the calls close a viewer, which would go on playing below them`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        act { navigate(Destinations.ATTACHMENT_VIEWER_ROUTE) }
 
         act { openCalls() }
+        assertFalse(navigation.holds(Destinations.ATTACHMENT_VIEWER_ROUTE))
 
-        assertFalse(navigation.holds(SETTINGS_PANE))
+        act { openSection(BottomNavItem.CHATS) }
+        onNodeWithText("Open chat Amy").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a chat that is deleted below the calls leaves the open contact on the screen`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        act { openCalls() }
+        act { openCallsOf("one") }
+
+        act { popInPane("chat/Amy", inclusive = true) }
+
+        onNodeWithText("Calls of one").assertIsDisplayed()
+        assertFalse(navigation.holds("chat/Amy"))
+    }
+
+    @Test
+    fun `opening the chat that lies below the calls shows that same chat`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        val chat = navigation.currentBackStackEntry?.id
+        act { openCalls() }
+        act { openCallsOf("one") }
+
+        act { openInPane("chat/Amy") }
+
+        assertEquals(chat, navigation.currentBackStackEntry?.id)
+    }
+
+    @Test
+    fun `the rail shows its sections and names the one that is open`() = shellTest(1000) {
+        act { openInPane("chat/Amy") }
+        assertEquals(BottomNavItem.CHATS, navigation.section())
+
+        act { openSection(BottomNavItem.CALLS) }
+        assertEquals(BottomNavItem.CALLS, navigation.section())
+
+        act { openSection(BottomNavItem.CHATS) }
+        assertEquals(BottomNavItem.CHATS, navigation.section())
+        onNodeWithText("Open chat Amy").assertIsDisplayed()
+
+        act { openSection(BottomNavItem.SETTINGS) }
+        assertEquals(BottomNavItem.SETTINGS, navigation.section())
+
+        act { openSection(BottomNavItem.CHATS) }
+        onNodeWithText("Open chat Amy").assertIsDisplayed()
     }
 }

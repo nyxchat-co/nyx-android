@@ -8,21 +8,23 @@ import com.nyx.nyxchat.domain.security.model.DeviceIntegrity
 import com.nyx.nyxchat.ui.components.InfoModal
 
 /**
- * Tells the user that the phone or this copy of the app is not safe. A high-risk warning stays up
- * and offers only the way out of the app; any other one can be accepted or tapped away.
+ * Tells the user what is not safe about the phone or this copy of the app. A high-risk warning stays
+ * up and offers only the way out of the app; any other one can be accepted or tapped away.
  */
 @Composable
 fun SecurityWarningDialog(
     securityState: DeviceIntegrity,
+    finding: DeviceIntegrity.Finding,
     onAcknowledge: () -> Unit,
     onDismiss: () -> Unit,
     onExitApp: () -> Unit,
 ) {
     val exitOnly = securityState.threatLevel >= DeviceIntegrity.ThreatLevel.HIGH
+    val text = securityWarningText(finding, exitOnly)
     InfoModal(
         isVisible = true,
-        title = stringResource(securityState.warningTitle(exitOnly)),
-        message = stringResource(securityState.warningMessage(exitOnly)),
+        title = stringResource(text.title),
+        message = stringResource(text.message),
         primaryButtonText = stringResource(if (exitOnly) R.string.button_exit_app else R.string.button_i_understand),
         onPrimaryClick = if (exitOnly) onExitApp else onAcknowledge,
         onDismiss = onDismiss,
@@ -30,17 +32,30 @@ fun SecurityWarningDialog(
     )
 }
 
-@StringRes
-private fun DeviceIntegrity.warningTitle(exitOnly: Boolean): Int = when {
-    exitOnly && isRooted -> R.string.security_title_phone_blocked
-    exitOnly -> R.string.security_title_app_changed
-    else -> R.string.security_title_phone_unsafe
-}
+internal data class SecurityWarningText(
+    @StringRes val title: Int,
+    @StringRes val message: Int,
+)
 
-@StringRes
-private fun DeviceIntegrity.warningMessage(exitOnly: Boolean): Int = when {
-    exitOnly && isRooted -> R.string.security_msg_phone_blocked
-    exitOnly -> R.string.security_msg_app_changed
-    isRooted -> R.string.security_msg_phone_rooted
-    else -> R.string.security_msg_app_watched
+internal fun securityWarningText(finding: DeviceIntegrity.Finding, exitOnly: Boolean): SecurityWarningText = when (finding) {
+    DeviceIntegrity.Finding.ROOTED -> if (exitOnly) {
+        SecurityWarningText(R.string.security_title_phone_blocked, R.string.security_msg_phone_blocked)
+    } else {
+        SecurityWarningText(R.string.security_title_phone_rooted, R.string.security_msg_phone_rooted)
+    }
+
+    DeviceIntegrity.Finding.APP_CHANGED ->
+        SecurityWarningText(R.string.security_title_app_changed, R.string.security_msg_app_changed)
+
+    DeviceIntegrity.Finding.INJECTED_TOOL ->
+        SecurityWarningText(R.string.security_title_injected_tool, R.string.security_msg_injected_tool)
+
+    DeviceIntegrity.Finding.DEBUGGER ->
+        SecurityWarningText(R.string.security_title_debugger, R.string.security_msg_debugger)
+
+    DeviceIntegrity.Finding.TEST_BUILD ->
+        SecurityWarningText(R.string.security_title_test_build, R.string.security_msg_test_build)
+
+    DeviceIntegrity.Finding.EMULATOR ->
+        SecurityWarningText(R.string.security_title_emulator, R.string.security_msg_emulator)
 }

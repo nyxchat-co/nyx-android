@@ -359,7 +359,7 @@ internal fun PaneHost(route: String) {
     val navigation = remember { NavigationHandlerImpl() }
     NavHost(controller, startDestination = "stage-start") {
         composable("stage-start") {}
-        paneDestinations(navigation, controller) {}
+        paneDestinations(navigation, controller)
     }
     LaunchedEffect(route) { controller.navigate(route) }
 }

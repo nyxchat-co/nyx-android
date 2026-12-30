@@ -8,6 +8,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.ModalHazeWindow
 import com.nyx.nyxchat.ui.components.ModalLook
+import com.nyx.nyxchat.ui.security.LocalPinStepUpPanel
 
 private val WindowModalLook = ModalLook { dismissible ->
     DialogProperties(
@@ -22,7 +23,10 @@ private val WindowModalLook = ModalLook { dismissible ->
 /** The modals that [content] opens are panels in the middle of the window, over the content blurred behind them. */
 @Composable
 fun WindowModals(content: @Composable BoxScope.() -> Unit) {
-    CompositionLocalProvider(LocalModalLook provides WindowModalLook) {
+    CompositionLocalProvider(
+        LocalModalLook provides WindowModalLook,
+        LocalPinStepUpPanel provides { prompt, current, subtitle -> PinStepUpPanel(prompt, current, subtitle) },
+    ) {
         ModalHazeWindow(content)
     }
 }

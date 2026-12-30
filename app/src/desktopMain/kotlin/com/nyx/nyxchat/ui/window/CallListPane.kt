@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,14 @@ fun CallListPane(
             }
         } else if (state.isLoaded) {
             NoCalls()
+        }
+    }
+
+    // The view model outlives this list: an open question must not wait for the next visit
+    DisposableEffect(viewModel) {
+        onDispose {
+            viewModel.onDialogDismissed()
+            viewModel.onExitSelection()
         }
     }
 
