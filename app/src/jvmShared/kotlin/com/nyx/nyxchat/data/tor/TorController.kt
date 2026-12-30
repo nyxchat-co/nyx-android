@@ -459,7 +459,8 @@ class TorController internal constructor(
         if (!isLive(s) || _status.value == TorStatus.Ready) return@withLock
         if (s.route == TorBridgeSetting.None) lastDirectVerdictAt = clock()
         Logger.i(TAG, "Route blocked: ${s.route.kindName()} by ${s.watch.trigger} after ${s.watch.activeSeconds} s")
-        val directBlocked = s.directBlocked || s.route == TorBridgeSetting.None
+        // A direct route that had worked and then stalled is no proof that direct is blocked, so a bridge is not remembered for it
+        val directBlocked = s.directBlocked || (s.route == TorBridgeSetting.None && !s.watch.hasBeenReady)
         val plan = if (s.rung + 1 < s.ladder.size) {
             Plan(s.choice, s.ladder, s.rung + 1, s.patience, s.unreachable, directBlocked)
         } else {
