@@ -1040,6 +1040,12 @@ class WebSocketManager internal constructor(
                 return DialAttempt.ROUTE_NOT_READY
             } ?: return DialAttempt.FAILED
 
+            // Read again: the onion route may have waited for Tor, and the deadline passed meanwhile
+            if (lockDeadlineCheck.lockIfDeadlinePassed()) {
+                Logger.i(TAG, "Session locked - dial abandoned")
+                return DialAttempt.DONE
+            }
+
             val myDidForMediator = mediatorDidRepository.getOrCreateOwnMediatorDid()
             if (myDidForMediator.isNullOrEmpty()) {
                 // Retry rather than giving up: without this the app sits disconnected until the

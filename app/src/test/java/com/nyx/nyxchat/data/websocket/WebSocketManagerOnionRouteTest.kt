@@ -107,6 +107,9 @@ class WebSocketManagerOnionRouteTest {
     private var sessionsEnded = 0
     private var authenticated = 0
 
+    /** The app lock's deadline has passed: the session is closing. */
+    private var sessionClosing = false
+
     private class RecordingSolver : PowSolver {
         val calls = mutableListOf<Triple<Int, String, Int>>()
         var failure: Exception? = null
@@ -180,7 +183,7 @@ class WebSocketManagerOnionRouteTest {
         inboxJournalDao = dagger.Lazy { inboxJournalDao },
         ackTracker = AckTracker(),
         controlCorrelator = correlator,
-        lockDeadlineCheck = LockDeadlineCheck { false },
+        lockDeadlineCheck = LockDeadlineCheck { sessionClosing },
         engagedCallHook = object : EngagedCallHook {
             override val isCallEngaged: StateFlow<Boolean> = MutableStateFlow(false)
         },
@@ -536,6 +539,24 @@ class WebSocketManagerOnionRouteTest {
         advanceTimeBy(2_001)
 
         assertEquals(listOf(0, 1, 2), attempts)
+    }
+
+    @Test
+    fun `a lock deadline that passes while the dial is made ready uses no key and opens no socket`() = runTest {
+        stubNavia()
+        store = routeStore(torForAll = true)
+        val gate = CompletableDeferred<Unit>()
+        prepareGate = gate
+        val manager = manager()
+        manager.connect()
+        runCurrent()
+
+        sessionClosing = true
+        gate.complete(Unit)
+        runCurrent()
+
+        verify(mediatorDidRepository, never()).getOrCreateOwnMediatorDid()
+        assertTrue("no socket was opened", sockets.isEmpty())
     }
 
     @Test

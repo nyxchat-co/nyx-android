@@ -256,6 +256,30 @@ class TorHttpTest {
     }
 
     @Test
+    fun `a client whose port number another key got meanwhile refuses every request`() {
+        val proxy = socks()
+        val ports = FakePorts(proxy.port)
+        val old = client(ports, key = "whistle-a")
+        client(ports, key = "whistle-b")
+
+        assertThrows(OnionDialRefusedException::class.java) { get(old, "http://$host/orgs") }
+
+        assertEquals(emptyList<FakeSocksServer.Request>(), proxy.requests.toList())
+    }
+
+    @Test
+    fun `an older client of the same key still goes through its port`() {
+        val proxy = socks()
+        val ports = FakePorts(proxy.port)
+        val old = client(ports)
+        client(ports)
+
+        runCatching { get(old, "http://$host/orgs") }
+
+        assertEquals(1, proxy.requests.size)
+    }
+
+    @Test
     fun `no client without a running Tor`() {
         val ports = FakePorts(1).also { it.running = false }
 

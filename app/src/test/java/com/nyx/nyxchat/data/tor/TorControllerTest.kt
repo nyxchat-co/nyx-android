@@ -1063,7 +1063,8 @@ class TorControllerTest {
 
     @Test
     fun `a route that had been ready is given longer, and losing it teaches nothing about a bridge`() = runTest {
-        val controller = controller(scope = backgroundScope)
+        bridgeStore.rememberBridgeNeeded(true)
+        val controller = controller(scope = backgroundScope, clock = { testScheduler.currentTime })
         controller.start({ TorBridgeChoice() }, TorHold.WHISTLES)
         runCurrent()
         engine.emit(TorStatus.Ready)
@@ -1078,6 +1079,11 @@ class TorControllerTest {
         engine.emit(TorStatus.Ready)
         runCurrent()
         assertFalse(bridgeStore.bridgeNeeded())
+
+        // The verdict's time is recorded, but a network change reads it only while a bridge is remembered
+        network.changeFlow.emit(Unit)
+        advance(3_000)
+        assertEquals("direct first again", true, started.last())
     }
 
     @Test
