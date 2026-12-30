@@ -80,6 +80,9 @@ fun PinSetupWindowContent(
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
+    // A key held down repeats: it types one digit, or it would fill the PIN and confirm it too
+    var held by remember { mutableStateOf<Key?>(null) }
+
     // The state drops a mismatch once it has emptied the boxes; the reason stays until the next digit
     var mismatch by remember { mutableStateOf(false) }
     LaunchedEffect(state.isError, state.enteredPin) {
@@ -118,7 +121,11 @@ fun PinSetupWindowContent(
         modifier = Modifier
             .pointerInput(focus) { detectTapGestures { focus.requestFocus() } }
             .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && event.key == held) held = null
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val repeated = event.key == held
+                held = event.key
+                if (repeated && event.key != Key.Backspace) return@onKeyEvent true
                 val digit = event.pinDigit()
                 when {
                     digit != null -> onDigit(digit)
@@ -128,7 +135,17 @@ fun PinSetupWindowContent(
                 }
                 true
             },
-        footer = { SetupTextButton(stringResource(R.string.content_desc_back), onBack, leading = NyxIcons.ChevronLeft) },
+        footer = {
+            SetupTextButton(
+                text = stringResource(R.string.content_desc_back),
+                onClick = {
+                    onBack()
+                    // The click took the focus, and Enter would press Back again
+                    focus.requestFocus()
+                },
+                leading = NyxIcons.ChevronLeft,
+            )
+        },
     ) {
         // In here, as the frame composes its content after the rest of the step
         LaunchedEffect(Unit) { focus.requestFocus() }

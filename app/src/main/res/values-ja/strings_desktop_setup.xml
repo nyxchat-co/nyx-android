@@ -2,7 +2,7 @@
 <resources>
     <string name="desktop_setup_need_phone">スマートフォンにNyxが必要です。</string>
     <string name="desktop_setup_pin_again">同じPINをもう一度入力してください。</string>
-    <string name="desktop_setup_level_subtitle">スマートフォンと同じレベルを選んでください。</string>
+    <string name="desktop_setup_level_subtitle">スマートフォンと同じレベルを選んでください。低いとリンクできません。</string>
     <string name="desktop_setup_level_standard">最速です。サーバーにはIPアドレスが見えます。</string>
     <string name="desktop_setup_level_medium">メッセージと連絡先はTor経由になります。</string>
     <string name="desktop_setup_level_maximum">「中」に加え、連絡先ごとに別のメールボックスを使い、誰と話しているかをサーバーから隠します。低速です。</string>

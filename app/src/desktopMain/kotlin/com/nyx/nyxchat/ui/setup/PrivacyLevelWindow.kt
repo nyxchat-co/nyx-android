@@ -47,11 +47,13 @@ fun PrivacyLevelWindow(navigationHandler: NavigationHandler, viewModel: PrivacyL
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) {
         if (!state.done) return@LaunchedEffect
-        val next = if (viewModel.isReturn) viewModel.nextRoute else Destinations.APPEARANCE_SETUP
-        navigationHandler.navigate(next) { popUpTo(Destinations.PRIVACY_LEVEL_SETUP) { inclusive = true } }
+        navigationHandler.navigate(stepAfterLevel(viewModel.isReturn)) { popUpTo(Destinations.PRIVACY_LEVEL_SETUP) { inclusive = true } }
     }
     PrivacyLevelWindowContent(state, viewModel::onLevelSelected, viewModel::onContinueClicked)
 }
+
+/** The look is chosen once: whoever came back to change the level goes straight to the code. */
+fun stepAfterLevel(isReturn: Boolean): String = if (isReturn) Destinations.LINK_JOIN else Destinations.APPEARANCE_SETUP
 
 @Composable
 fun PrivacyLevelWindowContent(state: PrivacyLevelSetupUiState, onSelect: (PrivacyLevel) -> Unit, onContinue: () -> Unit) {

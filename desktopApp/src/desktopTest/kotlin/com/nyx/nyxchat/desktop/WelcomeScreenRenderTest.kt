@@ -65,6 +65,26 @@ class WelcomeScreenRenderTest {
         waitForText("Choose how Nyx looks")
     }
 
+    @Test
+    fun `a digit held down is typed once, and Enter after a click on Back does not press it again`() = runComposeUiTest {
+        setContent { DesktopRoot(testComponent(root), Destinations.PIN_CODE_SET_UP) }
+        waitForIdle()
+        onNode(isFocused()).performKeyInput {
+            keyDown(Key.One)
+            advanceEventTime(3_000)
+            keyUp(Key.One)
+        }
+        type("23456")
+        waitForText("Confirm PIN")
+
+        onNodeWithText("Back").performClick()
+        waitForText("Set a PIN")
+        type("1")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        onNodeWithText("Set a PIN").assertIsDisplayed()
+    }
+
     private fun ComposeUiTest.waitForText(text: String) =
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 

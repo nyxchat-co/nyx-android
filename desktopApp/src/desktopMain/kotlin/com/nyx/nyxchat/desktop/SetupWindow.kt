@@ -12,6 +12,7 @@ import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.setup.SetupWindowHeight
 import com.nyx.nyxchat.ui.setup.SetupWindowWidth
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import javax.swing.JFrame
 
 private val SetupRoutes = setOf(
@@ -28,7 +29,17 @@ internal fun isSetupRoute(route: String): Boolean = route in SetupRoutes
 /** The room the window buttons of macOS take at the top of the setup window, where the content reaches under the title bar. */
 internal val MacTitleBarHeight = 36.dp
 
-internal fun windowSize(setup: Boolean): DpSize = if (setup) DpSize(SetupWindowWidth, SetupWindowHeight) else DpSize(1180.dp, 800.dp)
+/** The size the window opens with, never more than the [screen] has free: a centred window that is taller hides its own title bar. */
+internal fun windowSize(setup: Boolean, screen: DpSize = freeScreen()): DpSize {
+    val wanted = if (setup) DpSize(SetupWindowWidth, SetupWindowHeight) else DpSize(1180.dp, 800.dp)
+    return DpSize(minOf(wanted.width, screen.width), minOf(wanted.height, screen.height))
+}
+
+/** The main screen without its task bar, dock and menu bar. */
+private fun freeScreen(): DpSize {
+    val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    return DpSize(bounds.width.dp, bounds.height.dp)
+}
 
 /** Puts the least size of the window and, on macOS, its title bar in the form the setup or the app itself has. */
 internal fun JFrame.applyForm(setup: Boolean, mac: Boolean) {
