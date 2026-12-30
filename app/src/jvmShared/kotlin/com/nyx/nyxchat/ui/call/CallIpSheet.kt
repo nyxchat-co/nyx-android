@@ -24,8 +24,8 @@ private val WindowWidth = 440.dp
 
 /** What a call that leaves Tor shows of the phone, asked once per call, on both sides, before the call permissions. */
 @Composable
-fun CallIpSheet(confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    BottomSheetModal(title = stringResource(R.string.call_ip_title), onDismiss = onDismiss, windowWidth = WindowWidth) {
+fun CallIpSheet(confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, windowDismissible: Boolean = true) {
+    BottomSheetModal(title = stringResource(R.string.call_ip_title), onDismiss = onDismiss, windowWidth = WindowWidth, windowDismissible = windowDismissible) {
         val window = LocalModalLook.current.isWindow
         Column(
             modifier = Modifier
