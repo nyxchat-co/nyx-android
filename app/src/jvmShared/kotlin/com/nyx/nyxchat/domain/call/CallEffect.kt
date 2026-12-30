@@ -123,6 +123,9 @@ sealed interface CallEffect {
     /** Delete the call-log row of a call that lost a glare: it continues as the peer's call. Only produced with keys open. */
     data class DropCallLog(val callId: CallId) : CallEffect
 
+    /** The Answer of a ring that had to wait for the PIN or its offer was taken: a group call that still rings beside it ends as missed. */
+    data object MissGroupRings : CallEffect
+
     /** Post the generic "Missed call" notification on `calls_missed`; no name, no Room. */
     data object NotifyMissedCall : CallEffect
 

@@ -26,6 +26,15 @@ import org.junit.Test
  */
 class CallManagerOutgoingTest {
 
+    @Test
+    fun `should start no call once the session stopped being usable, though a held close keeps the keys open`() = runTest {
+        val device = CallHarness(this)
+        device.environment.sessionUsable = false
+
+        assertFalse(device.handle(CallEvent.StartCall(BOB, CallMedia.AUDIO, warned = true)))
+        assertEquals(CallPhase.IDLE, device.state.phase)
+    }
+
     private val callId = CallIds.MID_ID
 
     // PREPARING

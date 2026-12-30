@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEnvironment
@@ -34,7 +35,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
@@ -67,36 +67,46 @@ class GroupRingTakeover @Inject constructor(
     private val monotonic: CallClock,
     private val wallClock: StorageClock,
 ) {
-    /** The calls whose `gcall-ring` decides what the person sees, for good. */
-    private val taken = ConcurrentHashMap.newKeySet<String>()
+    /** What became of a call's `gcall-ring`. */
+    private enum class RingFrame {
+        /** None was read. */
+        UNREAD,
 
-    /** Of [taken], those whose start was still to come when it was decided that it does not ring. */
-    private val unrung = ConcurrentHashMap.newKeySet<String>()
+        /** Read, and no ring is its own: one is being asked for, or the one it claimed gave the start back to its own rule. */
+        READ,
 
-    /** The calls whose `gcall-ring` was read: one that is delivered again asks for no other ring. */
-    private val claims = ConcurrentHashMap.newKeySet<String>()
+        /** No generic ring had its id. */
+        NO_GENERIC_RING,
 
-    /** The calls whose `gcall-ring` found no generic ring of its id. */
-    private val ofLaterCalls = ConcurrentHashMap.newKeySet<String>()
+        /** It claimed a generic ring, and decides what the person sees, for good. */
+        DECIDING,
 
-    /** The calls that rang here from their start. */
-    private val rang = ConcurrentHashMap.newKeySet<String>()
+        /** As [DECIDING], with the start still to come when it was decided that it does not ring. */
+        UNRUNG,
 
-    /** The calls that were joined or declined here. */
-    private val settled = ConcurrentHashMap.newKeySet<String>()
+        ;
+
+        val decides: Boolean get() = this == DECIDING || this == UNRUNG
+    }
+
+    /** What this phone knows of one group call's ring: [rang] from its start, [settled] by a Join or a Decline here. */
+    private data class RingClaim(val frame: RingFrame = RingFrame.UNREAD, val rang: Boolean = false, val settled: Boolean = false)
+
+    /** By call id, the one written to last at the end. */
+    private val claims = LinkedHashMap<String, RingClaim>()
 
     /** The starts that wait for their `gcall-ring`. */
     private val waits = SupervisorJob(scope.coroutineContext[Job])
 
     /** Whether the start of [call] is announced later, by [show], or not at all, because a ring wake rang for it or may have. */
     suspend fun holds(call: GroupCall, show: ShowStart): Boolean {
-        if (call.callId in unrung) {
+        if (claimOf(call.callId).frame == RingFrame.UNRUNG) {
             show(call, false)
             return true
         }
-        // Read before [taken]: a ring that is claimed in between has its call there already
+        // Read before the claim: a ring that is claimed in between has its call there already
         val ring = generic.get().besideStart()
-        return when (GroupRingMerge.onStart(call.callId in taken, ring?.let { generic.get().look(it) } ?: GenericRing.NONE)) {
+        return when (GroupRingMerge.onStart(claimOf(call.callId).frame.decides, ring?.let { generic.get().look(it) } ?: GenericRing.NONE)) {
             StartStep.ANNOUNCE -> false
             StartStep.WAIT -> {
                 if (ring != null) launchGuarded(waits) { awaitRingOf(call, ring, show) }
@@ -115,11 +125,11 @@ class GroupRingTakeover @Inject constructor(
             seen = generic.get().look(ring)
         }
         // The call's own frame comes right behind the start, if it still comes
-        if (!seen.isUp && call.callId !in ofLaterCalls) delay(RING_BEHIND_START_MS)
-        if (call.callId in taken) return
+        if (!seen.isUp && claimOf(call.callId).frame != RingFrame.NO_GENERIC_RING) delay(RING_BEHIND_START_MS)
+        if (claimOf(call.callId).frame.decides) return
         val live = calls.get(call.callId)?.status == GroupCallStatus.LIVE
         seen = generic.get().look(ring)
-        when (GroupRingMerge.afterWait(seen, call.callId in ofLaterCalls, wakes(call.groupId)).takeIf { live }) {
+        when (GroupRingMerge.afterWait(seen, claimOf(call.callId).frame == RingFrame.NO_GENERIC_RING, wakes(call.groupId)).takeIf { live }) {
             StartStep.ANNOUNCE -> show(call, true)
             // As old as makes the announcer look into the room first
             StartStep.RING_AFTER_ANSWER -> show(call.aged(GroupCallRules.PEEK_MIN_AGE_MS), settle(ring, seen, over = false))
@@ -136,15 +146,15 @@ class GroupRingTakeover @Inject constructor(
     /** Whether [call] may ring from its start now: not beside a generic ring. */
     suspend fun mayRing(call: GroupCall): Boolean {
         // Noted before the look, so that a `gcall-ring` which claims a ring in between finds this one
-        rang += call.callId
+        note(call.callId) { it.copy(rang = true) }
         if (generic.get().besideStart()?.let { generic.get().look(it).isUp } != true) return true
-        rang -= call.callId
+        note(call.callId) { it.copy(rang = false) }
         return false
     }
 
     /** The person joined or declined [callId] here. */
     fun settled(callId: String) {
-        settled += callId
+        note(callId) { it.copy(settled = true) }
     }
 
     /** A `gcall-ring` was read off the call lane. */
@@ -153,17 +163,14 @@ class GroupRingTakeover @Inject constructor(
         val ringId = ring.ringId ?: return
         val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), ring.ageMs)
         launchGuarded {
-            if (members.get().getOurGroupDid(ring.groupId) != ring.to || !wakes(ring.groupId) || !claims.add(ring.callId)) {
+            val ours = members.get().getOurGroupDid(ring.groupId) == ring.to && wakes(ring.groupId)
+            if (!ours || note(ring.callId) { if (it.frame == RingFrame.UNREAD) it.copy(frame = RingFrame.READ) else it }.frame != RingFrame.UNREAD) {
                 generic.get().handle(CallEvent.RingRead(ringId))
                 return@launchGuarded
             }
             val claimed = generic.get().claim(ringId)
-            if (claimed == null) {
-                ofLaterCalls += ring.callId
-            } else {
-                taken += ring.callId
-                decide(ring, claimed, queuedAt, show)
-            }
+            note(ring.callId) { it.copy(frame = if (claimed == null) RingFrame.NO_GENERIC_RING else RingFrame.DECIDING) }
+            if (claimed != null) decide(ring, claimed, queuedAt, show)
         }
     }
 
@@ -175,18 +182,19 @@ class GroupRingTakeover @Inject constructor(
             val seen = generic.get().look(claimed)
             val now = monotonic.elapsedRealtimeMs()
             askedAt = if (seen == GenericRing.ASKED) askedAt ?: now else null
-            val open = environment.keysOpen()
-            val call = if (open) calls.get(ring.callId) else null
+            // Null while nothing can be read: the keys are closed, or a lock has closed the database ahead of them
+            val facts = if (environment.keysOpen()) factsOf(ring, queuedAt, seen, askedMs = askedAt?.let { now - it } ?: 0, waitOver = startWaitOver(waited, now - queuedAt, seen)) else null
+            val call = facts?.call
             var outcome = when {
-                open -> GroupRingMerge.outcome(factsOf(ring, call, queuedAt, seen, askedMs = askedAt?.let { now - it } ?: 0, waitOver = startWaitOver(waited, now - queuedAt, seen)))
+                facts != null -> GroupRingMerge.outcome(facts)
                 seen.isUp || seen == GenericRing.CONSENTED -> Outcome.WAIT
-                seen == GenericRing.MISSED && ring.callId !in rang -> Outcome.MISSED
+                seen == GenericRing.MISSED && !claimOf(ring.callId).rang -> Outcome.MISSED
                 else -> return
             }
             if (outcome == Outcome.WAIT) {
                 delay(POLL_MS)
                 // The next session has a connection and a queue of its own
-                waited = if (open) waited + POLL_MS else 0
+                waited = if (facts != null) waited + POLL_MS else 0
                 continue
             }
             if (outcome == Outcome.PEEK && call != null) outcome = GroupRingMerge.onPeek(gate.countSoon(call), environment.inForeground())
@@ -208,7 +216,7 @@ class GroupRingTakeover @Inject constructor(
                 Outcome.OVER -> when {
                     seen == GenericRing.WAITING -> ringer.missed(ring.callId)
                     // The window of the answered ring said that the call ended, so a start that still comes has its own rule
-                    call == null -> taken -= ring.callId
+                    call == null -> note(ring.callId) { it.copy(frame = RingFrame.READ) }
                 }
                 else -> Unit
             }
@@ -222,33 +230,54 @@ class GroupRingTakeover @Inject constructor(
      */
     private fun startWaitOver(waited: Long, ageMs: Long, seen: GenericRing): Boolean = (if (seen.isAnswered) waited else ageMs) >= GroupCallRules.RING_MAX_AGE_MS || minOf(waited, mediator.get().queueQuietMs()) >= START_WAIT_MS
 
+    @Synchronized
+    private fun claimOf(callId: String): RingClaim = claims[callId] ?: RingClaim()
+
+    /**
+     * Changes the claim of [callId] and returns the one it replaced. Only the calls written to last are kept: of one that many calls
+     * came after, no start, ring or answer is still to come.
+     */
+    @Synchronized
+    private fun note(callId: String, change: (RingClaim) -> RingClaim): RingClaim {
+        val before = claims.remove(callId) ?: RingClaim()
+        claims[callId] = change(before)
+        if (claims.size > KEPT_CLAIMS) claims.remove(claims.keys.first())
+        return before
+    }
+
     private suspend fun settle(ring: GenericRingPort.Ring, seen: GenericRing, over: Boolean, endSeen: Boolean = true, joins: String? = null): Boolean = generic.get().handle(CallEvent.GroupRingSettled(ring, seen, over, endSeen, joins))
 
     /** Announces the start without a ring, here when it was read and by itself when it is still to come. */
     private suspend fun showWithoutRing(callId: String, show: ShowStart) {
         val call = calls.get(callId) ?: run {
-            unrung += callId
+            note(callId) { it.copy(frame = RingFrame.UNRUNG) }
             // Recorded in between, it found the call taken alone
             calls.get(callId)
         }
         call?.let { show(it, false) }
     }
 
-    private suspend fun factsOf(ring: GroupRingFrame, call: GroupCall?, queuedAt: Long, seen: GenericRing, askedMs: Long, waitOver: Boolean) = GroupRingMerge.Facts(
-        generic = seen,
-        call = call,
-        groupId = ring.groupId,
-        starter = call?.let { devices.get().rootOf(it.starterDid) },
-        ringer = devices.get().rootOf(ring.from),
-        settled = ring.callId in settled || call?.joinedAtMs != null,
-        rang = ring.callId in rang,
-        busy = engagement.groupEngaged,
-        finishing = engagement.oneToOneEngaged,
-        ending = endCheck.isUndecided(ring.callId),
-        askedMs = askedMs,
-        ageMs = monotonic.elapsedRealtimeMs() - queuedAt,
-        waitOver = waitOver,
-    )
+    /** What the rules of a claimed ring read, null when the lock refuses the read. */
+    private suspend fun factsOf(ring: GroupRingFrame, queuedAt: Long, seen: GenericRing, askedMs: Long, waitOver: Boolean): GroupRingMerge.Facts? = try {
+        val call = calls.get(ring.callId)
+        GroupRingMerge.Facts(
+            generic = seen,
+            call = call,
+            groupId = ring.groupId,
+            starter = call?.let { devices.get().rootOf(it.starterDid) },
+            ringer = devices.get().rootOf(ring.from),
+            settled = claimOf(ring.callId).settled || call?.joinedAtMs != null,
+            rang = claimOf(ring.callId).rang,
+            busy = engagement.groupEngaged,
+            finishing = engagement.oneToOneEngaged,
+            ending = endCheck.isUndecided(ring.callId),
+            askedMs = askedMs,
+            ageMs = monotonic.elapsedRealtimeMs() - queuedAt,
+            waitOver = waitOver,
+        )
+    } catch (e: Exception) {
+        if (e.isLockRefusal()) null else throw e
+    }
 
     /** This call as one that began [ageMs] ago by the phone's own clock, which every rule of a ring reads. */
     private fun GroupCall.aged(ageMs: Long): GroupCall {
@@ -275,6 +304,8 @@ class GroupRingTakeover @Inject constructor(
         const val TAG = "GroupRing"
         const val START_WAIT_MS = 10_000L
         const val RING_BEHIND_START_MS = 1_500L
+
+        const val KEPT_CLAIMS = 64
 
         /** Each look renews the claim's hold, so many fit in one, the reads between two looks included. */
         const val POLL_MS = CallConstants.CLAIM_HOLD_MS / 8
