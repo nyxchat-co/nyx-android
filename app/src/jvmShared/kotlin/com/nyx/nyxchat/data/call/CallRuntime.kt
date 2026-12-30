@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.call.model.CallOutcome
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.utils.logging.Logger
@@ -90,6 +91,7 @@ class CallRuntime @Inject constructor(
     private val system: dagger.Lazy<CallSystem>,
     private val videoPictures: dagger.Lazy<com.nyx.nyxchat.domain.call.CallVideo>,
     private val deviceSignals: CallDeviceSignals,
+    private val announcer: dagger.Lazy<GroupCallAnnouncer>,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GenericRingPort,
     CallController {
@@ -330,6 +332,7 @@ class CallRuntime @Inject constructor(
             }
             CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
             CallEffect.ClearMissedCall -> surface.get().takeBackMissedCall()
+            CallEffect.MissGroupRings -> announcer.get().missRinging()
             CallEffect.FetchCallLane -> {
                 surface.get().fetchCallLane()
                 engine.get().preload()

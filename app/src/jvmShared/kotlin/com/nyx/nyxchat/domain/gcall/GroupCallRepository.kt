@@ -52,4 +52,7 @@ fun interface GroupCallAnnouncer {
 
     /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
     fun callEnded(callId: String) = Unit
+
+    /** Another ring was answered: the group calls that still ring end as missed calls. */
+    fun missRinging() = Unit
 }

@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.websocket.control.MediatorConnection
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.devices.rootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
@@ -236,6 +237,7 @@ class GroupCallRuntimeTest {
         tor: MutableStateFlow<Boolean> = MutableStateFlow(false),
         locked: Boolean = false,
         rings: GroupRingSender = mock(),
+        usable: () -> Boolean = { true },
     ): GroupCallRuntime {
         val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
         val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doReturn false }
@@ -260,6 +262,7 @@ class GroupCallRuntimeTest {
             sightings = sightings,
             roots = { rootAccess(main) },
             auth = { auth },
+            session = { SessionUsableCheck(usable) },
             rings = { rings },
             control = control,
             scope = backgroundScope,
@@ -362,6 +365,35 @@ class GroupCallRuntimeTest {
                 assertEquals("Tor: $tor", if (tor) GroupCallPhase.ENDED else GroupCallPhase.ACTIVE, runtime.state.value.phase)
             }
         }
+    }
+
+    @Test
+    fun `no call is entered once the session stopped being usable, while one that is on moves to the lower call`() = runTest {
+        var usable = true
+        val room = Room()
+        val known = MutableStateFlow(emptyList<GroupCall>())
+        val lower = GroupCall("00000000", GROUP_ID, MEMBER_DID, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), Long.MAX_VALUE, Long.MAX_VALUE, null, ownStart = false, joinedAtMs = null)
+        whenever(calls.observeFor(GROUP_ID)).thenReturn(known)
+        whenever(calls.get(lower.callId)).thenReturn(lower)
+        val gate = object : Gate(grant) {
+            override suspend fun peek(room: String, auth: String, patient: Boolean) = GroupCallPeek(1)
+        }
+        val runtime = runtime(RecordingOutbox(), gate, room, usable = { usable })
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        // The app locks, and its close is held back
+        usable = false
+        known.value = listOf(lower)
+        runCurrent()
+
+        assertEquals("the call that was joined goes on", lower.callId, runtime.state.value.callId)
+        runtime.hangUp()
+        runCurrent()
+        assertEquals(GroupCallFailure.UNAVAILABLE, runtime.join(GroupCallJoin(lower.callId, GroupCallOrigin.RING), warned = true))
+        assertEquals(GroupCallFailure.UNAVAILABLE, runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        assertEquals("no room was opened for either", 2, room.confirmations.size)
     }
 
     @Test

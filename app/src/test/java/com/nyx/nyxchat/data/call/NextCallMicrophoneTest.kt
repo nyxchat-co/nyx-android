@@ -142,6 +142,7 @@ class NextCallMicrophoneTest {
         },
         videoPictures = { mock() },
         deviceSignals = mock(),
+        announcer = { mock() },
         scope = test.backgroundScope,
     )
 }

@@ -208,6 +208,8 @@ class CallManager(
     private suspend fun startCall(peer: CallPeer, media: CallMedia, warned: Boolean): Boolean {
         releaseHeldOffer()
         if (!phase.isIdle || !environment.keysOpen() || environment.otherCallEngaged()) return false
+        // A lock can come while the person was asked about the IP address or the microphone, and the close it holds back keeps the keys open
+        if (!environment.sessionUsable()) return false
         // The IP warning is the caller's to show; no TURN request goes out before it for a call that leaves Tor or sits on a mailbox
         if (leavesTor(peer) && !warned) return false
         val theirs = filedOffer?.takeIf { it.peer.isSame(peer) && now() < it.deadline }
@@ -277,6 +279,8 @@ class CallManager(
 
     private fun answerTapped(): Boolean = when (phase) {
         CallPhase.PENDING_UNLOCK -> consentInPlay()?.let { consent ->
+            if (current == null) rings.up?.answerGiven()
+            missGroupRings()
             if (current == null && environment.sessionUsable() && !environment.keyguardLocked()) {
                 // Answer was the consent, so the fetched offer is answered as it lands
                 consent.intent = AnswerIntent.ANSWERING
@@ -301,11 +305,17 @@ class CallManager(
             } else {
                 // The PIN pad takes the screen; the user chose to answer, so the PIN answers
                 record.consent.intent = AnswerIntent.AWAITING_PIN
+                missGroupRings()
                 enter(CallPhase.UNLOCKING, deadlineOf(record))
                 true
             }
         }
         else -> false
+    }
+
+    /** A group call that still sounds is over as the Answer is taken. Without keys none does: a lock ends them all, and none begins. */
+    private fun missGroupRings() {
+        if (environment.keysOpen()) emit(CallEffect.MissGroupRings)
     }
 
     /** Answer on the second caller's card: on a locked phone the PIN comes first, as it does for a ring. */
@@ -515,8 +525,9 @@ class CallManager(
 
     /**
      * The caller ended the ring [ringId]. A generic ring that waits for its offer ends once every id it holds is cancelled; one that
-     * is fetching, ringing or over is left to the offer and the lane's `end`. A held offer of that ring is missed. The id is kept:
-     * its wake, should it come late, rings nothing, and neither does its offer.
+     * is fetching, ringing or over is left to the offer and the lane's `end`, except that a fetch whose answered callers have all
+     * given up, while another rings on, rings again. A held offer of that ring is missed. The id is kept: its wake, should it come
+     * late, rings nothing, and neither does its offer.
      */
     private suspend fun ringCancelled(ringId: Long): Boolean {
         heldOffer?.takeIf { it.ringId == ringId }?.let { held ->
@@ -526,19 +537,25 @@ class CallManager(
         }
         rings.cancel(ringId)
         val ring = rings.up ?: return false
-        val waiting = current == null && (phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING)
-        if (!ring.ringIds.remove(ringId) || !waiting) return false
+        if (!ring.ringIds.remove(ringId)) return false
         if (ring.ringIds.isNotEmpty()) {
             followOpenWakes(ring)
             return false
         }
+        if (current != null || (phase != CallPhase.PENDING_UNLOCK && phase != CallPhase.UNLOCKING)) return false
         finishPushRing(CallOutcome.MISSED, notify = true, remember = true)
         return true
     }
 
     /** A ring that waits for Answer or the PIN lasts as long as the latest of its callers may still call. */
     private fun followOpenWakes(ring: PushRing) {
-        if (phase != CallPhase.FETCHING) enter(phase, ring.deadlineMs?.let { deadlineOf(it, ring.consent) })
+        // Nobody the Answer was given to calls any more: who rings on is answered anew. A claimed ring's answer is its group call's.
+        val withdrawn = !ring.claimed && ring.consent.answered && ring.ringIds.none(ring::answeredFor)
+        if (withdrawn) ring.consent.withdraw()
+        // A fetch nobody answered is silent and ends without a word, so a withdrawn one goes back to ringing
+        if (phase == CallPhase.FETCHING && !withdrawn) return
+        val next = if (withdrawn) CallPhase.PENDING_UNLOCK else phase
+        enter(next, ring.deadlineMs?.let { deadlineOf(it, ring.consent) })
     }
 
     /**
@@ -739,7 +756,7 @@ class CallManager(
             }
         }
         // The Answer to a ring that is a group call's says nothing of this offer
-        val answered = current == null && rings.up?.takeUnless { it.claimed }?.consent?.answered == true
+        val answered = current == null && rings.up?.takeIf { !it.claimed && it.answeredFor(ringId) }?.consent?.answered == true
         if (over || !CallFreshness.isFresh(ageMs, answered)) return fileUnrungOffer(peer, offer, ringId).also { rings.explain(ringId) }
         val deadline = CallFreshness.ringDeadline(now, ageMs)
         if (phase.isIdle && ageMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && !environment.otherCallEngaged()) {
@@ -827,12 +844,14 @@ class CallManager(
             val adopted = incoming(peer, offer, deadline)
             rings.adopt()?.let { ring ->
                 adopted.consent = ring.consent
+                // The Answer is for the ring it was given to
+                if (!ring.answeredFor(ringId)) adopted.consent.withdraw()
                 // A ring known to be a group call's was confirmed for that call
                 if (ring.claimed) adopted.consent.addressConfirmed = false
             }
             cancel(Timer.FOREGROUND_REDIAL)
             adopt(adopted)
-            enter(if (phase == CallPhase.UNLOCKING) CallPhase.UNLOCKING else CallPhase.RINGING, deadlineOf(adopted))
+            enter(if (phase == CallPhase.UNLOCKING && adopted.consent.answered) CallPhase.UNLOCKING else CallPhase.RINGING, deadlineOf(adopted))
             if (phase == CallPhase.RINGING) answerAfterPin(adopted)
             return true
         }

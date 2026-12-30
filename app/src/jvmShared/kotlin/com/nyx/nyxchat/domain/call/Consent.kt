@@ -24,6 +24,12 @@ internal class Consent {
         if (intent == AnswerIntent.AWAITING_PIN) intent = AnswerIntent.ANSWERING
     }
 
+    /** What was said was about another ring, so this one asks again. The PIN that was entered stays. */
+    fun withdraw() {
+        intent = AnswerIntent.NONE
+        addressConfirmed = false
+    }
+
     /** A lock, a keyguard or a closed session. An Answer that still waits for the PIN has been given nothing yet, so only the [appLock] drops it. */
     fun takeBack(appLock: Boolean) {
         pinUnlocked = false

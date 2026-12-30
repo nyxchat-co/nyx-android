@@ -46,7 +46,8 @@ interface GenericRingPort : CallEventSink {
     /**
      * A `gcall-ring` that names the ring [ringId] was read, so its wake, if it is still on the way, rings no more. Returns the ring that
      * holds that id, which is that call's from now on: a 1:1 offer still takes it, and nothing else ends it but its own deadline, the
-     * person and [CallEvent.GroupRingSettled]. Null when there is none, or another group call has it.
+     * person and [CallEvent.GroupRingSettled]. Null when there is none, another group call has it, or an Answer was given on it to
+     * callers that [ringId] is not one of: the ring then lets that id go.
      */
     suspend fun claim(ringId: Long): Ring?
 

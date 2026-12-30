@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallRoute
@@ -104,6 +105,7 @@ class GroupCallRuntime @Inject constructor(
     private val roots: dagger.Lazy<RootAccess>,
     private val auth: dagger.Lazy<AuthenticationStateManager>,
     private val rings: dagger.Lazy<GroupRingSender>,
+    private val session: dagger.Lazy<SessionUsableCheck>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
@@ -277,18 +279,19 @@ class GroupCallRuntime @Inject constructor(
         val before = calls.observeFor(groupId).firstOrNull().orEmpty().map { it.callId }
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
         val next = Live(record, secret, ourDid, warned)
-        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(next), replaces)).also { if (it == null) watch(next, before) }
+        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(next), replaces), goesOn = replaces != null).also { if (it == null) watch(next, before) }
     }
 
     override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
 
-    private suspend fun join(join: GroupCallJoin, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
+    /** @param goesOn a call that was joined moves to this one, which a lock does not stop. */
+    private suspend fun join(join: GroupCallJoin, warned: Boolean, replaces: String?, goesOn: Boolean = replaces != null): GroupCallFailure? = lock.withLock {
         refusal(replaces)?.let { return it }
         val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
         if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val next = Live(call, call.secret!!, ourDid, warned)
-        begin(next, GroupCallEvent.Join(call, ourDid, rosterOf(next), join.origin, join.video, replaces))
+        begin(next, GroupCallEvent.Join(call, ourDid, rosterOf(next), join.origin, join.video, replaces), goesOn)
     }
 
     /** What stands in the way of any group call on this device now, or null; the call [replaces], whose room is left already, does not. */
@@ -298,9 +301,11 @@ class GroupCallRuntime @Inject constructor(
         else -> null
     }
 
-    private suspend fun begin(next: Live, event: GroupCallEvent): GroupCallFailure? {
+    private suspend fun begin(next: Live, event: GroupCallEvent, goesOn: Boolean): GroupCallFailure? {
         // The last call's Disconnect may still be on its way: its room closes before this one opens
         live?.let { disconnect(it) }
+        // Read here, where every way in passes: a lock can come while the person is asked, and a close it holds back keeps the keys open
+        if (!goesOn && !session.get().checkSessionUsable()) return GroupCallFailure.UNAVAILABLE
         live = next
         // Before the seat is asked for, so nobody who stops asking about the room closes its route under the request
         next.holdsRoom = true
@@ -438,7 +443,7 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.Hide -> sightings.hide(effect.callId)
             is GroupCallEffect.JoinLower -> {
                 // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
-                val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false)
+                val refused = join(GroupCallJoin(effect.call.callId, GroupCallOrigin.STRIP), warned = false, replaces = null, goesOn = true)
                 if (refused == null && effect.muted) setMuted(true)
             }
             is GroupCallEffect.StartInstead -> {

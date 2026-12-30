@@ -131,11 +131,22 @@ the next at once; those after it wait as always.
   of them is filed with that outcome, with no second notice, and does not ring. A `gcall-ring` may claim the ring that
   holds its id for a group call first (see [group calls](group-calls.md), "One ring on Android"): an offer that rings
   still takes it, one that is stale does not end it, and it goes on fetching for as long as the group call looks at it.
+- **Whose Answer it is.** An Answer to a push-woken ring is given to the callers that rang as it was tapped. An offer or
+  `gcall-ring` of any other ring id, or an offer without one, is not answered by it: it asks for its own. Once none of
+  those callers still calls, the answer is withdrawn and the ring goes on for the rest (the PIN pad closes; the PIN
+  already entered stays; a ring that was fetching sounds again, and says it was missed if it runs out). The first fresh
+  offer drained takes the ring whoever sent it, so where another caller's offer is read first, the answered caller loses
+  their Answer: the other rings and asks, and the answered one is the second caller when their offer comes. Glare keeps
+  its own consent. A group call that still rings from its start ends as missed as soon as a push-woken ring's Answer is
+  taken. A 1:1 call is started only while the session is usable, so a lock that came while the
+  person was asked about the IP address or the microphone stops it.
 - **Ending a push-woken ring by a cancel.** The device keeps the ring ids of the wakes behind a generic ring that
   has no offer yet (`PENDING_UNLOCK` or `UNLOCKING`). A cancel wake removes its id; when none is left the ring ends
   as missed with one missed-call notice (Telecom call and ringtone end with it), and the outcome is remembered as at the
   deadline, so the offer drained after the PIN is filed missed without a second notice. A cancel in `FETCHING`,
-  `RINGING` or after the ring ended changes nothing on the screen: the lane's `end` decides. A cancelled id is kept 24 h:
+  `RINGING` or after the ring ended changes nothing on the screen: the lane's `end` decides. The one exception is a
+  fetch whose answered callers have all given up while another rings on: it goes back to `PENDING_UNLOCK` (see "Whose
+  Answer it is"). A cancelled id is kept 24 h:
   its wake does not ring (a cancel that overtook its ring, or a provider replay), and its offer, read later, is filed
   missed and never rings or adopts the ring, with a missed-call notice unless the person was told already (the ring ran
   out, or the cancel ended it). An offer held for the 1.5 s is filed the same way only by the cancel of its own id.
@@ -153,7 +164,8 @@ the next at once; those after it wait as always.
   of its own `ring_id` and no other. The ring ends only when its last open wake is closed. A real caller's frame that is dropped so, or does
   not unpack, ends it with the missed-call notification, and one dropped before its wake leaves that wake to ring to its deadline; a blocked
   contact's ends it with none.
-  An offer whose id the ring does not hold is filed with its notice and changes nothing about the ring, answered or not.
+  An offer that does not ring and whose id the ring does not hold is filed with its notice and changes nothing about the
+  ring, answered or not.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,

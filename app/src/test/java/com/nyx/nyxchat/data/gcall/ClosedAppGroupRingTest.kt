@@ -301,6 +301,7 @@ class ClosedAppGroupRingTest {
             },
             videoPictures = { mock() },
             deviceSignals = mock(),
+            announcer = { announcer },
             scope = test.backgroundScope,
         )
 
@@ -324,7 +325,7 @@ class ClosedAppGroupRingTest {
         private val clock = StorageClock { now }
         private val ringer = GroupCallRingNotifier(app, notifications, presenter) { runtime }
         private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { repository }, test.backgroundScope, { test.testScheduler.currentTime }, clock)
-        private val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
+        private val announcer: GroupCallAnnouncerImpl = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
 
         private val callFrames = CallFrameHandler(navia, CallSignalCodec(), mock(), { runtime }, { announcer })
         private val sender: ControlFrameSender = mock {
@@ -395,6 +396,10 @@ class ClosedAppGroupRingTest {
             val ring = plain(DidCommTypes.GCALL_RING, THEM, US, """{"group_id":"$GROUP","call_id":"$callId"}""")
             mediator.write("""{"delivery_id":"ring $callId","lane":"call","age_ms":1200,"ring_id":"${"%016x".format(ringId)}","json":$ring}""")
             pass(1_000)
+            startArrives(callId)
+        }
+
+        fun startArrives(callId: String) {
             val start = GroupCallCodec.startFrameOf(GroupCallStart(GROUP, callId, ByteArray(32), GroupCallMedia.AUDIO), THEM, US)
             mediator.write("""{"delivery_id":"start $callId","received_at":${now - 1_000},"json":$start}""")
             pass(1_000)
@@ -447,6 +452,20 @@ class ClosedAppGroupRingTest {
 
         assertEquals("the next start is settled", "start $SECOND", phone.mediator.acked.last())
         assertEquals("the next call rings", setOf(SECOND), phone.ringing)
+    }
+
+    @Test
+    fun `a group call that rings from its start is missed once another ring is answered`() = runTest {
+        val phone = Phone(this)
+        phone.pin()
+        phone.startArrives(FIRST)
+        assertEquals(setOf(FIRST), phone.ringing)
+
+        phone.wake(2)
+        phone.answer()
+
+        assertEquals(emptySet<String>(), phone.ringing)
+        assertEquals(listOf(Notification.CATEGORY_MISSED_CALL), phone.notices())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.transfer
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Process
@@ -33,6 +34,8 @@ class AppRestarterImpl internal constructor(
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             if (launch != null) context.startActivity(launch)
         }
+        // Last, so a ring that ran out while the data was erased leaves no notice behind
+        context.getSystemService(NotificationManager::class.java)?.cancelAll()
         endProcess()
     }
 }
