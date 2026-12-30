@@ -14,6 +14,7 @@ package com.nyx.nyxchat.domain.security.model
  * @property threatLevel how serious the findings are taken together.
  * @property rootDetails names of the root detection methods that fired.
  * @property integrityDetails names of the app integrity checks that failed.
+ * @property findings what the two found, as the warning tells it apart.
  */
 data class DeviceIntegrity(
     val isSecure: Boolean = true,
@@ -22,7 +23,21 @@ data class DeviceIntegrity(
     val threatLevel: ThreatLevel = ThreatLevel.NONE,
     val rootDetails: List<String> = emptyList(),
     val integrityDetails: List<String> = emptyList(),
+    val findings: Set<Finding> = emptySet(),
 ) {
+    /**
+     * One thing a check can find, declared in the order they are warned about, the most serious first.
+     * A developer build comes before what gets into one, as reinstalling is the advice that helps.
+     */
+    enum class Finding {
+        ROOTED,
+        APP_CHANGED,
+        TEST_BUILD,
+        INJECTED_TOOL,
+        DEBUGGER,
+        EMULATOR,
+    }
+
     /**
      * Severity of the findings, in ascending order, so levels compare with `<` and `>`. What the
      * app does at each level is up to [com.nyx.nyxchat.domain.security.repository.DeviceIntegrityRepository.isAppUsageAllowed].

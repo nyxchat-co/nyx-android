@@ -64,13 +64,20 @@
     <string name="button_i_understand">理解しました</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">このスマートフォンは安全でない可能性があります</string>
-    <string name="security_msg_phone_rooted">root化されているようです。他のアプリがNyx内のメッセージを読める可能性があります。</string>
-    <string name="security_msg_app_watched">別のプログラムがNyxを監視していて、メッセージを読める可能性があります。</string>
+    <string name="security_title_phone_rooted">このスマートフォンはroot化されているようです</string>
+    <string name="security_msg_phone_rooted">root化されたスマートフォンでは、他のアプリがNyx内のメッセージを読める可能性があります。</string>
     <string name="security_title_phone_blocked">このスマートフォンではNyxを開けません</string>
     <string name="security_msg_phone_blocked">このスマートフォンはroot化されています。他のアプリがNyx内のメッセージを読める可能性があります。</string>
     <string name="security_title_app_changed">これは本物のNyxではありません</string>
     <string name="security_msg_app_changed">誰かがこのアプリを改変しました。削除して、nyxchat.coからNyxをもう一度インストールしてください。</string>
+    <string name="security_title_injected_tool">Nyxの内部で別のツールが動いています</string>
+    <string name="security_msg_injected_tool">そのツールはメッセージを読み、Nyxの動作を変えることができます。削除されるまで、このスマートフォンでNyxを使わないでください。</string>
+    <string name="security_title_debugger">デバッガーがNyxに接続されています</string>
+    <string name="security_msg_debugger">接続されている間、メッセージを読むことができます。スマートフォンをコンピューターから外してから、Nyxを閉じてもう一度開いてください。</string>
+    <string name="security_title_test_build">これはNyxの開発者向けバージョンです</string>
+    <string name="security_msg_test_build">他のプログラムがその内部をのぞき、メッセージを読むことができます。ご自身でビルドしたものでない場合は、削除して、nyxchat.coからNyxをインストールしてください。</string>
+    <string name="security_title_emulator">Nyxはエミュレーター上で動いています</string>
+    <string name="security_msg_emulator">それを実行しているコンピューターは、メッセージを読むことができます。Nyxは実際のスマートフォンで使ってください。</string>
 
     <!-- Message Screen -->
 

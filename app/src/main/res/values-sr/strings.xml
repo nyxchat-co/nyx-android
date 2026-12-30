@@ -64,13 +64,20 @@
     <string name="button_i_understand">Razumem</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_unsafe">Ovaj telefon možda nije bezbedan</string>
-    <string name="security_msg_phone_rooted">Izgleda da je root-ovan, pa druge aplikacije mogu da čitaju poruke u aplikaciji Nyx.</string>
-    <string name="security_msg_app_watched">Neki drugi program možda posmatra Nyx i mogao bi da čita poruke.</string>
+    <string name="security_title_phone_rooted">Izgleda da je ovaj telefon root-ovan</string>
+    <string name="security_msg_phone_rooted">Na root-ovanom telefonu druge aplikacije mogu da čitaju poruke u aplikaciji Nyx.</string>
     <string name="security_title_phone_blocked">Nyx ne može da se otvori na ovom telefonu</string>
     <string name="security_msg_phone_blocked">Telefon je root-ovan, pa druge aplikacije mogu da čitaju poruke u aplikaciji Nyx.</string>
     <string name="security_title_app_changed">Ovo nije originalni Nyx</string>
     <string name="security_msg_app_changed">Neko je izmenio ovu aplikaciju. Obrišite je i ponovo instalirajte Nyx sa nyxchat.co.</string>
+    <string name="security_title_injected_tool">Drugi alat radi unutar aplikacije Nyx</string>
+    <string name="security_msg_injected_tool">Može da čita poruke i menja šta Nyx radi. Nemojte koristiti Nyx na ovom telefonu dok ga ne uklonite.</string>
+    <string name="security_title_debugger">Debager je povezan sa aplikacijom Nyx</string>
+    <string name="security_msg_debugger">Može da čita poruke dok je povezan. Isključite telefon iz računara, pa zatvorite Nyx i ponovo ga otvorite.</string>
+    <string name="security_title_test_build">Ovo je razvojna verzija aplikacije Nyx</string>
+    <string name="security_msg_test_build">Drugi programi mogu da gledaju unutar nje i čitaju poruke. Ako je niste sami napravili, obrišite je i instalirajte Nyx sa nyxchat.co.</string>
+    <string name="security_title_emulator">Nyx radi na emulatoru</string>
+    <string name="security_msg_emulator">Računar na kome radi može da čita poruke. Koristite Nyx na pravom telefonu.</string>
 
     <!-- Message Screen -->
 

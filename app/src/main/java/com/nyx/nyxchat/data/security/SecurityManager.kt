@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.security
 import android.content.Context
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.local.preferences.SecurityPreferences
+import com.nyx.nyxchat.domain.security.model.DeviceIntegrity
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,8 @@ constructor(
      */
     fun performSecurityChecks(force: Boolean = false): SecurityCheckResult {
         val currentTime = System.currentTimeMillis()
-        if (!force && currentTime - lastCheckTime < CHECK_INTERVAL_MS) {
+        // Findings are checked again at once: the user may have just removed what was found
+        if (!force && _securityState.value.isSecure && currentTime - lastCheckTime < CHECK_INTERVAL_MS) {
             return SecurityCheckResult(
                 passed = _securityState.value.isSecure,
                 rootDetection = null,
@@ -74,6 +76,10 @@ constructor(
                 lastCheckTime = currentTime,
                 rootDetails = rootResult.detectionMethods.filter { it.detected }.map { it.name },
                 integrityDetails = integrityResult.checks.filter { !it.passed }.map { it.name },
+                findings = buildSet {
+                    if (rootResult.isRooted) add(DeviceIntegrity.Finding.ROOTED)
+                    integrityResult.checks.filter { !it.passed }.forEach { add(it.finding) }
+                },
             )
 
         logSecurityEvent(rootResult, integrityResult)
@@ -100,11 +106,16 @@ constructor(
             return true
         }
 
-        // In release builds, enforce based on threat level
+        return releasePolicyAllows()
+    }
+
+    /** What a release build does with the latest findings. */
+    internal fun releasePolicyAllows(): Boolean {
+        val state = _securityState.value
         return when (state.threatLevel) {
             ThreatLevel.NONE -> true
             ThreatLevel.LOW -> true // Allow with warning
-            ThreatLevel.MEDIUM -> shouldAllowMediumThreat()
+            ThreatLevel.MEDIUM -> securityPreferences.acknowledgedFindings().containsAll(state.findings)
             ThreatLevel.HIGH -> false
             ThreatLevel.CRITICAL -> false
         }
@@ -137,17 +148,6 @@ constructor(
     }
 
     /**
-     * Decide if medium threat should be allowed
-     */
-    private fun shouldAllowMediumThreat(): Boolean {
-        // Could implement additional logic here, such as:
-        // - Checking if user has acknowledged the risk
-        // - Limiting certain features
-        // - Requiring additional authentication
-        return securityPreferences.hasUserAcknowledgedRisk()
-    }
-
-    /**
      * Log security events for monitoring
      */
     private fun logSecurityEvent(
@@ -176,6 +176,7 @@ constructor(
         val lastCheckTime: Long = 0,
         val rootDetails: List<String> = emptyList(),
         val integrityDetails: List<String> = emptyList(),
+        val findings: Set<DeviceIntegrity.Finding> = emptySet(),
     )
 
     /**
