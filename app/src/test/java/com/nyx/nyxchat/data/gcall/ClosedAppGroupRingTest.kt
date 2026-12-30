@@ -389,10 +389,10 @@ class ClosedAppGroupRingTest {
             pass(500)
         }
 
-        /** The ring of [callId] and its start, in the order an iPhone's reach the phone. */
-        fun callArrives(callId: String) {
+        /** The ring of [callId], whose wake named [ringId], and its start, in the order an iPhone's reach the phone. */
+        fun callArrives(callId: String, ringId: Long = 1) {
             val ring = plain(DidCommTypes.GCALL_RING, THEM, US, """{"group_id":"$GROUP","call_id":"$callId"}""")
-            mediator.write("""{"delivery_id":"ring $callId","lane":"call","age_ms":1200,"json":$ring}""")
+            mediator.write("""{"delivery_id":"ring $callId","lane":"call","age_ms":1200,"ring_id":"${"%016x".format(ringId)}","json":$ring}""")
             pass(1_000)
             val start = GroupCallCodec.startFrameOf(GroupCallStart(GROUP, callId, ByteArray(32), GroupCallMedia.AUDIO), THEM, US)
             mediator.write("""{"delivery_id":"start $callId","received_at":${now - 1_000},"json":$start}""")
@@ -442,7 +442,7 @@ class ClosedAppGroupRingTest {
 
         phone.goesBehind()
         phone.wake(2)
-        phone.callArrives(SECOND)
+        phone.callArrives(SECOND, ringId = 2)
 
         assertEquals("the next start is settled", "start $SECOND", phone.mediator.acked.last())
         assertEquals("the next call rings", setOf(SECOND), phone.ringing)

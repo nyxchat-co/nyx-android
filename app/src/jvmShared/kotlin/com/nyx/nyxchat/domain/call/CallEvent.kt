@@ -83,6 +83,9 @@ sealed interface CallEvent {
     /** A decrypted push that says the caller ended the ring [ringId] before it was answered. */
     data class RingCancelled(val ringId: Long) : CallEvent
 
+    /** A group call's frame of the ring [ringId] was read and rings nothing: not for us, not one that wakes, or a second one of its call. */
+    data class RingRead(val ringId: Long) : CallEvent
+
     /**
      * A group call is done with the generic [ring]: the call is [over], or what is left of the ring gives way to the group call's own
      * window, ring or notification. It applies only while the ring still stands as [seen], so never to one that a 1:1 offer took. A call
@@ -118,9 +121,9 @@ sealed interface CallEvent {
     /**
      * A navia-call message from the call lane that passed the calls protocol's checks: authenticated, from the
      * peer of an `ACTIVE` `DIRECT` conversation we have not blocked, to our DID in it.
-     * [ageMs] is the frame's `age_ms`.
+     * [ageMs] is the frame's `age_ms`, and [ringId] its `ring_id`, the id the wake of an offer names, or null when the frame has none.
      */
-    data class SignalReceived(val peer: CallPeer, val signal: CallSignal, val ageMs: Long) : CallEvent
+    data class SignalReceived(val peer: CallPeer, val signal: CallSignal, val ageMs: Long, val ringId: Long? = null) : CallEvent
 
     /** The probe pack of the [CallEffect.CheckPack] carrying [token] went through ([packed]) or did not. */
     data class PackChecked(val token: Long, val packed: Boolean) : CallEvent

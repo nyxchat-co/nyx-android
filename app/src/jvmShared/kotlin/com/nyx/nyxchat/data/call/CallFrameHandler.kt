@@ -58,7 +58,7 @@ class CallFrameHandler @Inject constructor(
                 if (origin != null) return dropped("group ring on a link")
                 val ring = GroupCallCodec.parseEnd(JsonText.objectOf(unpacked.body)) ?: return dropped("group ring failed validation")
                 val to = unpacked.to.singleOrNull() ?: return dropped("group ring without one recipient")
-                return announcer.get().rang(GroupRingFrame(ring.groupId, ring.callId, unpacked.from, to, ageOf(frame)))
+                return announcer.get().rang(GroupRingFrame(ring.groupId, ring.callId, unpacked.from, to, ageOf(frame), ringIdOf(frame)))
             }
             // Asked before the ACK, for every recipient: a Navia that closes in between leaves the frame for redelivery
             val mailboxOnMain = origin == null &&
@@ -85,7 +85,7 @@ class CallFrameHandler @Inject constructor(
             val signal = parsed.signal
             // The first device of the peer heard from settles the call; another device of the peer is not taken any more (protocol 10.4)
             if (!routes.settle(signal.callId, unpacked.from)) return dropped("call is settled with another device")
-            val taken = runtime.get().onSignal(peer, signal, ageOf(frame))
+            val taken = runtime.get().onSignal(peer, signal, ageOf(frame), ringIdOf(frame).takeIf { origin == null })
             if (taken && routes.isPlaced(signal.callId) && settlesOurCall(signal)) runtime.get().releaseOtherDevices(peer, signal.callId)
         } catch (e: CancellationException) {
             throw e
@@ -113,7 +113,14 @@ class CallFrameHandler @Inject constructor(
         CallConstants.CALLER_RING_TIMEOUT_MS
     }
 
+    /** The mediator's id of a ring, which its wake carries too. It ties the two and authorises nothing. */
+    private fun ringIdOf(frame: String): Long? {
+        val hex = JsonText.objectOf(frame)?.opt("ring_id") as? String ?: return null
+        return if (RING_ID.matches(hex)) hex.toULong(16).toLong().takeIf { it != 0L } else null
+    }
+
     private companion object {
         const val TAG = "CallFrameHandler"
+        val RING_ID = Regex("[0-9a-f]{16}")
     }
 }

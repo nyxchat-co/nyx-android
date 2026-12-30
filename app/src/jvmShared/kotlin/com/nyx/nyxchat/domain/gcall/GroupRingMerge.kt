@@ -21,9 +21,6 @@ object GroupRingMerge {
         /** The person answered a ring that went before the start was read, so it rings however old it is. */
         RING_AFTER_ANSWER,
 
-        /** The generic missed call was this one. */
-        MISSED,
-
         /** The plain notification, with no ring. */
         NOTICE,
     }
@@ -47,7 +44,6 @@ object GroupRingMerge {
         generic.isUp || generic == GenericRing.TAKEN || !wakes -> StartStep.NOTICE
         ofLaterCall -> StartStep.ANNOUNCE
         generic == GenericRing.CONSENTED -> StartStep.RING_AFTER_ANSWER
-        generic == GenericRing.MISSED -> StartStep.MISSED
         else -> StartStep.NOTICE
     }
 
