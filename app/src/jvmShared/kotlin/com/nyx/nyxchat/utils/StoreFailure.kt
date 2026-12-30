@@ -12,7 +12,7 @@ private val DISK_CODES = setOf(13, 778, 1034, 1290, 1546)
 
 private val NO_SPACE = Regex("ENOSPC|No space left|not enough space")
 
-private val CODE = Regex("code:? (\\d+)")
+private val CODE = Regex("code:? ([0-9]+)")
 
 /**
  * Whether the database could not read or write, over a full disk, a damaged page or a closed gate. What

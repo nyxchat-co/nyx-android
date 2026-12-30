@@ -1,0 +1,17 @@
+id: http-client-owner
+valid:
+  - "val client = clearnetClient.create()"
+  - "val text = file.readText()"
+  - "class Fetcher(private val client: OkHttpClient)"
+invalid:
+  - "val client = OkHttpClient()"
+  - "val client = OkHttpClient.Builder().followRedirects(true).build()"
+  - "val stream = URL(link).openStream()"
+  - "val connection = URL(link).openConnection() as HttpURLConnection"
+  - "val connection = URL(link).openConnection(Proxy.NO_PROXY)"
+  - "val connection = url?.openConnection()"
+  - "val stream = url?.openStream()"
+  - "val text = URL(link).readText()"
+  - "val bytes = URL(link).readBytes()"
+  - "val client = okhttp3.OkHttpClient()"
+  - "val client = okhttp3.OkHttpClient.Builder().build()"
