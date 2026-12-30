@@ -18,6 +18,7 @@ import com.nyx.nyxchat.data.call.CallRuntime
 import com.nyx.nyxchat.data.call.CallSignalCodec
 import com.nyx.nyxchat.data.call.CallSystem
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
+import com.nyx.nyxchat.data.call.RingPresenter
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.diag.DiagRingWait
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
@@ -269,9 +270,9 @@ class ClosedAppGroupRingTest {
         private val strings = AppLanguageStrings(app)
         private val callRinger = CallRinger(app)
         private val notifier = SystemIncomingNotifier(app, NotificationIntents(app), strings)
-        private val notifications = CallNotifications(app, strings, callRinger, NotificationIntents(app))
+        private val notifications = CallNotifications(app, strings, NotificationIntents(app))
         private val engagement = CallEngagement()
-        private val surface = AndroidCallSurface(app, { notifications }, { socket }, callRinger, engagement, mock(), mock(), notifier)
+        private val surface = AndroidCallSurface(app, { notifications }, { socket }, RingPresenter(app, { notifications }, callRinger, mock()), engagement, mock(), notifier)
         val engine: CallMediaEngine = mock()
         val torWarmup: RingTorWarmup = mock()
         private val runtime = CallRuntime(

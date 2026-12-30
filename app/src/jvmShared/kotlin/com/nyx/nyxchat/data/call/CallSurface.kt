@@ -36,9 +36,6 @@ interface CallSurface {
     /** A screen of a call is visible, which lifts the background restriction: a host start the platform refused is tried again. */
     fun retryHost() = Unit
 
-    /** The service could not go foreground for a ring: the ring is posted as the notification alone, with no service to take it back. */
-    fun postRingWithoutService(aloud: Boolean) = raiseRing(aloud)
-
     /** Takes back the incoming ring [raiseRing] posted without the call service; the service removes its own. */
     fun clearRing()
 

@@ -30,7 +30,7 @@ class CallDeclineActionTest {
         val strings = AppLanguageStrings(app)
         NotificationChannelRegistry(app, strings).register()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        val notifications = CallNotifications(app, strings, CallRinger(app), NotificationIntents(app))
+        val notifications = CallNotifications(app, strings, NotificationIntents(app))
 
         // When
         val ring = notifications.incoming(fullScreenAllowed = false, aloud = false)
@@ -49,7 +49,7 @@ class CallDeclineActionTest {
         val app: Application = RuntimeEnvironment.getApplication()
         val strings = AppLanguageStrings(app)
         NotificationChannelRegistry(app, strings).register()
-        val notifications = CallNotifications(app, strings, CallRinger(app), NotificationIntents(app))
+        val notifications = CallNotifications(app, strings, NotificationIntents(app))
         listOf(
             false to (CallActivity::class.java.name to CallActivity::class.java.name),
             true to (GroupCallActivity::class.java.name to GroupCallNotificationReceiver::class.java.name),
@@ -70,7 +70,7 @@ class CallDeclineActionTest {
         NotificationChannelRegistry(app, strings).register()
         val intents = NotificationIntents(app)
 
-        val tap = shadowOf(CallNotifications(app, strings, CallRinger(app), intents).missed().contentIntent)
+        val tap = shadowOf(CallNotifications(app, strings, intents).missed().contentIntent)
 
         assertTrue(tap.isActivityIntent)
         assertEquals(MainActivity::class.java.name, tap.savedIntent.component?.className)

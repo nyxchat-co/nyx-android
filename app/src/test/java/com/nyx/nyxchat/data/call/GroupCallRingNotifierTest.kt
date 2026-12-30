@@ -64,7 +64,7 @@ class GroupCallRingNotifierTest {
     private val strings = AppLanguageStrings(app)
     private val intents = NotificationIntents(app)
     private val ringer = CallRinger(app)
-    private val calls = CallNotifications(app, strings, ringer, intents)
+    private val calls = CallNotifications(app, strings, intents)
     private val directCall = MutableStateFlow(CallState())
     private val directCalls: CallController = mock { on { state } doReturn directCall }
 
@@ -203,7 +203,7 @@ class GroupCallRingNotifierTest {
     fun `a ring goes on sounding at its screen when the other kind's screen closes, whichever showed first`() {
         val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
         fun direct(shows: Boolean) {
-            ringer.screenVisible = shows
+            ringer.callScreen(shows)
             ringer.follow(aloud = shows)
         }
         fun group(shows: Boolean) = notifier.screenShows("c", shows)

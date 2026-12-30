@@ -61,16 +61,13 @@ class CallService : Service() {
     lateinit var engagement: CallEngagement
 
     @Inject
-    lateinit var surface: CallSurface
+    lateinit var presenter: RingPresenter
 
     private var scope: CoroutineScope? = null
     private var proximity: PowerManager.WakeLock? = null
 
     /** The id the service's notification was last posted under; a new kind of notification takes a new id, and the old one is cancelled. */
     private var shownId: Int? = null
-
-    /** The platform refused a foreground start and the surface holds the ring: Telecom is left to the call that goes on. */
-    private var ringHandedToSurface = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -103,8 +100,8 @@ class CallService : Service() {
         scope?.cancel()
         scope = null
         holdProximity(false)
-        ringer.stopHosted(CallRinger.Screen.DIRECT)
-        if (!ringHandedToSurface) telecom.end()
+        presenter.unhosted()
+        if (!presenter.handedOver) telecom.end()
         super.onDestroy()
     }
 
@@ -131,7 +128,7 @@ class CallService : Service() {
     }
 
     private fun leave() {
-        ringer.stopHosted(CallRinger.Screen.DIRECT)
+        presenter.unhosted()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -159,11 +156,11 @@ class CallService : Service() {
 
     private fun hasCall(state: CallState): Boolean = state.phase != CallPhase.IDLE && state.phase != CallPhase.ENDED
 
-    /** False when the platform refused every foreground start: the service has stopped itself, and a ring is the surface's. */
+    /** False when the platform refused every foreground start: the service has stopped itself, and a ring is the notification's. */
     private fun enterForeground(state: CallState): Boolean {
         // A sounding ring cannot be silenced in place, and an answered ring must not stay beside the ongoing call: each kind has its own id,
         // and the service switches to the new one before the old one is cancelled, as a stop and a new start would meet the background rules again
-        val onScreen = ringer.screenOwnsRing()
+        val onScreen = presenter.screenOwnsRing()
         val loud = state.ringsHere && notifications.isLoud(state.ringsWithSound)
         val rungByApp = loud && ringer.ringsItself()
         val groupRing = if (hasCall(state) || engagement.groupEngaged) null else groupRings.get().hostedNotification()
@@ -190,19 +187,16 @@ class CallService : Service() {
         val withMicrophone = if (microphone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) phoneCall or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else phoneCall
         // The platform refused the microphone type (the app is not in a state that may hold it): the call goes on as `phoneCall` alone
         if (tryStartForeground(id, notification, withMicrophone) || (withMicrophone != phoneCall && tryStartForeground(id, notification, phoneCall))) {
-            shownId?.takeIf { it != id }?.let(::cancelNotification)
+            shownId?.takeIf { it != id }?.let(::cancelCallNotification)
             shownId = id
-            if (rungByApp) ringer.host(CallRinger.Screen.DIRECT) else ringer.stopHosted(CallRinger.Screen.DIRECT)
+            presenter.hosted(rungByApp)
             groupRings.get().hostStarted(besideCall = groupRing == null, engaged = state.phase.isEngaged || engagement.groupEngaged)
             return true
         }
-        shownId?.let(::cancelNotification)
+        shownId?.let(::cancelCallNotification)
         shownId = null
-        // No foreground at all: a ring still has to reach the user, as the notification alone, under the surface's own bookkeeping
-        if (state.ringsHere) {
-            surface.postRingWithoutService(state.ringsWithSound)
-            ringHandedToSurface = true
-        }
+        // No foreground at all: a ring still has to reach the user, as the notification alone
+        if (state.ringsHere) presenter.handOver(state.ringsWithSound)
         groupRings.get().hostRefused()
         satisfyForegroundStart(notifications.ongoing(group = !hasCall(state)))
         stopSelf()
@@ -216,14 +210,6 @@ class CallService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: RuntimeException) {
             Logger.w(TAG, "Call service could not go foreground even briefly: ${e.javaClass.simpleName}")
-        }
-    }
-
-    private fun cancelNotification(id: Int) {
-        try {
-            getSystemService(NotificationManager::class.java)?.cancel(id)
-        } catch (e: RuntimeException) {
-            Logger.w(TAG, "Call notification not cancelled: ${e.javaClass.simpleName}")
         }
     }
 
