@@ -107,7 +107,7 @@ internal fun NameLine(text: String, name: String, style: TextStyle, modifier: Mo
         return
     }
     // Read by a screen reader as one label
-    Row(modifier.semantics(mergeDescendants = true) {}) {
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
         if (at > 0) Text(text = text.substring(0, at), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Text(text = text.substring(at + name.length), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
