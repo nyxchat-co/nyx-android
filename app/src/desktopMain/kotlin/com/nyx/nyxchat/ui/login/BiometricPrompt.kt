@@ -9,4 +9,4 @@ internal fun showBiometricPrompt(
     subtitle: String,
     onSucceeded: (Cipher?) -> Unit,
     onEnded: () -> Unit,
-): Boolean = false
+): (() -> Unit)? = null

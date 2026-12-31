@@ -91,4 +91,8 @@ class NoBiometrics @Inject constructor() : BiometricsRepository {
 @Singleton
 class OsLoginLockState @Inject constructor() : DeviceLockState {
     override fun hasSecureLockScreen(): Boolean = true
+
+    override fun isKeyguardLocked(): Boolean = false
+
+    override fun keyguardLocked(): Flow<Boolean> = flowOf(false)
 }
