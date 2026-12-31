@@ -33,11 +33,13 @@ import com.nyx.nyxchat.data.local.database.entity.AttachmentPreviewEntity
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.domain.attachment.AnimatedImageTypes
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
+import com.nyx.nyxchat.domain.attachment.model.AutoDownloadSettings
 import com.nyx.nyxchat.domain.attachment.model.MediaQuality
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.attachment.repository.MediaQualityRepository
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,7 +55,10 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.security.SecureRandom
 import javax.inject.Inject
+import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * Step 2 of the send pipeline (`docs/protocols/attachments.md`, "On the device") for a plain file: the source is streamed from
@@ -127,7 +132,7 @@ import javax.inject.Inject
  * No URI, file name, key or digest reaches a log, nor a photo's or a video's dimensions, length or
  * thumbnail.
  */
-class ItemPreparer @Inject constructor(
+class ItemPreparer internal constructor(
     private val store: TransferStore,
     private val sources: AttachmentSources,
     private val files: AttachmentFileStore,
@@ -138,7 +143,25 @@ class ItemPreparer @Inject constructor(
     private val session: SessionUsableCheck,
     private val mediaQuality: MediaQualityRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    /** Whether the copies of a file that goes to several chats are padded to classes of their own: at Maximum. */
+    private val drawsClass: () -> Boolean = { false },
+    private val random: Random = Random.Default,
 ) {
+    @Inject
+    constructor(
+        store: TransferStore,
+        sources: AttachmentSources,
+        files: AttachmentFileStore,
+        cipher: BlobCipher,
+        reencoder: ImageCodec,
+        thumbnailer: ThumbnailMaker,
+        transcoder: VideoTranscoder,
+        session: SessionUsableCheck,
+        mediaQuality: MediaQualityRepository,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        spacing: ChatSpacing,
+    ) : this(store, sources, files, cipher, reencoder, thumbnailer, transcoder, session, mediaQuality, ioDispatcher, { spacing.isMaximum }, SecureRandom().asKotlinRandom())
+
     /**
      * Prepares [item], a `PREPARING` row. A picked source is held by one preparation from the read of its row to its
      * release ([TransferStore.holdingSource]).
@@ -212,8 +235,9 @@ class ItemPreparer @Inject constructor(
     private suspend fun encrypt(source: Source, file: File, item: AttachmentEntity, job: Job, preview: AttachmentPreviewEntity? = null): PrepareOutcome {
         val beforeRead = { stopIfEnded(job) }
         val size = source.size(beforeRead)
-        val paddedSize = BlobBuckets.pad(size)
-        if (paddedSize > NyxBlob.MAX_PADDED_SIZE) return PrepareOutcome.Failed(SendFailure.TOO_LARGE)
+        val exact = BlobBuckets.pad(size)
+        if (exact > NyxBlob.MAX_PADDED_SIZE) return PrepareOutcome.Failed(SendFailure.TOO_LARGE)
+        val paddedSize = paddedSizeOf(item, exact)
 
         file.parentFile?.mkdirs()
         val head = HeadRecorder(source.open(), beforeRead)
@@ -248,6 +272,21 @@ class ItemPreparer @Inject constructor(
         }
         source.release()
         return PrepareOutcome.Prepared(prepared)
+    }
+
+    /**
+     * The class [item] is padded to: the one of its size, [exact]. At Maximum a file that goes to several chats, one
+     * whose source others still wait to read or that is encrypted again from this device's own copy, takes at random that
+     * class or one of the two above it, so that the copies do not ask the mediator for the same size. A photo small enough
+     * to download by itself stays small enough, and a whistle's item keeps its own class.
+     */
+    private suspend fun paddedSizeOf(item: AttachmentEntity, exact: Long): Long {
+        if (!drawsClass() || store.conversationTypeOf(item.messageId) == ConversationType.WHISTLE) return exact
+        val ownCopy = item.sourceUri?.let(AttachmentFileStore::isLocalFileName) == true
+        if (!ownCopy && store.sameSourceAs(item).isEmpty()) return exact
+        val ownDownload = item.kind == AttachmentKind.IMAGE.name && exact <= AutoDownloadSettings.DIRECT_IMAGE_MAX_BYTES
+        val limit = if (ownDownload) AutoDownloadSettings.DIRECT_IMAGE_MAX_BYTES else NyxBlob.MAX_PADDED_SIZE
+        return BlobBuckets.classesFrom(exact, limit).random(random)
     }
 
     /**

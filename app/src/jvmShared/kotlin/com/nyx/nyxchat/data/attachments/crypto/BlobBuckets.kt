@@ -42,4 +42,10 @@ object BlobBuckets {
         val padded = (length + step - 1) / step * step
         return minOf(padded, NyxBlob.MAX_PADDED_SIZE)
     }
+
+    /** The class [padded] and the two above it, none of those two above [limit]. */
+    fun classesFrom(padded: Long, limit: Long): List<Long> {
+        val above = generateSequence(padded) { if (it < limit) pad(it + 1) else null }.drop(1).take(2).filter { it <= limit }
+        return listOf(padded) + above
+    }
 }

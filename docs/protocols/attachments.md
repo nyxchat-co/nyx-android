@@ -82,6 +82,14 @@ stops one ciphertext opening under two keys (the AES-GCM "invisible salamander")
 Padding follows a ladder of 44 classes: 65 536, then four per octave (1.25, 1.5, 1.75 and 2 times a power of two)
 up to the 100 MiB cap. The mediator grants an upload only at one of these exact object lengths.
 
+**Copies of one file.** At Maximum, each copy of a file that goes to several chats, and each file encrypted again from
+this device's own copy (a forward, a send again), is padded to the class of its size or to one of the two above it, drawn
+at random, so that the copies do not all ask the mediator for the same `ct_size`; a
+receiver accepts any `padded_size` not below `size`. No class above the cap is drawn, and a photo of at most 10 MiB stays
+at most 10 MiB, so that it still downloads by itself. A limit remains: the copies are at most half as large again as each
+other and follow one another by seconds, so whoever watches several mailboxes can still suspect that they belong together.
+A file near the cap, or a photo near 10 MiB, has fewer classes to draw from, and a file picked for one chat only is not drawn.
+
 The receiver checks, in order: the downloaded length, the header and commitment, every chunk under its expected
 final flag (which rejects truncation, extension and reordering), the SHA-256 against `digest`, and that all
 padding bytes are zero. Only then is the item `AVAILABLE`. Playback may stream once the header and chunk checks
