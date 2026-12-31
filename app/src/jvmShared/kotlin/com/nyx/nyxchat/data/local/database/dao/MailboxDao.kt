@@ -160,7 +160,9 @@ interface MailboxDao {
      * authentication, and again once it has stayed queued for [OWED_AGE_MS]: what was refused or left unanswered on a link
      * that did come up is not left until the mailbox's ordinary period. One dated after [now] does not count, since a clock set
      * back would keep it new for good. A leave is dated by when it may go. A link pair never owes for its items of no chat:
-     * a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account.
+     * a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account. A download of the
+     * chat that was started and has not finished counts once the mailbox has not authenticated for [OWED_AGE_MS]: it starts
+     * at that authentication and at nothing else.
      */
     @Query(
         "SELECT m.did FROM mailboxes m WHERE " +
@@ -183,7 +185,8 @@ interface MailboxDao {
             // An invite waiting for its turn goes from our DID in the invitee's chat, whose participants Gson writes with an escaped '='
             "OR EXISTS (SELECT 1 FROM group_invites i JOIN conversations c ON c.id = m.conversation AND c.type = 'DIRECT' " +
             "WHERE i.status = 'QUEUED' AND instr(replace(c.participants, '\\u003d', '='), '\"' || i.invitee_pairwise_did || '\"') > 0 AND " +
-            "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now)",
+            "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now) " +
+            "OR (m.last_auth_at <= :now - $OWED_AGE_MS AND EXISTS (SELECT 1 FROM attachments a WHERE a.conversation_id = m.conversation AND a.transfer_state = 'DOWNLOADING'))",
     )
     suspend fun owing(now: Long): List<String>
 

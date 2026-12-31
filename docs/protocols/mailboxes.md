@@ -99,6 +99,26 @@ suspension do not end together. Chats of the main account go together; when the 
 gap. Scheduled messages that fall due together in several chats are spread the same way, and the alarm is armed for the rest
 in case the process ends.
 
+## Attachments
+
+The blobs of a mailbox chat are asked for on that mailbox's link ([attachments.md](attachments.md)), and the rules above
+hold for them:
+
+- what the person does in a chat (a send, a retry, a cancel, a tap on an item) runs that chat's transfers and no other's,
+  and may dial its link;
+- a mailbox that authenticates runs the transfers of its own chat;
+- the PIN, a foregrounding and a retry take the chats with work one at a time, each after the one before has ended and a
+  gap of 2 to 30 s, and dial no mailbox: a grant is asked only on a link that is up;
+- a connection of the main account starts none of them;
+- an automatic download starts when its message arrives on the mailbox or when the mailbox authenticates, and at no
+  connection of the main account, foregrounding or change of network.
+
+What is left waits for its mailbox, which the sweep brings: a message still not sent counts as owed, and so does a download
+that was started and has not finished, once the mailbox has not authenticated for 5 minutes.
+
+A whistle thread's account is taken in turn in the same way, at every level, and its turn may dial its link, since no sweep
+would.
+
 ## What an act that could not go does
 
 A mailbox that holds something of the person's that is still queued is due at once: a deleted chat, a leave, a removal, an

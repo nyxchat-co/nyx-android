@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.whistle
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.sealObject
+import com.nyx.nyxchat.data.attachments.transfer.testReceivedItem
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
@@ -9,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
@@ -119,5 +122,19 @@ class MailboxOwingTest {
         database.groupInviteDao().insertGroupInvite(GroupInviteEntity("i1", "g", "did:peer:2.invited=", "did:peer:2.group", "n1", "Bob", 2_000L, "QUEUED"))
 
         assertEquals(listOf("did:mb:invited"), database.mailboxDao().owing(NOW))
+    }
+
+    @Test
+    fun `a download started and not finished owes a dial, once the link has not come up for a few minutes`() = runTest {
+        val now = 10_000_000L
+        for ((name, authed) in listOf("stalled" to now - 6 * 60_000L, "fresh" to now - 60_000L, "done" to now - 6 * 60_000L)) {
+            database.conversationDao().insertConversation(ConversationEntity(id = name, displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+            database.mailboxDao().insert(MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = name, state = "ACTIVE", lastAuthAt = authed))
+            message(name, MessageStatus.DELIVERED, 2000L, ours = false)
+            val state = if (name == "done") TransferState.AVAILABLE else TransferState.DOWNLOADING
+            database.attachmentDao().insertAttachments(listOf(testReceivedItem("$name-item", "$name-m", state, sealObject(ByteArray(8))).copy(conversationId = name)))
+        }
+
+        assertEquals(listOf("did:mb:stalled"), database.mailboxDao().owing(now))
     }
 }

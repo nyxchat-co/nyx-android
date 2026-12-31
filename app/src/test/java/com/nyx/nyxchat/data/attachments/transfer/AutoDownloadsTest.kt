@@ -4,10 +4,13 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +30,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -57,6 +61,7 @@ class AutoDownloadsTest {
         const val NOW = 20_000L * 86_400_000
         const val GROUP_ID = "group-1"
         const val WHISTLE_ID = "whistle-1"
+        const val MAILBOX = "did:peer:2.mailbox"
     }
 
     @get:Rule
@@ -70,6 +75,11 @@ class AutoDownloadsTest {
     private val tapped = TappedDownloads()
     private val connections = MutableSharedFlow<Unit>()
     private var usable = true
+
+    /** The chats on a mailbox at Maximum, and the mailboxes whose link is up. */
+    private val onMailbox = mutableSetOf<String>()
+    private val up = mutableSetOf<String>()
+    private val authentications = MutableSharedFlow<String>()
 
     private val conditions = object : DownloadConditions {
         override val foreground = MutableStateFlow(true)
@@ -118,6 +128,11 @@ class AutoDownloadsTest {
         connections = connections,
         scope = backgroundScope,
         sleep = { },
+        mailboxChats = object : MailboxChats {
+            override suspend fun mailboxDidOf(conversationId: String): String? = MAILBOX.takeIf { conversationId in onMailbox }
+        },
+        hold = MailboxHold(linkUp = { it in up }) { it == MAILBOX },
+        authentications = authentications,
     )
 
     /** A received message [messageId] with one item of [kind] in [state], in [conversationId], of a blob of its own. */
@@ -560,6 +575,9 @@ class AutoDownloadsTest {
             conditions = conditions,
             webSocketRepository = webSocketRepository,
             scope = backgroundScope,
+            mailboxChats = NoMailboxChats,
+            hold = MailboxHold.None,
+            mailboxLinks = dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } },
         )
 
         // When
@@ -655,5 +673,59 @@ class AutoDownloadsTest {
         assertEquals(50, grants.downloadRequests.size)
         assertEquals(50, items.count { state(it) == TransferState.AVAILABLE.name })
         assertEquals(TransferState.REMOTE.name, state(items.last()))
+    }
+
+    @Test
+    fun `should start what waits in a mailbox chat at its mailbox's authentication, and at no other event`() = runTest {
+        // Given - a download a process that died left, in a chat on a mailbox whose link is up
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("left", state = TransferState.DOWNLOADING)
+        answers(1)
+        var asked: String? = null
+        downloads.onGet = { asked = MailboxReach.current()?.mailbox }
+        val auto = autoDownloads()
+        auto.resumeAfterPin()
+        runCurrent()
+
+        // When - the main account connects, the network changes and the app is left and opened
+        connections.emit(Unit)
+        conditions.network.value = DownloadNetwork.METERED
+        runCurrent()
+        conditions.foreground.value = false
+        runCurrent()
+        conditions.foreground.value = true
+        runCurrent()
+
+        // Then
+        assertEquals(0, grants.downloadRequests.size)
+
+        // When
+        authentications.emit(MAILBOX)
+        runCurrent()
+
+        // Then - asked, and under the reach of that mailbox alone, so that nothing is woken
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+        assertEquals(MAILBOX, asked)
+    }
+
+    @Test
+    fun `should download what just arrived on a mailbox, and ask nothing for it while the link is down`() = runTest {
+        onMailbox += TEST_CONVERSATION_ID
+        val item = received("arrived")
+        answers(1)
+        val auto = autoDownloads()
+
+        auto.enqueue("arrived")
+        runCurrent()
+
+        assertEquals("nothing is asked and nothing is counted", TransferState.REMOTE.name, state(item))
+        assertEquals(0, grants.downloadRequests.size)
+
+        up += MAILBOX
+        authentications.emit(MAILBOX)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
     }
 }

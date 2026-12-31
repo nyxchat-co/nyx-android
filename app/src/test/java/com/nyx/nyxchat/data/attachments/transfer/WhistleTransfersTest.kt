@@ -1,7 +1,10 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.domain.message.AppVisibility
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,13 +25,16 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /**
  * [WhistleTransfers] (`docs/protocols/attachments.md`): the whistle lane runs only while the app is
  * in the foreground, pauses when it leaves, and starts again when it comes back; it never asks the
  * platform for a job. It has two loops for each conversation that has work, one that sends and one
  * that downloads, so a tap does not wait behind an upload and one account's upload holds nothing of
- * another's. The runner is scripted, so a pass is a coroutine the test ends.
+ * another's. The runner is scripted, so a pass is a coroutine the test ends. What an event of
+ * several chats does is taken in turn, and a mailbox chat's passes dial nothing unless the person
+ * asked in that chat.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WhistleTransfersTest {
@@ -43,7 +49,7 @@ class WhistleTransfersTest {
     }
 
     private val visibility = FakeVisibility()
-    private val authentications = MutableSharedFlow<Unit>()
+    private val authentications = MutableSharedFlow<String>()
     private val torStatus = MutableStateFlow<TorStatus>(TorStatus.Ready)
     private var usable = true
 
@@ -57,6 +63,21 @@ class WhistleTransfersTest {
     private val cancelled = mutableListOf<String?>()
     private val runner: TransferRunner = mock()
 
+    /** The account of each conversation; the whistle threads of the tests are not on mailboxes. */
+    private val accounts = mutableMapOf(ACCOUNT_A to BlobAccount(DID_A, mailbox = false), ACCOUNT_B to BlobAccount(DID_B, mailbox = false))
+    private val lanes = object : WhistleBlobLanes {
+        override suspend fun laneOf(conversationId: String): BlobLane? = null
+        override suspend fun accountOf(conversationId: String): BlobAccount? = accounts[conversationId]
+    }
+    private val up = mutableSetOf<String>()
+    private var maximum = true
+
+    /** The reach each pass ran under, in the order of [passes]. */
+    private val reaches = mutableListOf<MailboxReach?>()
+
+    /** What the person did in every chat with work, one after another. */
+    private fun WhistleTransfers.kickAll() = working.toList().forEach { kick(it) }
+
     private suspend fun TestScope.transfers(): WhistleTransfers {
         runner.stub()
         return WhistleTransfers(
@@ -66,6 +87,9 @@ class WhistleTransfersTest {
             authentications = authentications,
             torStatus = torStatus,
             scope = backgroundScope,
+            lanes = dagger.Lazy { lanes },
+            spacing = ChatSpacing({ maximum }, Random(1)),
+            isUp = { it in up },
         )
     }
 
@@ -73,6 +97,7 @@ class WhistleTransfersTest {
         whenever(conversationsWithWork()).thenAnswer { working.toSet() }
         whenever(run(any(), anyOrNull(), any())).doSuspendableAnswer {
             val pass = CompletableDeferred<TransferPassResult>()
+            reaches += MailboxReach.current()
             passes += pass
             phases += it.getArgument<Set<TransferPhase>>(0)
             conversations += it.getArgument<String?>(1)
@@ -87,12 +112,20 @@ class WhistleTransfersTest {
 
     private fun anyNullable(): String? = org.mockito.kotlin.anyOrNull()
 
+    /** The longest a turn's gap lasts. */
+    private fun TestScope.turn() {
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        runCurrent()
+    }
+
     private val send = setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)
     private val download = setOf(TransferPhase.DOWNLOAD)
 
     private companion object {
         const val ACCOUNT_A = "whistle-1"
         const val ACCOUNT_B = "whistle-2"
+        const val DID_A = "did:peer:2.whistle-a"
+        const val DID_B = "did:peer:2.whistle-b"
     }
 
     /** The passes started with [phase]s, in order. */
@@ -102,7 +135,7 @@ class WhistleTransfersTest {
     fun `should run a sending pass and a downloading pass when kicked in the foreground`() = runTest {
         val transfers = transfers()
 
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         assertEquals(2, passes.size)
@@ -115,7 +148,7 @@ class WhistleTransfersTest {
         // Given - two accounts with work, the first one's upload goes on for minutes
         working += ACCOUNT_B
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         assertEquals("a sending and a downloading pass for each account", 4, passes.size)
         passesOf(send, ACCOUNT_B).single().complete(TransferPassResult.Done)
@@ -124,7 +157,7 @@ class WhistleTransfersTest {
         runCurrent()
 
         // When - new work arrives for the second account while the first one's upload is still in flight
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         // Then - the second account's loop took it at once
@@ -137,7 +170,7 @@ class WhistleTransfersTest {
     fun `should run at most a sending and a downloading pass for one account, however often it is kicked`() = runTest {
         val transfers = transfers()
 
-        repeat(5) { transfers.kick() }
+        repeat(5) { transfers.kickAll() }
         runCurrent()
 
         assertEquals(2, passes.size)
@@ -149,7 +182,7 @@ class WhistleTransfersTest {
         working.clear()
         val transfers = transfers()
 
-        transfers.kick()
+        transfers.kick(ACCOUNT_A)
         runCurrent()
 
         assertTrue(passes.isEmpty())
@@ -159,13 +192,13 @@ class WhistleTransfersTest {
     @Test
     fun `should run a tapped download while a pass that sends is still in flight`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         passesOf(download).single().complete(TransferPassResult.Done)
         runCurrent()
 
         // The upload goes on for minutes: a tap kicks the lane
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         assertEquals("The download loop took the tap", 2, passesOf(download).size)
@@ -178,13 +211,13 @@ class WhistleTransfersTest {
         visibility.visible = false
         val transfers = transfers()
 
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         assertTrue("No pass in the background", passes.isEmpty())
 
         visibility.visible = true
         visibility.started.emit(Unit)
-        runCurrent()
+        turn()
 
         assertEquals(2, passes.size)
     }
@@ -192,7 +225,7 @@ class WhistleTransfersTest {
     @Test
     fun `should pause the passes in flight when the app leaves the foreground, and resume when it returns`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         assertEquals(2, passes.size)
 
@@ -205,7 +238,7 @@ class WhistleTransfersTest {
 
         visibility.visible = true
         visibility.started.emit(Unit)
-        runCurrent()
+        turn()
 
         assertEquals("New passes took over what was stored", 4, passes.size)
         assertEquals(listOf<String?>(ACCOUNT_A, ACCOUNT_A, ACCOUNT_A, ACCOUNT_A), conversations)
@@ -214,13 +247,13 @@ class WhistleTransfersTest {
     @Test
     fun `should run a pass of each loop on the authentication of a whistle link`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         passes.forEach { it.complete(TransferPassResult.WaitForConnection) }
         runCurrent()
         assertEquals(2, passes.size)
 
-        authentications.emit(Unit)
+        authentications.emit(DID_A)
         runCurrent()
 
         assertEquals(4, passes.size)
@@ -229,11 +262,11 @@ class WhistleTransfersTest {
     @Test
     fun `should go over the queue once more when work arrives during a pass, never two at a time in a loop`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
-        transfers.kick()
-        transfers.kick()
+        transfers.kickAll()
+        transfers.kickAll()
         runCurrent()
         assertEquals("One pass at a time in each loop", 2, passes.size)
 
@@ -252,7 +285,7 @@ class WhistleTransfersTest {
     fun `should not run a retry before Tor is ready, and run it as soon as it is`() = runTest {
         // Given - a pass that asked to come back in 30 seconds, and Tor that went down meanwhile
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
         torStatus.value = TorStatus.Failed("offline")
         passesOf(send).single().complete(TransferPassResult.Retry(30_000))
@@ -279,7 +312,7 @@ class WhistleTransfersTest {
     @Test
     fun `should run the pass again after the wait a retry named, in the foreground`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         passesOf(send).single().complete(TransferPassResult.Retry(30_000))
@@ -295,7 +328,7 @@ class WhistleTransfersTest {
     @Test
     fun `should hold the lane at the app lock and run it again after the PIN`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         transfers.stop()
@@ -303,12 +336,12 @@ class WhistleTransfersTest {
         assertEquals(listOf<String?>(null), cancelled)
 
         visibility.started.emit(Unit)
-        authentications.emit(Unit)
+        authentications.emit(DID_A)
         runCurrent()
         assertEquals("Nothing runs while stopped", 2, passes.size)
 
         transfers.resume()
-        runCurrent()
+        turn()
         assertEquals(4, passes.size)
     }
 
@@ -317,7 +350,7 @@ class WhistleTransfersTest {
         usable = false
         val transfers = transfers()
 
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         assertTrue(passes.isEmpty())
@@ -327,7 +360,7 @@ class WhistleTransfersTest {
     @Test
     fun `should stop the pass on one message when that message is cancelled`() = runTest {
         val transfers = transfers()
-        transfers.kick()
+        transfers.kickAll()
         runCurrent()
 
         transfers.cancelRunning("message-1")
@@ -343,5 +376,72 @@ class WhistleTransfersTest {
         transfers.stop()
 
         verify(runner, never()).cancelRunning(anyNullable())
+    }
+
+    @Test
+    fun `should run the passes of that account alone on its authentication`() = runTest {
+        working += ACCOUNT_B
+        val transfers = transfers()
+        transfers.kickAll()
+        runCurrent()
+        passes.forEach { it.complete(TransferPassResult.WaitForConnection) }
+        runCurrent()
+
+        authentications.emit(DID_B)
+        runCurrent()
+
+        assertEquals(listOf<String?>(ACCOUNT_B, ACCOUNT_B), conversations.drop(4))
+    }
+
+    @Test
+    fun `should run the passes of the chat the person acted in and of no other`() = runTest {
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        transfers.kick(ACCOUNT_B)
+        runCurrent()
+
+        assertEquals(listOf<String?>(ACCOUNT_B, ACCOUNT_B), conversations)
+    }
+
+    @Test
+    fun `should let only what the person did in a mailbox chat dial its link`() = runTest {
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        up += DID_A
+        val transfers = transfers()
+
+        transfers.kick(ACCOUNT_A)
+        runCurrent()
+        assertEquals(listOf<String?>(null, null), reaches.map { it?.mailbox })
+        passes.forEach { it.complete(TransferPassResult.Done) }
+        authentications.emit(DID_A)
+        runCurrent()
+        passes.forEach { it.complete(TransferPassResult.Done) }
+        visibility.started.emit(Unit)
+        turn()
+
+        assertEquals("an authentication and a foregrounding write its own mailbox only, and wake none", listOf<String?>(DID_A, DID_A, DID_A, DID_A), reaches.drop(2).map { it?.mailbox })
+    }
+
+    @Test
+    fun `should take the chats one by one after the PIN, each a gap after the one before ended`() = runTest {
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        transfers.resume()
+        runCurrent()
+        assertEquals("nothing dials together with the main account", 0, passes.size)
+        turn()
+        assertEquals(2, passes.size)
+
+        turn()
+        assertEquals("the next chat waits for the first one's passes to end", 2, passes.size)
+        passes.forEach { it.complete(TransferPassResult.Done) }
+        runCurrent()
+        assertEquals("and then for a gap", 2, passes.size)
+        turn()
+
+        assertEquals(4, passes.size)
+        assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), conversations.toSet())
     }
 }

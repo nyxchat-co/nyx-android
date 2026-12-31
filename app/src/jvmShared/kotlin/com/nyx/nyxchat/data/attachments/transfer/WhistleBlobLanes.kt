@@ -34,6 +34,9 @@ class BlobLane(
     val downloads: BlobDownloads,
 )
 
+/** An account with a link of its own: [did] is ours in that chat, a mailbox DID when [mailbox], else a whistle DID. */
+class BlobAccount(val did: String, val mailbox: Boolean)
+
 /**
  * The blob lane of the whistle threads and of the chats on a mailbox (`docs/protocols/attachments.md`), kept apart from the main
  * account's: the grants are asked on the account's own link, and the bytes move through Tor to
@@ -53,6 +56,9 @@ interface WhistleBlobLanes {
      * who read it while the row stood.
      */
     suspend fun laneOfMailbox(did: String): BlobLane? = null
+
+    /** The account [conversationId]'s blobs are asked from, or null when it is neither a whistle thread nor a mailbox chat. */
+    suspend fun accountOf(conversationId: String): BlobAccount? = null
 
     /** Forgets what the lanes kept of the accounts: the app lock and a logout call it ([TransferManager.stopForLock]). */
     fun clear() = Unit
@@ -121,9 +127,11 @@ class TorWhistleBlobLanes internal constructor(
     private val accounts = ConcurrentHashMap<String, Account>()
 
     override suspend fun laneOf(conversationId: String): BlobLane? {
-        val account = accountOf(conversationId)?.takeIf { it.did.isNotBlank() } ?: return null
-        return laneFor(account, isOpen = { accountOf(conversationId)?.isOpen == true }, organisation = { accountOf(conversationId)?.organisation })
+        val account = laneAccountOf(conversationId)?.takeIf { it.did.isNotBlank() } ?: return null
+        return laneFor(account, isOpen = { laneAccountOf(conversationId)?.isOpen == true }, organisation = { laneAccountOf(conversationId)?.organisation })
     }
+
+    override suspend fun accountOf(conversationId: String): BlobAccount? = laneAccountOf(conversationId)?.takeIf { it.did.isNotBlank() }?.let { BlobAccount(it.did, it.mailbox) }
 
     override suspend fun laneOfMailbox(did: String): BlobLane = laneFor(LaneAccount(did, organisation = null, isOpen = true, mailbox = true), isOpen = { true }, organisation = { null })
 
@@ -165,7 +173,7 @@ class TorWhistleBlobLanes internal constructor(
     }
 
     /** [conversationId] as a [LaneAccount]; null for any other conversation or a missing participant. */
-    private suspend fun accountOf(conversationId: String): LaneAccount? {
+    private suspend fun laneAccountOf(conversationId: String): LaneAccount? {
         val entity = conversations.getConversationById(conversationId) ?: return null
         val isOpen = entity.status != ConversationStatus.CLOSED.name
         if (entity.type != ConversationType.WHISTLE.name) {
