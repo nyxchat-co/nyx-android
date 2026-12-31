@@ -78,8 +78,15 @@ class FetchHistoryUseCaseTest {
         expMillis = now + TransferQrPayload.TTL_MILLIS,
     ).encode()
 
+    private suspend fun mainIsAsked() {
+        whenever(requests.askForHistory(any())).doSuspendableAnswer {
+            arrival.ask = HistoryAsk("ask-1", it.getArgument(0))
+            true
+        }
+    }
+
     private suspend fun mainAnswers(vararg replies: RootRequests.Reply) {
-        whenever(requests.askForHistory()).thenReturn(true)
+        mainIsAsked()
         whenever(requests.historyAnswer(any())).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
     }
 
@@ -124,11 +131,11 @@ class FetchHistoryUseCaseTest {
         fetch()
         val restarted = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply { clock = { now } }
         restarted(100)
-        verify(requests, times(1)).askForHistory()
+        verify(requests, times(1)).askForHistory(any())
 
         now += 7 * 60 * 60 * 1_000L
         restarted(100)
-        verify(requests, times(2)).askForHistory()
+        verify(requests, times(2)).askForHistory(any())
     }
 
     @Test
@@ -140,13 +147,13 @@ class FetchHistoryUseCaseTest {
         fetch()
         pass(119)
         fetch()
-        verify(requests, times(1)).askForHistory()
+        verify(requests, times(1)).askForHistory(any())
         assertEquals(first, receiver.scanned)
 
         pass(1)
         fetch()
 
-        verify(requests, times(2)).askForHistory()
+        verify(requests, times(2)).askForHistory(any())
         assertEquals(second, receiver.scanned)
     }
 
@@ -159,12 +166,12 @@ class FetchHistoryUseCaseTest {
 
         fetch()
 
-        verify(requests, times(2)).askForHistory()
+        verify(requests, times(2)).askForHistory(any())
     }
 
     @Test
     fun `the app lock waits for a transfer and not for an answer, and a try that is cancelled closes the connection`() = runTest {
-        whenever(requests.askForHistory()).thenReturn(true)
+        mainIsAsked()
         val answer = CompletableDeferred<RootRequests.Reply>()
         whenever(requests.historyAnswer(any())).doSuspendableAnswer { answer.await() }
         val run = launch { fetch() }

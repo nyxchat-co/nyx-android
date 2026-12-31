@@ -131,11 +131,10 @@ class FetchHistoryUseCase @Inject constructor(
     suspend operator fun invoke(answerWithinMs: Long, onReceiving: () -> Unit = {}): Outcome {
         held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
         if (!isAsked()) {
-            if (!requests.askForHistory()) return Outcome.NoMainDevice
-            arrival.askedAtMs = clock()
+            if (!requests.askForHistory(clock())) return Outcome.NoMainDevice
         }
         val reply = requests.historyAnswer(answerWithinMs)
-        if (reply != RootRequests.Reply.TimedOut) arrival.askedAtMs = null
+        if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
         return when (reply) {
             is RootRequests.Reply.Done -> {
                 val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
@@ -147,7 +146,7 @@ class FetchHistoryUseCase @Inject constructor(
         }
     }
 
-    private fun isAsked(): Boolean = arrival.askedAtMs?.let { clock() - it in 0..ASK_STANDS_MS } == true
+    private fun isAsked(): Boolean = arrival.ask?.let { clock() - it.atMs in 0..ASK_STANDS_MS } == true
 
     private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
         held = null
