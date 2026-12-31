@@ -43,7 +43,7 @@ class TransferLoopbackTest {
 
     private fun linkServer() = TransferServer(scope, addressSource = { listOf(loopback) }, policy = allowLoopback, ttlMillis = 5_000, confirmMillis = 5_000, skipSas = true)
 
-    private fun linkClient() = TransferClient(scope, policy = allowLoopback, connectTimeoutMillis = 3_000, idleMillis = 5_000, skipSas = true)
+    private fun linkClient(networks: List<LocalNetwork>? = null) = TransferClient(scope, policy = allowLoopback, connectTimeoutMillis = 3_000, idleMillis = 5_000, skipSas = true, networks = networks?.let { { it } })
 
     private suspend fun TransferServer.waitFor(check: (TransferState) -> Boolean): TransferState = withTimeout(5_000) { state.first(check) }
 
@@ -337,7 +337,37 @@ class TransferLoopbackTest {
         val all = LocalAddresses.ipv4 { emptySet() }
         val names = java.net.NetworkInterface.getNetworkInterfaces().toList().map { it.name }.toSet()
         assertTrue(LocalAddresses.ipv4 { names }.isEmpty())
+        assertTrue(LocalAddresses.networks { names }.isEmpty())
         assertTrue(all.none { it.isLoopbackAddress })
+    }
+
+    private fun address(text: String) = InetAddress.getByName(text) as Inet4Address
+
+    @Test
+    fun aDialNobodyStartedGoesToANetworkThisDeviceIsOnAndNowhereElse() = runBlocking {
+        val server = linkServer()
+        val qr = server.open()
+        val stranger = linkClient(listOf(LocalNetwork(address("192.168.1.20"), 24)))
+        assertEquals(TransferFailure.Unreachable, failureOf { runBlocking { stranger.connect(qr) } })
+        assertTrue("no packet went out", server.state.value is TransferState.Listening)
+
+        linkClient(listOf(LocalNetwork(address("127.0.0.9"), 24))).connect(qr)
+        server.waitFor { it is TransferState.Paired || it is TransferState.Confirmed || it is TransferState.Streaming }
+        server.cancel()
+    }
+
+    @Test
+    fun aNetworkHoldsItsNeighboursAndNoOtherAddress() {
+        val table = listOf(
+            Triple("192.168.1.20", 24, "192.168.1.7") to true,
+            Triple("192.168.1.20", 24, "192.168.2.7") to false,
+            Triple("172.20.10.2", 28, "172.20.10.1") to true,
+            Triple("172.20.10.2", 28, "172.20.10.17") to false,
+            Triple("10.0.0.5", 8, "10.200.0.1") to true,
+            Triple("10.0.0.5", 32, "10.0.0.5") to false,
+            Triple("10.0.0.5", 0, "192.168.1.7") to false,
+        )
+        for ((case, near) in table) assertEquals("$case", near, LocalNetwork(address(case.first), case.second).holds(address(case.third)))
     }
 
     private fun crc(b: ByteArray) = CRC32().also { it.update(b) }.value

@@ -109,6 +109,9 @@ interface MessageControlRepository {
      */
     suspend fun applyPin(conversationId: String, actorDid: String, frame: PinFrame, payload: String): ControlOutcome
 
+    /** Applies what is parked for messages that are stored by now: a history that was filed brings messages that never arrived one by one. */
+    suspend fun applyParked()
+
     /**
      * Removes the parked ops older than their retention and the tombstones past their `purge_at`.
      *

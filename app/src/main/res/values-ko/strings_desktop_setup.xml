@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">휴대폰과 이 컴퓨터에서 Nyx를 열어 두세요.</string>
     <string name="desktop_setup_receiving">계정을 받는 중</string>
     <string name="desktop_setup_preparing">채팅을 준비하는 중</string>
+    <string name="desktop_history_hint">휴대폰에서 Nyx를 열고 휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결하세요.</string>
     <string name="desktop_setup_no_subscription_title">계정에 구독이 필요합니다</string>
     <string name="desktop_setup_no_subscription">컴퓨터 연결은 구독에 포함됩니다. 휴대폰의 Nyx에서 구독한 뒤 다시 시도하세요.</string>
     <string name="desktop_setup_level_below_title">휴대폰이 더 높은 수준을 사용합니다</string>
@@ -23,7 +24,7 @@
     <string name="desktop_setup_change_level">개인정보 보호 수준 변경</string>
     <string name="desktop_setup_limit_title">이미 기기가 다섯 대 있습니다</string>
     <string name="desktop_setup_limit">휴대폰의 Nyx에서 하나를 제거한 뒤 다시 시도하세요.</string>
-    <string name="desktop_setup_failed_title">계정이 도착하지 않았습니다</string>
-    <string name="desktop_setup_failed">도중에 문제가 생겼습니다. 새 코드로 다시 시도하세요.</string>
     <string name="desktop_setup_refused_title">이 컴퓨터가 연결되지 않았습니다</string>
+    <string name="desktop_setup_outdated">휴대폰의 Nyx가 더 최신 버전입니다. 이 컴퓨터에서 Nyx를 업데이트한 뒤 다시 시도하세요.</string>
+    <string name="desktop_setup_no_space">이 컴퓨터의 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.</string>
 </resources>

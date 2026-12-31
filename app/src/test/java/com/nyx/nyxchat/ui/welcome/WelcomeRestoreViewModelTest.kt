@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.devices.PlatformCapabilities
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.domain.transfer.ErasedNoticeStore
+import com.nyx.nyxchat.domain.transfer.WipeNotice
 import com.nyx.nyxchat.ui.Destinations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,13 +33,13 @@ class WelcomeRestoreViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val startDestination: GetStartDestinationUseCase = mock()
     private val flow = RestoreFlowStore()
-    private var erased = false
+    private var erased: WipeNotice? = null
     private val erasedNotice = object : ErasedNoticeStore {
-        override fun mark() {
-            erased = true
+        override fun mark(notice: WipeNotice) {
+            erased = notice
         }
 
-        override fun consume(): Boolean = erased.also { erased = false }
+        override fun consume(): WipeNotice? = erased.also { erased = null }
     }
     private lateinit var viewModel: WelcomeRestoreViewModel
 
@@ -94,7 +95,7 @@ class WelcomeRestoreViewModelTest {
 
     @Test
     fun `a restart after the phone was erased says so once`() = runTest(dispatcher) {
-        erasedNotice.mark()
+        erasedNotice.mark(WipeNotice.PhoneErased)
         val vm = WelcomeRestoreViewModel(startDestination, flow, erasedNotice, dispatcher, object : PlatformCapabilities {})
         advanceUntilIdle()
 
@@ -104,6 +105,16 @@ class WelcomeRestoreViewModelTest {
         WelcomeRestoreViewModel(startDestination, flow, erasedNotice, dispatcher, object : PlatformCapabilities {})
         advanceUntilIdle()
         assertNull("the note is one-shot", flow.notice.value)
+    }
+
+    @Test
+    fun `a restart after a join that did not finish says that nothing was kept`() = runTest(dispatcher) {
+        erasedNotice.mark(WipeNotice.LinkUnfinished)
+
+        val vm = WelcomeRestoreViewModel(startDestination, flow, erasedNotice, dispatcher, object : PlatformCapabilities {})
+        advanceUntilIdle()
+
+        assertEquals(RestoreNotice.LinkUnfinished, vm.notice.value)
     }
 
     @Test

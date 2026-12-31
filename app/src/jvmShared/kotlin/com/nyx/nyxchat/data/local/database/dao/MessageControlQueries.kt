@@ -156,6 +156,10 @@ interface MessageControlQueries {
     @Query("SELECT * FROM message_pending_ops WHERE target_sender_did = :targetSenderDid AND target_wire_id = :targetWireId")
     suspend fun getPendingOpsFor(targetSenderDid: String, targetWireId: String): List<MessagePendingOpEntity>
 
+    /** The stored messages an op is still parked for: those that were filed and not received. */
+    @Query("SELECT * FROM messages WHERE EXISTS (SELECT 1 FROM message_pending_ops WHERE target_sender_did = messages.wire_sender_id AND target_wire_id = messages.wire_id)")
+    suspend fun getMessagesWithPendingOps(): List<MessageEntity>
+
     /** The counter of the parked op with this key, or null when there is none. */
     @Query(
         "SELECT at FROM message_pending_ops WHERE target_sender_did = :targetSenderDid AND target_wire_id = :targetWireId " +

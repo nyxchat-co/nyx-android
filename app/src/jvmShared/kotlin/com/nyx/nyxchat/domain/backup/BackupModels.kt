@@ -104,6 +104,9 @@ interface LinkArchive {
     /** The messages and files the snapshot left out, for a linked device on the same network: no secret and no setting. */
     suspend fun createHistory(output: OutputStream, key: ByteArray, progress: (BackupProgress) -> Unit = {}): BackupResult<BackupSummary>
 
-    /** Files that history into this device, which is set up already. Nothing it holds changes. */
-    suspend fun restoreHistory(input: InputStream, key: ByteArray, progress: (BackupProgress) -> Unit = {}): BackupResult<BackupSummary>
+    /**
+     * Files that history into this device, which is set up already. Nothing it holds changes. [onTaken] runs once all of [input] is on
+     * this device and before any of it is filed: nothing more is read from it.
+     */
+    suspend fun restoreHistory(input: InputStream, key: ByteArray, onTaken: () -> Unit = {}, progress: (BackupProgress) -> Unit = {}): BackupResult<BackupSummary>
 }

@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Не закрывайте Nyx на телефоне и на этом компьютере.</string>
     <string name="desktop_setup_receiving">Получаем аккаунт</string>
     <string name="desktop_setup_preparing">Готовим ваши чаты</string>
+    <string name="desktop_history_hint">Откройте Nyx на телефоне и подключите телефон и этот компьютер к одной сети Wi-Fi.</string>
     <string name="desktop_setup_no_subscription_title">Вашему аккаунту нужна подписка</string>
     <string name="desktop_setup_no_subscription">Связывание компьютера входит в неё. Оформите подписку в Nyx на телефоне и попробуйте снова.</string>
     <string name="desktop_setup_level_below_title">На телефоне уровень выше</string>
@@ -23,7 +24,7 @@
     <string name="desktop_setup_change_level">Изменить уровень приватности</string>
     <string name="desktop_setup_limit_title">У вас уже пять устройств</string>
     <string name="desktop_setup_limit">Удалите одно в Nyx на телефоне и попробуйте снова.</string>
-    <string name="desktop_setup_failed_title">Ваш аккаунт не пришёл</string>
-    <string name="desktop_setup_failed">По пути что-то сломалось. Попробуйте снова с новым кодом.</string>
     <string name="desktop_setup_refused_title">Этот компьютер не связан</string>
+    <string name="desktop_setup_outdated">На телефоне более новая версия Nyx. Обновите Nyx на этом компьютере и попробуйте снова.</string>
+    <string name="desktop_setup_no_space">На этом компьютере не хватает свободного места. Освободите место и попробуйте снова.</string>
 </resources>

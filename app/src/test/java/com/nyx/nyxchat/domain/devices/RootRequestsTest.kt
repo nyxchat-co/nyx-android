@@ -55,6 +55,8 @@ class RootRequestsTest {
         }
 
         override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit
+
+        override fun forget() = Unit
     }
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
@@ -87,6 +89,7 @@ class RootRequestsTest {
         override suspend fun history(): String? = null
     }
 
+    private val arrival = FakeHistoryArrival()
     private val linkedDevice = OwnDeviceEntity("d-linked", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
     private val mainDevice = OwnDeviceEntity("d-main", "Phone", "android", main = true, linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4")
 
@@ -98,8 +101,13 @@ class RootRequestsTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum }, mainLevel)
+        requests = startedRequests()
+    }
+
+    /** The asks of a process that has just started. */
+    private fun startedRequests(): RootRequests {
+        val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L })
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival)
     }
 
     @After
@@ -245,14 +253,44 @@ class RootRequestsTest {
     }
 
     @Test
-    fun `the history is still asked for at Maximum`() = runTest {
+    fun `at Maximum the history is asked for at once only where the person waits for it, and an ask that lay here goes then`() = runTest {
         asLinked()
         maximum = true
         told = PrivacyLevel.MAXIMUM
 
-        assertEquals(RootRequests.Reply.TimedOut, requests.ask(LinkItems.OP_HISTORY, timeoutMs = 100))
+        assertTrue(requests.askForHistory(byPerson = false))
+        assertTrue(wire.sent.isEmpty())
+        requests.hurryHistory()
 
         assertEquals(LinkItems.OP_HISTORY, LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!.op)
+    }
+
+    @Test
+    fun `the code for the history is taken whenever it comes, from an ask before a restart too, and spares another ask`() = runTest {
+        asLinked()
+        requests.askForHistory(byPerson = false)
+        assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
+
+        requests.onAnswer(Answer("asked-before-the-restart", ok = true, result = JSONObject().put("qr", "the-qr")))
+        requests.askForHistory(byPerson = false)
+
+        assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
+        assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `a refusal of the history counts for the ask that is out, after a restart too, and for no other`() = runTest {
+        asLinked()
+        requests.askForHistory(byPerson = false)
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        val refusal = JSONObject().put("error", RootRequests.ERROR_FAILED)
+        requests = startedRequests()
+
+        requests.onAnswer(Answer("an-older-ask", ok = false, result = refusal))
+        assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
+
+        requests.onAnswer(Answer(ask.id, ok = false, result = refusal))
+        assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Failed)
     }
 
     @Test
