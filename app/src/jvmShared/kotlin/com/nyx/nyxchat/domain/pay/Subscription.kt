@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneOffset
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -83,6 +84,10 @@ data class SubscriptionStatus(
     val daysLeft: Int? = null,
     /** A Play subscription of ours was held on this install before, so buying one again renews it. */
     val boughtBefore: Boolean = false,
+    /** The issuer signs no more batches for this month, which has none here, though something is held. */
+    val monthUsedUp: Boolean = false,
+    /** The day calls and new chats work again, said while something held pays on that day; null otherwise. */
+    val monthUsedUpUntil: LocalDate? = null,
 ) {
     /** The free month may be started here: nothing is held, the month was never started, and the main device is the one that starts it. */
     val canStartTrial: Boolean get() = enforced && !isLinked && tier == Tier.FREE && plan == null && freeMonth == FreeMonthState.AVAILABLE
@@ -102,6 +107,9 @@ data class SubscriptionStatus(
      */
     fun isKnownFree(sells: Boolean): Boolean = enforced && !isLinked && tier != Tier.ACTIVE && planIsFree && freeMonth != FreeMonthState.STARTING && (canSubscribe || !sells)
 
+    /** A store plan is held and its month is used up: the issuer knows every plan of the group as the same credential, so buying one gives no batch. */
+    val sellsNothing: Boolean get() = monthUsedUpUntil != null && managedInPlay
+
     /** A feature that needs a subscription opens the paywall here. */
     val gated: Boolean get() = enforced && tier != Tier.ACTIVE
 
@@ -119,7 +127,7 @@ data class SubscriptionStatus(
     val isLifetime: Boolean get() = plan == Plan.LIFETIME && tier == Tier.ACTIVE
 
     /** The plan is named Free: nothing is paid, or what was has ended. */
-    val planIsFree: Boolean get() = tier == Tier.ENDED || plan == null || (plan == Plan.TRIAL && tier != Tier.ACTIVE)
+    val planIsFree: Boolean get() = tier == Tier.ENDED || plan == null || (plan == Plan.TRIAL && tier != Tier.ACTIVE && !monthUsedUp)
 
     /** The count matters to nobody until it runs low, and says nothing before the month's tokens are in. */
     val showsTokensLeft: Boolean get() = tier != Tier.FREE && hasBatch && tokensLeft < LOW_TOKENS
@@ -140,6 +148,10 @@ data class SubscriptionStatus(
  * the month are left, and until its first tokens are in it is starting, never free. [holdings] is null while Play
  * cannot be reached, which says nothing about the purchase, so it ends nothing. A linked device reads no store: its
  * tokens come from the main device, and until they do it is free, never ended.
+ *
+ * With the month used up ([monthUsedUp]) and no batch here, an account that holds something is not ended, and the day the
+ * next month starts is said while something held pays then. A Play purchase counts only when Play lists it, and renewing or
+ * paid past that day: the issuer says `already_issued` of a Play purchase before it asks Google.
  */
 fun subscriptionStatus(
     enforced: Boolean,
@@ -158,16 +170,19 @@ fun subscriptionStatus(
     codePaidThrough: LocalDate? = null,
     choices: List<PlanChoice> = emptyList(),
     lastBasePlan: String? = null,
+    monthUsedUp: Boolean = false,
     today: LocalDate = LocalDate.now(ZoneOffset.UTC),
 ): SubscriptionStatus {
     val held = if (isLinked) null else heldSubscription(holdings.orEmpty())
     val onTrial = !isLinked && held == null && !hasFamilyCode && !hasCode && freeMonth == FreeMonthState.USED
     val trialOver = onTrial && codePaidThrough != null && codePaidThrough <= today
+    val holds = held != null || hasCode || hasFamilyCode || onTrial
+    val usedUp = monthUsedUp && holds && !lapsed && !trialOver && !isLinked && !hasBatch && tokensLeft == 0
     val tier = when {
         lapsed || trialOver -> Tier.ENDED
         hasBatch || held != null -> Tier.ACTIVE
         isLinked -> Tier.FREE
-        hadSubscription && holdings != null -> Tier.ENDED
+        hadSubscription && holdings != null && !usedUp -> Tier.ENDED
         else -> Tier.FREE
     }
     val plan = when {
@@ -188,7 +203,9 @@ fun subscriptionStatus(
     }
     val lastDay = paidThrough?.minusDays(1)
     // A started month whose first tokens are not in yet, after a restart cut the issue short or before the issuer answered
-    val trialPending = onTrial && tier == Tier.FREE
+    val trialPending = onTrial && tier == Tier.FREE && !usedUp
+    val nextMonth = YearMonth.from(today).plusMonths(1).atDay(1)
+    val usedUpUntil = nextMonth.takeIf { usedUp && paysOn(nextMonth, held, hasCode || onTrial, hasFamilyCode, hasLifetime, storePaidThrough, codePaidThrough, today) }
     val billing = billingPeriodOf(held, choices, lastBasePlan, lastDay, today)
     val renewing = held?.autoRenewing == true
     val (label, date) = when {
@@ -220,7 +237,29 @@ fun subscriptionStatus(
         // The free month counts its last day as a day left, so its first day says all of it
         daysLeft = if (date != null && label != DateLabel.ENDED_ON) daysLeftTo(if (plan == Plan.TRIAL) date.plusDays(1) else date, today, always = plan == Plan.TRIAL) else null,
         boughtBefore = lastBought != null,
+        monthUsedUp = usedUp,
+        monthUsedUpUntil = usedUpUntil,
     )
+}
+
+/**
+ * Whether something held pays on [day], the first of the next month. The dates are the first day not paid. A Play purchase
+ * that renews does; one that does not has no end on the phone, so only the issuer's date can say it lasts past [day]. A code
+ * with no date does, and so does a family code; a date already past belongs to an earlier code.
+ */
+private fun paysOn(
+    day: LocalDate,
+    held: PlayHolding?,
+    hasCode: Boolean,
+    hasFamilyCode: Boolean,
+    hasLifetime: Boolean,
+    storePaidThrough: LocalDate?,
+    codePaidThrough: LocalDate?,
+    today: LocalDate,
+): Boolean {
+    val storePays = held != null && (held.autoRenewing || (storePaidThrough != null && storePaidThrough > day.plusDays(1)))
+    val codePays = hasCode && (hasLifetime || codePaidThrough == null || codePaidThrough <= today || codePaidThrough > day)
+    return storePays || codePays || hasFamilyCode
 }
 
 /** Where the last `pay.enforce` of the mediator's session is kept between runs, and where the paywall remembers it drew its plans once. */
@@ -289,6 +328,9 @@ interface SubscriptionFacts {
 
     /** The tokens of the current month not spent yet. */
     suspend fun tokensLeft(): Int
+
+    /** Whether the issuer would sign no more batches for the current month. */
+    suspend fun monthUsedUp(): Boolean
 
     /** Whether the person redeemed an activation code that is still kept. */
     suspend fun hasCode(): Boolean
@@ -377,6 +419,7 @@ class ObserveSubscriptionUseCase @Inject constructor(
             codePaidThrough = facts.paidThrough(CODE_KIND),
             choices = choices,
             lastBasePlan = bought,
+            monthUsedUp = facts.monthUsedUp(),
         ).also {
             if (it.tier == Tier.ACTIVE && !ui.hadSubscription) ui.hadSubscription = true
             if (it.plan != Plan.CODE && it.plan != Plan.FAMILY_MEMBER && it.plan != Plan.TRIAL && it.plan != Plan.LIFETIME && it.plan != null && it.plan != ui.lastBought) ui.lastBought = it.plan

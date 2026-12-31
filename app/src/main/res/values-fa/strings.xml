@@ -619,6 +619,7 @@
     <string name="redeem_refused">این کد فعال‌سازی معتبر نیست</string>
     <string name="redeem_unknown">اتصال به سرور ممکن نشد. کد فعال‌سازی ذخیره می‌ماند و دوباره امتحان می‌شود.</string>
     <string name="redeem_already_issued">این کد فعال‌سازی پیش‌تر برای این ماه استفاده شده است. برای ماه بعد ذخیره می‌ماند.</string>
+    <string name="subscription_month_used_up">فعال‌سازی‌های این ماه تمام شده است. شروع گفتگو، ساخت گروه و تماس از %1$s دوباره کار می‌کند.</string>
     <string name="redeem_not_yet">هنوز آماده نیست. Nyx خودش دوباره این کد فعال‌سازی را امتحان می‌کند.</string>
     <string name="subscription_section">اشتراک</string>
     <string name="subscription_failed">خرید انجام نشد. دوباره تلاش کنید.</string>
@@ -627,7 +628,6 @@
     <string name="subscription_plan">طرح</string>
     <string name="subscription_plan_free">رایگان</string>
     <string name="subscription_plan_solo">شخصی</string>
-    <string name="subscription_plan_lifetime">مادام‌العمر</string>
     <string name="subscription_plan_family">خانواده</string>
     <string name="subscription_paid_by_code">کد فعال‌سازی</string>
     <string name="subscription_plan_trial">ماه رایگان</string>

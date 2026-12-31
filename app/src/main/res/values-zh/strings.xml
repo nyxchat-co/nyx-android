@@ -602,6 +602,7 @@
     <string name="redeem_refused">此激活码无效</string>
     <string name="redeem_unknown">无法连接服务器。激活码已保存，稍后会再次尝试。</string>
     <string name="redeem_already_issued">此激活码已用于本月。它会保留到下个月。</string>
+    <string name="subscription_month_used_up">本月的激活次数已用完。发起聊天、创建群组和通话将从%1$s起恢复。</string>
     <string name="redeem_not_yet">尚未就绪。Nyx 会自动再次尝试此激活码。</string>
     <string name="subscription_section">订阅</string>
     <string name="subscription_failed">购买未完成。请重试。</string>
@@ -610,7 +611,6 @@
     <string name="subscription_plan">套餐</string>
     <string name="subscription_plan_free">免费</string>
     <string name="subscription_plan_solo">个人</string>
-    <string name="subscription_plan_lifetime">终身</string>
     <string name="subscription_plan_family">家庭</string>
     <string name="subscription_paid_by_code">激活码</string>
     <string name="subscription_plan_trial">免费一个月</string>

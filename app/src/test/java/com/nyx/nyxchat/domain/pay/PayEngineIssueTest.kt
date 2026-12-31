@@ -197,18 +197,84 @@ class PayEngineIssueTest {
         assertEquals(1, crypto.blinds)
     }
 
+    private val usedUp = IssueReply.Refused("already_issued")
+    private val day = 24L * 60 * 60 * 1000
+
     @Test
-    fun `already_issued drops the batch and is not asked again until restart`() = runTest {
+    fun `already_issued remembers the month, drops the batch and asks again a day later`() = runTest {
         val wallet = MemoryWallet()
-        val issuer = ScriptedIssuer(IssueReply.Refused("already_issued"))
-        val engine = engineOf(wallet = wallet, issuer = issuer)
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(usedUp, usedUp, signed)
+        var told = 0
+        var now = MID_DECEMBER
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer, clock = { now }, tokensChanged = { told++ })
 
         engine.ensureIssued()
+        now += day - 1
         engine.ensureIssued()
 
         assertEquals(1, issuer.requests.size)
+        assertEquals(setOf("2026-12"), state.usedUps)
+        assertTrue(told > 0)
         assertTrue(wallet.pendingEpochs().isEmpty())
-        assertEquals(0, wallet.tokenCount("2026-12"))
+
+        now += 1
+        engine.ensureIssued()
+        assertEquals(2, issuer.requests.size)
+        now += day
+        engine.ensureIssued()
+
+        assertTrue(state.usedUps.isEmpty())
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
+    fun `a month used up does not delay the batch of the next one`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(usedUp, signed)
+
+        engineOf(wallet = wallet, state = state, issuer = issuer, now = LATE_DECEMBER).ensureIssued(immediate = true)
+
+        assertEquals(4, wallet.freshCount("2027-01"))
+        assertEquals(setOf("2026-12"), state.usedUps)
+    }
+
+    @Test
+    fun `a new purchase forgets the used up month and its hold`() = runTest {
+        val wallet = MemoryWallet()
+        val state = MemoryState()
+        val issuer = ScriptedIssuer(usedUp, IssueReply.Unreachable)
+        val engine = engineOf(wallet = wallet, state = state, issuer = issuer)
+        engine.ensureIssued()
+
+        engine.resume()
+
+        assertEquals(2, issuer.requests.size)
+        assertTrue(state.usedUps.isEmpty())
+    }
+
+    @Test
+    fun `already_issued is no lapse for a code and lifts one, and of a Play purchase it proves no payment`() = runTest {
+        data class Case(val name: String, val kinds: List<String>, val replies: List<IssueReply>, val lapsedBefore: Boolean, val lapsed: Boolean, val remembered: Boolean)
+        val refused = IssueReply.Refused("not_entitled")
+        listOf(
+            Case("a code over a refused purchase", listOf("play", "code"), listOf(refused, usedUp), false, lapsed = false, remembered = true),
+            Case("a code over a refused one", listOf("code", "code"), listOf(usedUp, refused), false, lapsed = false, remembered = true),
+            Case("a code lifts a lapse", listOf("code"), listOf(usedUp), true, lapsed = false, remembered = true),
+            Case("a Play purchase alone", listOf("play"), listOf(usedUp), false, lapsed = false, remembered = true),
+            Case("a Play purchase beside a code that ended is not lapsed", listOf("play", "code"), listOf(usedUp, refused), false, lapsed = false, remembered = true),
+            Case("a Play purchase beside a refused code lifts no lapse", listOf("play", "code"), listOf(usedUp, refused), true, lapsed = true, remembered = true),
+            Case("a Play purchase lifts no lapse", listOf("play"), listOf(usedUp), true, lapsed = true, remembered = true),
+        ).forEach { case ->
+            val state = MemoryState(lapsed = case.lapsedBefore)
+            val issuer = ScriptedIssuer(*case.replies.toTypedArray())
+
+            engineOf(state = state, issuer = issuer, entitlements = setOf(StaticEntitlement(*case.kinds.toTypedArray()))).ensureIssued()
+
+            assertEquals(case.name, case.lapsed, state.lapsed)
+            assertEquals(case.name, case.remembered, "2026-12" in state.usedUps)
+        }
     }
 
     @Test
