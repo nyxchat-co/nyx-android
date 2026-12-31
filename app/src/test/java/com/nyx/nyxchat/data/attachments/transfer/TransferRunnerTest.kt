@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -263,8 +264,8 @@ class TransferRunnerTest {
         sources.add(SOURCE, ByteArray(5_000) { 3 })
         database.attachmentDao().insertAttachments(listOf(testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE)))
 
-        // When - the job that does both phases
-        runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
+        // When - the preparation, the one pass that takes a scheduled message
+        runner().run(setOf(TransferPhase.PREPARE))
 
         // Then - encrypted on the device, and nothing reached the mediator or the blob store
         assertEquals(TransferState.ENCRYPTED.name, itemState())
@@ -765,6 +766,25 @@ class TransferRunnerTest {
         assertEquals(0L, testScheduler.currentTime)
     }
 
+    @Test
+    fun `should leave an item still being prepared to a later turn, and wait only for a preparation of the same chat`() = runTest {
+        // Given - an item still PREPARING
+        database.attachmentDao().insertAttachments(listOf(testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE)))
+        val runner = runner()
+        val upload = setOf(TransferPhase.UPLOAD)
+
+        // When - another chat's preparation runs, then this chat's, in a turn
+        runner.expectPreparation("another-chat")
+        runner.run(upload, conversationId = TEST_CONVERSATION_ID)
+        runner.expectPreparation(TEST_CONVERSATION_ID)
+        runner.runInTurn(upload, TEST_CONVERSATION_ID)
+
+        // Then - neither waited, and there is nothing for the network yet, though something is queued
+        assertEquals(0L, testScheduler.currentTime)
+        assertFalse(runner.hasNetworkWork(TEST_CONVERSATION_ID, upload))
+        assertTrue(runner.hasQueued(TEST_CONVERSATION_ID, upload))
+    }
+
     // the whole pass
 
     @Test
@@ -1217,6 +1237,18 @@ class TransferRunnerTest {
         assertEquals(MessageStatus.FAILED.name, messageStatus())
         assertEquals(TransferState.FAILED.name, itemState())
         assertEquals(SendFailure.RETRIES_SPENT, failures.of(MESSAGE_ID)?.reason)
+    }
+
+    @Test
+    fun `should count the stalls of a preparation while the network is not ready, since it uses none`() = runTest {
+        sources.add(SOURCE, ByteArray(10))
+        sources.onOpen = { _, _ -> throw IOException("provider failed") }
+        database.attachmentDao().insertAttachments(listOf(testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 10, sourceUri = SOURCE)))
+        val runner = runner(networkReady = { false })
+
+        repeat(TransferRunner.MAX_STALLED_PASSES) { runner.run(setOf(TransferPhase.PREPARE)) }
+
+        assertEquals(MessageStatus.FAILED.name, messageStatus())
     }
 
     @Test

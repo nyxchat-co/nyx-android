@@ -100,7 +100,8 @@ internal object MessageControlOps {
                     val item = JSONObject(copy.item)
                     targetsNamedBy(item, targets).any { (row, ours) -> isOfAuthor(item, row, ours) }
                 }
-                if (theirs.isNotEmpty()) dao.deleteSyncCopies(theirs.map { it.id })
+                // A row can have several copies queued, so the ids are cut again
+                theirs.map { it.id }.chunked(COPY_CHUNK).forEach { dao.deleteSyncCopies(it) }
             }
         }
     }
@@ -114,7 +115,7 @@ internal object MessageControlOps {
             val item = JSONObject(copy.item)
             item.getJSONObject("inner").optString("id") == row.wireId && isOfAuthor(item, row, ours)
         }
-        if (own.isNotEmpty()) dao.deleteSyncCopies(own.map { it.id })
+        own.map { it.id }.chunked(COPY_CHUNK).forEach { dao.deleteSyncCopies(it) }
     }
 
     /** Those of [targets] that a queued [item] is, or acts on. */

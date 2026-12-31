@@ -46,6 +46,7 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -1879,6 +1880,19 @@ class TransferManagerTest {
 
         assertEquals(listOf("whistle-1"), whistleDriver.inTurn)
         assertEquals(emptyList<Pair<String, Boolean>>(), whistleDriver.kicked)
+    }
+
+    @Test
+    fun `should not count a send nobody made by hand as one`() = runTest {
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.PREPARING, size = 10_000, sourceUri = "content://x/1").copy(conversationId = "whistle-1")))
+        val manager = manager()
+
+        // A scheduled message that came due, or what a reconnect sends again
+        withContext(SentByItself()) { manager.enqueueSend(MESSAGE_ID) }
+
+        assertEquals(listOf("whistle-1" to false), whistleDriver.kicked)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import androidx.room.Room
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -9,6 +10,7 @@ import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.CancellationException
@@ -16,8 +18,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -118,7 +122,7 @@ class AutoDownloadsTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
-    private fun TestScope.autoDownloads() = AutoDownloads(
+    private fun TestScope.autoDownloads(turns: DialTurns = DialTurns(ChatSpacing.None) { testScheduler.currentTime }) = AutoDownloads(
         session = { usable },
         store = dagger.Lazy { store },
         downloader = dagger.Lazy { downloader() },
@@ -133,6 +137,7 @@ class AutoDownloadsTest {
         },
         hold = MailboxHold(linkUp = { it in up }) { it == MAILBOX },
         authentications = authentications,
+        turns = turns,
     )
 
     /** A received message [messageId] with one item of [kind] in [state], in [conversationId], of a blob of its own. */
@@ -578,6 +583,7 @@ class AutoDownloadsTest {
             mailboxChats = NoMailboxChats,
             hold = MailboxHold.None,
             mailboxLinks = dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } },
+            turns = DialTurns(ChatSpacing.None),
         )
 
         // When
@@ -724,6 +730,82 @@ class AutoDownloadsTest {
 
         up += MAILBOX
         authentications.emit(MAILBOX)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should go on with a mailbox download the background or another network cut, while its link stays up`() = runTest {
+        // Given - a download under way in a mailbox chat
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("arrived")
+        answers(3)
+        val hang = CompletableDeferred<Unit>()
+        downloads.answers += { _, sink ->
+            sink.write(sealed.bytes, 0, 70_000)
+            hang.await()
+            BlobGetResult.Received(70_000)
+        }
+        val auto = autoDownloads()
+        auto.enqueue("arrived")
+        runCurrent()
+        assertEquals(1, grants.downloadRequests.size)
+
+        // When - the app is left and opened: the link was kept, so it authenticates no more
+        conditions.foreground.value = false
+        runCurrent()
+        conditions.foreground.value = true
+        runCurrent()
+
+        // Then
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should try a mailbox download again a while after its tries were spent, while its link stays up`() = runTest {
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("arrived")
+        grants.failDownload(BlobControlFailure.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED))
+        val auto = autoDownloads()
+        auto.enqueue("arrived")
+        runCurrent()
+        assertEquals(TransferState.DOWNLOADING.name, state(item))
+
+        answers(1)
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertEquals("not at once", 1, grants.downloadRequests.size)
+        advanceTimeBy(1_001)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should ask nothing on a mailbox while another chat has its turn`() = runTest {
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("arrived")
+        answers(1)
+        val turns = DialTurns(ChatSpacing.None) { testScheduler.currentTime }
+        val other = CompletableDeferred<Unit>()
+        backgroundScope.launch {
+            turns.take {
+                other.await()
+                true
+            }
+        }
+        runCurrent()
+        val auto = autoDownloads(turns)
+
+        auto.enqueue("arrived")
+        advanceTimeBy(60_000)
+        assertEquals(0, grants.downloadRequests.size)
+        other.complete(Unit)
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
         runCurrent()
 
         assertEquals(TransferState.AVAILABLE.name, state(item))

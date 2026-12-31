@@ -58,8 +58,9 @@ enum class PeerDeleteState {
  *   pass, and each item in it, first checks that the session is usable. A request is written only on an account's link
  *   that is up; with none it wakes the link, which dials only while the app is in the foreground, and the next
  *   authentication asks again.
- * - **One account at a time.** A pass over every account wakes the next link that is down a gap after the one before
- *   it ([ChatSpacing.gap]), so that accounts of one device are not dialled together.
+ * - **One account at a time.** A pass over every account wakes a link that is down as a turn of the queue the whistle
+ *   transfers dial in ([DialTurns]): a gap after the one before it, and at a PIN after the main account's connection, so
+ *   that accounts of one device are not dialled together.
  * - **What stays.** The item's row and this device's encrypted copy of it: the source still sees
  *   what it sent.
  *
@@ -74,6 +75,7 @@ class WhistleBlobDeletes internal constructor(
     private val scope: CoroutineScope,
     private val spacing: ChatSpacing,
     private val isUp: (String) -> Boolean,
+    private val turns: DialTurns = DialTurns(spacing),
 ) {
     @Inject
     constructor(
@@ -84,6 +86,7 @@ class WhistleBlobDeletes internal constructor(
         @WebSocketScope scope: CoroutineScope,
         spacing: ChatSpacing,
         whistles: Lazy<WhistleDids>,
+        turns: DialTurns,
     ) : this(
         session = session,
         store = store,
@@ -93,6 +96,7 @@ class WhistleBlobDeletes internal constructor(
         scope = scope,
         spacing = spacing,
         isUp = { did -> whistles.get().isUp(did) },
+        turns = turns,
     )
 
     /** Asks for a pass; a request that comes during one is taken once it ends. */
@@ -132,15 +136,17 @@ class WhistleBlobDeletes internal constructor(
     internal suspend fun pass(did: String? = null): Int {
         if (!session.checkSessionUsable()) return 0
         var settled = 0
-        var dialled = false
         for (conversationId in store.get().pendingBlobDeletes().map { it.conversationId }.distinct()) {
             val account = whistleLanes.get().accountOf(conversationId)?.did
             if (did != null && account != did) continue
             if (did == null && account != null && !isUp(account)) {
-                if (dialled) spacing.gap()
-                dialled = true
+                turns.take {
+                    settled += asking.withLock { deletesOf(conversationId) }
+                    true
+                }
+            } else {
+                settled += asking.withLock { deletesOf(conversationId) }
             }
-            settled += asking.withLock { deletesOf(conversationId) }
         }
         // A count only: blob ids are the metadata this app keeps out of logs
         if (settled > 0) Logger.d(TAG, "Deleted $settled fetched blob(s)")

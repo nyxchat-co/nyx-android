@@ -19,11 +19,13 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -218,7 +220,7 @@ class TransferManager internal constructor(
         // Read before the queue is handed over: what follows may arm a timer
         val conversationId = store.get().message(messageId)?.conversationId
         reschedule()
-        if (inTurn && conversationId != null) whistleTransfers.get().kickInTurn(conversationId) else kickWhistle(conversationId)
+        if (inTurn && conversationId != null) whistleTransfers.get().kickInTurn(conversationId) else kickWhistle(conversationId, asked = byHand())
     }
 
     /**
@@ -276,8 +278,7 @@ class TransferManager internal constructor(
         }
         val conversationId = store.get().message(messageId)?.conversationId
         reschedule()
-        // A replay that runs for a link that came up is not the person's own resend
-        kickWhistle(conversationId, asked = MailboxReach.current() == null)
+        kickWhistle(conversationId, asked = byHand())
         return ResendStep.TRANSFER
     }
 
@@ -318,7 +319,7 @@ class TransferManager internal constructor(
         failures.clear(messageId)
         if (visible()) {
             reschedule()
-            kickWhistle(failed.conversationId)
+            kickWhistle(failed.conversationId, asked = byHand())
         } else {
             Logger.i(TAG, "New message's transfer waits for the foreground")
             arm()
@@ -376,7 +377,7 @@ class TransferManager internal constructor(
         restartWatchdog()
         // Another message may have waited behind the pass that stopped
         reschedule()
-        kickWhistle(message.conversationId)
+        kickWhistle(message.conversationId, asked = false)
         return true
     }
 
@@ -414,7 +415,7 @@ class TransferManager internal constructor(
         tapped.add(attachmentId)
         val conversationId = downloads.get().item(attachmentId)?.conversationId
         rescheduleDownloads()
-        kickWhistle(conversationId)
+        conversationId?.let { whistleTransfers.get().kickDownload(it) }
         return true
     }
 
@@ -440,7 +441,7 @@ class TransferManager internal constructor(
         Logger.d(TAG, "Attachment download stopped by the user")
         if (wasTapped) {
             rescheduleDownloads()
-            kickWhistle(item.conversationId)
+            whistleTransfers.get().kickDownload(item.conversationId)
         }
         return true
     }
@@ -667,6 +668,12 @@ class TransferManager internal constructor(
             }
         }
     }
+
+    /**
+     * Whether what runs is the person's own act in one chat: not a replay, which a link that came up or the app itself
+     * started ([SentByItself]).
+     */
+    private suspend fun byHand(): Boolean = MailboxReach.current() == null && currentCoroutineContext()[SentByItself] == null
 
     /**
      * A whistle thread's and a mailbox chat's items run in the foreground only, on their own lane: no job, no scheduler

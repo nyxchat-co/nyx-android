@@ -97,7 +97,9 @@ class WhistleBlobDeletesTest {
         database.close()
     }
 
-    private fun TestScope.deletes() = WhistleBlobDeletes(
+    private fun TestScope.turns() = DialTurns(ChatSpacing({ false }, Random(1))) { testScheduler.currentTime }
+
+    private fun TestScope.deletes(turns: DialTurns = turns()) = WhistleBlobDeletes(
         session = { usable },
         store = dagger.Lazy { store },
         whistleLanes = dagger.Lazy { lanes },
@@ -105,6 +107,7 @@ class WhistleBlobDeletesTest {
         scope = backgroundScope,
         spacing = ChatSpacing({ false }, Random(1)),
         isUp = { it in up },
+        turns = turns,
     )
 
     /** An item this device uploaded to the thread, [index] of [messageId], with its local copy. */
@@ -401,6 +404,21 @@ class WhistleBlobDeletesTest {
         aTurn()
 
         assertEquals(listOf(THIRD_BLOB), otherGrants.deleted)
+    }
+
+    @Test
+    fun `should owe a gap before the first dial after a PIN, which connects the main account`() = runTest {
+        twoAccountsOwe()
+        val turns = turns()
+        turns.owe()
+
+        deletes(turns).wake()
+        runCurrent()
+
+        assertEquals(emptyList<String>(), grants.deleted + otherGrants.deleted)
+        aTurn()
+        aTurn()
+        assertEquals(listOf(FIRST_BLOB, THIRD_BLOB), grants.deleted + otherGrants.deleted)
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.logging.Logger
@@ -39,7 +40,6 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.EmptyCoroutineContext
 
 /** What automatic downloads wait on (`docs/protocols/attachments.md`, "On the device"): the app in the foreground, and a network. */
 interface DownloadConditions {
@@ -76,8 +76,11 @@ interface DownloadConditions {
  * - **A chat on a mailbox at Maximum** ([MailboxHold]) starts only for something of its own mailbox: a message of
  *   its that was just stored, or that mailbox's authentication, and only while its link is up. Its grant is asked
  *   under a [MailboxReach] of its DID, so no link is woken. A connection of the main account, a foregrounding and a
- *   change of network start nothing of it: one such event would otherwise ask on several mailboxes at once. The sweep
- *   dials a mailbox that still has a download to finish.
+ *   change of network start nothing of it: one such event would otherwise ask on several mailboxes at once. One download
+ *   of such a chat runs at a time, as a turn of its own ([DialTurns]), so it also waits for a transfer's turn to end. A
+ *   mailbox whose link is up keeps its events, since it will not authenticate again, and a download whose tries were
+ *   spent there is tried again after a wait that doubles from a minute. The sweep dials a mailbox that still has a
+ *   download to finish.
  * - **Tapped items** belong to the download job ([TappedDownloads]); these leave them alone.
  * - **Whistle threads**: nothing in one is ever chosen here. An organisation's image
  *   downloads only when the source taps it, so its descriptor is never decided, and one left
@@ -104,6 +107,7 @@ class AutoDownloads internal constructor(
     private val mailboxChats: MailboxChats = NoMailboxChats,
     private val hold: MailboxHold = MailboxHold.None,
     private val authentications: Flow<String> = emptyFlow(),
+    private val turns: DialTurns = DialTurns(ChatSpacing.None),
 ) {
     @Inject
     constructor(
@@ -118,6 +122,7 @@ class AutoDownloads internal constructor(
         mailboxChats: MailboxChats,
         hold: MailboxHold,
         mailboxLinks: Lazy<MailboxLinks>,
+        turns: DialTurns,
     ) : this(
         session = session,
         store = store,
@@ -132,6 +137,7 @@ class AutoDownloads internal constructor(
         mailboxChats = mailboxChats,
         hold = hold,
         authentications = flow { emitAll(mailboxLinks.get().authentications) },
+        turns = turns,
     )
 
     /** Guards the sets below. */
@@ -152,6 +158,13 @@ class AutoDownloads internal constructor(
     /** The mailboxes whose link has authenticated, and the messages just stored, since the network last changed: what may start of a mailbox chat. */
     private val authenticated = HashSet<String>()
     private val arrived = HashSet<String>()
+
+    /** The mailbox of each item of [stalled] that is one of a mailbox chat, and how long its next wait is. */
+    private val stalledOn = HashMap<String, String>()
+    private val mailboxWaits = HashMap<String, Long>()
+
+    /** Whether a download of a mailbox chat runs: one does at a time. */
+    private var askingMailbox = false
 
     /** Items downloading now. */
     private val running = HashSet<String>()
@@ -186,6 +199,7 @@ class AutoDownloads internal constructor(
         synchronized(lock) {
             resumable += unfinished
             stalled.clear()
+            stalledOn.clear()
         }
         enabled.value = true
         wake()
@@ -215,7 +229,13 @@ class AutoDownloads internal constructor(
         scope.launch { follow() }
         scope.launch {
             authentications.collect { did ->
-                if (conditions.foreground.value) synchronized(lock) { authenticated += did }
+                synchronized(lock) {
+                    // What spent its tries on this mailbox goes again at its authentication
+                    val again = stalledOn.filterValues { it == did }.keys.toList()
+                    stalled -= again.toSet()
+                    stalledOn.keys.removeAll(again.toSet())
+                    if (conditions.foreground.value) authenticated += did
+                }
                 work.update { it + 1 }
             }
         }
@@ -231,7 +251,8 @@ class AutoDownloads internal constructor(
                     forgetMailboxEvents()
                     return@collectLatest
                 }
-                synchronized(lock) { stalled.clear() }
+                // A mailbox chat's stalled item waits for its own time or authentication
+                synchronized(lock) { stalled.retainAll(stalledOn.keys) }
                 round()
             }
     }
@@ -241,7 +262,7 @@ class AutoDownloads internal constructor(
         // A new connection, or a network of another kind, can let something waiting go
         launch {
             connections.collect {
-                synchronized(lock) { stalled.clear() }
+                synchronized(lock) { stalled.retainAll(stalledOn.keys) }
                 work.update { it + 1 }
             }
         }
@@ -277,13 +298,20 @@ class AutoDownloads internal constructor(
             // Started once it is on record, so a stop that comes at once still finds it
             val job = launch(start = CoroutineStart.LAZY) {
                 try {
-                    withContext(next.mailbox?.let { MailboxReach(it.did) } ?: EmptyCoroutineContext) {
-                        if (next.unmeteredOnly) downloadWhileUnmetered(next) else download(next)
+                    val mailbox = next.mailbox
+                    if (mailbox == null) {
+                        fetch(next)
+                    } else {
+                        turns.take(mailbox.did) {
+                            // The link may have gone down while another chat had its turn: nothing is dialled for it here
+                            hold.goesNow(mailbox.did).also { up -> if (up) withContext(MailboxReach(mailbox.did)) { fetch(next) } }
+                        }
                     }
                 } finally {
                     synchronized(lock) {
                         running -= next.itemId
                         jobs.remove(next.itemId)
+                        if (next.mailbox != null) askingMailbox = false
                     }
                     slots.release()
                     work.update { it + 1 }
@@ -307,13 +335,21 @@ class AutoDownloads internal constructor(
         val did = mailboxChats.mailboxDidOf(item.conversationId)?.takeIf { hold.holds(it) } ?: return Gate(open = true)
         val due = synchronized(lock) { did in authenticated || item.messageId in arrived }
         if (!due || !hold.goesNow(did)) return Gate(open = false)
+        // Kept while the link is up: a message's own event does not outlast a background or another network
+        synchronized(lock) { authenticated += did }
         return Gate(open = true, mailbox = Mailbox(did, item.messageId))
     }
 
-    private fun forgetMailboxEvents() = synchronized(lock) {
-        authenticated.clear()
-        arrived.clear()
+    /** Drops the events of the mailboxes whose link is down, which authenticates again; one that is up will not. */
+    private suspend fun forgetMailboxEvents() {
+        val down = synchronized(lock) { authenticated.toList() }.filterNot { hold.goesNow(it) }
+        synchronized(lock) {
+            authenticated -= down.toSet()
+            arrived.clear()
+        }
     }
+
+    private suspend fun fetch(claimed: Claimed) = if (claimed.unmeteredOnly) downloadWhileUnmetered(claimed) else download(claimed)
 
     /**
      * Downloads [itemId] while the network is unmetered: once it is not, the download is cancelled,
@@ -351,7 +387,7 @@ class AutoDownloads internal constructor(
             val unmeteredOnly = unmeteredOnly(item, origin)
             if (unmeteredOnly && network != DownloadNetwork.UNMETERED) continue
             val gate = gateOf(item)
-            if (gate.open && claim(itemId)) return Claimed(itemId, unmeteredOnly, gate.mailbox)
+            if (gate.open && claim(itemId, gate.mailbox)) return Claimed(itemId, unmeteredOnly, gate.mailbox)
         }
 
         for (messageId in synchronized(lock) { pending.toList() }) {
@@ -374,7 +410,7 @@ class AutoDownloads internal constructor(
                             open = true
                             val unmeteredOnly = unmeteredOnly(item, origin)
                             if (unmeteredOnly && network != DownloadNetwork.UNMETERED) continue
-                            if (claim(item.id)) return Claimed(item.id, unmeteredOnly, gate.mailbox)
+                            if (claim(item.id, gate.mailbox)) return Claimed(item.id, unmeteredOnly, gate.mailbox)
                         }
                         TransferState.REMOTE.name -> {
                             val kind = AttachmentKind.entries.firstOrNull { it.name == item.kind }
@@ -382,7 +418,7 @@ class AutoDownloads internal constructor(
                             when (decision) {
                                 AutoDownloadDecision.DOWNLOAD -> {
                                     open = true
-                                    if (store.transition(item.id, listOf(TransferState.REMOTE), TransferState.DOWNLOADING) && claim(item.id)) {
+                                    if (store.transition(item.id, listOf(TransferState.REMOTE), TransferState.DOWNLOADING) && claim(item.id, gate.mailbox)) {
                                         return Claimed(item.id, unmeteredOnly(item, origin), gate.mailbox)
                                     }
                                 }
@@ -416,10 +452,11 @@ class AutoDownloads internal constructor(
 
     private fun isLeftToTap(itemId: String): Boolean = synchronized(lock) { itemId in leftToTap }
 
-    /** Marks [itemId] running, unless it runs or is stalled already. */
-    private fun claim(itemId: String): Boolean = synchronized(lock) {
-        if (itemId in running || itemId in stalled) return false
+    /** Marks [itemId] running, unless it runs or is stalled already, or it is a mailbox chat's and another such runs. */
+    private fun claim(itemId: String, mailbox: Mailbox?): Boolean = synchronized(lock) {
+        if (itemId in running || itemId in stalled || (mailbox != null && askingMailbox)) return false
         running += itemId
+        if (mailbox != null) askingMailbox = true
         true
     }
 
@@ -439,7 +476,10 @@ class AutoDownloads internal constructor(
             }
             when (outcome) {
                 is DownloadOutcome.Settled, DownloadOutcome.Gone -> {
-                    synchronized(lock) { resumable -= itemId }
+                    synchronized(lock) {
+                        resumable -= itemId
+                        mailboxWaits.remove(itemId)
+                    }
                     return
                 }
                 // Refused for good: `REMOTE` again, and left to a tap rather than decided again
@@ -459,14 +499,26 @@ class AutoDownloads internal constructor(
             }
         }
         val mailbox = claimed.mailbox
-        synchronized(lock) {
-            if (mailbox == null) {
-                stalled += itemId
-            } else {
-                // Waits for the next authentication of its mailbox, not for the main account's next connection
-                authenticated -= mailbox.did
-                arrived -= mailbox.messageId
+        synchronized(lock) { stalled += itemId }
+        if (mailbox != null) tryAgainLater(itemId, mailbox.did)
+    }
+
+    /**
+     * A mailbox chat's item spent its tries. It waits for the next authentication of its mailbox, or for a time of its own:
+     * a link that stays up authenticates no more.
+     */
+    private fun tryAgainLater(itemId: String, did: String) {
+        val wait = synchronized(lock) {
+            stalledOn[itemId] = did
+            ((mailboxWaits[itemId] ?: 0) * 2).coerceIn(MAILBOX_RETRY_MS, MAILBOX_RETRY_MAX_MS).also { mailboxWaits[itemId] = it }
+        }
+        scope.launch {
+            delay(wait)
+            synchronized(lock) {
+                stalled -= itemId
+                stalledOn.remove(itemId)
             }
+            work.update { it + 1 }
         }
     }
 
@@ -484,5 +536,9 @@ class AutoDownloads internal constructor(
 
         /** The longest wait between two tries. */
         const val MAX_BACK_OFF_MS = 60_000L
+
+        /** The first and the longest wait before a mailbox chat's item whose tries were spent is tried again. */
+        const val MAILBOX_RETRY_MS = 60_000L
+        const val MAILBOX_RETRY_MAX_MS = 15L * 60 * 1000
     }
 }

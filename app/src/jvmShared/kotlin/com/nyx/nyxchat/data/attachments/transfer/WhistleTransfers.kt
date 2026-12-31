@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.data.whistle.WhistleControl
+import com.nyx.nyxchat.data.whistle.WhistleLinks
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
@@ -14,6 +15,8 @@ import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -40,11 +44,15 @@ annotation class WhistleLaneRunner
 /** What the manager asks of the whistle lane's transfers: a pass over its queue, the stop of one message's, and the stop of all. */
 interface WhistleTransferDriver {
     /**
-     * Work for [conversationId] arrived: its passes run now if the app is in the foreground, and at the next
-     * foregrounding if not. A chat that is not of the whistle lane has none. [asked] when the person did it in that chat,
-     * so that its link may be dialled; false when something that arrived on that chat's link did.
+     * Work for [conversationId] arrived: its passes run if the app is in the foreground, and at the next
+     * foregrounding if not. A chat that is not of the whistle lane has none. [asked] when the person sent in that chat
+     * just now, so that what is queued there goes at once and its link may be dialled; false for anything else, which
+     * at Maximum waits its turn.
      */
     fun kick(conversationId: String, asked: Boolean = true)
+
+    /** The person tapped a download in [conversationId]: it runs at once, and nothing else queued there goes with it. */
+    fun kickDownload(conversationId: String) = kick(conversationId)
 
     /** [kick] for a chat whose turn of an act on several chats has come: at Maximum its upload waits for the chats before it. */
     fun kickInTurn(conversationId: String) = kick(conversationId)
@@ -67,6 +75,14 @@ internal object NoWhistleTransfers : WhistleTransferDriver {
     override fun resume() = Unit
 }
 
+/** The links of the accounts that have transfers of their own, as a turn uses them. */
+internal class AccountLinks(
+    /** Wakes the link of an account and returns once it is authenticated; false when it did not come up in time. */
+    val dial: suspend (BlobAccount) -> Boolean,
+    /** Drops the dial of a link that did not come up; what the account owes stays queued. */
+    val giveUp: (BlobAccount) -> Unit,
+)
+
 /**
  * Runs the transfers of the whistle threads (`docs/protocols/attachments.md`): the preparation,
  * the upload and the descriptor of an attachment message, and the download a tap started, through
@@ -87,24 +103,24 @@ internal object NoWhistleTransfers : WhistleTransferDriver {
  *   account's long upload holds nothing of another's, and an account never has more than its two
  *   places at work.
  * - **The preparation takes no turn**, since it uses no network. It is announced to the runner before it is woken
- *   ([TransferRunner.expectPreparation]), so an upload that runs meanwhile waits for what it makes.
+ *   ([TransferRunner.expectPreparation]), and asks for its chat's upload when it ends.
+ * - **What goes at once.** What the person just did in one chat: a send there, until it has left, and a tapped download.
+ *   Below Maximum a mailbox chat's passes always do.
+ * - **Everything else waits its turn** ([DialTurns]): a PIN, a foregrounding, an authentication, a retry, a replay, a
+ *   scheduled send, an act on several chats ([kickInTurn]), and a whistle account at every level. One chat has its turn at
+ *   a time, and the next follows a gap of 2 to 30 s after it ended. A turn starts only for a chat with something ready
+ *   for the network; it dials the account's link and waits for it, then runs its passes to the end of their network work.
+ *   A link that does not come up, and work a pass left, make the chat come again after a wait that doubles from 30 s to
+ *   5 min, or at that link's next authentication. What is queued is found again from what is stored, so an app that
+ *   closed between two turns takes the rest the same way at the next PIN.
+ * - **The main account first.** A mailbox chat's turn waits while the main lane still has something to send, and then
+ *   one gap more, so the two halves of an act on several chats do not go side by side.
+ * - **A mailbox chat's link is dialled by its turn, or by what the person just did there.** A turn's passes are under a
+ *   [MailboxReach] of its DID, so no other link is woken.
  * - **One account's event runs that account's passes alone.** [kick] names the chat the work is in, and an
- *   authentication of a whistle link or a mailbox link, which is what a descriptor, a grant or a delete that found
- *   no link was waiting for, wakes the loops of the conversations of that DID. One pass at a
- *   time in each loop: a kick during a pass makes it go over the queue once more.
- * - **The PIN, a foregrounding, a retry and an act on several chats ([kickInTurn]) take the conversations in turn**
- *   ([ChatSpacing], at Maximum): one runs its network passes to their end, and the next that can use the network follows a gap of
- *   2 to 30 s. So no two of those chats upload at the same time, however long one takes or whenever their source was
- *   prepared. It is found again from what is stored: an app that closed between two turns takes the rest the same way at
- *   the next PIN. A whistle account takes that gap at every level.
- * - **A mailbox chat's link is dialled only for what the person did in that chat.** Every other pass of it is under a
- *   [MailboxReach] of its DID, so its grant is asked on a link that is up and no link is woken; the sweep dials the
- *   mailbox that still owes something, and its authentication runs the passes. A whistle account's pass wakes its link,
- *   one at a time, since nothing else would.
+ *   authentication of a whistle link or a mailbox link wakes, or queues, the loops of the conversations of that DID.
  * - **A retry** of a pass that asked for one waits for its delay and for Tor to be ready, while the app is in the
- *   foreground: a timer alone would spend the passes of an upload on an offline period. A message
- *   whose account has no link up is passed over by the runner: the pass goes on with the rest of its conversation,
- *   and the link's authentication starts the next pass.
+ *   foreground: a timer alone would spend the passes of an upload on an offline period.
  * - **The app lock and a logout** ([stop]) cancel the pass and hold the lane until the PIN
  *   ([resume]).
  */
@@ -118,7 +134,9 @@ class WhistleTransfers internal constructor(
     private val scope: CoroutineScope,
     private val lanes: Lazy<WhistleBlobLanes>,
     private val spacing: ChatSpacing,
-    private val isUp: (String) -> Boolean,
+    private val links: AccountLinks,
+    private val turns: DialTurns = DialTurns(spacing),
+    private val mainSends: suspend () -> Boolean = { false },
 ) : WhistleTransferDriver {
 
     @Inject
@@ -128,10 +146,13 @@ class WhistleTransfers internal constructor(
         visibility: AppVisibility,
         control: WhistleControl,
         mailboxes: Lazy<MailboxLinks>,
+        whistles: Lazy<WhistleLinks>,
         tor: TorController,
         @WebSocketScope scope: CoroutineScope,
         lanes: Lazy<WhistleBlobLanes>,
         spacing: ChatSpacing,
+        turns: DialTurns,
+        store: Lazy<TransferStore>,
     ) : this(
         runner,
         session,
@@ -141,7 +162,12 @@ class WhistleTransfers internal constructor(
         scope,
         lanes,
         spacing,
-        { did -> mailboxes.get().isUp(did) },
+        AccountLinks(
+            dial = { if (it.mailbox) mailboxes.get().dial(it.did) else whistles.get().dial(it.did) },
+            giveUp = { if (it.mailbox) mailboxes.get().giveUp(it.did) else whistles.get().giveUp(it.did) },
+        ),
+        turns,
+        { store.get().unfinished(TransferLane.MAIN)?.sends == true },
     )
 
     /** One loop of passes over [phases] of the conversation [conversationId]: conflated, so one look at the queue answers any number of kicks that came before it. */
@@ -153,21 +179,23 @@ class WhistleTransfers internal constructor(
         /** The runner was told of a preparation that the next pass of this loop is. */
         val announced = AtomicBoolean(false)
 
-        /** The person did something in this chat since the last pass began. */
-        val asked = AtomicBoolean(false)
+        /** The person did something in this chat that has not left yet: it goes at once. */
+        val byHand = AtomicBoolean(false)
 
-        /** The wait before the retry a pass asked for. */
+        /** The wait before the next try. */
         @Volatile private var retry: Job? = null
 
-        suspend fun runPass(account: BlobAccount?) {
-            // A preparation was announced and is ended by the runner, which checks the session itself
-            if (!prepares && !session.checkSessionUsable()) return
-            // What the person did not ask for wakes no mailbox
-            val reach = account?.takeIf { !asked.getAndSet(false) && it.mailbox }?.let { MailboxReach(it.did) }
-            // An upload waits for a preparation no longer than this, and then ends without its item
-            val outlasting = if (prepares) scope.launch { delay(TransferRunner.PREPARATION_WAIT_MS) } else null
-            val result = try {
-                withContext(reach ?: EmptyCoroutineContext) { runner.get().run(phases, conversationId = conversationId) }
+        /** How long a turn that left work waits before it comes again; 0 when the last one left none. */
+        @Volatile private var comeAgainMs = 0L
+
+        /** One pass. A turn's runs under the reach of its mailbox, whose link it has brought up, so it wakes no other. */
+        suspend fun pass(account: BlobAccount?, inTurn: Boolean): TransferPassResult {
+            val reach = account?.takeIf { it.mailbox && inTurn }?.let { MailboxReach(it.did) }
+            return try {
+                withContext(reach ?: EmptyCoroutineContext) {
+                    // A turn holds no preparation: it sends what is ready, and the preparation asks for another
+                    if (inTurn) runner.get().runInTurn(phases, conversationId) else runner.get().run(phases, conversationId = conversationId)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -175,23 +203,44 @@ class WhistleTransfers internal constructor(
                 Logger.e(TAG, "Whistle transfer pass failed: ${e.javaClass.simpleName}")
                 TransferPassResult.Retry(RETRY_AFTER_ERROR_MS)
             }
-            if (outlasting?.isCompleted == true) sendInTurn(conversationId)
-            outlasting?.cancel()
-            if (result is TransferPassResult.Retry) {
-                // One wait at a time: a pass that ends asking again replaces the one before
-                retry?.cancel()
-                retry = scope.launch {
-                    delay(result.afterMs.coerceIn(MIN_RETRY_MS, MAX_RETRY_MS))
-                    if (prepares) {
-                        wake(this@Loop)
-                        sendInTurn(conversationId)
-                    } else {
-                        // Not before Tor is ready: a retry that ran while it was not would spend the item's passes on the outage
-                        torStatus.first { it == TorStatus.Ready }
-                        takeInTurn(this@Loop)
-                    }
+        }
+
+        /** A pass now, outside the turns: a preparation, or what goes at once. */
+        suspend fun runNow(account: BlobAccount?) {
+            // A preparation was announced and is ended by the runner, which checks the session itself
+            if (!prepares && !session.checkSessionUsable()) return
+            val result = pass(account, inTurn = false)
+            if (result is TransferPassResult.Retry) later(result.afterMs.coerceIn(MIN_RETRY_MS, MAX_RETRY_MS))
+            if (prepares) {
+                sendInTurn(conversationId)
+            } else if (byHand.get() && nothingQueued(this)) {
+                byHand.set(false)
+            }
+        }
+
+        /** Comes again once [millis] have passed and Tor is ready: one wait at a time, the later replacing the one before. */
+        private fun later(millis: Long) {
+            retry?.cancel()
+            retry = scope.launch {
+                delay(millis)
+                if (prepares) {
+                    wake(this@Loop)
+                } else {
+                    // Not before Tor is ready: a retry that ran while it was not would spend the item's passes on the outage
+                    torStatus.first { it == TorStatus.Ready }
+                    offer(conversationId, listOf(this@Loop))
                 }
             }
+        }
+
+        /** A turn left work of this loop: it comes again, no sooner than [atLeast]. */
+        fun comeAgain(atLeast: Long) {
+            comeAgainMs = (comeAgainMs * 2).coerceIn(COME_AGAIN_MS, MAX_RETRY_MS)
+            later(maxOf(comeAgainMs, atLeast.coerceAtMost(MAX_RETRY_MS)))
+        }
+
+        fun settled() {
+            comeAgainMs = 0
         }
     }
 
@@ -201,10 +250,13 @@ class WhistleTransfers internal constructor(
     /** The loops whose conversation waits for its turn, oldest first. */
     private val due = LinkedHashSet<Loop>()
 
-    private val turns = Channel<Unit>(Channel.CONFLATED)
+    private val waitingTurns = Channel<Unit>(Channel.CONFLATED)
 
-    /** A turn used the network, or the main account is connecting: the next turn that would dial waits a gap first. */
-    private val gapOwed = AtomicBoolean(false)
+    /** The turn under way, which [pause] stops. */
+    @Volatile private var turnUnderWay: Job? = null
+
+    /** A turn has waited for the main lane as long as it may: none waits for it again until it has been idle. */
+    @Volatile private var mainStuck = false
 
     private val enabled = AtomicBoolean(true)
     private val started = AtomicBoolean(false)
@@ -213,10 +265,20 @@ class WhistleTransfers internal constructor(
         start()
         scope.launch {
             if (conversationId !in working()) return@launch
-            for (loop in loopsOf(conversationId)) {
-                if (asked) loop.asked.set(true)
-                wake(loop)
-            }
+            // A send takes nothing with it that a tap would fetch
+            val sends = loopsOf(conversationId).filter { it.phases != DOWNLOAD_PHASES }
+            if (asked) sends.forEach { it.byHand.set(true) }
+            offer(conversationId, sends)
+        }
+    }
+
+    override fun kickDownload(conversationId: String) {
+        start()
+        scope.launch {
+            if (conversationId !in working()) return@launch
+            val fetches = loopsOf(conversationId).filter { it.phases == DOWNLOAD_PHASES }
+            fetches.forEach { it.byHand.set(true) }
+            offer(conversationId, fetches)
         }
     }
 
@@ -227,8 +289,6 @@ class WhistleTransfers internal constructor(
             if (conversationId !in working()) return@launch
             val (preparing, sending) = loopsOf(conversationId).filter { it.phases != DOWNLOAD_PHASES }.partition { it.prepares }
             preparing.forEach(::wake)
-            // The person shared to this chat, so its turn may dial its mailbox
-            sending.forEach { it.asked.set(true) }
             takeInTurn(*sending.toTypedArray())
         }
     }
@@ -271,30 +331,37 @@ class WhistleTransfers internal constructor(
         null
     }
 
-    /** Puts every conversation with work in the turns: the PIN and a foregrounding, which also connect the main account. */
+    /** Offers every conversation with work: the PIN and a foregrounding, which also connect the main account. */
     private fun takeAll() {
+        turns.owe()
         scope.launch {
-            val working = working()
-            if (working.isEmpty()) return@launch
-            val (preparing, onNetwork) = working.flatMap { loopsOf(it) }.partition { it.prepares }
-            preparing.forEach(::wake)
-            gapOwed.set(true)
-            takeInTurn(*onNetwork.toTypedArray())
+            for (conversationId in working()) offer(conversationId, loopsOf(conversationId))
         }
+    }
+
+    /**
+     * Gives each of [waiting], the loops of [conversationId], its pass: now for a preparation, for what the person just did
+     * and, below Maximum, for a mailbox chat; in its turn for every other.
+     */
+    private suspend fun offer(conversationId: String, waiting: List<Loop>) {
+        val free = !spacing.isMaximum && accountOf(conversationId)?.mailbox == true
+        val (atOnce, inTurn) = waiting.partition { it.prepares || it.byHand.get() || free }
+        atOnce.forEach(::wake)
+        if (inTurn.isNotEmpty()) takeInTurn(*inTurn.toTypedArray())
     }
 
     /** Wakes [loop] now. A preparation is announced first, so an upload woken after it waits for what it makes. */
     private fun wake(loop: Loop) {
-        if (loop.prepares && loop.announced.compareAndSet(false, true)) runner.get().expectPreparation()
+        if (loop.prepares && loop.announced.compareAndSet(false, true)) runner.get().expectPreparation(loop.conversationId)
         loop.wakeUps.trySend(Unit)
     }
 
-    /** Puts the upload of [conversationId] in the turns, for what a preparation made after its last pass had ended. */
-    private fun sendInTurn(conversationId: String) = takeInTurn(*loopsOf(conversationId).filter { it.phases == SEND_PHASES }.toTypedArray())
+    /** Offers the upload of [conversationId], for what a preparation has just made. */
+    private suspend fun sendInTurn(conversationId: String) = offer(conversationId, loopsOf(conversationId).filter { it.phases == SEND_PHASES })
 
     private fun takeInTurn(vararg waiting: Loop) {
         synchronized(due) { due += waiting }
-        turns.trySend(Unit)
+        waitingTurns.trySend(Unit)
     }
 
     /** The loops of the conversation that has waited longest, taken out of the turns. */
@@ -303,24 +370,61 @@ class WhistleTransfers internal constructor(
         due.filter { it.conversationId == first.conversationId }.also { due.removeAll(it.toSet()) }
     }
 
-    /** Runs the passes of one conversation to their end, after the gap the turn before it owes. */
-    private suspend fun takeTurn(waiting: List<Loop>) {
-        val account = accountOf(waiting.first().conversationId)
-        // A mailbox whose link is down is not dialled, so its turn needs no gap and owes none
-        val onNetwork = account != null && (!account.mailbox || isUp(account.did) || waiting.any { it.asked.get() })
-        if (onNetwork && gapOwed.getAndSet(false)) {
-            if (account.mailbox) spacing.next() else spacing.gap()
-        }
-        if (!enabled.get() || !visibility.isVisible()) return
-        coroutineScope { waiting.forEach { launch { it.runPass(account) } } }
-        if (onNetwork) gapOwed.set(true)
+    private suspend fun mayRun(): Boolean = enabled.get() && visibility.isVisible() && session.checkSessionUsable()
+
+    private suspend fun nothingQueued(loop: Loop): Boolean = try {
+        session.checkSessionUsable() && !runner.get().hasQueued(loop.conversationId, loop.phases)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only; a lock closed the storage meanwhile, and the stop forgets what the person did
+        Logger.e(TAG, "Whistle transfer queue not read: ${e.javaClass.simpleName}")
+        false
     }
 
-    /** Wakes the loops of the conversations spoken from [did], whose link has just authenticated. */
+    private suspend fun hasNetworkWork(loop: Loop): Boolean = runner.get().hasNetworkWork(loop.conversationId, loop.phases)
+
+    /** Runs the passes of one conversation to their end, once its turn has come and its link is up. */
+    private suspend fun takeTurn(waiting: List<Loop>) {
+        if (!mayRun()) return
+        // Nothing for the network, such as a source still being prepared or what has left already: no turn is used
+        val ready = waiting.filter { hasNetworkWork(it) }
+        waiting.filterNot { it in ready }.forEach { it.settled() }
+        if (ready.isEmpty()) return
+        val account = accountOf(ready.first().conversationId) ?: return
+        if (account.mailbox) afterMainLane()
+        var retryAfterMs = 0L
+        turns.take {
+            if (!mayRun()) return@take false
+            if (links.dial(account)) {
+                val results = coroutineScope { ready.map { async { it.pass(account, inTurn = true) } }.awaitAll() }
+                retryAfterMs = results.filterIsInstance<TransferPassResult.Retry>().maxOfOrNull { it.afterMs } ?: 0L
+            } else if (torStatus.value != TorStatus.Ready) {
+                // Links left dialling through an outage would all come up in the second Tor returned
+                links.giveUp(account)
+            }
+            true
+        }
+        if (!mayRun()) return
+        ready.forEach { if (hasNetworkWork(it)) it.comeAgain(retryAfterMs) else it.settled() }
+    }
+
+    /** Waits while the main lane has something to send, at most [MAIN_WAIT_MS], and then has the turn wait a gap. */
+    private suspend fun afterMainLane() {
+        if (!mainSends()) {
+            mainStuck = false
+            return
+        }
+        if (mainStuck) return
+        if (withTimeoutOrNull(MAIN_WAIT_MS) { while (mainSends()) delay(MAIN_POLL_MS) } == null) mainStuck = true
+        turns.owe()
+    }
+
+    /** Offers the loops of the conversations spoken from [did], whose link has just authenticated. */
     private fun wakeAccount(did: String) {
         scope.launch {
             for (conversationId in working()) {
-                if (accountOf(conversationId)?.did == did) loopsOf(conversationId).forEach(::wake)
+                if (accountOf(conversationId)?.did == did) offer(conversationId, loopsOf(conversationId))
             }
         }
     }
@@ -333,10 +437,10 @@ class WhistleTransfers internal constructor(
                     for (signal in loop.wakeUps) {
                         val announced = loop.announced.getAndSet(false)
                         if (!enabled.get() || !visibility.isVisible()) {
-                            if (announced) runner.get().preparationNotStarted()
+                            if (announced) runner.get().preparationNotStarted(conversationId)
                             continue
                         }
-                        loop.runPass(accountOf(conversationId))
+                        loop.runNow(accountOf(conversationId))
                     }
                 }
             }
@@ -350,10 +454,22 @@ class WhistleTransfers internal constructor(
         scope.launch { authentications.collect { wakeAccount(it) } }
         scope.launch { visibility.stops.collect { pause() } }
         scope.launch {
-            for (turn in turns) {
+            for (signal in waitingTurns) {
                 var next = nextTurn()
                 while (next.isNotEmpty()) {
-                    takeTurn(next)
+                    val turn = next
+                    val job = launch {
+                        try {
+                            takeTurn(turn)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // The type only; the next event reads the queue again
+                            Logger.e(TAG, "Whistle transfer turn failed: ${e.javaClass.simpleName}")
+                        }
+                    }
+                    turnUnderWay = job
+                    job.join()
                     next = nextTurn()
                 }
             }
@@ -363,7 +479,8 @@ class WhistleTransfers internal constructor(
     /** Stops what runs and forgets what waited for a turn or to dial: the next foregrounding reads the queue again. */
     private fun pause() {
         synchronized(due) { due.clear() }
-        loops.values.forEach { ofChat -> ofChat.forEach { it.asked.set(false) } }
+        turnUnderWay?.cancel()
+        loops.values.forEach { ofChat -> ofChat.forEach { it.byHand.set(false) } }
         if (started.get()) runner.get().cancelRunning()
     }
 
@@ -377,5 +494,12 @@ class WhistleTransfers internal constructor(
         const val RETRY_AFTER_ERROR_MS = 30_000L
         const val MIN_RETRY_MS = 5_000L
         const val MAX_RETRY_MS = 300_000L
+
+        /** The first wait before a chat whose turn left work has another. */
+        const val COME_AGAIN_MS = 30_000L
+
+        /** How long a mailbox chat's turn waits for the main lane to have nothing left to send, and how often it looks. */
+        const val MAIN_WAIT_MS = 10L * 60 * 1000
+        const val MAIN_POLL_MS = 1_000L
     }
 }

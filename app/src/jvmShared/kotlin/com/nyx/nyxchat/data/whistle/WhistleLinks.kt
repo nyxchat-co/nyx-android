@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -296,6 +297,24 @@ class WhistleLinks internal constructor(
         return link.sendUnconfirmed(packed)
     }
 
+    /**
+     * Brings the link of [whistleDid] up and returns once it is authenticated; false when it did not come up within
+     * [DIAL_WAIT_MS], or no session is open.
+     */
+    suspend fun dial(whistleDid: String): Boolean {
+        if (isUp(whistleDid)) return true
+        if (!sessionOpen) return false
+        return withTimeoutOrNull(DIAL_WAIT_MS) {
+            wake(whistleDid)
+            linkFor(whistleDid).state.first { it is WhistleLinkState.Authenticated }
+        } != null
+    }
+
+    /** Stops dialling the link of [whistleDid]; what it owes waits for its next wake. */
+    fun giveUp(whistleDid: String) {
+        links[whistleDid]?.giveUp()
+    }
+
     override fun retire(whistleDid: String) {
         links[whistleDid]?.retire()
     }
@@ -384,5 +403,6 @@ class WhistleLinks internal constructor(
 
         /** The longest the sockets may take to write out what they hold before the links close. */
         const val WRITES_WAIT_MS = 1_000L
+        const val DIAL_WAIT_MS = 90_000L
     }
 }

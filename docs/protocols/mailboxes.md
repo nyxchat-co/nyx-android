@@ -101,25 +101,33 @@ in case the process ends.
 
 ## Attachments
 
-The blobs of a mailbox chat are asked for on that mailbox's link ([attachments.md](attachments.md)), and the rules above
-hold for them:
+The blobs of a mailbox chat are asked for on that mailbox's link ([attachments.md](attachments.md)). At Maximum they move in
+turns, one chat at a time:
 
-- what the person does in a chat (a send, a retry, a cancel, a tap on an item) runs that chat's transfers and no other's,
-  and may dial its link;
-- a mailbox that authenticates runs the transfers of its own chat;
-- the PIN, a foregrounding and a retry take the chats with work one at a time, each after the one before has ended and a
-  gap of 2 to 30 s, and dial no mailbox: a grant is asked only on a link that is up;
-- a share or a forward to several chats is prepared at once and uploaded in the same turns, one chat at a time, and a chat's
-  turn may dial its mailbox. An app that closes between two turns takes the rest one at a time at the next PIN;
+- what the person just did in one chat goes at once and may dial its link: a send there until it has left, and a tap on an
+  item. Nothing else that is queued goes with it;
+- everything else waits its turn: a share or a forward to several chats, a scheduled message, what is sent again after a
+  reconnect, and what is left after a PIN, a foregrounding, a mailbox that authenticated or a retry;
+- a turn starts only for a chat with something ready for the network, a gap of 2 to 30 s after the one before ended. It
+  dials that chat's mailbox, waiting at most 90 s, then runs the upload and the tapped downloads to their end. A mailbox that
+  does not come up gives the turn to the next chat and has another after 30 s, doubling to 5 min, or when it authenticates.
+  Preparation uses no network and waits for no turn;
+- a mailbox chat's turn also waits while the main account still has attachments to send, up to 10 minutes, and then one gap
+  more, so the two halves of one act do not go side by side;
 - a connection of the main account starts none of them;
 - an automatic download starts when its message arrives on the mailbox or when the mailbox authenticates, and at no
-  connection of the main account, foregrounding or change of network.
+  connection of the main account, foregrounding or change of network. One runs at a time, in the same turns. While the link
+  stays up, one that was cut goes on when the app is back, and one whose tries failed is tried again after 1 min, doubling to
+  15 min.
+
+Below Maximum a mailbox chat's transfers run at once, as the main account's do.
 
 What is left waits for its mailbox, which the sweep brings: a message still not sent counts as owed, and so does a download
-that was started and has not finished, once the mailbox has not authenticated for 5 minutes.
+that was started and has not finished, once the mailbox has not authenticated for 5 minutes, unless it waits for an unmetered
+network.
 
-A whistle thread's account is taken in turn in the same way, at every level, and its turn may dial its link, since no sweep
-would.
+A whistle thread's account is taken in turn in the same way, at every level, and so are the deletes of its fetched blobs.
+Its turn may dial its link, since no sweep would.
 
 ## What an act that could not go does
 

@@ -32,9 +32,8 @@ import kotlin.random.Random
  * in the foreground, pauses when it leaves, and starts again when it comes back; it never asks the
  * platform for a job. It has two loops for each conversation that has work, one that sends and one
  * that downloads, so a tap does not wait behind an upload and one account's upload holds nothing of
- * another's. The runner is scripted, so a pass is a coroutine the test ends. What an event of
- * several chats does is taken in turn, and a mailbox chat's passes dial nothing unless the person
- * asked in that chat.
+ * another's. The runner is scripted, so a pass is a coroutine the test ends. What the person just
+ * did in one chat goes at once; everything else is taken in turn, the link dialled first.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WhistleTransfersTest {
@@ -69,8 +68,17 @@ class WhistleTransfersTest {
         override suspend fun laneOf(conversationId: String): BlobLane? = null
         override suspend fun accountOf(conversationId: String): BlobAccount? = accounts[conversationId]
     }
-    private val up = mutableSetOf<String>()
+
+    /** The DIDs a turn dialled, the ones whose link does not come up, and the ones whose dial it dropped. */
+    private val dialled = mutableListOf<String>()
+    private val down = mutableSetOf<String>()
+    private val dropped = mutableListOf<String>()
     private var maximum = true
+    private var mainSends = false
+
+    /** Whether a conversation still has something queued, and whether that is ready for the network. */
+    private var queued = true
+    private val unready = mutableSetOf<String>()
 
     /** The conversations a preparation ran for, which uses no network and ends at once unless [preparationGate] holds it. */
     private val preparations = mutableListOf<String?>()
@@ -80,14 +88,24 @@ class WhistleTransfersTest {
     private val announcedAtUpload = mutableListOf<Int>()
     private var announced = 0
 
+    /** Whether each pass was one of a turn, in the order of [passes]. */
+    private val inTurn = mutableListOf<Boolean>()
+
     /** The reach each pass ran under, in the order of [passes]. */
     private val reaches = mutableListOf<MailboxReach?>()
 
+    /** The person sends and taps in one chat. */
+    private fun WhistleTransfers.act(conversationId: String) {
+        kick(conversationId)
+        kickDownload(conversationId)
+    }
+
     /** What the person did in every chat with work, one after another. */
-    private fun WhistleTransfers.kickAll() = working.toList().forEach { kick(it) }
+    private fun WhistleTransfers.kickAll() = working.toList().forEach { act(it) }
 
     private suspend fun TestScope.transfers(): WhistleTransfers {
         runner.stub()
+        val spacing = ChatSpacing({ maximum }, Random(1))
         return WhistleTransfers(
             runner = dagger.Lazy { runner },
             session = { usable },
@@ -96,17 +114,27 @@ class WhistleTransfersTest {
             torStatus = torStatus,
             scope = backgroundScope,
             lanes = dagger.Lazy { lanes },
-            spacing = ChatSpacing({ maximum }, Random(1)),
-            isUp = { it in up },
+            spacing = spacing,
+            links = AccountLinks(
+                dial = {
+                    dialled += it.did
+                    it.did !in down
+                },
+                giveUp = { dropped += it.did },
+            ),
+            turns = DialTurns(spacing) { testScheduler.currentTime },
+            mainSends = { mainSends },
         )
     }
 
     private suspend fun TransferRunner.stub() {
         whenever(conversationsWithWork()).thenAnswer { working.toSet() }
-        whenever(expectPreparation()).thenAnswer {
+        whenever(expectPreparation(anyOrNull())).thenAnswer {
             announced++
             Unit
         }
+        whenever(hasNetworkWork(any(), any())).thenAnswer { it.getArgument<String>(0) !in unready }
+        whenever(hasQueued(any(), any())).thenAnswer { queued }
         whenever(run(any(), anyOrNull(), any())).doSuspendableAnswer {
             val asked = it.getArgument<Set<TransferPhase>>(0)
             if (asked == setOf(TransferPhase.PREPARE)) {
@@ -115,19 +143,25 @@ class WhistleTransfersTest {
                 announced--
                 return@doSuspendableAnswer result
             }
-            val pass = CompletableDeferred<TransferPassResult>()
-            if (TransferPhase.UPLOAD in asked) announcedAtUpload += announced
-            reaches += MailboxReach.current()
-            passes += pass
-            phases += asked
-            conversations += it.getArgument<String?>(1)
-            pass.await()
+            pass(asked, it.getArgument(1), turn = false)
         }
+        whenever(runInTurn(any(), any())).doSuspendableAnswer { pass(it.getArgument(0), it.getArgument(1), turn = true) }
         whenever(cancelRunning(anyNullable())).thenAnswer {
             cancelled += it.getArgument<String?>(0)
             passes.forEach { it.complete(TransferPassResult.Stopped) }
             Unit
         }
+    }
+
+    private suspend fun pass(asked: Set<TransferPhase>, conversationId: String?, turn: Boolean): TransferPassResult {
+        val pass = CompletableDeferred<TransferPassResult>()
+        if (TransferPhase.UPLOAD in asked) announcedAtUpload += announced
+        reaches += MailboxReach.current()
+        inTurn += turn
+        passes += pass
+        phases += asked
+        conversations += conversationId
+        return pass.await()
     }
 
     private fun anyNullable(): String? = org.mockito.kotlin.anyOrNull()
@@ -418,21 +452,31 @@ class WhistleTransfersTest {
         working += ACCOUNT_B
         val transfers = transfers()
 
-        transfers.kick(ACCOUNT_B)
+        transfers.act(ACCOUNT_B)
         runCurrent()
 
         assertEquals(listOf<String?>(ACCOUNT_B, ACCOUNT_B), conversations)
     }
 
     @Test
-    fun `should let only what the person did in a mailbox chat dial its link`() = runTest {
-        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
-        up += DID_A
+    fun `should take nothing a tap would fetch with a send`() = runTest {
         val transfers = transfers()
 
         transfers.kick(ACCOUNT_A)
         runCurrent()
-        assertEquals(listOf<String?>(null, null), reaches.map { it?.mailbox })
+
+        assertEquals(listOf(send), phases)
+    }
+
+    @Test
+    fun `should run what the person did in a mailbox chat at once, and everything after it in turns under its mailbox`() = runTest {
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        val transfers = transfers()
+
+        transfers.act(ACCOUNT_A)
+        runCurrent()
+        assertEquals("no turn and no dial for the person's own", listOf(false, false) to emptyList<String>(), inTurn.toList() to dialled.toList())
+        queued = false
         passes.forEach { it.complete(TransferPassResult.Done) }
         authentications.emit(DID_A)
         runCurrent()
@@ -440,11 +484,92 @@ class WhistleTransfersTest {
         visibility.started.emit(Unit)
         turn()
 
-        assertEquals("an authentication and a foregrounding write its own mailbox only, and wake none", listOf<String?>(DID_A, DID_A, DID_A, DID_A), reaches.drop(2).map { it?.mailbox })
+        assertEquals(listOf(true, true, true, true), inTurn.drop(2))
+        assertEquals("a turn writes its own mailbox only", listOf<String?>(DID_A, DID_A, DID_A, DID_A), reaches.drop(2).map { it?.mailbox })
     }
 
     @Test
-    fun `should take the chats one by one after the PIN, each a gap after the one before ended`() = runTest {
+    fun `should run a mailbox chat's passes at once below Maximum, whatever called for them`() = runTest {
+        maximum = false
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        accounts[ACCOUNT_B] = BlobAccount(DID_B, mailbox = true)
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        transfers.resume()
+        runCurrent()
+
+        assertEquals(4, passes.size)
+        assertEquals("not as turns, and no link is held back from waking", listOf(false, false, false, false) to emptyList<String>(), inTurn.toList() to reaches.mapNotNull { it?.mailbox })
+    }
+
+    @Test
+    fun `should use no turn and no dial for a chat with nothing ready for the network`() = runTest {
+        working += ACCOUNT_B
+        unready += ACCOUNT_A
+        val transfers = transfers()
+
+        transfers.resume()
+        turn()
+
+        assertEquals(listOf(DID_B), dialled)
+    }
+
+    @Test
+    fun `should give the turn away when the link does not come up, and come again`() = runTest {
+        working += ACCOUNT_B
+        down += DID_A
+        val transfers = transfers()
+
+        transfers.resume()
+        turn()
+        turn()
+        assertEquals("the second chat was not held", listOf<String?>(ACCOUNT_B, ACCOUNT_B), conversations)
+        assertEquals("a link that may still come up is left dialling", emptyList<String>(), dropped)
+        passes.forEach { it.complete(TransferPassResult.Done) }
+        unready += ACCOUNT_B
+
+        down.clear()
+        advanceTimeBy(300_000)
+        runCurrent()
+
+        assertEquals("and the first one had its turn again", listOf<String?>(ACCOUNT_B, ACCOUNT_B, ACCOUNT_A, ACCOUNT_A), conversations)
+    }
+
+    @Test
+    fun `should drop the dial of a link that did not come up while Tor is not ready`() = runTest {
+        down += DID_A
+        torStatus.value = TorStatus.Bootstrapping(10)
+        val transfers = transfers()
+
+        transfers.resume()
+        turn()
+
+        assertEquals(listOf(DID_A), dropped)
+    }
+
+    @Test
+    fun `should hold a mailbox chat's turn until the main lane has nothing left to send, and then for a gap`() = runTest {
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        mainSends = true
+        val transfers = transfers()
+
+        transfers.kickInTurn(ACCOUNT_A)
+        advanceTimeBy(5 * 60_000L)
+        assertEquals(emptyList<String>(), dialled)
+
+        mainSends = false
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        runCurrent()
+        assertEquals("not side by side with the main account's upload", emptyList<String>(), dialled)
+        turn()
+
+        assertEquals(listOf(DID_A), dialled)
+    }
+
+    @Test
+    fun `should take whistle chats one by one after the PIN at every level, each a gap after the one before ended`() = runTest {
+        maximum = false
         working += ACCOUNT_B
         val transfers = transfers()
 
@@ -504,15 +629,15 @@ class WhistleTransfersTest {
     }
 
     @Test
-    fun `should take the upload in turn again after a preparation that outlasted what an upload waits`() = runTest {
+    fun `should ask for its chat's upload again when a preparation ends`() = runTest {
         preparationGate = CompletableDeferred()
         val transfers = transfers()
         transfers.kickAll()
         runCurrent()
         passesOf(send).single().complete(TransferPassResult.Done)
 
-        // When - the transcode goes on past the wait, then ends
-        advanceTimeBy(TransferRunner.PREPARATION_WAIT_MS + 1)
+        // When - the transcode goes on for long, then ends
+        advanceTimeBy(20 * 60_000L)
         preparationGate!!.complete(TransferPassResult.Done)
         turn()
 
@@ -535,7 +660,7 @@ class WhistleTransfersTest {
         // Then - both are prepared, the second is not uploaded beside the first
         assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), preparations.toSet())
         assertEquals(listOf<String?>(ACCOUNT_A), conversations)
-        assertEquals("the share may dial the mailbox", listOf<String?>(null), reaches.map { it?.mailbox })
+        assertEquals("the turn dials the mailbox, then writes it only", listOf(DID_A) to listOf<String?>(DID_A), dialled.toList() to reaches.map { it?.mailbox })
 
         passes.single().complete(TransferPassResult.Done)
         runCurrent()

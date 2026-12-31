@@ -5,10 +5,12 @@ import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.auth.usableOrFalse
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,33 +67,36 @@ class SendDueScheduledMessagesUseCase(
      */
     suspend operator fun invoke(): Int? {
         if (!usable()) return null
-        return passLock.withLock {
-            val repository = scheduled()
-            var claimed = 0
-            // Messages due together in several chats go a gap apart at Maximum, a chat's own together
-            val chats = repository.dueMessages(clock.now()).groupBy { it.conversationId }.values.toList()
-            val spread = spacing.isMaximum && chats.size > 1
-            // Should the process end during a gap, the alarm brings the rest
-            if (spread) alarm.arm(clock.now() + chats.size * AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
-            // A lock ends the pass, so no further gap is waited for
-            var locked = false
-            spacing.inTurn(chats, { it.first().senderId }, stopped = { locked }) { chat ->
-                lock.withLock {
-                    // Read again after a gap: one may have been sent, moved or deleted meanwhile
-                    val still = if (spread) repository.dueMessages(clock.now()).mapTo(HashSet()) { it.id } else null
-                    for (message in chat) {
-                        if (!usable()) {
-                            locked = true
-                            break
-                        }
-                        if (still != null && message.id !in still) continue
-                        if (sent(repository, message.id)) claimed++
+        // Due messages leave by themselves, so their attachments wait their turn on a mailbox
+        return withContext(SentByItself()) { passLock.withLock { pass() } }
+    }
+
+    private suspend fun pass(): Int {
+        val repository = scheduled()
+        var claimed = 0
+        // Messages due together in several chats go a gap apart at Maximum, a chat's own together
+        val chats = repository.dueMessages(clock.now()).groupBy { it.conversationId }.values.toList()
+        val spread = spacing.isMaximum && chats.size > 1
+        // Should the process end during a gap, the alarm brings the rest
+        if (spread) alarm.arm(clock.now() + chats.size * AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        // A lock ends the pass, so no further gap is waited for
+        var locked = false
+        spacing.inTurn(chats, { it.first().senderId }, stopped = { locked }) { chat ->
+            lock.withLock {
+                // Read again after a gap: one may have been sent, moved or deleted meanwhile
+                val still = if (spread) repository.dueMessages(clock.now()).mapTo(HashSet()) { it.id } else null
+                for (message in chat) {
+                    if (!usable()) {
+                        locked = true
+                        break
                     }
+                    if (still != null && message.id !in still) continue
+                    if (sent(repository, message.id)) claimed++
                 }
             }
-            lock.withLock { rearm(repository) }
-            claimed
         }
+        lock.withLock { rearm(repository) }
+        return claimed
     }
 
     /**
