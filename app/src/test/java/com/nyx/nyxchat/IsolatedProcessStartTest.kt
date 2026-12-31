@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.localization.LocaleManager
 import com.nyx.nyxchat.data.security.SecurityManager
 import com.nyx.nyxchat.data.websocket.WebSocketLivenessMonitor
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.message.schedule.ScheduledSendCoordinator
 import com.nyx.nyxchat.domain.reminder.ReminderCoordinator
 import com.nyx.nyxchat.domain.security.PresenceCheck
@@ -141,6 +142,7 @@ class IsolatedProcessStartTest {
                 "diagStore",
                 "scheduledSendCoordinator",
                 "reminderCoordinator",
+                "owedHistory",
                 "attachmentFiles",
                 "securityManager",
             ),
@@ -176,6 +178,7 @@ class IsolatedProcessStartTest {
         webSocketLivenessMonitor = recorded("webSocketLivenessMonitor", mock<WebSocketLivenessMonitor>())
         scheduledSendCoordinator = recorded("scheduledSendCoordinator", mock<ScheduledSendCoordinator>())
         reminderCoordinator = recorded("reminderCoordinator", mock<ReminderCoordinator>())
+        owedHistory = recorded("owedHistory", mock<OwedHistory>())
         notificationChannelRegistry = recorded("notificationChannelRegistry", mock<NotificationChannelRegistry>())
         crashSlot = recorded("crashSlot", mock<CrashSlot>())
         diagStore = recorded("diagStore", mock<DiagStore>())
