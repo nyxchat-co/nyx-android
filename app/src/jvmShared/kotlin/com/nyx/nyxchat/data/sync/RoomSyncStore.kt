@@ -108,9 +108,13 @@ class RoomSyncStore @Inject constructor(
         if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
     }
 
-    override suspend fun rememberMainLevel(level: String, rev: Long) {
-        levelNamed(level)?.let { mainLevel.remember(it, rev) }
+    override suspend fun takeMainLevel(level: String, rev: Long) {
+        val told = levelNamed(level) ?: return
+        // The follower compares with our own level, where no change of the person's can land meanwhile
+        if (mainLevel.remember(told, rev)) privacyLevel.get().takeOver(told)
     }
+
+    override suspend fun tellLevel() = privacyLevel.get().tellInForce()
 
     private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
@@ -173,7 +177,7 @@ class RoomSyncStore @Inject constructor(
             DidCommTypes.GROUP_REMOVE,
         )
 
-        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message and the roster of a group. */
+        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the roster of a group and the start of its call. */
         internal val RELAYED_TYPES = setOf(
             DidCommTypes.CHAT_MESSAGE,
             DidCommTypes.ATTACHMENT,
@@ -183,6 +187,7 @@ class RoomSyncStore @Inject constructor(
             MessageDeleteCodec.TYPE_MESSAGE_DELETE,
             ChatTimerCodec.TYPE_CHAT_TIMER,
             DidCommTypes.GROUP_MEMBERS,
+            DidCommTypes.GCALL_START,
         )
 
         /** The types a `sent` item may carry: each has an inbound handler that takes it from our own device. */

@@ -91,7 +91,7 @@ internal suspend fun MessageRepositoryImpl.awaitsFirstMember(entity: MessageEnti
 
 internal suspend fun MessageRepositoryImpl.sendMailboxQueue(conversationId: String, ourDid: String) {
     val queued = messageDao.getStaleSendingMessages(Long.MAX_VALUE)
-        .filter { it.conversationId == conversationId && it.senderId == ourDid }
+        .filter { it.conversationId == conversationId && mailboxes.takes(it.senderId, ourDid) }
         .distinctBy { it.id }
         .sortedBy { it.timestamp }
     // Runs on the link's authentication, so a rate-limited row ends FAILED for the outbox

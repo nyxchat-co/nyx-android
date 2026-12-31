@@ -36,13 +36,13 @@ class ApplyDefaultChatTimerUseCase @Inject constructor(
     private val setChatTimer: SetChatTimerUseCase,
     private val messageRepository: MessageRepository,
 ) {
-    suspend operator fun invoke(conversationId: String) {
+    suspend operator fun invoke(conversationId: String, byPerson: Boolean = true) {
         val secs = repository.secs()
         if (secs == 0) return
         try {
             // A chat whose timer anyone has set, this default before included, is not new
             if ((messageRepository.getConversationById(conversationId)?.disappearRev ?: 1) > 0) return
-            setChatTimer(conversationId, secs)
+            setChatTimer(conversationId, secs, byPerson)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

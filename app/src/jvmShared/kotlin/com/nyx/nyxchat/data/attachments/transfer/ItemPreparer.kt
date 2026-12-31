@@ -122,7 +122,8 @@ import javax.inject.Inject
  * picked source, of the same kind, are prepared once: when the first is `ENCRYPTED`, each of the others is given,
  * in the same transaction, a copy of its file to read in place of the source, as this device's own copy above
  * ([TransferStore.encrypted]). So the read grant is needed for one preparation alone, and each chat still gets a
- * key and a file of its own. An item that fails, or is stopped, leaves the others reading the source.
+ * key and a file of its own. An item that fails, or is stopped, leaves the others reading the source. The passes of two
+ * lanes, or of two chats with a mailbox, run side by side, so one preparation at a time holds a picked source.
  *
  * No URI, file name, key or digest reaches a log, nor a photo's or a video's dimensions, length or
  * thumbnail.
@@ -139,10 +140,18 @@ class ItemPreparer @Inject constructor(
     private val mediaQuality: MediaQualityRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
-    /** Prepares [item], a `PREPARING` row. */
+    /**
+     * Prepares [item], a `PREPARING` row. A picked source is held by one preparation from the read of its row to its
+     * release ([TransferStore.holdingSource]).
+     */
     suspend fun prepare(item: AttachmentEntity): PrepareOutcome {
+        val picked = TransferStore.pickedSourceOf(item) ?: return prepareRow(item.id)
+        return store.holdingSource(picked) { prepareRow(item.id) }
+    }
+
+    private suspend fun prepareRow(itemId: String): PrepareOutcome {
         // The row as it now is: another chat's preparation of the same source may have given it a copy to read
-        val row = store.item(item.id)?.takeIf { it.transferState == TransferState.PREPARING.name } ?: return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
+        val row = store.item(itemId)?.takeIf { it.transferState == TransferState.PREPARING.name } ?: return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
         val sourceUri = row.sourceUri
         val ownCopy = sourceUri != null && AttachmentFileStore.isLocalFileName(sourceUri)
         // This device's own copy was prepared once already, whatever its kind: it is only encrypted again
@@ -193,8 +202,6 @@ class ItemPreparer @Inject constructor(
         if (outcome !is PrepareOutcome.Prepared) {
             withContext(NonCancellable + ioDispatcher) { file.delete() }
             store.nameFile(row.id, null)
-            // It was given a copy while its source was read: the next try reads that
-            if (store.item(row.id)?.sourceUri.let { it != null && it != sourceUri }) return PrepareOutcome.Retry(0)
         }
         return outcome
     }

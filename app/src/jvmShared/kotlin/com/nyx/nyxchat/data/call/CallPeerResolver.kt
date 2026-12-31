@@ -69,8 +69,8 @@ class CallPeerResolver @Inject constructor(
     /** The conversation's own row, for the name and the avatar shown once the session is usable. */
     suspend fun conversation(conversationId: String) = conversations.get().getConversationById(conversationId)
 
-    /** What the user calls the peer of [conversationId], or null for the name the peer chose. */
-    suspend fun nickname(conversationId: String) = conversations.get().nicknameOf(conversationId)
+    /** What the user put on the peer of [conversationId]: their name and picture for them. */
+    suspend fun local(conversationId: String) = conversations.get().localOf(conversationId)
 
     private companion object {
         const val TAG = "CallPeerResolver"

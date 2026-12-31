@@ -24,11 +24,15 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.share.PendingShareStore
 import com.nyx.nyxchat.domain.share.model.SharedContent
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -41,9 +45,11 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /** [ShareToChatsUseCase]: a share sent to several chats at once, and what keeps it waiting instead. */
 class ShareToChatsUseCaseTest {
@@ -71,6 +77,7 @@ class ShareToChatsUseCaseTest {
         store,
         // As the application's: one send that fails takes no other with it
         CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        ChatSpacing.None,
     )
 
     private fun conversation(id: String, type: ConversationType) = Conversation(
@@ -134,6 +141,22 @@ class ShareToChatsUseCaseTest {
         assertEquals(listOf(DIRECT to OUR_DIRECT, GROUP to OUR_GROUP), stored.firstValue.map { it.conversationId to it.senderId })
         assertEquals(listOf("a link", "a link"), stored.firstValue.map { it.content })
         verifyNoInteractions(sendAttachments)
+    }
+
+    @Test
+    fun `should send a text to one chat after another at the maximum level`() = runTest {
+        val app = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val spaced = ShareToChatsUseCase(messages, groups, ClassifyPickedAttachmentsUseCase(sources), sendAttachments, store, app, ChatSpacing({ true }, Random(1)))
+        val content = SharedContent(text = "a link")
+        store.offer(content)
+
+        spaced(ShareToChatsParams(content, "a link", listOf(DIRECT, GROUP)))
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        verify(messages).sendStored(any())
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        verify(messages, times(2)).sendStored(any())
     }
 
     @Test

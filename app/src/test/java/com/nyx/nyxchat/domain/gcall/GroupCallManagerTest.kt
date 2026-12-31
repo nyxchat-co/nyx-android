@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.gcall
 
+import com.nyx.nyxchat.data.gcall.GroupCallKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -118,6 +119,7 @@ class GroupCallManagerTest {
         val bobHere = GroupCallEvent.RemoteJoined("pid-bob")
         val leftUnproven = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.Hide(callId))
         val leftEmpty = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId))
+        val own = GroupCallEvent.OwnJoined("pid-own")
         class Case(val name: String, val origin: GroupCallOrigin?, val events: List<Pair<Long, GroupCallEvent>>, val leftAt: Long?, val how: List<GroupCallEffect> = emptyList())
         listOf(
             Case("a member proves at 4 s, leaves at 10 s", GroupCallOrigin.STRIP, listOf(1L to bobHere, 4_000L to GroupCallEvent.Proven("pid-bob", bob), 10_000L to GroupCallEvent.RemoteLeft("pid-bob")), null),
@@ -138,6 +140,9 @@ class GroupCallManagerTest {
                 leftUnproven,
             ),
             Case("nobody at all", GroupCallOrigin.STRIP, emptyList(), 20_000, leftEmpty),
+            Case("only our own other device", GroupCallOrigin.STRIP, listOf(0L to own), null),
+            Case("only our own other device, after a call button", GroupCallOrigin.CALL_BUTTON, listOf(0L to own), null),
+            Case("our own other device leaves at 40 s, room empty", GroupCallOrigin.STRIP, listOf(0L to own, 40_000L to GroupCallEvent.RemoteLeft("pid-own")), 60_000, leftEmpty),
             Case("silent pid leaves at 5 s, room empty", GroupCallOrigin.STRIP, listOf(0L to silent, 5_000L to GroupCallEvent.RemoteLeft("pid-new")), 25_000, leftEmpty),
             Case("silent pid leaves at 12 s, room empty", GroupCallOrigin.STRIP, listOf(0L to silent, 12_000L to GroupCallEvent.RemoteLeft("pid-new")), 30_000, leftUnproven),
             Case(
@@ -169,6 +174,104 @@ class GroupCallManagerTest {
             assertEquals(case.name, case.leftAt, leftAt)
             assertEquals(case.name, case.how, takeEffects(m).filterNot { it is GroupCallEffect.Rekey })
         }
+    }
+
+    @Test
+    fun `a linked device waits past thirty seconds while a member it asked is in the room, says so, and leaves at five minutes`() {
+        val carol = "did:peer:2.carol"
+        val here = GroupCallEvent.RemoteJoined("pid-bob")
+        val asked = GroupCallEvent.Asked("pid-bob", bob)
+        val left = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.Hide(callId))
+        val leftEmpty = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.AnnounceEnd("g1", callId))
+        class Case(val name: String, val events: List<Pair<Long, GroupCallEvent>>, val leftAt: Long?, val line: List<Pair<Long, String?>>, val how: List<GroupCallEffect> = left)
+        listOf(
+            Case("the member stays silent", listOf(0L to here, 0L to asked), 300_000, listOf(29_000L to null, 30_000L to "Bob", 299_000L to "Bob")),
+            Case("asked again later, counted from the first ask", listOf(0L to here, 0L to asked, 20_000L to asked), 300_000, listOf(30_000L to "Bob")),
+            Case("asked late, the line comes thirty seconds after", listOf(0L to here, 10_000L to asked), 300_000, listOf(39_000L to null, 40_000L to "Bob")),
+            Case("the member leaves", listOf(0L to here, 0L to asked, 100_000L to GroupCallEvent.RemoteLeft("pid-bob")), 120_000, listOf(99_000L to "Bob"), leftEmpty),
+            Case(
+                "the member reconnects under a new pseudonym and is asked again",
+                listOf(
+                    0L to here,
+                    0L to asked,
+                    100_000L to GroupCallEvent.RemoteLeft("pid-bob"),
+                    110_000L to GroupCallEvent.RemoteJoined("pid-bob-again"),
+                    110_000L to GroupCallEvent.Asked("pid-bob-again", bob),
+                ),
+                300_000,
+                listOf(99_000L to "Bob", 139_000L to null, 140_000L to "Bob"),
+            ),
+            Case("the member proves at 100 s", listOf(0L to here, 0L to asked, 100_000L to GroupCallEvent.Proven("pid-bob", bob)), null, listOf(99_000L to "Bob", 100_000L to null)),
+            Case(
+                "another seat of the member proves, and the line never comes back",
+                listOf(
+                    0L to here,
+                    0L to asked,
+                    0L to GroupCallEvent.RemoteJoined("pid-bob-desktop"),
+                    40_000L to GroupCallEvent.Proven("pid-bob-desktop", bob, "did:peer:2.bob-desktop"),
+                    50_000L to GroupCallEvent.RemoteLeft("pid-bob-desktop"),
+                ),
+                null,
+                listOf(39_000L to "Bob", 40_000L to null, 60_000L to null),
+            ),
+            Case(
+                "another member proves",
+                listOf(0L to here, 0L to asked, 0L to GroupCallEvent.RemoteJoined("pid-carol"), 5_000L to GroupCallEvent.Proven("pid-carol", carol)),
+                null,
+                listOf(30_000L to "Bob", 400_000L to "Bob"),
+            ),
+            Case("an ask of a seat that is not in the room", listOf(0L to asked, 0L to GroupCallEvent.StrangerJoined("pid-new")), 30_000, listOf(29_000L to null)),
+        ).forEach { case ->
+            val m = joined(GroupCallOrigin.STRIP)
+            val begun = now
+            var leftAt: Long? = null
+            val line = HashMap<Long, String?>()
+            for (at in 0L..400_000L step 1_000) {
+                now = begun + at
+                case.events.filter { it.first == at }.forEach { m.handle(it.second) }
+                m.handle(GroupCallEvent.Tick)
+                line[at] = m.state.value.needsUpdate?.name
+                if (leftAt == null && m.state.value.phase != GroupCallPhase.ACTIVE) leftAt = at
+            }
+            assertEquals(case.name, case.leftAt, leftAt)
+            assertEquals(case.name, case.line, case.line.map { it.first to line[it.first] })
+            assertEquals(case.name, if (case.leftAt == null) emptyList<GroupCallEffect>() else case.how, takeEffects(m))
+        }
+    }
+
+    @Test
+    fun `should print no DID for the events that name a member`() {
+        listOf(
+            GroupCallEvent.Proven("pid-bob", bob, "did:peer:2.bob-desktop"),
+            GroupCallEvent.Asked("pid-bob", bob),
+            GroupCallEvent.Start(start, ourDid, roster),
+            GroupCallEvent.Join(liveCall(callId), ourDid, roster, GroupCallOrigin.STRIP),
+            GroupCallEvent.Roster(roster),
+            GroupCallEffect.OpenRoom(1, ourDid, callId),
+            GroupCallKeys.Result.Proven("pid-bob", bob, "did:peer:2.bob-desktop"),
+            GroupCallKeys.Result.Needed("pid-bob", bob),
+            GroupCallKeyPlan.Event.PeerPresent("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.PeerJoined("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.Mapped("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.KeyReceived("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.NeedReceived("pid-bob", bob, 0),
+        ).forEach {
+            assertFalse("$it", "did:" in it.toString())
+        }
+    }
+
+    @Test
+    fun `should show the second device of a member as another device`() {
+        val m = joined(GroupCallOrigin.STRIP)
+        listOf("pid-bob" to bob, "pid-bob-desktop" to "did:peer:2.bob-desktop").forEach { (pid, seat) ->
+            m.handle(GroupCallEvent.RemoteJoined(pid))
+            m.handle(GroupCallEvent.Proven(pid, bob, seat))
+        }
+        assertEquals(listOf("pid-bob" to false, "pid-bob-desktop" to true), m.state.value.participants.map { it.pid to it.otherDevice })
+
+        // The one that speaks moves up and keeps its name
+        m.handle(GroupCallEvent.Speakers(setOf("pid-bob-desktop")))
+        assertEquals(listOf("pid-bob-desktop" to true, "pid-bob" to false), m.state.value.participants.map { it.pid to it.otherDevice })
     }
 
     @Test
@@ -454,13 +557,14 @@ class GroupCallManagerTest {
 
     @Test
     fun `should give way to a lower start of the group only while its own start is young and nobody else is in it`() {
-        data class Case(val case: String, val connect: Boolean, val ageMs: Long, val someone: Boolean, val other: GroupCall, val moves: Boolean, val announcesEnd: Boolean)
+        data class Case(val case: String, val connect: Boolean, val ageMs: Long, val someone: Boolean, val other: GroupCall, val moves: Boolean, val announcesEnd: Boolean, val own: Boolean = false)
         val lower = liveCall(lowerId)
         listOf(
             Case("connected, alone, 14 s old", connect = true, ageMs = 14_999, someone = false, other = lower, moves = true, announcesEnd = true),
             Case("not connected yet: our start never went out", connect = false, ageMs = 1_000, someone = false, other = lower, moves = true, announcesEnd = false),
             Case("15 s old", connect = true, ageMs = GroupCallManager.OWN_START_MOVE_MS, someone = false, other = lower, moves = false, announcesEnd = false),
             Case("someone is in our room, proven or not", connect = true, ageMs = 1_000, someone = true, other = lower, moves = false, announcesEnd = false),
+            Case("only our own other device is in our room", connect = true, ageMs = 1_000, someone = false, other = lower, moves = true, announcesEnd = false, own = true),
             Case("a higher call id", connect = true, ageMs = 1_000, someone = false, other = liveCall("ffffffff-2f4f-4a52-8f47-3a6d6d1d7a10"), moves = false, announcesEnd = false),
             Case("another group", connect = true, ageMs = 1_000, someone = false, other = GroupCall(lowerId, "g2", bob, GroupCallMedia.AUDIO, GroupCallStatus.LIVE, secret, 0, 0, null, ownStart = false, joinedAtMs = null), moves = false, announcesEnd = false),
         ).forEach { case ->
@@ -473,6 +577,7 @@ class GroupCallManagerTest {
                 m.handle(GroupCallEvent.MediaConnected)
             }
             if (case.someone) m.handle(GroupCallEvent.RemoteJoined("pid-bob"))
+            if (case.own) m.handle(GroupCallEvent.OwnJoined("pid-own"))
             takeEffects(m)
             // Its room was looked at meanwhile
             now = begun + 20_000

@@ -113,8 +113,8 @@ class MessageLifetimeRepositoryImpl internal constructor(
                     val items = attachmentDao.getAttachmentsForMessage(row.id)
                     if (items.isNotEmpty()) hadItems = true
                     names += items.flatMap(TransferStore::filesOf)
-                    removeRow(row, now)
                 }
+                MessageControlOps.removeRows(messageDao, due, now)
                 for (conversationId in due.map { it.conversationId }.distinct()) messageDao.clampUnreadCount(conversationId)
             }
             expired += due.size
@@ -126,9 +126,6 @@ class MessageLifetimeRepositoryImpl internal constructor(
         if (expired > 0 || heldBack > 0) Logger.d(TAG, "Expiry pass removed $expired message(s), $heldBack held back")
         return ExpiryResult(expired = expired, heldBack = heldBack)
     }
-
-    /** Removes [row] and what points at it; the caller holds the transaction. */
-    private suspend fun removeRow(row: MessageEntity, now: Long) = MessageControlOps.removeRow(messageDao, row, now)
 
     /** What follows the commit of a batch: it runs to the end even when the caller is cancelled. */
     private suspend fun afterCommit(names: List<String>, hadItems: Boolean, rows: List<MessageEntity>) = withContext(NonCancellable) {
@@ -170,6 +167,7 @@ class MessageLifetimeRepositoryImpl internal constructor(
             attachmentDao.deletePreviewsForMessage(messageId)
             attachmentDao.deleteForMessage(messageId)
             messageDao.clearViewOnceContent(messageId)
+            messageDao.getMessageById(messageId)?.let { messageDao.deleteSyncCopyOfMessage(it.conversationId, it.wireId) }
             names
         }
         withContext(NonCancellable) {

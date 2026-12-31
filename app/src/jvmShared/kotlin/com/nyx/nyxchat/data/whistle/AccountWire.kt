@@ -47,7 +47,7 @@ class AccountWire @Inject internal constructor(
         cachedWireOf(whistleDid)?.wake(whistleDid)
     }
 
-    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult = wireOf(whistleDid).send(whistleDid, to, envelope, openNavia)
+    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult = wireOf(whistleDid).send(whistleDid, to, envelope, openNavia, dial)
 
     override suspend fun sendUnconfirmed(whistleDid: String, to: String, envelope: String, openNavia: Boolean): Boolean = wireOf(whistleDid).sendUnconfirmed(whistleDid, to, envelope, openNavia)
 

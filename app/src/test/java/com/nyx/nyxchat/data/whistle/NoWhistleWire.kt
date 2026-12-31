@@ -13,7 +13,7 @@ object NoWhistleWire : WhistleWire {
 
     override fun wake(whistleDid: String) = Unit
 
-    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult = AckResult.NotConnected
+    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult = AckResult.NotConnected
 
     override suspend fun sendUnconfirmed(whistleDid: String, to: String, envelope: String, openNavia: Boolean): Boolean = false
 

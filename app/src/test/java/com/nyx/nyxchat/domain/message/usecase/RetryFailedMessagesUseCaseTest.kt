@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.util.LogCapture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -102,7 +103,35 @@ class RetryFailedMessagesUseCaseTest {
         onBlocking { isOpenUnconfirmed(org.mockito.kotlin.any()) } doReturn false
     }
 
-    private fun useCase(resendMessageUseCase: ResendMessageUseCase = ResendMessageUseCase(messageRepository, whistleRepository)) = RetryFailedMessagesUseCase(messageRepository, resendMessageUseCase, webSocketRepository, transfers, visibility)
+    private fun useCase(
+        resendMessageUseCase: ResendMessageUseCase = ResendMessageUseCase(messageRepository, whistleRepository),
+        mailboxes: MailboxHold = MailboxHold.None,
+    ) = RetryFailedMessagesUseCase(messageRepository, resendMessageUseCase, webSocketRepository, transfers, visibility, mailboxes = mailboxes)
+
+    @Test
+    fun `a message of a held mailbox waits for its link, which sends what failed there and nothing else`() = runTest {
+        val held = message(OLDEST_ID, 1_000L).copy(senderId = "did:mb:one")
+        val other = message(NEWEST_ID, 2_000L)
+        whenever(messageRepository.getFailedMessages()).thenReturn(listOf(held, other))
+        whenever(messageRepository.resendMessage(OLDEST_ID)).thenReturn(held.copy(status = MessageStatus.SENT))
+        whenever(messageRepository.resendMessage(NEWEST_ID)).thenReturn(other.copy(status = MessageStatus.SENT))
+        whenever(messageRepository.getMessage(OLDEST_ID)).thenReturn(held)
+        whenever(messageRepository.getMessage(NEWEST_ID)).thenReturn(other)
+        val useCase = useCase(mailboxes = MailboxHold { it == "did:mb:one" })
+
+        useCase()
+
+        verify(messageRepository).resendMessage(NEWEST_ID)
+        verify(messageRepository, never()).resendMessage(OLDEST_ID)
+
+        useCase.fromMailbox("did:mb:one")
+
+        verify(messageRepository).resendMessage(OLDEST_ID)
+        verify(messageRepository, times(1)).resendMessage(NEWEST_ID)
+        // An account on mailboxes alone has no other pass that settles what a killed process left in SENDING
+        verify(messageRepository).failStaleSendingMessages(any())
+        verify(messageRepository).failStaleSendingMessagesOf(org.mockito.kotlin.eq("did:mb:one"), any())
+    }
 
     @Test
     fun `should replay the outbox in the order the repository hands it over`() = runTest {
@@ -940,5 +969,21 @@ class RetryFailedMessagesUseCaseTest {
 
         // Then - the sweep swallows it: a broken outbox must not break reconnection
         assertEquals(RetryFailedMessagesUseCase.Result(attempted = 0, resent = 0, skipped = 0), result)
+    }
+
+    @Test
+    fun `the sweep behind a mailbox's link settles its rows only, whatever their age the first time`() = runTest {
+        whenever(messageRepository.getFailedMessages()).thenReturn(emptyList())
+
+        val before = System.currentTimeMillis()
+        val sweeps = useCase()
+        sweeps.fromMailbox("did:mb:one")
+        sweeps.fromMailbox("did:mb:one")
+
+        val bounds = argumentCaptor<Long>()
+        verify(messageRepository, times(2)).failStaleSendingMessagesOf(org.mockito.kotlin.eq("did:mb:one"), bounds.capture())
+        verify(messageRepository, never()).failStaleSendingMessages(any())
+        assertTrue(bounds.firstValue >= before)
+        assertTrue(bounds.secondValue < before)
     }
 }

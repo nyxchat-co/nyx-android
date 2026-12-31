@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.WakeType
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The one advertise writer (`docs/protocols/whistles.md`, "Transport: one socket over Tor per whistle"; `docs/protocols/push.md`, "Advertise attributes and hints"): advertises
@@ -140,9 +143,14 @@ class MediatorAuthAdvertiser @Inject constructor(
      * DID, and the next re-advertise pass, or the mediator's 30-day purge for a DID nothing
      * receives on any more, covers it.
      */
-    fun advertiseLater(did: String) {
+    fun advertiseLater(did: String) = advertiseIn(EmptyCoroutineContext, did)
+
+    /** [advertiseLater] from work that a mailbox bounds: the launched advertise stays within [reach]. */
+    fun advertiseLater(did: String, reach: MailboxReach) = advertiseIn(reach, did)
+
+    private fun advertiseIn(context: CoroutineContext, did: String) {
         if (did.isBlank()) return
-        scope.launch {
+        scope.launch(context) {
             if (advertise(did, AdvertiseRequest.Changed) is Result.Error) {
                 Logger.d(TAG, "The advertise of a changed DID did not go through")
             }
@@ -297,4 +305,10 @@ class MediatorAuthAdvertiser @Inject constructor(
         const val FIELD_CALL = "call"
         const val FIELD_CALL_AUTH = "call_auth"
     }
+}
+
+/** [MediatorAuthAdvertiser.advertiseLater] that keeps the caller's [MailboxReach], when one bounds it. */
+internal suspend fun MediatorAuthAdvertiser.advertiseLaterWithin(did: String) {
+    val reach = MailboxReach.current()
+    if (reach == null) advertiseLater(did) else advertiseLater(did, reach)
 }

@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.version.model.FlexibleUpdate
 import com.nyx.nyxchat.domain.version.model.UpdateChannel
 import com.nyx.nyxchat.domain.version.model.UpdateLevel
 import com.nyx.nyxchat.domain.version.model.listedVersionCode
+import com.nyx.nyxchat.domain.version.model.onBanner
 import com.nyx.nyxchat.domain.version.usecase.CheckFlexibleUpdateUseCase
 import com.nyx.nyxchat.domain.version.usecase.CompleteFlexibleUpdateUseCase
 import com.nyx.nyxchat.domain.version.usecase.DismissUpdateVersionUseCase
@@ -70,9 +71,7 @@ class FlexibleUpdateViewModel @Inject constructor(
         dismissedVersionCode,
         softUpdate,
     ) { update, required, dismissed, soft ->
-        val code = update.listedVersionCode
-        val dismissedByUser = soft?.level != UpdateLevel.URGENT && code != null && code <= dismissed
-        if (required != null || code == null || dismissedByUser) FlexibleUpdate.None else update
+        update.onBanner(required != null, dismissed, soft?.level == UpdateLevel.URGENT)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, FlexibleUpdate.None)
 
     init {

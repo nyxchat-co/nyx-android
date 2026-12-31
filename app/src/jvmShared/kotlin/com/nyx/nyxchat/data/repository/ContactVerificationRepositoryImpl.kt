@@ -208,7 +208,7 @@ class ContactVerificationRepositoryImpl internal constructor(
             nickname = pair.nickname,
             theirName = pair.theirName,
             showMyPicture = chat.shareAvatar,
-            picture = if (chat.hasAvatar) AvatarRef(chat.id, chat.avatarRev) else null,
+            picture = AvatarRef.ofContact(chat.id, conversationDao.localOf(chat.id).pictureRev, chat.hasAvatar, chat.avatarRev),
             verified = chat.verifiedVia != null,
             digits = ContactFingerprint.digits(pair.ours, pair.peer),
             link = VerifyLinkCodec.encode(pair.ours, pair.peer),

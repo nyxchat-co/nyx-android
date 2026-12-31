@@ -106,6 +106,15 @@ class MailboxRegistry internal constructor(
     /** The chats whose contact did not follow their move: no answer for two weeks, or a refusal of the last attempt. */
     suspend fun quietMoves(): Set<String> = dao.get().quietMoves().toSet()
 
+    /** The mailboxes that hold something the person did and have not authenticated since ([MailboxDao.owing]). */
+    suspend fun owing(now: Long): Set<String> = dao.get().owing(now).toSet()
+
+    suspend fun owesSync(did: String): Boolean = dao.get().owesSync(did)
+
+    suspend fun setOwedTell(conversation: String, owed: Boolean) = if (owed) dao.get().markOwedTell(conversation) else dao.get().clearOwedTell(conversation)
+
+    suspend fun owesTell(conversation: String): Boolean = dao.get().owesTell(conversation)
+
     suspend fun setCloseAt(did: String, at: Long) = dao.get().setCloseAt(did, at)
 
     /** Records that [did] moves its chat back to [movesTo]; false when the row is no active mailbox free of a move. */

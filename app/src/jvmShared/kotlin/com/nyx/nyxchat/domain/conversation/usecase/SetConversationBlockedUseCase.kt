@@ -18,6 +18,8 @@ class SetConversationBlockedUseCase @Inject constructor(
         if (conversationId.isBlank()) return
         messageRepository.setConversationBlocked(conversationId, blocked)
         sync.conversationsChanged(listOf(conversationId))
+        // The person's act in that chat: its own link carries it while up, and none is dialled
+        sync.flushChat(conversationId)
         if (!blocked) owePeerProfile(conversationId, handshake = false)
     }
 }

@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.model.LinkPreview
 import com.nyx.nyxchat.domain.model.Mention
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,7 +27,7 @@ class EditMessageUseCase @Inject constructor(
 
     suspend operator fun invoke(messageId: String, text: String, linkPreview: LinkPreview?, mentions: List<Mention> = emptyList()): EditOutcome {
         val outcome = repository.editMessage(messageId, text, linkPreview, mentions)
-        if (outcome == EditOutcome.EDITED) scope.launch { flush() }
+        if (outcome == EditOutcome.EDITED) scope.launch { flush(FlushCause.Message(messageId)) }
         return outcome
     }
 }

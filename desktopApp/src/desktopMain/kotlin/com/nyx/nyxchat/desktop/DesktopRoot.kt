@@ -248,7 +248,7 @@ private fun Strips(component: DesktopComponent, store: ViewModelStoreOwner, sign
         if (signedIn) {
             val locale by component.languages.locale.collectAsState()
             val os = remember { System.getProperty("os.name") }
-            SignedInBanners(component.observeUpdateRequired, locale, remember(os) { dateSettingsOpener(os) }, keepReading)
+            SignedInBanners(component.observeUpdateRequired, component.desktopUpdates, locale, remember(os) { dateSettingsOpener(os) }, keepReading)
         }
     }
 }

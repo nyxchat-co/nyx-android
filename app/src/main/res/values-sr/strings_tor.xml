@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx već nekoliko minuta ne može da se poveže privatnim putem. Poruke čekaju i poslaće se čim se poveže.</string>
     <string name="tor_offer_switch_body">Možeš da pređeš na Standard i pošalješ ih odmah. Tada naš server i tvoja mreža mogu da vide odakle se povezuješ. Poruke ostaju šifrovane s kraja na kraj.</string>
     <string name="tor_offer_main_device">Nivo privatnosti se podešava na glavnom uređaju.</string>
+    <string name="privacy_lower_on_main">Prvo spustite nivo privatnosti na glavnom uređaju. Posle toga ga možete izabrati ovde.</string>
+    <string name="desktop_privacy_lower_on_phone">Prvo spustite nivo privatnosti na telefonu. Posle toga ga možete izabrati ovde.</string>
     <string name="tor_offer_wait">Sačekaj</string>
     <string name="tor_offer_switch">Pređi na Standard</string>
     <string name="tor_offer_privacy_settings">Podešavanja privatnosti</string>

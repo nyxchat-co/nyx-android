@@ -12,6 +12,8 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +32,26 @@ class TransferStore @Inject constructor(
     private val mailboxChats: MailboxChats = NoMailboxChats,
     private val linked: LinkedAccount = NoLinkedAccount,
 ) {
+    private class HeldSource {
+        val mutex = Mutex()
+        var holders = 0
+    }
+
+    /** The picked sources that preparations of this process hold or wait for; a source leaves with its last one. */
+    private val heldSources = mutableMapOf<String, HeldSource>()
+
+    /** Whether a preparation holds [source] or waits for it. */
+    internal fun isHoldingSource(source: String): Boolean = synchronized(heldSources) { source in heldSources }
+
+    /** Runs [block] once no other preparation holds the picked source [source]. */
+    suspend fun <T> holdingSource(source: String, block: suspend () -> T): T {
+        val held = synchronized(heldSources) { heldSources.getOrPut(source) { HeldSource() }.also { it.holders++ } }
+        try {
+            return held.mutex.withLock { block() }
+        } finally {
+            synchronized(heldSources) { if (--held.holders == 0) heldSources.remove(source) }
+        }
+    }
 
     /**
      * What is left to do for the `SENDING` messages, from [unfinished]. The note to self is counted
@@ -58,7 +80,20 @@ class TransferStore @Inject constructor(
      * The transfer queue of [lane]: the id of each `SENDING` message with an item to prepare, upload or send, oldest first;
      * only those of [conversationId] when it is given.
      */
-    suspend fun queue(lane: TransferLane = TransferLane.MAIN, conversationId: String? = null): List<String> = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).inConversation(conversationId).map { it.messageId }.distinct().filter { laneOf(it) == lane }
+    /** The messages of an act on several chats that wait for their turn, which no job takes before it. */
+    private val held = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun hold(messageId: String) {
+        held += messageId
+    }
+
+    fun release(messageId: String) {
+        held -= messageId
+    }
+
+    private suspend fun sendingItems(): List<AttachmentEntity> = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).filterNot { it.messageId in held }
+
+    suspend fun queue(lane: TransferLane = TransferLane.MAIN, conversationId: String? = null): List<String> = sendingItems().inConversation(conversationId).map { it.messageId }.distinct().filter { laneOf(it) == lane }
 
     /**
      * The scheduled messages with an item to prepare, oldest first. Only the preparation reads
@@ -69,7 +104,7 @@ class TransferStore @Inject constructor(
 
     /** The conversations of [lane] with a message in [queue] or [scheduledQueue]. */
     suspend fun queuedConversations(lane: TransferLane): Set<String> {
-        val items = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES) + attachmentDao.getItemsOfScheduledMessages(listOf(TransferState.PREPARING.name))
+        val items = sendingItems() + attachmentDao.getItemsOfScheduledMessages(listOf(TransferState.PREPARING.name))
         return items.filter { laneOf(it.messageId) == lane }.map { it.conversationId }.toSet()
     }
 
@@ -77,7 +112,7 @@ class TransferStore @Inject constructor(
 
     /** [queue] of [lane] summed up, or null when nothing is left. */
     suspend fun unfinished(lane: TransferLane = TransferLane.MAIN): UnfinishedWork? {
-        val all = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).filter { laneOf(it.messageId) == lane }
+        val all = sendingItems().filter { laneOf(it.messageId) == lane }
         val scheduled = scheduledQueue(lane).isNotEmpty()
         if (all.isEmpty() && !scheduled) return null
         val noteMessages = all.map { it.messageId }.distinct().filter { staysLocal(it) }.toSet()
@@ -124,6 +159,9 @@ class TransferStore @Inject constructor(
     suspend fun blobDeleteDone(itemId: String): Boolean = attachmentDao.transitionDeleteState(itemId, PeerDeleteState.PENDING.name, PeerDeleteState.DONE.name) > 0
 
     suspend fun items(messageId: String): List<AttachmentEntity> = attachmentDao.getAttachmentsForMessage(messageId)
+
+    /** The blobs of [messageId] the mediator may still be asked to drop. */
+    suspend fun deletableBlobs(messageId: String): List<String> = attachmentDao.getDeletableBlobIds(messageId)
 
     suspend fun item(itemId: String): AttachmentEntity? = attachmentDao.getAttachment(itemId)
 
@@ -176,8 +214,7 @@ class TransferStore @Inject constructor(
 
     /**
      * @property stored whether the item itself moved to `ENCRYPTED`
-     * @property unused the files no row names now: copies no item took, and a copy the item was given while it was
-     *   read from its source
+     * @property unused the files no row names now: copies no item took
      */
     class Encrypted(val stored: Boolean, val unused: List<String>)
 
@@ -189,7 +226,6 @@ class TransferStore @Inject constructor(
      * cancelled or deleted while it was prepared takes nothing from the others.
      */
     suspend fun encrypted(item: AttachmentEntity, source: String?, preview: AttachmentPreviewEntity?, copies: Map<String, String>): Encrypted = transaction {
-        val given = attachmentDao.getAttachment(item.id)?.sourceUri?.takeIf { it != source && AttachmentFileStore.isLocalFileName(it) }
         val stored = write(item, from = TransferState.PREPARING.name, preview = preview)
         val unused = copies.filterNot { (id, copy) ->
             val row = attachmentDao.getAttachment(id)?.takeIf { it.sourceUri == source } ?: return@filterNot false
@@ -205,7 +241,7 @@ class TransferStore @Inject constructor(
             )
             write(pointed, from = TransferState.PREPARING.name, preview = preview?.copy(attachmentId = id))
         }.values
-        Encrypted(stored, unused.toList() + listOfNotNull(given.takeIf { stored }))
+        Encrypted(stored, unused.toList())
     }
 
     /**

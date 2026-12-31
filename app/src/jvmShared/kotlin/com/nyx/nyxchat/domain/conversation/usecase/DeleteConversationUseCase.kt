@@ -6,15 +6,18 @@ import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import com.nyx.nyxchat.domain.model.Result as DomainResult
@@ -67,7 +70,38 @@ class DeleteConversationUseCase @Inject constructor(
         data object Unreachable : Result()
     }
 
-    suspend operator fun invoke(conversationId: String, forEveryone: Boolean = false): Result {
+    /** A delete of an act on several chats, stored: [send] has what it still has to tell leave, at the chat's turn, and says what came of it. */
+    class Stored(val send: suspend () -> Result)
+
+    /**
+     * The local half of a delete in an act on several chats, with what it has to tell stored behind it, so that an app that
+     * closes before the chat's turn loses none of it. Nothing is written to a mailbox here, and none is dialled. A whistle,
+     * whose organisation answers first, and a group with changes of ours still queued, which its leave would drop, are
+     * deleted whole at their turn.
+     */
+    suspend fun store(conversationId: String, forEveryone: Boolean = false): Stored {
+        val whole = try {
+            val type = messageRepository.getConversationById(conversationId)?.type
+            type == null || type == ConversationType.WHISTLE || (type == ConversationType.GROUP && messageDeletion.hasQueuedControls(conversationId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            true
+        }
+        if (whole) return Stored { invoke(conversationId, forEveryone) }
+
+        val later = ArrayList<suspend () -> Unit>()
+        val result = withContext(MailboxReach(null)) { delete(conversationId, forEveryone, later) }
+        return Stored {
+            for (send in later) send()
+            result
+        }
+    }
+
+    suspend operator fun invoke(conversationId: String, forEveryone: Boolean = false): Result = delete(conversationId, forEveryone, later = null)
+
+    /** The delete. What leaves for it goes now, or is added to [later] when it is given. */
+    private suspend fun delete(conversationId: String, forEveryone: Boolean, later: MutableList<suspend () -> Unit>?): Result {
         if (conversationId.isBlank()) {
             return Result.Error(BLANK_CONVERSATION_ID)
         }
@@ -75,15 +109,17 @@ class DeleteConversationUseCase @Inject constructor(
         return try {
             val conversation = messageRepository.getConversationById(conversationId)
             if (forEveryone && conversation != null && DeleteReach.offeredFor(conversation)) {
-                return deleteForEveryone(conversation)
+                return deleteForEveryone(conversation, later)
             }
             if (isActiveGroupOfOurs(conversationId)) {
+                flushBeforeLeaving(conversationId)
                 val left = groupRepository.leaveGroup(conversationId)
                 // A leave that failed may still have committed before its delivery failed; only a
                 // group we are still in keeps its history
                 if (left.isFailure && isActiveGroupOfOurs(conversationId)) {
                     return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
                 }
+                later?.add { sendLeave(conversationId) }
             }
             messageRepository.deleteConversation(conversationId)
             Result.Success
@@ -94,7 +130,13 @@ class DeleteConversationUseCase @Inject constructor(
         }
     }
 
-    private suspend fun deleteForEveryone(conversation: Conversation): Result {
+    /** The leave a delete stored, and what our other devices are told of it. */
+    private suspend fun sendLeave(groupId: String) {
+        groupRepository.sendOwedLeave(groupId)
+        sync.get().actSent(groupId)
+    }
+
+    private suspend fun deleteForEveryone(conversation: Conversation, later: MutableList<suspend () -> Unit>?): Result {
         val id = conversation.id
         val name = conversation.displayName
         // Read before the rows go: the blobs of our own messages
@@ -111,6 +153,7 @@ class DeleteConversationUseCase @Inject constructor(
             }
             ConversationType.GROUP -> {
                 if (isActiveGroupOfOurs(id)) {
+                    flushBeforeLeaving(id)
                     val left = groupRepository.leaveGroup(id, eraseMine = true)
                     if (left.isFailure && isActiveGroupOfOurs(id)) {
                         return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
@@ -118,17 +161,40 @@ class DeleteConversationUseCase @Inject constructor(
                 }
                 messageRepository.deleteConversation(id)
                 // The person does not wait on the mediator for the blobs
-                scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
+                val blobs = { scope.launch { messageDeletion.clearLeftovers(id, leftovers) } }
+                if (later == null) {
+                    blobs()
+                } else {
+                    later.add {
+                        sendLeave(id)
+                        blobs()
+                    }
+                }
             }
             else -> {
+                val ourDid = conversation.participants.firstOrNull { it.isCurrentUser }?.userId
+                sync.get().chatDeleting(id)
                 messageRepository.deleteConversation(id, forEveryone = true)
+                // Leaving the screen right after the tap must not cancel the send or the blob deletes, so they start before
+                // our other devices are told, which the screen waits for
+                val tell = {
+                    scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
+                    scope.launch { flush(ourDid?.let { FlushCause.ChatDeleted(it) }) }
+                }
+                if (later == null) tell()
                 sync.get().chatDeleted(id)
-                // Leaving the screen right after the tap must not cancel the send or the blob deletes
-                scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
-                scope.launch { flush() }
+                later?.add {
+                    tell()
+                    sync.get().actSent(id)
+                }
             }
         }
         return Result.Asked(name)
+    }
+
+    /** What the person did in the group and is still queued goes first, on its own link: the leave drops it. */
+    private suspend fun flushBeforeLeaving(conversationId: String) {
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flush(FlushCause.Chat(conversationId)) }
     }
 
     /** An ACTIVE group conversation we hold our own member record for. */
@@ -142,5 +208,8 @@ class DeleteConversationUseCase @Inject constructor(
     private companion object {
         const val BLANK_CONVERSATION_ID = "BlankConversationId"
         const val LEAVE_GROUP_FAILED = "LeaveGroupFailed"
+
+        /** How long a leave waits for the control outbox to go out. */
+        const val FLUSH_TIMEOUT_MS = 5_000L
     }
 }

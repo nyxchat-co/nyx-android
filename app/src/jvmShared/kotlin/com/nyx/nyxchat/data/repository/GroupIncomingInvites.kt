@@ -200,7 +200,8 @@ private suspend fun GroupRepositoryImpl.storeResolvedInvite(invite: IncomingGrou
  * they invited is. Whatever does not go out now stays queued for the reconnect sweep.
  */
 private suspend fun GroupRepositoryImpl.answerFromOurMembership(groupId: String) {
-    deliverInviteAnswers(groupId)
+    // The invite arrived in another chat: a held group mailbox is not written for it
+    deliverInviteAnswers(groupId) { !mailboxes.holds(it) }
         .onSuccess { fanOut ->
             if (fanOut.isComplete) {
                 Logger.i(GROUP_FLOW_TAG, "Answered an invite to a group we are already in from our group DID there")

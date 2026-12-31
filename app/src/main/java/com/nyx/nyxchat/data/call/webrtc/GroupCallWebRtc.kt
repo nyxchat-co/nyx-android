@@ -83,7 +83,7 @@ internal object GroupCallWebRtc {
         return Look.PASS
     }
 
-    private suspend fun report(ask: (RTCStatsCollectorCallback) -> Unit): RTCStatsReport? = suspendCancellableCoroutine { continuation ->
+    suspend fun report(ask: (RTCStatsCollectorCallback) -> Unit): RTCStatsReport? = suspendCancellableCoroutine { continuation ->
         try {
             ask { report -> if (continuation.isActive) continuation.resume(report) }
         } catch (e: Exception) {

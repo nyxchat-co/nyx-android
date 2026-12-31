@@ -148,6 +148,15 @@ interface GroupRepository {
     suspend fun getInviteStanding(groupId: String): GroupInviteStanding
 
     /**
+     * Stores an invite as waiting for its turn for each of [invites], a contact's pairwise DID and the name we know them
+     * by, in one transaction and before any of them is sent: an app that closes part way through a round sends the rest later.
+     */
+    suspend fun queueGroupInvites(groupId: String, invites: List<Pair<String, String>>) = Unit
+
+    /** Sends the queued invites a pass may take: with no [link] those nothing holds, with a mailbox's [link] its own. */
+    suspend fun sendQueuedInvites(link: String? = null) = Unit
+
+    /**
      * Whether an invite we sent for [groupId] by [writtenAt] still waits for its answer: a message
      * written then, in a group with no member to take it yet, may still get one.
      */
@@ -543,9 +552,12 @@ interface GroupRepository {
     /**
      * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group
      * is left, one of them may have left it on this device's word, or will. A leave that is running is not touched, nor is a group we
-     * joined after the leave.
+     * joined after the leave. One of a held mailbox waits for that mailbox's link: [from], as in [resendPendingLeave].
      */
-    suspend fun finishLeaves()
+    suspend fun finishLeaves(from: String? = null)
+
+    /** Sends the removals and the leave [groupId] still owes, at the turn of a delete whose leave was only stored. */
+    suspend fun sendOwedLeave(groupId: String) = Unit
 
     /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.

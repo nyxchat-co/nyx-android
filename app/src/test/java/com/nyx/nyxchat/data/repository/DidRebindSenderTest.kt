@@ -43,6 +43,7 @@ import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -76,7 +77,12 @@ class DidRebindSenderTest {
     private val naviaRepository: NaviaRepository = mock()
     private val naviaManager: NaviaManager = mock()
     private val receiveDids: ReceiveDidFactory = mock()
-    private val registry: MailboxRegistry = mock()
+    private val registry: MailboxRegistry = mock<MailboxRegistry>().also {
+        runBlocking {
+            whenever(it.owesTell(any())).thenReturn(false)
+            whenever(it.owesSync(any())).thenReturn(false)
+        }
+    }
     private val links: MailboxLinks = mock()
     private val advertiser: MediatorAuthAdvertiser = mock()
     private val settle: MainSocketSettler = mock()
@@ -96,7 +102,10 @@ class DidRebindSenderTest {
     private var linkDids = emptyList<String>()
     private var backupMarks = 0
 
-    private val sender = DidRebindSender(
+    private var sender = newSender()
+
+    /** A sender that remembers no earlier pass. */
+    private fun newSender() = DidRebindSender(
         conversationDao,
         messageDao,
         naviaRepository,
@@ -293,6 +302,36 @@ class DidRebindSenderTest {
         verify(registry).setQuietMove(CHAT, false)
     }
 
+    /** Two chats whose rebinds have had no answer for longer than the resend waits. */
+    private suspend fun givenTwoUnanswered() {
+        givenRebinding(confirmedAt = 0L, closeAt = 0L)
+        now = START + 15 * DAY
+        whenever(registry.rebinding()).thenReturn(
+            listOf(NEW to CHAT, "$NEW-2" to "$CHAT-2").map { (did, chat) -> MailboxEntity(did = did, conversation = chat, wakeKey = "k", state = "ACTIVE", replaces = OLD, rebindSentAt = START) },
+        )
+        whenever(conversationDao.getConversationById("$CHAT-2")).thenReturn(chat(OLD, id = "$CHAT-2"))
+        whenever(naviaManager.awaitsRatchetSession(any(), eq(PEER))).thenReturn(true)
+        whenever(naviaRepository.mintRatchetBundle(any())).thenReturn(Result.Success(TEST_PEER_BUNDLE))
+        whenever(naviaRepository.packRouted(any(), eq(OLD), eq(PEER))).thenReturn(Result.Success(RoutedFrame("frame", "ack")))
+        whenever(links.sendVia(any(), any(), any())).thenReturn(AckResult.Acked)
+    }
+
+    @Test
+    fun `resends that fall due together leave one mailbox at a time, and an arriving frame sends none`() = runTest {
+        givenTwoUnanswered()
+
+        sender.onArrival(NEW, PEER)
+        verify(links, never()).sendVia(any(), any(), any())
+
+        sender.settle()
+        sender.settle()
+        verify(links, times(1)).sendVia(any(), any(), any())
+
+        now += 2 * DAY
+        sender.settle()
+        verify(links, times(2)).sendVia(any(), any(), any())
+    }
+
     @Test
     fun `a move given up for a crossed one leaves the chat on its did, to be moved again`() = runTest {
         givenRebinding(confirmedAt = 0L, closeAt = 0L)
@@ -391,6 +430,28 @@ class DidRebindSenderTest {
 
         verify(naviaRepository).packRouted(any(), eq(OLD), eq(PEER_DEVICE))
         verify(links).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+    }
+
+    @Test
+    fun `at the maximum level the contact's devices hear of a move in a turn of its own, not as the answer arrives`() = runTest {
+        givenRebinding(confirmedAt = 0L, closeAt = 0L)
+        peerDevices = listOf(PEER_DEVICE)
+        whenever(naviaRepository.mintRatchetBundle(NEW)).thenReturn(Result.Success(TEST_PEER_BUNDLE))
+        whenever(naviaManager.awaitsRatchetSession(NEW, PEER)).thenReturn(false)
+        whenever(naviaManager.awaitsRatchetSession(OLD, PEER_DEVICE)).thenReturn(false)
+        whenever(naviaRepository.packRouted(any(), eq(OLD), eq(PEER_DEVICE))).thenReturn(Result.Success(RoutedFrame("copy", "ack")))
+
+        sender.settle(onArrival = true)
+
+        verify(links, never()).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+        verify(registry).setOwedTell(CHAT, true)
+
+        givenRebinding(confirmedAt = now, closeAt = now + 3 * 24 * 60 * 60 * 1000L)
+        whenever(registry.owesTell(CHAT)).thenReturn(true)
+        sender.settle()
+
+        verify(links).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+        verify(registry).setOwedTell(CHAT, false)
     }
 
     @Test
@@ -1128,6 +1189,8 @@ class DidRebindSenderTest {
             Flip("back, sent 36 days ago, maximum: undone", boxRow(sentAt = START - 36 * DAY), maximum = true, Outcome.UNDONE),
         )
         for (flip in flips) {
+            // Each row on its own: at the maximum level one sender writes a single mailbox at a time
+            sender = newSender()
             val forward = flip.row.replaces != null
             givenMovingBack(flip.row, ours = if (forward) OLD else BOX, maximum = flip.maximum)
             if (forward) {
@@ -1316,5 +1379,22 @@ class DidRebindSenderTest {
         const val START = 1_000_000L
         const val DAY = 24L * 60 * 60 * 1000
         const val HOUR = 60L * 60 * 1000
+    }
+
+    @Test
+    fun `a clock set back holds back neither a resend nor a rebind that was never sent`() = runTest {
+        givenTwoUnanswered()
+        now = START - 30 * DAY
+        sender.settle()
+        verify(links, times(1)).sendVia(any(), any(), any())
+
+        // The turn taken before the clock moved ends with it
+        now = START - 60 * DAY
+        sender.settle()
+        verify(links, times(2)).sendVia(any(), any(), any())
+
+        whenever(registry.rebinding()).thenReturn(listOf(leftover(START + 10 * 60_000L)))
+        sender.settle()
+        verify(registry).setCloseAt(NEW, now + 10 * 60_000L)
     }
 }

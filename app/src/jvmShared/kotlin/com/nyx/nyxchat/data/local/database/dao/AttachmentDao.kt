@@ -10,6 +10,15 @@ import com.nyx.nyxchat.data.local.database.entity.AttachmentPreviewEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
+ * Of a row of `attachments`: the account may still ask the mediator to drop its blob, on the lane the chat has now. Not one
+ * left to expire (`peer_delete_state` `DONE`), and not one uploaded before the chat's mailbox took it over: the account that
+ * uploaded it is not the one that would ask, and the request would tie the two.
+ */
+internal const val DELETABLE_BLOB = "attachments.blob_id IS NOT NULL AND attachments.peer_delete_state IS NOT 'DONE' " +
+    "AND attachments.message_timestamp > IFNULL((SELECT MAX(mb.confirmed_at) FROM mailboxes mb " +
+    "WHERE mb.conversation = attachments.conversation_id AND mb.moves_to IS NULL AND mb.state = 'ACTIVE'), 0)"
+
+/**
  * Data Access Object for the `attachments` and `attachment_previews` tables
  * (`docs/protocols/attachments.md`, "On the device").
  *
@@ -172,6 +181,10 @@ interface AttachmentDao {
             "WHERE message_id = :messageId AND item_index = :itemIndex AND (peer_fetch_state IS NULL OR peer_fetch_state = 'NONE')",
     )
     suspend fun setPeerFetchState(messageId: String, itemIndex: Int, state: String): Int
+
+    /** The blobs of [messageId] the account may still ask the mediator to drop ([DELETABLE_BLOB]). */
+    @Query("SELECT blob_id FROM attachments WHERE message_id = :messageId AND $DELETABLE_BLOB ORDER BY item_index")
+    suspend fun getDeletableBlobIds(messageId: String): List<String>
 
     /** The items whose `peer_delete_state` is [state], oldest message first, each message's items in item order. */
     @Query(

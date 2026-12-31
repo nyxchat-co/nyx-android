@@ -9,6 +9,7 @@ import androidx.room.Update
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.model.AvatarRef
+import com.nyx.nyxchat.domain.model.ContactLocal
 import kotlinx.coroutines.flow.Flow
 
 /** Matches the conversations that are not muted now: no mute, or one that has run out. */
@@ -379,14 +380,34 @@ interface ConversationDao {
     )
     fun observeLatestCalls(): Flow<List<CallEntity>>
 
-    /** Every nickname the user has given, by conversation id. */
-    @Query("SELECT id, nickname FROM contacts WHERE nickname IS NOT NULL")
-    fun observeNicknames(): Flow<List<ContactNickname>>
+    // A repeated pairing folds one chat into another and the row of the folded one goes: the name and the picture the user gave
+    // its contact go to the kept one, each only when that one has none
+    @Query("UPDATE contacts SET nickname = (SELECT nickname FROM contacts WHERE id = :from) WHERE id = :to AND nickname IS NULL")
+    suspend fun moveNickname(from: String, to: String)
+
+    @Query("UPDATE OR IGNORE contact_pictures SET conversation_id = :to WHERE conversation_id = :from")
+    suspend fun movePicture(from: String, to: String)
+
+    /** What the user put on the contact of the chat [id]: the nickname and the picture's revision. */
+    @Query(
+        "SELECT (SELECT nickname FROM contacts WHERE id = :id) AS nickname, " +
+            "(SELECT rev FROM contact_pictures WHERE conversation_id = :id) AS pictureRev",
+    )
+    suspend fun localOf(id: String): ContactLocal
+
+    /** Every contact the user has put a name or a picture on, by conversation id. */
+    @Query(
+        "SELECT chat.id AS id, contacts.nickname AS nickname, contact_pictures.rev AS pictureRev " +
+            "FROM (SELECT id FROM contacts WHERE nickname IS NOT NULL UNION SELECT conversation_id FROM contact_pictures) AS chat " +
+            "LEFT JOIN contacts ON contacts.id = chat.id LEFT JOIN contact_pictures ON contact_pictures.conversation_id = chat.id",
+    )
+    fun observeLocals(): Flow<List<ContactLocalRow>>
 
     /** What each direct chat that is not hidden shows of its contact. */
     @Query(
-        "SELECT conversations.id, participants, has_avatar AS hasAvatar, avatar_rev AS avatarRev, contacts.nickname FROM conversations " +
-            "LEFT JOIN contacts ON contacts.id = conversations.id WHERE type = 'DIRECT' AND is_hidden = 0",
+        "SELECT conversations.id, participants, has_avatar AS hasAvatar, avatar_rev AS avatarRev, contacts.nickname, contact_pictures.rev AS localRev " +
+            "FROM conversations LEFT JOIN contacts ON contacts.id = conversations.id " +
+            "LEFT JOIN contact_pictures ON contact_pictures.conversation_id = conversations.id WHERE type = 'DIRECT' AND is_hidden = 0",
     )
     fun observeVisibleContactFaces(): Flow<List<ContactFace>>
 
@@ -574,12 +595,21 @@ interface ConversationDao {
     suspend fun activateVerified(conversationId: String, via: String, at: Long): Int
 }
 
-/** The nickname the user gave the contact [id]. */
-data class ContactNickname(val id: String, val nickname: String)
+/** What the user put on the contact of the chat [id]; see [ContactLocal]. */
+data class ContactLocalRow(val id: String, val nickname: String?, val pictureRev: Long?) {
+    // The user's word for a person
+    override fun toString() = "ContactLocalRow"
+}
 
-/** What the direct chat [id] shows of its contact: the picture's revision, when it holds one, and the nickname. */
-data class ContactFace(val id: String, val participants: String, val hasAvatar: Boolean, val avatarRev: Long, val nickname: String?) {
-    val picture: AvatarRef? get() = if (hasAvatar) AvatarRef(id, avatarRev) else null
+/** These rows by conversation id. */
+fun List<ContactLocalRow>.byChat(): Map<String, ContactLocal> = associate { it.id to ContactLocal(it.nickname, it.pictureRev) }
+
+/**
+ * What the direct chat [id] shows of its contact: the revision of the picture they set, when the chat holds one, of the one the
+ * user gave them, and the nickname.
+ */
+data class ContactFace(val id: String, val participants: String, val hasAvatar: Boolean, val avatarRev: Long, val nickname: String?, val localRev: Long?) {
+    val picture: AvatarRef? get() = AvatarRef.ofContact(id, localRev, hasAvatar, avatarRev)
 
     // DIDs and names
     override fun toString() = "ContactFace"

@@ -107,8 +107,19 @@ interface GroupCallPairCipher {
     /** The ciphertext of [plaintext] from [ourDid] to [peerDid], or null when the pair has no session. */
     suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray): ByteArray?
 
-    /** The plaintext of [ciphertext], or null; it never makes a session and never asks for a reset. */
-    suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray): ByteArray?
+    /**
+     * The plaintext of [ciphertext], or null; it never asks for a reset. A plaintext [accept] refuses changes nothing: the check
+     * runs in the same write as the opening, so a session made by a refused message is not kept. A session the first message of a
+     * peer makes here is held: nothing is announced or sent to the pair until [releaseHeld] releases it, as what is owed to it
+     * would leave while its seat is new in the room, and tell the mediator whose seat it is.
+     */
+    suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray, accept: (ByteArray) -> Boolean): ByteArray?
+
+    /** A call is on: what is held stays held however long it lasts. */
+    fun keepHeld() = Unit
+
+    /** The call is over: each held pair is released after a random wait, or with the next frame from it. Returns once all are. */
+    suspend fun releaseHeld() = Unit
 }
 
 /** The pictures of a group call, for its screen. */

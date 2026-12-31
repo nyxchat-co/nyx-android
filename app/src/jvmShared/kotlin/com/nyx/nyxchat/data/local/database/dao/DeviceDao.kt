@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.domain.model.Conversation
 
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
 @Dao
@@ -23,6 +25,10 @@ abstract class DeviceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putList(list: DeviceListEntity)
+
+    /** Every live device DID and every list tag: a new value means the devices of some account changed. */
+    @Query("SELECT device_did FROM devices WHERE retired_at IS NULL UNION ALL SELECT tag FROM device_lists")
+    abstract fun observeListState(): kotlinx.coroutines.flow.Flow<List<String>>
 
     @Query("SELECT * FROM devices WHERE device_did = :deviceDid")
     abstract suspend fun getDevice(deviceDid: String): DeviceEntity?
@@ -97,6 +103,17 @@ abstract class DeviceDao {
 
     @Insert
     abstract suspend fun enqueueSync(item: SyncOutboxEntity): Long
+
+    /** A copy that has waited since before [before] is not kept any longer ([SYNC_COPY]). */
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND queued_at < :before")
+    abstract suspend fun removeSyncCopiesBefore(before: Long): Int
+
+    /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
+    @Query(
+        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete') " +
+            "AND json_extract(item, '$.conv') <> '${Conversation.NOTE_TO_SELF_SYNC_ID}' AND json_extract(item, '$.conv') NOT IN (SELECT id FROM conversations)",
+    )
+    abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
 
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>

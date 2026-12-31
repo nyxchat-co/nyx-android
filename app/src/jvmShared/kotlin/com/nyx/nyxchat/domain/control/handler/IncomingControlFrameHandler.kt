@@ -41,10 +41,10 @@ class IncomingControlFrameHandler @Inject constructor(
         contactMerge.handleMessage(message)
         profile.handleMessage(message)
         groupInfo.handleMessage(message)
-        groupCall.handleMessage(message)
+        val newCall = groupCall.handleMessage(message)
         devices.handleMessage(message)
         spare.handleMessage(message)
         sync.handleMessage(message)
-        staleList.handleMessage(message)
+        staleList.handleMessage(message, newCall)
     }
 }

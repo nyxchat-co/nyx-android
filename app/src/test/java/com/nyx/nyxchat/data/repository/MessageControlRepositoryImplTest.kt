@@ -4,11 +4,14 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.domain.control.ChatTimer
 import com.nyx.nyxchat.domain.control.MessageEditFrame
+import com.nyx.nyxchat.domain.control.ProfileCodec
+import com.nyx.nyxchat.domain.control.ProfileName
 import com.nyx.nyxchat.domain.control.ReactionFrame
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
@@ -500,5 +503,14 @@ class MessageControlRepositoryImplTest {
         assertEquals("b", dao.getAll().single().payload)
         assertEquals(1, dao.removeIfUnchanged("EDIT", DIRECT, OUR, MSG, PEER, queuedAt = 20))
         assertTrue(dao.getAll().isEmpty())
+    }
+
+    @Test
+    fun `a member's name under a revision past our clock is dropped, and one stored up there gives way`() = runTest {
+        database.groupMemberDao().insertMember(GroupMemberEntity("group-1", PEER, "Old", isSelf = false, addedAt = 0, adminDid = null))
+        assertFalse(repository().applyMemberName("group-1", PEER, ProfileName(ProfileCodec.MAX_REV, "Eve")))
+
+        database.groupMemberDao().setMemberName("group-1", PEER, "Eve", ProfileCodec.MAX_REV)
+        assertTrue(repository().applyMemberName("group-1", PEER, ProfileName(NOW, "Ana")))
     }
 }
