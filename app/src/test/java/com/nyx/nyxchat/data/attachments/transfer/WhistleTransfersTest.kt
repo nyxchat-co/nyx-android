@@ -72,6 +72,14 @@ class WhistleTransfersTest {
     private val up = mutableSetOf<String>()
     private var maximum = true
 
+    /** The conversations a preparation ran for, which uses no network and ends at once unless [preparationGate] holds it. */
+    private val preparations = mutableListOf<String?>()
+    private var preparationGate: CompletableDeferred<TransferPassResult>? = null
+
+    /** The preparations announced to the runner and not yet run, at the moment each upload pass began. */
+    private val announcedAtUpload = mutableListOf<Int>()
+    private var announced = 0
+
     /** The reach each pass ran under, in the order of [passes]. */
     private val reaches = mutableListOf<MailboxReach?>()
 
@@ -95,11 +103,23 @@ class WhistleTransfersTest {
 
     private suspend fun TransferRunner.stub() {
         whenever(conversationsWithWork()).thenAnswer { working.toSet() }
+        whenever(expectPreparation()).thenAnswer {
+            announced++
+            Unit
+        }
         whenever(run(any(), anyOrNull(), any())).doSuspendableAnswer {
+            val asked = it.getArgument<Set<TransferPhase>>(0)
+            if (asked == setOf(TransferPhase.PREPARE)) {
+                preparations += it.getArgument<String?>(1)
+                val result = preparationGate?.await() ?: TransferPassResult.Done
+                announced--
+                return@doSuspendableAnswer result
+            }
             val pass = CompletableDeferred<TransferPassResult>()
+            if (TransferPhase.UPLOAD in asked) announcedAtUpload += announced
             reaches += MailboxReach.current()
             passes += pass
-            phases += it.getArgument<Set<TransferPhase>>(0)
+            phases += asked
             conversations += it.getArgument<String?>(1)
             pass.await()
         }
@@ -118,7 +138,7 @@ class WhistleTransfersTest {
         runCurrent()
     }
 
-    private val send = setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)
+    private val send = setOf(TransferPhase.UPLOAD)
     private val download = setOf(TransferPhase.DOWNLOAD)
 
     private companion object {
@@ -443,5 +463,60 @@ class WhistleTransfersTest {
 
         assertEquals(4, passes.size)
         assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), conversations.toSet())
+    }
+
+    @Test
+    fun `should read a new pick while the upload of its account is still in flight`() = runTest {
+        val transfers = transfers()
+        transfers.kickAll()
+        runCurrent()
+        assertEquals(1, preparations.size)
+
+        // When - another message is sent in that chat while the upload goes on for minutes
+        transfers.kickAll()
+        runCurrent()
+
+        // Then
+        assertFalse(passesOf(send).single().isCompleted)
+        assertEquals(2, preparations.size)
+    }
+
+    @Test
+    fun `should announce a preparation before the upload beside it looks for what to wait for`() = runTest {
+        preparationGate = CompletableDeferred()
+        val transfers = transfers()
+
+        transfers.kickAll()
+        runCurrent()
+
+        assertEquals(listOf(1), announcedAtUpload)
+    }
+
+    @Test
+    fun `should prepare every chat at once after the PIN, since no network is used for it`() = runTest {
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        transfers.resume()
+        runCurrent()
+
+        assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), preparations.toSet())
+    }
+
+    @Test
+    fun `should take the upload in turn again after a preparation that outlasted what an upload waits`() = runTest {
+        preparationGate = CompletableDeferred()
+        val transfers = transfers()
+        transfers.kickAll()
+        runCurrent()
+        passesOf(send).single().complete(TransferPassResult.Done)
+
+        // When - the transcode goes on past the wait, then ends
+        advanceTimeBy(TransferRunner.PREPARATION_WAIT_MS + 1)
+        preparationGate!!.complete(TransferPassResult.Done)
+        turn()
+
+        // Then
+        assertEquals(2, passesOf(send).size)
     }
 }

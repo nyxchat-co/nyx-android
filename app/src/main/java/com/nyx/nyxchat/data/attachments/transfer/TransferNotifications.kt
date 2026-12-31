@@ -23,7 +23,7 @@ class TransferNotifications @Inject constructor(
     @ApplicationContext private val context: Context,
     private val strings: AppLanguageStrings,
 ) {
-    /** [PrepareService], and the API 26–33 worker while it prepares: "Preparing attachment". */
+    /** [PrepareService]: "Preparing attachment". */
     fun preparing(): Notification = build(R.string.notification_transfer_preparing)
 
     /** The upload job and the worker uploading: "Sending attachment". */

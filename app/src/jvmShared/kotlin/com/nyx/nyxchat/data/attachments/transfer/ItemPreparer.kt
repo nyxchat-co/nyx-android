@@ -104,8 +104,7 @@ import javax.inject.Inject
  * are the output's, and only the output is encrypted, streamed from `tmp/`. The file in `tmp/` is
  * deleted however preparing it ends: encrypted, refused, failed or stopped. The transcode runs the
  * pass's and the session's checks as it goes, so the app lock stops it as it stops a read; it runs
- * in the preparation pass only, under [PrepareService] or the API 26–33 worker, never in an
- * upload job. A refusal of the transcoder fails the item as "Couldn't prepare this item", or
+ * in the preparation pass only, under [PrepareService], never in an upload job. A refusal of the transcoder fails the item as "Couldn't prepare this item", or
  * "Source no longer available" for a source that is gone; so does a guard rejection. A voice note
  * is not prepared here (it is encrypted as a draft as soon as it is recorded): a picked item
  * of that kind fails the same way.

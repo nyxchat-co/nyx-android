@@ -167,11 +167,11 @@ an automatic fetch would tell a sender when the recipient had Nyx open and on wh
   **One source is prepared once**: when the first chat's item is `ENCRYPTED`, the same transaction gives each other
   `PREPARING` item of that source a copy of its ciphertext to be encrypted again from, so each chat gets its own file
   and key, and deleting one message or its chat takes nothing from another. A source is held by one preparation at a
-  time, so passes that run side by side (chats with a mailbox have their own) read it once too. A pass that both prepares
-  and uploads over the main lane (API 26 to 33) first sends the messages that wait for no preparation, then prepares all
-  the others before the first of them uploads; a pass of one conversation keeps the order of its queue. The read grant on
-  a shared item lasts as long as the app's window: it is needed until each item has been prepared once, however many
-  chats take it, and an item not read by then fails as "Source no longer available".
+  time, so passes that run side by side (chats with a mailbox have their own) read it once too. Preparation is a pass of its
+  own beside the one that uploads, on every platform and in each mailbox chat's own loops, so a source that was just picked
+  is read while an upload waits for the network or backs off; the upload waits for what is being prepared. The read grant on
+  a shared item lasts as long as the app's window: it is needed until each item has been prepared once, however many chats
+  take it, and an item not read by then fails as "Source no longer available".
 - **Preparing.** Every still image is decoded and re-encoded (JPEG or PNG), and every video transcoded (H.264,
   AAC), so no source metadata survives. An animated GIF, WebP or PNG of at most 10 MiB is not re-encoded but
   sanitized (below) and sent as an `image` under its animated media type; a larger one goes as a file, as picked. `ContainerMetadataGuard` checks every produced

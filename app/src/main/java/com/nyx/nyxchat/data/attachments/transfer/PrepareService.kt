@@ -21,10 +21,10 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Preparation on API 34+ (`docs/protocols/attachments.md`, "On the device"): a foreground service, so preparing an item the
+ * Preparation on every API level (`docs/protocols/attachments.md`, "On the device"): a foreground service, so preparing an item the
  * user picked, re-encoding a photo, transcoding a video and encrypting either, survives the user
  * leaving the app. A transcode runs here and never in an upload job. Its type is `mediaProcessing`
- * on API 35+ and `dataSync` on API 34; its notification is "Preparing attachment".
+ * on API 35+ and `dataSync` below; its notification is "Preparing attachment".
  *
  * The app starts it while visible, when the user sends; its intent carries nothing. Each start
  * runs one prepare pass over the transfer queue, after the one before it, and the service stops
@@ -75,7 +75,7 @@ class PrepareService : Service() {
         passes++
         scope.launch {
             try {
-                // The service has no platform back-off (API 34+), so a pass that ends wanting another
+                // The service has no platform back-off, so a pass that ends wanting another
                 // try is run again here, as many times as the runner counts a stall before it fails the
                 // message (RETRIES_SPENT): an unreadable pick does not show Preparing until the next
                 // connections and foregroundings have counted the rest. A pass still wanting a try after

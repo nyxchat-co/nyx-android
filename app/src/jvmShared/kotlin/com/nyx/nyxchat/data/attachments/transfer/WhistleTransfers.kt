@@ -75,19 +75,22 @@ internal object NoWhistleTransfers : WhistleTransferDriver {
  *   it), and the next foregrounding starts it again. No platform job, notification or background
  *   work is made for a whistle item: the platform scheduler is never asked, so a whistle's
  *   transfer outlives neither the foreground nor the process.
- * - **Two loops for each account.** What sends (the preparation, the upload and the descriptor) and
+ * - **Three loops for each account.** The preparation, what sends (the upload and the descriptor) and
  *   what a tap started (the download) run as passes of their own, as the main account's jobs do, so
- *   a tap does not wait behind an upload that takes minutes. An account has two places on the onion
- *   relay, an upload and a download, and the two loops are what use both. Each whistle thread's
- *   account has its own pair, made when [TransferRunner.conversationsWithWork] first names its conversation, so one
+ *   a tap does not wait behind an upload that takes minutes, and a source that was just picked is read
+ *   while its read grant lasts. An account has two places on the onion relay, an upload and a
+ *   download, and the two loops that use the network are what use both. Each whistle thread's
+ *   account has its own three, made when [TransferRunner.conversationsWithWork] first names its conversation, so one
  *   account's long upload holds nothing of another's, and an account never has more than its two
  *   places at work.
+ * - **The preparation takes no turn**, since it uses no network. It is announced to the runner before it is woken
+ *   ([TransferRunner.expectPreparation]), so an upload that runs meanwhile waits for what it makes.
  * - **One account's event runs that account's passes alone.** [kick] names the chat the work is in, and an
  *   authentication of a whistle link or a mailbox link, which is what a descriptor, a grant or a delete that found
  *   no link was waiting for, wakes the loops of the conversations of that DID. One pass at a
  *   time in each loop: a kick during a pass makes it go over the queue once more.
  * - **The PIN, a foregrounding and a retry take the conversations in turn** ([ChatSpacing], at Maximum): one runs its
- *   passes to their end, and the next that can use the network follows a gap of 2 to 30 s. A whistle account takes that gap at every level.
+ *   network passes to their end, and the next that can use the network follows a gap of 2 to 30 s. A whistle account takes that gap at every level.
  * - **A mailbox chat's link is dialled only for what the person did in that chat.** Every other pass of it is under a
  *   [MailboxReach] of its DID, so its grant is asked on a link that is up and no link is woken; the sweep dials the
  *   mailbox that still owes something, and its authentication runs the passes. A whistle account's pass wakes its link,
@@ -139,6 +142,11 @@ class WhistleTransfers internal constructor(
     private inner class Loop(val conversationId: String, val phases: Set<TransferPhase>) {
         val wakeUps = Channel<Unit>(Channel.CONFLATED)
 
+        val prepares = TransferPhase.PREPARE in phases
+
+        /** The runner was told of a preparation that the next pass of this loop is. */
+        val announced = AtomicBoolean(false)
+
         /** The person did something in this chat since the last pass began. */
         val asked = AtomicBoolean(false)
 
@@ -146,9 +154,12 @@ class WhistleTransfers internal constructor(
         @Volatile private var retry: Job? = null
 
         suspend fun runPass(account: BlobAccount?) {
-            if (!session.checkSessionUsable()) return
+            // A preparation was announced and is ended by the runner, which checks the session itself
+            if (!prepares && !session.checkSessionUsable()) return
             // What the person did not ask for wakes no mailbox
             val reach = account?.takeIf { !asked.getAndSet(false) && it.mailbox }?.let { MailboxReach(it.did) }
+            // An upload waits for a preparation no longer than this, and then ends without its item
+            val outlasting = if (prepares) scope.launch { delay(TransferRunner.PREPARATION_WAIT_MS) } else null
             val result = try {
                 withContext(reach ?: EmptyCoroutineContext) { runner.get().run(phases, conversationId = conversationId) }
             } catch (e: CancellationException) {
@@ -158,20 +169,27 @@ class WhistleTransfers internal constructor(
                 Logger.e(TAG, "Whistle transfer pass failed: ${e.javaClass.simpleName}")
                 TransferPassResult.Retry(RETRY_AFTER_ERROR_MS)
             }
+            if (outlasting?.isCompleted == true) sendInTurn(conversationId)
+            outlasting?.cancel()
             if (result is TransferPassResult.Retry) {
                 // One wait at a time: a pass that ends asking again replaces the one before
                 retry?.cancel()
                 retry = scope.launch {
                     delay(result.afterMs.coerceIn(MIN_RETRY_MS, MAX_RETRY_MS))
-                    // Not before Tor is ready: a retry that ran while it was not would spend the item's passes on the outage
-                    torStatus.first { it == TorStatus.Ready }
-                    takeInTurn(this@Loop)
+                    if (prepares) {
+                        wake(this@Loop)
+                        sendInTurn(conversationId)
+                    } else {
+                        // Not before Tor is ready: a retry that ran while it was not would spend the item's passes on the outage
+                        torStatus.first { it == TorStatus.Ready }
+                        takeInTurn(this@Loop)
+                    }
                 }
             }
         }
     }
 
-    /** The two loops of each conversation that had work, by conversation id. */
+    /** The loops of each conversation that had work, by conversation id, the preparation's first. */
     private val loops = ConcurrentHashMap<String, List<Loop>>()
 
     /** The loops whose conversation waits for its turn, oldest first. */
@@ -191,7 +209,7 @@ class WhistleTransfers internal constructor(
             if (conversationId !in working()) return@launch
             for (loop in loopsOf(conversationId)) {
                 if (asked) loop.asked.set(true)
-                loop.wakeUps.trySend(Unit)
+                wake(loop)
             }
         }
     }
@@ -239,10 +257,21 @@ class WhistleTransfers internal constructor(
         scope.launch {
             val working = working()
             if (working.isEmpty()) return@launch
+            val (preparing, onNetwork) = working.flatMap { loopsOf(it) }.partition { it.prepares }
+            preparing.forEach(::wake)
             gapOwed.set(true)
-            takeInTurn(*working.flatMap { loopsOf(it) }.toTypedArray())
+            takeInTurn(*onNetwork.toTypedArray())
         }
     }
+
+    /** Wakes [loop] now. A preparation is announced first, so an upload woken after it waits for what it makes. */
+    private fun wake(loop: Loop) {
+        if (loop.prepares && loop.announced.compareAndSet(false, true)) runner.get().expectPreparation()
+        loop.wakeUps.trySend(Unit)
+    }
+
+    /** Puts the upload of [conversationId] in the turns, for what a preparation made after its last pass had ended. */
+    private fun sendInTurn(conversationId: String) = takeInTurn(*loopsOf(conversationId).filter { it.phases == SEND_PHASES }.toTypedArray())
 
     private fun takeInTurn(vararg waiting: Loop) {
         synchronized(due) { due += waiting }
@@ -272,18 +301,22 @@ class WhistleTransfers internal constructor(
     private fun wakeAccount(did: String) {
         scope.launch {
             for (conversationId in working()) {
-                if (accountOf(conversationId)?.did == did) loopsOf(conversationId).forEach { it.wakeUps.trySend(Unit) }
+                if (accountOf(conversationId)?.did == did) loopsOf(conversationId).forEach(::wake)
             }
         }
     }
 
-    /** The two loops of [conversationId], started when first asked for. */
+    /** The loops of [conversationId], started when first asked for. */
     private fun loopsOf(conversationId: String): List<Loop> = synchronized(loops) {
         loops.getOrPut(conversationId) {
-            listOf(Loop(conversationId, SEND_PHASES), Loop(conversationId, DOWNLOAD_PHASES)).onEach { loop ->
+            listOf(Loop(conversationId, PREPARE_PHASES), Loop(conversationId, SEND_PHASES), Loop(conversationId, DOWNLOAD_PHASES)).onEach { loop ->
                 scope.launch {
-                    for (wake in loop.wakeUps) {
-                        if (!enabled.get() || !visibility.isVisible()) continue
+                    for (signal in loop.wakeUps) {
+                        val announced = loop.announced.getAndSet(false)
+                        if (!enabled.get() || !visibility.isVisible()) {
+                            if (announced) runner.get().preparationNotStarted()
+                            continue
+                        }
                         loop.runPass(accountOf(conversationId))
                     }
                 }
@@ -311,14 +344,15 @@ class WhistleTransfers internal constructor(
     /** Stops what runs and forgets what waited for a turn or to dial: the next foregrounding reads the queue again. */
     private fun pause() {
         synchronized(due) { due.clear() }
-        loops.values.forEach { pair -> pair.forEach { it.asked.set(false) } }
+        loops.values.forEach { ofChat -> ofChat.forEach { it.asked.set(false) } }
         if (started.get()) runner.get().cancelRunning()
     }
 
     private companion object {
         const val TAG = "WhistleTransfers"
 
-        val SEND_PHASES = setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)
+        val PREPARE_PHASES = setOf(TransferPhase.PREPARE)
+        val SEND_PHASES = setOf(TransferPhase.UPLOAD)
         val DOWNLOAD_PHASES = setOf(TransferPhase.DOWNLOAD)
 
         const val RETRY_AFTER_ERROR_MS = 30_000L

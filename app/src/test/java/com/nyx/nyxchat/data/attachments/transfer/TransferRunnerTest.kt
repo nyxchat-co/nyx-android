@@ -204,7 +204,7 @@ class TransferRunnerTest {
         sources.add(SOURCE, ByteArray(5_000) { 3 })
         database.attachmentDao().insertAttachments(listOf(testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE)))
 
-        // When - the API 26-33 job, which does both phases
+        // When - one pass of both phases
         val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
 
         // Then - the file is on the device and nothing left it
@@ -540,6 +540,9 @@ class TransferRunnerTest {
         assertEquals(listOf("whistle-message-1", "whistle-message-2", "whistle-message-3"), dispatched)
     }
 
+    /** The phases in order, a run of one phase taken once. */
+    private fun turns(phases: List<TransferPhase>) = phases.filterIndexed { index, phase -> index == 0 || phases[index - 1] != phase }
+
     @Test
     fun `should leave every other conversation's message alone in a pass given one conversation`() = runTest {
         // Given
@@ -773,7 +776,7 @@ class TransferRunnerTest {
         uploads.putAnswers += BlobPutResult.Complete
         val phases = mutableListOf<TransferPhase>()
 
-        // When - the API 26-33 job, which does both
+        // When - one pass of both phases
         val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)) { phases += it }
 
         // Then
@@ -785,38 +788,31 @@ class TransferRunnerTest {
     }
 
     @Test
-    fun `should send what is ready, then prepare every queued message before the next upload, in a pass that does both`() = runTest {
-        // Given - a share to two chats, on a single worker, and a newer message that waits for no preparation
-        val other = "content://com.example.documents/document/43"
+    fun `should read an unread pick while the upload of a ready message waits for the socket`() = runTest {
+        // Given - offline: a newer message is ready to go, and an older one still has to be read from the other app
         sources.add(SOURCE, ByteArray(5_000) { 3 })
-        sources.add(other, ByteArray(5_000) { 4 })
+        connected.value = false
         database.messageDao().insertMessage(testMessage(SECOND_MESSAGE_ID, timestamp = 2_000))
-        database.messageDao().insertMessage(testMessage("message-3", timestamp = 3_000))
-        ciphertextFile(File(noBackupDir, "attachments"), "third.nyxb", NyxBlob.ciphertextSize(PADDED))
+        ciphertextFile(File(noBackupDir, "attachments"), LOCAL_FILE, NyxBlob.ciphertextSize(PADDED))
         database.attachmentDao().insertAttachments(
             listOf(
-                testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
-                testItem("item-2", SECOND_MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = other),
-                testItem("item-3", "message-3", TransferState.ENCRYPTED, paddedSize = PADDED, localFile = "third.nyxb", blobKey = ByteArray(32), digest = ByteArray(32)),
+                testItem(ITEM_ID, MESSAGE_ID, TransferState.ENCRYPTED, paddedSize = PADDED, localFile = LOCAL_FILE, blobKey = ByteArray(32), digest = ByteArray(32)),
+                testItem("item-2", SECOND_MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
             ),
         )
-        for (blobId in listOf(TEST_BLOB_ID, "iy7Z1u_E9jHEhjwiMU7tpg", "kR8v3mTqX2dLw9bYc4nHfA")) {
-            grants.grant(blobId = blobId)
-            uploads.putAnswers += BlobPutResult.Complete
-        }
-        val phases = mutableListOf<TransferPhase>()
+        grants.grant()
+        uploads.putAnswers += BlobPutResult.Complete
+        val runner = runner()
 
-        // When
-        val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)) { phases += it }
+        // When - the two jobs, side by side
+        val upload = async { runner.run(setOf(TransferPhase.UPLOAD)) }
+        val preparation = runner.run(setOf(TransferPhase.PREPARE))
 
-        // Then
-        assertEquals(TransferPassResult.Done, result)
-        assertEquals(listOf(TransferPhase.UPLOAD, TransferPhase.PREPARE, TransferPhase.UPLOAD), turns(phases))
-        assertEquals(listOf("message-3", MESSAGE_ID, SECOND_MESSAGE_ID), dispatched)
+        // Then - the pick is read, whatever the upload is waiting for
+        assertEquals(TransferPassResult.Done, preparation)
+        assertEquals(TransferState.ENCRYPTED.name, database.attachmentDao().getAttachment("item-2")!!.transferState)
+        assertEquals(TransferPassResult.WaitForConnection, upload.await())
     }
-
-    /** The phases in order, a run of one phase taken once. */
-    private fun turns(phases: List<TransferPhase>) = phases.filterIndexed { index, phase -> index == 0 || phases[index - 1] != phase }
 
     @Test
     fun `should leave an item to prepare alone in a pass that only uploads`() = runTest {
@@ -849,7 +845,7 @@ class TransferRunnerTest {
         assertEquals(0, transcoder.transcodes.size)
         assertEquals(TransferState.PREPARING.name, itemState())
 
-        // When - the preparation (PrepareService on API 34+, the worker below)
+        // When - the preparation (PrepareService)
         val preparation = runner().run(setOf(TransferPhase.PREPARE))
 
         // Then
@@ -1230,7 +1226,7 @@ class TransferRunnerTest {
         sources.onOpen = { _, _ -> throw IOException("provider failed") }
         database.attachmentDao().insertAttachments(listOf(testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 10, sourceUri = SOURCE)))
 
-        // When - the API 26-33 worker, which does both phases and has WorkManager's back-off
+        // When - a pass of both phases, under a job with a back-off of its own
         val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
 
         // Then

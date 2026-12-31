@@ -538,7 +538,7 @@ class TransferManager internal constructor(
     }
 
     /**
-     * A pass that only prepared ended ([PrepareService], API 34+): what it prepared goes on to the
+     * A pass that only prepared ended ([PrepareService]): what it prepared goes on to the
      * upload. The upload pass still running takes it; when none runs, as when
      * it stopped waiting for a long preparation, a new upload job is scheduled, or, outside
      * visibility, the next connection or foregrounding schedules it.
