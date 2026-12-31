@@ -14,6 +14,9 @@ internal class FakeKeyValueStore : KeyValueStore {
     var readFails = false
     var commitFails = false
 
+    /** How many writes have reached the preferences: a process that dies between two has one without the other. */
+    var writes = 0
+
     private fun read(key: String, default: Any?): Any? {
         if (readFails) throw IllegalStateException("The preferences cannot be read")
         return if (values.containsKey(key)) values[key] else default
@@ -45,6 +48,7 @@ internal class FakeKeyValueStore : KeyValueStore {
         }
 
         override fun apply() {
+            writes++
             if (clear) values.clear()
             removed.forEach(values::remove)
             values.putAll(puts)

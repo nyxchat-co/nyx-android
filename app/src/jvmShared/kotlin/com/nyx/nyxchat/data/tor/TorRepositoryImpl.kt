@@ -25,6 +25,7 @@ import javax.inject.Singleton
 class TorRepositoryImpl @Inject constructor(
     private val controller: TorController,
     private val store: TorBridgeStore,
+    private val network: TorNetwork,
 ) : TorRepository {
 
     // The screens that hold Tor; SETTINGS is held while any is here, unless a reset or stop dropped it. A late release of one gone must not end another's hold.
@@ -34,6 +35,8 @@ class TorRepositoryImpl @Inject constructor(
     override val state: Flow<TorState> get() = combine(controller.status, controller.route) { status, route -> status.toState(route) }
 
     override val route: Flow<TorRouteState> get() = controller.route.map { it.toState() }
+
+    override val networkChanges: Flow<Unit> get() = network.changes
 
     override fun bridges(): TorBridgeConfig = TorBridgeConfig(store.savedLines())
 
