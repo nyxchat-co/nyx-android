@@ -119,7 +119,7 @@ class GroupRingKeysTest {
         advanceTimeBy(SETTLED)
         rosters.value = listOf("g1 a", "g1 b")
         advanceTimeBy(SETTLED)
-        assertEquals(listOf("withdraw", "advertise did of g1", "advertise did of boxed"), taken())
+        assertEquals(listOf("withdraw", "advertise did of g1"), taken())
 
         level.value = PrivacyLevel.TOR
         advanceTimeBy(SETTLED)

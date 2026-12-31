@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.sync
 
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.sync.SyncItem
@@ -8,7 +9,7 @@ import org.json.JSONObject
 
 /** A wire that records what it was asked to send and answers [result]. */
 class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
-    class Sent(val envelope: String, val from: String, val to: String, val dial: Boolean) {
+    class Sent(val envelope: String, val from: String, val to: String, val dial: Boolean, val reach: MailboxReach? = null) {
         val items: List<SyncItem> get() = SyncWire.parse(JSONObject(envelope).get("body"))
     }
 
@@ -18,7 +19,7 @@ class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
     val held = mutableSetOf<String>()
 
     override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
-        sent += Sent(envelope, from, to, dial)
+        sent += Sent(envelope, from, to, dial, MailboxReach.current())
         return if (to in held) WireResult.HELD else result
     }
 }

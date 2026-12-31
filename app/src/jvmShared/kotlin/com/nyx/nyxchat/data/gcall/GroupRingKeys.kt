@@ -84,7 +84,11 @@ class GroupRingKeys @Inject internal constructor(
     }
 
     private suspend fun withdraw() {
-        if (keys.get().withdraw() > 0) members.get().getAllOurGroupDids().forEach(advertiser.get()::advertiseLater)
+        if (keys.get().withdraw() == 0) return
+        // A mailbox is skipped here as in the pass above: advertising them together would tie them in time
+        for (ours in members.get().getAllOurGroupDids()) {
+            if (!mailboxes.isMailboxOrUnknown(ours)) advertiser.get().advertiseLater(ours)
+        }
     }
 
     private suspend fun guarded(work: suspend () -> Unit) {

@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.data.navia
 
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.CoroutineContext
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.repository.ReceiveDidAttributesReader
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -140,9 +143,14 @@ class MediatorAuthAdvertiser @Inject constructor(
      * DID, and the next re-advertise pass, or the mediator's 30-day purge for a DID nothing
      * receives on any more, covers it.
      */
-    fun advertiseLater(did: String) {
+    fun advertiseLater(did: String) = advertiseIn(EmptyCoroutineContext, did)
+
+    /** [advertiseLater] from work that a mailbox bounds: the launched advertise stays within [reach]. */
+    fun advertiseLater(did: String, reach: MailboxReach) = advertiseIn(reach, did)
+
+    private fun advertiseIn(context: CoroutineContext, did: String) {
         if (did.isBlank()) return
-        scope.launch {
+        scope.launch(context) {
             if (advertise(did, AdvertiseRequest.Changed) is Result.Error) {
                 Logger.d(TAG, "The advertise of a changed DID did not go through")
             }
@@ -297,4 +305,10 @@ class MediatorAuthAdvertiser @Inject constructor(
         const val FIELD_CALL = "call"
         const val FIELD_CALL_AUTH = "call_auth"
     }
+}
+
+/** [MediatorAuthAdvertiser.advertiseLater] that keeps the caller's [MailboxReach], when one bounds it. */
+internal suspend fun MediatorAuthAdvertiser.advertiseLaterWithin(did: String) {
+    val reach = MailboxReach.current()
+    if (reach == null) advertiseLater(did) else advertiseLater(did, reach)
 }

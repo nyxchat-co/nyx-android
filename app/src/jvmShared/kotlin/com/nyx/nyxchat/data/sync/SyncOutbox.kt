@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
+import kotlin.coroutines.EmptyCoroutineContext
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -89,6 +91,7 @@ class SyncOutbox internal constructor(
     private val scope: CoroutineScope? = null,
     private val joining: () -> Boolean = { false },
     private val mailboxes: MailboxHold = MailboxHold.None,
+    private val spacing: ChatSpacing = ChatSpacing.None,
     private val clock: () -> Long,
 ) : SentSync {
 
@@ -105,7 +108,8 @@ class SyncOutbox internal constructor(
         progress: JoinProgress,
         clock: StorageClock,
         mailboxes: MailboxHold,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, clock::nowMillis)
+        spacing: ChatSpacing,
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, clock::nowMillis)
 
     private val passLock = Mutex()
     private val revLock = Mutex()
@@ -118,14 +122,41 @@ class SyncOutbox internal constructor(
         val conv = if (note) Conversation.NOTE_TO_SELF_SYNC_ID else conversationId
         // A chat the other device does not know yet goes ahead of its first message; the note is every device's own
         if (!note) announceContacts(conversationId)
-        if (enqueue(SyncItem.Sent(conv, inner))) passChat(conv)
+        if (enqueue(SyncItem.Sent(conv, inner))) {
+            if (note) passNote() else passChat(conv)
+        }
+    }
+
+    /**
+     * A note to self goes on the link pair of every other device. At Maximum those are mailboxes of their own, so the devices
+     * after the first follow it a gap apart ([ChatSpacing]), without holding up the person's send.
+     */
+    private suspend fun passNote() {
+        val devices = dao.ownDevices()
+        if (!routes.perConversation() || devices.size < 2) return passChat(Conversation.NOTE_TO_SELF_SYNC_ID)
+        val frame = Trigger.Frame(Conversation.NOTE_TO_SELF_SYNC_ID, dial = false)
+        pass(frame, only = devices.first().id)
+        val others: suspend () -> Unit = {
+            guarded {
+                for (device in devices.drop(1)) {
+                    spacing.next()
+                    pass(frame, only = device.id)
+                }
+            }
+        }
+        if (scope == null) others() else scope.launch(MailboxReach.current() ?: EmptyCoroutineContext) { others() }
     }
 
     /** Reads the mailboxes of [conversationId] while it stands: once it is deleted nothing else names them. */
     override suspend fun chatDeleting(conversationId: String) = guarded {
         if (!routes.perConversation()) return@guarded
-        gone[conversationId] = dao.ownDevices().mapNotNull { device -> routes.pairOf(device, conversationId)?.let { device.id to it } }.toMap()
+        gone[conversationId] = viaFor(conversationId)
     }
+
+    /** The mailboxes, ours and each device's, of [conversationId] as they are now, for a row that outlives the chat. */
+    private suspend fun viaFor(conversationId: String): Map<String, Via> = dao.ownDevices().mapNotNull { device ->
+        routes.pairOf(device, conversationId)?.let { (ours, theirs) -> device.id to Via(ours, theirs, mailbox = mailboxes.holds(ours)) }
+    }.toMap()
 
     /**
      * The chat [conversationId] was deleted for everyone here: the other devices delete it as the peer's own `chat-delete` would.
@@ -143,7 +174,8 @@ class SyncOutbox internal constructor(
     }
 
     override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) {
-        if (routes.perConversation()) return dropLeavesOf(groupId)
+        // At Maximum the leave was queued before the group went, with its mailboxes: one with none has nothing to leave on
+        if (routes.perConversation()) return dropLeavesOf(groupId) { !JSONObject(it.item).has(VIA) }
         queueLeave(groupId, erase, heard)
     }
 
@@ -151,18 +183,24 @@ class SyncOutbox internal constructor(
         if (!routes.perConversation()) return@guarded
         // One queued by a leave that was cut off is replaced
         dropLeavesOf(groupId)
-        // The person's own leave, which closes the mailbox behind it: its link is dialled
-        if (queueLeave(groupId, erase, heard)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(groupId, dial = true)) }
+        // The person's own leave, which closes the mailbox behind it: its link is dialled. One that does not go stays with
+        // its mailboxes ([VIA]), which live until it went
+        if (queueLeave(groupId, erase, heard, viaFor(groupId))) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(groupId, dial = true)) }
     }
 
-    private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?): Boolean {
+    private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?, via: Map<String, Via> = emptyMap()): Boolean {
         if (heard != null && !directory.isMain()) return false
-        return enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard))
+        return enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard), via)
     }
 
-    /** The leaves of [groupId] that did not go: the mailbox they would have gone on closes with the group. */
-    private suspend fun dropLeavesOf(groupId: String) {
-        for ((row, item) in leaveRows()) if (item.conv == groupId) dao.removeSyncItem(row.id)
+    override suspend fun actSent(conversationId: String) = guarded {
+        withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(conversationId, dial = true)) }
+        Unit
+    }
+
+    /** Drops the queued leaves of [groupId] that [which] names. */
+    private suspend fun dropLeavesOf(groupId: String, which: (SyncOutboxEntity) -> Boolean = { true }) {
+        for ((row, item) in leaveRows()) if (item.conv == groupId && which(row)) dao.removeSyncItem(row.id)
     }
 
     override suspend fun queuedLeaves(): List<QueuedLeave> = leaveRows().map { (_, item) ->
@@ -345,7 +383,10 @@ class SyncOutbox internal constructor(
     }
 
     /** The mailboxes of the chats being deleted, by chat and device, read while the chats stood. */
-    private val gone = java.util.concurrent.ConcurrentHashMap<String, Map<String, Pair<String, String>>>()
+    private val gone = java.util.concurrent.ConcurrentHashMap<String, Map<String, Via>>()
+
+    /** The mailboxes a queued row of a chat that is gone leaves on, and whether ours was held, a mailbox, when they were read. */
+    private class Via(val ours: String, val theirs: String, val mailbox: Boolean)
 
     /** What made a pass, which says what it may write out of a held mailbox of ours. */
     private sealed interface Trigger {
@@ -395,18 +436,29 @@ class SyncOutbox internal constructor(
         is Trigger.Person -> true.takeIf { conversation == null && (trigger.deviceId == null || trigger.deviceId == device.id) }
     }
 
-    /** One pass over the devices. Nothing leaves while the main device is thought replaced. */
-    private suspend fun pass(trigger: Trigger) {
+    /**
+     * One pass over the devices, or over [only] one. Nothing leaves while the main device is thought replaced.
+     *
+     * Under a bound [MailboxReach] what runs was caused by a frame of a mailbox, or is a turn that dials nothing: a send's
+     * frame loses its dial and keeps the reach, and nothing is written outside the mailbox it arrived on.
+     */
+    private suspend fun pass(trigger: Trigger, only: String? = null) {
         if (mainReplaced.isReplaced.value) return
         val reach = MailboxReach.current()
-        val taken = if (trigger is Trigger.Person && reach != null) Trigger.Caused(reach.mailbox) else trigger
+        val taken = when {
+            reach == null -> trigger
+            trigger is Trigger.Person -> Trigger.Caused(reach.mailbox)
+            trigger is Trigger.Frame -> Trigger.Frame(trigger.conversation, dial = false)
+            else -> trigger
+        }
         // What a pass may send is what its trigger takes, whoever happens to run it
-        withContext(MailboxReach.Unbound) {
+        withContext(if (reach != null && taken is Trigger.Frame) reach else MailboxReach.Unbound) {
             passLock.withLock {
                 dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 for (device in dao.ownDevices()) {
-                    if (!deliver(device, taken)) break
+                    if (only != null && device.id != only) continue
+                    if (!deliver(device, taken, from = reach?.mailbox)) break
                 }
             }
         }
@@ -445,7 +497,7 @@ class SyncOutbox internal constructor(
      * of the two devices, one chat to a frame; the rest goes on the link pair, one root to a frame. A held mailbox that is down
      * holds its own items only, and the pass goes on.
      */
-    private suspend fun deliver(device: OwnDeviceEntity, trigger: Trigger): Boolean {
+    private suspend fun deliver(device: OwnDeviceEntity, trigger: Trigger, from: String?): Boolean {
         val rows = dao.syncItemsOf(device.id)
         if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(rows, device.linkOurDid, device.linkPeerDid)
         for ((scope, group) in rows.groupBy(::scopeOf)) {
@@ -453,8 +505,9 @@ class SyncOutbox internal constructor(
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
             val linkPair = device.linkOurDid to device.linkPeerDid
             val named = if (conversation == null || conversation == Conversation.NOTE_TO_SELF_SYNC_ID) linkPair else routes.pairOf(device, conversation)
-            val pair = named ?: viaOf(group)
-            if (named == null && pair != null && !mailboxes.holds(pair.first)) {
+            val via = if (named == null) viaOf(group) else null
+            val pair = named ?: via?.let { it.ours to it.theirs }
+            if (via != null && via.mailbox && !mailboxes.holds(via.ours)) {
                 // The mailbox the row was to leave from is gone for good, and no other carries a chat's item
                 group.forEach { dao.removeSyncItem(it.id) }
                 continue
@@ -464,12 +517,15 @@ class SyncOutbox internal constructor(
                 group.filter { SyncWire.parseItem(it.item) is SyncItem.Recv }.forEach { dao.removeSyncItem(it.id) }
                 continue
             }
+            // A report of this device's keys names a mailbox just made: it waits for the pair's own link
+            val rows = if (trigger is Trigger.Caused) group.filterNot(::isKeysReport) else group
             if (!mailboxes.holds(pair.first)) {
-                if (trigger.takes(conversation) && !sendRows(group, pair.first, pair.second)) return false
+                // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
+                if (from == null && trigger.takes(conversation) && !sendRows(rows, pair.first, pair.second)) return false
                 continue
             }
             val dial = heldDial(trigger, device, conversation, pair.first) ?: continue
-            val due = if (trigger is Trigger.LinkUp) group.filter { it.queuedAt <= trigger.queuedBy } else group
+            val due = if (trigger is Trigger.LinkUp) rows.filter { it.queuedAt <= trigger.queuedBy } else rows
             sendRows(due, pair.first, pair.second, dial)
         }
         return true
@@ -488,10 +544,12 @@ class SyncOutbox internal constructor(
         return true
     }
 
-    /** The mailboxes, ours and theirs, a row of a deleted chat keeps, or null. */
-    private fun viaOf(rows: List<SyncOutboxEntity>): Pair<String, String>? = rows.firstNotNullOfOrNull { row ->
-        JSONObject(row.item).optJSONArray(VIA)?.let { it.getString(0) to it.getString(1) }
+    /** The mailboxes a row of a chat that is gone keeps, or null. */
+    private fun viaOf(rows: List<SyncOutboxEntity>): Via? = rows.firstNotNullOfOrNull { row ->
+        JSONObject(row.item).optJSONArray(VIA)?.let { Via(it.getString(0), it.getString(1), mailbox = it.optBoolean(2, true)) }
     }
+
+    private fun isKeysReport(row: SyncOutboxEntity): Boolean = (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
 
     /** What one frame may carry at Maximum: the items of one chat, or the linking items of one root, or the rest. */
     private data class Scope(val conversation: String?, val key: String)
@@ -541,7 +599,7 @@ class SyncOutbox internal constructor(
      * place of the one still queued for its chat when it is later, and a `settings` item takes the place of the
      * queued one with the name or level it does not carry itself.
      */
-    private suspend fun enqueue(item: SyncItem, via: Map<String, Pair<String, String>> = emptyMap()): Boolean {
+    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap()): Boolean {
         val devices = dao.ownDevices()
         if (devices.isEmpty()) return false
         val main = directory.isMain()
@@ -555,7 +613,7 @@ class SyncOutbox internal constructor(
                 item is SyncItem.Settings -> (waiting.second as SyncItem.Settings).let { before -> SyncItem.Settings(item.rev, item.name ?: before.name, item.level ?: before.level) }
                 else -> item
             }
-            val json = SyncWire.encode(next).also { encoded -> via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.first, it.second))) } }.toString()
+            val json = SyncWire.encode(next).also { encoded -> via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) } }.toString()
             if (waiting == null && dao.countSyncItem(device.id, json) > 0) continue
             waiting?.let { dao.removeSyncItem(it.first) }
             dao.enqueueSync(SyncOutboxEntity(ownDeviceId = device.id, item = json, queuedAt = clock()))

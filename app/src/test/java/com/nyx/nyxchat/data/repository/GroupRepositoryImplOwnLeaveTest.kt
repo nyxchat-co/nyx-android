@@ -351,8 +351,9 @@ class GroupRepositoryImplOwnLeaveTest {
 
         repository.leaveGroup(GROUP_ID, heard = HeardAction("new", joinedAt)).getOrThrow()
 
-        // The members are told when the group's link comes up
+        // The members are told when the group's link comes up, and no advertise is raised for the mailbox meanwhile
         verify(webSocketRepository, never()).sendRouted(any())
+        verify(mediatorAuthAdvertiser, never()).advertiseLater(OUR_GROUP_DID)
         assertEquals(2, database.groupLeaveOutboxDao().getQueued(GROUP_ID).size)
     }
 

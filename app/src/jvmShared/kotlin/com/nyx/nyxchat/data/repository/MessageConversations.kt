@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.data.navia.advertiseLaterWithin
 import com.nyx.nyxchat.data.local.database.entity.ChatDeleteOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -172,7 +173,7 @@ internal suspend fun MessageRepositoryImpl.mergePendingDirect(conversationId: St
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()
     } ?: return false
     // The removed row counts as deleted: its DID gets the closing advertise (`docs/protocols/push.md`, "Advertise attributes and hints")
-    mediatorAuthAdvertiser.advertiseLater(removedDid)
+    mediatorAuthAdvertiser.advertiseLaterWithin(removedDid)
     return true
 }
 
@@ -279,7 +280,7 @@ private suspend fun MessageRepositoryImpl.advertiseChanged(did: String, endsWhis
         return
     }
     when {
-        !whistle -> mediatorAuthAdvertiser.advertiseLater(did)
+        !whistle -> mediatorAuthAdvertiser.advertiseLaterWithin(did)
         endsWhistleLink -> whistleWire.retire(did)
     }
 }

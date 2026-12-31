@@ -1251,7 +1251,10 @@ class ControlOutboxRepositoryImpl internal constructor(
 
         /** A frame from [ourDid] was held. False when the pass is to end; a held mailbox holds its own chat only. */
         fun blocked(ourDid: String): Boolean {
-            if (ourDid in mailboxes) return down.add(ourDid) || true
+            if (ourDid in mailboxes) {
+                down.add(ourDid)
+                return true
+            }
             held = true
             return false
         }

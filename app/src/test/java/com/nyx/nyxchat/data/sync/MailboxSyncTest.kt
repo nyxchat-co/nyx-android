@@ -1,5 +1,12 @@
 package com.nyx.nyxchat.data.sync
 
+import kotlin.random.Random
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.CoroutineScope
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
@@ -77,7 +84,11 @@ class MailboxSyncTest {
     }
 
     /** Every `did:mb:` DID of ours is a mailbox at Maximum. */
-    private fun outbox(routes: SyncRoutes) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, mailboxes = MailboxHold { it.startsWith("did:mb:") }) { now }
+    /** Mailboxes of ours that are no more. */
+    private val goneMailboxes = mutableSetOf<String>()
+
+    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None) =
+        SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing) { now }
 
     private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
 
@@ -396,7 +407,7 @@ class MailboxSyncTest {
     }
 
     @Test
-    fun `a leave goes to our other devices before the group's mailbox closes, and one that did not go is dropped with it`() = runTest {
+    fun `a leave goes to our other devices before the group's mailbox closes, and one with no mailbox to name is dropped with it`() = runTest {
         pairWith(otherIsMain = false)
         val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
 
@@ -407,9 +418,11 @@ class MailboxSyncTest {
         assertEquals("told once", 1, wire.sent.size)
 
         wire.result = WireResult.HELD
-        outbox.leaving("c1", erase = false)
+        // A leave that had no mailbox to name has nothing to leave on once the group is gone
+        val unnamed = outbox(Routes(emptyMap()))
+        unnamed.leaving("c2", erase = false)
         assertEquals(1, database.deviceDao().syncItemsOf("d1").size)
-        outbox.groupLeft("c1", erase = false)
+        unnamed.groupLeft("c2", erase = false)
         assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
     }
 
@@ -463,5 +476,103 @@ class MailboxSyncTest {
         applier.apply("did:peer:root1", "did:peer:root1", body(readItem("c1")))
 
         assertTrue(store.reads.isEmpty())
+    }
+
+    @Test
+    fun `a sync frame that came on a chat's mailbox writes nothing on a link pair that is no mailbox`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(LinkItems.bare(LinkItems.UNLINK)))
+
+        withContext(MailboxReach("did:mb:ours1")) { handler(outbox).handleMessage(arrived) }
+
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `a chat deleted for everyone before it moved to a mailbox still tells the other device`() = runTest {
+        pairWith(otherIsMain = false)
+        val mapped = mutableMapOf("c1" to ("did:peer:ours1" to "did:peer:theirs1"))
+        val outbox = outbox(Routes(mapped))
+
+        outbox.chatDeleting("c1")
+        mapped.clear()
+        outbox.chatDeleted("c1")
+
+        assertEquals(listOf("did:peer:ours1" to "did:peer:theirs1"), wire.sent.map { it.from to it.to })
+        assertTrue(owedTypes().isEmpty())
+    }
+
+    @Test
+    fun `the delete of a chat whose mailbox is gone for good is dropped`() = runTest {
+        pairWith(otherIsMain = false)
+        val mapped = mutableMapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))
+        val outbox = outbox(Routes(mapped))
+        outbox.chatDeleting("c1")
+        mapped.clear()
+        goneMailboxes += "did:mb:ours1"
+
+        outbox.chatDeleted("c1")
+
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(owedTypes().isEmpty())
+    }
+
+    @Test
+    fun `a leave whose link was down is kept with its mailbox and leaves once that is up`() = runTest {
+        pairWith(otherIsMain = false)
+        val mapped = mutableMapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))
+        val outbox = outbox(Routes(mapped))
+        wire.held += "did:mb:theirs1"
+        outbox.leaving("c1", erase = true)
+        mapped.clear()
+        outbox.groupLeft("c1", erase = true)
+        wire.held.clear()
+        wire.sent.clear()
+
+        outbox.fromMailbox("did:mb:ours1", queuedBy = now)
+
+        assertEquals(listOf("did:mb:ours1" to "did:mb:theirs1"), wire.sent.map { it.from to it.to })
+        assertTrue(owedTypes().isEmpty())
+    }
+
+    @Test
+    fun `a leave heard under a bound reach dials nothing and keeps the reach`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
+
+        withContext(MailboxReach("did:mb:ours2")) { outbox.leaving("c1", erase = true) }
+
+        assertEquals(listOf(false to "did:mb:ours2"), wire.sent.map { it.dial to it.reach?.mailbox })
+    }
+
+    @Test
+    fun `a report of this device's keys waits for its link pair's own link, whatever else passes on it`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(LinkItems.deviceKeys(DeviceKeys("did:peer:r1", "did:mb:r1", ByteArray(32), emptyList())), LinkItems.bare(LinkItems.LEFT)))
+
+        withContext(MailboxReach("did:mb:link")) { handler(outbox).handleMessage(arrived) }
+        assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+
+        wire.sent.clear()
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(listOf(listOf(LinkItems.DEVICE_KEYS)), wire.sent.map { it.items.map { item -> item.t } })
+    }
+
+    @Test
+    fun `a note to self reaches the mailboxes of two link pairs a gap apart at Maximum`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Desk", "desktop", main = false, linkOurDid = "did:mb:link2", linkPeerDid = "did:peer:link-2b"))
+        store.notes += "note"
+        val outbox = outbox(twoChats, backgroundScope, ChatSpacing({ true }, Random(1)))
+
+        outbox.sent("note", ENVELOPE, 1L)
+        runCurrent()
+        assertEquals(listOf("did:mb:link"), wire.sent.map { it.from })
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf("did:mb:link", "did:mb:link2"), wire.sent.map { it.from })
     }
 }

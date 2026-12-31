@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import javax.inject.Inject
 
 /**
@@ -12,6 +13,7 @@ class DeviceMinter @Inject constructor(
     private val transport: LinkTransport,
     private val devices: DeviceBook,
     private val outbox: SyncQueue,
+    private val mode: MaxAnonymityMode,
 ) {
 
     /** How many of our roots a linked device has no DID of its own under yet; none on the main device. */
@@ -39,7 +41,8 @@ class DeviceMinter @Inject constructor(
                     outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
                 }
             }
-            outbox.flush()
+            // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
+            if (!(mode.isLevelChosen && mode.isOn())) outbox.flush()
             count++
         }
         return count

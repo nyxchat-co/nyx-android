@@ -65,6 +65,12 @@ interface SentSync {
     /** The leaves the other devices are still to be told of. One of a group we are still in was cut off between [leaving] and the leave itself. */
     suspend fun queuedLeaves(): List<QueuedLeave>
 
+    /**
+     * The turn of [conversationId] in an act on several chats ([com.nyx.nyxchat.domain.whistle.ChatSpacing]): what was
+     * stored for our other devices, a delete or a leave, goes now, and its mailbox is dialled for it.
+     */
+    suspend fun actSent(conversationId: String) = Unit
+
     /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
     suspend fun joined(groupId: String)
 
