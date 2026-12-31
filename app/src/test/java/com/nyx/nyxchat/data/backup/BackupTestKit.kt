@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayInputStream
@@ -69,6 +70,9 @@ internal class FakePrefsStore(var current: BackupPrefs = BackupPrefs()) : Backup
     var written: BackupPrefs? = null
     var failWrite = false
 
+    /** Runs before the settings are written, once the rows are in the database. */
+    var beforeWrite: suspend () -> Unit = {}
+
     /** When set, [remove] throws and takes nothing back. */
     var failRemove = false
 
@@ -78,6 +82,7 @@ internal class FakePrefsStore(var current: BackupPrefs = BackupPrefs()) : Backup
     override suspend fun read(): BackupPrefs = current
 
     override suspend fun write(prefs: BackupPrefs) {
+        beforeWrite()
         if (failWrite) throw IllegalStateException("disk error")
         // As the store: the display name and avatar are the profile's, not written here
         written = prefs.copy(strings = prefs.strings - BackupPrefKeys.DISPLAY_NAME - BackupPrefKeys.AVATAR)
@@ -164,9 +169,13 @@ internal class BackupKit(
     /** When set, saving the profile, the step that sets the setup flag, throws before it sets it. */
     var failSave = false
 
+    /** Runs before the profile is saved, once the settings are written. */
+    var beforeSave: suspend () -> Unit = {}
+
     val userRepository: UserRepository = mock {
         onBlocking { isSetupComplete() } doAnswer { setupComplete }
-        onBlocking { saveOnboardingProfile(any(), org.mockito.kotlin.anyOrNull(), any()) } doAnswer {
+        onBlocking { saveOnboardingProfile(any(), org.mockito.kotlin.anyOrNull(), any()) } doSuspendableAnswer {
+            beforeSave()
             if (failSave) throw IllegalStateException("disk error")
             savedProfile = it.arguments.toList()
             setupComplete = true

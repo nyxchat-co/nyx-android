@@ -822,6 +822,45 @@ class BackupArchiveTest {
         assertTrue(source.dump("conversations").all { it["pair_secret"] == null })
     }
 
+    private suspend fun linkSnapshot(): ByteArrayInputStream = ByteArrayInputStream(ByteArrayOutputStream().also { source.exporter().exportForLink(it, BackupKit.passphrase()) {} }.toByteArray())
+
+    private fun BackupKit.putLinkPair() {
+        put("own_devices", "id" to "nonce", "name" to "Phone", "platform" to "", "main" to true, "link_our_did" to "did:peer:link-us", "link_peer_did" to "did:peer:link-them")
+        put("mailboxes", "did" to "did:peer:link-us", "wake_key" to "key", "state" to "ACTIVE", "gen" to 3)
+    }
+
+    @Test
+    fun `a mark an older restore left does not take the pair of the join that runs now`() = runTest {
+        Seed.populate(source, whistle = false)
+        target.putLinkPair()
+        target.marker.pending = true
+
+        target.importer().restoreFromLink(linkSnapshot(), BackupKit.passphrase()) {}
+
+        assertEquals("did:peer:link-us", target.dump("own_devices").single()["link_our_did"])
+        assertEquals(3L, target.dump("mailboxes").single()["gen"])
+        assertFalse(target.marker.pending)
+    }
+
+    @Test
+    fun `a link that fails after its rows committed takes them back and leaves the pair`() = runTest {
+        Seed.populate(source, whistle = false)
+        target.putLinkPair()
+        target.failSave = true
+
+        try {
+            target.importer().restoreFromLink(linkSnapshot(), BackupKit.passphrase()) {}
+            fail("the link should have failed")
+        } catch (e: BackupException) {
+            assertTrue(e.failure is BackupFailure.Io)
+        }
+
+        assertEquals("did:peer:link-us", target.dump("own_devices").single()["link_our_did"])
+        assertEquals(1L, target.count("mailboxes"))
+        assertEquals(0L, target.count("conversations") + target.count("contacts") + target.count("group_members"))
+        assertFalse(target.marker.pending)
+    }
+
     @Test
     fun `a link that fails keeps the PIN for the next try`() = runTest {
         Seed.populate(source, whistle = false)

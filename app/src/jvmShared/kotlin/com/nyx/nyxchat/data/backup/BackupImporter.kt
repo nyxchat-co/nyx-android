@@ -71,14 +71,16 @@ internal class BackupImporter(
      * next call tries again. Called at the start of every restore; the onboarding flow calls it
      * once the PIN is set (the key gate is closed before that, so it cannot run earlier).
      */
-    suspend fun recoverInterruptedRestore(): Unit = withContext(NonCancellable + ioDispatcher) {
+    suspend fun recoverInterruptedRestore(): Unit = recover(beforeLink = false)
+
+    private suspend fun recover(beforeLink: Boolean): Unit = withContext(NonCancellable + ioDispatcher) {
         if (!marker.isPending()) return@withContext
         if (userRepository.isSetupComplete()) {
             marker.clear()
             journalFile().delete()
             return@withContext
         }
-        if (undoJournal(clearRows = true)) {
+        if (undoJournal(if (beforeLink) Rows.LINKED else Rows.ALL)) {
             stagingRoot().listFiles()?.forEach { it.deleteRecursively() }
             marker.clear()
         }
@@ -197,10 +199,11 @@ internal class BackupImporter(
         link: Boolean,
         progress: (BackupProgress) -> Unit,
     ): BackupSummary = withContext(ioDispatcher) {
-        recoverInterruptedRestore()
+        recover(beforeLink = link)
         if (!isFreshInstall()) throw BackupException(BackupFailure.NotFreshInstall)
         val pin = onboarding.getPin()
-        if (pin.isNullOrEmpty()) throw BackupException(BackupFailure.Io(IllegalStateException("PIN is not set")))
+        // A join taken up again after a restart opened its keys with the login, which leaves no PIN here
+        if (pin.isNullOrEmpty() && !link) throw BackupException(BackupFailure.Io(IllegalStateException("PIN is not set")))
 
         val tracking = TrackingInputStream(input)
         val staging = File(stagingRoot(), "restore-${UUID.randomUUID()}")
@@ -252,7 +255,7 @@ internal class BackupImporter(
                     progress(BackupProgress(tracking.count, reader.recordCount))
                 }
                 collected.newestMessageMs = newestMessageMs(db)
-                applyFixUps(db, collected.stagedNames)
+                applyFixUps(db, collected.stagedNames, link)
             }
             undo.committed = true
 
@@ -272,14 +275,19 @@ internal class BackupImporter(
                 withContext(NonCancellable) {
                     // Rows only need undoing once committed; before that the transaction rolled back.
                     // The journal undoes navia keys and files, and the flag stays if any of it fails.
-                    val undone = undoJournal(clearRows = undo.committed)
+                    val rowsWritten = when {
+                        !undo.committed -> Rows.NONE
+                        link -> Rows.LINKED
+                        else -> Rows.ALL
+                    }
+                    val undone = undoJournal(rowsWritten)
                     try {
                         onboarding.clearAll()
                     } catch (t: Exception) {
                         Logger.w(TAG, "Clearing onboarding data failed: ${t.javaClass.simpleName}")
                     }
                     // A device that is joining an account tries again from the code, with the PIN it already chose
-                    if (link) onboarding.setPin(pin)
+                    if (link && !pin.isNullOrEmpty()) onboarding.setPin(pin)
                     if (undone) marker.clear()
                 }
             }
@@ -317,8 +325,15 @@ internal class BackupImporter(
         if (c.next() && !c.isNull(0)) c.long(0) else 0L
     }
 
-    private suspend fun clearTables(): Boolean = try {
-        database.clearAllTables()
+    /** The rows an undo takes back. A device that is joining an account holds its link pair and that pair's session, which no snapshot brought. */
+    private enum class Rows { NONE, LINKED, ALL }
+
+    private suspend fun clearTables(rows: Rows): Boolean = try {
+        when (rows) {
+            Rows.NONE -> Unit
+            Rows.LINKED -> database.transaction { ExportScope.LINK_TABLES.asReversed().forEach { if (it.name != "own_devices") execute("DELETE FROM ${it.name}") } }
+            Rows.ALL -> database.clearAllTables()
+        }
         true
     } catch (t: Exception) {
         Logger.w(TAG, "Clearing tables failed: ${t.javaClass.simpleName}")
@@ -326,14 +341,14 @@ internal class BackupImporter(
     }
 
     /**
-     * Takes back what the journal names (and, with [clearRows], every Room row): navia entries,
+     * Takes back what the journal names (and the [rows] of the database): navia entries,
      * placed media files, the settings the restore wrote where there were none (`P`) and the device epoch it wrote where there was none (`E`). A navia key that is
      * already gone counts as removed. Returns whether all of it was undone; the journal stays
-     * otherwise. With [clearRows] the Room tables are cleared too, and the restored history with them.
+     * otherwise. The restored history goes with the rows.
      */
-    private suspend fun undoJournal(clearRows: Boolean): Boolean {
-        var ok = !clearRows || clearTables()
-        if (clearRows) {
+    private suspend fun undoJournal(rows: Rows): Boolean {
+        var ok = clearTables(rows)
+        if (rows != Rows.NONE) {
             try {
                 history.clear()
             } catch (t: Exception) {
@@ -499,16 +514,16 @@ internal class BackupImporter(
      *    can be fetched again; one with no blob id (a note to self keeps its items on this device
      *    only) has nothing to fetch and ends `EXPIRED`;
      *  - the restore count of every mailbox rises by one, so the mediator closes the phone that was
-     *    restored from.
+     *    restored from; a device being linked has only the mailbox of its own link pair.
      */
-    private suspend fun applyFixUps(db: RawSql, restoredFiles: Set<String>) {
+    private suspend fun applyFixUps(db: RawSql, restoredFiles: Set<String>, link: Boolean) {
         val failed = MessageStatus.FAILED.name
         val sending = MessageStatus.SENDING.name
         db.execute("UPDATE messages SET status = ? WHERE status = ?", listOf(failed, sending))
         db.execute("UPDATE message_recipients SET status = ? WHERE status = ?", listOf(failed, sending))
         // A copy that waited for a session waited on a session this device no longer has
         db.execute("UPDATE message_recipients SET status = ? WHERE status = ?", listOf(failed, MessageRecipientStatus.AWAITING_SESSION.name))
-        db.execute("UPDATE mailboxes SET gen = gen + 1")
+        if (!link) db.execute("UPDATE mailboxes SET gen = gen + 1")
 
         data class Item(val id: String, val messageId: String, val state: String, val file: String?, val hasBlob: Boolean)
         val items = ArrayList<Item>()

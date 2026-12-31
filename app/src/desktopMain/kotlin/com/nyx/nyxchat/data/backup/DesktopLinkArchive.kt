@@ -9,9 +9,11 @@ import com.nyx.nyxchat.data.storage.AppDirs
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.domain.backup.LinkArchive
+import com.nyx.nyxchat.domain.backup.RestoreRecovery
 import com.nyx.nyxchat.domain.repository.DeviceEpochRepository
 import com.nyx.nyxchat.domain.repository.OnboardingRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
+import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import java.io.File
 import java.security.SecureRandom
@@ -21,6 +23,8 @@ import javax.inject.Singleton
 /** The archive of the desktop: the snapshot a main device sends a new linked device and the history that follows it. A backup file is neither written nor read here. */
 @Singleton
 class DesktopLinkArchive private constructor(private val archive: BackupArchiveImpl) : LinkArchive by archive {
+
+    internal suspend fun recoverInterruptedRestore() = archive.recoverInterruptedRestore()
 
     @Inject
     constructor(
@@ -40,6 +44,18 @@ class DesktopLinkArchive private constructor(private val archive: BackupArchiveI
     ) : this(
         archiveOf(database, navia, fileStore, UserBackupPrefsStore(preferences, accountDao, routes), userRepository, onboarding, deviceEpoch, marker, history, dirs, ioDispatcher),
     )
+}
+
+/** [RestoreRecovery] of the desktop, where only the snapshot of a link is ever filed. */
+@Singleton
+class DesktopRestoreRecovery @Inject constructor(
+    private val marker: RestoreMarker,
+    // Lazy: the archive holds the database, which nothing may build before the PIN opens the gate
+    private val archive: Lazy<DesktopLinkArchive>,
+) : RestoreRecovery {
+    override fun isPending(): Boolean = marker.isPending()
+
+    override suspend fun recover() = archive.get().recoverInterruptedRestore()
 }
 
 private fun archiveOf(

@@ -30,6 +30,7 @@ import com.nyx.nyxchat.data.attachments.transfer.OutgoingTransfers
 import com.nyx.nyxchat.data.attachments.transfer.TransferManager
 import com.nyx.nyxchat.data.attachments.transfer.TransferScheduler
 import com.nyx.nyxchat.data.backup.DesktopLinkArchive
+import com.nyx.nyxchat.data.backup.DesktopRestoreRecovery
 import com.nyx.nyxchat.data.push.PushKeystore
 import com.nyx.nyxchat.data.security.RootDetector
 import com.nyx.nyxchat.data.wake.WakeLogScheduler
@@ -51,7 +52,6 @@ import com.nyx.nyxchat.desktop.ports.NoLockDeadline
 import com.nyx.nyxchat.desktop.ports.NoPlayStore
 import com.nyx.nyxchat.desktop.ports.NoPush
 import com.nyx.nyxchat.desktop.ports.NoQrScan
-import com.nyx.nyxchat.desktop.ports.NoRestoreRecovery
 import com.nyx.nyxchat.desktop.ports.NoRootDetector
 import com.nyx.nyxchat.desktop.ports.NoStayConnected
 import com.nyx.nyxchat.desktop.ports.NoWakeLogScheduler
@@ -150,7 +150,7 @@ interface PortsModule {
 
     @Binds fun linkArchive(impl: DesktopLinkArchive): LinkArchive
 
-    @Binds fun restoreRecovery(impl: NoRestoreRecovery): RestoreRecovery
+    @Binds fun restoreRecovery(impl: DesktopRestoreRecovery): RestoreRecovery
 
     @Binds fun wakeLogScheduler(impl: NoWakeLogScheduler): WakeLogScheduler
 

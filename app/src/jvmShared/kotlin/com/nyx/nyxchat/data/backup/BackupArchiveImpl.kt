@@ -22,6 +22,8 @@ internal class BackupArchiveImpl @Inject constructor(
 ) : BackupArchive,
     LinkArchive {
 
+    suspend fun recoverInterruptedRestore() = importer.recoverInterruptedRestore()
+
     override suspend fun create(
         output: OutputStream,
         source: BackupKeySource,
