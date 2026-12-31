@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">Share to</string>
+    <string name="share_target_select">Select</string>
     <string name="share_target_empty_title">No conversations to share to</string>
     <string name="share_target_empty_subtitle">Only active conversations can take a share. Start a chat first, then share again.</string>
     <string name="share_error_cannot_share">Can\'t share this</string>

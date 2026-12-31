@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">Compartir con</string>
+    <string name="share_target_select">Seleccionar</string>
     <string name="share_target_empty_title">No hay conversaciones para compartir</string>
     <string name="share_target_empty_subtitle">Solo las conversaciones activas pueden recibir contenido. Inicia un chat y vuelve a compartir.</string>
     <string name="share_error_cannot_share">No se puede compartir esto</string>

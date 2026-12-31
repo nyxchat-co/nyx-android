@@ -1421,6 +1421,7 @@ s settings_title=Definições
 s share_error_cannot_share=Não é possível compartilhar isto
 s share_target_empty_subtitle=Somente conversas ativas podem receber conteúdo. Inicie uma conversa primeiro e compartilhe de novo.
 s share_target_empty_title=Nenhuma conversa para compartilhar
+s share_target_select=Selecionar
 s share_target_title=Compartilhar com
 s site_language=pt
 s storage_actions_title=Libertar espaço

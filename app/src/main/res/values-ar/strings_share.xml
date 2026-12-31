@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">مشاركة إلى</string>
+    <string name="share_target_select">تحديد</string>
     <string name="share_target_empty_title">لا توجد محادثات للمشاركة إليها</string>
     <string name="share_target_empty_subtitle">لا تقبل المشاركة إلا المحادثات النشطة. ابدأ محادثة أولًا، ثم شارك مرة أخرى.</string>
     <string name="share_error_cannot_share">تعذّرت مشاركة هذا</string>

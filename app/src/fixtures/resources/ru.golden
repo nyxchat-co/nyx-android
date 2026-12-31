@@ -1421,6 +1421,7 @@ s settings_title=Настройки
 s share_error_cannot_share=Этим нельзя поделиться
 s share_target_empty_subtitle=Принимать можно только в активных беседах. Сначала начните чат, затем поделитесь снова.
 s share_target_empty_title=Нет бесед, куда можно отправить
+s share_target_select=Выбрать
 s share_target_title=Поделиться с
 s site_language=ru
 s storage_actions_title=Освободить место

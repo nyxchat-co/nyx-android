@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">共有先</string>
+    <string name="share_target_select">選択</string>
     <string name="share_target_empty_title">共有できる会話がありません</string>
     <string name="share_target_empty_subtitle">共有できるのは有効な会話だけです。先にチャットを始めてから、もう一度共有してください。</string>
     <string name="share_error_cannot_share">これは共有できません</string>

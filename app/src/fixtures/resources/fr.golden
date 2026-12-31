@@ -1421,6 +1421,7 @@ s settings_title=Paramètres
 s share_error_cannot_share=Impossible de partager ceci
 s share_target_empty_subtitle=Seules les conversations actives peuvent recevoir un partage. Démarrez d'abord une discussion, puis partagez à nouveau.
 s share_target_empty_title=Aucune conversation pour partager
+s share_target_select=Sélectionner
 s share_target_title=Partager avec
 s site_language=fr
 s storage_actions_title=Libérer de la place

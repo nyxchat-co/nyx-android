@@ -1421,6 +1421,7 @@ s settings_title=Impostazioni
 s share_error_cannot_share=Impossibile condividere questo
 s share_target_empty_subtitle=Solo le conversazioni attive possono ricevere una condivisione. Avvia prima una chat, poi condividi di nuovo.
 s share_target_empty_title=Nessuna conversazione per condividere
+s share_target_select=Seleziona
 s share_target_title=Condividi con
 s site_language=it
 s storage_actions_title=Libera spazio
