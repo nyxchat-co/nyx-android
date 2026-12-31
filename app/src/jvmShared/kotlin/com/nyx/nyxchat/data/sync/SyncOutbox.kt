@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ControlWire
@@ -104,6 +105,7 @@ class SyncOutbox internal constructor(
     private val joining: () -> Boolean = { false },
     private val mailboxes: MailboxHold = MailboxHold.None,
     private val spacing: ChatSpacing = ChatSpacing.None,
+    private val torInUse: () -> Boolean = { false },
     private val clock: () -> Long,
 ) : SentSync {
 
@@ -121,7 +123,8 @@ class SyncOutbox internal constructor(
         clock: StorageClock,
         mailboxes: MailboxHold,
         spacing: ChatSpacing,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, clock::nowMillis)
+        level: MediatorRouteStore,
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, level::isTor, clock::nowMillis)
 
     private val passLock = Mutex()
     private val revLock = Mutex()
@@ -546,6 +549,8 @@ class SyncOutbox internal constructor(
         // What a pass may send is what its trigger takes, whoever happens to run it
         withContext(if (reach != null && taken is Trigger.Frame) reach else MailboxReach.Unbound) {
             passLock.withLock {
+                // No word of a ring leaves while Tor is in use. Where the drop fails, nothing does
+                if (torInUse()) dao.removeCallWords()
                 dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 for (device in dao.ownDevices()) {

@@ -55,6 +55,9 @@ sealed interface CallEvent {
     /** Decline the call-waiting ring. Its caller sees an ordinary decline, never that the person is on another call. */
     data object DeclineWaiting : CallEvent
 
+    /** Another device of ours declined the 1:1 call [callId] of the chat [conversationId]. */
+    data class DeclinedElsewhere(val callId: CallId, val conversationId: String) : CallEvent
+
     /**
      * "End & answer": the current call ends and the call-waiting ring [callId] is answered, with audio. [warned]: the person confirmed the
      * IP warning for it. Refused, with the current call left alone, where the answer would not go through.

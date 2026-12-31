@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.tor.LevelChange
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
@@ -73,7 +74,8 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     private val devices: dagger.Lazy<LinkedDevices> = dagger.Lazy { MainDevice },
     private val mainLevel: dagger.Lazy<MainDeviceLevel> = dagger.Lazy { NothingTold },
-) : PrivacyLevelFollower {
+) : PrivacyLevelFollower,
+    LevelChange {
     private val lock = Mutex()
     private val waiting = MutableStateFlow(0)
 
@@ -82,6 +84,9 @@ class SetPrivacyLevelUseCase @Inject constructor(
 
     /** Whether a change of the level runs or waits for one that runs. */
     val switching: Flow<Boolean> = waiting.map { it > 0 }.distinctUntilChanged()
+
+    /** [switching] as it is now. */
+    override val isSwitching: Boolean get() = waiting.value > 0
 
     /** The person's own change of the level, from Settings. The account's other devices are told of it, but not of a linked device's lowering. */
     suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target))

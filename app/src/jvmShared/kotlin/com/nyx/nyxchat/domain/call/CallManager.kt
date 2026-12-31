@@ -130,6 +130,9 @@ class CallManager(
     /** `call_id`s whose `end` arrived before their offer, with the time it did. */
     private val endedBeforeOffer = LinkedHashMap<CallId, Long>()
 
+    /** `call_id`s another device of ours declined before their offer was read here, with the time the word came. */
+    private val declinedElsewhere = LinkedHashMap<CallId, Long>()
+
     /** A queued offer that waits for the `end` of its call before it rings, with the signals of that call that arrived meanwhile. */
     private var heldOffer: HeldOffer? = null
 
@@ -164,6 +167,7 @@ class CallManager(
             CallEvent.AnswerTakenBack -> answerTakenBack()
             is CallEvent.Accept -> accept(event.media, event.warned, event.callId)
             CallEvent.Decline -> decline()
+            is CallEvent.DeclinedElsewhere -> declinedElsewhere(event.callId, event.conversationId)
             CallEvent.DeclineWaiting -> declineWaiting()
             is CallEvent.EndAndAnswerWaiting -> endAndAnswerWaiting(event.callId, event.warned)
             is CallEvent.SetVideo -> setVideo(event.enabled)
@@ -243,7 +247,8 @@ class CallManager(
         return true
     }
 
-    private suspend fun hangUp(): Boolean {
+    /** [byThePerson]: false when the system ended it, which is no answer of the person to tell the other devices. */
+    private suspend fun hangUp(byThePerson: Boolean = true): Boolean {
         val record = current
         return when (phase) {
             CallPhase.IDLE -> {
@@ -261,6 +266,7 @@ class CallManager(
                 if (record.answerSeq != null) return endCall(record, CallOutcome.DECLINED, CallEndReason.HANGUP, send = CallEndReason.HANGUP)
                 // Answer was tapped, so their call may still be answered for as long as they ring
                 fileDeclined(record, until = record.ringDeadlineMs + ANSWERED_EXTRA_MS)
+                if (byThePerson) tellDeclined(record)
                 endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = null)
             }
             CallPhase.CONNECTING, CallPhase.ACTIVE, CallPhase.RECONNECTING -> {
@@ -290,7 +296,47 @@ class CallManager(
         if (record == null) return false
         // The caller is told nothing, at any level, with the keys open or closed: their call rings on until they give up
         fileDeclined(record)
+        tellDeclined(record)
         return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = null)
+    }
+
+    /** The person's other devices ring for [record] too. */
+    private fun tellDeclined(record: CallRecord) = tellDeclined(record.peer, record.callId, CallConstants.ANSWERABLE_OFFER_AGE_MS - (record.ringDeadlineMs - now()))
+
+    private fun tellDeclined(peer: CallPeer, callId: CallId, ageMs: Long) {
+        // A locked app tells nothing
+        if (environment.sessionUsable()) emit(CallEffect.TellDeclined(peer, callId, ageMs.coerceAtLeast(0)))
+    }
+
+    /**
+     * Another device of ours declined [callId]. What rings or waits here for it ends as declined, its caller told nothing as from that
+     * device, and no notice of it stays. A call answered or being answered here goes on. One whose offer is still to come is noted, so
+     * that it does not ring.
+     */
+    private suspend fun declinedElsewhere(callId: CallId, conversationId: String): Boolean {
+        emit(CallEffect.WithdrawMissedCall(callId))
+        fun matches(id: CallId, peer: CallPeer) = id == callId && peer.conversationId == conversationId
+        heldOffer?.takeIf { matches(it.offer.callId, it.peer) }?.let { held ->
+            heldOffer = null
+            cancel(Timer.OFFER_HOLD)
+            // Kept with the candidates that came while it waited, as a declined one is
+            file(held)
+            return fileOffer(held.peer, held.offer, CallOutcome.DECLINED, notify = false)
+        }
+        waiting?.takeIf { matches(it.callId, it.peer) }?.let { call ->
+            if (call.consent.answered) return false
+            fileDeclined(call)
+            endWaiting(call, CallOutcome.DECLINED, notify = false)
+            return true
+        }
+        current?.takeIf { matches(it.callId, it.peer) }?.let { record ->
+            val rings = phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING
+            if (!rings || record.direction != CallDirection.INCOMING || record.consent.answered) return false
+            fileDeclined(record)
+            return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = null)
+        }
+        rememberDeclinedElsewhere(callId)
+        return true
     }
 
     private fun answerTapped(): Boolean = when (phase) {
@@ -436,6 +482,7 @@ class CallManager(
     private suspend fun declineWaiting(): Boolean {
         val call = waiting ?: return false
         fileDeclined(call)
+        tellDeclined(call)
         endWaiting(call, CallOutcome.DECLINED, notify = false)
         return true
     }
@@ -636,7 +683,7 @@ class CallManager(
     }
 
     /** The frame of [ringId] does not ring. The ring it started ends with it, unless another of its callers still calls or a group call has it. */
-    private fun endWaitingRing(ringId: Long?, notify: Boolean = false): Boolean {
+    private fun endWaitingRing(ringId: Long?, notify: Boolean = false, outcome: CallOutcome = CallOutcome.MISSED): Boolean {
         if (ringId == null) return false
         val ring = rings.up?.takeIf { it.holds(ringId) } ?: return false
         if (ring.ringIds.remove(ringId)) rings.settle(ringId)
@@ -645,7 +692,7 @@ class CallManager(
             followOpenWakes(ring)
             return false
         }
-        finishPushRing(CallOutcome.MISSED, notify = notify, remember = false)
+        finishPushRing(outcome, notify = notify, remember = false)
         if (ring.end != GenericRing.CONSENTED) ring.end = GenericRing.TAKEN
         return true
     }
@@ -776,12 +823,16 @@ class CallManager(
                 if (!over && CallFreshness.isFresh(ageMs)) {
                     file(HeldOffer(peer, offer, CallFreshness.ringDeadline(now, ageMs), ringId).apply { seqs.add(offer.seq) })
                 }
+                // A Decline taken before the call was known is told now that it is
+                if (!over && outcome == CallOutcome.DECLINED) tellDeclined(peer, offer.callId, ageMs)
                 fileOffer(peer, offer, outcome, notify = false)
                 return true
             }
         }
         // The Answer to a ring that is a group call's says nothing of this offer
         val answered = current == null && rings.up?.takeIf { !it.claimed && it.answeredFor(ringId) }?.consent?.answered == true
+        val callingThem = current?.peer?.isSame(peer) == true && (phase == CallPhase.PREPARING || phase == CallPhase.OFFERED)
+        if (declinedElsewhere.remove(offer.callId) != null && !over && !answered && !callingThem) return fileDeclinedElsewhere(peer, offer, ageMs, ringId)
         if (over || !CallFreshness.isFresh(ageMs, answered)) return fileUnrungOffer(peer, offer, ringId).also { rings.explain(ringId) }
         val deadline = CallFreshness.ringDeadline(now, ageMs)
         if (phase.isIdle && ageMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && !environment.otherCallEngaged()) {
@@ -789,6 +840,14 @@ class CallManager(
             return true
         }
         return freshOffer(peer, offer, deadline, ringId)
+    }
+
+    /** The offer of a call declined on another device of ours: filed as declined with no ring, and the ring its wake started ends. */
+    private suspend fun fileDeclinedElsewhere(peer: CallPeer, offer: CallSignal.Offer, ageMs: Long, ringId: Long?): Boolean {
+        rings.explain(ringId)
+        if (CallFreshness.isFresh(ageMs)) file(HeldOffer(peer, offer, CallFreshness.ringDeadline(now(), ageMs), ringId).apply { seqs.add(offer.seq) })
+        endWaitingRing(ringId, outcome = CallOutcome.DECLINED)
+        return fileOffer(peer, offer, CallOutcome.DECLINED, notify = false)
     }
 
     /** We are calling [peer], and their [offer] wins over ours. */
@@ -1459,7 +1518,7 @@ class CallManager(
         record.retiredUsernames.clear()
         markSeen(record.callId, ended = true)
         if (logged) log(record, outcome)
-        if (notifyMissed && !record.peer.muted) emit(CallEffect.NotifyMissedCall)
+        if (notifyMissed && !record.peer.muted) emit(CallEffect.NotifyMissedCall(record.callId))
         cancel(Timer.ICE_DISCONNECTED)
         cancel(Timer.TURN_REFRESH)
         cancel(Timer.FOREGROUND_REDIAL)
@@ -1489,7 +1548,7 @@ class CallManager(
     private suspend fun endWaiting(call: CallRecord, outcome: CallOutcome, notify: Boolean, logged: Boolean = true) {
         markSeen(call.callId, ended = true)
         if (logged) log(call, outcome)
-        if (notify && !call.peer.muted) emit(CallEffect.NotifyMissedCall)
+        if (notify && !call.peer.muted) emit(CallEffect.NotifyMissedCall(call.callId))
         waiting = null
         lingering += call
         call.forgetOffer()
@@ -1498,7 +1557,7 @@ class CallManager(
 
     /** Ends a push-woken ring that holds no offer. [remember] keeps the outcome for the offer that drains later. */
     private fun finishPushRing(outcome: CallOutcome, notify: Boolean, remember: Boolean) {
-        if (notify) emit(CallEffect.NotifyMissedCall)
+        if (notify) emit(CallEffect.NotifyMissedCall())
         cancel(Timer.FOREGROUND_REDIAL)
         rings.finish(outcome, notify, remember)
         ended = CallEnded(outcome, reason = null, failure = null)
@@ -1510,7 +1569,7 @@ class CallManager(
     private suspend fun fileOffer(peer: CallPeer, offer: CallSignal.Offer, outcome: CallOutcome, notify: Boolean): Boolean {
         markSeen(offer.callId, ended = true)
         enqueueOrWrite(PendingWrite.Log(CallLogEntry(offer.callId, peer.conversationId, CallDirection.INCOMING, offer.media, outcome, connected = false)))
-        if (notify && !peer.muted) emit(CallEffect.NotifyMissedCall)
+        if (notify && !peer.muted) emit(CallEffect.NotifyMissedCall(offer.callId))
         return true
     }
 
@@ -1591,7 +1650,7 @@ class CallManager(
      */
     private fun fetchRanOut() {
         if (ringOnForOthers(CallOutcome.MISSED)) {
-            emit(CallEffect.NotifyMissedCall)
+            emit(CallEffect.NotifyMissedCall())
         } else {
             finishPushRing(CallOutcome.MISSED, notify = rings.up?.claimed != true, remember = true)
         }
@@ -1624,7 +1683,7 @@ class CallManager(
             missRing()
             true
         }
-        else -> hangUp()
+        else -> hangUp(byThePerson = false)
     }
 
     private suspend fun onTimer(timer: Timer) {
@@ -1715,6 +1774,13 @@ class CallManager(
         if (endedBeforeOffer.size > MAX_ENDED_BEFORE_OFFER) endedBeforeOffer.remove(endedBeforeOffer.keys.first())
     }
 
+    private fun rememberDeclinedElsewhere(callId: CallId) {
+        val now = now()
+        declinedElsewhere.entries.removeAll { (_, at) -> now - at > CallConstants.OFFER_TTL_MS }
+        declinedElsewhere[callId] = now
+        if (declinedElsewhere.size > MAX_ENDED_BEFORE_OFFER) declinedElsewhere.remove(declinedElsewhere.keys.first())
+    }
+
     private fun emit(effect: CallEffect) {
         if (effect.owesResult()) {
             owedEffects++
@@ -1723,7 +1789,7 @@ class CallManager(
         effectChannel.trySend(effect)
     }
 
-    private fun CallEffect.owesResult(): Boolean = this is CallEffect.SendSignal || this is CallEffect.ReleaseIceServers || this is CallEffect.LogCall || this is CallEffect.DropCallLog
+    private fun CallEffect.owesResult(): Boolean = this is CallEffect.SendSignal || this is CallEffect.TellDeclined || this is CallEffect.ReleaseIceServers || this is CallEffect.LogCall || this is CallEffect.DropCallLog
 
     private fun settle() {
         if (owedEffects == 0) lingering.clear()

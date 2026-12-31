@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.gcall
 
+import com.nyx.nyxchat.domain.call.CallHandledHow
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import kotlinx.coroutines.flow.Flow
 
@@ -52,6 +53,12 @@ fun interface GroupCallAnnouncer {
 
     /** The person declined [callId]: its ring goes quiet on this device and leaves nothing behind. */
     fun declineRing(callId: String) = stopRing(callId)
+
+    /** The person tapped Answer on the ring of [callId]: what another device of ours does with the call no longer ends it here. */
+    fun answering(callId: String) = Unit
+
+    /** Another device of ours did [how] with [callId]: nothing of it rings or is noticed here, unless it was answered here. */
+    fun handledElsewhere(callId: String, how: CallHandledHow) = Unit
 
     /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
     fun callEnded(callId: String) = Unit

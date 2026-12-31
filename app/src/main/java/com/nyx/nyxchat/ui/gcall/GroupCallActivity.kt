@@ -144,6 +144,7 @@ class GroupCallActivity : ComponentActivity() {
 
     /** The call is joined once the phone is unlocked, since its window does not show over the lock screen. */
     private fun answer(callId: String) {
+        announcer.answering(callId)
         afterUnlock {
             if (rungFor == callId && !takeJoin(join(this, GroupCallJoin(callId, GroupCallOrigin.RING)))) finishAndRemoveTask()
         }

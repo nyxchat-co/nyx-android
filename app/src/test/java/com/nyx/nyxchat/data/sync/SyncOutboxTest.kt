@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -149,6 +150,33 @@ class SyncOutboxTest {
         val item = wire.sent.single().items.single() as SyncItem.LocalDelete
         assertEquals(Conversation.NOTE_TO_SELF_SYNC_ID, item.conv)
         assertEquals(listOf("w1"), item.ids)
+    }
+
+    @Test
+    fun `a queued word of a ring is dropped at a pass while Tor is in use, and nothing leaves where it cannot be`() = runTest {
+        pairWith(otherIsMain = false)
+        var tor = false
+        val word = SyncItem.Sent(CONV, JSONObject().put("id", "m1").put("type", DidCommTypes.GCALL_HANDLED).put("body", "{}").toString())
+        val dao = spy(database.deviceDao())
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire, torInUse = { tor }) { now++ }
+        wire.result = WireResult.HELD
+        outbox.queue(word)
+        outbox.sent(CONV, ENVELOPE, NOW)
+        assertEquals(listOf("sent", "sent"), owed())
+        wire.sent.clear()
+        wire.result = WireResult.ACKED
+
+        tor = true
+        doAnswer { throw SQLiteFullException("full") }.whenever(dao).removeCallWords()
+        outbox.flush()
+        assertTrue(wire.sent.isEmpty())
+
+        doAnswer { runBlocking { database.deviceDao().removeCallWords() } }.whenever(dao).removeCallWords()
+        outbox.flush()
+
+        val sent = wire.sent.single().items.single() as SyncItem.Sent
+        assertEquals("https://example.org/protocols/basic/1.0/message", JSONObject(sent.inner).getString("type"))
+        assertTrue(owed().isEmpty())
     }
 
     @Test

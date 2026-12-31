@@ -17,6 +17,7 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
@@ -65,7 +66,7 @@ class CallSurfaceFollowTest {
             calls += "raiseRing(aloud=$aloud)"
         }
 
-        override fun postMissedCall() {
+        override fun postMissedCall(callId: CallId?) {
             calls += "postMissedCall"
         }
 
@@ -436,6 +437,30 @@ class CallSurfaceFollowTest {
             background.surface.takeBackMissedCall()
 
             assertEquals("posted $posted", left, background.manager.activeNotifications.map { it.id })
+        }
+    }
+
+    @Test
+    fun `should withdraw the missed call once every call it stands for was handled elsewhere, and keep one that stands for more`() {
+        val one = CallId.random()
+        val two = CallId.random()
+        class Case(val name: String, val posted: List<CallId?>, val handled: List<CallId>, val stays: Boolean)
+        val cases = listOf(
+            Case("the one call", listOf(one), listOf(one), stays = false),
+            Case("one of two", listOf(one, two), listOf(one), stays = true),
+            Case("both", listOf(one, two), listOf(two, one), stays = false),
+            Case("another call", listOf(one), listOf(two), stays = true),
+            Case("a call never read beside it", listOf(null, one), listOf(one), stays = true),
+        )
+
+        for (case in cases) {
+            val background = BackgroundRing()
+            case.posted.forEach { background.surface.postMissedCall(it) }
+
+            case.handled.forEach { background.surface.withdrawMissedCall(it) }
+
+            assertEquals(case.name, if (case.stays) listOf(CallNotifications.MISSED_ID) else emptyList(), background.manager.activeNotifications.map { it.id })
+            background.surface.clearMissedCall()
         }
     }
 
