@@ -22,6 +22,10 @@ pictures, blocks) leaves on these triggers:
 Anything queued while a link is up waits for the next of these. No timer sends it, so no frame answers a frame. No random
 wait is added: the sweep already spreads the links.
 
+Links that were kept waiting must not all dial in the second Tor or the network returns. The sweep and the catch-up after a
+hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and a link that waited for Tor takes
+a gap of its own of 2 to 30 s after it, unless its chat is on screen or a call holds it.
+
 A send into a link that is down is held without waking it, and the pass goes on to the next chat.
 
 An event that arrives on a mailbox (an accept, an invite answer, a new session, a removal or a leave to pass on) may send

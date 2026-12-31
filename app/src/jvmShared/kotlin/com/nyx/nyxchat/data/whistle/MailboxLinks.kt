@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.call.CallControlTypes
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -223,6 +224,23 @@ class MailboxLinks internal constructor(
                 Logger.w(TAG, "Tor could not be asked to start (${e.javaClass.simpleName})")
             }
         }
+    }
+
+    /** Whether Tor is up, so that a link can be dialled; it is asked to start when not. */
+    fun torReady(): Boolean {
+        if (tor.status.value == TorStatus.Ready) return true
+        askTor()
+        return false
+    }
+
+    /** Returns once [torReady]. */
+    suspend fun awaitTor() {
+        while (!torReady()) withTimeoutOrNull(AppConstants.Whistle.TOR_START_REPEAT_MS) { tor.status.first { it == TorStatus.Ready } }
+    }
+
+    /** Drops what asks for the link of [mailboxDid] to be dialled: what it owes stays queued for a later dial. */
+    fun giveUp(mailboxDid: String) {
+        links[mailboxDid]?.giveUp()
     }
 
     // links

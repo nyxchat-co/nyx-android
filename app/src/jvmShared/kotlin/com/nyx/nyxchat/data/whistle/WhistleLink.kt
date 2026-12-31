@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.domain.whistle.catchUpGap
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -170,6 +171,12 @@ internal class WhistleLink(
     fun wakeInBackground() {
         suspended = false
         wake()
+    }
+
+    /** The dial that was asked for did not come up in time: it is no longer owed. A pin and a hold stay. */
+    fun giveUp() {
+        demand = false
+        ring()
     }
 
     /** One foreground check for replies: connect, take what is queued, close when idle. */
@@ -390,6 +397,7 @@ internal class WhistleLink(
                 if (draining) break
                 if (torStatus.value != TorStatus.Ready) {
                     awaitTor()
+                    if (kind == LinkKind.MAILBOX) spreadAfterTor()
                     continue
                 }
                 pollOnce = false
@@ -453,6 +461,12 @@ internal class WhistleLink(
             withTimeoutOrNull(AppConstants.Whistle.TOR_START_REPEAT_MS) { torStatus.first { it == TorStatus.Ready } }
         }
         _state.value = WhistleLinkState.Idle
+    }
+
+    /** Mailbox links that waited for Tor together do not dial together: each takes a gap of its own, unless its chat is on screen. */
+    private suspend fun spreadAfterTor() {
+        if (draining || !hasReason() || pins.get() > 0 || torStatus.value != TorStatus.Ready) return
+        withTimeoutOrNull(catchUpGap(random)) { while (pins.get() == 0 && !draining) bell.receive() }
     }
 
     private val finished = AtomicBoolean(false)

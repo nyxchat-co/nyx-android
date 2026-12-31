@@ -23,4 +23,10 @@ class MailboxLinkDialer @Inject internal constructor(
     override fun isUp(did: String): Boolean = links.isUp(did)
 
     override fun hangUp(did: String) = links.hangUp(did)
+
+    override fun ready(): Boolean = links.torReady()
+
+    override suspend fun awaitReady() = links.awaitTor()
+
+    override fun giveUp(did: String) = links.giveUp(did)
 }

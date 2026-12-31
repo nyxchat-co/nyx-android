@@ -25,4 +25,13 @@ interface MailboxDialer {
 
     /** Closes the link of [did] once what it has in flight is done. */
     fun hangUp(did: String)
+
+    /** Whether a link can be dialled now, which it cannot while Tor is down; asked, Tor is started. */
+    fun ready(): Boolean = true
+
+    /** Returns once [ready]. */
+    suspend fun awaitReady() = Unit
+
+    /** Nothing waits for the link of [did] any more: a dial that did not come up is not made again by itself. */
+    fun giveUp(did: String) = Unit
 }

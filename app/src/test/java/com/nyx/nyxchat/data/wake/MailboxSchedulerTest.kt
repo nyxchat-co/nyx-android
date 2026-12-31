@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.data.wake
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.nyx.nyxchat.constants.AppConstants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -21,6 +24,18 @@ class MailboxSchedulerTest {
         val hangUps = mutableListOf<String>()
         var clock: () -> Long = { 0L }
         var fails = emptySet<String>()
+        val torUp = MutableStateFlow(true)
+        val givenUp = mutableListOf<String>()
+
+        override fun ready() = torUp.value
+
+        override suspend fun awaitReady() {
+            torUp.first { it }
+        }
+
+        override fun giveUp(did: String) {
+            givenUp += did
+        }
 
         override suspend fun mailboxes() = boxes
 
@@ -194,6 +209,38 @@ class MailboxSchedulerTest {
 
         assertTrue(gaps.all { it in AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS..AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS })
         assertTrue("mean ${gaps.average()}", gaps.average() in 6_000.0..11_000.0)
+    }
+
+    // Tor
+
+    @Test
+    fun `no turn is taken while Tor is down, and a catch-up waits for it`() = runTest {
+        val dialer = FakeDialer(boxes = listOf(MailboxActivity("a", -10 * 86_400_000L, -10 * 86_400_000L)))
+        dialer.torUp.value = false
+        val scheduler = scheduler(dialer)
+
+        assertNull(scheduler.sweepOnce())
+        val caughtUp = launch { scheduler.catchUp(setOf("a")) }
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS * 2)
+        assertTrue(dialer.dials.isEmpty())
+
+        dialer.torUp.value = true
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_FIRST_MAX_MS + 1)
+        runCurrent()
+        assertEquals(listOf("a"), dialer.dials.map { it.first })
+        caughtUp.cancel()
+    }
+
+    @Test
+    fun `a dial that did not come up is given up`() = runTest {
+        val dialer = FakeDialer()
+        dialer.fails = setOf("a")
+        val scheduler = scheduler(dialer)
+
+        scheduler.send("a")
+        scheduler.send("b")
+
+        assertEquals(listOf("a"), dialer.givenUp)
     }
 
     // the sweep

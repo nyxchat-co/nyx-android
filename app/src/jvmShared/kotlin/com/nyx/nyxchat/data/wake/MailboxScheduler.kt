@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.wake
 
+import com.nyx.nyxchat.domain.whistle.catchUpGap
 import com.nyx.nyxchat.constants.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -9,7 +10,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.ceil
-import kotlin.math.ln
 import kotlin.random.Random
 
 /**
@@ -23,6 +23,9 @@ import kotlin.random.Random
  * - the sweep, for frames that are never hinted and to keep the 90-day stamp alive: one mailbox at a
  *   time, the least recently connected first with a random pick among the oldest quarter, gaps of 30
  *   to 90 s. A mailbox with traffic in the last 14 days is due once a day, any other once a week.
+ *
+ * The sweep and the catch-up take no turn while Tor is down, and a dial that does not come up is given up: links kept
+ * waiting would all dial in the second Tor returned.
  *
  * Links are opened and closed through a [MailboxDialer]; time and chance are parameters, so a test
  * runs it on virtual time.
@@ -97,6 +100,7 @@ class MailboxScheduler(
     /** Catches up [dids]: the pinned one at once, the rest in random order with the first gap short and the next ones random. */
     suspend fun catchUp(dids: Set<String>) {
         val job = scope.launch {
+            dialer.awaitReady()
             val pinnedNow = lock.withLock { pinned }
             if (pinnedNow != null && pinnedNow in dids) bringUp(pinnedNow, forHit = true)
             var first = true
@@ -121,6 +125,7 @@ class MailboxScheduler(
 
     /** Dials the next mailbox of the sweep, or none when none is due. Returns its DID. */
     suspend fun sweepOnce(): String? {
+        if (!dialer.ready()) return null
         val next = nextSweep(dialer.mailboxes(), hot().toSet(), clock(), random) ?: return null
         return next.takeIf { bringUp(it) }
     }
@@ -137,7 +142,10 @@ class MailboxScheduler(
             }
             makeRoom()
         }
-        if (!(if (forHit) dialer.dialForHit(did) else dialer.dial(did))) return false
+        if (!(if (forHit) dialer.dialForHit(did) else dialer.dial(did))) {
+            dialer.giveUp(did)
+            return false
+        }
         synchronized(lastFrameAt) { lastFrameAt[did] = clock() }
         return true
     }
@@ -163,11 +171,8 @@ class MailboxScheduler(
     internal companion object {
         const val IDLE_CHECK_MS = 10_000L
 
-        /** A gap with an exponential distribution of mean 8 s, held to 2 to 30 s. */
-        fun exponentialGap(random: Random): Long {
-            val raw = -AppConstants.Mailbox.CATCH_UP_GAP_MEAN_MS * ln(1.0 - random.nextDouble())
-            return raw.toLong().coerceIn(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS, AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
-        }
+        /** A gap of the catch-up ([catchUpGap]). */
+        fun exponentialGap(random: Random): Long = catchUpGap(random)
 
         /**
          * The mailbox the sweep dials next: among those not in [hot] and due (traffic in the last 14 days:

@@ -310,6 +310,25 @@ class MailboxLinksTest {
     }
 
     @Test
+    fun `links that waited for Tor dial a gap of their own after it, and the one on screen at once`() = runTest {
+        torStatus.value = TorStatus.Off
+        val links = links()
+        runCurrent()
+        links.wake(BOX_A)
+        links.pin(BOX_B)
+        runCurrent()
+
+        torStatus.value = TorStatus.Ready
+        runCurrent()
+        assertEquals(listOf(BOX_B), sockets.dids)
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        runCurrent()
+        assertEquals(listOf(BOX_B, BOX_A), sockets.dids)
+        links.unpin(BOX_B)
+    }
+
+    @Test
     fun `going to the background suspends every link but the one a call holds`() = runTest {
         val screen = Switchable()
         val links = links(visibility = screen)
