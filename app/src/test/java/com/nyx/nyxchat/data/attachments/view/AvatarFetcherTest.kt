@@ -9,6 +9,7 @@ import coil3.request.Options
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.attachments.decode.DecodeKind
 import com.nyx.nyxchat.data.local.database.dao.AvatarDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.model.AvatarRef
 import kotlinx.coroutines.Dispatchers
@@ -37,9 +38,11 @@ class AvatarFetcherTest {
         onBlocking { of("chat") } doReturn jpeg
         onBlocking { own() } doReturn byteArrayOf(1, 2, 3, 4)
     }
+    private val own = byteArrayOf(-1, -40, -1, -32, 9)
+    private val contactPictures: ContactPictureDao = mock { onBlocking { of("chat") } doReturn own }
     private var usable = true
 
-    private fun fetcher() = AvatarFetcher(dagger.Lazy { dao }, dagger.Lazy { SessionUsableCheck { usable } }, Dispatchers.Unconfined)
+    private fun fetcher() = AvatarFetcher(dagger.Lazy { dao }, dagger.Lazy { contactPictures }, dagger.Lazy { SessionUsableCheck { usable } }, Dispatchers.Unconfined)
 
     private fun options(diskCachePolicy: CachePolicy = CachePolicy.DISABLED) = Options(RuntimeEnvironment.getApplication(), diskCachePolicy = diskCachePolicy)
 
@@ -67,8 +70,17 @@ class AvatarFetcherTest {
     }
 
     @Test
-    fun `should key the memory cache by chat and revision`() {
-        val keys = listOf(AvatarRef("chat", 1), AvatarRef("chat", 2), AvatarRef("other", 1), AvatarRef(null, 1)).map { AvatarKeyer.key(it, options()) }
+    fun `should read the user's picture for a contact from its own table, and never theirs in its place`() = runTest {
+        val shown = fetch(AvatarRef("chat", 3, local = true)) as SourceFetchResult
+        val missing = runCatching { fetch(AvatarRef("other", 3, local = true)) }.exceptionOrNull() as AttachmentViewException
+
+        assertArrayEquals(own, shown.source.source().readByteArray())
+        assertEquals(AttachmentViewException.Reason.MISSING, missing.reason)
+    }
+
+    @Test
+    fun `should key the memory cache by whose picture it is, the chat and the revision`() {
+        val keys = listOf(AvatarRef("chat", 1), AvatarRef("chat", 1, local = true), AvatarRef("chat", 2), AvatarRef("other", 1), AvatarRef(null, 1)).map { AvatarKeyer.key(it, options()) }
 
         assertEquals(keys.size, keys.toSet().size)
         assertTrue(AvatarKeyer.key(AvatarRef("chat", 1), options()) == AvatarKeyer.key(AvatarRef("chat", 1), options()))

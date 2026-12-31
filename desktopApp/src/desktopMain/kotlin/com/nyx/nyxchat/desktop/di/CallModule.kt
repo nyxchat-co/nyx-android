@@ -17,6 +17,7 @@ import com.nyx.nyxchat.data.gcall.GroupCallAnnouncerImpl
 import com.nyx.nyxchat.data.gcall.GroupCallGate
 import com.nyx.nyxchat.data.gcall.GroupCallRuntime
 import com.nyx.nyxchat.data.gcall.Interruptions
+import com.nyx.nyxchat.data.gcall.DeviceGroupCallSeats
 import com.nyx.nyxchat.data.gcall.RatchetPairCipher
 import com.nyx.nyxchat.data.websocket.CallFrameSink
 import com.nyx.nyxchat.desktop.call.DesktopCallDeviceSignals
@@ -40,6 +41,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
+import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallVideo
 import com.nyx.nyxchat.ui.call.CallDeviceSelector
@@ -89,6 +91,8 @@ abstract class CallModule {
     @Binds abstract fun groupCallGate(impl: GroupCallGate): GroupCallGatePort
 
     @Binds abstract fun groupCallPairCipher(impl: RatchetPairCipher): GroupCallPairCipher
+
+    @Binds abstract fun groupCallSeats(impl: DeviceGroupCallSeats): GroupCallSeats
 
     @Binds abstract fun groupCallAnnouncer(impl: GroupCallAnnouncerImpl): GroupCallAnnouncer
 

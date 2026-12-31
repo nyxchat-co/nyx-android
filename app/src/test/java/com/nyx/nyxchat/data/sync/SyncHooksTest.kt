@@ -55,7 +55,7 @@ class SyncHooksTest {
             archive(listOf("c4"), true)
             mute(listOf("c5"), null)
         }
-        SetContactNicknameUseCase(mock<ContactRepository>(), sync)("c6", "Ana")
+        SetContactNicknameUseCase(mock<ContactRepository>(), CoroutineScope(Dispatchers.Unconfined), sync)("c6", "Ana")
 
         for (id in listOf("c1", "c2", "c3", "c4", "c5", "c6")) verify(sync).conversationsChanged(listOf(id))
     }

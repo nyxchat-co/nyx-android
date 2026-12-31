@@ -231,9 +231,9 @@ class CallRuntime @Inject constructor(
 
     override suspend fun look(ring: GenericRingPort.Ring): GenericRing = manager.look(ring)
 
-    override suspend fun peerAvatar(conversationId: String): AvatarRef? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it).avatarRef }
+    override suspend fun peerAvatar(conversationId: String): AvatarRef? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it, local = peers.local(conversationId)).avatarRef }
 
-    override suspend fun peerName(conversationId: String): String? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it, nickname = peers.nickname(conversationId)).displayName }
+    override suspend fun peerName(conversationId: String): String? = peers.conversation(conversationId)?.let { ConversationMapper.toDomainModel(it, local = peers.local(conversationId)).displayName }
 
     override fun setMuted(muted: Boolean) {
         mutableControls.update { controls -> controls.copy(muted = muted) }

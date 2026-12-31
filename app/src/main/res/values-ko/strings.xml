@@ -529,7 +529,7 @@
     <string name="contact_info_send_link_hint">직접 만나거나 통화로 비교할 수 없나요? Nyx 밖에서 인증 링크를 보내세요. 상대가 자기 휴대폰에서 열면 같은 코드를 확인합니다.</string>
     <string name="contact_info_clear_verification">인증 지우기</string>
     <string name="contact_info_nickname_label">별명</string>
-    <string name="contact_info_nickname_hint">이 이름은 나만 볼 수 있어요</string>
+    <string name="contact_info_nickname_hint">이 이름과 사진은 나만 볼 수 있어요</string>
     <string name="contact_info_nickname_clear">별명 삭제</string>
     <string name="contact_info_their_name">상대방 이름: %1$s</string>
     <string name="contact_info_link_share_text">이 링크를 Nyx에서 열어 우리 채팅을 인증하세요: %1$s</string>

@@ -33,7 +33,7 @@ class UnlinkDeviceUseCase @Inject constructor(
     suspend operator fun invoke(ownDeviceId: String): Outcome {
         val device = devices.ownDeviceById(ownDeviceId)
         if (device == null || device.main || !devices.isMain()) return Outcome.Refused
-        outbox.queueFor(device.id, listOf(LinkItems.bare(LinkItems.UNLINK)))
+        outbox.queueForPerson(device.id, listOf(LinkItems.bare(LinkItems.UNLINK)))
         val reached = outbox.nothingOwedTo(device.id)
         // The lists first: they need the device's rows, which the removal retires
         lists.withdraw(device.id)

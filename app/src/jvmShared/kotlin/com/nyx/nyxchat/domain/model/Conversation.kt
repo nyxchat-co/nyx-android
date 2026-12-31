@@ -56,6 +56,8 @@ data class Conversation(
     val draftAt: Long? = null,
     /** What the user calls the peer of a direct chat; shown instead of the name the peer chose. */
     val nickname: String? = null,
+    /** The revision of the picture the user gave the peer of a direct chat; shown instead of the one the peer set. */
+    val localPictureRev: Long? = null,
     /** What the user calls the members of a group who are contacts, by group DID; shown instead of their names in the group, never sent. */
     val memberNicknames: Map<String, String> = emptyMap(),
     /** The newest reaction in the chat, only while it is newer than [lastMessage]; the list previews it instead. */
@@ -73,9 +75,13 @@ data class Conversation(
     val isMuted: Boolean
         get() = isMutedAt(System.currentTimeMillis())
 
-    /** The Coil model of the picture a direct chat's contact or a group's creator set, or null when there is none. */
+    /** The Coil model of the picture shown for this chat: a direct chat's contact, or the one a group's creator set; null when there is none. */
     val avatarRef: AvatarRef?
-        get() = if (hasAvatar && (type == ConversationType.DIRECT || type == ConversationType.GROUP)) AvatarRef(id, avatarRev) else null
+        get() = when (type) {
+            ConversationType.DIRECT -> AvatarRef.ofContact(id, localPictureRev, hasAvatar, avatarRev)
+            ConversationType.GROUP -> if (hasAvatar) AvatarRef(id, avatarRev) else null
+            ConversationType.WHISTLE, ConversationType.NOTE_TO_SELF -> null
+        }
 
     // Names, DIDs and the draft are the user's words
     override fun toString(): String = "Conversation(type=$type, status=$status)"

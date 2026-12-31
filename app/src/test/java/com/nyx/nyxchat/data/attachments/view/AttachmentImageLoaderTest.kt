@@ -24,6 +24,7 @@ import com.nyx.nyxchat.data.directory.DirectoryTransport
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.directory.OrgLogoFetcher
 import com.nyx.nyxchat.data.local.database.dao.AvatarDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.domain.attachment.model.AttachmentImageRef
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
@@ -99,7 +100,7 @@ class AttachmentImageLoaderTest {
         val components = AttachmentImageComponents(
             NyxAttachmentFetcher(fake.store, BlobCipher(), mainDispatcherRule.testDispatcher),
             LinkPreviewThumbFetcher(dagger.Lazy<MessageDao> { error("no database in this test") }, dagger.Lazy { SessionUsableCheck { fake.usable } }, mainDispatcherRule.testDispatcher),
-            AvatarFetcher(dagger.Lazy<AvatarDao> { error("no database in this test") }, dagger.Lazy { SessionUsableCheck { fake.usable } }, mainDispatcherRule.testDispatcher),
+            AvatarFetcher(dagger.Lazy<AvatarDao> { error("no database in this test") }, dagger.Lazy<ContactPictureDao> { error("no database in this test") }, dagger.Lazy { SessionUsableCheck { fake.usable } }, mainDispatcherRule.testDispatcher),
             decoder,
             AnimatedImageDecoder(sessionUsable = { fake.usable }, isolatedDecode = isolatedDecode, playDispatcher = mainDispatcherRule.testDispatcher),
             memoryCache,

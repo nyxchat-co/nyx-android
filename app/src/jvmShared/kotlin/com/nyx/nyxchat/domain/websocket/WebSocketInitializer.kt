@@ -294,10 +294,12 @@ constructor(
                         Logger.e(TAG, "Restore announcement ended: ${e.javaClass.simpleName}")
                     }
                 }
-                ratchetSessions.get().flushUntilCancelled {
+                ratchetSessions.get().flushUntilCancelled { session ->
                     retryPendingGroupFramesUseCase.get()()
+                    // What a held mailbox owes of its group goes on its own link
+                    if (session != null) retryPendingGroupFramesUseCase.get().sessionArrived(session.first)
                     // A control frame that found no session waits for this one
-                    flushControlOutboxUseCase.get().sessionReady()
+                    flushControlOutboxUseCase.get().sessionReady(session)
                 }
             }
         } catch (e: CancellationException) {

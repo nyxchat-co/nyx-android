@@ -105,13 +105,6 @@ class GroupCallJoinTest {
     }
 
     @Test
-    fun `a lock while a ring is answered does not say the call works on the main device only`() = runTest {
-        val locked = GroupCallViewModel({ throw KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) }, mock(), mock(), mock())
-
-        assertTrue(locked.worksHere())
-    }
-
-    @Test
     fun `a join tells the call layer whether the person confirmed the sheet`() = runTest {
         listOf(false, true).forEach { warned ->
             val controller: GroupCallController = mock { onBlocking { join(any(), any()) } doReturn null }

@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
@@ -223,4 +224,7 @@ class DatabaseModule {
 
     @Provides
     fun provideAvatarDao(appDatabase: AppDatabase): AvatarDao = appDatabase.avatarDao()
+
+    @Provides
+    fun provideContactPictureDao(appDatabase: AppDatabase): ContactPictureDao = appDatabase.contactPictureDao()
 }

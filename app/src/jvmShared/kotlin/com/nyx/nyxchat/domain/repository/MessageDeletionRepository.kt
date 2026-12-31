@@ -24,6 +24,8 @@ data class DeleteForMeResult(
  * other apps of the chat may ignore, a copy may have been saved, and a member who left keeps theirs.
  */
 interface MessageDeletionRepository {
+    /** Whether a change of ours to a message or the chat of [conversationId] is still queued to be told. */
+    suspend fun hasQueuedControls(conversationId: String): Boolean = false
 
     /**
      * Applies a `message-delete` frame whose proven sender is [authorDid], resolved to
@@ -89,6 +91,25 @@ interface MessageDeletionRepository {
 }
 
 /** See [MessageDeletionRepository.leftoversOf]. Ids stay out of [toString]. */
-class ConversationLeftovers(val blobIds: List<String>, val hadUnread: Boolean) {
+class ConversationLeftovers(val blobIds: List<String>, val hadUnread: Boolean, val lane: BlobsOf = BlobsOf.Unknown) {
     override fun toString(): String = "ConversationLeftovers(blobs=${blobIds.size}, hadUnread=$hadUnread)"
+}
+
+/**
+ * Which account may be asked to delete the blobs of a conversation that is gone. It is read while the chat's row stands,
+ * since the row is what says where the chat runs.
+ */
+sealed interface BlobsOf {
+    data object MainAccount : BlobsOf
+
+    /** A whistle thread's, deleted before its row goes, by the thread's own account. */
+    data object WhistleThread : BlobsOf
+
+    /** The mailbox [did] the chat ran on. */
+    class Mailbox(val did: String) : BlobsOf {
+        override fun toString(): String = "Mailbox"
+    }
+
+    /** Nobody can say any more: nothing is asked, and the blobs expire. */
+    data object Unknown : BlobsOf
 }

@@ -70,7 +70,9 @@ muted for a time still posts the generic "New message", with sound unless the sy
 on. This limit stays.
 
 The mediator is not told what a forward is: every forward to a DID whose `wake` includes `message` can wake it, and the
-push says "New message" whatever the frame was. So an automatic frame never travels alone. `delivered` receipts are held on the device and written right behind the user's next frame to that peer; a whistle thread's
+push says "New message" whatever the frame was. So an automatic frame never travels alone, with one exception below Maximum: the new
+list of the account's devices goes at once when a device is linked or removed, and when a call starts from a member who does not have
+it. `delivered` receipts are held on the device and written right behind the user's next frame to that peer; a whistle thread's
 receipt keeps its short hold.
 
 ## When the mediator wakes

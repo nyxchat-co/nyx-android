@@ -20,7 +20,7 @@ data class ContactSecurity(
     val theirName: String = contactName,
     /** Whether our profile picture goes to this contact. */
     val showMyPicture: Boolean = true,
-    /** The picture the contact set, or null when there is none. */
+    /** The picture the contact is shown with: the user's own for them ([AvatarRef.local]), else the one they set; null when there is neither. */
     val picture: AvatarRef? = null,
 ) {
     /** [digits] as the twelve groups of five it is read in. */

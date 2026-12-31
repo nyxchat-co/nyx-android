@@ -64,7 +64,8 @@ to leaves the roster, so a member who left cannot ring. Android makes none for a
 another DID. A receiver keeps it per group and DID, only from a member that has not
 left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
-member that set Nyx up anew under the same DID is sent the key again over its new session. It forgets the key of a DID that leaves the roster; keys are never part of a
+member that set Nyx up anew under the same DID is sent the key again over its new session, and one whose session was made in a call's
+room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a
 backup. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
 message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
@@ -212,8 +213,16 @@ joiner stays until the person hangs up. A starter waits without end.
 
 A second time runs beside it for a room that is not empty: a joiner to whom no member has proved to be there 30 s after its own media
 connection, or after its last reconnection, leaves, whoever sits in the room. Nobody who comes or goes restarts it, and the first proof
-stops it for good. The joiner does not mark the call ended and announces nothing, since others may be in it; the banner and a tap do not
+stops it for good. The one exception is another device of our own account: while it is in the room the time does not run out, and it
+runs again from that device's leave, so the two never part for want of a member. The joiner does not mark the call ended and announces nothing, since others may be in it; the banner and a tap do not
 follow that call again while the app runs. A starter waits without end here too.
+
+An app from before device seats drops what a linked device sends, so a member on one and a linked device never prove themselves to each
+other. A linked device that has sent a `need` to a member's main device waits longer while that seat is in the room: it leaves in the
+same way 5 minutes after its first media connection, if still nobody has proved. After 30 s without a proof from any seat of that member
+the call says "<name> needs to update Nyx so you can hear each other on this device", one member at a time, until a seat of theirs proves.
+Nothing is heard either way meanwhile, since our key goes only to a pid that has proved. A seat that was asked and leaves may be
+reconnecting, so the joiner stays at least 20 s more for it. The main device does none of this.
 
 When the first time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
 After a tap on a call button another call takes its place, after either time, with the microphone and the camera as they were and under the
@@ -230,13 +239,16 @@ permission the app asks first, and a refusal says so and joins nothing. The came
 video entry. While the microphone is off, the call screen says "Your microphone is off" above its controls. A call that takes the place
 of another one (see above and below) keeps the microphone off if the person had turned it off.
 
-Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room,
+Two members can still start at the same moment. A starter whose own call is younger than 15 s and has no one else in its room, other
+devices of its own account aside,
 and who receives a `gcall-start` of the same group with a lower `call_id` after its own start, leaves its call and joins the
 lower one, if someone is in it: the lower room is peeked for at most 3 s. A `not_found` is never given way to. A room that is empty or
 answers nothing is asked again 4 s later, since its starter may be between two seats; it is given way to if someone is in it then, or if
 it answered nothing both times. Of several lower calls the lowest that is on is followed, so a higher one waits until those below it
 have answered. The 15 s are those between our own start and the arrival of the other. A call whose row was there when ours began is not one of the two; which came first is read from the
-rows, never from a clock. It announces the end only if its own start was already sent; otherwise nobody hears of its call.
+rows, never from a clock. It announces the end only if its own start was already sent and nobody is left in its room, another device
+of ours included, which then gives the room up as a joiner does ("An empty room"); a start that was not sent leaves nobody who hears of
+its call.
 
 ### When a call is not started or joined
 
@@ -262,14 +274,14 @@ Every refusal is one sentence:
 | Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
-| A linked device | Group calls work on your main device |
+| A start on a linked device | Group calls work on your main device |
+| A join on a linked device that has no DID of its own in the group yet | This group is not ready on this device yet. Join from your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
 available, though a backup or a transfer may still hold the session open. A call that was joined reconnects and changes rooms as before.
 
-A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
-"Group calls work on your main device" before a room is named or a mark is funded.
+A linked device joins a call and starts none. A start says so before a room is named or a mark is funded.
 
 ### Ring
 
@@ -304,8 +316,38 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 
 ## Inside the room
 
-- **Participant id.** `pid = hex(nonce || tag)`, `nonce` 8 random bytes per join, `tag = HMAC-SHA256(pid_key, nonce || group DID)[..8]`.
-  A member computes the tag for each member of the roster and so maps a pid to a member; the SFU cannot. A pid is new at
+### Seats
+
+A device sits in the room under its **seat DID**: the main device under the account's root DID in the group, every other device
+under its own device DID. The signed device lists say which DID is whose. A receiver knows the seats of every member of the roster,
+the root and each device its list names, and maps a pid to a seat and through it to the member. What a person sees names the member;
+the pid and the pair session are the seat's. A member can be in the call on two devices.
+
+- **Keys.** They go inside the pair session of the two seat DIDs. A message from a seat that is not a root carries `"root"`, and its
+  receiver takes it only when that is the root its own copy of the list gives the seat, so a member who signs a list naming
+  another's device cannot have that device shown as itself.
+- **Two devices of a member** are two participants. The later one is named "<name> (on another device)".
+- **Our own account's other seats** get cover packets only, never a key, and are never shown. Nothing of theirs is subscribed. One
+  in the room is somebody: a hang-up of one device does not end the call the other is in. A seat under our own DID that is not ours
+  now is what is left of an earlier one, and nobody. A leave of one rotates the key as the leave of anyone who was sent it does, so a
+  forged seat of ours can force one rotation per 3 s.
+- **Changes during the call.** A device that leaves its member's list is a removal, as of a member, and rotates the key. So is every
+  seat of a member whose pinned identity key changes, after which the seats are looked at again. A seat that is looked at again, or
+  mapped to its member late, keeps what it last said of its microphone, camera and screen.
+- **A list a member does not have yet.** A main device that links or removes a device sends the new list at once below Maximum. A
+  main device that receives a `gcall-start` whose `dl` is stale relays the start to its linked devices, as it relays a message, so
+  their ring is counted from when the main device received it; an app up to 1.0.2 drops that relay. It owes the sender the list and,
+  below Maximum, sends it at once, only for a call that is new to it and once for each recipient and list. At Maximum the list waits
+  for a frame of that chat.
+- **Sessions made in the room.** A device's first contact with a seat can be a pre-key message on the data channel. The message is
+  checked (call, pid, root) in the same write that opens it, so a refused one leaves no session behind. The session it makes is held:
+  nothing is sealed for the pair and no connect serves it while the call is on, so nothing owed to the pair leaves while the seat is
+  new and ties it to an account at the mediator. After the call each held pair is released after its own random wait of 30 to 300 s,
+  or with the next frame from it, at every level. A call that begins before then holds it again. The hold is in memory: an app that
+  was killed serves the pair at its next connect.
+
+- **Participant id.** `pid = hex(nonce || tag)`, `nonce` 8 random bytes per join, `tag = HMAC-SHA256(pid_key, nonce || seat DID)[..8]`.
+  A member computes the tag for each seat of the roster and so maps a pid to a seat; the SFU cannot. A pid is new at
   every join.
 - **Data messages.** Reliable data on the topic `nyx`, to one pid, unencrypted by the SDK (only media is). Every message is one packet
   of exactly 2048 bytes, so the SFU sees neither what a message is nor which pairs have a session:
@@ -316,26 +358,31 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
   aad    = "navia/gcall-dc/1" || sender pid || recipient pid   (ASCII)
   ```
 
-  `body` is the raw ratchet ciphertext of the UTF-8 JSON `{"t":"key"|"need","call":<call id>,"pid":<sender pid>,"i":<key index>,"k":<base64 key>}`
-  (`k` only in `key`; no binary format), or empty for a cover packet. The largest pre-key message (about 1.5 kB) fits in the 2018
+  `body` is the raw ratchet ciphertext of the UTF-8 JSON
+  `{"t":"key"|"need","call":<call id>,"pid":<sender pid>,"i":<key index>,"k":<base64 key>,"root":<the sender's root DID>}`
+  (`k` only in `key`, `root` only from a seat that is not a root; no binary format), or empty for a cover packet. The largest pre-key message (about 1.8 kB with a `root`) fits in the 2018
   bytes a body may take. `dc_key` comes from the call secret, so every holder of it can open the outer layer and only the pair
   can open the body. A receiver drops a packet of another size, one that does not open (a packet replayed to another pid does
   not, because the pids are in `aad`), one whose `len` is over 2018, and a cover, without a trace. It drops a message whose `call` is not
-  the current call or whose `pid` is not the sender's pid or maps to no current roster member. No DID and no DIDComm envelope goes
+  the current call or whose `pid` is not the sender's pid or maps to no seat of a current roster member, or a device seat's message
+  without the `root` of its list. No DID and no DIDComm envelope goes
   through the SFU. `RatchetService.openLive` opens the body on the pair's existing sessions, and takes a pre-key message (the
   first message of a pair whose session has only sent so far) only for a pair whose identity key is already pinned. It never
   journals and never asks for a reset, because the carrier is untrusted.
 - **Uniform fan-out.** When we send our key at a hello, a welcome, a rotation or a reconnect, every other identity in the room
   gets exactly one packet: the real one where the rules below allow it and the pair has a session, a cover everywhere else. A cover
   costs no ratchet state.
-- **Proven.** A pid is proven when a message from it opened in the ratchet session of the member its tag maps to, with matching `call`
-  and `pid`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
+- **Proven.** A pid is proven when a message from it opened in the ratchet session of the seat its tag maps to, with matching `call`,
+  `pid` and, for a device seat, `root`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
   join token is shared by everyone who has the secret, so anyone with it can pick any pid.
 - **Shown only when proven.** A participant appears only after it is proven, whenever that is. A pid that maps to no one on the
   roster is looked at again when the roster grows.
 - **Heard only when proven.** Nothing is subscribed by itself. A remote track is subscribed only when it is published with GCM
   encryption and its pid holds a key, which only a proof sets; a track published with no encryption is never subscribed, since the
   SDKs play it as it comes. A camera is subscribed only while it is shown.
+- **Held to it on the device.** The apps switch off a track that arrives outside this rule, give it back and do not draw it.
+  Android also checks the audio it receives against the tracks of the call: it mutes the call for audio that belongs to none
+  of them, and leaves when that stays.
 - **Sessions.** The SDKs key participants by identity, so a second session under a pid in use can replace the first in place. The
   participant sid is followed per pid: a new sid is a leave and a join, and the leave of a session already replaced is no leave.
 
@@ -352,10 +399,12 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 ## Keys
 
 One sender key per participant (32 random bytes), used by the frame cryptor of the media library (AES-GCM per frame, codec
-header bytes in clear). Each key goes to each other participant inside the pairwise ratchet session of the two group DIDs.
+header bytes in clear). Each key goes to each other participant inside the pairwise ratchet session of the two seat DIDs.
 The key provider is given the raw key bytes (not hex), per-participant keys (`sharedKey` false), HKDF as the key derivation
 (both livekit-android 2.32.0 and the Swift SDK 2.21.0 offer it), 256-bit keys, ratchet window 16, key ring 16, frames dropped
-while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.
+while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes. The media server replaces `NYX-GCALL` with its own trailer
+at the join; a frame with that trailer passes only when it is one of LiveKit's fixed blank frames (silence or a black picture), so
+the server can add blanks under any name and nothing else. The Android build fails when its libwebrtc no longer checks this.
 
 - **Before a proof.** Our key, in whatever message, is sealed only for a pid that is proven. A pid of a member gets one `need` when it
   appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. At most eight of
@@ -398,7 +447,7 @@ the property of sender keys, and is stated, not fixed.
 
 ## Levels
 
-Standard: everything direct. Medium and Maximum, and a mailbox group DID: `gcall-open` goes on the Tor socket or the mailbox's own
+Standard: everything direct. Medium and Maximum, and a mailbox group DID or one that cannot be told from a mailbox: `gcall-open` goes on the Tor socket or the mailbox's own
 link, `/gcall/join` and `/gcall/peek` through the onion listener, then the per-call IP sheet of 1:1 calls is confirmed, and media and the SFU's
 signalling go from the phone's own address to the media node. Nothing is sent to the media node before the sheet is confirmed,
 for starting and for joining. The confirmation is for that one call: it ends with the call, is kept in memory only, and does not

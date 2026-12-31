@@ -148,7 +148,7 @@ class ControlOutboxRepositoryImplTest {
         var result: (Sent) -> WireResult = { WireResult.ACKED }
         var beforeAnswer: suspend (Sent) -> Unit = {}
 
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             val frame = Sent(envelope, from, to)
             sent += frame
             beforeAnswer(frame)
@@ -255,7 +255,7 @@ class ControlOutboxRepositoryImplTest {
         repo.setChatTimer(DIRECT, 3_600)
         database.chatDeleteOutboxDao().enqueue(ChatDeleteOutboxEntity(ourDid = "did:key:zOther", peerDid = "did:key:zOtherPeer", queuedAt = NOW))
 
-        repo.flushFrom(OUR)
+        repo.flushFrom(OUR, queuedBy = Long.MAX_VALUE)
 
         assertEquals(listOf(OUR to PEER), wire.sent.map { it.from to it.to })
         assertEquals(setOf(MEMBER_A, MEMBER_B), owed().map { it.recipientDid }.toSet())

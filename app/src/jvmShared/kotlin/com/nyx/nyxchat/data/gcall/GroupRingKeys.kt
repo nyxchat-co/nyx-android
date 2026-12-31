@@ -31,7 +31,7 @@ import javax.inject.Singleton
  * A change to a roster or to a member's devices reconciles every group, the first look included, and a new ratchet session with a
  * DID owes it the key again, as the frames before it may never have been read. So does the first key of a member's
  * own: the app it had before may have dropped ours. No later one does. Only the main
- * device has keys, since a linked one joins no group call, and a group on a mailbox has none. At Maximum our keys are taken back and
+ * device has keys: a linked one joins a call but is not rung by a push. A group on a mailbox has none. At Maximum our keys are taken back and
  * each group DID is advertised once more, now as not callable; the way back down makes new ones.
  */
 @Singleton
@@ -67,7 +67,8 @@ class GroupRingKeys @Inject internal constructor(
     @OptIn(FlowPreview::class)
     private suspend fun follow() = coroutineScope {
         launch {
-            ratchet.get().sessionReady.collect { ready -> guarded { if (keys.get().clearSent(ready.peerDid) > 0) reconcileAll() } }
+            // A pair released after a call was marked as owed when its session was made
+            ratchet.get().sessionReady.collect { ready -> guarded { if (keys.get().clearSent(ready.peerDid) > 0 || ready.wasHeld) reconcileAll() } }
         }
         launch {
             keys.get().observeOwedAgain().distinctUntilChanged().endOnLock().collect { owed -> if (owed.isNotEmpty()) guarded { reconcileAll() } }
@@ -84,7 +85,11 @@ class GroupRingKeys @Inject internal constructor(
     }
 
     private suspend fun withdraw() {
-        if (keys.get().withdraw() > 0) members.get().getAllOurGroupDids().forEach(advertiser.get()::advertiseLater)
+        if (keys.get().withdraw() == 0) return
+        // A mailbox is skipped here as in the pass above: advertising them together would tie them in time
+        for (ours in members.get().getAllOurGroupDids()) {
+            if (!mailboxes.isMailboxOrUnknown(ours)) advertiser.get().advertiseLater(ours)
+        }
     }
 
     private suspend fun guarded(work: suspend () -> Unit) {

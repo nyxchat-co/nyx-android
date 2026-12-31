@@ -42,7 +42,7 @@ class ApplyDefaultChatTimerUseCaseTest {
 
         useCase("chat")
 
-        verify(setChatTimer, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(setChatTimer, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
     }
 
     @Test
@@ -52,7 +52,7 @@ class ApplyDefaultChatTimerUseCaseTest {
 
         useCase("chat")
 
-        verify(setChatTimer, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(setChatTimer, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
     }
 
     @Test

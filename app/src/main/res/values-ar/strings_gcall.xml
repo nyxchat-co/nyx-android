@@ -21,4 +21,7 @@
     <string name="gcall_view_speaker">عرض المتحدث</string>
     <string name="gcall_participants_count">المشاركون: %1$d</string>
     <string name="gcall_screen_of">شاشة %1$s</string>
+    <string name="gcall_needs_update">يحتاج %1$s إلى تحديث Nyx ليسمع كل منكما الآخر على هذا الجهاز.</string>
+    <string name="gcall_other_device">%1$s (على جهاز آخر)</string>
+    <string name="gcall_not_ready_here">هذه المجموعة ليست جاهزة على هذا الجهاز بعد. انضم من جهازك الرئيسي.</string>
 </resources>

@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
@@ -20,13 +21,14 @@ import kotlinx.coroutines.SupervisorJob
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.random.Random
 
 /**
  * The collaborators of a list's [ConversationSelection], mocked, and a real
  * [ConversationSelectionFactory] over them: what the chat list, the Whistles list and the hidden
  * list view models are built with in their tests.
  */
-class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true) {
+class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true, maximum: Boolean = false) {
     val deleteConversation: DeleteConversationUseCase = mock {
         onBlocking { invoke(any(), any()) } doReturn DeleteConversationUseCase.Result.Success
     }
@@ -55,6 +57,7 @@ class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = tru
         globalModalManager = mock(),
         ioDispatcher = dispatcher,
         appScope = CoroutineScope(SupervisorJob() + dispatcher),
+        spacing = ChatSpacing({ maximum }, Random(1)),
     )
 
     companion object {

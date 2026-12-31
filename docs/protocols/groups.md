@@ -157,8 +157,14 @@ with the id and time it came with; a linked device passes nothing on.
   group, and none for a DID in use here.
 - At Maximum the items of a group travel on the group's own mailbox, which closes with a leave. The other devices are
   told first, for up to 5 seconds; what has not gone by then is dropped. An app that died in between finishes the leave
-  at the next connection.
+  when the group's mailbox link is next up.
 - An item of linking (a request, an answer, a device list) sends nothing that waits for a chat's mailbox at Maximum.
+  What may leave on which mailbox, and when, is in [mailboxes.md](mailboxes.md).
+- A revision stamped from a clock (a chat's mute, pin, archive, block and nickname, the level and name, a name or picture
+  from a `profile` or `group-info` frame) is taken only when it is at most 366 days past the receiver's clock. A stored one
+  beyond that counts as none, so the next change replaces it.
+- A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
+  after 30 days. One that asks for a delete or says we left stays until it is taken.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.

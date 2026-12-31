@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.attachment.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.domain.attachment.model.AttachmentRefusal
@@ -22,9 +23,12 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
@@ -115,6 +119,8 @@ class SendAttachmentsUseCase @Inject constructor(
     private val whistleAttachments: WhistleAttachmentsRepository,
     private val transfers: AttachmentTransferRepository,
     private val requestNotificationPermission: RequestNotificationPermissionUseCase,
+    private val spacing: ChatSpacing,
+    @ApplicationScope private val scope: CoroutineScope,
 ) : UseCase<SendAttachmentsParams, Message> {
 
     companion object {
@@ -174,7 +180,8 @@ class SendAttachmentsUseCase @Inject constructor(
      * [invoke] for one share sent to several chats at once: the same items in each, sent now, in chats with people.
      * Each is checked, then every row of every chat is stored in one transaction before any message is handed to the
      * transfer layer, so the first preparation of a source finds them all and gives each a copy of what it read
-     * ([OutgoingAttachmentRepository.createMessages]).
+     * ([OutgoingAttachmentRepository.createMessages]). At Maximum the hand-overs take turns a gap apart
+     * ([ChatSpacing.inTurn]) after this returns; each message is held back from the transfer layer until its turn.
      *
      * @return the messages as stored, `SENDING`
      * @throws AppError.ValidationError as [invoke] does, and [FIELD_CONVERSATION] for a whistle thread; nothing is
@@ -187,9 +194,12 @@ class SendAttachmentsUseCase @Inject constructor(
         if (checked.any { it.conversation.type == ConversationType.WHISTLE }) throw AppError.ValidationError("A whistle thread takes a share alone", field = FIELD_CONVERSATION)
 
         val stored = withContext(NonCancellable) {
+            val spread = spacing.isMaximum
+            // Held before the rows exist, so no running job takes one ahead of its turn
+            if (spread) checked.forEach { transfers.holdSend(it.message.id) }
             val created = outgoingAttachments.createMessages(checked.map { it.message }, items, OutgoingNames.PICKED)
             // Every chat's rows are written: a closed or locked app loses none, and the transfer layer finds them again
-            created.forEach { handOver(it.id) }
+            if (spread) scope.launch { handOverInTurn(created) } else created.forEach { handOver(it.id) }
             created
         }
 
@@ -197,6 +207,15 @@ class SendAttachmentsUseCase @Inject constructor(
             requestFirstTransferPermission()
         }
         return stored
+    }
+
+    private suspend fun handOverInTurn(messages: List<Message>) {
+        try {
+            spacing.inTurn(messages, { it.senderId }) { handOver(it.id) }
+        } finally {
+            // A turn that did not come leaves its message to the next transfer job
+            messages.forEach { transfers.releaseSend(it.id) }
+        }
     }
 
     /** The rows are stored: a hand-over that fails leaves them for the transfer layer to find after the next PIN, and fails no chat. */

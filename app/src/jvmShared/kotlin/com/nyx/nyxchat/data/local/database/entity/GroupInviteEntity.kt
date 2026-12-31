@@ -40,7 +40,7 @@ data class GroupInviteEntity(
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
 
-    // PENDING, ACCEPTED, REJECTED, EXPIRED, CANCELLED
+    // PENDING, QUEUED (stored for a round, not sent yet), ACCEPTED, REJECTED, EXPIRED, CANCELLED
     @ColumnInfo(name = "status")
     val status: String,
 

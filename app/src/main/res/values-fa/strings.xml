@@ -546,7 +546,7 @@
     <string name="contact_info_send_link_hint">نمی‌توانید حضوری یا در تماس مقایسه کنید؟ یک پیوند تأیید را بیرون از Nyx برایش بفرستید. وقتی آن را روی گوشی‌اش باز کند، همین کد بررسی می‌شود.</string>
     <string name="contact_info_clear_verification">پاک کردن تأیید</string>
     <string name="contact_info_nickname_label">نام مستعار</string>
-    <string name="contact_info_nickname_hint">فقط شما این نام را می‌بینید</string>
+    <string name="contact_info_nickname_hint">فقط شما این نام و تصویر را می‌بینید</string>
     <string name="contact_info_nickname_clear">حذف نام مستعار</string>
     <string name="contact_info_their_name">نام او: %1$s</string>
     <string name="contact_info_link_share_text">این پیوند را در Nyx باز کنید تا چت ما تأیید شود: %1$s</string>

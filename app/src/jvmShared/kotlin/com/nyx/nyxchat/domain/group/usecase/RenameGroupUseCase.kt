@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.group.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -20,7 +21,7 @@ class RenameGroupUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(groupId: String, name: String): Boolean {
         val renamed = controlOutbox.renameGroup(groupId, name)
-        if (renamed) scope.launch { flush() }
+        if (renamed) scope.launch { flush(FlushCause.Chat(groupId)) }
         return renamed
     }
 }

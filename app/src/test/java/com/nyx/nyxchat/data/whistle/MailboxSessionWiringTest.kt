@@ -14,10 +14,14 @@ import com.nyx.nyxchat.data.wake.WakeState
 import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
+import com.nyx.nyxchat.domain.ratchet.RatchetSessions
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.whistle.MailboxOutbox
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,8 +34,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -77,6 +84,8 @@ class MailboxSessionWiringTest {
     private val unlinks: UnlinkRetry = mock()
     private val invites: InviteRepository = mock()
     private val outbox: MailboxOutbox = mock()
+    private val retries: MailboxRetries = mock()
+    private val ratchet: RatchetSessions = mock()
     private var maximum = false
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
@@ -96,22 +105,60 @@ class MailboxSessionWiringTest {
 
                 override val isLevelChosen = true
             },
-            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler),
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler), dagger.Lazy { retries }, dagger.Lazy { ratchet },
+            StorageClock { testScheduler.currentTime },
         )
             .also { it.start() }
     }
 
     @Test
-    fun `a message written while the mailbox link was down is sent when that link authenticates`() = runTest {
+    fun `a link that authenticates sends what its chat owed by then, the chat's messages before its outbox`() = runTest {
         whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        wiring()
+        advanceTimeBy(40L)
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        inOrder(ratchet, retries, messages, outbox) {
+            verify(ratchet).announceRestored(BOX_A)
+            verify(ratchet).serveAccount(BOX_A)
+            verify(retries).fromMailbox(BOX_A)
+            verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
+            verify(outbox).flush(BOX_A, 40L)
+        }
+    }
+
+    @Test
+    fun `what a link sends as it authenticates is bound to its own mailbox`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        val reaches = mutableListOf<String?>()
+        whenever(ratchet.serveAccount(BOX_A)).doSuspendableAnswer {
+            reaches += MailboxReach.current()?.mailbox
+            Unit
+        }
         wiring()
         runCurrent()
 
         authentications.emit(BOX_A)
         runCurrent()
 
-        verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
-        verify(outbox).flush(BOX_A)
+        assertEquals(listOf<String?>(BOX_A), reaches)
+    }
+
+    @Test
+    fun `a session that arrives on a mailbox is served with no main connection`() = runTest {
+        var serve: (suspend (Pair<String, String>) -> Unit)? = null
+        whenever(ratchet.serveHeldSessions(any())).doSuspendableAnswer {
+            serve = it.getArgument(0)
+            Unit
+        }
+        wiring()
+        runCurrent()
+
+        serve?.invoke(BOX_A to "did:peer:theirs")
+
+        verify(outbox).sessionArrived(BOX_A, "did:peer:theirs")
     }
 
     @Test
@@ -123,7 +170,9 @@ class MailboxSessionWiringTest {
         authentications.emit(BOX_A)
         runCurrent()
 
-        verify(unlinks).run()
+        verify(unlinks).run(BOX_A)
+        // Its own items go with its outbox, as a chat's do
+        verify(outbox).flush(eq(BOX_A), any())
     }
 
     @Test
@@ -178,7 +227,7 @@ class MailboxSessionWiringTest {
     @Test
     fun `a slot that hit while no one listened is dialled when the session opens`() = runTest {
         rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
-        whenever(store.takePending()).thenReturn(setOf(WakeSlot.id(KEY_A)))
+        whenever(store.read()).thenReturn(WakeState(pending = setOf(WakeSlot.id(KEY_A))))
         wiring()
         runCurrent()
         advanceTimeBy(3_001L)
@@ -251,5 +300,23 @@ class MailboxSessionWiringTest {
         val KEY_B: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 2 })
         val KEY_C: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 3 })
         const val CONVERSATION = "conversation-1"
+    }
+
+    @Test
+    fun `a hit stays in the store until its mailbox authenticates`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        whenever(store.read()).thenReturn(WakeState(pending = setOf(WakeSlot.id(KEY_A))))
+        whenever(registry.wakeKeyOf(BOX_A)).thenReturn(KEY_A)
+        wiring()
+        runCurrent()
+        advanceTimeBy(3_001L)
+        runCurrent()
+        assertEquals(listOf(BOX_A), dialer.dialed)
+        org.mockito.kotlin.verify(store, org.mockito.kotlin.never()).settle(any())
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(store).settle(WakeSlot.id(KEY_A))
     }
 }

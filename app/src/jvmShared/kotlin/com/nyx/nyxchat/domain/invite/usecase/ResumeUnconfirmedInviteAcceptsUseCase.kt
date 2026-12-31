@@ -47,7 +47,7 @@ class ResumeUnconfirmedInviteAcceptsUseCase @Inject constructor(
     private fun committed(conversationId: String) {
         scope.launch {
             owePeerProfile(conversationId, handshake = true)
-            applyDefaultChatTimer(conversationId)
+            applyDefaultChatTimer(conversationId, byPerson = false)
         }
     }
 

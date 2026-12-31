@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -35,11 +36,22 @@ interface MailboxDao {
     suspend fun rebinding(): List<MailboxEntity>
 
     /** Starts the move back of [did] to [movesTo], with the stamps of any earlier move zeroed; 0 when the row is not an active mailbox with no move. */
+    @Transaction
+    suspend fun startMoveBack(did: String, movesTo: String): Int {
+        // What was there before the mailbox stays left to expire once the move's stamp, which says so, is gone
+        val confirmed = confirmedAtOf(did) ?: 0L
+        if (confirmed > 0L) leaveBlobsToExpire(did, confirmed)
+        return setMovingBack(did, movesTo)
+    }
+
+    @Query("SELECT confirmed_at FROM mailboxes WHERE did = :did")
+    suspend fun confirmedAtOf(did: String): Long?
+
     @Query(
         "UPDATE mailboxes SET moves_to = :movesTo, rebind_sent_at = 0, confirmed_at = 0, old_close_at = 0 " +
             "WHERE did = :did AND replaces IS NULL AND moves_to IS NULL AND state = 'ACTIVE'",
     )
-    suspend fun startMoveBack(did: String, movesTo: String): Int
+    suspend fun setMovingBack(did: String, movesTo: String): Int
 
     @Query("UPDATE mailboxes SET rebind_sent_at = :sentAt WHERE did = :did AND moves_to IS NOT NULL")
     suspend fun markBackSent(did: String, sentAt: Long)
@@ -63,8 +75,34 @@ interface MailboxDao {
     @Query("UPDATE mailboxes SET replaces = :replaces, rebind_sent_at = :sentAt WHERE did = :did")
     suspend fun markRebindSent(did: String, replaces: String, sentAt: Long)
 
+    /**
+     * The move of [did], either way, was confirmed at [at]. The blobs the chat's former account uploaded are never named on the
+     * new one's link: they expire, and an upload it began is begun again.
+     */
+    @Transaction
+    suspend fun markRebindConfirmed(did: String, at: Long, closeAt: Long) {
+        setRebindConfirmed(did, at, closeAt)
+        forgetUnfinishedUploads(did)
+        leaveBlobsToExpire(did, at)
+    }
+
     @Query("UPDATE mailboxes SET confirmed_at = :at, old_close_at = :closeAt WHERE did = :did")
-    suspend fun markRebindConfirmed(did: String, at: Long, closeAt: Long)
+    suspend fun setRebindConfirmed(did: String, at: Long, closeAt: Long)
+
+    @Query(
+        "UPDATE attachments SET blob_id = NULL, upload_url = NULL, transferred_bytes = 0, " +
+            "transfer_state = CASE WHEN transfer_state = 'UPLOADING' THEN 'ENCRYPTED' ELSE transfer_state END " +
+            "WHERE uploaded_at IS NULL AND upload_url IS NOT NULL AND conversation_id = (SELECT conversation FROM mailboxes WHERE did = :did) " +
+            "AND message_id IN (SELECT id FROM messages WHERE wire_id = id)",
+    )
+    suspend fun forgetUnfinishedUploads(did: String)
+
+    /** Marks the blobs of the chat of [did] from before [before] as left to expire: no delete of them is asked. */
+    @Query(
+        "UPDATE attachments SET peer_delete_state = 'DONE' WHERE blob_id IS NOT NULL AND message_timestamp <= :before " +
+            "AND conversation_id = (SELECT conversation FROM mailboxes WHERE did = :did)",
+    )
+    suspend fun leaveBlobsToExpire(did: String, before: Long)
 
     /** Marks [did] CLOSING, due at [dueAt]; a row that is CLOSING already keeps the due time it had. */
     @Query("UPDATE mailboxes SET state = 'CLOSING', old_close_at = CASE WHEN state = 'CLOSING' AND old_close_at > 0 THEN old_close_at ELSE :dueAt END WHERE did = :did")
@@ -116,7 +154,61 @@ interface MailboxDao {
     @Query("UPDATE mailboxes SET established = 1, last_auth_at = :at WHERE did = :did")
     suspend fun markAuthenticated(did: String, at: Long)
 
+    /**
+     * The mailboxes that hold something the person did, or a message of theirs not sent: a deleted chat, a leave, a removal,
+     * an invite or its answer, a control frame of their chat that goes alone. Such a row counts when it is newer than the last
+     * authentication, and again once it has stayed queued for [OWED_AGE_MS]: what was refused or left unanswered on a link
+     * that did come up is not left until the mailbox's ordinary period. One dated after [now] does not count, since a clock set
+     * back would keep it new for good. A leave is dated by when it may go. A link pair never owes for its items of no chat:
+     * a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account.
+     */
+    @Query(
+        "SELECT m.did FROM mailboxes m WHERE " +
+            "EXISTS (SELECT 1 FROM chat_delete_outbox o WHERE o.our_did = m.did AND " +
+            "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_leave_outbox o WHERE o.our_group_did = m.did AND " +
+            "(MAX(o.queued_at, o.not_before) > m.last_auth_at OR MAX(o.queued_at, o.not_before) <= :now - $OWED_AGE_MS) AND MAX(o.queued_at, o.not_before) <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_remove_outbox o WHERE o.our_group_did = m.did AND " +
+            "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_invite_answer_outbox o WHERE o.our_group_did = m.did AND " +
+            "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_roster_outbox o WHERE o.group_id = m.conversation AND " +
+            "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND o.kind IN ($KINDS_SENT_ALONE) AND " +
+            "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') AND x.deleted_at IS NULL AND " +
+            "(x.timestamp > m.last_auth_at OR x.timestamp <= :now - $OWED_AGE_MS) AND x.timestamp <= :now) " +
+            "OR EXISTS (SELECT 1 FROM sync_outbox s WHERE json_extract(s.item, '$.via[0]') = m.did AND " +
+            "(s.queued_at > m.last_auth_at OR s.queued_at <= :now - $OWED_AGE_MS) AND s.queued_at <= :now) " +
+            // An invite waiting for its turn goes from our DID in the invitee's chat, whose participants Gson writes with an escaped '='
+            "OR EXISTS (SELECT 1 FROM group_invites i JOIN conversations c ON c.id = m.conversation AND c.type = 'DIRECT' " +
+            "WHERE i.status = 'QUEUED' AND instr(replace(c.participants, '\\u003d', '='), '\"' || i.invitee_pairwise_did || '\"') > 0 AND " +
+            "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now)",
+    )
+    suspend fun owing(now: Long): List<String>
+
+    /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
+    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.via[0]') = :did")
+    suspend fun owesSync(did: String): Boolean
+
+    /** The linked devices of the contact of [conversation] still have to hear of its move. A row of `sync_revs`, as [markQuietMove] is. */
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('$OWED_TELL' || :conversation, 1)")
+    suspend fun markOwedTell(conversation: String)
+
+    @Query("DELETE FROM sync_revs WHERE scope = '$OWED_TELL' || :conversation")
+    suspend fun clearOwedTell(conversation: String)
+
+    @Query("SELECT COUNT(*) > 0 FROM sync_revs WHERE scope = '$OWED_TELL' || :conversation")
+    suspend fun owesTell(conversation: String): Boolean
+
     companion object {
+        const val OWED_TELL = "tell-devices:"
+
+        /** How long a queued row may stay before it counts for a dial whatever the last authentication was. */
+        const val OWED_AGE_MS = 5 * 60_000L
+
+        /** The kinds of the control outbox that are the person's own act and ride on no other frame. */
+        private const val KINDS_SENT_ALONE = "'DELETE', 'EDIT', 'REACTION', 'PIN', 'TIMER', 'CONFIRM', 'MERGE'"
         const val QUIET_MOVE = "quiet-move:"
     }
 }

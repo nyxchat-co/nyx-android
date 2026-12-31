@@ -132,6 +132,21 @@ class RatchetSealerTest {
     }
 
     @Test
+    fun `nothing is sealed for a pair held since a call, and no session is asked for`() = runTest {
+        whenever(service.isHeld("did:a", "did:b")).thenReturn(true)
+        whenever(service.hasSession("did:a", "did:b")).thenReturn(true)
+
+        try {
+            sealer.seal(message("https://example.org/protocols/basic/1.0/message"), "did:a", "did:b")
+            fail("expected RatchetNoSessionException")
+        } catch (e: RatchetNoSessionException) {
+            verify(service, never()).encrypt(any(), any(), any())
+            verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
+        }
+        assertTrue(sealer.awaits("did:a", "did:b"))
+    }
+
+    @Test
     fun `dl names the tag of the recipient root's list, and a recipient with no list gets none`() = runTest {
         val tag = Base64Url.encode(ByteArray(8) { 6 })
         whenever(dao.getDevice("did:b-linked")).thenReturn(DeviceEntity("did:b-linked", "did:b", ByteArray(32)))

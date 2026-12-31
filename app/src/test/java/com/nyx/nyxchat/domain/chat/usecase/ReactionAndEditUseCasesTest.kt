@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.chat.ReactionOutcome
 import com.nyx.nyxchat.domain.chat.ReactionUsage
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -13,6 +14,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -39,7 +42,8 @@ class ReactionAndEditUseCasesTest {
         assertEquals(ReactionOutcome.REMOVED, react().invoke("n", "x"))
         runCurrent()
 
-        verify(flush, org.mockito.kotlin.times(2)).invoke()
+        verify(flush).invoke(argThat { this is FlushCause.Message && messageId == "m" })
+        verify(flush).invoke(argThat { this is FlushCause.Message && messageId == "n" })
     }
 
     @Test
@@ -61,7 +65,7 @@ class ReactionAndEditUseCasesTest {
         assertEquals(ReactionOutcome.REFUSED, react().invoke("m", "x"))
         runCurrent()
 
-        verify(flush, never()).invoke()
+        verify(flush, never()).invoke(anyOrNull())
     }
 
     @Test
@@ -73,10 +77,10 @@ class ReactionAndEditUseCasesTest {
 
         assertEquals(EditOutcome.EDITED, edit().invoke("a", "t", null))
         runCurrent()
-        verify(flush).invoke()
+        verify(flush).invoke(argThat { this is FlushCause.Message && messageId == "a" })
         for (id in listOf("b", "c", "d")) edit().invoke(id, "t", null)
         runCurrent()
 
-        verify(flush, org.mockito.kotlin.times(1)).invoke()
+        verify(flush, org.mockito.kotlin.times(1)).invoke(anyOrNull())
     }
 }

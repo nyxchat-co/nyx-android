@@ -21,26 +21,43 @@ package com.nyx.nyxchat.domain.gcall
  *   per asker. A proven participant whose frames cannot be opened counts as one whose key has not arrived; the frames of an unproven one
  *   ask for nothing.
  *
+ * - **Our own seats.** A seat of our own account gets cover packets only, as many as another participant gets messages, and counts
+ *   as having held our key, so its leave rotates it: the media node sees one pair like every other.
+ *
  * Every batch is one packet to every other identity in the room: a cover packet goes to those who get nothing real.
  */
 class GroupCallKeyPlan {
     sealed interface Event {
         /** Already in the room when we arrived; [member] is null when its pseudonym belongs to no one on the roster. */
-        data class PeerPresent(val pid: String, val member: String?, val now: Long) : Event
+        data class PeerPresent(val pid: String, val member: String?, val now: Long) : Event {
+            // [member] is a DID, which names a person
+            override fun toString(): String = "PeerPresent"
+        }
 
         /** Joined while we were in the room. */
-        data class PeerJoined(val pid: String, val member: String?, val now: Long) : Event
+        data class PeerJoined(val pid: String, val member: String?, val now: Long) : Event {
+            override fun toString(): String = "PeerJoined"
+        }
 
         /** The roster grew and [pid] now belongs to [member]. */
-        data class Mapped(val pid: String, val member: String, val now: Long) : Event
+        data class Mapped(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "Mapped"
+        }
 
         data class PeerLeft(val pid: String, val now: Long) : Event
 
+        /** [pid] is a seat of our own account, new in the room or now known as one. */
+        data class Own(val pid: String, val now: Long) : Event
+
         /** A key of [pid] opened in the session of [member]. */
-        data class KeyReceived(val pid: String, val member: String, val now: Long) : Event
+        data class KeyReceived(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "KeyReceived"
+        }
 
         /** A `need` of [pid] opened in the session of [member]. */
-        data class NeedReceived(val pid: String, val member: String, val now: Long) : Event
+        data class NeedReceived(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "NeedReceived"
+        }
 
         /** Frames of [pid] cannot be opened: its key is missing or wrong. */
         data class KeyMissing(val pid: String, val now: Long) : Event
@@ -79,6 +96,9 @@ class GroupCallKeyPlan {
 
         /** The blind sends it cost its member. */
         var charged = 0
+
+        /** When the second cover to a seat of our own goes. */
+        var coverDue: Long? = null
     }
 
     private class Early(val member: String, val hasKey: Boolean)
@@ -98,7 +118,7 @@ class GroupCallKeyPlan {
     /** When a [Event.Tick] next has something to do, or null while nothing is pending; the caller sleeps until then. */
     val nextDue: Long?
         get() {
-            val due = listOfNotNull(joinDue, leaveDue(), activateAt).toMutableList()
+            val due = (listOfNotNull(joinDue, leaveDue(), activateAt) + peers.values.mapNotNull { it.coverDue }).toMutableList()
             for (peer in peers.values) if (!peer.hasKey) due += peer.lastNeed?.let { it + NEED_REPEAT_MS } ?: (peer.since + MISSING_KEY_MS)
             return due.minOrNull()
         }
@@ -108,6 +128,7 @@ class GroupCallKeyPlan {
         is Event.PeerJoined -> arrive(event.pid, event.member, late = true, event.now)
         is Event.Mapped -> mapped(event)
         is Event.PeerLeft -> left(event)
+        is Event.Own -> own(event.pid, event.now)
         is Event.KeyReceived -> received(event.pid, event.member, key = true, event.now)
         is Event.NeedReceived -> received(event.pid, event.member, key = false, event.now)
         is Event.KeyMissing -> keyMissing(event.pid, event.now)
@@ -131,6 +152,15 @@ class GroupCallKeyPlan {
             // It proved itself before we saw it. Our own `need` proves us to it, so its keys, this one and the next, do not wait for the welcome
             else -> welcome(pid, peer, now) + Effect.SendNeed(pid)
         }
+    }
+
+    private fun own(pid: String, now: Long): List<Effect> {
+        val peer = peers.getOrPut(pid) { Peer(now, late = true, member = null) }
+        // Nothing is ever asked of it: its key would open nothing here
+        peer.hasKey = true
+        peer.sentKey = true
+        peer.coverDue = now + JOIN_BATCH_MS
+        return listOf(Effect.SendCover(pid))
     }
 
     private fun mapped(event: Event.Mapped): List<Effect> {
@@ -225,6 +255,11 @@ class GroupCallKeyPlan {
                 to.forEach { peers.getValue(it).sentKey = true }
                 if (to.isNotEmpty()) effects.add(Effect.RatchetAndSend(to, coversFor(to)))
             }
+        }
+        for ((pid, peer) in peers) {
+            if (peer.coverDue?.let { now >= it } != true) continue
+            peer.coverDue = null
+            effects.add(Effect.SendCover(pid))
         }
         chase(now, effects)
         return effects
