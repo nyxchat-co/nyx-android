@@ -82,11 +82,11 @@ tried again, also after the app was closed.
 
 ## One act on several chats
 
-A forward to several chats (share to several is the same path), a delete of several chats that tells the other side or leaves
+A forward to several chats, a share to several chats, a delete of several chats that tells the other side or leaves
 a group, and a round of group invites (from this device or asked for by a linked one) are stored for all the chats first and
 then sent one chat at a time:
 
-- a forward stores every message and attachment copy as waiting;
+- a forward and a share store every message and attachment as waiting;
 - a delete does its local part, with the rows that have something to tell kept queued;
 - invites are kept in `group_invites` as `QUEUED`, shown as waiting, and become `PENDING` just before each is sent.
 

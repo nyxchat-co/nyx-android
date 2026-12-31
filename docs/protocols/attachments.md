@@ -158,8 +158,9 @@ an automatic fetch would tell a sender when the recipient had Nyx open and on wh
   PIN; nothing of it is written to disk until it is sent or attached. A tap hands it to one chat, which opens with it in
   its composer. A long press (the screen reader's "Select") picks several instead, under the rules of a forward: at most
   10 chats, no whistle thread, a hidden note to self only after its secret code. Their button sends one message to each,
-  with the items and the text as their caption, or the text alone, without a link preview. The sends start at once, as a
-  forward's do, at every privacy level, and the app says so, or says that nothing could be shared. The messages of all
+  with the items and the text as their caption, or the text alone, without a link preview. The sends start as a
+  forward's do, below Maximum at once and at Maximum one chat at a time ([mailboxes.md](mailboxes.md)), and the app says
+  that they started, or that nothing could be shared. The messages of all
   the chats, texts too, are stored in one transaction before the first is sent, so a closed or locked app loses none and
   the rest go out later as any stored message does; a share that is refused, that cannot be stored or that the lock
   overtakes before then still waits.
