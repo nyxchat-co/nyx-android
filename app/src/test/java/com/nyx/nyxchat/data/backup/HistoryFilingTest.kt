@@ -149,7 +149,8 @@ class HistoryFilingTest {
     fun `a chat stops counting unread messages the history did not bring`() = runTest {
         linked.raw().execSQL("UPDATE conversations SET unread_count = 3")
         main.received("r1", "message", at = 1, status = MessageStatus.DELIVERED)
-        main.received("r2", "photo of ours", at = 2, from = Seed.ME, fromSync = true, status = MessageStatus.SENT)
+        main.received("r2", "text of ours", at = 2, from = Seed.ME, fromSync = true, status = MessageStatus.DELIVERED)
+        main.received("r4", "photo of ours", at = 4, from = Seed.ME, status = MessageStatus.SENT)
         main.received("r3", "disappearing", at = 3, status = MessageStatus.DELIVERED)
         main.raw().execSQL("UPDATE messages SET ttl_secs = 60 WHERE wire_id = 'r3'")
 

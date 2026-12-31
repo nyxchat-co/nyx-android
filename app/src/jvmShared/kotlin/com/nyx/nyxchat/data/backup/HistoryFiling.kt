@@ -179,8 +179,8 @@ internal class HistoryFiling private constructor(
         /** The mediator holds a frame for its devices for less than this, so two lines further apart are not of one event. */
         private const val SAME_EVENT_MS = MessageControlOps.TOMBSTONE_RETENTION_MS
 
-        /** A received message that was not read. */
-        private const val UNREAD = "status <> 'READ' AND wire_id <> id AND from_sync = 0 AND type <> 'SYSTEM'"
+        /** A received message that was not read. None is ever SENT: that is one of ours from another device, which an attachment did not say in from_sync before. */
+        private const val UNREAD = "status NOT IN ('READ', 'SENT') AND wire_id <> id AND from_sync = 0 AND type <> 'SYSTEM'"
 
         private val OWED_COPIES = setOf(MessageRecipientStatus.SENDING.name, MessageRecipientStatus.FAILED.name, MessageRecipientStatus.AWAITING_SESSION.name)
 

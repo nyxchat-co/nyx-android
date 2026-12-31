@@ -129,14 +129,19 @@ class MessageDaoTest {
         messageDao.insertMessages(
             listOf(
                 createTestMessage(id = "own", status = "SENT"),
-                createTestMessage(id = "local-in").copy(wireId = "wire-in"),
+                createTestMessage(id = "local-in", status = "DELIVERED").copy(wireId = "wire-in"),
                 createTestMessage(id = "own-elsewhere", status = "SENT").copy(wireId = "wire-own", fromSync = true),
+                createTestMessage(id = "own-photo-elsewhere", status = "SENT").copy(wireId = "wire-photo"),
             ),
         )
 
         messageDao.clampUnreadCount(TEST_CONVERSATION_ID)
-
         assertEquals(1, conversationDao.getConversationById(TEST_CONVERSATION_ID)?.unreadCount)
+
+        conversationDao.insertConversation(createTestConversation().copy(id = "other", unreadCount = 5))
+        messageDao.insertMessage(createTestMessage(id = "other-photo", status = "SENT").copy(conversationId = "other", wireId = "wire-other"))
+        messageDao.clampUnreadCounts()
+        assertEquals(0, conversationDao.getConversationById("other")?.unreadCount)
     }
 
     @Test
