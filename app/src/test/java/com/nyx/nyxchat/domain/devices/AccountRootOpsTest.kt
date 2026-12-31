@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
+import kotlin.random.Random
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
@@ -37,7 +39,7 @@ class AccountRootOpsTest {
     private val requestWithQr: RequestWithQrUseCase = mock()
     private val sendInvite: SendGroupInviteUseCase = mock()
     private val messages: MessageRepository = mock()
-    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock())
+    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), ChatSpacing({ false }, Random(1)))
     private val qr = """{"did":"did:peer:2.EzOwner","nonce":"n","name":"Sara","rk":${com.nyx.nyxchat.TEST_PEER_BUNDLE.inviteKeys().encoded()}}"""
 
     private suspend fun signedIn() = whenever(users.getCurrentUser()).thenReturn(User("Me", null, false))

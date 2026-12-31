@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.AcceptGroupInviteUseCase
 import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
@@ -32,6 +33,7 @@ class AccountRootOps @Inject constructor(
     private val requestWithCode: RequestWithCodeUseCase,
     private val requestWithQr: RequestWithQrUseCase,
     private val historyServer: HistoryServer,
+    private val spacing: ChatSpacing,
 ) : RootOps {
 
     override suspend fun showCode(): String? {
@@ -56,7 +58,9 @@ class AccountRootOps @Inject constructor(
 
     override suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean {
         var all = true
-        for (member in members) {
+        for ((index, member) in members.withIndex()) {
+            // Each invite goes to another chat
+            if (index > 0) spacing.next()
             val failure = try {
                 // Whom the picker does not list here is answered as a stranger, so a request finds out no hidden chat
                 val chat = messages.findConversationByParticipantDid(member)?.takeIf { it.type == ConversationType.DIRECT && it.status == ConversationStatus.ACTIVE && !it.isHidden }

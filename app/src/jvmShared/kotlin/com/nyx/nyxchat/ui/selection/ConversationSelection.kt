@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.selection
 
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.annotation.StringRes
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.di.ApplicationScope
@@ -90,6 +91,7 @@ class ConversationSelectionFactory @Inject constructor(
     private val globalModalManager: GlobalModalManager,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val spacing: ChatSpacing,
 ) {
     /** A selection for the list of a view model running on [scope]; [inHiddenList] swaps hide for reveal. */
     fun create(scope: CoroutineScope, inHiddenList: Boolean = false): ConversationSelection = ConversationSelection(
@@ -106,6 +108,7 @@ class ConversationSelectionFactory @Inject constructor(
         errorHandler = errorHandler,
         globalModalManager = globalModalManager,
         stepUp = pinStepUp.prompt(scope),
+        spacing = spacing,
     )
 }
 
@@ -146,6 +149,7 @@ class ConversationSelection internal constructor(
     /** The PIN prompt that comes before the first secret code; the host draws it with `PinStepUpHost`. */
     val stepUp: PinStepUpPrompt,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val spacing: ChatSpacing,
 ) {
     private val _state = MutableStateFlow(ConversationSelectionState())
     val state: StateFlow<ConversationSelectionState> = _state.asStateFlow()
@@ -271,7 +275,9 @@ class ConversationSelection internal constructor(
         appScope.launch {
             val failed = withContext(ioDispatcher) {
                 when (action) {
-                    ConversationAction.DELETE -> targets.count { target ->
+                    ConversationAction.DELETE -> targets.withIndex().count { (index, target) ->
+                        // Each delete that tells someone writes another chat's mailbox ([ChatSpacing])
+                        if (index > 0 && (alsoOnOtherSide || target.type == ConversationType.GROUP)) spacing.next()
                         val outcome = deleteOne(target, alsoOnOtherSide)
                         // Alone, an unreachable whistle asks the person what to do; among others it counts as a failure
                         if (outcome == DeleteOutcome.UNREACHABLE && targets.size == 1) {

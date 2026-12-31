@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
@@ -74,7 +75,7 @@ data class ForwardResult(val targets: Int, val refusedTargets: Int)
  *
  * The sending runs in the application scope, one coroutine for each chat, the chat's messages in
  * order: a chat that is offline does not hold up the others, and leaving the screen does not stop
- * a forward the user confirmed. A message that fails in one chat does not stop the rest; it stays
+ * a forward the user confirmed. At Maximum each chat starts a gap after the one before it ([ChatSpacing]). A message that fails in one chat does not stop the rest; it stays
  * there as a failed message the user can resend.
  */
 @Singleton
@@ -86,6 +87,7 @@ class ForwardMessagesUseCase @Inject constructor(
     private val transfers: AttachmentTransferRepository,
     private val requestNotificationPermission: RequestNotificationPermissionUseCase,
     @ApplicationScope private val scope: CoroutineScope,
+    private val spacing: ChatSpacing,
 ) : UseCase<ForwardParams, ForwardResult> {
 
     companion object {
@@ -131,9 +133,12 @@ class ForwardMessagesUseCase @Inject constructor(
         val targets = targetIds.mapNotNull { id -> messageRepository.getConversationById(id)?.takeIf(ForwardRules::acceptsForward) }
         if (targets.isEmpty()) throw AppError.ValidationError("None of the chats takes a forward", field = FIELD_TARGETS)
 
-        for (target in targets) {
-            val ourDid = ourDidIn(target) ?: continue
-            scope.launch { forwardInto(target, ourDid, messages, comment) }
+        val sends = targets.mapNotNull { target -> ourDidIn(target)?.let { target to it } }
+        scope.launch {
+            sends.forEachIndexed { index, (target, ourDid) ->
+                if (index > 0) spacing.next()
+                launch { forwardInto(target, ourDid, messages, comment) }
+            }
         }
         return ForwardResult(targets = targets.size, refusedTargets = targetIds.size - targets.size)
     }

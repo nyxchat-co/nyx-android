@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.ui.selection
 
+import kotlinx.coroutines.test.advanceTimeBy
+import com.nyx.nyxchat.constants.AppConstants
 import android.util.Log
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
@@ -62,7 +64,7 @@ class ConversationSelectionTest {
     private val b = selectionConversation("b", type = ConversationType.GROUP)
     private val c = selectionConversation("c")
 
-    private fun TestScope.rig(isCodeSet: Boolean = true) = SelectionTestRig(mainDispatcherRule.testDispatcher, isCodeSet)
+    private fun TestScope.rig(isCodeSet: Boolean = true, maximum: Boolean = false) = SelectionTestRig(mainDispatcherRule.testDispatcher, isCodeSet, maximum)
 
     private fun TestScope.selection(rig: SelectionTestRig, inHiddenList: Boolean = false) = rig.factory.create(this, inHiddenList)
 
@@ -325,6 +327,23 @@ class ConversationSelectionTest {
         verify(rig.deleteConversation, never()).invoke("c")
         assertFalse(sel.state.value.isSelecting)
         assertNull(sel.state.value.pendingConfirmation)
+    }
+
+    @Test
+    fun `at the maximum level a delete of several for everyone takes a gap between chats`() = runTest {
+        val rig = rig(maximum = true)
+        val sel = selection(rig)
+        sel.selectAll(listOf(a, b))
+        sel.onAction(ConversationAction.DELETE)
+
+        sel.onConfirm(alsoOnOtherSide = true)
+        runCurrent()
+        verify(rig.deleteConversation).invoke("a", true)
+        verify(rig.deleteConversation, never()).invoke("b", true)
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        verify(rig.deleteConversation).invoke("b", true)
     }
 
     @Test

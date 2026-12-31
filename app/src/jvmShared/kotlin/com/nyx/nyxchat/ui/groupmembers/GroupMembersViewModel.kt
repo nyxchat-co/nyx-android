@@ -1,5 +1,9 @@
 package com.nyx.nyxchat.ui.groupmembers
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
+import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -43,6 +47,8 @@ class GroupMembersViewModel @Inject constructor(
     private val navigationHandler: NavigationHandler,
     private val notifier: InAppNotifier,
     private val savedStateHandle: SavedStateHandle,
+    private val spacing: ChatSpacing,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : BaseViewModel() {
 
     companion object {
@@ -191,46 +197,14 @@ class GroupMembersViewModel @Inject constructor(
         }
 
         launchWithErrorHandling {
-            val failed = mutableSetOf<String>()
-            // Invites sent again less than a minute ago, or to a member already: nothing went out, and nothing failed
-            val tooSoon = mutableSetOf<String>()
-            var sentByMain = false
-            var stoppedBecause: Int? = null
-            for (candidate in selected) {
-                // A cancellation ends the fan-out; it is not a failed invite
-                val result = try {
-                    sendGroupInviteUseCase(
-                        groupId = groupId,
-                        contactPairwiseDid = candidate.pairwiseDid,
-                        contactName = candidate.ownName,
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Result.failure(e)
-                }
-
-                if (result.exceptionOrNull().let { it is GroupFailure.ResendTooSoon || it is GroupFailure.AlreadyMember }) {
-                    tooSoon += candidate.pairwiseDid
-                } else if (result.exceptionOrNull() is GroupFailure.DoneOnMainDevice) {
-                    sentByMain = true
-                } else if (result.isFailure) {
-                    // The name is relationship metadata; the failure itself is what we log.
-                    Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
-                    failed += candidate.pairwiseDid
-                    val stop = result.exceptionOrNull()?.let(::stopOf)
-                    if (stop != null) {
-                        // None of the others can go either, and the person is told why rather than left to read it from the failed marks
-                        failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
-                        showBanner(stop)
-                        stoppedBecause = stop.messageResId
-                        break
-                    }
-                }
-            }
+            // The application scope: at Maximum the invites are a gap apart, and leaving the screen must not cut them off
+            val round = appScope.async { invite(selected) }.await()
+            val (failed, tooSoon) = round.failed to round.tooSoon
+            round.stop?.let(::showBanner)
+            val stoppedBecause = round.stop?.messageResId
 
             val invited = selected.map { it.pairwiseDid }.filterNot { it in failed || it in tooSoon }
-            if (sentByMain) notifier.show(R.string.group_invite_sent_by_main_device, NoticeTone.Success)
+            if (round.sentByMain) notifier.show(R.string.group_invite_sent_by_main_device, NoticeTone.Success)
 
             if (failed.isEmpty() && invited.isEmpty()) {
                 _uiState.update { it.copy(isInviting = false, selectedDids = emptySet()) }
@@ -260,6 +234,50 @@ class GroupMembersViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** What became of one round of invites; [stop] is what kept every one after it from going too. */
+    private class Round(val failed: Set<String>, val tooSoon: Set<String>, val sentByMain: Boolean, val stop: AppError.ActionFailed?)
+
+    private suspend fun invite(selected: List<MemberCandidate>): Round {
+        val failed = mutableSetOf<String>()
+        // Invites sent again less than a minute ago, or to a member already: nothing went out, and nothing failed
+        val tooSoon = mutableSetOf<String>()
+        var sentByMain = false
+        var stop: AppError.ActionFailed? = null
+        for ((index, candidate) in selected.withIndex()) {
+            // Each invite goes to another chat
+            if (index > 0) spacing.next()
+            // A cancellation ends the fan-out; it is not a failed invite
+            val result = try {
+                sendGroupInviteUseCase(
+                    groupId = groupId,
+                    contactPairwiseDid = candidate.pairwiseDid,
+                    contactName = candidate.ownName,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+
+            if (result.exceptionOrNull().let { it is GroupFailure.ResendTooSoon || it is GroupFailure.AlreadyMember }) {
+                tooSoon += candidate.pairwiseDid
+            } else if (result.exceptionOrNull() is GroupFailure.DoneOnMainDevice) {
+                sentByMain = true
+            } else if (result.isFailure) {
+                // The name is relationship metadata; the failure itself is what we log.
+                Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+                failed += candidate.pairwiseDid
+                stop = result.exceptionOrNull()?.let(::stopOf)
+                if (stop != null) {
+                    // None of the others can go either, and the person is told why rather than left to read it from the failed marks
+                    failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
+                    break
+                }
+            }
+        }
+        return Round(failed, tooSoon, sentByMain, stop)
     }
 
     /** What the banner says when [failure] stops every invite after it too, or null when the next one can still go. */

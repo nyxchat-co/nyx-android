@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.ui.groupmembers
 
+import kotlinx.coroutines.CoroutineScope
+import kotlin.random.Random
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import com.nyx.nyxchat.R
@@ -75,6 +78,8 @@ class GroupMembersViewModelTest {
         navigationHandler = navigationHandler,
         notifier = notifier,
         savedStateHandle = SavedStateHandle(mapOf(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID)),
+        spacing = ChatSpacing({ false }, Random(1)),
+        appScope = CoroutineScope(mainDispatcherRule.testDispatcher),
     )
 
     @Before
@@ -597,6 +602,8 @@ class GroupMembersViewModelTest {
                     GroupMembersViewModel.KEY_SELECTED_DIDS to arrayListOf(BOB_DID),
                 ),
             ),
+            spacing = ChatSpacing({ false }, Random(1)),
+            appScope = CoroutineScope(mainDispatcherRule.testDispatcher),
         )
         advanceUntilIdle()
 
@@ -657,6 +664,8 @@ class GroupMembersViewModelTest {
                     GroupMembersViewModel.KEY_SELECTED_DIDS to arrayListOf(BOB_DID),
                 ),
             ),
+            spacing = ChatSpacing({ false }, Random(1)),
+            appScope = CoroutineScope(mainDispatcherRule.testDispatcher),
         )
         advanceUntilIdle()
 

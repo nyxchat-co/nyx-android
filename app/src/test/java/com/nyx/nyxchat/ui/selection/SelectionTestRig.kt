@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.ui.selection
 
+import kotlin.random.Random
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
@@ -26,7 +28,7 @@ import org.mockito.kotlin.mock
  * [ConversationSelectionFactory] over them: what the chat list, the Whistles list and the hidden
  * list view models are built with in their tests.
  */
-class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true) {
+class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true, maximum: Boolean = false) {
     val deleteConversation: DeleteConversationUseCase = mock {
         onBlocking { invoke(any(), any()) } doReturn DeleteConversationUseCase.Result.Success
     }
@@ -55,6 +57,7 @@ class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = tru
         globalModalManager = mock(),
         ioDispatcher = dispatcher,
         appScope = CoroutineScope(SupervisorJob() + dispatcher),
+        spacing = ChatSpacing({ maximum }, Random(1)),
     )
 
     companion object {

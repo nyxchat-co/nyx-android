@@ -1,5 +1,11 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlin.random.Random
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.ForwardAttachmentRepository
 import com.nyx.nyxchat.domain.chat.ForwardRules
@@ -60,7 +66,7 @@ class ForwardMessagesUseCaseTest {
     private val forwardAttachments: ForwardAttachmentRepository = mock()
     private val transfers: AttachmentTransferRepository = mock()
     private val permission: RequestNotificationPermissionUseCase = mock()
-    private val useCase = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(Dispatchers.Unconfined))
+    private val useCase = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(Dispatchers.Unconfined), ChatSpacing({ false }, Random(1)))
 
     private val stored = mutableMapOf<String, Message>()
 
@@ -121,6 +127,20 @@ class ForwardMessagesUseCaseTest {
         val captor = argumentCaptor<SendMessageParams>()
         kotlinx.coroutines.runBlocking { verify(sendMessage, org.mockito.kotlin.atLeast(0)).invoke(captor.capture()) }
         return captor.allValues.filter { it.conversationId == conversation }
+    }
+
+    @Test
+    fun `should start each chat a gap after the one before at the maximum level`() = runTest {
+        val spaced = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), ChatSpacing({ true }, Random(1)))
+        message("m1")
+
+        spaced(ForwardParams(SOURCE, listOf("m1"), listOf(DIRECT, GROUP), null))
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        assertEquals(listOf(1, 0), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf(1, 1), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
     }
 
     // what goes
