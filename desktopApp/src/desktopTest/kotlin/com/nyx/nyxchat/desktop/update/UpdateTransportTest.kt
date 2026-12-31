@@ -1,12 +1,21 @@
 package com.nyx.nyxchat.desktop.update
 
 import com.nyx.nyxchat.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class UpdateTransportTest {
     private val mediator = FakeMediator().apply { files["desktop.json"] = "{}".toByteArray() }
@@ -57,6 +66,26 @@ class UpdateTransportTest {
 
         assertEquals(302, mediator.transport().get("/update/v1/desktop.json") { it.code })
         assertEquals(1, mediator.asked.size)
+    }
+
+    /** Turning Tor on cancels the calls of the shared client, so a clearnet request of the updater has to be one of them. */
+    @Test
+    fun `what stops the shared client's calls stops a request under way`() = runBlocking<Unit> {
+        val arrived = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        mediator.instead = {
+            arrived.countDown()
+            answer.await(10, TimeUnit.SECONDS)
+            false
+        }
+        val request = async(Dispatchers.IO) { runCatching { mediator.transport().get("/update/v1/desktop.json") { it.code } } }
+        assertTrue(arrived.await(10, TimeUnit.SECONDS))
+
+        mediator.pinned.dispatcher.cancelAll()
+        val outcome = withTimeoutOrNull(5_000) { request.await() }
+        answer.countDown()
+
+        assertIs<IOException>(checkNotNull(outcome) { "the request went on" }.exceptionOrNull())
     }
 
     @Test

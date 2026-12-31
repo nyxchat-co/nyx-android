@@ -50,6 +50,7 @@ class DesktopSettingsTest {
         settled()
 
         settings().dismiss(100)
+        settled()
 
         assertEquals(101, settings().dismissedVersionCode())
     }

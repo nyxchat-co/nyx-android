@@ -30,6 +30,9 @@ internal class FakeMediator : AutoCloseable {
     val torKeys = mutableListOf<String>()
     val released = mutableListOf<String>()
 
+    /** The client the app has for the mediator on the clearnet. */
+    val pinned = clearnetClient(debug = true, gate = ClearnetGate { overTor })
+
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
             exchange.use {
@@ -63,10 +66,7 @@ internal class FakeMediator : AutoCloseable {
         }
     }
 
-    fun transport(onionHosts: List<String> = listOf("first.onion")): UpdateTransport {
-        val pinned = clearnetClient(debug = true, gate = ClearnetGate { overTor })
-        return UpdateTransport({ overTor }, { pinned }, "http://127.0.0.1:${server.address.port}", onionHosts, { torIsReady }, torHttp)
-    }
+    fun transport(onionHosts: List<String> = listOf("first.onion")) = UpdateTransport({ overTor }, { pinned }, "http://127.0.0.1:${server.address.port}", onionHosts, { torIsReady }, torHttp)
 
     fun serve(exchange: HttpExchange) {
         val content = files[exchange.requestURI.path.substringAfterLast('/')] ?: return exchange.sendResponseHeaders(404, -1)
