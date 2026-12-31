@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -47,6 +49,8 @@ enum class HistoryState {
  * Brings the message history of the main device to a linked one, once, with nobody asking for it: right after the join, and where that
  * did not work in every open session after it until it is here ([HistoryArrival]). It follows the session: a lock ends the try at hand,
  * and the next PIN starts another. One try runs at a time.
+ *
+ * A try nobody waits for dials no mailbox (`docs/protocols/mailboxes.md`). The person can ask for one now ([tryNow]).
  */
 @Singleton
 class OwedHistory @Inject constructor(
@@ -69,6 +73,19 @@ class OwedHistory @Inject constructor(
 
     /** Whether somebody waits for the history on the screen: the tries then follow each other closely. */
     @Volatile var awaited = false
+        set(value) {
+            val begins = value && !field
+            field = value
+            if (begins) tryNow()
+        }
+
+    /** The person asked for a try, or began to wait for one, that has not been served. */
+    private val wishes = Channel<Unit>(Channel.CONFLATED)
+
+    /** The person wants the history now: a pause ends, and an ask that waits for the link of the pair goes at once. */
+    fun tryNow() {
+        wishes.trySend(Unit)
+    }
 
     @Volatile private var tries: Job? = null
 
@@ -88,11 +105,15 @@ class OwedHistory @Inject constructor(
 
     private suspend fun bring() {
         auth.waitUntilSessionOpen()
+        // A wish of the session before is over with it
+        wishes.tryReceive()
+        var wished = false
         var failures = 0
         var closely = awaited
         while (true) {
+            if (wishes.tryReceive().isSuccess) wished = true
             val outcome = try {
-                tryOnce()
+                tryOnce(byPerson = wished || awaited)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -105,31 +126,47 @@ class OwedHistory @Inject constructor(
                 return
             }
             _state.value = HistoryState.WAITING
+            wished = false
             // An ask with no answer stands, so the next round only goes on waiting for it
             if (outcome != Outcome.MainAway) {
                 if (closely != awaited) failures = 0
                 closely = awaited
-                pause(if (closely) AWAITED_PAUSES_MS else PAUSES_MS, failures++)
+                wished = pause(if (closely) AWAITED_PAUSES_MS else PAUSES_MS, failures++)
             }
         }
     }
 
-    private suspend fun tryOnce(): Outcome {
+    private suspend fun tryOnce(byPerson: Boolean): Outcome {
         if (!isOwed()) return Outcome.Done
         val first = _state.compareAndSet(null, HistoryState.TRYING)
-        return fetch.get()(if (first) FIRST_ANSWER_MS else ANSWER_MS) { _state.value = HistoryState.RECEIVING }
+        return coroutineScope {
+            val hurrying = launch { for (wish in wishes) fetch.get().askNow() }
+            try {
+                fetch.get()(if (first) FIRST_ANSWER_MS else ANSWER_MS, byPerson) { _state.value = HistoryState.RECEIVING }
+            } finally {
+                hurrying.cancel()
+            }
+        }
     }
 
     private suspend fun isOwed(): Boolean = !arrival.get().arrived &&
         users.get().isSetupComplete() &&
         devices.get().ownDevices().any { it.main && it.linkPeerDid.isNotEmpty() }
 
-    /** Waits as long as [pauses] say after [failures] tries before, or until this device is on another network. */
-    private suspend fun pause(pauses: List<Long>, failures: Int) = coroutineScope {
+    /** Waits as long as [pauses] say after [failures] tries before, or until this device is on another network. True when the person ended it. */
+    private suspend fun pause(pauses: List<Long>, failures: Int): Boolean = coroutineScope {
         val moved = async(start = CoroutineStart.UNDISPATCHED) { network.observe().first() }
-        delay(LEAST_PAUSE_MS)
-        withTimeoutOrNull(pauses[failures.coerceAtMost(pauses.lastIndex)] - LEAST_PAUSE_MS) { moved.await() }
+        val waited = launch {
+            delay(LEAST_PAUSE_MS)
+            withTimeoutOrNull(pauses[failures.coerceAtMost(pauses.lastIndex)] - LEAST_PAUSE_MS) { moved.await() }
+        }
+        val wished = select {
+            wishes.onReceive { true }
+            waited.onJoin { false }
+        }
+        waited.cancel()
         moved.cancel()
+        wished
     }
 
     internal companion object {

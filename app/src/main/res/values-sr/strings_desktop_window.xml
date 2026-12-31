@@ -58,7 +58,7 @@
     <string name="desktop_double_click">Dvoklik na poruku</string>
     <string name="desktop_double_click_description">Šta radi dvoklik na balon poruke</string>
     <string name="desktop_computer_linked">Ovo je povezan uređaj. Uređaji se dodaju i uklanjaju na telefonu.</string>
-    <string name="desktop_history_banner">Poruke stižu kad telefon i ovaj računar budu na istoj Wi-Fi mreži.</string>
+    <string name="desktop_history_banner">Poruke stižu kad telefon i ovaj računar budu na istoj Wi-Fi mreži. Klikni da probaš odmah.</string>
     <string name="desktop_unlink_computer">Ukloni vezu sa ovim računarom</string>
     <string name="desktop_unlink_description">Nyx napušta tvoj nalog i briše se ovde. Na telefonu sve ostaje.</string>
     <string name="desktop_unlink_title">Ukloniti vezu sa ovim računarom?</string>

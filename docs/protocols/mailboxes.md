@@ -64,8 +64,13 @@ Items that belong to no chat (settings, contacts, device lists, tokens) go on th
 is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
 linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
 its answer). A removed device is told to leave when its own pair authenticates. The report of a new mailbox (`device-keys`)
-is the exception: it leaves only when the link pair's own link comes up, never behind a frame or the mint itself. A note to
-self that goes to several devices writes the first pair at once and each further one after a gap.
+is the exception: it leaves only when the link pair's own link comes up by itself, never behind a frame or the mint, and never on a
+link the person had dialled in the last two minutes. A note to self that goes to several devices writes the first pair at once and
+each further one after a gap.
+
+A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
+for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history
+on the setup screen, or taps the strip above the chats.
 
 ### The price
 

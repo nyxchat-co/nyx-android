@@ -283,7 +283,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         }
         private val arrival = StoredHistoryArrival(preferences)
         private val fetch: FetchHistoryUseCase = mock {
-            onBlocking { invoke(any(), any()) } doSuspendableAnswer {
+            onBlocking { invoke(any(), any(), any()) } doSuspendableAnswer {
                 reach(Kill.HISTORY)
                 arrival.markArrived()
                 FetchHistoryUseCase.Outcome.Done

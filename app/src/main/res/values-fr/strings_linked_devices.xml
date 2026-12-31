@@ -51,7 +51,7 @@
     <string name="linked_history_receiving">Réception de tes messages</string>
     <string name="linked_history_hint">Ouvre Nyx sur ton appareil principal et connecte les deux appareils au même réseau Wi-Fi.</string>
     <string name="linked_history_later">Les recevoir plus tard</string>
-    <string name="linked_history_banner">Tes messages arriveront quand ton appareil principal et celui-ci seront sur le même réseau Wi-Fi.</string>
+    <string name="linked_history_banner">Tes messages arriveront quand ton appareil principal et celui-ci seront sur le même réseau Wi-Fi. Touche pour essayer maintenant.</string>
     <string name="main_replaced_title">Votre appareil principal a changé</string>
     <string name="main_replaced_message">Confirmez sur cet appareil que c\'était vous. Tant que vous ne l\'avez pas fait, cet appareil n\'accepte rien de votre appareil principal.</string>
     <string name="main_replaced_confirm">C\'était moi</string>

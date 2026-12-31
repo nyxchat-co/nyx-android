@@ -51,7 +51,7 @@
     <string name="linked_history_receiving">메시지를 받는 중</string>
     <string name="linked_history_hint">주 기기에서 Nyx를 열고 두 기기를 같은 Wi-Fi 네트워크에 연결하세요.</string>
     <string name="linked_history_later">나중에 받기</string>
-    <string name="linked_history_banner">주 기기와 이 기기가 같은 Wi-Fi 네트워크에 있으면 메시지가 도착합니다.</string>
+    <string name="linked_history_banner">주 기기와 이 기기가 같은 Wi-Fi 네트워크에 있으면 메시지가 도착합니다. 탭하면 지금 시도합니다.</string>
     <string name="main_replaced_title">기본 기기가 바뀌었습니다</string>
     <string name="main_replaced_message">이 기기에서 본인이 한 일임을 확인하세요. 확인하기 전까지 이 기기는 기본 기기로부터 아무것도 받지 않습니다.</string>
     <string name="main_replaced_confirm">제가 했습니다</string>

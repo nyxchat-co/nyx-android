@@ -56,7 +56,7 @@
     <string name="desktop_double_click">Doppio clic su un messaggio</string>
     <string name="desktop_double_click_description">Cosa fa un doppio clic sul fumetto di un messaggio</string>
     <string name="desktop_computer_linked">Questo è un dispositivo collegato. I dispositivi si aggiungono e si rimuovono dal telefono.</string>
-    <string name="desktop_history_banner">I tuoi messaggi arrivano quando il telefono e questo computer sono sulla stessa rete Wi-Fi.</string>
+    <string name="desktop_history_banner">I tuoi messaggi arrivano quando il telefono e questo computer sono sulla stessa rete Wi-Fi. Fai clic per provare ora.</string>
     <string name="desktop_unlink_computer">Scollega questo computer</string>
     <string name="desktop_unlink_description">Nyx esce dal tuo account e si cancella da qui. Il telefono conserva tutto.</string>
     <string name="desktop_unlink_title">Scollegare questo computer?</string>

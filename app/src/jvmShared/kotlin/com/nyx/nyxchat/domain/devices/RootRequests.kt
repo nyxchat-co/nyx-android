@@ -119,8 +119,11 @@ class RootRequests @Inject constructor(
     /**
      * Asks the main device for its history; false when there is none to ask. The answer is for [historyAnswer]: the ask lies at the mediator
      * until the main device is opened, which can be long after this app was closed, so [HistoryArrival] keeps it.
+     *
+     * An ask that waits for nobody ([byPerson] false) dials no mailbox: it goes when the link of the pair comes up by itself. At Maximum it
+     * is only queued, whatever the pair is, so that no frame to the main device follows an unlock or a change of the network.
      */
-    suspend fun askForHistory(nowMs: Long = System.currentTimeMillis()): Boolean {
+    suspend fun askForHistory(byPerson: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
         val main = mainDevice() ?: return false
         val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.ok }
         if (late != null) {
@@ -129,9 +132,19 @@ class RootRequests @Inject constructor(
             return true
         }
         val ask = HistoryAsk(UUID.randomUUID().toString(), nowMs)
-        outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(ask.id, LinkItems.OP_HISTORY, JSONObject()))))
+        val item = LinkItems.ask(Ask(ask.id, LinkItems.OP_HISTORY, JSONObject()))
+        when {
+            byPerson -> outbox.queueForPerson(main.id, listOf(item))
+            atMaximum() -> outbox.queueQuiet(item)
+            else -> outbox.queueFor(main.id, listOf(item))
+        }
         arrival.ask = ask
         return true
+    }
+
+    /** The person waits for an ask that is out already: where it is still queued it goes now. */
+    suspend fun hurryHistory() {
+        mainDevice()?.let { outbox.queueForPerson(it.id, emptyList()) }
     }
 
     /**
@@ -156,7 +169,9 @@ class RootRequests @Inject constructor(
     fun refusedHere(op: String): Boolean = op in MAKES_UNDER_A_ROOT && mainLevel.level == PrivacyLevel.MAXIMUM
 
     /** The main device goes by its own level, and a level that cannot be read reads as Maximum. */
-    private fun refusedAsMain(op: String) = op in MAKES_UNDER_A_ROOT && maximum.isLevelChosen && maximum.isOn()
+    private fun refusedAsMain(op: String) = op in MAKES_UNDER_A_ROOT && atMaximum()
+
+    private fun atMaximum() = maximum.isLevelChosen && maximum.isOn()
 
     private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
 

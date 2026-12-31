@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -106,6 +108,9 @@ class FetchHistoryUseCase @Inject constructor(
     /** The code of a main device that could not be reached. It listens under it until the code runs out, so it is dialled again before another is asked for. */
     private var held: Code? = null
 
+    /** An ask is made or hurried by one caller at a time, or the wish of the person would send a second one. */
+    private val asking = Mutex()
+
     private class Code(val qr: String, val since: TimeMark) {
         /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
         fun isLive(): Boolean = since.elapsedNow() < TransferTiming.QR_TTL_SECONDS.seconds
@@ -127,12 +132,14 @@ class FetchHistoryUseCase @Inject constructor(
         Failed,
     }
 
-    /** One try, which waits up to [answerWithinMs] for the main device to answer; [onReceiving] is called once the history is on its way. */
-    suspend operator fun invoke(answerWithinMs: Long, onReceiving: () -> Unit = {}): Outcome {
+    /**
+     * One try, which waits up to [answerWithinMs] for the main device to answer; [onReceiving] is called once the history is on its way. It is
+     * [byPerson] while a person waits for it. A device that is on no local network could not dial, and asks for nothing.
+     */
+    suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, onReceiving: () -> Unit = {}): Outcome {
+        if (!sessions.hasLocalNetwork()) return Outcome.NotOnNetwork
         held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
-        if (!isAsked()) {
-            if (!requests.askForHistory(clock())) return Outcome.NoMainDevice
-        }
+        if (!ask(byPerson)) return Outcome.NoMainDevice
         val reply = requests.historyAnswer(answerWithinMs)
         if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
         return when (reply) {
@@ -144,6 +151,18 @@ class FetchHistoryUseCase @Inject constructor(
             RootRequests.Reply.TimedOut -> Outcome.MainAway
             is RootRequests.Reply.Failed -> Outcome.NotOnNetwork
         }
+    }
+
+    /** The person wants it now, while a try waits for the main device: the ask that lies here goes at once. */
+    suspend fun askNow() {
+        if (held?.isLive() != true && !underway && sessions.hasLocalNetwork()) ask(byPerson = true)
+    }
+
+    /** False when there is no main device to ask. */
+    private suspend fun ask(byPerson: Boolean): Boolean = asking.withLock {
+        if (!isAsked()) return@withLock requests.askForHistory(byPerson, clock())
+        if (byPerson) requests.hurryHistory()
+        true
     }
 
     private fun isAsked(): Boolean = arrival.ask?.let { clock() - it.atMs in 0..ASK_STANDS_MS } == true

@@ -51,7 +51,7 @@
     <string name="linked_history_receiving">Receiving your messages</string>
     <string name="linked_history_hint">Open Nyx on your main device and connect both devices to the same Wi-Fi network.</string>
     <string name="linked_history_later">Get them later</string>
-    <string name="linked_history_banner">Your messages arrive when your main device and this one are on the same Wi-Fi network.</string>
+    <string name="linked_history_banner">Your messages arrive when your main device and this one are on the same Wi-Fi network. Tap to try now.</string>
     <string name="main_replaced_title">Your main device changed</string>
     <string name="main_replaced_message">Confirm on this device that it was you. Until you do, this device accepts nothing from your main device.</string>
     <string name="main_replaced_confirm">It was me</string>

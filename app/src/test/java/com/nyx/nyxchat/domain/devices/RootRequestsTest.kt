@@ -253,12 +253,14 @@ class RootRequestsTest {
     }
 
     @Test
-    fun `the history is still asked for at Maximum`() = runTest {
+    fun `at Maximum the history is asked for at once only where the person waits for it, and an ask that lay here goes then`() = runTest {
         asLinked()
         maximum = true
         told = PrivacyLevel.MAXIMUM
 
-        assertTrue(requests.askForHistory())
+        assertTrue(requests.askForHistory(byPerson = false))
+        assertTrue(wire.sent.isEmpty())
+        requests.hurryHistory()
 
         assertEquals(LinkItems.OP_HISTORY, LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!.op)
     }
@@ -266,11 +268,11 @@ class RootRequestsTest {
     @Test
     fun `the code for the history is taken whenever it comes, from an ask before a restart too, and spares another ask`() = runTest {
         asLinked()
-        requests.askForHistory()
+        requests.askForHistory(byPerson = false)
         assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
 
         requests.onAnswer(Answer("asked-before-the-restart", ok = true, result = JSONObject().put("qr", "the-qr")))
-        requests.askForHistory()
+        requests.askForHistory(byPerson = false)
 
         assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
         assertEquals(1, wire.sent.size)
@@ -279,7 +281,7 @@ class RootRequestsTest {
     @Test
     fun `a refusal of the history counts for the ask that is out, after a restart too, and for no other`() = runTest {
         asLinked()
-        requests.askForHistory()
+        requests.askForHistory(byPerson = false)
         val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
         val refusal = JSONObject().put("error", RootRequests.ERROR_FAILED)
         requests = startedRequests()

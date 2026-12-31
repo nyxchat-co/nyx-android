@@ -24,6 +24,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.wheneverBlocking
 
 /** When a linked device tries to bring the history of its main device. */
@@ -46,13 +49,17 @@ class OwedHistoryTest {
 
     /** When each try began, in seconds of the test clock. */
     private val tries = mutableListOf<Long>()
+
+    /** Whether a person waited for each. */
+    private val byPerson = mutableListOf<Boolean>()
     private var outcome: suspend (onReceiving: () -> Unit) -> Outcome = { Outcome.NotOnNetwork }
     private val fetch: FetchHistoryUseCase = mock()
 
     private fun TestScope.owed(): OwedHistory {
-        wheneverBlocking { fetch.invoke(any(), any()) }.doSuspendableAnswer {
+        wheneverBlocking { fetch.invoke(any(), any(), any()) }.doSuspendableAnswer {
             tries += currentTime / 1_000
-            outcome(it.getArgument(1))
+            byPerson += it.getArgument<Boolean>(1)
+            outcome(it.getArgument(2))
         }
         join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
         return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { moved }, BackupWorkHold(), backgroundScope).apply { start() }
@@ -91,6 +98,51 @@ class OwedHistoryTest {
         advanceTimeBy(60_000 + 60_000L)
 
         assertEquals(listOf(190L, 250L), tries.drop(5))
+    }
+
+    @Test
+    fun `a tap ends the pause with a try of the person, and what comes by itself is none`() = runTest {
+        val owed = owed()
+        advanceTimeBy(5_000)
+
+        owed.tryNow()
+        owed.tryNow()
+        runCurrent()
+        assertEquals(listOf(0L, 5L), tries)
+
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(listOf(false, true), byPerson.take(2))
+        assertTrue(byPerson.size > 4 && byPerson.drop(2).none { it })
+    }
+
+    @Test
+    fun `a tap, or a screen that begins to wait, hurries the ask of the try at hand`() = runTest {
+        outcome = { awaitCancellation() }
+        val owed = owed()
+        runCurrent()
+        verifyBlocking(fetch, never()) { askNow() }
+
+        owed.tryNow()
+        runCurrent()
+        verifyBlocking(fetch, times(1)) { askNow() }
+        owed.awaited = true
+        owed.awaited = true
+        runCurrent()
+        verifyBlocking(fetch, times(2)) { askNow() }
+        assertEquals(1, tries.size)
+    }
+
+    @Test
+    fun `a tap of the session before says nothing after the next PIN`() = runTest {
+        val owed = owed()
+        runCurrent()
+        locked.value = true
+        runCurrent()
+        owed.tryNow()
+        locked.value = false
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf(false, false), byPerson)
     }
 
     @Test

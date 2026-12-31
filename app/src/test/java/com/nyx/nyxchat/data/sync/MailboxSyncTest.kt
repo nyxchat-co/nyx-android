@@ -566,6 +566,14 @@ class MailboxSyncTest {
         assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
 
         wire.sent.clear()
+        // The person asks for something, and the link comes up for it
+        outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.LEFT)))
+        now += 60_000
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+
+        wire.sent.clear()
+        now += 24 * 60 * 60_000
         outbox.fromMailbox("did:mb:link", queuedBy = now)
         assertEquals(listOf(listOf(LinkItems.DEVICE_KEYS)), wire.sent.map { it.items.map { item -> item.t } })
     }

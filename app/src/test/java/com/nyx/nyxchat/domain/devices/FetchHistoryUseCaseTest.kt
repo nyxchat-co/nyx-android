@@ -15,6 +15,7 @@ import com.nyx.nyxchat.ui.transfer.FakeReceiver
 import com.nyx.nyxchat.ui.transfer.FakeSessions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -27,11 +28,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -49,11 +53,12 @@ class FetchHistoryUseCaseTest {
     private val requests: RootRequests = mock()
     private val archive: LinkArchive = mock()
     private val receiver = FakeReceiver()
+    private val sessions = FakeSessions(receiver = receiver)
     private val messages: MessageControlRepository = mock()
     private val arrival = FakeHistoryArrival()
     private var now = 1_800_000_000_000L
     private val time = TestTimeSource()
-    private val useCase = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply {
+    private val useCase = FetchHistoryUseCase(requests, sessions, archive, messages, arrival).apply {
         clock = { now }
         time = this@FetchHistoryUseCaseTest.time
     }
@@ -62,7 +67,7 @@ class FetchHistoryUseCaseTest {
         receiver.reads = { TransferQrPayload.parse(it, now, AddressPolicy.PrivateLan) != null }
     }
 
-    private suspend fun fetch() = useCase(100)
+    private suspend fun fetch(byPerson: Boolean = false) = useCase(100, byPerson)
 
     private fun pass(seconds: Int) {
         now += seconds * 1_000L
@@ -79,8 +84,8 @@ class FetchHistoryUseCaseTest {
     ).encode()
 
     private suspend fun mainIsAsked() {
-        whenever(requests.askForHistory(any())).doSuspendableAnswer {
-            arrival.ask = HistoryAsk("ask-1", it.getArgument(0))
+        whenever(requests.askForHistory(any(), any())).doSuspendableAnswer {
+            arrival.ask = HistoryAsk("ask-1", it.getArgument(1))
             true
         }
     }
@@ -130,12 +135,12 @@ class FetchHistoryUseCaseTest {
 
         fetch()
         val restarted = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply { clock = { now } }
-        restarted(100)
-        verify(requests, times(1)).askForHistory(any())
+        restarted(100, byPerson = false)
+        verify(requests, times(1)).askForHistory(any(), any())
 
         now += 7 * 60 * 60 * 1_000L
-        restarted(100)
-        verify(requests, times(2)).askForHistory(any())
+        restarted(100, byPerson = false)
+        verify(requests, times(2)).askForHistory(any(), any())
     }
 
     @Test
@@ -147,13 +152,13 @@ class FetchHistoryUseCaseTest {
         fetch()
         pass(119)
         fetch()
-        verify(requests, times(1)).askForHistory(any())
+        verify(requests, times(1)).askForHistory(any(), any())
         assertEquals(first, receiver.scanned)
 
         pass(1)
         fetch()
 
-        verify(requests, times(2)).askForHistory(any())
+        verify(requests, times(2)).askForHistory(any(), any())
         assertEquals(second, receiver.scanned)
     }
 
@@ -166,7 +171,7 @@ class FetchHistoryUseCaseTest {
 
         fetch()
 
-        verify(requests, times(2)).askForHistory(any())
+        verify(requests, times(2)).askForHistory(any(), any())
     }
 
     @Test
@@ -187,6 +192,38 @@ class FetchHistoryUseCaseTest {
         assertFalse(useCase.underway)
         assertTrue(receiver.cancelled)
         assertFalse(arrival.arrived)
+    }
+
+    @Test
+    fun `an ask that lies here goes when the person wants the history now, once and with no second ask`() = runTest {
+        mainIsAsked()
+        whenever(requests.historyAnswer(any())).doSuspendableAnswer { awaitCancellation() }
+        val run = launch { fetch() }
+        runCurrent()
+        verify(requests).askForHistory(eq(false), any())
+        verify(requests, never()).hurryHistory()
+
+        useCase.askNow()
+        verify(requests).hurryHistory()
+        run.cancelAndJoin()
+
+        doReturn(RootRequests.Reply.TimedOut).whenever(requests).historyAnswer(any())
+        fetch(byPerson = true)
+        verify(requests, times(2)).hurryHistory()
+        verify(requests, times(1)).askForHistory(any(), any())
+    }
+
+    @Test
+    fun `a device on no local network asks for nothing and dials nothing, for a person either`() = runTest {
+        sessions.localNetwork = false
+        mainAnswers(code(qrText(1)))
+
+        assertEquals(Outcome.NotOnNetwork, fetch())
+        assertEquals(Outcome.NotOnNetwork, fetch(byPerson = true))
+        useCase.askNow()
+
+        verifyNoInteractions(requests)
+        assertNull(receiver.scanned)
     }
 
     @Test

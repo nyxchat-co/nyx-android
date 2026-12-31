@@ -51,7 +51,7 @@
     <string name="linked_history_receiving">Deine Nachrichten werden empfangen</string>
     <string name="linked_history_hint">Öffne Nyx auf deinem Hauptgerät und verbinde beide Geräte mit demselben WLAN.</string>
     <string name="linked_history_later">Später empfangen</string>
-    <string name="linked_history_banner">Deine Nachrichten kommen an, wenn dein Hauptgerät und dieses Gerät im selben WLAN sind.</string>
+    <string name="linked_history_banner">Deine Nachrichten kommen an, wenn dein Hauptgerät und dieses Gerät im selben WLAN sind. Tippe, um es jetzt zu versuchen.</string>
     <string name="main_replaced_title">Dein Hauptgerät hat sich geändert</string>
     <string name="main_replaced_message">Bestätige auf diesem Gerät, dass du es warst. Bis dahin nimmt dieses Gerät nichts von deinem Hauptgerät an.</string>
     <string name="main_replaced_confirm">Das war ich</string>
