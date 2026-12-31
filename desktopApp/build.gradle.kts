@@ -320,6 +320,9 @@ compose.desktop.application {
         "-XX:MinHeapFreeRatio=10",
         "-XX:MaxHeapFreeRatio=30",
     )
+    // The window is drawn by Skia. Java 17 keeps an OpenGL layer of the same size under it, some 55 MB on a Retina screen; its Metal
+    // layer needs a fraction of that. Where Metal is missing Java falls back to OpenGL by itself.
+    if (isMac) jvmArgs += "-Dsun.java2d.metal=true"
     // Java leaves the bridge off until the user turns it on with a command-line tool, jabswitch.
     if (isWindows) jvmArgs += "-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge"
     nativeDistributions {

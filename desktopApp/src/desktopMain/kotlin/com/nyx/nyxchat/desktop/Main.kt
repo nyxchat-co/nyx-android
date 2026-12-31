@@ -50,6 +50,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.SecureRandom
 import javax.imageio.ImageIO
+import javax.swing.RepaintManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,6 +171,8 @@ fun main(args: Array<String>) {
     )
     val mac = System.getProperty("os.name").startsWith("Mac")
     val startRoute = runBlocking { component.openingRoute() }
+    // Swing paints only the blank ground under Skia's layer; its back buffer would be one more picture of the window
+    if (mac) RepaintManager.currentManager(null).isDoubleBufferingEnabled = false
     application {
         var setup by remember { mutableStateOf(isSetupRoute(startRoute)) }
         val windowState = rememberWindowState(size = windowSize(setup), position = WindowPosition(Alignment.Center))
