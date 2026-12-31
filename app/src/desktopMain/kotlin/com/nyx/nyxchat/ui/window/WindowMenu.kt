@@ -258,7 +258,6 @@ private fun MenuPanel(menu: OpenMenu) {
             .focusRequester(focus)
             .focusable(),
         verticalArrangement = Arrangement.spacedBy(AboveGap),
-        horizontalAlignment = if (menu.towardsStart) Alignment.End else Alignment.Start,
     ) {
         menu.above?.let { above -> Box(Modifier.keepsPresses()) { above() } }
         menu.content?.let { content ->

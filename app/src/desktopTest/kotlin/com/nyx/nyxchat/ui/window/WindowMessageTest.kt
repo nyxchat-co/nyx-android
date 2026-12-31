@@ -57,7 +57,7 @@ class WindowMessageTest {
     private val window = WindowMenuState()
 
     private val menu = MessageMenuUi(
-        reactions = ReactionChoicesUi(slots = listOf("👍"), held = null, onPick = { done += it }, onMore = { done += "more reactions" }),
+        reactions = ReactionChoicesUi(slots = listOf("👍", "❤️", "😂", "😮", "😢", "🙏"), held = null, onPick = { done += it }, onMore = { done += "more reactions" }),
         onReply = { done += "reply" },
         actions = listOf(MessageAction.COPY, MessageAction.DELETE),
         onAction = { done += it.name },
@@ -183,8 +183,32 @@ class WindowMessageTest {
         onAllNodesWithContentDescription("More options")[0].performClick()
 
         val bubble = window.open!!.anchor.bounds
+        val reactions = onNodeWithText("👍").fetchSemanticsNode().boundsInRoot
         val menu = onNodeWithText("Copy").fetchSemanticsNode().boundsInRoot
-        assertTrue("$menu starts before $bubble", menu.left >= bubble.left)
+        assertTrue("$reactions starts before $bubble", reactions.left >= bubble.left)
+        assertTrue("$menu does not stand under $bubble", menu.left in bubble.left..bubble.right)
+    }
+
+    @Test
+    fun `written from the right, More of a received message still opens over its bubble`() = message(LayoutDirection.Rtl, text = LONG) {
+        onNodeWithText(LONG).performMouseInput { moveTo(center) }
+        val pressed = onAllNodesWithContentDescription("More options")[0]
+        val point = pressed.fetchSemanticsNode().boundsInRoot.center
+        pressed.performClick()
+
+        val menu = onNodeWithText("Copy").fetchSemanticsNode().boundsInRoot
+        assertTrue("$menu stands before $point", menu.left >= point.x)
+    }
+
+    @Test
+    fun `More of our own message opens from the pointer on`() = message(own = true) {
+        onNodeWithText("Hello").performMouseInput { moveTo(center) }
+        val pressed = onAllNodesWithContentDescription("More options")[0]
+        val point = pressed.fetchSemanticsNode().boundsInRoot.center
+        pressed.performClick()
+
+        val menu = onNodeWithText("Copy").fetchSemanticsNode().boundsInRoot
+        assertTrue("$menu starts before $point", menu.left >= point.x)
     }
 
     @Test

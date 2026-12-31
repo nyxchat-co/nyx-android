@@ -62,7 +62,7 @@ fun Modifier.glassBlur(state: HazeState): Modifier = hazeEffect(state, GlassBlur
  */
 @Composable
 fun GlassScene(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalGlassHaze provides rememberGlassHaze(), content = content)
+    GlassOver(rememberGlassHaze(), content)
 }
 
 /** A blur source for glass inside a [GlassBackdrop]: what it floats over goes on it with [glassGround]. */
@@ -71,6 +71,12 @@ fun rememberGlassHaze(): GlassHaze {
     val state = rememberHazeState()
     val window = windowToken()
     return remember(state, window) { GlassHaze(state, window) }
+}
+
+/** Glass in [content] blurs what [haze] holds, also inside a [GlassBackdrop]. */
+@Composable
+fun GlassOver(haze: GlassHaze, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalGlassHaze provides haze, content = content)
 }
 
 /** Records this node as a layer of what the glass of [haze] blurs; a higher [layer] lies over a lower one. */

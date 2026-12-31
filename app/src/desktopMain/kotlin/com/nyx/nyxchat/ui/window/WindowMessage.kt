@@ -59,7 +59,7 @@ import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
 import com.nyx.nyxchat.ui.components.GlassHaze
-import com.nyx.nyxchat.ui.components.LocalGlassHaze
+import com.nyx.nyxchat.ui.components.GlassOver
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.glassGround
 import com.nyx.nyxchat.ui.components.rememberGlassHaze
@@ -145,7 +145,7 @@ internal fun WindowMessage(
             }
             if (hovered) {
                 menu?.invoke()?.let {
-                    CompositionLocalProvider(LocalGlassHaze provides ground) { HoverButtons(it, openReactions, openMore) }
+                    GlassOver(ground) { HoverButtons(it, openReactions, openMore) }
                 }
             }
         },
