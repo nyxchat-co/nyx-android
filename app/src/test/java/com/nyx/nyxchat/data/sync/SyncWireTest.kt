@@ -97,6 +97,25 @@ class SyncWireTest {
     }
 
     @Test
+    fun `a read whose ids are missing, no list or too many stands with no message named`() {
+        val read = JSONObject().put("t", "read").put("conv", "c").put("until", 5)
+        val full = (1..SyncWire.MAX_IDS).map { "w$it" }
+        val table = listOf<Triple<String, Any?, List<String>?>>(
+            Triple("missing", null, null),
+            Triple("no list", "w1", null),
+            Triple("none", JSONArray(), emptyList()),
+            Triple("500", JSONArray(full), full),
+            Triple("501", JSONArray(full + "w501"), null),
+            Triple("too long", JSONArray((1..400).map { "$it".padEnd(64, 'w') }), null),
+        )
+
+        for ((why, ids, named) in table) {
+            val item = SyncWire.parseItem(JSONObject(read.toString()).putOpt("ids", ids).toString()) as SyncItem.Read
+            assertEquals(why, Triple("c", 5L, named), Triple(item.conv, item.until, item.ids))
+        }
+    }
+
+    @Test
     fun `a local-delete holds at most 500 ids, the rest is cut and what is no id is left out`() {
         val ids = JSONArray((0..SyncWire.MAX_IDS + 20).map { "id$it" }).put(7).put("")
         val item = JSONObject().put("t", "local-delete").put("conv", "c").put("ids", ids)

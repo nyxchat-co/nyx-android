@@ -62,21 +62,22 @@ class SyncHooksTest {
 
     @Test
     fun `opening a chat and marking it read each report a read up to now`() = runTest {
-        MarkMessagesAsReadUseCase(messages, sync)(MarkMessagesAsReadParams("c1", emptyList(), wholeConversation = true))
+        whenever(messages.getMessage("m1")).thenReturn(Message.createTextMessage("c1", "p", "a").copy(id = "m1", wireId = "w1"))
+        MarkMessagesAsReadUseCase(messages, sync)(MarkMessagesAsReadParams("c1", listOf("m1"), wholeConversation = true))
         ChangeConversationsUseCase(messages, sync).markRead(listOf("c2"))
 
-        verify(sync).read(eq("c1"), any())
-        verify(sync).read(eq("c2"), any())
+        verify(sync).read(eq("c1"), any(), eq(listOf("w1")))
+        verify(sync).read(eq("c2"), any(), eq(emptyList()))
     }
 
     @Test
-    fun `reading by ids reports a read up to the newest message marked, not up to now`() = runTest {
-        whenever(messages.getMessage("m1")).thenReturn(Message.createTextMessage("c3", "p", "a").copy(id = "m1", timestamp = 1_000L))
-        whenever(messages.getMessage("m2")).thenReturn(Message.createTextMessage("c3", "p", "b").copy(id = "m2", timestamp = 3_000L))
+    fun `reading by ids reports a read up to the newest message marked, not up to now, and names them`() = runTest {
+        whenever(messages.getMessage("m1")).thenReturn(Message.createTextMessage("c3", "p", "a").copy(id = "m1", wireId = "w1", timestamp = 1_000L))
+        whenever(messages.getMessage("m2")).thenReturn(Message.createTextMessage("c3", "p", "b").copy(id = "m2", wireId = "w2", timestamp = 3_000L))
 
-        MarkMessagesAsReadUseCase(messages, sync)(MarkMessagesAsReadParams("c3", listOf("m1", "m2", "gone")))
+        MarkMessagesAsReadUseCase(messages, sync)(MarkMessagesAsReadParams("c3", listOf("m2", "m1", "gone")))
 
-        verify(sync).read("c3", 3_000L)
+        verify(sync).read("c3", 3_000L, listOf("w1", "w2"))
     }
 
     @Test

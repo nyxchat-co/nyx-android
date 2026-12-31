@@ -247,9 +247,9 @@ class SyncOutbox internal constructor(
         if (enqueue(SyncItem.Recv(conversationId, from, receivedAt, inner), targets = to, tookAway = tookAway)) flushSoon()
     }
 
-    /** The chat was read up to [until]; a read still queued for it is replaced when this one is later. Waits for a frame to leave behind. */
-    override suspend fun read(conversationId: String, until: Long) = guarded {
-        if (enqueue(SyncItem.Read(syncIdOf(conversationId), until))) flushSoon()
+    /** The chat was read up to [until]; a read still queued for it becomes one with this. Waits for a frame to leave behind. */
+    override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = guarded {
+        if (enqueue(SyncWire.read(syncIdOf(conversationId), until, wireIds))) flushSoon()
     }
 
     /** The mute, pin, archive, block or nickname of each of [conversationIds] changed: its state goes out under a higher rev. */
@@ -395,6 +395,8 @@ class SyncOutbox internal constructor(
         if (scope == null || routes.perConversation() || flushJob?.isActive == true) return
         flushJob = scope.launch {
             delay(FLUSH_DEBOUNCE_MS)
+            // What is queued once this pass has read the queue needs a pass of its own
+            flushJob = null
             flush()
         }
     }
@@ -662,7 +664,7 @@ class SyncOutbox internal constructor(
 
     /**
      * Queues [item] for every device of [targets] that may take it from us; true when a row was written. A `read` takes the
-     * place of the one still queued for its chat when it is later, and a `settings` item takes the place of the
+     * place of the one still queued for its chat and names the messages of both, and a `settings` item takes the place of the
      * queued one with the name or level it does not carry itself.
      */
     private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false): Boolean {
@@ -675,7 +677,7 @@ class SyncOutbox internal constructor(
             val waiting = waitingLike(device.id, item)
             val next = when {
                 waiting == null -> item
-                item is SyncItem.Read && (waiting.second as SyncItem.Read).until >= item.until -> continue
+                item is SyncItem.Read -> joined(waiting.second as SyncItem.Read, item) ?: continue
                 item is SyncItem.Settings -> (waiting.second as SyncItem.Settings).let { before -> SyncItem.Settings(item.rev, item.name ?: before.name, item.level ?: before.level) }
                 else -> item
             }
@@ -688,6 +690,13 @@ class SyncOutbox internal constructor(
             if (insert(device.id, next, json)) queued = true
         }
         return queued
+    }
+
+    /** One read for [waiting] and [next]; null when [next] says nothing [waiting] does not. */
+    private fun joined(waiting: SyncItem.Read, next: SyncItem.Read): SyncItem.Read? {
+        if (waiting.until >= next.until && waiting.ids.orEmpty().containsAll(next.ids.orEmpty())) return null
+        val (earlier, later) = listOf(waiting, next).sortedBy { it.until }
+        return SyncWire.read(next.conv, later.until, earlier.ids.orEmpty() + later.ids.orEmpty())
     }
 
     /** The row, and its item, that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat or the `settings`; null for any other item. */

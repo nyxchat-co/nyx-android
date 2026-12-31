@@ -119,6 +119,15 @@ interface HistoryArrival {
     fun markArrived()
 }
 
+/** Whether this linked device still waits for the message history of its main device. The unread counts it got with the chats count messages it does not hold until then. */
+fun interface HistoryDebt {
+    suspend fun isOwed(): Boolean
+
+    companion object {
+        val None = HistoryDebt { false }
+    }
+}
+
 /** An ask of this device for the history: the id its answer carries, and when it went, by our clock. */
 data class HistoryAsk(val id: String, val atMs: Long)
 

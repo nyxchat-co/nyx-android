@@ -105,7 +105,7 @@ class OwedHistory @Inject constructor(
     private val clock: LinkClock,
     private val workHold: BackupWorkHold,
     @ApplicationScope private val scope: CoroutineScope,
-) {
+) : HistoryDebt {
     private val started = AtomicBoolean(false)
 
     private val _state = MutableStateFlow<HistoryState?>(null)
@@ -268,7 +268,7 @@ class OwedHistory @Inject constructor(
         }
     }
 
-    private suspend fun isOwed(): Boolean = !arrival.get().arrived &&
+    override suspend fun isOwed(): Boolean = !arrival.get().arrived &&
         users.get().isSetupComplete() &&
         devices.get().ownDevices().any { it.main && it.linkPeerDid.isNotEmpty() }
 
