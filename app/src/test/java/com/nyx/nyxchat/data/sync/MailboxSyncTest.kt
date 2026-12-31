@@ -546,6 +546,17 @@ class MailboxSyncTest {
     }
 
     @Test
+    fun `what waits on the queue being whole hears of it before anything is sent`() = runTest {
+        pairWith(otherIsMain = false)
+        var sentBefore = -1
+
+        outbox(twoChats).queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.UNLINK))) { sentBefore = wire.sent.size }
+
+        assertEquals(0, sentBefore)
+        assertEquals(1, wire.sent.size)
+    }
+
+    @Test
     fun `a report of this device's keys waits for its link pair's own link, whatever else passes on it`() = runTest {
         pairWith(otherIsMain = true, ourLink = "did:mb:link")
         val outbox = outbox(twoChats)

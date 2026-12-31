@@ -61,6 +61,9 @@ interface LinkTransport {
 object LinkKeys {
 
     fun snapshotKey(nonce: String): ByteArray = MessageDigest.getInstance("SHA-256").digest("nyx-link-snapshot/v1\u0000$nonce".toByteArray(Charsets.UTF_8))
+
+    /** Tells the link of [nonce] again without giving away the nonce, or with it the key of the snapshot. */
+    fun markOf(nonce: String): String = MessageDigest.getInstance("SHA-256").digest("nyx-link-mark/v1\u0000$nonce".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
 
 /** A list as the core signed it: the blob that travels and its `dl` tag. */

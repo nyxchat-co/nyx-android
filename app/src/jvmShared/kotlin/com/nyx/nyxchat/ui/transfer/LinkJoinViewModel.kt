@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.backup.RestoreFlowStore
 import com.nyx.nyxchat.domain.backup.RestoreMode
 import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
@@ -41,6 +42,9 @@ data class LinkJoinUiState(
     val qr: QrBitmap? = null,
     val codeFailed: Boolean = false,
     val refusal: LinkRefusal? = null,
+
+    /** What the person has to put right on this device before another code is of use. */
+    val problem: JoinProblem? = null,
 
     /** A join ended before it was complete, and the code on show is for the next one. */
     val startedOver: Boolean = false,
@@ -89,10 +93,10 @@ class LinkJoinViewModel @Inject constructor(
         val found = progress.step.value
         progress.step.onEach { step ->
             val startedOver = step == JoinStep.FAILED || step == JoinStep.STARTING_OVER || _uiState.value.startedOver && !step.arriving
-            _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value, startedOver = startedOver)
+            _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value, problem = progress.problem.value, startedOver = startedOver)
             when (step) {
                 JoinStep.DONE -> flow.clear()
-                JoinStep.FAILED -> if (!cancelling) showCode()
+                JoinStep.FAILED -> if (!cancelling && progress.problem.value == null) showCode()
                 else -> Unit
             }
         }.launchIn(viewModelScope)

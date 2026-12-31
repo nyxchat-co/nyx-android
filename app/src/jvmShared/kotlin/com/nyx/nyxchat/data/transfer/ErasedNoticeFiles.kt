@@ -19,6 +19,7 @@ open class ErasedNoticeFiles(private val directory: () -> File) : ErasedNoticeSt
         when (notice) {
             WipeNotice.PhoneErased -> "phone_erased"
             WipeNotice.LinkUnfinished -> "link_unfinished"
+            WipeNotice.LinkNoSpace -> "link_no_space"
         },
     )
 }

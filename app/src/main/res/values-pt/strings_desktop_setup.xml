@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">Você já tem cinco dispositivos</string>
     <string name="desktop_setup_limit">Remova um no Nyx no seu telefone e tente de novo.</string>
     <string name="desktop_setup_refused_title">Este computador não foi vinculado</string>
+    <string name="desktop_setup_outdated">O seu telefone usa uma versão mais recente do Nyx. Atualize o Nyx neste computador e tente de novo.</string>
+    <string name="desktop_setup_no_space">Não há espaço livre suficiente neste computador. Libere espaço e tente de novo.</string>
 </resources>

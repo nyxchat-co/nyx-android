@@ -33,6 +33,7 @@
     <string name="link_join_minting">거의 다 됐어요: 채팅을 준비하는 중</string>
     <string name="link_join_unfinished">연결이 완료되지 않았어요. 저장된 것은 없어요.</string>
     <string name="link_join_unfinished_scan">연결이 완료되지 않았어요. 저장된 것은 없어요. 새 코드를 스캔하세요.</string>
+    <string name="link_join_outdated">주 기기의 Nyx가 더 최신 버전입니다. 이 기기에서 Nyx를 업데이트한 뒤 다시 시도하세요.</string>
     <string name="link_join_starting_over">연결이 완료되지 않았어요. 처음부터 다시 시작하는 중</string>
     <string name="link_join_keep_open">주 기기에서 Nyx를 열어 두세요.</string>
     <string name="link_join_refused_no_subscription">다른 기기(컴퓨터 포함)를 연결하려면 주 기기에 구독이 필요합니다. 주 기기에서 구독한 뒤 새 코드를 표시하고 다시 시도하세요.</string>

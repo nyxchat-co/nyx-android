@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">У вас уже пять устройств</string>
     <string name="desktop_setup_limit">Удалите одно в Nyx на телефоне и попробуйте снова.</string>
     <string name="desktop_setup_refused_title">Этот компьютер не связан</string>
+    <string name="desktop_setup_outdated">На телефоне более новая версия Nyx. Обновите Nyx на этом компьютере и попробуйте снова.</string>
+    <string name="desktop_setup_no_space">На этом компьютере не хватает свободного места. Освободите место и попробуйте снова.</string>
 </resources>

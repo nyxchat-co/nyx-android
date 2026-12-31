@@ -23,6 +23,7 @@ import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.backup.RestoreRecovery
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceMinter
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
@@ -105,6 +106,7 @@ enum class Kill {
     SETTINGS_WRITTEN,
     FIRST_MINT,
     KEYS_SENT,
+    LIST_FILED,
     LISTED,
     HISTORY,
 }
@@ -156,7 +158,14 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val ended = CompletableDeferred<Unit>()
         val marker = PreferenceJoinMarker(preferences)
-        val book = RoomDeviceBook(disk.database.deviceDao(), disk.database.transactionRunner())
+        val book = object : DeviceBook by RoomDeviceBook(disk.database.deviceDao(), disk.database.transactionRunner()) {
+            private val rooms = RoomDeviceBook(disk.database.deviceDao(), disk.database.transactionRunner())
+
+            override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) {
+                rooms.putOwnList(root, version, tag, blob)
+                reach(Kill.LIST_FILED)
+            }
+        }
         val mainLevel = StoredMainDeviceLevel(preferences)
         private val clock = LinkClock { 0L }
         private val settings: SyncStore = mock {
@@ -211,6 +220,8 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 if (items.map { it.t } == listOf(LinkItems.LEFT)) left += checkNotNull(book.ownDeviceById(ownDeviceId)).linkOurDid
             }
 
+            override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = queueFor(ownDeviceId, items)
+
             override suspend fun nothingOwedTo(ownDeviceId: String) = true
 
             override suspend fun owedTo(ownDeviceId: String) = 0
@@ -245,10 +256,11 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         }
 
         private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode>())
+        private val confirmation = JoinConfirmation(env, book, roots, minter, queue)
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,
-            JoinConfirmation(env, book, roots, minter, queue),
-            UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), disk.userRepository, recovery, { leaver }, marker, mainLevel),
+            confirmation,
+            UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), disk.userRepository, recovery, { leaver }, marker, mainLevel, roots, confirmation),
             clock, BackupWorkHold(), scope,
         )
 
@@ -320,7 +332,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         suspend fun open(): Found {
             val start = startDestination()
             if (start.destination == StartDestination.WELCOME) return Found.WELCOME
-            if (!start.joinPending) return Found.HOME
+            if (!start.joinPending || !join.isPending()) return Found.HOME
             if (join.showCode() != null) return Found.NEW_CODE
             assertEquals(WipeNotice.LinkUnfinished, erased.await())
             return Process(end = null).open()
@@ -391,6 +403,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             arrayOf(Kill.SETTINGS_WRITTEN, Found.WELCOME),
             arrayOf(Kill.FIRST_MINT, Found.WELCOME),
             arrayOf(Kill.KEYS_SENT, Found.WELCOME),
+            arrayOf(Kill.LIST_FILED, Found.HOME),
             arrayOf(Kill.LISTED, Found.HOME),
             arrayOf(Kill.HISTORY, Found.HOME),
         )

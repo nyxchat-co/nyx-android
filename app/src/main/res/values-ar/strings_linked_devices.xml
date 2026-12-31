@@ -33,6 +33,7 @@
     <string name="link_join_minting">أوشكنا: جارٍ تجهيز محادثاتك</string>
     <string name="link_join_unfinished">لم يكتمل الربط. لم يُحفظ أي شيء.</string>
     <string name="link_join_unfinished_scan">لم يكتمل الربط. لم يُحفظ أي شيء. امسح الرمز الجديد.</string>
+    <string name="link_join_outdated">يعمل جهازك الرئيسي بإصدار أحدث من Nyx. حدّث Nyx على هذا الجهاز، ثم حاول مرة أخرى.</string>
     <string name="link_join_starting_over">لم يكتمل الربط. جارٍ البدء من جديد</string>
     <string name="link_join_keep_open">أبقِ Nyx مفتوحًا على جهازك الرئيسي.</string>
     <string name="link_join_refused_no_subscription">يحتاج جهازك الرئيسي إلى اشتراك لربط جهاز آخر، بما في ذلك الكمبيوتر. اشترك هناك، ثم اعرض رمزًا جديدًا وحاول مرة أخرى.</string>

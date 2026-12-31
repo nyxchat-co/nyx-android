@@ -3,9 +3,13 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,9 +29,15 @@ class JoinConfirmation @Inject constructor(
     private val queue: SyncQueue,
 ) {
     private val named = MutableStateFlow(false)
+    private val heard = AtomicInteger()
 
     fun reset() {
         named.value = false
+    }
+
+    /** Lists of the main device came, whether or not they name this device. */
+    fun onLists() {
+        heard.incrementAndGet()
     }
 
     /** A list of the main device names the DID of this device under its root. */
@@ -35,14 +45,45 @@ class JoinConfirmation @Inject constructor(
         named.value = true
     }
 
-    /** Makes the DIDs and returns once the join is complete. It tries for as long as its caller lets it. */
-    suspend fun await() {
+    /**
+     * Makes the DIDs in [passes] and returns true as soon as the join is complete, however much of a pass is left: that goes on in [passes].
+     * False when nothing moved for [LinkCodec.JOIN_CONFIRM_SECONDS]: no DID was made, nothing left this device and no list came. A large
+     * account on a slow line may take longer than that as a whole.
+     */
+    suspend fun await(passes: CoroutineScope): Boolean {
+        val complete = MutableStateFlow(false)
+        passes.launch {
+            makeDids()
+            complete.value = true
+        }
+        val done = combine(named, complete) { listed, whole -> listed || whole }
+        var before = standing(null)
+        var quiet = 0L
+        while (quiet < LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
+            if (withTimeoutOrNull(LOOK_MS) { done.first { it } } == true) return true
+            val now = standing(before)
+            quiet = if (now.isAheadOf(before)) 0 else quiet + LOOK_MS
+            before = now
+        }
+        return false
+    }
+
+    private suspend fun makeDids() {
         while (true) {
             mint()
             if (isComplete()) return
             if (withTimeoutOrNull(RETRY_MS) { named.first { it } } == true) return
             queue.flush()
         }
+    }
+
+    /** How far the last stage got: the DIDs [made], the items still [owed] to the main device and how often it was [heard]. */
+    private class Standing(val made: Int, val owed: Int, val heard: Int) {
+        fun isAheadOf(before: Standing) = made > before.made || owed < before.owed || heard > before.heard
+    }
+
+    private suspend fun standing(before: Standing?): Standing = guarded(before ?: Standing(0, 0, 0)) {
+        Standing(devices.thisDeviceRoots().size, devices.ownDevices().filter { it.main }.sumOf { queue.owedTo(it.id) }, heard.get())
     }
 
     private suspend fun isComplete(): Boolean = guarded(false) {
@@ -54,6 +95,12 @@ class JoinConfirmation @Inject constructor(
             else -> devices.ownDevices().filter { it.main }.all { queue.nothingOwedTo(it.id) }
         }
     }
+
+    /**
+     * [isComplete] for a device that a process before this one filed the account on. The mark of a join can outlast it: the process ends between
+     * the list and the mark.
+     */
+    suspend fun wasComplete(): Boolean = devices.isThisDeviceListed() || roots.all().isEmpty() || atMaximum() && devices.thisDeviceRoots().isNotEmpty()
 
     /** At Maximum one, a mailbox: several at once would tie them together, and the rest follow on the schedule of the chat moves. */
     private suspend fun mint(): Int = guarded(0) { minter.mintAll(if (atMaximum()) DeviceMinter.CHATS_AT_MAXIMUM else DeviceMinter.MAX_PER_PASS) }
@@ -72,5 +119,6 @@ class JoinConfirmation @Inject constructor(
     private companion object {
         const val TAG = "DEVICE_LINK"
         const val RETRY_MS = 15_000L
+        const val LOOK_MS = 5_000L
     }
 }

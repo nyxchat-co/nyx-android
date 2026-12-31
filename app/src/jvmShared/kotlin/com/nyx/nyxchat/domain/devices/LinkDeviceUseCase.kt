@@ -135,7 +135,7 @@ class LinkDeviceUseCase @Inject constructor(
         // The row comes first, so the device's frames find their pair; the nonce is its id, and what the accept is checked against
         val device = OwnDevice(id = code.nonce, name = "", platform = code.platform, main = false, linkOurDid = ourDid, linkPeerDid = code.did)
         joinerAtMaximum = code.level == PrivacyLevel.MAXIMUM
-        if (!pending.put(PendingLink(device.id, joinerAtMaximum, sent = false))) {
+        if (!mark(device, sent = false)) {
             transport.retire(ourDid, code.did)
             return Outcome.Failed
         }
@@ -173,17 +173,23 @@ class LinkDeviceUseCase @Inject constructor(
     /**
      * Takes up a link that no watchdog follows any more, since the process ended or its session closed: a device that is on a list is
      * linked, a snapshot that was not queued whole can never be filed, and any other is watched to its end. [up] is what came up, as in
-     * [UnlinkRetry.run]: ending a link writes on its pair, which a mailbox allows on its own link only.
+     * [UnlinkRetry.run]: ending a link writes on its pair, which a mailbox allows on its own link only. A link that is beginning is no such
+     * link, and the connect that called has more to do than to wait for it.
      */
-    suspend fun resume(up: String? = null) = beginning.withLock {
-        if (watch?.isActive == true) return@withLock
-        val mark = pending.get() ?: return@withLock
-        val device = devices.ownDeviceById(mark.ownDeviceId)
-        if (device == null) {
-            pending.clear()
-            return@withLock
+    suspend fun resume(up: String? = null) {
+        if (!beginning.tryLock()) return
+        try {
+            takeUp(up)
+        } finally {
+            beginning.unlock()
         }
-        if (!mailboxes.reaches(device, up)) return@withLock
+    }
+
+    private suspend fun takeUp(up: String?) {
+        if (watch?.isActive == true) return
+        val mark = pending.get() ?: return
+        val device = devices.ownDevices().firstOrNull(mark::isOf) ?: return pending.clear()
+        if (!mailboxes.reaches(device, up)) return
         current.set(device)
         joinerAtMaximum = mark.atMaximum
         when {
@@ -235,15 +241,17 @@ class LinkDeviceUseCase @Inject constructor(
         _stage.compareAndSet(LinkStage.WAITING, LinkStage.PREPARING)
         // The new device may lower no further than this one, so it is told the level. Queued first: the snapshot's send takes it along
         sync.settingsChanged(level = env.level().name.lowercase(Locale.ROOT))
-        if (!snapshots.send(device.id)) {
+        // A mark that stays as it was only costs the link when the process ends before the device is on a list
+        val queued = snapshots.send(device.id) { if (current.get()?.id == device.id) mark(device, sent = true) }
+        if (!queued) {
             Logger.w(TAG, "The snapshot of a new device could not be made")
             current.get()?.let { fail(it) }
             return
         }
-        // A mark that stays as it was only costs the link when the process ends before the device is on a list
-        pending.put(PendingLink(device.id, joinerAtMaximum, sent = true))
         _stage.compareAndSet(LinkStage.PREPARING, LinkStage.SENDING)
     }
+
+    private fun mark(device: OwnDevice, sent: Boolean) = pending.put(PendingLink(LinkKeys.markOf(device.id), joinerAtMaximum, sent))
 
     private suspend fun isOnTheAccount(device: OwnDevice) = reported == device.id || devices.isListed(device.id)
 
@@ -313,7 +321,7 @@ class LinkDeviceUseCase @Inject constructor(
         }
         devices.deleteOwnDevice(device.id)
         if (told) transport.retire(device.linkOurDid, device.linkPeerDid)
-        if (pending.get()?.ownDeviceId == device.id) pending.clear()
+        if (pending.get()?.isOf(device) == true) pending.clear()
         // A link started meanwhile has its own stage
         if (current.get() == null) _stage.value = then
     }
@@ -363,8 +371,11 @@ class SnapshotSender @Inject constructor(
     private val outbox: SyncQueue,
 ) {
 
-    /** False when the archive could not be written. [ownDeviceId] is the link nonce, which keys the archive. */
-    suspend fun send(ownDeviceId: String): Boolean {
+    /**
+     * False when the archive could not be written or queued. [ownDeviceId] is the link nonce, which keys the archive. [onQueued] runs once all
+     * of it is queued and before any of it is sent, which can take long: from there on it leaves in the next process too.
+     */
+    suspend fun send(ownDeviceId: String, onQueued: () -> Unit): Boolean {
         val out = ByteArrayOutputStream()
         val key = LinkKeys.snapshotKey(ownDeviceId)
         try {
@@ -373,7 +384,11 @@ class SnapshotSender @Inject constructor(
             key.fill(0)
         }
         val chunks = SnapshotChunker.split(UUID.randomUUID().toString(), out.toByteArray())
-        outbox.queueForPerson(ownDeviceId, chunks.map(LinkItems::snapshot))
-        return true
+        var queued = false
+        outbox.queueForPerson(ownDeviceId, chunks.map(LinkItems::snapshot)) {
+            queued = true
+            onQueued()
+        }
+        return queued
     }
 }

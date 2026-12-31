@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">لديك خمسة أجهزة بالفعل</string>
     <string name="desktop_setup_limit">أزل جهازًا في Nyx على هاتفك، ثم حاول مرة أخرى.</string>
     <string name="desktop_setup_refused_title">لم يتم ربط هذا الكمبيوتر</string>
+    <string name="desktop_setup_outdated">يعمل هاتفك بإصدار أحدث من Nyx. حدّث Nyx على هذا الكمبيوتر، ثم حاول مرة أخرى.</string>
+    <string name="desktop_setup_no_space">لا توجد مساحة فارغة كافية على هذا الكمبيوتر. أفرغ بعض المساحة، ثم حاول مرة أخرى.</string>
 </resources>

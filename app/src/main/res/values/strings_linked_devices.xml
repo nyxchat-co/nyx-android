@@ -33,6 +33,7 @@
     <string name="link_join_minting">Almost done: preparing your chats</string>
     <string name="link_join_unfinished">Linking did not finish. Nothing was kept.</string>
     <string name="link_join_unfinished_scan">Linking did not finish. Nothing was kept. Scan the new code.</string>
+    <string name="link_join_outdated">Your main device runs a newer version of Nyx. Update Nyx on this device, then try again.</string>
     <string name="link_join_starting_over">Linking did not finish. Starting over</string>
     <string name="link_join_keep_open">Keep Nyx open on your main device.</string>
     <string name="link_join_refused_no_subscription">Your main device needs a subscription to link another device, a computer included. Subscribe there, then show a new code and try again.</string>

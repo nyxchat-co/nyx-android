@@ -33,6 +33,7 @@
     <string name="link_join_minting">Quase pronto: preparando suas conversas</string>
     <string name="link_join_unfinished">A vinculação não terminou. Nada foi guardado.</string>
     <string name="link_join_unfinished_scan">A vinculação não terminou. Nada foi guardado. Escaneie o novo código.</string>
+    <string name="link_join_outdated">O dispositivo principal usa uma versão mais recente do Nyx. Atualize o Nyx neste dispositivo e tente de novo.</string>
     <string name="link_join_starting_over">A vinculação não terminou. Começando de novo</string>
     <string name="link_join_keep_open">Mantenha o Nyx aberto no dispositivo principal.</string>
     <string name="link_join_refused_no_subscription">O seu dispositivo principal precisa de uma subscrição para ligar outro dispositivo, incluindo um computador. Subscreva lá, mostre um código novo e tente de novo.</string>

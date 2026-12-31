@@ -33,6 +33,7 @@
     <string name="link_join_minting">Quasi fatto: preparazione delle chat</string>
     <string name="link_join_unfinished">Il collegamento non è stato completato. Non è rimasto nulla.</string>
     <string name="link_join_unfinished_scan">Il collegamento non è stato completato. Non è rimasto nulla. Scansiona il nuovo codice.</string>
+    <string name="link_join_outdated">Il tuo dispositivo principale usa una versione più recente di Nyx. Aggiorna Nyx su questo dispositivo, poi riprova.</string>
     <string name="link_join_starting_over">Il collegamento non è stato completato. Si ricomincia</string>
     <string name="link_join_keep_open">Tieni Nyx aperto sul dispositivo principale.</string>
     <string name="link_join_refused_no_subscription">Il tuo dispositivo principale ha bisogno di un abbonamento per collegare un altro dispositivo, anche un computer. Abbonati lì, mostra un nuovo codice e riprova.</string>

@@ -6,6 +6,7 @@ import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.security.FakeDeviceSecretStore
 import com.nyx.nyxchat.domain.devices.JoinStage
 import com.nyx.nyxchat.domain.devices.JoinStep
+import com.nyx.nyxchat.domain.devices.OwnDevice
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.login.LogInViewModel
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,7 @@ class JoinRestartTest {
         val first = testComponent(root, secrets)
         first.pinProtector.protect(PIN)
         stage?.let { check(PreferenceJoinMarker(first.userPreferences).mark(it)) }
+        if (stage != null && stage != JoinStage.CODE) first.devices.putOwnDevice(mainDevice)
         if (setupComplete) first.users.saveOnboardingProfile("Ana", null, biometricsEnabled = false)
         first.openFiles.closeAll()
         return testComponent(root, secrets)
@@ -47,12 +49,24 @@ class JoinRestartTest {
 
     @Test
     fun `a join that was cut off opens the PIN and leads back to the join, with the account filed or not`() = runBlocking {
-        for (stage in listOf(JoinStage.PAIRED, JoinStage.FILED)) for (setupComplete in listOf(false, true)) {
-            val restarted = restartedAfter(stage, setupComplete)
+        for (stage in listOf(JoinStage.PAIRED, JoinStage.FILED)) {
+            val restarted = restartedAfter(stage, setupComplete = false)
 
             assertEquals(Destinations.LOGIN, restarted.openingRoute())
             assertEquals(JoinStep.STARTING_OVER, restarted.joinProgress.step.value)
-            assertEquals(true, restarted.joinPendingAfterPin(), "$stage, setup complete: $setupComplete")
+            assertEquals(true, restarted.joinPendingAfterPin(), "$stage")
+        }
+    }
+
+    @Test
+    fun `a mark on a computer whose account is complete is taken off by its PIN, which opens the chats`() = runBlocking {
+        for (stage in listOf(JoinStage.PAIRED, JoinStage.FILED)) {
+            val restarted = restartedAfter(stage, setupComplete = true)
+
+            assertEquals(Destinations.LOGIN, restarted.openingRoute())
+            assertEquals(false, restarted.joinPendingAfterPin(), "$stage")
+            assertEquals(null, PreferenceJoinMarker(restarted.userPreferences).stage())
+            assertEquals(JoinStep.DONE, restarted.joinProgress.step.value)
         }
     }
 
@@ -67,6 +81,7 @@ class JoinRestartTest {
     }
 
     private companion object {
+        val mainDevice = OwnDevice("d1", "Phone", "android", main = true, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:main")
         const val PIN = "123456"
         const val TIMEOUT_MS = 30_000L
     }

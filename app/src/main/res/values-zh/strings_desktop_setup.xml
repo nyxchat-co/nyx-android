@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">你已有五台设备</string>
     <string name="desktop_setup_limit">请在手机上的 Nyx 中移除一台，然后重试。</string>
     <string name="desktop_setup_refused_title">这台电脑未能关联</string>
+    <string name="desktop_setup_outdated">手机上的 Nyx 版本更新。请更新这台电脑上的 Nyx，然后重试。</string>
+    <string name="desktop_setup_no_space">这台电脑的可用空间不足。请腾出空间，然后重试。</string>
 </resources>

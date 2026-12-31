@@ -21,6 +21,9 @@ sealed interface RestoreNotice {
 
     /** The link of this device to an account did not finish, so what had arrived was erased; the restart opened Welcome. */
     data object LinkUnfinished : RestoreNotice
+
+    /** The same, because this device had no room for the account. */
+    data object LinkNoSpace : RestoreNotice
 }
 
 /**

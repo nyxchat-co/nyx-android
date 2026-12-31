@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.LinkArchive
@@ -13,8 +14,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +70,15 @@ enum class JoinStep {
     val arriving: Boolean get() = this == PAIRED || this == RECEIVING || this == IMPORTING || this == MINTING
 }
 
+/** What stopped a join and would stop the next one too, until the person does something about it on this device. */
+enum class JoinProblem {
+    /** The main device runs a newer Nyx, whose account this version cannot file. */
+    OUTDATED,
+
+    /** This device has no room for the account. */
+    NO_SPACE,
+}
+
 /**
  * Where the join is. From the moment the main device has paired until the join ends it also holds [BackupWorkHold], so the
  * close of the session after an app lock waits for the snapshot. A step that does not follow in time (the main device cancelled
@@ -89,6 +101,11 @@ class JoinProgress @Inject constructor(
     /** Why the main device refused the link, while the step is [JoinStep.REFUSED]. */
     val refusal: StateFlow<LinkRefusal?> = _refusal.asStateFlow()
 
+    private val _problem = MutableStateFlow<JoinProblem?>(null)
+
+    /** What the person has to put right before another code, while the step is [JoinStep.FAILED]. */
+    val problem: StateFlow<JoinProblem?> = _problem.asStateFlow()
+
     private var holding = false
     private var watchdog: Job? = null
     private var since = 0L
@@ -96,6 +113,20 @@ class JoinProgress @Inject constructor(
     @Synchronized
     fun refuse(reason: LinkRefusal) {
         if (set(JoinStep.REFUSED)) _refusal.value = reason
+    }
+
+    @Synchronized
+    fun fail(problem: JoinProblem?) {
+        if (_step.value in ENDED) return
+        _problem.value = problem
+        set(JoinStep.FAILED)
+    }
+
+    /** The join that was being undone turned out to be complete, or to be none of this install's. */
+    @Synchronized
+    fun settle() {
+        set(JoinStep.IDLE)
+        set(JoinStep.DONE)
     }
 
     /** True when [step] was taken. A join that has ended stays as it ended until it is cancelled or a new code is shown, so a late step cannot undo its end. */
@@ -108,6 +139,7 @@ class JoinProgress @Inject constructor(
         if (!hold && holding) workHold.release()
         holding = hold
         if (step != JoinStep.REFUSED) _refusal.value = null
+        if (step != JoinStep.FAILED) _problem.value = null
         _step.value = step
         since = clock.elapsedMs()
         watchdog?.cancel()
@@ -177,7 +209,10 @@ class JoinAccountUseCase @Inject constructor(
 
     private val undoing = AtomicReference<Job?>(null)
 
-    /** A code is made or given up by one caller at a time, so none leaves a row the other has not seen. */
+    /**
+     * A code is made, claimed or given up, and the last chunk taken as far as the mark that the account is being filed, by one caller at a
+     * time: each decides by the mark and the pair, and none may act on what another is about to change.
+     */
     private val turn = Mutex()
 
     init {
@@ -191,6 +226,26 @@ class JoinAccountUseCase @Inject constructor(
 
     /** The code to show, or null when a link DID could not be made or a join that filed the account has to be undone first. */
     suspend fun showCode(): String? = turn.withLock { newCode() }
+
+    /**
+     * After a login: whether a join is still to be finished or undone here. A mark whose join is complete, or that is none of this install's,
+     * goes instead: it must neither keep an account from its chats nor have it erased.
+     */
+    suspend fun isPending(): Boolean = turn.withLock {
+        val stage = marker.stage() ?: return@withLock false
+        val underWay = progress.step.value.arriving || try {
+            unfinished.isUnderWay(stage)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "Whether a join is under way could not be read: ${e.javaClass.simpleName}")
+            true
+        }
+        if (underWay) return@withLock true
+        if (!marker.finish()) Logger.w(TAG, "The mark of a join that is over is still there")
+        progress.settle()
+        false
+    }
 
     private suspend fun newCode(): String? {
         if (isLinked()) return null
@@ -219,6 +274,7 @@ class JoinAccountUseCase @Inject constructor(
         drop()
         // The keys of the pair go with the session the caller closes now
         withTimeoutOrNull(TELL_MS) { tellLeft() }
+        if (marker.stage() == JoinStage.FILED) return@withLock startOver()
         if (!marker.clear()) Logger.w(TAG, "The mark of a pending join is still there")
     }
 
@@ -243,11 +299,14 @@ class JoinAccountUseCase @Inject constructor(
     }
 
     /** Undoes a join that filed the account, once: this install erases itself and starts again. */
-    private fun startOver(tell: Boolean = true) {
+    private fun startOver(tell: Boolean = true, problem: JoinProblem? = null) {
         progress.set(JoinStep.STARTING_OVER)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             filing?.cancelAndJoin()
-            unfinished.erase(tell)
+            if (!unfinished.erase(tell, problem)) {
+                undoing.set(null)
+                progress.settle()
+            }
         }
         if (undoing.compareAndSet(null, job)) job.start() else job.cancel()
     }
@@ -270,22 +329,32 @@ class JoinAccountUseCase @Inject constructor(
 
     /** The main device's `link` reached our link DID [ourDid] from its [from]: the pair is made, and it is answered. */
     suspend fun onLink(ourDid: String, from: String, link: LinkFrames.Link) {
-        val pending = devices.pendingJoinOn(ourDid) ?: return Logger.d(TAG, "A link frame with no code waiting dropped")
-        if (pending.id != link.nonce) return Logger.d(TAG, "A link frame with the wrong nonce dropped")
+        if (!turn.withLock { claim(ourDid, from, link) }) return
+        val sent = transport.send(LinkFrames.TYPE_ACCEPT, LinkFrames.acceptBody(link.nonce, env.deviceName(), env.platform()), ourDid, from)
+        if (sent == WireResult.REFUSED) Logger.w(TAG, "The link-accept was refused")
+    }
+
+    private suspend fun claim(ourDid: String, from: String, link: LinkFrames.Link): Boolean {
+        val pending = devices.pendingJoinOn(ourDid)
+        if (pending == null || pending.id != link.nonce) {
+            Logger.d(TAG, "A link frame for no code of this device dropped")
+            return false
+        }
         // The code is good for LinkCodec.VALIDITY_SECONDS: after that nobody who saw it can claim the join
         val age = codeAgeMs()
         if (age == null || age > LinkCodec.VALIDITY_SECONDS * 1000) {
             drop()
-            return Logger.d(TAG, "A link frame for a lapsed code dropped")
+            Logger.d(TAG, "A link frame for a lapsed code dropped")
+            return false
         }
         if (!marker.mark(JoinStage.PAIRED)) {
             Logger.w(TAG, "The mark of a pending join could not be written")
-            return drop()
+            drop()
+            return false
         }
         devices.putOwnDevice(pending.copy(linkPeerDid = from, name = link.name))
         progress.set(JoinStep.PAIRED)
-        val sent = transport.send(LinkFrames.TYPE_ACCEPT, LinkFrames.acceptBody(link.nonce, env.deviceName(), env.platform()), ourDid, from)
-        if (sent == WireResult.REFUSED) Logger.w(TAG, "The link-accept was refused")
+        return true
     }
 
     /** The main device read the code we show and refused to link us, on our link DID [ourDid]: the code is spent and the screen says why. */
@@ -299,26 +368,38 @@ class JoinAccountUseCase @Inject constructor(
         progress.refuse(refused.reason)
     }
 
-    /** A chunk of the snapshot came from the main device. */
+    /** A chunk of the snapshot came from the main device. With the last one this returns once the account is filed: the items behind it belong to its rows. */
     suspend fun onSnapshot(chunk: SnapshotChunk) {
+        turn.withLock { take(chunk) }?.await()
+    }
+
+    private suspend fun take(chunk: SnapshotChunk): Deferred<Unit>? {
         progress.failIfStalled()
         val now = progress.step.value
-        if (now != JoinStep.PAIRED && now != JoinStep.RECEIVING) return Logger.d(TAG, "A snapshot chunk no join waits for dropped")
-        val main = devices.ownDevices().firstOrNull { it.main && it.linkPeerDid.isNotEmpty() } ?: return Logger.d(TAG, "A snapshot with no pair dropped")
+        val main = devices.ownDevices().firstOrNull { it.main && it.linkPeerDid.isNotEmpty() }
+        if (now != JoinStep.PAIRED && now != JoinStep.RECEIVING || main == null) {
+            Logger.d(TAG, "A snapshot chunk no join waits for dropped")
+            return null
+        }
         when (val step = assembler.take(chunk)) {
             SnapshotStep.Ignored -> Unit
             SnapshotStep.Progress -> progress.set(JoinStep.RECEIVING)
-            is SnapshotStep.Complete -> file(step.file, main)
+            SnapshotStep.NoSpace -> progress.fail(JoinProblem.NO_SPACE)
+            is SnapshotStep.Complete -> return file(step.file, main)
         }
+        return null
     }
 
-    /** Files the snapshot, and returns when it is filed: the items behind it belong to its rows. What follows needs those items, and goes on alone. */
-    private suspend fun file(file: File, main: OwnDevice) {
-        progress.set(JoinStep.IMPORTING)
+    /** Files the snapshot in a job of its own, since what follows needs the items behind it. The answer comes once it is filed; null when it is not to be. */
+    private fun file(file: File, main: OwnDevice): Deferred<Unit>? {
+        if (!progress.set(JoinStep.IMPORTING)) {
+            file.delete()
+            return null
+        }
         if (!marker.mark(JoinStage.FILED)) {
             file.delete()
-            progress.set(JoinStep.FAILED)
-            return
+            progress.fail(JoinProblem.NO_SPACE)
+            return null
         }
         val filed = CompletableDeferred<Unit>()
         filing = scope.launch {
@@ -336,7 +417,7 @@ class JoinAccountUseCase @Inject constructor(
                 startOver()
             }
         }
-        filed.await()
+        return filed
     }
 
     /** False when nothing of the snapshot is here. The join has then failed, or is being undone where something may be left. */
@@ -350,19 +431,26 @@ class JoinAccountUseCase @Inject constructor(
             file.delete()
         }
         if (result is BackupResult.Success) return true
-        if (unfinished.isUntouched() && marker.mark(JoinStage.PAIRED)) progress.set(JoinStep.FAILED) else startOver()
+        val problem = when ((result as? BackupResult.Failed)?.failure) {
+            BackupFailure.NewerSchema -> JoinProblem.OUTDATED
+            BackupFailure.NoSpace -> JoinProblem.NO_SPACE
+            else -> null
+        }
+        if (unfinished.isUntouched() && marker.mark(JoinStage.PAIRED)) progress.fail(problem) else startOver(problem = problem)
         return false
     }
 
-    /** The join is complete once the main device has this device on its lists and the mark is off the disk. */
-    private suspend fun confirm() {
-        if (!progress.set(JoinStep.MINTING)) return
-        withTimeoutOrNull(LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
-            confirmation.await()
+    /**
+     * The join is complete once the main device has this device on its lists and the mark is off the disk. The DIDs that are not made by then
+     * follow while the app is open already.
+     */
+    private suspend fun confirm() = coroutineScope {
+        if (!progress.set(JoinStep.MINTING)) return@coroutineScope
+        val complete = confirmation.await(this) && withTimeoutOrNull(LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
             while (!marker.finish()) delay(MARK_RETRY_MS)
-        }
-        if (marker.stage() != null) return startOver()
-        progress.set(JoinStep.DONE)
+            true
+        } == true
+        if (complete) progress.set(JoinStep.DONE) else startOver()
     }
 
     /** Mints the DIDs of the roots this linked device has none under yet; the main device has nothing to mint. */
@@ -384,6 +472,7 @@ class JoinAccountUseCase @Inject constructor(
      * that names a DID of this device under another root is that root's move to a new DID: the device follows it.
      */
     suspend fun onLists(lists: OwnLists) {
+        confirmation.onLists()
         for (entry in lists.lists) {
             val version = ListVersions.of(entry.blob) ?: continue
             val named = ListBlob.devicesOf(entry.blob)

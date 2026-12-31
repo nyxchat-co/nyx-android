@@ -287,9 +287,10 @@ class SyncOutbox internal constructor(
         flushLinking()
     }
 
-    /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. */
-    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>) = guarded {
+    /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. [onQueued] runs before the send. */
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}) = guarded {
         queueQuietFor(ownDeviceId, items)
+        onQueued()
         linking(Trigger.Person(ownDeviceId))
     }
 

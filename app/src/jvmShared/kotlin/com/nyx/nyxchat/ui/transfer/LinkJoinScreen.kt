@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.HistoryState
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.backup.BackupScaffold
@@ -54,6 +55,7 @@ fun LinkJoinScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val busy = state.step in BUSY
     val waiting = state.history == HistoryState.WAITING
+    val problem = state.problem
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
@@ -70,10 +72,15 @@ fun LinkJoinScreen(
         subtitle = if (state.step == JoinStep.SHOWING_CODE) stringResource(R.string.link_join_scan_hint) else null,
         onBack = if (busy) null else viewModel::onCancelClicked,
     ) {
-        if (state.startedOver && !busy && !state.codeFailed) ErrorLine(stringResource(R.string.link_join_unfinished_scan))
+        if (state.startedOver && !busy && !state.codeFailed && problem == null) ErrorLine(stringResource(R.string.link_join_unfinished_scan))
         when {
             state.codeFailed -> {
                 ErrorLine(stringResource(R.string.link_join_code_failed))
+                GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
+            }
+
+            problem != null -> {
+                ErrorLine(stringResource(problem.messageRes()))
                 GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
             }
 
@@ -143,6 +150,11 @@ fun LinkJoinScreen(
             FlatButton(text = stringResource(R.string.backup_action_cancel), onClick = viewModel::onCancelClicked, fillMaxWidth = true, size = ButtonSize.Medium)
         }
     }
+}
+
+private fun JoinProblem.messageRes(): Int = when (this) {
+    JoinProblem.OUTDATED -> R.string.link_join_outdated
+    JoinProblem.NO_SPACE -> R.string.backup_error_no_space
 }
 
 /** What the main device's refusal means for the device that showed the code. */

@@ -34,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.HistoryState
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.common.toImageBitmap
@@ -64,7 +65,11 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
 @Composable
 fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit) {
     when (state.step) {
-        JoinStep.IDLE, JoinStep.SHOWING_CODE, JoinStep.FAILED -> CodeStep(state, onRetry, onCancel)
+        JoinStep.IDLE, JoinStep.SHOWING_CODE, JoinStep.FAILED -> when (state.problem) {
+            JoinProblem.OUTDATED -> UnlinkedStep(R.string.desktop_setup_outdated, onRetry, onCancel)
+            JoinProblem.NO_SPACE -> UnlinkedStep(R.string.desktop_setup_no_space, onRetry, onCancel)
+            null -> CodeStep(state, onRetry, onCancel)
+        }
         // Until the account starts to arrive the phone may still give up, so the way out stays
         JoinStep.PAIRED -> ArrivingStep(current = 0) { CancelButton(onCancel) }
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
@@ -206,10 +211,13 @@ private fun RefusedStep(refusal: LinkRefusal?, onRetry: () -> Unit, onChangeLeve
         LinkRefusal.NO_SUBSCRIPTION -> ProblemStep(R.string.desktop_setup_no_subscription_title, R.string.desktop_setup_no_subscription, again, onRetry, onCancel)
         LinkRefusal.LEVEL_BELOW -> ProblemStep(R.string.desktop_setup_level_below_title, R.string.desktop_setup_level_below, R.string.desktop_setup_change_level, onChangeLevel, onCancel)
         LinkRefusal.LIMIT -> ProblemStep(R.string.desktop_setup_limit_title, R.string.desktop_setup_limit, again, onRetry, onCancel)
-        LinkRefusal.ALREADY_LINKED -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_already, again, onRetry, onCancel)
-        LinkRefusal.NOT_MAIN, null -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_not_main, again, onRetry, onCancel)
+        LinkRefusal.ALREADY_LINKED -> UnlinkedStep(R.string.linked_devices_refusal_already, onRetry, onCancel)
+        LinkRefusal.NOT_MAIN, null -> UnlinkedStep(R.string.linked_devices_refusal_not_main, onRetry, onCancel)
     }
 }
+
+@Composable
+private fun UnlinkedStep(text: Int, onRetry: () -> Unit, onCancel: () -> Unit) = ProblemStep(R.string.desktop_setup_refused_title, text, R.string.link_join_try_again, onRetry, onCancel)
 
 @Composable
 private fun ProblemStep(title: Int, text: Int, action: Int, onAction: () -> Unit, onCancel: () -> Unit) {

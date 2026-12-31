@@ -342,6 +342,7 @@ internal fun RestoreNotice.messageRes(): Int = when (this) {
     is RestoreNotice.Transfer -> failure.messageRes()
     RestoreNotice.PhoneErased -> R.string.transfer_send_done_title
     RestoreNotice.LinkUnfinished -> R.string.link_join_unfinished
+    RestoreNotice.LinkNoSpace -> R.string.backup_error_no_space
 }
 
 // Multi-locale preview annotations for localization testing

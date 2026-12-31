@@ -78,7 +78,12 @@ class LinkDeviceWatchdogTest {
         onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED
     }
     private val sync: SentSync = mock()
-    private val snapshots: SnapshotSender = mock { onBlocking { send(any()) } doReturn true }
+    private val snapshots: SnapshotSender = mock {
+        onBlocking { send(any(), any()) } doSuspendableAnswer {
+            it.getArgument<() -> Unit>(1)()
+            true
+        }
+    }
     private val env: LinkEnvironment = mock {
         onBlocking { level() } doReturn PrivacyLevel.STANDARD
         onBlocking { subscribed() } doReturn true
@@ -128,7 +133,7 @@ class LinkDeviceWatchdogTest {
 
         inOrder(sync, snapshots) {
             verify(sync).settingsChanged(level = "standard")
-            verify(snapshots).send(code.nonce)
+            verify(snapshots).send(eq(code.nonce), any())
         }
     }
 
@@ -144,7 +149,7 @@ class LinkDeviceWatchdogTest {
         assertTrue(book.devices.isEmpty())
         assertEquals(LinkStage.IDLE, useCase.stage.value)
         verify(transport).retire("did:peer:ours", "did:peer:new")
-        verify(snapshots, never()).send(any())
+        verify(snapshots, never()).send(any(), any())
     }
 
     @Test
@@ -293,7 +298,7 @@ class LinkDeviceWatchdogTest {
         useCase.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop"))
 
         assertTrue(book.devices.isEmpty())
-        verify(snapshots, never()).send(any())
+        verify(snapshots, never()).send(any(), any())
         assertEquals(LinkStage.IDLE, useCase.stage.value)
     }
 
@@ -313,7 +318,7 @@ class LinkDeviceWatchdogTest {
 
     @Test
     fun `A process that died before the snapshot was queued leaves a device that is undone at the next connect`() = runTest {
-        snapshots.stub { onBlocking { send(any()) } doSuspendableAnswer { awaitCancellation() } }
+        snapshots.stub { onBlocking { send(any(), any()) } doSuspendableAnswer { awaitCancellation() } }
         val died = useCase()
         died.link(code)
         backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
@@ -329,8 +334,62 @@ class LinkDeviceWatchdogTest {
     }
 
     @Test
+    fun `A process that died while the queued snapshot was being sent leaves a link that goes on`() = runTest {
+        snapshots.stub {
+            onBlocking { send(any(), any()) } doSuspendableAnswer {
+                it.getArgument<() -> Unit>(1)()
+                awaitCancellation()
+            }
+        }
+        owed = 40
+        val died = useCase()
+        died.link(code)
+        backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
+        runCurrent()
+
+        val restarted = useCase()
+        restarted.resume()
+
+        assertEquals(LinkStage.SENDING, restarted.stage.value)
+        assertEquals(1, book.devices.size)
+        assertTrue(withdrawn.isEmpty())
+    }
+
+    @Test
+    fun `A Cancel that comes before the snapshot is queued leaves no mark of it`() = runTest {
+        val useCase = useCase()
+        snapshots.stub {
+            onBlocking { send(any(), any()) } doSuspendableAnswer {
+                useCase.cancel()
+                it.getArgument<() -> Unit>(1)()
+                true
+            }
+        }
+
+        useCase.linkAndAccept()
+
+        assertNull(pending.link)
+        assertEquals(LinkStage.IDLE, useCase.stage.value)
+    }
+
+    @Test
+    fun `A connect does not wait for a link that is beginning`() = runTest {
+        transport.stub { onBlocking { send(eq(LinkFrames.TYPE_LINK), any(), any(), any()) } doSuspendableAnswer { awaitCancellation() } }
+        val useCase = useCase()
+        backgroundScope.launch { useCase.link(code) }
+        runCurrent()
+
+        val connect = backgroundScope.launch { useCase.resume() }
+        runCurrent()
+
+        assertTrue(connect.isCompleted)
+        assertEquals(1, book.devices.size)
+        assertEquals(LinkStage.WAITING, useCase.stage.value)
+    }
+
+    @Test
     fun `A link over a mailbox is taken up when its own link comes up, and by nothing else`() = runTest {
-        snapshots.stub { onBlocking { send(any()) } doSuspendableAnswer { awaitCancellation() } }
+        snapshots.stub { onBlocking { send(any(), any()) } doSuspendableAnswer { awaitCancellation() } }
         val died = useCase()
         died.link(code)
         val ours = book.devices.single().linkOurDid

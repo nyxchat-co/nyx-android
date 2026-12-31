@@ -33,7 +33,8 @@ import javax.inject.Inject
  *
  * A join to an account that did not finish ([JoinMarker]) is no finished setup, whatever the flag and the vault say: once a main
  * device made the pair the app opens on LOGIN, since the PIN is chosen and the main device is owed word, and the login goes on to a
- * new code ([Result.joinPending]). A code nobody scanned leaves nothing, and the mark goes.
+ * new code ([Result.joinPending]), unless the database, which opens with the PIN, shows an install whose join is over. A code nobody scanned
+ * leaves nothing, and the mark goes.
  *
  * Any other failure falls back to WELCOME with [Result.checkFailed] set and the exception's message, if
  * it had one, in [Result.error]; only cancellation is rethrown. The caller maps the answer to a

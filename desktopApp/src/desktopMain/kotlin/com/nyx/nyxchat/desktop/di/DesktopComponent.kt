@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.websocket.WebSocketInitializer
 import com.nyx.nyxchat.domain.auth.PinProtector
 import com.nyx.nyxchat.domain.appearance.usecase.ObserveThemeModeUseCase
 import com.nyx.nyxchat.domain.chat.usecase.ObserveMessageTextSizeUseCase
+import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.OwedHistory
@@ -75,6 +76,8 @@ interface DesktopComponent {
     val groupCalls: GroupCallController
 
     val joinProgress: JoinProgress
+
+    val devices: DeviceBook
 
     val paywallRequests: PaywallRequests
 

@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">Du hast bereits fünf Geräte</string>
     <string name="desktop_setup_limit">Entferne eines in Nyx auf deinem Telefon und versuche es dann erneut.</string>
     <string name="desktop_setup_refused_title">Dieser Computer wurde nicht verknüpft</string>
+    <string name="desktop_setup_outdated">Auf deinem Telefon läuft eine neuere Version von Nyx. Aktualisiere Nyx auf diesem Computer und versuche es dann erneut.</string>
+    <string name="desktop_setup_no_space">Auf diesem Computer ist nicht genug Speicherplatz frei. Gib Speicherplatz frei und versuche es dann erneut.</string>
 </resources>

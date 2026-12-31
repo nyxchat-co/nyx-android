@@ -33,6 +33,7 @@
     <string name="link_join_minting">تقریباً تمام شد: در حال آماده‌سازی گفتگوهایت</string>
     <string name="link_join_unfinished">پیوند کامل نشد. چیزی نگه داشته نشد.</string>
     <string name="link_join_unfinished_scan">پیوند کامل نشد. چیزی نگه داشته نشد. کد جدید را اسکن کن.</string>
+    <string name="link_join_outdated">دستگاه اصلی شما نسخهٔ تازه‌تری از Nyx دارد. Nyx را روی این دستگاه به‌روزرسانی کنید، سپس دوباره تلاش کنید.</string>
     <string name="link_join_starting_over">پیوند کامل نشد. از نو شروع می‌شود</string>
     <string name="link_join_keep_open">Nyx را روی دستگاه اصلی باز نگه دار.</string>
     <string name="link_join_refused_no_subscription">برای پیوند دادن دستگاه دیگر، از جمله رایانه، دستگاه اصلی شما به اشتراک نیاز دارد. آنجا مشترک شوید، سپس کد تازه‌ای نشان دهید و دوباره تلاش کنید.</string>

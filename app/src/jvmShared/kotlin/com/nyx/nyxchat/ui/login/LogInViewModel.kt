@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.auth.usecase.ScheduleBiometricRekeyUseCase
 import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.backup.RecoverInterruptedRestoreUseCase
+import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinMarker
 import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
 import com.nyx.nyxchat.domain.security.DeviceLockState
@@ -101,6 +102,7 @@ constructor(
     private val setBiometricsEnabled: SetBiometricsEnabledUseCase,
     private val repairSetupFlag: RepairSetupFlagUseCase,
     private val joinMarker: JoinMarker,
+    private val join: dagger.Lazy<JoinAccountUseCase>,
     private val deviceLockState: DeviceLockState,
 ) : BaseViewModel() {
     private val _uiState = MutableStateFlow(LogInUiState())
@@ -579,7 +581,7 @@ constructor(
 
     /** The gate is open: an interrupted restore's leftovers go before HOME shows. What a join filed is the join's to undo, and it may still be running. */
     private suspend fun recoverUnlessJoining() {
-        if (joinMarker.stage() == null) recoverInterruptedRestore()
+        if (joinMarker.stage() == null || !join.get().isPending()) recoverInterruptedRestore()
     }
 
     /** On to HOME, or back to a join that is not complete, unless the session it opened is already locked over its damaged database. */

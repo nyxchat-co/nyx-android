@@ -31,7 +31,7 @@ class PreferenceJoinMarker @Inject constructor(private val preferences: UserPref
     }
 }
 
-/** [PendingLinkStore] in the preferences: the id is the nonce of a link code, which names nobody. */
+/** [PendingLinkStore] in the preferences. */
 @Singleton
 class PreferencePendingLink @Inject constructor(private val preferences: UserPreferences) : PendingLinkStore {
 
@@ -40,7 +40,7 @@ class PreferencePendingLink @Inject constructor(private val preferences: UserPre
         return PendingLink(parts.first(), atMaximum = MAXIMUM in parts, sent = SENT in parts)
     }
 
-    override fun put(link: PendingLink): Boolean = preferences.commitString(KEY, listOfNotNull(link.ownDeviceId, MAXIMUM.takeIf { link.atMaximum }, SENT.takeIf { link.sent }).joinToString(SEPARATOR))
+    override fun put(link: PendingLink): Boolean = preferences.commitString(KEY, listOfNotNull(link.deviceMark, MAXIMUM.takeIf { link.atMaximum }, SENT.takeIf { link.sent }).joinToString(SEPARATOR))
 
     override fun clear() {
         if (preferences.getString(KEY) != null) preferences.commitString(KEY, null)

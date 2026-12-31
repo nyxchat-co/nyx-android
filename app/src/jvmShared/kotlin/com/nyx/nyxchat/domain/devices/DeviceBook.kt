@@ -55,6 +55,9 @@ interface DeviceBook {
     /** Whether this device is the account's main device: no other device of the account holds that role. */
     suspend fun isMain(): Boolean
 
+    /** Whether a list of the main device names a DID of this device: the account counts it among its devices. */
+    suspend fun isThisDeviceListed(): Boolean
+
     /** The roots this device has a DID of its own under. */
     suspend fun thisDeviceRoots(): Set<String>
 
@@ -83,8 +86,11 @@ interface SyncQueue {
     /** [items], in order, owed to the one device [ownDeviceId] only. */
     suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>)
 
-    /** [queueFor] for what the person just asked for (linking, unlinking, a request and its answer): at Maximum it may dial that device's link pair. */
-    suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>) = queueFor(ownDeviceId, items)
+    /**
+     * [queueFor] for what the person just asked for (linking, unlinking, a request and its answer): at Maximum it may dial that device's link
+     * pair. [onQueued] runs between the queue and the send, and not at all when the items cannot be kept.
+     */
+    suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {})
 
     /** Whether every item owed to [ownDeviceId] has been taken by the mediator. */
     suspend fun nothingOwedTo(ownDeviceId: String): Boolean

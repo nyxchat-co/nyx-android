@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.backup.RestoreFlowStore
 import com.nyx.nyxchat.domain.backup.RestoreMode
 import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
@@ -243,6 +244,27 @@ class LinkJoinViewModelTest {
         progress.set(JoinStep.PAIRED)
         runCurrent()
         assertFalse(viewModel.uiState.value.startedOver)
+    }
+
+    @Test
+    fun `a join the person has to put something right for shows that, and a new code only when asked`() = test {
+        whenever(join.showCode()).thenAnswer {
+            progress.set(JoinStep.SHOWING_CODE)
+            "code"
+        }
+        val viewModel = viewModel()
+        advanceTimeBy(1)
+        progress.set(JoinStep.IMPORTING)
+
+        progress.fail(JoinProblem.OUTDATED)
+        advanceTimeBy(1)
+
+        verify(join, times(1)).showCode()
+        assertEquals(JoinProblem.OUTDATED, viewModel.uiState.value.problem)
+
+        viewModel.showCode()
+        advanceTimeBy(1)
+        assertNull(viewModel.uiState.value.problem)
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.ListBlob
 import com.nyx.nyxchat.domain.devices.OwnDevice
 import com.nyx.nyxchat.domain.devices.RootChat
 import com.nyx.nyxchat.domain.devices.RootChats
@@ -71,6 +72,10 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun isMain(): Boolean = dao.isMain()
 
+    override suspend fun isThisDeviceListed(): Boolean = dao.thisDevices().any { device ->
+        dao.getList(device.rootDid)?.takeIf { it.own }?.let { device.deviceDid in ListBlob.devicesOf(it.blob) } == true
+    }
+
     override suspend fun thisDeviceRoots(): Set<String> = dao.thisDevices().map { it.rootDid }.toSet()
 
     override suspend fun thisDeviceDid(root: String): String? = dao.thisDeviceOf(root)
@@ -100,7 +105,7 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 
     override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = outbox.queueFor(ownDeviceId, items)
 
-    override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>) = outbox.queueForByPerson(ownDeviceId, items)
+    override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = outbox.queueForByPerson(ownDeviceId, items, onQueued)
 
     override suspend fun nothingOwedTo(ownDeviceId: String) = outbox.nothingOwedTo(ownDeviceId)
 

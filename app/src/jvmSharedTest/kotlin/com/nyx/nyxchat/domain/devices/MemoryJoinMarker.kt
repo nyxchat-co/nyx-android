@@ -4,9 +4,13 @@ package com.nyx.nyxchat.domain.devices
 class MemoryJoinMarker(private var stage: JoinStage? = null) : JoinMarker {
     var writable = true
 
+    /** Runs before a stage is written. */
+    var onMark: (JoinStage) -> Unit = {}
+
     override fun stage() = stage
 
     override fun mark(stage: JoinStage): Boolean {
+        onMark(stage)
         if (writable) this.stage = stage
         return writable
     }

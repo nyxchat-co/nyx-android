@@ -33,6 +33,7 @@
     <string name="link_join_minting">Presque fini : préparation de tes discussions</string>
     <string name="link_join_unfinished">La liaison n\'a pas abouti. Rien n\'a été conservé.</string>
     <string name="link_join_unfinished_scan">La liaison n\'a pas abouti. Rien n\'a été conservé. Scanne le nouveau code.</string>
+    <string name="link_join_outdated">Ton appareil principal utilise une version plus récente de Nyx. Mets Nyx à jour sur cet appareil, puis réessaie.</string>
     <string name="link_join_starting_over">La liaison n\'a pas abouti. On recommence</string>
     <string name="link_join_keep_open">Garde Nyx ouvert sur ton appareil principal.</string>
     <string name="link_join_refused_no_subscription">Votre appareil principal a besoin d\'un abonnement pour lier un autre appareil, y compris un ordinateur. Abonnez-vous là-bas, affichez un nouveau code et réessayez.</string>

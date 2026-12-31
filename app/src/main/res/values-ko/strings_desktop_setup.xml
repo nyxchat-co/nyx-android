@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">이미 기기가 다섯 대 있습니다</string>
     <string name="desktop_setup_limit">휴대폰의 Nyx에서 하나를 제거한 뒤 다시 시도하세요.</string>
     <string name="desktop_setup_refused_title">이 컴퓨터가 연결되지 않았습니다</string>
+    <string name="desktop_setup_outdated">휴대폰의 Nyx가 더 최신 버전입니다. 이 컴퓨터에서 Nyx를 업데이트한 뒤 다시 시도하세요.</string>
+    <string name="desktop_setup_no_space">이 컴퓨터의 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.</string>
 </resources>

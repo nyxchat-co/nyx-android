@@ -26,6 +26,7 @@ import com.nyx.nyxchat.domain.auth.usecase.ScheduleBiometricRekeyUseCase
 import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinStage
 import com.nyx.nyxchat.domain.devices.MemoryJoinMarker
 import com.nyx.nyxchat.domain.model.LockScreenProfile
@@ -74,6 +75,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import javax.crypto.Cipher
@@ -120,6 +122,7 @@ class LogInViewModelTest {
     }
     private val repairSetupFlag: RepairSetupFlagUseCase = mock()
     private val joinMarker = MemoryJoinMarker()
+    private val join: JoinAccountUseCase = mock()
 
     private val naviaInitializer: NaviaInitializer = mock()
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
@@ -939,6 +942,7 @@ class LogInViewModelTest {
     @Test
     fun `a PIN over a join that did not finish leads back to the join and repairs nothing`() = runTest {
         joinMarker.mark(JoinStage.FILED)
+        whenever(join.isPending()).thenReturn(true)
         val viewModel = viewModel(noProfile())
         viewModel.loadUserData()
         advanceUntilIdle()
@@ -949,6 +953,25 @@ class LogInViewModelTest {
         assertTrue(viewModel.uiState.value.loginSuccess)
         assertTrue(viewModel.uiState.value.joinPending)
         verifyNoInteractions(repairSetupFlag, recoverInterruptedRestore)
+    }
+
+    @Test
+    fun `a PIN over a mark whose join is over opens the chats`() = runTest {
+        joinMarker.mark(JoinStage.FILED)
+        whenever(join.isPending()).thenAnswer {
+            joinMarker.clear()
+            false
+        }
+        val viewModel = viewModel(profileWithBiometrics(enabled = false))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.loginSuccess)
+        assertFalse(viewModel.uiState.value.joinPending)
+        verifyBlocking(recoverInterruptedRestore) { invoke() }
     }
 
     @Test
@@ -1398,6 +1421,7 @@ class LogInViewModelTest {
         setBiometricsEnabled = setBiometricsEnabled,
         repairSetupFlag = repairSetupFlag,
         joinMarker = joinMarker,
+        join = { join },
         deviceLockState = phone,
     ).also { it.globalErrorHandler = errorHandler }
 

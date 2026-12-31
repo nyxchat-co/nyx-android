@@ -20,7 +20,22 @@ class UnfinishedJoin @Inject constructor(
     private val leaver: dagger.Lazy<DeviceLeaver>,
     private val marker: JoinMarker,
     private val mainLevel: MainDeviceLevel,
+    private val roots: RootChats,
+    private val confirmation: JoinConfirmation,
 ) {
+
+    /**
+     * Whether the database agrees with a mark at [stage] that a join is under way here. The mark alone decides nothing: it may have outlasted
+     * its join, and an install that has an account of its own, or is on the lists of its main device, is not to be undone.
+     */
+    suspend fun isUnderWay(stage: JoinStage): Boolean = when (stage) {
+        JoinStage.CODE, JoinStage.PAIRED -> !users.isSetupComplete() && roots.all().isEmpty()
+        JoinStage.FILED -> hasMainDevice() && (isInterrupted() || !confirmation.wasComplete())
+    }
+
+    private suspend fun hasMainDevice() = devices.ownDevices().any { it.main && it.linkPeerDid.isNotEmpty() }
+
+    private suspend fun isInterrupted() = recovery.isPending() || !users.isSetupComplete()
 
     /**
      * Drops the pair with the main device before anything was filed. One that was made owes it a `left`; one that only waited is retired.
@@ -44,12 +59,30 @@ class UnfinishedJoin @Inject constructor(
     /** Whether an import that failed took back all it filed. */
     suspend fun isUntouched(): Boolean = !recovery.isPending() && !users.isSetupComplete()
 
-    /** Closes the DIDs this device made and erases it; the app starts again on Welcome, which says why. [tell] is false when the main device ended the link itself. */
-    suspend fun erase(tell: Boolean) {
+    /**
+     * Closes the DIDs this device made and erases it; the app starts again on Welcome, which says why. [tell] is false when the main device
+     * ended the link itself, which ends it for a device on its lists too. False when no join is under way here: then only the mark goes.
+     */
+    suspend fun erase(tell: Boolean, problem: JoinProblem?): Boolean {
+        if (!insisted { if (tell) isUnderWay(JoinStage.FILED) else hasMainDevice() }) {
+            if (!marker.finish()) Logger.w(TAG, "The mark of a join that is over is still there")
+            return false
+        }
         if (tell) guarded { sayLeft() }
+        val notice = if (problem == JoinProblem.NO_SPACE) WipeNotice.LinkNoSpace else WipeNotice.LinkUnfinished
         while (true) {
-            guarded { leaver.get().leave(WipeNotice.LinkUnfinished) }
-            if (marker.stage() == null) return
+            guarded { leaver.get().leave(notice) }
+            if (marker.stage() == null) return true
+            delay(RETRY_MS)
+        }
+    }
+
+    /** What the database says, asked until it answers: neither answer may be guessed. */
+    private suspend fun insisted(question: suspend () -> Boolean): Boolean {
+        var answer: Boolean? = null
+        while (true) {
+            guarded { answer = question() }
+            answer?.let { return it }
             delay(RETRY_MS)
         }
     }

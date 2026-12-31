@@ -23,6 +23,9 @@ sealed interface SnapshotStep {
     /** The last chunk arrived: [file] holds the whole archive and is the caller's to read and delete. */
     class Complete(val file: File) : SnapshotStep
 
+    /** The chunk could not be written, so the snapshot cannot be whole: the disk takes no more. */
+    data object NoSpace : SnapshotStep
+
     /** The chunk is not the next of the snapshot being received, or the snapshot grew past its bound: it is dropped. */
     data object Ignored : SnapshotStep
 }
@@ -56,7 +59,7 @@ class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long
             java.io.FileOutputStream(target, chunk.seq != 0).use { it.write(chunk.data) }
         } catch (e: IOException) {
             reset()
-            return SnapshotStep.Ignored
+            return SnapshotStep.NoSpace
         }
         size += chunk.data.size
         next = chunk.seq + 1

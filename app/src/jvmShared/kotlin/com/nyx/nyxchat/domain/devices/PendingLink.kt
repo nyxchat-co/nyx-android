@@ -1,7 +1,13 @@
 package com.nyx.nyxchat.domain.devices
 
-/** The link this main device has under way, as the disk has it. [sent] once the whole snapshot is queued. */
-class PendingLink(val ownDeviceId: String, val atMaximum: Boolean, val sent: Boolean) {
+/**
+ * The link this main device has under way, as the disk has it. [sent] once the whole snapshot is queued. The store opens before the PIN and
+ * the key of the snapshot is made from the id of the device, so [deviceMark] is a hash of that id.
+ */
+class PendingLink(val deviceMark: String, val atMaximum: Boolean, val sent: Boolean) {
+
+    fun isOf(device: OwnDevice): Boolean = deviceMark == LinkKeys.markOf(device.id)
+
     override fun toString() = "PendingLink(sent=$sent)"
 }
 

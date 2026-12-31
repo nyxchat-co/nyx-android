@@ -7,6 +7,9 @@ enum class WipeNotice {
 
     /** It was joining an account as a linked device, and the join did not finish. */
     LinkUnfinished,
+
+    /** The same, because this device had no room for the account. */
+    LinkNoSpace,
 }
 
 /**

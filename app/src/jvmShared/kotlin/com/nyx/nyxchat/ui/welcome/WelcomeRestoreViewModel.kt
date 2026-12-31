@@ -51,6 +51,7 @@ class WelcomeRestoreViewModel @Inject constructor(
             when (withContext(ioDispatcher) { erasedNotice.consume() }) {
                 WipeNotice.PhoneErased -> flow.fail(RestoreNotice.PhoneErased)
                 WipeNotice.LinkUnfinished -> flow.fail(RestoreNotice.LinkUnfinished)
+                WipeNotice.LinkNoSpace -> flow.fail(RestoreNotice.LinkNoSpace)
                 null -> Unit
             }
         }

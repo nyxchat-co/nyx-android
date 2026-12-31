@@ -12,8 +12,11 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.transfer.WipeNotice
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -31,6 +34,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -49,7 +53,14 @@ class LinkJoinFlowTest {
     private class MemoryBook : DeviceBook {
         val rows = mutableMapOf<String, OwnDevice>()
 
-        override suspend fun ownDevices() = rows.values.toList()
+        /** Runs once, after the next read of the pairs. */
+        var afterRead: (suspend () -> Unit)? = null
+
+        override suspend fun ownDevices(): List<OwnDevice> = rows.values.toList().also {
+            val step = afterRead
+            afterRead = null
+            step?.invoke()
+        }
 
         override suspend fun ownDeviceById(id: String) = rows[id]
 
@@ -75,6 +86,10 @@ class LinkJoinFlowTest {
         var mine = emptySet<String>()
 
         override suspend fun isListed(ownDeviceId: String) = false
+
+        var listed = false
+
+        override suspend fun isThisDeviceListed() = listed
 
         override suspend fun owedUnlinks() = owed.toList()
 
@@ -103,12 +118,14 @@ class LinkJoinFlowTest {
         var key: ByteArray? = null
         var bytes: ByteArray? = null
         var hang = false
+        var during: suspend () -> Unit = {}
 
         override suspend fun createLink(output: OutputStream, key: ByteArray, progress: (BackupProgress) -> Unit) = error("A new device makes no snapshot")
 
         override suspend fun restoreLink(input: InputStream, key: ByteArray, progress: (BackupProgress) -> Unit): BackupResult<BackupSummary> {
             this.key = key.copyOf()
             bytes = input.readBytes()
+            during()
             if (hang) awaitCancellation()
             return result
         }
@@ -140,13 +157,18 @@ class LinkJoinFlowTest {
 
         override suspend fun isListed(root: String) = signed
     }
-    private val queue: SyncQueue = mock { onBlocking { nothingOwedTo(any()) } doReturn true }
+    private var owedToMain = 0
+    private val queue: SyncQueue = mock {
+        onBlocking { nothingOwedTo(any()) } doReturn true
+        onBlocking { owedTo(any()) } doSuspendableAnswer { owedToMain }
+    }
     private val users: UserRepository = mock { onBlocking { isSetupComplete() } doReturn false }
     private val recovery: RestoreRecovery = mock { on { isPending() } doReturn false }
     private val erased = mutableListOf<WipeNotice?>()
     private lateinit var confirmation: JoinConfirmation
     private lateinit var cache: File
     private lateinit var join: JoinAccountUseCase
+    private lateinit var signer: ListSigner
 
     private fun runTest(body: suspend TestScope.() -> Unit) = time.runTest(testBody = body)
 
@@ -162,12 +184,18 @@ class LinkJoinFlowTest {
 
             override suspend fun tag(blob: ByteArray) = "tag"
         }
+        restart(signer)
+    }
+
+    /** The next process over the same database, or over none where the last one erased it. */
+    private fun restart(signer: ListSigner = this.signer) {
+        this.signer = signer
         confirmation = JoinConfirmation(env, book, roots, minter, queue)
         val leaver = DeviceLeaver {
             erased += it
             marker.clear()
         }
-        val unfinished = UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), users, recovery, { leaver }, marker, mock())
+        val unfinished = UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), users, recovery, { leaver }, marker, mock(), roots, confirmation)
         join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock(), marker, confirmation, unfinished, clock, BackupWorkHold(), time.backgroundScope)
     }
 
@@ -301,7 +329,188 @@ class LinkJoinFlowTest {
 
         assertEquals(JoinStep.STARTING_OVER, progress.step.value)
         assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
-        verifyBlocking(queue) { queueForPerson(eq(code.nonce), argThat { single().t == LinkItems.LEFT }) }
+        verifyBlocking(queue) { queueForPerson(eq(code.nonce), argThat { single().t == LinkItems.LEFT }, any()) }
+    }
+
+    @Test
+    fun `a join is done with the first list that names the device, while the pass that makes its DIDs goes on past the limit`() = runTest {
+        var finished = false
+        whenever(minter.mintAll(any())).doSuspendableAnswer {
+            delay(3 * LinkCodec.JOIN_CONFIRM_SECONDS * 1000)
+            finished = true
+            400
+        }
+        pair()
+        fileSnapshot()
+        advanceTimeBy(100_000)
+
+        confirmation.onNamed()
+        runCurrent()
+
+        assertEquals(JoinStep.DONE, progress.step.value)
+        assertNull(marker.stage())
+        assertFalse(finished)
+        advanceTimeBy(3 * LinkCodec.JOIN_CONFIRM_SECONDS * 1000)
+        assertTrue("the rest of the pass is not cut off", finished)
+        assertTrue(erased.isEmpty())
+    }
+
+    @Test
+    fun `the limit of the last stage counts from the last sign of progress, whatever that was`() = runTest {
+        val signs = listOf<suspend () -> Unit>(
+            { book.mine += "root-${book.mine.size}" },
+            { owedToMain-- },
+            { join.onLists(OwnLists(emptyList(), emptyList())) },
+        )
+        owedToMain = 10
+        whenever(minter.mintAll(any())).doSuspendableAnswer { awaitCancellation() }
+        pair()
+        fileSnapshot()
+        repeat(2) {
+            for (sign in signs) {
+                advanceTimeBy((LinkCodec.JOIN_CONFIRM_SECONDS - 60) * 1000)
+                sign()
+            }
+        }
+        advanceTimeBy((LinkCodec.JOIN_CONFIRM_SECONDS - 60) * 1000)
+        assertEquals(JoinStep.MINTING, progress.step.value)
+
+        owedToMain += 5
+        advanceTimeBy(70_000)
+
+        assertEquals("a queue that only grows is no progress", JoinStep.STARTING_OVER, progress.step.value)
+        assertEquals(1, erased.size)
+    }
+
+    /** Where a cancel or a new code meets the end of the snapshot. */
+    private enum class Meets { PAIR_READ, FILED_MARK, IMPORT, IMPORT_REFUSED, MINTING }
+
+    @Test
+    fun `a cancel or a new code at any point of the last chunk and of the import leaves nothing filed, or an install that erases itself`() = runTest {
+        for (meets in Meets.entries) {
+            for (gives in listOf("cancel", "new code")) {
+                val case = "$gives at $meets"
+                book.rows.clear()
+                erased.clear()
+                archive.bytes = null
+                archive.result = if (meets == Meets.IMPORT_REFUSED) BackupResult.Failed(BackupFailure.Corrupt) else BackupResult.Success(BackupSummary(1, 1, 0, 1))
+                pair()
+                val givesUp = { backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { if (gives == "cancel") join.cancel() else join.showCode() } }
+                when (meets) {
+                    Meets.PAIR_READ -> book.afterRead = {
+                        givesUp()
+                        delay(10_000)
+                    }
+                    Meets.FILED_MARK -> marker.onMark = { if (it == JoinStage.FILED) givesUp() }
+                    Meets.IMPORT, Meets.IMPORT_REFUSED -> archive.during = {
+                        givesUp()
+                        delay(10_000)
+                    }
+                    Meets.MINTING -> Unit
+                }
+                val filing = backgroundScope.launch { fileSnapshot() }
+                advanceTimeBy(20_000)
+                if (meets == Meets.MINTING) givesUp()
+                marker.onMark = {}
+                archive.during = {}
+                advanceTimeBy(LinkCodec.LEFT_SECONDS * 1000 + 20_000)
+
+                assertTrue(case, filing.isCompleted)
+                assertTrue("$case: what was filed must not stay", archive.bytes == null || erased.isNotEmpty())
+                assertTrue("$case: ${progress.step.value}", progress.step.value != JoinStep.DONE)
+                assertTrue("$case: no main device is left behind a mark that is gone", marker.stage() != null || erased.isNotEmpty() || book.rows.values.none { it.linkPeerDid.isNotEmpty() })
+                restart()
+            }
+        }
+    }
+
+    @Test
+    fun `an account whose join ended while its last chunk was taken is not filed`() = runTest {
+        pair()
+        book.afterRead = { progress.set(JoinStep.FAILED) }
+
+        fileSnapshot()
+
+        assertNull(archive.bytes)
+        assertEquals(JoinStage.PAIRED, marker.stage())
+    }
+
+    @Test
+    fun `a newer account and a full disk are told as what they are, and the next code forgets them`() = runTest {
+        val told = mapOf(BackupFailure.NewerSchema to JoinProblem.OUTDATED, BackupFailure.NoSpace to JoinProblem.NO_SPACE, BackupFailure.Corrupt to null)
+        for ((failure, problem) in told) {
+            archive.result = BackupResult.Failed(failure)
+            pair()
+
+            fileSnapshot()
+
+            assertEquals(JoinStep.FAILED, progress.step.value)
+            assertEquals("$failure", problem, progress.problem.value)
+        }
+        showCode()
+        assertNull(progress.problem.value)
+    }
+
+    @Test
+    fun `a disk with no room for a chunk or for the mark says so`() = runTest {
+        pair()
+        val notADirectory = File(cache, "file").apply { writeText("") }
+        whenever(env.cacheDirectory()).thenReturn(notADirectory)
+        fileSnapshot()
+        assertEquals(JoinProblem.NO_SPACE, progress.problem.value)
+
+        whenever(env.cacheDirectory()).thenReturn(cache)
+        pair()
+        marker.writable = false
+        fileSnapshot()
+        assertEquals(JoinProblem.NO_SPACE, progress.problem.value)
+        assertNull(archive.bytes)
+    }
+
+    @Test
+    fun `an import that ran out of space and cannot be taken back says so after the erase`() = runTest {
+        pair()
+        archive.result = BackupResult.Failed(BackupFailure.NoSpace)
+        whenever(recovery.isPending()).thenReturn(true)
+
+        fileSnapshot()
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf<WipeNotice?>(WipeNotice.LinkNoSpace), erased)
+    }
+
+    @Test
+    fun `a mark on an install that joins nothing is taken off, and nothing is erased`() = runTest {
+        val main = OwnDevice("d1", "Phone", "android", main = true, linkOurDid = LINK_DID, linkPeerDid = MAIN_DID)
+        val tablet = main.copy(id = "d2", main = false)
+        whenever(users.isSetupComplete()).thenReturn(true)
+        val installs = listOf(
+            "a main device" to { book.rows["d2"] = tablet },
+            "a linked device" to {
+                book.rows["d1"] = main
+                book.listed = true
+            },
+        )
+        for ((install, make) in installs) {
+            for (stage in JoinStage.entries) {
+                book.rows.clear()
+                book.listed = false
+                make()
+                marker.mark(stage)
+                assertFalse("$install, $stage", join.isPending())
+                assertNull("$install, $stage", marker.stage())
+                assertEquals(JoinStep.DONE, progress.step.value)
+
+                // The last line: whoever asks for the undo, the database decides
+                marker.mark(JoinStage.FILED)
+                progress.set(JoinStep.IDLE)
+                join.cancel()
+                advanceTimeBy(1_000)
+                assertEquals(1, book.rows.size)
+                assertEquals(JoinStep.DONE, progress.step.value)
+            }
+        }
+        assertTrue(erased.isEmpty())
     }
 
     @Test
@@ -381,7 +590,7 @@ class LinkJoinFlowTest {
         assertTrue(join.resetBeforeDone())
         advanceTimeBy(1_000)
         assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
-        verifyBlocking(queue, never()) { queueForPerson(any(), any()) }
+        verifyBlocking(queue, never()) { queueForPerson(any(), any(), any()) }
     }
 
     @Test

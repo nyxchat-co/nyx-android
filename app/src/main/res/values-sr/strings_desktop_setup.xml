@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">Već imaš pet uređaja</string>
     <string name="desktop_setup_limit">Ukloni jedan u Nyxu na telefonu, pa probaj ponovo.</string>
     <string name="desktop_setup_refused_title">Ovaj računar nije povezan</string>
+    <string name="desktop_setup_outdated">Telefon ima noviju verziju Nyxa. Ažuriraj Nyx na ovom računaru, pa probaj ponovo.</string>
+    <string name="desktop_setup_no_space">Na ovom računaru nema dovoljno slobodnog prostora. Oslobodi prostor, pa probaj ponovo.</string>
 </resources>

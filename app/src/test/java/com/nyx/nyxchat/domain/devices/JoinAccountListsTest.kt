@@ -80,7 +80,7 @@ class JoinAccountListsTest {
             .build()
         database.deviceDao().putDevice(DeviceEntity(MINE, OLD, null, thisDevice = true))
         val book = RoomDeviceBook(database.deviceDao(), InlineTransactionRunner)
-        val unfinished = UnfinishedJoin(book, transport, mock(), OwedUnlinks(book, transport), mock(), mock(), mock(), marker, mock())
+        val unfinished = UnfinishedJoin(book, transport, mock(), OwedUnlinks(book, transport), mock(), mock(), mock(), marker, mock(), mock(), confirmation)
         join = JoinAccountUseCase(env, transport, book, mock(), minter, signer, mock(), progress, rootMove, marker, confirmation, unfinished, { now }, BackupWorkHold(), scope)
     }
 

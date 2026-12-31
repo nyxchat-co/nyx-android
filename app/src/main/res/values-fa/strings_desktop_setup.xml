@@ -25,4 +25,6 @@
     <string name="desktop_setup_limit_title">شما از قبل پنج دستگاه دارید</string>
     <string name="desktop_setup_limit">یکی را در Nyx روی گوشی خود حذف کنید، سپس دوباره تلاش کنید.</string>
     <string name="desktop_setup_refused_title">این رایانه پیوند داده نشد</string>
+    <string name="desktop_setup_outdated">گوشی شما نسخهٔ تازه‌تری از Nyx دارد. Nyx را روی این رایانه به‌روزرسانی کنید، سپس دوباره تلاش کنید.</string>
+    <string name="desktop_setup_no_space">فضای خالی این رایانه کافی نیست. کمی فضا آزاد کنید، سپس دوباره تلاش کنید.</string>
 </resources>
