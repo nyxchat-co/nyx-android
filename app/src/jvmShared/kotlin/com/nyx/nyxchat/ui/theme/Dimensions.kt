@@ -216,9 +216,9 @@ object Dimensions {
     // Status glyph sitting inline with 12sp metadata text (muted marker on a chat row)
     val statusIconSize = 14.dp
 
-    // Chats / Whistles tab.
-    // Vertical padding of the header row around the tab title: the roomy value while the tab is
-    // empty, the compact one once a list sits beneath it and the title shrinks. Kept apart from the unrelated 10.dp / 20.dp tokens above.
+    // Headers of the tabs.
+    // Vertical padding around the tab title: the roomy value at the top of the content, the compact one once the content
+    // is scrolled and the title is small. Kept apart from the unrelated 10.dp / 20.dp tokens above.
     val tabHeaderVerticalPadding = 20.dp
     val tabHeaderVerticalPaddingCompact = 10.dp
 

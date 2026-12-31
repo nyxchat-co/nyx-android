@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -64,8 +64,15 @@ import com.nyx.nyxchat.ui.components.ScrollbarOverlay
 import com.nyx.nyxchat.ui.components.SearchEmptyState
 import com.nyx.nyxchat.ui.components.SearchFilterButton
 import com.nyx.nyxchat.ui.components.SearchHeader
+import com.nyx.nyxchat.ui.components.TabHeader
+import com.nyx.nyxchat.ui.components.TabHeaderExtras
+import com.nyx.nyxchat.ui.components.TabHeaderState
+import com.nyx.nyxchat.ui.components.TabScaffold
 import com.nyx.nyxchat.ui.components.glassBlur
+import com.nyx.nyxchat.ui.components.offsetFromTop
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
+import com.nyx.nyxchat.ui.components.rememberTabHeaderState
+import com.nyx.nyxchat.ui.components.stayAtTop
 import com.nyx.nyxchat.ui.hidden.HiddenChatsRow
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -192,46 +199,88 @@ fun ChatsScreen(
                     },
                 ),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(if (uiState.isSearchActive) searchReveal else filterReveal),
-            ) {
-                if (isSelecting) {
-                    SelectionTopBar(
-                        count = selectionState.count,
-                        onExit = viewModel.selection::exit,
-                        onSelectAll = viewModel::onSelectAllClicked,
-                    )
-                } else if (uiState.isSearchActive) {
-                    SearchHeader(
-                        query = uiState.searchQuery,
-                        onQueryChange = viewModel::onSearchQueryChanged,
-                        onBack = viewModel::onSearchDeactivated,
-                        onSubmit = viewModel::onSearchSubmitted,
-                    )
-                } else {
-                    HeaderSection(
-                        isCompactMode = uiState.shouldShowCompactHeader,
-                        onSearchClick = viewModel::onSearchActivated,
-                    )
-                }
-
-                // The right secret code is typed: the one row that opens the hidden list
-                if (uiState.isSearchActive && uiState.showHiddenChatsRow && !isSelecting) {
-                    HiddenChatsRow(onClick = viewModel::onHiddenChatsRowClicked)
-                }
-
-                if (uiState.shouldShowSearchFilters) {
-                    Box(Modifier.filterReveal(searchReveal, searchFiltersLocked)) {
-                        SearchFiltersSection(
-                            currentFilter = uiState.searchFilter,
-                            availableFilters = uiState.availableSearchFilters,
-                            onFilterSelected = viewModel::onSearchFilterSelected,
+            // The conversations outside the search, whose scrolling the header follows; the search has a bar of its own
+            val chatList = if (uiState.isSearchActive) null else rememberLazyListState()
+            val showsConversations = !uiState.isSearchActive && !uiState.showLoadFailedState && uiState.shouldShowConversations
+            val header = rememberTabHeaderState(collapses = !uiState.isSearchActive) {
+                if (showsConversations) chatList?.offsetFromTop() ?: 0 else 0
+            }
+            TabScaffold(
+                state = header,
+                modifier = Modifier.nestedScroll(if (uiState.isSearchActive) searchReveal else filterReveal),
+                header = {
+                    if (uiState.isSearchActive) {
+                        if (isSelecting) {
+                            SelectionTopBar(
+                                count = selectionState.count,
+                                onExit = viewModel.selection::exit,
+                                onSelectAll = viewModel::onSelectAllClicked,
+                            )
+                        } else {
+                            SearchHeader(
+                                query = uiState.searchQuery,
+                                onQueryChange = viewModel::onSearchQueryChanged,
+                                onBack = viewModel::onSearchDeactivated,
+                                onSubmit = viewModel::onSearchSubmitted,
+                            )
+                        }
+                    } else {
+                        TabHeader(
+                            title = stringResource(R.string.chats_screen_title),
+                            state = header,
+                            selection = if (isSelecting) {
+                                {
+                                    SelectionTopBar(
+                                        count = selectionState.count,
+                                        onExit = viewModel.selection::exit,
+                                        onSelectAll = viewModel::onSelectAllClicked,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            actions = { SearchButton(viewModel::onSearchActivated) },
                         )
                     }
-                }
 
+                    // The right secret code is typed: the one row that opens the hidden list
+                    if (uiState.isSearchActive && uiState.showHiddenChatsRow && !isSelecting) {
+                        HiddenChatsRow(onClick = viewModel::onHiddenChatsRowClicked)
+                    }
+
+                    if (uiState.shouldShowSearchFilters) {
+                        Box(Modifier.filterReveal(searchReveal, searchFiltersLocked)) {
+                            SearchFiltersSection(
+                                currentFilter = uiState.searchFilter,
+                                availableFilters = uiState.availableSearchFilters,
+                                onFilterSelected = viewModel::onSearchFilterSelected,
+                            )
+                        }
+                    }
+
+                    if (showsConversations) {
+                        TabHeaderExtras(header) {
+                            moveProgress?.let { progress ->
+                                val banner = when {
+                                    progress.back && progress.onlyWaiting -> R.string.max_anonymity_list_banner_back_waiting
+                                    progress.back -> R.string.max_anonymity_list_banner_back
+                                    progress.onlyWaiting -> R.string.max_anonymity_list_banner_waiting
+                                    else -> R.string.max_anonymity_list_banner
+                                }
+                                WhistleBanner(message = stringResource(banner, progress.moved, progress.total))
+                            }
+                            if (uiState.shouldShowFilters) {
+                                Box(Modifier.filterReveal(filterReveal, filtersLocked)) {
+                                    FiltersSection(
+                                        currentFilter = uiState.currentFilter,
+                                        onFilterSelected = viewModel::onFilterSelected,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+            ) {
                 when {
                     uiState.showSearchFailedState -> {
                         // The search itself failed: not "no results", and the same query can be asked again
@@ -239,13 +288,12 @@ fun ChatsScreen(
                             title = stringResource(R.string.chats_search_failed_title),
                             message = stringResource(R.string.error_state_body_device),
                             onRetry = viewModel::onRetrySearch,
-                            modifier = Modifier.weight(1f),
                         )
                     }
                     uiState.showSearchEmptyState -> {
                         SearchEmptyState(
                             query = uiState.searchQuery,
-                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
                     }
                     uiState.shouldShowRecentContacts -> {
@@ -254,7 +302,6 @@ fun ChatsScreen(
                             onContactClick = viewModel::onContactClicked,
                             onContactLongClick = viewModel::onRecentContactLongPressed,
                             modifier = Modifier
-                                .weight(1f)
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 20.dp, vertical = 30.dp),
                         )
@@ -264,7 +311,6 @@ fun ChatsScreen(
                             searchResults = uiState.searchResults,
                             searchQuery = uiState.searchQuery,
                             onContactClick = viewModel::onContactClicked,
-                            modifier = Modifier.weight(1f),
                         )
                     }
                     uiState.shouldShowMessageSearchResults -> {
@@ -272,7 +318,6 @@ fun ChatsScreen(
                             searchResults = uiState.messageSearchResults,
                             searchQuery = uiState.searchQuery,
                             onResultClick = viewModel::onMessageSearchResultClicked,
-                            modifier = Modifier.weight(1f),
                         )
                     }
                     uiState.isSearchActive -> {
@@ -287,8 +332,8 @@ fun ChatsScreen(
                             onConversationClick = viewModel::onConversationClicked,
                             onConversationLongClick = viewModel::onConversationLongPressed,
                             selectedIds = selectedIds,
+                            header = header,
                             searchQuery = uiState.searchQuery, // Pass search query for highlighting
-                            modifier = Modifier.weight(1f),
                             bottomContentPadding = bottomContentPadding,
                         )
                     }
@@ -298,33 +343,15 @@ fun ChatsScreen(
                             title = stringResource(R.string.error_state_chats_title),
                             message = stringResource(R.string.error_state_body_device),
                             onRetry = viewModel::onRetryLoadConversations,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.padding(header.contentPadding()),
                         )
                     }
                     uiState.shouldShowFullEmptyState -> {
                         EmptyStateSection(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.padding(header.contentPadding()),
                         )
                     }
                     uiState.shouldShowConversations -> {
-                        moveProgress?.let { progress ->
-                            val banner = when {
-                                progress.back && progress.onlyWaiting -> R.string.max_anonymity_list_banner_back_waiting
-                                progress.back -> R.string.max_anonymity_list_banner_back
-                                progress.onlyWaiting -> R.string.max_anonymity_list_banner_waiting
-                                else -> R.string.max_anonymity_list_banner
-                            }
-                            WhistleBanner(message = stringResource(banner, progress.moved, progress.total))
-                        }
-                        if (uiState.shouldShowFilters) {
-                            Box(Modifier.filterReveal(filterReveal, filtersLocked)) {
-                                FiltersSection(
-                                    currentFilter = uiState.currentFilter,
-                                    onFilterSelected = viewModel::onFilterSelected,
-                                )
-                            }
-                        }
-
                         ConversationsSection(
                             conversations = uiState.filteredConversations,
                             leftGroupMemberNames = uiState.leftGroupMemberNames,
@@ -336,8 +363,9 @@ fun ChatsScreen(
                             onConversationClick = viewModel::onConversationClicked,
                             onConversationLongClick = viewModel::onConversationLongPressed,
                             selectedIds = selectedIds,
+                            header = header,
+                            listState = chatList ?: rememberLazyListState(),
                             searchQuery = uiState.searchQuery,
-                            modifier = Modifier.weight(1f),
                             bottomContentPadding = bottomContentPadding,
                             emptyText = stringResource(R.string.filter_unread_empty).takeIf { uiState.currentFilter == ChatFilter.UNREAD },
                             archivedCount = uiState.archivedCount,
@@ -348,8 +376,8 @@ fun ChatsScreen(
                         if (uiState.isLoadingConversations) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
+                                    .padding(header.contentPadding())
+                                    .fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(
@@ -358,7 +386,7 @@ fun ChatsScreen(
                             }
                         } else {
                             EmptyStateSection(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.padding(header.contentPadding()),
                             )
                         }
                     }
@@ -431,40 +459,17 @@ fun ChatsScreen(
     ConversationSelectionDialogs(selection = viewModel.selection, hazeState = effectiveModalHazeState)
 }
 
-/**
- * Header section with title and search icon
- */
+// Always there: the secret code is typed in this search, so the header must look the same whether or not a
+// conversation is visible.
 @Composable
-private fun HeaderSection(
-    isCompactMode: Boolean,
-    onSearchClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = if (isCompactMode) 10.dp else 20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.chats_screen_title),
-            fontSize = if (isCompactMode) 24.sp else 36.sp,
-            color = NyxTheme.colors.content,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = tracked(if (isCompactMode) (-1.2).sp else (-1.8).sp),
-            fontFamily = BricolageGrotesque,
+private fun SearchButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        NyxIcon(
+            glyph = NyxIcons.Search,
+            contentDescription = stringResource(R.string.search_conversations),
+            modifier = Modifier.size(24.dp),
+            tint = NyxTheme.colors.content,
         )
-
-        // Search icon. Always there: the secret code is typed in this search, so
-        // the header must look the same whether or not a conversation is visible.
-        IconButton(onClick = onSearchClick) {
-            NyxIcon(
-                glyph = NyxIcons.Search,
-                contentDescription = stringResource(R.string.search_conversations),
-                modifier = Modifier.size(24.dp),
-                tint = NyxTheme.colors.content,
-            )
-        }
     }
 }
 
@@ -502,7 +507,9 @@ private fun ConversationsSection(
     onConversationClick: (String) -> Unit,
     onConversationLongClick: (com.nyx.nyxchat.domain.model.Conversation) -> Unit,
     selectedIds: Set<String>,
+    header: TabHeaderState,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     searchQuery: String = "", // Add search query for highlighting
     bottomContentPadding: Dp = Dimensions.bottomNavHeight,
     emptyText: String? = null,
@@ -515,17 +522,17 @@ private fun ConversationsSection(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.padding(40.dp),
+                modifier = Modifier.padding(header.contentPadding()).padding(40.dp),
                 color = NyxTheme.colors.content.copy(alpha = 0.7f),
             )
         } else {
-            val listState = rememberLazyListState()
+            listState.stayAtTop(header)
             GlassBackdrop(Modifier.fillMaxSize()) {
                 ScrollbarOverlay(listState) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(
+                        contentPadding = header.contentPadding(
                             top = 10.dp,
                             // Clears the translucent nav bar the list scrolls behind
                             bottom = bottomContentPadding + Dimensions.bottomBarContentSpacing,

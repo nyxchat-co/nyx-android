@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,12 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,7 +39,10 @@ import com.nyx.nyxchat.ui.chat.components.ChatTimerSheet
 import com.nyx.nyxchat.ui.components.ErrorState
 import com.nyx.nyxchat.ui.components.InfoModal
 import com.nyx.nyxchat.ui.components.ScrollbarOverlay
+import com.nyx.nyxchat.ui.components.TabHeader
+import com.nyx.nyxchat.ui.components.TabScaffold
 import com.nyx.nyxchat.ui.components.openTermsPage
+import com.nyx.nyxchat.ui.components.rememberTabHeaderState
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
@@ -57,9 +55,7 @@ import com.nyx.nyxchat.ui.settings.components.LockTimeoutModal
 import com.nyx.nyxchat.ui.settings.components.MediaQualityModal
 import com.nyx.nyxchat.ui.settings.components.MessageTextSizeModal
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
-import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Dimensions
-import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.ui.welcome.components.LanguageSelectionModal
 import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
@@ -409,52 +405,39 @@ internal fun SettingsContent(
     subscriptionSection: @Composable () -> Unit = {},
     diagnosticsRows: @Composable () -> Unit = {},
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        // The same header as the other tabs: fixed, with the title in the same face and size
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = Dimensions.contentPaddingHorizontal,
-                    vertical = Dimensions.tabHeaderVerticalPadding,
-                )
-                .minimumInteractiveComponentSize(),
-            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.semantics { role = Role.Button }) {
-                    NyxIcon(
-                        glyph = NyxIcons.ChevronLeft,
-                        contentDescription = stringResource(R.string.settings_content_desc_back),
-                        modifier = Modifier.size(Dimensions.iconSizeMedium),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-            Text(
-                text = stringResource(R.string.settings_title),
-                fontSize = 36.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = tracked((-1.8).sp),
-                fontFamily = BricolageGrotesque,
-                modifier = Modifier.semantics { heading() },
+    val scrollState = rememberScrollState()
+    val header = rememberTabHeaderState { scrollState.value }
+    TabScaffold(
+        state = header,
+        modifier = modifier.fillMaxSize(),
+        header = {
+            TabHeader(
+                title = stringResource(R.string.settings_title),
+                state = header,
+                navigation = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.semantics { role = Role.Button }) {
+                            NyxIcon(
+                                glyph = NyxIcons.ChevronLeft,
+                                contentDescription = stringResource(R.string.settings_content_desc_back),
+                                modifier = Modifier.size(Dimensions.iconSizeMedium),
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                },
             )
-        }
-
-        val scrollState = rememberScrollState()
-        ScrollbarOverlay(scrollState, Modifier.weight(1f)) {
+        },
+    ) {
+        ScrollbarOverlay(scrollState, Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
+                    .padding(header.contentPadding(top = Dimensions.tabListTopPadding))
                     .padding(horizontal = Dimensions.contentPaddingHorizontal)
-                    .padding(
-                        top = Dimensions.tabListTopPadding,
-                        // Clears the translucent nav bar this column scrolls behind.
-                        bottom = bottomContentPadding + Dimensions.bottomBarContentSpacing,
-                    ),
+                    // Clears the translucent nav bar this column scrolls behind.
+                    .padding(bottom = bottomContentPadding + Dimensions.bottomBarContentSpacing),
                 verticalArrangement = Arrangement.spacedBy(Dimensions.sectionGap),
             ) {
                 ProfileSection(
