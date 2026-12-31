@@ -415,6 +415,16 @@ class GroupRepositoryImplMembersTest {
     }
 
     @Test
+    fun `should skip a roster entry naming the DID a contact moved away from`() = runTest {
+        givenAuthorisedRosterNamingNewcomers(INVITER_PAIRWISE_DID, CAROL_GROUP_DID)
+        givenOtherConversations(directConversationEntity(peerName = "Bob", peerDid = "did:peer:2.EzMovedContact", formerDid = INVITER_PAIRWISE_DID))
+
+        rosterFromBobNaming(INVITER_PAIRWISE_DID, CAROL_GROUP_DID)
+
+        assertEquals(listOf(CAROL_GROUP_DID), insertedMemberDids())
+    }
+
+    @Test
     fun `should skip a roster entry naming our own pairwise DID`() = runTest {
         // Given the roster names the pairwise DID we use in a DIRECT chat
         givenAuthorisedRosterNamingNewcomers(OUR_PAIRWISE_DID, CAROL_GROUP_DID)
@@ -987,6 +997,20 @@ class GroupRepositoryImplMembersTest {
         verifyInviteRejected()
     }
 
+    @Test
+    fun `should refuse to accept a stored invite whose group DID a contact moved away from`() = runTest {
+        whenever(groupInviteDao.getIncomingInviteById(INVITE_ROW_ID)).thenReturn(incomingInviteEntity())
+        whenever(groupMemberDao.getSelfMember(GROUP_ID)).thenReturn(null)
+        whenever(conversationDao.findAnyConversationCandidates(CAROL_GROUP_DID))
+            .thenReturn(listOf(directConversationEntity(peerName = "Caty", peerDid = "did:peer:2.EzMovedContact", formerDid = CAROL_GROUP_DID)))
+
+        val result = repository.acceptIncomingInvite(INVITE_ROW_ID, "Alice")
+
+        assertTrue(result.isFailure)
+        verifyNothingMintedOrSent()
+        verifyInviteRejected()
+    }
+
     // duplicate accept
 
     @Test
@@ -1230,13 +1254,14 @@ class GroupRepositoryImplMembersTest {
     private fun directConversationEntity(
         peerName: String,
         peerDid: String = INVITER_PAIRWISE_DID,
+        formerDid: String? = null,
     ): ConversationEntity = ConversationMapper.toEntity(
         Conversation(
             id = "direct-1",
             name = peerName,
             participants = listOf(
                 Participant(OUR_PAIRWISE_DID, "Me", null, ParticipantRole.MEMBER, 0L, isCurrentUser = true),
-                Participant(peerDid, peerName, null, ParticipantRole.MEMBER, 0L, isCurrentUser = false),
+                Participant(peerDid, peerName, null, ParticipantRole.MEMBER, 0L, isCurrentUser = false, formerDid = formerDid),
             ),
             lastMessage = null,
             unreadCount = 0,

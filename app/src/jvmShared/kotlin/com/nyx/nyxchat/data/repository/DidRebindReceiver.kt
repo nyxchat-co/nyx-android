@@ -204,7 +204,7 @@ class DidRebindReceiver @Inject constructor(
     private suspend fun isInUse(did: String, exceptConversationId: String, sameMember: Boolean = false): Boolean {
         val taken = conversationDao.findAnyConversationCandidates(did)
             .filter { it.id != exceptConversationId }
-            .any { ConversationMapper.hasParticipant(it, did) }
+            .any { ConversationMapper.claimsDid(it, did) }
         if (taken) return true
         val row = groupMemberDao.findMemberByGroupDid(did) ?: return false
         return !(sameMember && row.groupId == exceptConversationId && row.leftAt == null)

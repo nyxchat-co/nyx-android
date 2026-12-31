@@ -355,6 +355,21 @@ class DidRebindReceiverTest {
         verify(naviaRepository, never()).rebindRatchetPeer(any(), any(), any(), any(), any())
     }
 
+    @Test
+    fun `a move to the DID the contact of another chat moved away from is refused`() = runTest {
+        givenChat()
+        val participants = listOf(
+            Participant(OURS_NEW, "", null, ParticipantRole.MEMBER, 0L, true),
+            Participant(FIRST, "Other", null, ParticipantRole.MEMBER, 0L, false, formerDid = NEW, formerUntil = 1L),
+        )
+        val other = Conversation(id = "chat-2", name = "Other", participants = participants, lastMessage = null, unreadCount = 0, isPinned = false, mutedUntil = null, createdAt = 0L, updatedAt = 0L, type = ConversationType.DIRECT, status = ConversationStatus.ACTIVE, avatarUrl = null)
+        whenever(conversationDao.findAnyConversationCandidates(NEW)).thenReturn(listOf(ConversationMapper.toEntity(other)))
+
+        receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
+
+        verify(naviaRepository, never()).rebindRatchetPeer(any(), any(), any(), any(), any())
+    }
+
     private companion object {
         const val OURS_NEW = "did:peer:2.Ez6LSoursnew"
         const val FIRST = "did:peer:2.Ez6LSfirst"

@@ -152,6 +152,15 @@ object ConversationMapper {
     fun hasParticipant(entity: ConversationEntity, participantDid: String): Boolean = deserializeParticipants(entity.participants).any { it.userId == participantDid }
 
     /**
+     * Whether [entity] holds [did]: as a participant, or as the DID its contact moved away from and may come back on
+     * ([Participant.formerDid]). For the checks that a DID a peer chose is nobody's yet; routing asks [hasParticipant].
+     */
+    fun claimsDid(entity: ConversationEntity, did: String): Boolean = did in claimedIds(entity.participants)
+
+    /** The DIDs a serialized participants column holds, as [claimsDid] counts them. */
+    fun claimedIds(participantsJson: String): List<String> = deserializeParticipants(participantsJson).flatMap { listOfNotNull(it.userId, it.formerDid) }
+
+    /**
      * The participant DIDs (`userId`) in a serialized participants column, read the same way
      * [hasParticipant] reads them.
      */
