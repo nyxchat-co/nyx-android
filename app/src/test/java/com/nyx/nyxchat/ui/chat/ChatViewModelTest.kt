@@ -1097,6 +1097,19 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a message sent before its text was saved leaves no draft`() = runTest {
+        advanceUntilIdle()
+        whenever(sendMessageUseCase(any())).thenReturn(createTestMessage("ok"))
+
+        chatViewModel.updateMessageInput("ok")
+        testScheduler.advanceTimeBy(100)
+        chatViewModel.sendMessage()
+        advanceUntilIdle()
+
+        verify(saveDraftUseCase, never()).invoke(any(), any())
+    }
+
+    @Test
     fun `an emptied field or a send clears the stored draft at once`() = runTest {
         advanceUntilIdle()
         whenever(sendMessageUseCase(any())).thenReturn(createTestMessage("kept"))

@@ -128,7 +128,7 @@ internal class ChatComposer(
                 .filter { it.conversation != null }
                 .map { composerDraft(it) }
                 .distinctUntilChanged()
-                .filter { it != savedDraft }
+                // A draft equal to the saved one goes on too: it ends the wait of the text typed before it. [saveDraft] writes it once
                 .debounce { if (it.text == null) 0L else DRAFT_DEBOUNCE_MS }
                 .collect(::saveDraft)
         }
