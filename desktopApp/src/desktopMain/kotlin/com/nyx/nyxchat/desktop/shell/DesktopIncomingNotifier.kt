@@ -62,6 +62,19 @@ class DesktopIncomingNotifier internal constructor(
         }
     }
 
+    /** The sink cannot show a notification without sound, so late messages only mark the icon. */
+    override fun notifyLate(kind: NotificationKind) {
+        try {
+            if (inForeground()) return
+            synchronized(this) {
+                unseen += kind
+                onUnreadChanged(true)
+            }
+        } catch (e: RuntimeException) {
+            Logger.w(TAG, "Unread mark not set: ${e.javaClass.simpleName}")
+        }
+    }
+
     /** A wake-log hit posts what a stored arrival of the same kind would; there is no push channel to check. */
     override fun notifyWake(kinds: Set<NotificationKind>) = kinds.forEach(::notifyIncoming)
 

@@ -41,7 +41,9 @@ class FlushControlOutboxUseCase @Inject constructor(
     }
 
     /** [sessionReady] for a session of a held mailbox, which nothing else goes with: no pass over every chat. */
-    suspend fun sessionOnMailbox(session: Pair<String, String>): ControlFlushSummary = guarded { repository.flushSession(session.first, session.second) }
+    suspend fun sessionOnMailbox(session: Pair<String, String>): ControlFlushSummary = guarded {
+        repository.flushSession(session.first, session.second).also { sync.get().sessionReady(session.first, session.second) }
+    }
 
     /** The link of the mailbox [did] came up: what is owed from it goes on that link, and no sync item does. */
     suspend fun fromMailbox(did: String, queuedBy: Long): ControlFlushSummary = guarded { repository.flushFrom(did, queuedBy).also { sync.get().fromMailbox(did, queuedBy) } }

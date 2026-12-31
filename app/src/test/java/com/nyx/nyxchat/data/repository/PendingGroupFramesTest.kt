@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.StaleListHandler
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -54,6 +55,7 @@ class PendingGroupFramesTest {
     private val messageRepository: MessageRepository = mock()
     private val chat: IncomingChatMessageHandler = mock()
     private val attachment: IncomingAttachmentMessageHandler = mock()
+    private val staleList: StaleListHandler = mock()
     private var now = NOW
     private lateinit var pending: PendingGroupFrames
 
@@ -65,7 +67,7 @@ class PendingGroupFramesTest {
         database.conversationDao().insertConversation(ConversationEntity(id = GROUP_ID, displayName = "G", participants = "[]", timestamp = 1L, type = "GROUP"))
         database.groupMemberDao().insertMember(member(OUR_DID, isSelf = true))
         whenever(messageRepository.getConversationById(GROUP_ID)).thenReturn(mock<Conversation>())
-        pending = PendingGroupFrames(database.groupPendingFrameDao(), database.groupMemberDao(), messageRepository, { chat }, { attachment }, { mock() }) { now }
+        pending = PendingGroupFrames(database.groupPendingFrameDao(), database.groupMemberDao(), messageRepository, { chat }, { attachment }, { mock() }, { staleList }, { mock() }) { now }
     }
 
     @After
@@ -217,6 +219,26 @@ class PendingGroupFramesTest {
         val damage = ChatsDamagedException(IllegalStateException())
         doAnswer { throw damage }.whenever(chat).handleMessage(bad.toString())
         assertSame(damage, runCatching { pending.release(GROUP_ID) }.exceptionOrNull())
+    }
+
+    @Test
+    fun `a released frame goes through the stale-list check, and one whose check fails stays`() = runTest {
+        val kept = frame("id-1", BOB_DID, CHAT)
+        pending.hold(kept, BOB_DID, "id-1")
+        database.groupMemberDao().insertMember(member(BOB_DID))
+        doAnswer { throw IllegalStateException("not queued") }.whenever(staleList).handleMessage(any(), any(), any())
+
+        assertTrue(runCatching { pending.release(GROUP_ID) }.isFailure)
+        assertEquals(1, countRows())
+
+        doAnswer { }.whenever(staleList).handleMessage(any(), any(), any())
+        pending.release(GROUP_ID)
+
+        inOrder(chat, staleList) {
+            verify(chat).handleMessage(kept.toString())
+            verify(staleList).handleMessage(kept.toString(), false, false)
+        }
+        assertEquals(0, countRows())
     }
 
     @Test

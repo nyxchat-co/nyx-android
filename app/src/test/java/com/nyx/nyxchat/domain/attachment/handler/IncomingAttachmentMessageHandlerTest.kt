@@ -4,6 +4,7 @@ import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.domain.attachment.model.DescriptorStoreResult
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.IncomingAttachmentRepository
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -320,6 +321,17 @@ class IncomingAttachmentMessageHandlerTest {
         // Then
         verify(incomingAttachments).storeDescriptor(eq(group()), any(), eq(MESSAGE_ID), eq(MEMBER_DID), any(), any(), any())
         verify(receipts).enqueue(GROUP_ID, MEMBER_DID, MESSAGE_ID)
+    }
+
+    @Test
+    fun `should notify nobody for a descriptor marked late, which is stored all the same`() = runTest {
+        givenPairwise(PEER_DID, direct())
+        givenStoreResult(DescriptorStoreResult.STORED)
+
+        handler.handleMessage(InboundSync.markLate(JSONObject(descriptor())).toString())
+
+        verifyNoInteractions(incomingNotifier)
+        verify(transfers).onDescriptorStored(any())
     }
 
     @Test
