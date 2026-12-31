@@ -182,4 +182,101 @@ class CallManagerHandledElsewhereTest {
             assertFalse(device.sent().any { it is CallSignal.End && it.reason != CallEndReason.GLARE })
         }
     }
+
+    @Test
+    fun `a word comes before the offer of a ring that ended here, and the call is filed as declined`() {
+        val ends = listOf<Pair<String, suspend CallHarness.() -> Unit>>(
+            "cancelled by its caller" to { handle(CallEvent.RingCancelled(1)) },
+            "run out here" to { advance(CallConstants.ANSWERABLE_OFFER_AGE_MS) },
+        )
+        for ((case, end) in ends) {
+            runTest {
+                val device = CallHarness(this)
+                device.wakesLocked()
+                device.end()
+                device.unlocks()
+                device.take()
+
+                device.handle(CallEvent.DeclinedElsewhere(callId, BOB.conversationId))
+                device.receive(offer(callId), ageMs = 3_000, ringId = 1)
+
+                assertEquals(case, listOf(CallOutcome.DECLINED), device.effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome })
+                assertTrue(case, device.effects.none { it is CallEffect.NotifyMissedCall || it is CallEffect.TellDeclined })
+            }
+        }
+    }
+
+    private class Kept(val case: String, val call: CallId, val outcome: CallOutcome?, val steps: suspend CallHarness.() -> Unit)
+
+    /** A named offer rings on a locked app, Answer is tapped, and the PIN pad is up. */
+    private suspend fun CallHarness.answersBehindThePad() {
+        receive(offer(CallIds.HIGH_ID))
+        environment.keyguardLocked = true
+        environment.sessionUsable = false
+        check(handle(CallEvent.AnswerTapped))
+    }
+
+    @Test
+    fun `a word that finds an Answer on its way holds once that Answer is taken back, and not once the call is answered`() {
+        val cases = listOf(
+            Kept("the pad closed", callId, CallOutcome.DECLINED) {
+                answersBehindThePad()
+                handle(CallEvent.DeclinedElsewhere(callId, BOB.conversationId))
+                assertEquals(CallPhase.UNLOCKING, state.phase)
+                handle(CallEvent.AnswerTakenBack)
+            },
+            Kept("the app locked", callId, CallOutcome.DECLINED) {
+                answersBehindThePad()
+                handle(CallEvent.DeclinedElsewhere(callId, BOB.conversationId))
+                handle(CallEvent.AppLocked)
+            },
+            Kept("the second caller's card", otherId, CallOutcome.DECLINED) {
+                rings(0)
+                receive(offer(otherId), from = CAROL)
+                check(handle(CallEvent.AnswerWaitingTapped(otherId)))
+                handle(CallEvent.DeclinedElsewhere(otherId, CAROL.conversationId))
+                assertEquals(otherId, state.waiting?.callId)
+                handle(CallEvent.AnswerTakenBack)
+            },
+            Kept("the generic ring, its offer read behind the pad", callId, CallOutcome.DECLINED) {
+                wakesLocked()
+                handle(CallEvent.AnswerTapped)
+                handle(CallEvent.DeclinedElsewhere(callId, BOB.conversationId))
+                environment.keysOpen = true
+                receive(offer(callId), ageMs = 3_000, ringId = 1)
+                handle(CallEvent.AnswerTakenBack)
+            },
+            Kept("answered, the microphone still to be granted", callId, null) {
+                environment.microphoneGranted = false
+                answersBehindThePad()
+                handle(CallEvent.DeclinedElsewhere(callId, BOB.conversationId))
+                environment.sessionUsable = true
+                environment.keyguardLocked = false
+                handle(CallEvent.PinVerified)
+                assertEquals(CallPhase.RINGING, state.phase)
+            },
+        )
+
+        for (row in cases) {
+            runTest {
+                val device = CallHarness(this)
+
+                row.steps(device)
+
+                val filed = device.effects.filterIsInstance<CallEffect.LogCall>().lastOrNull { it.entry.callId == row.call && it.entry.outcome == CallOutcome.DECLINED }
+                assertEquals(row.case, row.outcome, filed?.entry?.outcome)
+                assertEquals(row.case, null, device.state.waiting)
+            }
+        }
+    }
+
+    @Test
+    fun `a word of another chat is not of the offer that comes`() = runTest {
+        val device = CallHarness(this)
+
+        device.handle(CallEvent.DeclinedElsewhere(callId, CAROL.conversationId))
+        device.receive(offer(callId))
+
+        assertEquals(CallPhase.RINGING, device.state.phase)
+    }
 }

@@ -48,6 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -462,6 +463,32 @@ class CallSurfaceFollowTest {
             assertEquals(case.name, if (case.stays) listOf(CallNotifications.MISSED_ID) else emptyList(), background.manager.activeNotifications.map { it.id })
             background.surface.clearMissedCall()
         }
+    }
+
+    @Test
+    fun `should count a missed call that is gone no more, but one handed over a moment ago, and one from before this run for good`() {
+        val one = CallId.random()
+        val two = CallId.random()
+        fun left(before: (BackgroundRing) -> Unit): List<Int> {
+            val background = BackgroundRing()
+            before(background)
+            background.surface.postMissedCall(two)
+            background.surface.withdrawMissedCall(two)
+            val left = background.manager.activeNotifications.map { it.id }
+            background.surface.clearMissedCall()
+            return left
+        }
+        val dismissed = { after: Long ->
+            left { background ->
+                background.surface.postMissedCall(one)
+                background.manager.cancel(CallNotifications.MISSED_ID)
+                ShadowSystemClock.advanceBy(Duration.ofMillis(after))
+            }
+        }
+
+        assertEquals("dismissed long ago", emptyList<Int>(), dismissed(2_001))
+        assertEquals("handed over a moment ago", listOf(CallNotifications.MISSED_ID), dismissed(1_000))
+        assertEquals("posted by the run before", listOf(CallNotifications.MISSED_ID), left { BackgroundRing().surface.postMissedCall(one) })
     }
 
     @Test

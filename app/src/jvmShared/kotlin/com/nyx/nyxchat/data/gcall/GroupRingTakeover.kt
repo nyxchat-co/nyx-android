@@ -94,15 +94,19 @@ class GroupRingTakeover @Inject constructor(
 
     /**
      * What this phone knows of one group call's ring: [rang] from its start, [settled] by a Join or a Decline here, [answering] since
-     * Answer was tapped on it here, [elsewhere] once another device of ours answered or declined it.
+     * Answer is on here, [elsewhere] the word of another device of ours once it holds here, [kept] that word while the Answer is on.
      */
     private data class RingClaim(
         val frame: RingFrame = RingFrame.UNREAD,
         val rang: Boolean = false,
         val settled: Boolean = false,
         val answering: Boolean = false,
-        val elsewhere: Boolean = false,
+        val elsewhere: Word? = null,
+        val kept: Word? = null,
     )
+
+    /** What another device of ours did with a call, and the group it named for it. */
+    data class Word(val groupId: String, val how: CallHandledHow)
 
     /** By call id, the one written to last at the end. */
     private val claims = LinkedHashMap<String, RingClaim>()
@@ -161,7 +165,7 @@ class GroupRingTakeover @Inject constructor(
     /** Whether [call] may ring from its start now: not beside a generic ring. */
     suspend fun mayRing(call: GroupCall): Boolean {
         // Noted before the look, so that a `gcall-ring` which claims a ring in between finds this one
-        if (note(call.callId) { it.copy(rang = true) }.elsewhere) return false
+        if (note(call.callId) { it.copy(rang = true) }.elsewhere?.groupId == call.groupId) return false
         if (generic.get().besideStart()?.let { generic.get().look(it).isUp } != true) return true
         note(call.callId) { it.copy(rang = false) }
         return false
@@ -181,18 +185,30 @@ class GroupRingTakeover @Inject constructor(
         }
     }
 
-    /** The person answered [callId] here, and it goes on whatever another device of ours did with it. */
+    /** The person answered [callId] here: it goes on whatever another device of ours does with it, unless the Answer is taken back. */
     fun answering(callId: String) {
-        note(callId) { it.copy(answering = true, elsewhere = false) }
+        note(callId) { it.copy(answering = true, elsewhere = null, kept = it.kept ?: it.elsewhere) }
     }
 
-    /** Another device of ours answered or declined [callId]. False when it was dealt with on this one, where it goes on. */
-    fun handledElsewhere(callId: String): Boolean {
-        val before = note(callId) { if (it.settled || it.answering) it else it.copy(elsewhere = true) }
+    /** The Answer given to [callId] here was taken back. Returns the word that came meanwhile, which holds from now on. */
+    fun answerGivenUp(callId: String): Word? {
+        val before = note(callId) { it.copy(answering = false, elsewhere = it.elsewhere ?: it.kept?.takeUnless { _ -> it.settled }, kept = null) }
+        return before.kept.takeUnless { before.settled }
+    }
+
+    /** Another device of ours answered or declined [callId]. False when it was dealt with on this one, or is answered here, where it goes on. */
+    fun handledElsewhere(callId: String, word: Word): Boolean {
+        val before = note(callId) {
+            when {
+                it.settled -> it
+                it.answering -> it.copy(kept = word)
+                else -> it.copy(elsewhere = word)
+            }
+        }
         return !before.settled && !before.answering
     }
 
-    fun isHandledElsewhere(callId: String): Boolean = claimOf(callId).elsewhere
+    fun isHandledElsewhere(call: GroupCall): Boolean = claimOf(call.callId).elsewhere?.groupId == call.groupId
 
     /** A `gcall-ring` was read off the call lane. */
     fun received(ring: GroupRingFrame, show: ShowStart) {
@@ -215,10 +231,17 @@ class GroupRingTakeover @Inject constructor(
     private suspend fun decide(ring: GroupRingFrame, claimed: GenericRingPort.Ring, queuedAt: Long, show: ShowStart) {
         var waited = 0L
         var askedAt: Long? = null
+        var answeredHere = false
         while (true) {
             val seen = generic.get().look(claimed)
-            // The Answer was given here, which no word of another device takes back
-            if (seen.isAnswered) answering(ring.callId)
+            // An Answer given here stands against the word of another device until it is taken back
+            if (seen.isAnswered) {
+                answeredHere = true
+                answering(ring.callId)
+            } else if (answeredHere && seen == GenericRing.WAITING) {
+                answeredHere = false
+                answerGivenUp(ring.callId)
+            }
             val now = monotonic.elapsedRealtimeMs()
             askedAt = if (seen == GenericRing.ASKED) askedAt ?: now else null
             // Null while nothing can be read: the keys are closed, or a lock has closed the database ahead of them
@@ -227,7 +250,7 @@ class GroupRingTakeover @Inject constructor(
             var outcome = when {
                 facts != null -> GroupRingMerge.outcome(facts)
                 seen.isUp || seen == GenericRing.CONSENTED -> Outcome.WAIT
-                seen == GenericRing.MISSED && !claimOf(ring.callId).let { it.rang || it.elsewhere } -> Outcome.MISSED
+                seen == GenericRing.MISSED && !claimOf(ring.callId).let { it.rang || it.elsewhere?.groupId == ring.groupId } -> Outcome.MISSED
                 else -> return
             }
             if (outcome == Outcome.WAIT) {
@@ -311,7 +334,7 @@ class GroupRingTakeover @Inject constructor(
             starter = call?.let { devices.get().rootOf(it.starterDid) },
             ringer = devices.get().rootOf(ring.from),
             settled = claimOf(ring.callId).settled || call?.joinedAtMs != null,
-            elsewhere = claimOf(ring.callId).elsewhere,
+            elsewhere = claimOf(ring.callId).elsewhere?.groupId == ring.groupId,
             rang = claimOf(ring.callId).rang,
             busy = engagement.groupEngaged,
             finishing = engagement.oneToOneEngaged,

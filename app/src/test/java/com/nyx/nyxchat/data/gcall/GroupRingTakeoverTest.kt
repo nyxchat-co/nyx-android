@@ -199,7 +199,13 @@ class GroupRingTakeoverTest {
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
 
         /** Another device of ours did [how] with the call. */
-        fun elsewhere(how: CallHandledHow, id: String = callId) = announcer.handledElsewhere(id, how)
+        fun elsewhere(how: CallHandledHow, id: String = callId, group: String = GROUP) = announcer.handledElsewhere(id, group, how)
+
+        /** The unlock the Answer on the group ring asked for is given up on. */
+        fun givesUpTheUnlock() = announcer.answerGivenUp(callId)
+
+        /** Answer and the PIN pad that follows are given up on, on the generic ring. */
+        suspend fun closesThePad() = oneToOne.handle(CallEvent.AnswerTakenBack)
 
         /** The Decline of the group call's own ring. */
         fun declinesGroupRing(id: String = callId) = announcer.declineRing(id)
@@ -383,6 +389,48 @@ class GroupRingTakeoverTest {
             start()
             announcer.answering(CALL)
             elsewhere(CallHandledHow.DECLINED)
+            pass(1_000)
+            assertEquals(emptyList<String>(), stopped)
+        },
+    )
+
+    @Test
+    fun `an Answer that is taken back lets the word that came meanwhile end the ring, with no missed call`() = check(
+        Row("on the group ring", listOf("group ring")) {
+            start()
+            announcer.answering(CALL)
+            elsewhere(CallHandledHow.DECLINED)
+            pass(1_000)
+
+            givesUpTheUnlock()
+
+            assertEquals(listOf(CALL), stopped)
+            pass(45_000)
+            ends()
+        },
+        Row("on the generic ring", emptyList()) {
+            oneToOne.environment.keyguardLocked = true
+            wake()
+            answer()
+            ring()
+            elsewhere(CallHandledHow.DECLINED)
+            start()
+            pass(1_000)
+
+            closesThePad()
+
+            pass(45_000)
+            ends()
+        },
+    )
+
+    @Test
+    fun `a word that names another group is not of the call`() = check(
+        Row("before its start", listOf("group ring")) {
+            elsewhere(CallHandledHow.DECLINED, group = "another")
+            // Nothing rang yet for that stop to reach
+            stopped.clear()
+            start()
             pass(1_000)
             assertEquals(emptyList<String>(), stopped)
         },

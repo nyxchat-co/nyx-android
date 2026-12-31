@@ -130,8 +130,13 @@ class CallManager(
     /** `call_id`s whose `end` arrived before their offer, with the time it did. */
     private val endedBeforeOffer = LinkedHashMap<CallId, Long>()
 
-    /** `call_id`s another device of ours declined before their offer was read here, with the time the word came. */
-    private val declinedElsewhere = LinkedHashMap<CallId, Long>()
+    /** `call_id`s another device of ours declined before their offer was read here. */
+    private val declinedElsewhere = LinkedHashMap<CallId, Declined>()
+
+    /** A word of another device for a call, by id and chat, that an Answer here was on for: it holds where that Answer is taken back. */
+    private var keptWord: Pair<CallId, String>? = null
+
+    private class Declined(val conversationId: String, val atMs: Long)
 
     /** A queued offer that waits for the `end` of its call before it rings, with the signals of that call that arrived meanwhile. */
     private var heldOffer: HeldOffer? = null
@@ -199,6 +204,7 @@ class CallManager(
             CallEvent.NetworkChanged -> current?.let { connectivityLost(it.callId) } ?: false
             is CallEvent.MediaFailed -> mediaFailed(event.callId)
         }
+        applyKeptWord()
         settle()
         taken
     }
@@ -324,19 +330,34 @@ class CallManager(
             return fileOffer(held.peer, held.offer, CallOutcome.DECLINED, notify = false)
         }
         waiting?.takeIf { matches(it.callId, it.peer) }?.let { call ->
-            if (call.consent.answered) return false
+            if (call.consent.answered) return keep(callId, conversationId)
             fileDeclined(call)
             endWaiting(call, CallOutcome.DECLINED, notify = false)
             return true
         }
         current?.takeIf { matches(it.callId, it.peer) }?.let { record ->
             val rings = phase == CallPhase.RINGING || phase == CallPhase.PENDING_UNLOCK || phase == CallPhase.UNLOCKING
-            if (!rings || record.direction != CallDirection.INCOMING || record.consent.answered) return false
+            if (!rings || record.direction != CallDirection.INCOMING) return false
+            if (record.consent.answered) return keep(callId, conversationId)
             fileDeclined(record)
             return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = null)
         }
-        rememberDeclinedElsewhere(callId)
+        rememberDeclinedElsewhere(callId, conversationId)
         return true
+    }
+
+    private fun keep(callId: CallId, conversationId: String): Boolean {
+        keptWord = callId to conversationId
+        return true
+    }
+
+    /** A kept word holds once the Answer is taken back, and is dropped once the call is answered or over. */
+    private suspend fun applyKeptWord() {
+        val (callId, conversationId) = keptWord ?: return
+        val call = listOfNotNull(current, waiting).firstOrNull { it.callId == callId }
+        if (call?.consent?.answered == true) return
+        keptWord = null
+        if (call != null) declinedElsewhere(callId, conversationId)
     }
 
     private fun answerTapped(): Boolean = when (phase) {
@@ -464,6 +485,8 @@ class CallManager(
      * while the microphone is not granted, as the ring's own Answer asks for it. Returns whether the call was answered.
      */
     private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false, covered: Boolean = false): Boolean {
+        // Answered here: no word of another device takes it, though the ring may still wait for the microphone
+        if (keptWord?.first == record.callId) keptWord = null
         if ((needsWarning(record) && !warned && !covered) || !environment.microphoneGranted()) {
             emit(CallEffect.RaiseFullScreenRing)
             return false
@@ -816,6 +839,18 @@ class CallManager(
         }
 
         val over = endedFirst || ringEnd?.cancelled == true
+        // The Answer to a ring that is a group call's says nothing of this offer
+        val answered = current == null && rings.up?.takeIf { !it.claimed && it.answeredFor(ringId) }?.consent?.answered == true
+        val callingThem = current?.peer?.isSame(peer) == true && (phase == CallPhase.PREPARING || phase == CallPhase.OFFERED)
+        // Asked ahead of how the ring ended here: declined on another device it is filed as declined, not as missed
+        if (declinedElsewhere[offer.callId]?.conversationId == peer.conversationId) {
+            declinedElsewhere.remove(offer.callId)
+            if (answered) {
+                keep(offer.callId, peer.conversationId)
+            } else if (!callingThem) {
+                return fileDeclinedElsewhere(peer, offer, ageMs, ringId, over)
+            }
+        }
         ringEnd?.outcome?.let { outcome ->
             rings.explain(ringId)
             // Our call back to that very caller: where their id wins, the two offers are a glare all the same, and theirs is answered
@@ -829,10 +864,6 @@ class CallManager(
                 return true
             }
         }
-        // The Answer to a ring that is a group call's says nothing of this offer
-        val answered = current == null && rings.up?.takeIf { !it.claimed && it.answeredFor(ringId) }?.consent?.answered == true
-        val callingThem = current?.peer?.isSame(peer) == true && (phase == CallPhase.PREPARING || phase == CallPhase.OFFERED)
-        if (declinedElsewhere.remove(offer.callId) != null && !over && !answered && !callingThem) return fileDeclinedElsewhere(peer, offer, ageMs, ringId)
         if (over || !CallFreshness.isFresh(ageMs, answered)) return fileUnrungOffer(peer, offer, ringId).also { rings.explain(ringId) }
         val deadline = CallFreshness.ringDeadline(now, ageMs)
         if (phase.isIdle && ageMs >= CallConstants.QUEUED_OFFER_MIN_AGE_MS && !environment.otherCallEngaged()) {
@@ -843,9 +874,9 @@ class CallManager(
     }
 
     /** The offer of a call declined on another device of ours: filed as declined with no ring, and the ring its wake started ends. */
-    private suspend fun fileDeclinedElsewhere(peer: CallPeer, offer: CallSignal.Offer, ageMs: Long, ringId: Long?): Boolean {
+    private suspend fun fileDeclinedElsewhere(peer: CallPeer, offer: CallSignal.Offer, ageMs: Long, ringId: Long?, over: Boolean): Boolean {
         rings.explain(ringId)
-        if (CallFreshness.isFresh(ageMs)) file(HeldOffer(peer, offer, CallFreshness.ringDeadline(now(), ageMs), ringId).apply { seqs.add(offer.seq) })
+        if (!over && CallFreshness.isFresh(ageMs)) file(HeldOffer(peer, offer, CallFreshness.ringDeadline(now(), ageMs), ringId).apply { seqs.add(offer.seq) })
         endWaitingRing(ringId, outcome = CallOutcome.DECLINED)
         return fileOffer(peer, offer, CallOutcome.DECLINED, notify = false)
     }
@@ -1774,10 +1805,10 @@ class CallManager(
         if (endedBeforeOffer.size > MAX_ENDED_BEFORE_OFFER) endedBeforeOffer.remove(endedBeforeOffer.keys.first())
     }
 
-    private fun rememberDeclinedElsewhere(callId: CallId) {
+    private fun rememberDeclinedElsewhere(callId: CallId, conversationId: String) {
         val now = now()
-        declinedElsewhere.entries.removeAll { (_, at) -> now - at > CallConstants.OFFER_TTL_MS }
-        declinedElsewhere[callId] = now
+        declinedElsewhere.entries.removeAll { (_, word) -> now - word.atMs > CallConstants.OFFER_TTL_MS }
+        declinedElsewhere[callId] = Declined(conversationId, now)
         if (declinedElsewhere.size > MAX_ENDED_BEFORE_OFFER) declinedElsewhere.remove(declinedElsewhere.keys.first())
     }
 
@@ -1789,7 +1820,7 @@ class CallManager(
         effectChannel.trySend(effect)
     }
 
-    private fun CallEffect.owesResult(): Boolean = this is CallEffect.SendSignal || this is CallEffect.TellDeclined || this is CallEffect.ReleaseIceServers || this is CallEffect.LogCall || this is CallEffect.DropCallLog
+    private fun CallEffect.owesResult(): Boolean = this is CallEffect.SendSignal || this is CallEffect.ReleaseIceServers || this is CallEffect.LogCall || this is CallEffect.DropCallLog
 
     private fun settle() {
         if (owedEffects == 0) lingering.clear()

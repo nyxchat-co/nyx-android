@@ -134,7 +134,7 @@ sealed interface CallEffect {
     /** Another device of ours handled [callId]: the missed-call notification goes, where it stands for no other call. */
     data class WithdrawMissedCall(val callId: CallId) : CallEffect
 
-    /** Tell the person's other devices that they declined [callId] of [peer], which began [ageMs] ago. Its end is reported with [CallEvent.EffectFinished]. */
+    /** Tell the person's other devices that they declined [callId] of [peer], which began [ageMs] ago. */
     data class TellDeclined(val peer: CallPeer, val callId: CallId, val ageMs: Long) : CallEffect
 
     /** Take that notification back: the ring it stands for was a group call's, which says so itself or was joined after all. */

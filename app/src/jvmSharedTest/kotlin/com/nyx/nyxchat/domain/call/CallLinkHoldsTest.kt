@@ -18,7 +18,7 @@ class CallLinkHoldsTest {
     private fun CallHarness.holds(): Set<String> = state.linkHolds.dids
 
     private suspend fun CallHarness.finishOwedEffects() {
-        repeat(take().count { it is CallEffect.SendSignal || it is CallEffect.ReleaseIceServers || it is CallEffect.LogCall || it is CallEffect.DropCallLog || it is CallEffect.TellDeclined }) { handle(CallEvent.EffectFinished()) }
+        repeat(take().count { it is CallEffect.SendSignal || it is CallEffect.ReleaseIceServers || it is CallEffect.LogCall || it is CallEffect.DropCallLog }) { handle(CallEvent.EffectFinished()) }
     }
 
     /** A mailbox call the user accepted after the warning: engaged, not yet connected. */

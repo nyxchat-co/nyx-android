@@ -99,7 +99,7 @@ class GroupCallAnnouncerImpl internal constructor(
         // A call already on takes no ring over it: the start is the plain chat notification
         val interrupting = mayRing && interruptions.allowed() && !engagement.isCallEngaged.value
         // Asked after the announcing, which may look into the room: a word of another device can come meanwhile
-        return announce(call, chat, clock(), interrupting, members).takeUnless { takeover.isHandledElsewhere(call.callId) }
+        return announce(call, chat, clock(), interrupting, members).takeUnless { takeover.isHandledElsewhere(call) }
     }
 
     override fun stopRing(callId: String) {
@@ -117,8 +117,12 @@ class GroupCallAnnouncerImpl internal constructor(
 
     override fun answering(callId: String) = takeover.answering(callId)
 
-    override fun handledElsewhere(callId: String, how: CallHandledHow) {
-        if (!takeover.handledElsewhere(callId)) return
+    override fun answerGivenUp(callId: String) {
+        takeover.answerGivenUp(callId)?.let { handledElsewhere(callId, it.groupId, it.how) }
+    }
+
+    override fun handledElsewhere(callId: String, groupId: String, how: CallHandledHow) {
+        if (!takeover.handledElsewhere(callId, GroupRingTakeover.Word(groupId, how))) return
         if (how == CallHandledHow.DECLINED) {
             quiet(callId)
         } else {

@@ -230,10 +230,12 @@ does not know.
   declined with no notice, a waiting call is filed as declined, and a call that was answered or is being answered here, or is
   in another chat, goes on. Heard before the offer is read, the offer rings nothing and is filed as declined, unless the
   person answered its ring here or is calling that peer, where glare decides. The declined offer and the caller's candidates
-  are kept as after a decline here. A group call rings and is noticed no more, whether the word comes before or after its
+  are kept as after a decline here. A word holds for the call of its id in its chat or group only. Where an Answer here is on
+  its way, the word waits, and holds if that Answer is taken back. A group call rings and is noticed no more, whether the word comes before or after its
   start and `gcall-ring`; a ring the person answered here goes on.
 - **The missed-call notice** of a 1:1 call is taken back once every call it was posted for was handled elsewhere. It stays
-  where it is also for a call that was never read, and where it stood before this run of the app. A group call's notice is its
+  where it is also for a call that was never read, and where it stood before this run of the app. On the desktop, what was
+  posted before the window came to the front is counted no more. A group call's notice is its
   own and goes with the word.
 
 ## Media

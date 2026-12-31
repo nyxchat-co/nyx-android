@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.call.follow
 import com.nyx.nyxchat.desktop.shell.FocusState
 import com.nyx.nyxchat.desktop.shell.LockWatcher
 import com.nyx.nyxchat.desktop.shell.NotificationSink
+import com.nyx.nyxchat.desktop.shell.WindowFocus
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
@@ -92,11 +93,12 @@ class DesktopCallsTest {
     private var focus = FocusState.OFF
     private var foreground = false
     private var raised = 0
+    private val window = WindowFocus()
 
     /** One device: the real call state machine, with the desktop surface following it as the runtime makes it. */
     private inner class Device(scope: TestScope) {
         val manager = CallManager({ scope.testScheduler.currentTime }, Open(), Seen(), scope.backgroundScope)
-        val surface = DesktopCallSurface(sink, { focus }, { foreground }, { Locale.ENGLISH }, tone, { raised++ }, {})
+        val surface = DesktopCallSurface(sink, { focus }, { foreground }, window::arrivals, { Locale.ENGLISH }, tone, { raised++ }, {})
 
         init {
             scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
@@ -139,6 +141,20 @@ class DesktopCallsTest {
 
         assertEquals(1, withdrawn.size)
         assertEquals(1, sink.cancelled.size)
+    }
+
+    @Test
+    fun `a missed call seen when the window came to the front no longer keeps a later one up`() = runTest {
+        val device = Device(this)
+        val later = requireNotNull(CallId.parse("60000000-0000-4000-8000-000000000003"))
+        device.surface.postMissedCall(callId)
+
+        window.active = true
+        window.active = false
+        device.surface.postMissedCall(later)
+        device.surface.withdrawMissedCall(later)
+
+        assertEquals(listOf(MISSED), sink.cancelled)
     }
 
     @Test

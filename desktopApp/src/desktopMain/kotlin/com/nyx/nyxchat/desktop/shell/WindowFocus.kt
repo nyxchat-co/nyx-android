@@ -13,9 +13,15 @@ class WindowFocus @Inject constructor() {
 
     val changes: StateFlow<Boolean> = state.asStateFlow()
 
+    /** How many times the window came to the front. */
+    @Volatile
+    var arrivals: Int = 0
+        private set
+
     var active: Boolean
         get() = state.value
         set(value) {
+            if (value && !state.value) arrivals++
             state.value = value
         }
 }

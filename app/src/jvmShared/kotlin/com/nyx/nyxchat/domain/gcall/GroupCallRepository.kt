@@ -57,8 +57,11 @@ fun interface GroupCallAnnouncer {
     /** The person tapped Answer on the ring of [callId]: what another device of ours does with the call no longer ends it here. */
     fun answering(callId: String) = Unit
 
-    /** Another device of ours did [how] with [callId]: nothing of it rings or is noticed here, unless it was answered here. */
-    fun handledElsewhere(callId: String, how: CallHandledHow) = Unit
+    /** The Answer to [callId] was taken back before the call was joined: a word of another device that came meanwhile holds now. */
+    fun answerGivenUp(callId: String) = Unit
+
+    /** Another device of ours did [how] with [callId] of [groupId]: nothing of it rings or is noticed here, unless it was answered here. */
+    fun handledElsewhere(callId: String, groupId: String, how: CallHandledHow) = Unit
 
     /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
     fun callEnded(callId: String) = Unit

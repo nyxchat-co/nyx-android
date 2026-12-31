@@ -31,6 +31,7 @@ class DesktopCallSurface internal constructor(
     private val sink: NotificationSink,
     private val systemFocus: SystemFocus,
     private val inForeground: () -> Boolean,
+    private val arrivals: () -> Int,
     private val locale: () -> Locale,
     private val ringtone: Ringtone,
     private val raiseWindow: () -> Unit,
@@ -45,13 +46,16 @@ class DesktopCallSurface internal constructor(
         ringtone: ClipRingtone,
         commands: ShellCommands,
         sockets: dagger.Lazy<WebSocketManager>,
-    ) : this(sink, systemFocus, focus::active, { languages.locale.value }, ringtone, commands::requestRaise, { sockets.get().connect() })
+    ) : this(sink, systemFocus, focus::active, focus::arrivals, { languages.locale.value }, ringtone, commands::requestRaise, { sockets.get().connect() })
 
     private val ring = RingNotification(sink, systemFocus)
     private var ringing = false
 
     /** The sink cannot say what still stands, so what was posted counts as standing until it is withdrawn. */
     private val missedCover = MissedCallCover()
+
+    /** [arrivals] as it was when [missedCover] was last read. */
+    private var arrivalsSeen = 0
 
     @Synchronized
     override fun raiseRing(aloud: Boolean) {
@@ -85,13 +89,23 @@ class DesktopCallSurface internal constructor(
     @Synchronized
     override fun postMissedCall(callId: CallId?) {
         if (systemFocus.state() == FocusState.ON) return
+        forgetSeen()
         missedCover.posted(callId, standing = missedCover.recorded)
         sink.show(MISSED_ID, text(R.string.call_notification_missed))
     }
 
     @Synchronized
     override fun withdrawMissedCall(callId: CallId) {
+        forgetSeen()
         if (missedCover.handled(callId)) sink.cancel(MISSED_ID)
+    }
+
+    /** What was posted before the window last came to the front was seen there, and no longer holds a later notice up. */
+    private fun forgetSeen() {
+        val now = arrivals()
+        if (now == arrivalsSeen) return
+        arrivalsSeen = now
+        missedCover.cleared()
     }
 
     override fun hostCall() = Unit

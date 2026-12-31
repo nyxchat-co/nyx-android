@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.usableOrFalse
 import com.nyx.nyxchat.domain.call.CallEvent
@@ -15,6 +16,7 @@ import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
+import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -26,6 +28,8 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
@@ -54,7 +58,9 @@ class OwnDeviceCallWords @Inject constructor(
     private val session: dagger.Lazy<SessionUsableCheck>,
     private val calls: dagger.Lazy<CallRuntime>,
     private val announcer: dagger.Lazy<GroupCallAnnouncer>,
+    private val groupCalls: dagger.Lazy<GroupCallRepository>,
     private val clock: StorageClock,
+    @ApplicationScope private val scope: CoroutineScope,
 ) : CallHandledSync {
 
     override suspend fun declined(peer: CallPeer, callId: CallId, ageMs: Long) = guarded {
@@ -70,14 +76,20 @@ class OwnDeviceCallWords @Inject constructor(
     suspend fun take(from: OwnDeviceEntity, item: SyncItem.Sent) = guarded {
         val word = CallHandledBody.parse(item.inner) ?: return@guarded
         val ours = ourDidIn(item.conv, word.groupId) ?: return@guarded
-        if (word.groupId != null) {
-            announcer.get().handledElsewhere(word.callId, word.how)
+        val groupId = word.groupId
+        if (groupId != null) {
+            // A call known here is of one group, and only a word that names that one is of it
+            if (groupCalls.get().get(word.callId)?.let { it.groupId != groupId } == true) return@guarded
+            announcer.get().handledElsewhere(word.callId, groupId, word.how)
         } else if (word.how == CallHandledHow.DECLINED) {
             CallId.parse(word.callId)?.let { calls.get().handle(CallEvent.DeclinedElsewhere(it, item.conv)) }
         }
         // Only the main device has a link pair with a linked one, so this is it: the others hear it from here
         if (!from.main && mayTell(ours)) {
-            devices.get().ownDevices().filter { !it.main && it.id != from.id }.forEach { outbox.get().queueFor(it.id, listOf(item)) }
+            val others = devices.get().ownDevices().filter { !it.main && it.id != from.id }
+            // Owed in the order the words came; the send goes apart, as the next inbound message waits for this call
+            others.forEach { outbox.get().queueQuietFor(it.id, listOf(item)) }
+            if (others.isNotEmpty()) scope.launch { outbox.get().flushLinking() }
         }
     }
 
