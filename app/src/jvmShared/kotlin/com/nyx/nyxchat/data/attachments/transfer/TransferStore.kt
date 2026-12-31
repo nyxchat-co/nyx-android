@@ -80,7 +80,20 @@ class TransferStore @Inject constructor(
      * The transfer queue of [lane]: the id of each `SENDING` message with an item to prepare, upload or send, oldest first;
      * only those of [conversationId] when it is given.
      */
-    suspend fun queue(lane: TransferLane = TransferLane.MAIN, conversationId: String? = null): List<String> = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).inConversation(conversationId).map { it.messageId }.distinct().filter { laneOf(it) == lane }
+    /** The messages of an act on several chats that wait for their turn, which no job takes before it. */
+    private val held = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun hold(messageId: String) {
+        held += messageId
+    }
+
+    fun release(messageId: String) {
+        held -= messageId
+    }
+
+    private suspend fun sendingItems(): List<AttachmentEntity> = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).filterNot { it.messageId in held }
+
+    suspend fun queue(lane: TransferLane = TransferLane.MAIN, conversationId: String? = null): List<String> = sendingItems().inConversation(conversationId).map { it.messageId }.distinct().filter { laneOf(it) == lane }
 
     /**
      * The scheduled messages with an item to prepare, oldest first. Only the preparation reads
@@ -91,7 +104,7 @@ class TransferStore @Inject constructor(
 
     /** The conversations of [lane] with a message in [queue] or [scheduledQueue]. */
     suspend fun queuedConversations(lane: TransferLane): Set<String> {
-        val items = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES) + attachmentDao.getItemsOfScheduledMessages(listOf(TransferState.PREPARING.name))
+        val items = sendingItems() + attachmentDao.getItemsOfScheduledMessages(listOf(TransferState.PREPARING.name))
         return items.filter { laneOf(it.messageId) == lane }.map { it.conversationId }.toSet()
     }
 
@@ -99,7 +112,7 @@ class TransferStore @Inject constructor(
 
     /** [queue] of [lane] summed up, or null when nothing is left. */
     suspend fun unfinished(lane: TransferLane = TransferLane.MAIN): UnfinishedWork? {
-        val all = attachmentDao.getItemsOfSendingMessages(OUTGOING_STATES).filter { laneOf(it.messageId) == lane }
+        val all = sendingItems().filter { laneOf(it.messageId) == lane }
         val scheduled = scheduledQueue(lane).isNotEmpty()
         if (all.isEmpty() && !scheduled) return null
         val noteMessages = all.map { it.messageId }.distinct().filter { staysLocal(it) }.toSet()
@@ -146,6 +159,9 @@ class TransferStore @Inject constructor(
     suspend fun blobDeleteDone(itemId: String): Boolean = attachmentDao.transitionDeleteState(itemId, PeerDeleteState.PENDING.name, PeerDeleteState.DONE.name) > 0
 
     suspend fun items(messageId: String): List<AttachmentEntity> = attachmentDao.getAttachmentsForMessage(messageId)
+
+    /** The blobs of [messageId] the mediator may still be asked to drop. */
+    suspend fun deletableBlobs(messageId: String): List<String> = attachmentDao.getDeletableBlobIds(messageId)
 
     suspend fun item(itemId: String): AttachmentEntity? = attachmentDao.getAttachment(itemId)
 

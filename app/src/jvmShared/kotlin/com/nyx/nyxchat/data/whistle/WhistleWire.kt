@@ -30,9 +30,10 @@ interface WhistleWire {
      * @param openNavia whether a closed Navia may be opened for the pack
      * @throws com.nyx.nyxchat.data.ratchet.RatchetNoSessionException when the pair has no session yet
      * @throws com.nyx.nyxchat.data.navia.NaviaClosedException when [openNavia] is false and Navia is closed
+     * @param dial whether a link that is down may be woken; without it the answer is [AckResult.NotConnected] and nothing dials
      * @throws com.nyx.nyxchat.data.navia.ForeignMediatorException when the recipient names another mediator
      */
-    suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult
+    suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean = true): AckResult
 
     /**
      * [send] without the wait for an answer: true when the frame was written to the socket. When the

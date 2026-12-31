@@ -126,7 +126,7 @@ class RootRequests @Inject constructor(
         val sent = Sent(UUID.randomUUID().toString(), nowMs, CompletableDeferred())
         waiting[sent.id] = sent.answer
         try {
-            outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
+            outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
         } catch (e: Throwable) {
             waiting.remove(sent.id)
             throw e
@@ -160,7 +160,8 @@ class RootRequests @Inject constructor(
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        outbox.queueFor(from.id, listOf(LinkItems.answer(answer)))
+        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
+        outbox.queueForPerson(from.id, listOf(LinkItems.answer(answer)))
     }
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {

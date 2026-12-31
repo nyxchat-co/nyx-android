@@ -35,6 +35,9 @@ interface MessageControlOutboxDao {
         recipientDid: String,
     ): Long?
 
+    @Query("SELECT COUNT(*) FROM message_control_outbox WHERE conversation_id = :conversationId")
+    suspend fun countFor(conversationId: String): Int
+
     @Query("SELECT * FROM message_control_outbox ORDER BY queued_at ASC")
     suspend fun getAll(): List<MessageControlOutboxEntity>
 

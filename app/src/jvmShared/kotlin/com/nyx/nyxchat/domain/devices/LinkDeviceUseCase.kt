@@ -307,7 +307,7 @@ class SnapshotSender @Inject constructor(
             key.fill(0)
         }
         val chunks = SnapshotChunker.split(UUID.randomUUID().toString(), out.toByteArray())
-        outbox.queueFor(ownDeviceId, chunks.map(LinkItems::snapshot))
+        outbox.queueForPerson(ownDeviceId, chunks.map(LinkItems::snapshot))
         return true
     }
 }

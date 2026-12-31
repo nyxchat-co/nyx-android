@@ -80,7 +80,7 @@ class ControlOutboxProfileTest {
     private val sync: SentSync = mock()
     private val sent = mutableListOf<Triple<JSONObject, String, String>>()
     private val wire = object : ControlWire {
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += Triple(JSONObject(envelope), from, to)
             return WireResult.ACKED
         }
@@ -186,15 +186,15 @@ class ControlOutboxProfileTest {
     }
 
     @Test
-    fun `a name already held changes nothing, and a revision at the ceiling refuses the change`() = runTest {
+    fun `a name already held changes nothing, and a revision stored past our clock is not built on`() = runTest {
         assertTrue(repo.setDisplayName("Old"))
         assertEquals(0L, database.accountDao().get()!!.nameRev)
+        assertTrue(owed(ControlOutboxKind.PROFILE_NAME).isEmpty())
 
         setNameRev(ProfileCodec.MAX_REV)
-        assertFalse(repo.setDisplayName("Ana"))
+        assertTrue(repo.setDisplayName("Ana"))
 
-        assertEquals("Old", database.accountDao().get()!!.displayName)
-        assertTrue(owed(ControlOutboxKind.PROFILE_NAME).isEmpty())
+        assertEquals(NOW, database.accountDao().get()!!.nameRev)
     }
 
     @Test

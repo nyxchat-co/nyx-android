@@ -37,6 +37,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import kotlinx.coroutines.CompletableDeferred
@@ -116,7 +117,7 @@ class GroupCallRuntimeTest {
             asked += "end"
         }
 
-        override suspend fun flush(): ControlFlushSummary {
+        override suspend fun flush(cause: FlushCause?): ControlFlushSummary {
             asked += "flush"
             flushing?.await()
             return ControlFlushSummary(sent = 0, dropped = 0, owed = 0)

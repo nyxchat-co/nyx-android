@@ -16,7 +16,10 @@ data class GroupInvite(
 )
 
 enum class GroupInviteStatus {
-    PENDING, // Invite sent, waiting for accept
+    PENDING,
+
+    /** Ours, stored and waiting for its turn to be sent. */
+    QUEUED, // Invite sent, waiting for accept
     ACCEPTED, // Invite accepted
     REJECTED, // Invite rejected/ignored
     EXPIRED, // Invite expired
@@ -50,7 +53,7 @@ enum class GroupInviteAcceptOutcome {
  *
  * @property memberPairwiseDids contacts with a group DID that is a current member of the group:
  *   "Already in the group"
- * @property invitedPairwiseDids contacts with an invite of ours to the group still PENDING:
+ * @property invitedPairwiseDids contacts with an invite of ours to the group still PENDING or QUEUED:
  *   "Already invited"
  * @property removedPairwiseDids contacts whose membership the group's creator ended by a removal,
  *   whom only the creator may invite back; always empty on the creator's own device

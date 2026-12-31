@@ -22,6 +22,8 @@ import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +108,10 @@ class RatchetServiceTest {
         val ownList: ByteArray? = null,
         /** The link DID of our main device, on a linked device: the pair `init` is taken on. */
         val mainLinkPeer: String? = null,
+        /** The DIDs of ours that are mailboxes at Maximum. */
+        val held: Set<String> = emptySet(),
+        /** Those of them whose link is up. */
+        val up: MutableSet<String> = mutableSetOf(),
         /** The chat whose contact moved away from the DID an `init` comes from. */
         val movedBack: RatchetPeerDirectory.MovedPeer? = null,
     ) {
@@ -183,6 +189,7 @@ class RatchetServiceTest {
                 dagger.Lazy { mock() },
                 BackupOutdated.None,
                 PayFunding.None,
+                MailboxHold(linkUp = { it in up }) { it in held },
                 { clock },
             )
         }
@@ -1100,6 +1107,71 @@ class RatchetServiceTest {
         verify(b.sender, never()).sendHello(C, A)
         assertNull(b.service.owedOf(B, A))
         assertNotNull("the other account still owes", b.service.owedOf(C, A))
+    }
+
+    @Test
+    fun `a connection serves no pair of a held mailbox, and the mailbox's link serves it`() = runTest {
+        val b = Device("b", setOf(B to A, C to A), held = setOf(B))
+        val toB = Device("a", setOf(A to B)).service.mintBundle(A)
+        val toC = Device("a2", setOf(A to C)).service.mintBundle(A)
+        b.service.acceptInit(B, A, NOW / 1000 + 1, init("new", toB))
+        b.service.acceptInit(C, A, NOW / 1000 + 1, init("new", toC))
+        whenever(b.sender.sendHello(any(), any())).thenReturn(true)
+
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { } }
+        runCurrent()
+
+        verify(b.sender).sendHello(C, A)
+        verify(b.sender, never()).sendHello(B, A)
+
+        b.sessions.serveAccount(B)
+
+        verify(b.sender).sendHello(B, A)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `a session that arrives on a held mailbox is served only while its link is up, and says which pair it was`() = runTest {
+        val b = Device("b", setOf(B to A, B to C), held = setOf(B))
+        val ready = mutableListOf<Pair<String, String>>()
+        val reaches = mutableListOf<String?>()
+        whenever(b.sender.sendHello(any(), any())).doSuspendableAnswer {
+            reaches += MailboxReach.current()?.mailbox
+            true
+        }
+        // The collector of the main connection runs too, and takes none of these
+        val main = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { pair -> pair?.let { ready += it } } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.serveHeldSessions { ready += it } }
+        runCurrent()
+
+        b.service.acceptInit(B, A, NOW / 1000 + 1, init("new", Device("a2", setOf(A to B)).service.mintBundle(A)))
+        runCurrent()
+        verify(b.sender, never()).sendHello(B, A)
+
+        b.up += B
+        b.service.acceptInit(B, C, NOW / 1000 + 1, init("new", Device("c", setOf(C to B)).service.mintBundle(C)))
+        runCurrent()
+
+        verify(b.sender).sendHello(B, C)
+        assertEquals(listOf(B to A, B to C), ready)
+        assertEquals(listOf<String?>(B), reaches)
+        job.cancelAndJoin()
+        main.cancelAndJoin()
+    }
+
+    @Test
+    fun `a connection announces no restore out of a held mailbox, and the mailbox's link does`() = runTest {
+        val d = Device("d", setOf(B to "did:peer:2.EzD", C to "did:peer:2.EzE"), held = setOf(B))
+
+        d.sessions.announceRestored()
+
+        verify(d.sender).send(C, "did:peer:2.EzE", InitReason.RESTORED, HAVE_UNTIL)
+        verify(d.sender, never()).send(eq(B), any(), any(), any())
+
+        d.sessions.announceRestored(B)
+
+        verify(d.sender).send(B, "did:peer:2.EzD", InitReason.RESTORED, HAVE_UNTIL)
+        verify(d.sender, times(1)).send(eq(C), any(), any(), any())
     }
 
     @Test

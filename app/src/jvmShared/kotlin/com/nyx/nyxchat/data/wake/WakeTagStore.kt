@@ -116,11 +116,11 @@ class WakeTagStore(
         }
     }
 
-    /** The ids of the slots that hit since the last call, which then forgets them. */
-    fun takePending(): Set<String> = synchronized(lock) {
-        val pending = load().pending
-        if (pending.isNotEmpty()) update { it.copy(pending = emptySet()) }
-        pending
+    /** Forgets the hit of the slot [id], which is kept until now: its mailbox's link came up. */
+    fun settle(id: String) {
+        synchronized(lock) {
+            if (id in load().pending) update { it.copy(pending = it.pending - id) }
+        }
     }
 
     /** Forgets the keys the last [sync] left in memory, when the session that held them ends. */

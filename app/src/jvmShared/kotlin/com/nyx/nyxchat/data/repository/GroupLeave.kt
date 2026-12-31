@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import com.nyx.nyxchat.data.navia.NaviaClosedException
+import com.nyx.nyxchat.data.navia.advertiseLaterWithin
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl.Companion.GROUP_FLOW_TAG
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
@@ -186,15 +187,19 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     // Nothing receives on the DID any more: the writer sends its one closing advertise, as a
     // delete does, right after the commit. It returns at once, and the frames below do not
     // need it.
-    mediatorAuthAdvertiser.advertiseLater(left.ourGroupDid)
-    left.otherDids.forEach { mediatorAuthAdvertiser.advertiseLater(it) }
+    // A leave another device made is an event: nothing of it touches a mailbox the frame did not come on
+    for (did in listOf(left.ourGroupDid) + left.otherDids) {
+        if (heard == null || !mailboxes.holds(did)) mediatorAuthAdvertiser.advertiseLaterWithin(did)
+    }
     // A removal we still owe goes first: a member who applies our leave before it no longer
     // takes a removal from us
-    deliverRemove(groupId)
+    // A leave another device of ours made is an event here: it goes on the group's link while that is up
+    val goes: suspend (String) -> Boolean = { heard == null || mailboxes.goesNow(it) }
+    deliverRemove(groupId, goes)
     // The leave has committed whatever this delivery does: a failure here leaves the rows
     // queued for the reconnect sweep, which is what the outbox is for.
-    val delivered = deliverLeave(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
-    sync.get().flushChat(groupId)
+    val delivered = deliverLeave(groupId, goes).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
+    if (heard == null) sync.get().flushChat(groupId)
     return Result.success(delivered)
 }
 

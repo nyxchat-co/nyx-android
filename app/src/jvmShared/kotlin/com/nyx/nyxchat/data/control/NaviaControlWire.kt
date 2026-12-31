@@ -43,28 +43,28 @@ class NaviaControlWire @Inject constructor(
     private val pay: PayFunding,
 ) : ControlWire {
 
-    override suspend fun send(envelope: String, from: String, to: String): WireResult {
+    override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
         // The mediator wants a mark on the recipient: one token buys it, and the frame goes out once more
-        return sendOnce(envelope, from, to) ?: funded(envelope, from, to)
+        return sendOnce(envelope, from, to, dial) ?: funded(envelope, from, to, dial)
     }
 
-    private suspend fun funded(envelope: String, from: String, to: String): WireResult {
+    private suspend fun funded(envelope: String, from: String, to: String, dial: Boolean): WireResult {
         val result = pay.fund(listOf(to), MarkKind.IN, from, group = false)
         // No token is no refusal: the row waits for one
         if (to in result.noToken) return WireResult.UNPAID
         if (to !in result.funded) return WireResult.HELD
         // Asked for payment again though a token was just spent: an attempt that counts, or every pass would spend one
-        return sendOnce(envelope, from, to) ?: WireResult.UNCONFIRMED
+        return sendOnce(envelope, from, to, dial) ?: WireResult.UNCONFIRMED
     }
 
     /** One try on the wire; null when the mediator asks for payment. */
-    private suspend fun sendOnce(envelope: String, from: String, to: String): WireResult? {
+    private suspend fun sendOnce(envelope: String, from: String, to: String, dial: Boolean): WireResult? {
         val whistle = try {
             whistleWire.carries(from)
         } catch (e: NaviaClosedException) {
             return WireResult.HELD
         }
-        if (whistle) return sendFromWhistle(envelope, from, to)
+        if (whistle) return sendFromWhistle(envelope, from, to, dial)
         val frame = try {
             // A frame that is no message of the user asks no linked device for a session
             withContext(NoDeviceInit()) { naviaManager.packRoutedIfOpen(message = envelope, from = from, to = to) }
@@ -82,6 +82,8 @@ class NaviaControlWire @Inject constructor(
             return WireResult.UNCONFIRMED
         }
 
+        // A linked device's frame from a mailbox of its own: the send of it would dial a link that is down
+        if (!dial && frame.via?.let { !whistleWire.isUp(it) } == true) return WireResult.HELD
         return try {
             webSocketRepository.sendRouted(frame)
             WireResult.ACKED
@@ -101,8 +103,8 @@ class NaviaControlWire @Inject constructor(
     }
 
     /** [send] from a whistle account: on its link, with the link's own answer. */
-    private suspend fun sendFromWhistle(envelope: String, from: String, to: String): WireResult = try {
-        when (val answer = whistleWire.send(from, to, envelope, openNavia = false)) {
+    private suspend fun sendFromWhistle(envelope: String, from: String, to: String, dial: Boolean): WireResult = try {
+        when (val answer = whistleWire.send(from, to, envelope, openNavia = false, dial = dial)) {
             is AckResult.Acked -> WireResult.ACKED
             is AckResult.Nacked -> resultOf(answer.code)
             is AckResult.TimedOut -> WireResult.UNCONFIRMED

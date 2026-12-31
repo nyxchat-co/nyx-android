@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.user.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -15,7 +16,7 @@ class SetShareAvatarUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(conversationId: String, share: Boolean): Boolean {
         if (!controlOutbox.setShareAvatar(conversationId, share)) return false
-        scope.launch { flush() }
+        scope.launch { flush(FlushCause.Chat(conversationId)) }
         return true
     }
 }

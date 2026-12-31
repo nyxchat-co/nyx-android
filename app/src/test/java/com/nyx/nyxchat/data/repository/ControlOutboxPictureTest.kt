@@ -71,7 +71,7 @@ class ControlOutboxPictureTest {
     private var now = NOW
     private val sent = mutableListOf<Triple<JSONObject, String, String>>()
     private val wire = object : ControlWire {
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += Triple(JSONObject(envelope), from, to)
             return WireResult.ACKED
         }
@@ -169,7 +169,7 @@ class ControlOutboxPictureTest {
     }
 
     @Test
-    fun `the same picture again, or removing none, changes nothing, and the ceiling refuses`() = runTest {
+    fun `the same picture again, or removing none, changes nothing, and a revision stored past our clock is not built on`() = runTest {
         repo.setAvatar(picture)
         now += 1
         assertTrue(repo.setAvatar(picture.copyOf()))
@@ -180,7 +180,8 @@ class ControlOutboxPictureTest {
         assertEquals(NOW, accountRev())
 
         database.accountDao().setAvatarRev(ProfileCodec.MAX_REV)
-        assertFalse(repo.setAvatar(picture))
+        assertTrue(repo.setAvatar(picture))
+        assertEquals(now, accountRev())
     }
 
     @Test
