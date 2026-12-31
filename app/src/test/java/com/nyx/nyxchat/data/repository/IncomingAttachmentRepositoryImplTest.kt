@@ -163,7 +163,9 @@ class IncomingAttachmentRepositoryImplTest {
         val result = repository().storeSentDescriptor(conversation(DIRECT_ID, ConversationType.DIRECT), MESSAGE_ID, MESSAGE_ID, "did:peer:2.Ez6LSown", body(imageItem()), 1_000, NOW)
 
         assertEquals(DescriptorStoreResult.STORED, result)
-        assertEquals(MessageStatus.SENT.name, database.messageDao().getMessageById(MESSAGE_ID)!!.status)
+        val stored = database.messageDao().getMessageById(MESSAGE_ID)!!
+        assertEquals(MessageStatus.SENT.name, stored.status)
+        assertTrue(stored.fromSync)
         assertEquals(TransferState.REMOTE.name, database.attachmentDao().getAttachmentsForMessage(MESSAGE_ID).single().transferState)
         assertEquals(before, database.conversationDao().getConversationById(DIRECT_ID)!!.unreadCount)
     }

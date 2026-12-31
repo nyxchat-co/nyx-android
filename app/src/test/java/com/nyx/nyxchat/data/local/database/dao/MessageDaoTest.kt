@@ -130,6 +130,7 @@ class MessageDaoTest {
             listOf(
                 createTestMessage(id = "own", status = "SENT"),
                 createTestMessage(id = "local-in").copy(wireId = "wire-in"),
+                createTestMessage(id = "own-elsewhere", status = "SENT").copy(wireId = "wire-own", fromSync = true),
             ),
         )
 

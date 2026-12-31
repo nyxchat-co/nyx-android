@@ -79,8 +79,8 @@ class RoomSyncStore @Inject constructor(
         val entity = conversationDao.getConversationById(chat) ?: return
         val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
         conversationDao.setMarkedUnread(listOf(chat), false)
-        messageDao.markIncomingAsReadUntil(chat, own, until)
-        messageDao.clampUnreadCount(chat)
+        messageDao.markIncomingAsReadUntil(chat, own, until, COPY_SPREAD_MS)
+        conversationDao.recountUnread(chat, own)
         if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
             notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
         }
@@ -168,6 +168,12 @@ class RoomSyncStore @Inject constructor(
 
     companion object {
         private const val CHUNK = 500
+
+        /**
+         * How much later the copy of a message for this device may be stamped than the one for another device of ours. Each device
+         * gets a frame of its own and moves the mediator's time onto its own clock, by a reading in whole seconds that took a trip over Tor.
+         */
+        private const val COPY_SPREAD_MS = 3_000L
 
         private val GROUP_TYPES = setOf(
             DidCommTypes.GROUP_INVITE,

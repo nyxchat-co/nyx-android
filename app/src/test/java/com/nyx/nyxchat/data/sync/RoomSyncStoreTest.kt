@@ -216,7 +216,7 @@ class RoomSyncStoreTest {
     fun `a read clears what was unread up to its time and starts the disappearing timers there`() = runTest {
         received("m1", NOW - 20, ttl = 60)
         received("m2", NOW - 10)
-        received("m3", NOW + 10)
+        received("m3", NOW + 10_000)
 
         store.markRead("c1", NOW)
 
@@ -226,6 +226,28 @@ class RoomSyncStoreTest {
         assertEquals("READ", database.messageDao().getMessageById("m2")!!.status)
         assertTrue(database.messageDao().getMessageById("m3")!!.status != "READ")
         assertEquals(1, database.conversationDao().getConversationById("c1")!!.unreadCount)
+    }
+
+    @Test
+    fun `a read names its newest message by the other device's time, and the copy here may be stamped a little later`() = runTest {
+        received("m1", NOW + 900)
+
+        store.markRead("c1", NOW)
+
+        assertEquals("READ", database.messageDao().getMessageById("m1")!!.status)
+        assertEquals(0, database.conversationDao().getConversationById("c1")!!.unreadCount)
+    }
+
+    @Test
+    fun `what we wrote on another device does not hold the unread count up after a read there`() = runTest {
+        received("m1", NOW - 20)
+        val ours = Message.createTextMessage("c1", OUR, "hello").copy(id = "m2", wireId = "wire-m2", timestamp = NOW - 10, status = MessageStatus.SENT)
+        database.messageDao().insertNewMessage(MessageMapper.toEntity(ours))
+
+        store.markRead("c1", NOW - 20)
+
+        assertEquals(0, database.conversationDao().getConversationById("c1")!!.unreadCount)
+        assertEquals("SENT", database.messageDao().getMessageById("m2")!!.status)
     }
 
     @Test
