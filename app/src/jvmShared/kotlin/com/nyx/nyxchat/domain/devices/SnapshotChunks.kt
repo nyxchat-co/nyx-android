@@ -23,6 +23,9 @@ sealed interface SnapshotStep {
     /** The last chunk arrived: [file] holds the whole archive and is the caller's to read and delete. */
     class Complete(val file: File) : SnapshotStep
 
+    /** The chunk could not be written, so the snapshot cannot be whole: the disk takes no more. */
+    data object NoSpace : SnapshotStep
+
     /** The chunk is not the next of the snapshot being received, or the snapshot grew past its bound: it is dropped. */
     data object Ignored : SnapshotStep
 }
@@ -30,7 +33,7 @@ sealed interface SnapshotStep {
 /**
  * Puts the chunks of one snapshot back together in a file. A snapshot starts at `seq` 0 and goes on
  * in order: a chunk of another snapshot, a repeat or a gap is dropped, and the sender's items arrive
- * in order over the link pair, so nothing else is ever expected. A new `seq` 0 begins again.
+ * in order over the link pair, so nothing else is ever expected. The `seq` 0 of another snapshot begins again.
  * Bounded by [maxBytes], so a peer cannot fill the disk.
  */
 class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long = MAX_BYTES) {
@@ -40,7 +43,7 @@ class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long
     private var size = 0L
 
     fun take(chunk: SnapshotChunk): SnapshotStep {
-        if (chunk.seq == 0) {
+        if (chunk.seq == 0 && chunk.id != id) {
             reset()
             id = chunk.id
         } else if (chunk.id != id || chunk.seq != next) {
@@ -56,7 +59,7 @@ class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long
             java.io.FileOutputStream(target, chunk.seq != 0).use { it.write(chunk.data) }
         } catch (e: IOException) {
             reset()
-            return SnapshotStep.Ignored
+            return SnapshotStep.NoSpace
         }
         size += chunk.data.size
         next = chunk.seq + 1

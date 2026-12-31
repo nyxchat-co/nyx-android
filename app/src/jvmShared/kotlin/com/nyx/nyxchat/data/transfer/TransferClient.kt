@@ -50,6 +50,11 @@ class TransferClient(
     private val onFinished: () -> Unit = {},
     /** Link mode, the other end of [TransferServer]'s `skipSas`: no digits are shown, as none are compared. */
     private val skipSas: Boolean = false,
+    /**
+     * The networks this device is on, for a dial nobody started: an address outside all of them belongs to a stranger there, or would take the
+     * dial through a tunnel. Null for the transfer a person scans the code of.
+     */
+    private val networks: (() -> List<LocalNetwork>)? = null,
 ) {
     private val _state = MutableStateFlow<TransferState>(TransferState.Idle)
     val state: StateFlow<TransferState> = _state
@@ -134,7 +139,9 @@ class TransferClient(
     }
 
     private fun dial(payload: TransferQrPayload): Socket {
+        val near = networks?.invoke()
         for (endpoint in payload.addrs) {
+            if (near != null && near.none { it.holds(endpoint.address) }) continue
             val s = Socket()
             socket = s
             // A cancel() before the socket was kept had no socket to close

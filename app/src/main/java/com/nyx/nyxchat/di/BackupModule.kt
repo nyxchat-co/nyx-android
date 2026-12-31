@@ -143,6 +143,8 @@ internal abstract class BackupModule {
             stagingRoot = { File(context.noBackupFilesDir, "restore-staging") },
             now = System::currentTimeMillis,
             ioDispatcher = ioDispatcher,
+            holdFile = fileStore::hold,
+            releaseFile = fileStore::release,
         )
     }
 }

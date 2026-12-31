@@ -54,7 +54,7 @@ class MainReplacedViewModel @Inject constructor(
         _uiState.value = MainReplacedUiState(isLeaving = true)
         viewModelScope.launch {
             try {
-                leaver.get().leave()
+                leaver.get().leave(notice = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

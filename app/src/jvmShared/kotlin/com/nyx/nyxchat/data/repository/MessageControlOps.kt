@@ -152,10 +152,11 @@ internal object MessageControlOps {
     }
 
     /** Writes a tombstone for each received message of [rows], which has a local id of its own apart from the id it travelled under. */
-    suspend fun tombstoneReceived(dao: MessageDao, rows: List<MessageEntity>, now: Long) {
-        for (row in rows) {
-            if (row.wireId != row.id) writeTombstone(dao, row.conversationId, row.wireSenderId, row.wireId, now)
-        }
+    suspend fun tombstoneReceived(dao: MessageDao, rows: List<MessageEntity>, now: Long) = tombstoneAll(dao, rows.filter { it.wireId != it.id }, now)
+
+    /** Writes a tombstone for each message of [rows], ours included: the history of the main device could still bring them back. */
+    suspend fun tombstoneAll(dao: MessageDao, rows: List<MessageEntity>, now: Long) {
+        for (row in rows) if (isTargetable(row)) writeTombstone(dao, row.conversationId, row.wireSenderId, row.wireId, now)
     }
 
     /** Writes the tombstone of (message [senderDid], [wireId]) in [conversationId], gating until [TOMBSTONE_RETENTION_MS] after [now]. */

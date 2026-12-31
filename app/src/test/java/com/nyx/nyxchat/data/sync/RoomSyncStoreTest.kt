@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
@@ -110,6 +111,7 @@ class RoomSyncStoreTest {
             .build()
         database.conversationDao().insertConversation(ConversationMapper.toEntity(conversation))
         whenever(level.level).thenReturn(PrivacyLevel.TOR)
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
         store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
@@ -286,13 +288,16 @@ class RoomSyncStoreTest {
     }
 
     @Test
-    fun `a name is taken without owing it to peers, and a level only when it is higher`() = runTest {
-        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
-        verify(level, never()).takeOver(any())
-        assertEquals("Bea", database.accountDao().get()?.displayName)
+    fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.applySettings(SyncItem.Settings(2, null, "maximum"))
-        verify(level).takeOver(eq(PrivacyLevel.MAXIMUM))
+        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
+        assertEquals("Bea", database.accountDao().get()?.displayName)
+        // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
+        verify(level).takeOver(eq(PrivacyLevel.STANDARD))
+        store.applySettings(SyncItem.Settings(2, null, null))
+
+        verifyNoMoreInteractions(level)
     }
 
     @Test
@@ -308,6 +313,37 @@ class RoomSyncStoreTest {
         verifyNoMoreInteractions(mainLevel)
         verify(level).takeOver(PrivacyLevel.MAXIMUM)
         verify(level, never()).takeOver(PrivacyLevel.TOR)
+    }
+
+    @Test
+    fun `the middle level is read by an iPhone's name for it as well, and an unknown name is refused`() = runTest {
+        whenever(level.level).thenReturn(PrivacyLevel.STANDARD)
+        whenever(mainLevel.remember(any(), any())).thenReturn(true)
+        // The body an iPhone sends, word for word
+        val item = SyncWire.parse(JSONObject("""{"items":[{"t":"settings","rev":1798700000000,"level":"medium"}]}""")).single() as SyncItem.Settings
+
+        store.applySettings(item)
+        store.takeMainLevel(checkNotNull(item.level), item.rev)
+        store.takeMainLevel("middle", item.rev + 1)
+
+        verify(level, times(2)).takeOver(PrivacyLevel.TOR)
+        verify(mainLevel).remember(PrivacyLevel.TOR, 1798700000000)
+    }
+
+    @Test
+    fun `a takeover that did not put the level in force and store it is said, so the frame runs again`() = runTest {
+        whenever(mainLevel.remember(PrivacyLevel.MAXIMUM, 2)).thenReturn(true)
+        for (result in PrivacyLevelResult.entries) {
+            whenever(level.takeOver(PrivacyLevel.MAXIMUM)).thenReturn(result)
+            val untaken = result != PrivacyLevelResult.APPLIED && result != PrivacyLevelResult.BELOW_MAIN
+
+            val byItem = runCatching { store.applySettings(SyncItem.Settings(1, "Bea", "maximum")) }.exceptionOrNull()
+            val byMain = runCatching { store.takeMainLevel("maximum", 2) }.exceptionOrNull()
+
+            assertEquals("$result", untaken, byItem is LevelNotTaken)
+            assertEquals("$result", untaken, byMain is LevelNotTaken)
+        }
+        assertEquals("Bea", database.accountDao().get()?.displayName)
     }
 
     @Test

@@ -200,6 +200,8 @@ class RestoreTransferViewModelTest {
                 override fun newSender(skipSas: Boolean) = error("not used")
 
                 override fun newReceiver(skipSas: Boolean): TransferReceiver = failing
+
+                override fun hasLocalNetwork() = true
             },
             RestoreFromTransferUseCase(archive),
             authState,

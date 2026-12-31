@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Nyx را روی گوشی و این رایانه باز نگه دارید.</string>
     <string name="desktop_setup_receiving">در حال دریافت حساب</string>
     <string name="desktop_setup_preparing">در حال آماده‌سازی گفتگوهای شما</string>
+    <string name="desktop_history_hint">Nyx را روی گوشی باز کنید و گوشی و این رایانه را به یک شبکهٔ Wi-Fi وصل کنید.</string>
     <string name="desktop_setup_no_subscription_title">حساب شما به اشتراک نیاز دارد</string>
     <string name="desktop_setup_no_subscription">پیوند دادن رایانه بخشی از آن است. در Nyx روی گوشی خود مشترک شوید، سپس دوباره تلاش کنید.</string>
     <string name="desktop_setup_level_below_title">گوشی شما از سطح بالاتری استفاده می‌کند</string>
@@ -23,7 +24,7 @@
     <string name="desktop_setup_change_level">تغییر سطح حریم خصوصی</string>
     <string name="desktop_setup_limit_title">شما از قبل پنج دستگاه دارید</string>
     <string name="desktop_setup_limit">یکی را در Nyx روی گوشی خود حذف کنید، سپس دوباره تلاش کنید.</string>
-    <string name="desktop_setup_failed_title">حساب شما نرسید</string>
-    <string name="desktop_setup_failed">در راه مشکلی پیش آمد. با کد تازه‌ای دوباره تلاش کنید.</string>
     <string name="desktop_setup_refused_title">این رایانه پیوند داده نشد</string>
+    <string name="desktop_setup_outdated">گوشی شما نسخهٔ تازه‌تری از Nyx دارد. Nyx را روی این رایانه به‌روزرسانی کنید، سپس دوباره تلاش کنید.</string>
+    <string name="desktop_setup_no_space">فضای خالی این رایانه کافی نیست. کمی فضا آزاد کنید، سپس دوباره تلاش کنید.</string>
 </resources>

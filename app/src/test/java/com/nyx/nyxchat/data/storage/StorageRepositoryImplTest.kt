@@ -391,13 +391,15 @@ class StorageRepositoryImplTest {
     }
 
     @Test
-    fun `clearing a chat and auto-delete tombstone received messages only`() = runTest {
+    fun `clearing a chat tombstones its messages but not its lines, and auto-delete the received ones only`() = runTest {
         conversation("a", "A")
         message("own", "a")
+        message("line", "a", type = "SYSTEM")
         message("local-1", "a", wireId = "wire-1")
         message("local-2", "a", wireId = "wire-2", timestamp = recent)
         repository.clearChat("a")
         message("local-3", "a", wireId = "wire-3")
+        message("own-old", "a")
         repository.autoDelete(AutoDeletePeriod.DAYS_30.cutoff(now)!!)
 
         val dao = database.messageDao()
@@ -405,7 +407,9 @@ class StorageRepositoryImplTest {
         assertTrue(dao.isTombstoned(peer, "wire-1", now))
         assertTrue(dao.isTombstoned(peer, "wire-2", now))
         assertTrue(dao.isTombstoned(peer, "wire-3", now))
-        assertFalse(dao.isTombstoned(peer, "own", now))
+        assertTrue(dao.isTombstoned(peer, "own", now))
+        assertFalse(dao.isTombstoned(peer, "line", now))
+        assertFalse(dao.isTombstoned(peer, "own-old", now))
     }
 
     @Test

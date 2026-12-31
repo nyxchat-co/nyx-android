@@ -121,6 +121,9 @@ abstract class DeviceDao {
     @Query("DELETE FROM sync_outbox WHERE id = :id")
     abstract suspend fun removeSyncItem(id: Long): Int
 
+    @Query("UPDATE sync_outbox SET item = :item WHERE id = :id")
+    abstract suspend fun rewriteSyncItem(id: Long, item: String): Int
+
     @Query("SELECT * FROM own_devices WHERE link_peer_did = :linkPeerDid")
     abstract suspend fun ownDeviceByPeerLink(linkPeerDid: String): OwnDeviceEntity?
 

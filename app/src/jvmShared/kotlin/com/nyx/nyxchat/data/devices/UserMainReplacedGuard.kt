@@ -27,6 +27,7 @@ class UserMainReplacedGuard @Inject constructor(
         preferences.removeValue(KEY)
         // What the device before told of its level says nothing of the new one
         preferences.removeValue(StoredMainDeviceLevel.KEY)
+        preferences.removeValue(StoredMainDeviceLevel.KEY_UNTAKEN)
         state.value = false
     }
 

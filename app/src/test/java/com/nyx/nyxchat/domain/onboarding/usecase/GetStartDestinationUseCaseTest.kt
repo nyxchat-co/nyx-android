@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.onboarding.usecase
 
 import com.nyx.nyxchat.domain.auth.PinProtector
+import com.nyx.nyxchat.domain.devices.JoinStage
+import com.nyx.nyxchat.domain.devices.MemoryJoinMarker
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.security.PresenceCheck
@@ -58,6 +60,7 @@ class GetStartDestinationUseCaseTest {
     private lateinit var wipeMarker: WipeMarker
 
     private val presenceCheck: PresenceCheck = mock()
+    private val joinMarker = MemoryJoinMarker()
 
     private lateinit var getStartDestinationUseCase: GetStartDestinationUseCase
 
@@ -72,6 +75,7 @@ class GetStartDestinationUseCaseTest {
             appRestarter = appRestarter,
             wipeMarker = wipeMarker,
             presenceCheck = presenceCheck,
+            joinMarker = joinMarker,
         )
         // The usual device has a vault; the old-install tests take it away
         // (unstubbed suspend mocks return null, which a Boolean cannot take)
@@ -81,6 +85,41 @@ class GetStartDestinationUseCaseTest {
             whenever(wipeMarker.isSet()).thenReturn(false)
             whenever(userRepository.isSetupComplete()).thenReturn(false)
         }
+    }
+
+    @Test
+    fun `a join a main device answered opens the PIN and goes on to the join, whatever the setup flag says`() = runTest {
+        for (stage in listOf(JoinStage.PAIRED, JoinStage.FILED)) {
+            for (complete in listOf(false, true)) {
+                joinMarker.mark(stage)
+                whenever(userRepository.isSetupComplete()).thenReturn(complete)
+
+                val result = getStartDestinationUseCase()
+
+                assertEquals(StartDestination.LOGIN, result.destination)
+                assertTrue(result.joinPending)
+                assertEquals(stage, joinMarker.stage())
+            }
+        }
+        verifyNoInteractions(deviceWipe)
+    }
+
+    @Test
+    fun `a code nobody scanned is forgotten, and an install that is set up opens as ever`() = runTest {
+        for (stage in listOf(JoinStage.CODE, null)) {
+            for ((complete, destination) in listOf(false to StartDestination.WELCOME, true to StartDestination.LOGIN)) {
+                joinMarker.clear()
+                stage?.let(joinMarker::mark)
+                whenever(userRepository.isSetupComplete()).thenReturn(complete)
+
+                val result = getStartDestinationUseCase()
+
+                assertEquals(destination, result.destination)
+                assertFalse(result.joinPending)
+                assertNull(joinMarker.stage())
+            }
+        }
+        verifyNoInteractions(deviceWipe)
     }
 
     @Test
@@ -208,7 +247,7 @@ class GetStartDestinationUseCaseTest {
         }
         val restarter = AppRestarter { restarts++ }
         whenever(pinProtector.hasVault()).thenReturn(false)
-        fun start() = GetStartDestinationUseCase(userRepository, pinProtector, probe, wipe, restarter, markerStore, presenceCheck)
+        fun start() = GetStartDestinationUseCase(userRepository, pinProtector, probe, wipe, restarter, markerStore, presenceCheck, joinMarker)
 
         // When - the first start after the interruption, then the one after the restart it asked for
         val first = start()()

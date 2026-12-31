@@ -292,6 +292,19 @@ class UserPreferences(
     }
 
     /**
+     * Stores [value] under [key], or removes the key for null, and removes the [forgotten] keys in the same write. False when that did not reach the disk; the value before is then
+     * read again, so what this process goes on with is what the next one finds.
+     */
+    fun commitString(key: String, value: String?, forgotten: Set<String> = emptySet()): Boolean {
+        val before = sharedPreferences.getString(key, null)
+        val written = forgotten.fold(put(key, value)) { editor, other -> editor.remove(other) }.commit()
+        if (!written) put(key, before).apply()
+        return written
+    }
+
+    private fun put(key: String, value: String?): KeyValueEditor = sharedPreferences.edit().let { if (value == null) it.remove(key) else it.putString(key, value) }
+
+    /**
      * Removes whatever is stored under [key], synchronously, for the same reason as [saveLong]: a
      * restore that is undone must not find its settings back after a crash.
      */

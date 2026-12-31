@@ -68,7 +68,7 @@ class DeleteAccountUseCaseTest {
         whenever(invites.expiredInviteDidsStrict()).thenReturn(expired)
         whenever(routing.conversationReceiveDids()).thenReturn(conversation)
         whenever(routing.agedOutPendingDids()).thenReturn(agedOut)
-        whenever(retire.invoke(false)).doSuspendableAnswer { steps += "retire" }
+        whenever(retire.invoke(null)).doSuspendableAnswer { steps += "retire" }
     }
 
     private fun TestScope.useCase(
@@ -214,7 +214,7 @@ class DeleteAccountUseCaseTest {
     @Test
     fun `a wipe that throws after the last page ACK is a wipe failure and advertising stays stopped`() = runTest {
         stub()
-        whenever(retire.invoke(false)).thenThrow(IllegalStateException("db"))
+        whenever(retire.invoke(null)).thenThrow(IllegalStateException("db"))
         steps.clear()
 
         assertEquals(Outcome.WipeFailed, useCase()())

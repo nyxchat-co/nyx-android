@@ -6,6 +6,11 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,6 +57,7 @@ class RootRequests @Inject constructor(
     private val ops: RootOps,
     private val maximum: MaxAnonymityMode,
     private val mainLevel: MainDeviceLevel,
+    private val arrival: HistoryArrival,
 ) {
 
     sealed interface Reply {
@@ -76,8 +82,18 @@ class RootRequests @Inject constructor(
 
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
 
+    /**
+     * The asks served in this run of the app, by device and id: null while one is worked on, then how it ended, for one that
+     * [MAKES_SOMETHING]. No code, no transfer secret and nothing an answer named stays here, so a lock has nothing to drop, and
+     * every erase ends the process.
+     */
+    private val served = LinkedHashMap<String, Answer?>()
+
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
+
+    /** The answers for [historyAnswer]: one that nobody waits for is kept for the next that does. */
+    private val historyAnswers = Channel<Answer>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
 
     /**
      * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [refusedHere] names is not sent:
@@ -108,6 +124,47 @@ class RootRequests @Inject constructor(
     }
 
     /**
+     * Asks the main device for its history; false when there is none to ask. The answer is for [historyAnswer]: the ask lies at the mediator
+     * until the main device is opened, which can be long after this app was closed, so [HistoryArrival] keeps it.
+     *
+     * An ask that waits for nobody ([byPerson] false) dials no mailbox: it goes when the link of the pair comes up by itself. At Maximum it
+     * is only queued, whatever the pair is, so that no frame to the main device follows an unlock or a change of the network.
+     */
+    suspend fun askForHistory(byPerson: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val main = mainDevice() ?: return false
+        val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.ok }
+        if (late != null) {
+            // A code that came late is dialled before another is asked for; a refusal says nothing of now
+            historyAnswers.trySend(late)
+            return true
+        }
+        val ask = HistoryAsk(UUID.randomUUID().toString(), nowMs)
+        val item = LinkItems.ask(Ask(ask.id, LinkItems.OP_HISTORY, JSONObject()))
+        when {
+            byPerson -> outbox.queueForPerson(main.id, listOf(item))
+            atMaximum() -> outbox.queueQuiet(item)
+            else -> outbox.queueFor(main.id, listOf(item))
+        }
+        arrival.ask = ask
+        return true
+    }
+
+    /** The person waits for an ask that is out already: where it is still queued it goes now. */
+    suspend fun hurryHistory() {
+        mainDevice()?.let { outbox.queueForPerson(it.id, emptyList()) }
+    }
+
+    /**
+     * The answer to [askForHistory], waited for up to [timeoutMs]. A refusal counts only for the ask that is out; a code to dial is taken
+     * from the answer to any ask of this device: each opens the same transfer.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun historyAnswer(timeoutMs: Long): Reply = select {
+        historyAnswers.onReceive { replyOf(it) }
+        onTimeout(timeoutMs) { Reply.TimedOut }
+    }
+
+    /**
      * At Maximum, what has the main device make something under a root is done only where the person asks for it: the request on
      * the link pair, and what it makes on a mailbox right after, would tie the account's devices to that chat for the mediator.
      * The history is not one of these: its transfer is on the local network and registers nothing.
@@ -119,7 +176,9 @@ class RootRequests @Inject constructor(
     fun refusedHere(op: String): Boolean = op in MAKES_UNDER_A_ROOT && mainLevel.level == PrivacyLevel.MAXIMUM
 
     /** The main device goes by its own level, and a level that cannot be read reads as Maximum. */
-    private fun refusedAsMain(op: String) = op in MAKES_UNDER_A_ROOT && maximum.isLevelChosen && maximum.isOn()
+    private fun refusedAsMain(op: String) = op in MAKES_UNDER_A_ROOT && atMaximum()
+
+    private fun atMaximum() = maximum.isLevelChosen && maximum.isOn()
 
     private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
 
@@ -137,8 +196,10 @@ class RootRequests @Inject constructor(
 
     private suspend fun Sent.reply(timeoutMs: Long): Reply {
         val answer = withTimeoutOrNull(timeoutMs) { answer.await() } ?: return Reply.TimedOut
-        return if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+        return replyOf(answer)
     }
+
+    private fun replyOf(answer: Answer) = if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
 
     private fun forget(what: String) {
         unanswered.remove(what)?.let { waiting.remove(it.id) }
@@ -146,24 +207,51 @@ class RootRequests @Inject constructor(
 
     /** The main device answered. */
     fun onAnswer(answer: Answer) {
-        waiting[answer.id]?.complete(answer)
+        val asked = waiting[answer.id]
+        if (asked != null) {
+            asked.complete(answer)
+        } else if (answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
+            historyAnswers.trySend(answer)
+        }
     }
 
-    /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
+    /**
+     * An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. One that comes
+     * again, as when its frame runs again, is not run again: its answer is sent again, or comes from the run still under way.
+     */
     suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
+        val key = "${from.id} ${ask.id}"
+        val before = synchronized(served) {
+            if (key in served) {
+                served[key] ?: return
+            } else {
+                served[key] = null
+                if (served.size > MAX_SERVED) served.remove(served.keys.first())
+                null
+            }
+        }
+        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
+        outbox.queueForPerson(from.id, listOf(LinkItems.answer(before ?: serve(key, ask, nowMs))))
+    }
+
+    private suspend fun serve(key: String, ask: Ask, nowMs: Long): Answer {
         val answer = try {
             // Before any work: a linked device on an older app still asks
             if (refusedAsMain(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
         } catch (e: CancellationException) {
+            synchronized(served) { served.remove(key) }
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
-        outbox.queueForPerson(from.id, listOf(LinkItems.answer(answer)))
+        // Any other ask runs again, which makes nothing twice
+        synchronized(served) { if (ask.op in MAKES_SOMETHING) served[key] = outcomeOf(answer) else served.remove(key) }
+        return answer
     }
+
+    private fun outcomeOf(answer: Answer) = Answer(answer.id, answer.ok, JSONObject().apply { answer.result.opt("error")?.let { put("error", it) } })
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {
         LinkItems.OP_SHOW_CODE -> ops.showCode()?.let { done(ask.id, JSONObject().put("code", it)) } ?: failed(ask.id, ERROR_FAILED)
@@ -203,7 +291,7 @@ class RootRequests @Inject constructor(
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
             if (id != null && ops.acceptGroup(id, ask.args.optString("group").takeIf { it.isNotBlank() }, ask.args.optString("inviter").takeIf { it.isNotBlank() })) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
         }
-        LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put("qr", it)) } ?: failed(ask.id, ERROR_FAILED)
+        LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put(FIELD_QR, it)) } ?: failed(ask.id, ERROR_FAILED)
         else -> failed(ask.id, ERROR_UNSUPPORTED)
     }
 
@@ -228,8 +316,14 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+        private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
+
+        /** In the answer to a `history` ask: the code to dial. */
+        const val FIELD_QR = "qr"
+        private const val HISTORY_ANSWERS_KEPT = 8
         private const val MAX_MEMBERS = 100
+        private const val MAX_SERVED = 64
         private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
     }

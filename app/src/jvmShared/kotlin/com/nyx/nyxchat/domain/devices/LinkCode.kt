@@ -43,6 +43,12 @@ object LinkCodec {
     /** How long the new device may take to file the snapshot it received. */
     const val JOIN_IMPORT_SECONDS = 300L
 
+    /** How long the new device, the account filed, tries to have its first DID on the lists of the main device before its join fails. */
+    const val JOIN_CONFIRM_SECONDS = 900L
+
+    /** How long a device that gives up a join it had filed tries to tell the main device, before it erases itself. */
+    const val LEFT_SECONDS = 600L
+
     /** How long the main device waits, once the snapshot is out, for the new device to report its first DID: the new device's own limits and a margin to mint. */
     const val READY_SECONDS = JOIN_STALL_SECONDS + JOIN_IMPORT_SECONDS + 120L
 

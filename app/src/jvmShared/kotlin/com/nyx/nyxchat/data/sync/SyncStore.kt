@@ -3,6 +3,9 @@ package com.nyx.nyxchat.data.sync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import org.json.JSONObject
 
+/** A level another device is at could not be taken over here. */
+class LevelNotTaken : Exception("level not taken over")
+
 /** What this device holds of the state `sync` carries: read for the items it sends, written by the ones it takes. */
 interface SyncStore {
 

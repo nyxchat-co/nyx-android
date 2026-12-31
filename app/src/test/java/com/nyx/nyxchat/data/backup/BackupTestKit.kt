@@ -17,11 +17,13 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -69,6 +71,9 @@ internal class FakePrefsStore(var current: BackupPrefs = BackupPrefs()) : Backup
     var written: BackupPrefs? = null
     var failWrite = false
 
+    /** Runs before the settings are written, once the rows are in the database. */
+    var beforeWrite: suspend () -> Unit = {}
+
     /** When set, [remove] throws and takes nothing back. */
     var failRemove = false
 
@@ -78,6 +83,7 @@ internal class FakePrefsStore(var current: BackupPrefs = BackupPrefs()) : Backup
     override suspend fun read(): BackupPrefs = current
 
     override suspend fun write(prefs: BackupPrefs) {
+        beforeWrite()
         if (failWrite) throw IllegalStateException("disk error")
         // As the store: the display name and avatar are the profile's, not written here
         written = prefs.copy(strings = prefs.strings - BackupPrefKeys.DISPLAY_NAME - BackupPrefKeys.AVATAR)
@@ -152,6 +158,7 @@ internal class BackupKit(
         .build()
     val noBackupDir = File(root, "nobackup").apply { mkdirs() }
     val attachmentsDir = File(noBackupDir, "attachments").apply { mkdirs() }
+    val stagingRoot = File(noBackupDir, "restore-staging")
     val fileStore = AttachmentFileStore(referencedFileNames = { emptyList() }, ioDispatcher = ioDispatcher, noBackupDir = { noBackupDir })
     val backupDatabase = RoomBackupDatabase(database)
     val crypto = BackupCrypto(navia, { false }, SecureRandom())
@@ -164,9 +171,13 @@ internal class BackupKit(
     /** When set, saving the profile, the step that sets the setup flag, throws before it sets it. */
     var failSave = false
 
+    /** Runs before the profile is saved, once the settings are written. */
+    var beforeSave: suspend () -> Unit = {}
+
     val userRepository: UserRepository = mock {
         onBlocking { isSetupComplete() } doAnswer { setupComplete }
-        onBlocking { saveOnboardingProfile(any(), org.mockito.kotlin.anyOrNull(), any()) } doAnswer {
+        onBlocking { saveOnboardingProfile(any(), org.mockito.kotlin.anyOrNull(), any()) } doSuspendableAnswer {
+            beforeSave()
             if (failSave) throw IllegalStateException("disk error")
             savedProfile = it.arguments.toList()
             setupComplete = true
@@ -188,9 +199,13 @@ internal class BackupKit(
 
     fun exporter(database: BackupDatabase = backupDatabase) = BackupExporter(database, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, epoch, 123, { now }, ioDispatcher)
 
-    fun importer() = BackupImporter(
-        backupDatabase, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, epoch, marker, history,
-        { File(noBackupDir, "restore-staging") }, { now }, ioDispatcher,
+    fun importer(
+        database: BackupDatabase = backupDatabase,
+        freeBytes: (File) -> Long = { Long.MAX_VALUE },
+        openStaged: (File) -> FileOutputStream = ::FileOutputStream,
+    ) = BackupImporter(
+        database, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, epoch, marker, history,
+        { stagingRoot }, { now }, ioDispatcher, fileStore::hold, fileStore::release, freeBytes, openStaged,
     )
 
     fun close() = database.close()

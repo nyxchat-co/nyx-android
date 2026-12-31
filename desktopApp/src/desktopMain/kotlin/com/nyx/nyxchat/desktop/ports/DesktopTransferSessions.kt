@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.desktop.ports
 
 import com.nyx.nyxchat.data.transfer.ClientReceiver
+import com.nyx.nyxchat.data.transfer.LocalAddresses
 import com.nyx.nyxchat.data.transfer.TransferClient
 import com.nyx.nyxchat.domain.transfer.TransferReceiver
 import com.nyx.nyxchat.domain.transfer.TransferSender
@@ -19,6 +20,10 @@ class DesktopTransferSessions @Inject constructor() : TransferSessions {
 
     override fun newReceiver(skipSas: Boolean): TransferReceiver {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        return ClientReceiver(TransferClient(scope = scope, onFinished = { scope.cancel() }, skipSas = skipSas))
+        return ClientReceiver(TransferClient(scope = scope, onFinished = { scope.cancel() }, skipSas = skipSas, networks = ::networks))
     }
+
+    override fun hasLocalNetwork(): Boolean = networks().isNotEmpty()
+
+    private fun networks() = LocalAddresses.networks(excludedInterfaces = ::emptySet)
 }

@@ -140,7 +140,7 @@ object LinkItems {
     /** Invites contacts into a group that exists. An older main device answers `unsupported`. */
     const val OP_INVITE_GROUP = "invite-group"
 
-    /** Not in the fixed table of protocol 7.7: the optional history transfer, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
+    /** Not in the fixed table of protocol 7.7: the history transfer after a link, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
     const val OP_HISTORY = "history"
 
     /** Bytes of the archive in one chunk: 32 KiB, which crosses three base64 layers and stays far from the onion limit (protocol 7.7). */
@@ -290,7 +290,12 @@ object LinkItems {
     }
 
     /** The body of a `sync` frame that tells a device to leave the account. */
-    fun unlinkBody(): JSONObject = JSONObject().put("items", JSONArray().put(SyncWire.encode(bare(UNLINK))))
+    fun unlinkBody(): JSONObject = bodyOf(UNLINK)
+
+    /** The body of a `sync` frame that tells the main device that this device left. */
+    fun leftBody(): JSONObject = bodyOf(LEFT)
+
+    private fun bodyOf(t: String): JSONObject = JSONObject().put("items", JSONArray().put(SyncWire.encode(bare(t))))
 
     fun bare(t: String): SyncItem.Other = other(JSONObject().put("t", t))
 

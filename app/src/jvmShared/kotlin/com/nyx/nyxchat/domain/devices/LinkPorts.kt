@@ -4,6 +4,8 @@ import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.transfer.WipeNotice
+import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -59,6 +61,9 @@ interface LinkTransport {
 object LinkKeys {
 
     fun snapshotKey(nonce: String): ByteArray = MessageDigest.getInstance("SHA-256").digest("nyx-link-snapshot/v1\u0000$nonce".toByteArray(Charsets.UTF_8))
+
+    /** Tells the link of [nonce] again without giving away the nonce, or with it the key of the snapshot. */
+    fun markOf(nonce: String): String = MessageDigest.getInstance("SHA-256").digest("nyx-link-mark/v1\u0000$nonce".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
 
 /** A list as the core signed it: the blob that travels and its `dl` tag. */
@@ -78,7 +83,9 @@ interface ListSigner {
 
 /** Takes this install out of its account after `unlink` or `account-delete`: closes its own accounts and wipes. */
 fun interface DeviceLeaver {
-    suspend fun leave()
+
+    /** [notice] is what Welcome says after the restart, null for nothing. */
+    suspend fun leave(notice: WipeNotice?)
 }
 
 /** Takes the `link`, `link-accept` and `link-refused` frames of a link pair (protocol 7.6), which arrive beside the `sync` frames on the same pair. */
@@ -91,4 +98,26 @@ interface LinkFrameHandler {
             override suspend fun take(type: String, from: String, to: String, body: JSONObject?) = Unit
         }
     }
+}
+
+/**
+ * Whether the message history of the main device has reached this linked one. Only its arrival is kept: a device that joined, or was
+ * linked by an app that knew nothing of this, owes it across a restart with no record. A join that completes ([JoinMarker.finish]), a
+ * sign-out and a wipe forget it.
+ */
+interface HistoryArrival {
+    val arrived: Boolean
+
+    /** The ask for it that has no answer yet, which may come after a restart; null when none is out. */
+    var ask: HistoryAsk?
+
+    fun markArrived()
+}
+
+/** An ask of this device for the history: the id its answer carries, and when it went, by our clock. */
+data class HistoryAsk(val id: String, val atMs: Long)
+
+/** Tells that this device is on another network now. */
+fun interface NetworkChanges {
+    fun observe(): Flow<Unit>
 }

@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">スマートフォンとこのパソコンでNyxを開いたままにしてください。</string>
     <string name="desktop_setup_receiving">アカウントを受信中</string>
     <string name="desktop_setup_preparing">チャットを準備中</string>
+    <string name="desktop_history_hint">スマートフォンでNyxを開き、スマートフォンとこのパソコンを同じWi-Fiネットワークに接続してください。</string>
     <string name="desktop_setup_no_subscription_title">アカウントにサブスクリプションが必要です</string>
     <string name="desktop_setup_no_subscription">パソコンのリンクはサブスクリプションに含まれます。スマートフォンのNyxで登録してから、もう一度お試しください。</string>
     <string name="desktop_setup_level_below_title">スマートフォンのレベルの方が高くなっています</string>
@@ -23,7 +24,7 @@
     <string name="desktop_setup_change_level">プライバシーレベルを変更</string>
     <string name="desktop_setup_limit_title">すでに5台の端末があります</string>
     <string name="desktop_setup_limit">スマートフォンのNyxで1台を削除してから、もう一度お試しください。</string>
-    <string name="desktop_setup_failed_title">アカウントが届きませんでした</string>
-    <string name="desktop_setup_failed">途中で問題が発生しました。新しいコードでもう一度お試しください。</string>
     <string name="desktop_setup_refused_title">このパソコンはリンクされませんでした</string>
+    <string name="desktop_setup_outdated">スマートフォンのNyxのほうが新しいバージョンです。このパソコンのNyxを更新してから、もう一度お試しください。</string>
+    <string name="desktop_setup_no_space">このパソコンの空き容量が足りません。空き容量を増やしてから、もう一度お試しください。</string>
 </resources>
