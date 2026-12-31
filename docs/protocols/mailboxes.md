@@ -71,6 +71,13 @@ is the exception: it leaves only when the link pair's own link comes up by itsel
 link the person had dialled in the last two minutes. A note to self that goes to several devices writes the first pair at once and
 each further one after a gap.
 
+A chat made on the main device goes to the linked devices as a `contact` item. Below Maximum it leaves by itself two seconds later.
+At Maximum it is only queued then: a frame on the link pair right after a new mailbox, or behind the first message in it, would tie
+the account's devices to that chat. It waits for the pair's own turn like every item above, and until it came a message sent in that
+chat waits here too.
+A chat that ends before the other person answered has no mailbox to a linked device, so the `chat-delete` for it goes on the link
+pair, at that pair's turns too.
+
 A linked device at Standard asks its main device for the message history by itself until it has it. With all chats over Tor it neither
 asks nor opens a connection on the local network by itself, where the transfer would show that the two devices belong together: a try
 starts only when the setup screen that waits for the history comes to the front, or when the person asks for it over the chats or in the

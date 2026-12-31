@@ -234,7 +234,7 @@ class RoomSyncStore @Inject constructor(
             DidCommTypes.GROUP_REMOVE,
         )
 
-        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the roster of a group and the start of its call. */
+        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the name and picture of a person or a group, the roster of a group and the start of its call. */
         internal val RELAYED_TYPES = setOf(
             DidCommTypes.CHAT_MESSAGE,
             DidCommTypes.ATTACHMENT,
@@ -243,6 +243,8 @@ class RoomSyncStore @Inject constructor(
             MessageEditCodec.TYPE_MESSAGE_EDIT,
             MessageDeleteCodec.TYPE_MESSAGE_DELETE,
             ChatTimerCodec.TYPE_CHAT_TIMER,
+            DidCommTypes.PROFILE,
+            DidCommTypes.GROUP_INFO,
             DidCommTypes.GROUP_MEMBERS,
             DidCommTypes.GCALL_START,
         )

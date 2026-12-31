@@ -256,6 +256,12 @@ class JoinAccountUseCase @Inject constructor(
         false
     }
 
+    /**
+     * Whether the snapshot of the account is still to come. It is filed only where there is no chat, and it holds every chat the main device
+     * had when it was made.
+     */
+    fun awaitsSnapshot(): Boolean = marker.stage().let { it == JoinStage.CODE || it == JoinStage.PAIRED }
+
     private suspend fun newCode(): String? {
         if (isLinked()) return null
         if (marker.stage() == JoinStage.FILED) {

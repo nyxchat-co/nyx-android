@@ -354,6 +354,7 @@ internal suspend fun GroupRepositoryImpl.joinFromInvite(
         }
         if (!joined) return refusedForUnusableInviterDid()
         receiveDids.bind(ourGroupDid, invite.groupId)
+        sync.get().chatMade()
 
         Logger.i(GROUP_FLOW_TAG, "Group invite accepted successfully")
         Result.success(invite.groupId)
