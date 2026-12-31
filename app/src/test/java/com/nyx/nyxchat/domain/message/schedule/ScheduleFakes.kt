@@ -3,7 +3,9 @@ package com.nyx.nyxchat.domain.message.schedule
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -13,6 +15,9 @@ internal class FakeScheduledMessages(vararg initial: Message) : ScheduledMessage
     val rows = MutableStateFlow(initial.toList())
     val claims = mutableListOf<Pair<String, Long>>()
     var claimFailsFor: Set<String> = emptySet()
+
+    /** The claimed sends that ran marked as nothing the person did by hand. */
+    val byItself = mutableListOf<String>()
 
     /** When set, a send waits on it after its claim: a pass held mid-dispatch. */
     var gate: CompletableDeferred<Unit>? = null
@@ -29,6 +34,7 @@ internal class FakeScheduledMessages(vararg initial: Message) : ScheduledMessage
         val row = rows.value.firstOrNull { it.id == messageId && it.status == MessageStatus.SCHEDULED } ?: return null
         if (messageId in claimFailsFor) return null
         claims += messageId to at
+        if (currentCoroutineContext()[SentByItself] != null) byItself += messageId
         val sent = row.copy(status = MessageStatus.SENDING, timestamp = at, scheduledAt = null)
         rows.value = rows.value.map { if (it.id == messageId) sent else it }
         gate?.await()

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.tor.PowSolver
 import com.nyx.nyxchat.data.tor.TorBridgeStore
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.domain.whistle.WhistleSession
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.model.LinkedWhistle
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -77,10 +80,12 @@ class WhistleLinks internal constructor(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
+    private val spreadLine: SpreadLine = SpreadLine(),
 ) : WhistleWire,
     WhistleControl,
     WhistleTransport,
-    WhistleSession {
+    WhistleSession,
+    WhistleDids {
 
     @Inject
     constructor(
@@ -94,9 +99,10 @@ class WhistleLinks internal constructor(
         whistles: dagger.Lazy<WhistleRepository>,
         receipts: dagger.Lazy<DeliveredReceiptQueue>,
         @WebSocketScope scope: CoroutineScope,
+        spreadLine: SpreadLine,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, whistles, receipts, scope,
-        { System.nanoTime() / 1_000_000 }, Random.Default,
+        { System.nanoTime() / 1_000_000 }, Random.Default, spreadLine,
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -237,6 +243,7 @@ class WhistleLinks internal constructor(
             scope = scope,
             clock = clock,
             random = random,
+            spreadLine = spreadLine,
         )
         // A link made while the app is in the background keeps what it is asked for until the foreground
         if (!visibility.isVisible()) link.suspendForBackground()
@@ -261,12 +268,18 @@ class WhistleLinks internal constructor(
 
     override suspend fun carries(did: String): Boolean = navia.isWhistleDidIfOpen(did)
 
+    override suspend fun isWhistleOrUnknown(did: String): Boolean = try {
+        navia.isWhistleDidIfOpen(did)
+    } catch (e: NaviaClosedException) {
+        true
+    }
+
     override fun isUp(whistleDid: String): Boolean = links[whistleDid]?.isAuthenticated == true
 
     override fun wake(whistleDid: String) {
         if (!sessionOpen) return
         askTor()
-        linkFor(whistleDid).wake()
+        linkFor(whistleDid).wake(onScreen = visibility.isVisible())
     }
 
     override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
@@ -285,6 +298,26 @@ class WhistleLinks internal constructor(
         val link = links[whistleDid]?.takeIf { it.isAuthenticated } ?: return false
         val packed = if (openNavia) navia.packWhistleRouted(envelope, whistleDid, to) else navia.packWhistleRoutedIfOpen(envelope, whistleDid, to)
         return link.sendUnconfirmed(packed)
+    }
+
+    /**
+     * Brings the link of [whistleDid] up and returns once it is authenticated; false when it did not come up within
+     * [DIAL_WAIT_MS], or no session is open.
+     */
+    suspend fun dial(whistleDid: String): Boolean {
+        if (isUp(whistleDid)) return true
+        if (!sessionOpen) return false
+        val up = withTimeoutOrNull(DIAL_WAIT_MS) {
+            askTor()
+            linkFor(whistleDid).also { it.dialAsked() }.state.first { it is WhistleLinkState.Authenticated }
+        } != null
+        if (!up) links[whistleDid]?.dialLeft()
+        return up
+    }
+
+    /** Drops the [dial] that did not bring the link of [whistleDid] up. What the link owes, as a send of the person's does, still dials it. */
+    fun giveUp(whistleDid: String) {
+        links[whistleDid]?.giveUp()
     }
 
     override fun retire(whistleDid: String) {
@@ -375,5 +408,6 @@ class WhistleLinks internal constructor(
 
         /** The longest the sockets may take to write out what they hold before the links close. */
         const val WRITES_WAIT_MS = 1_000L
+        const val DIAL_WAIT_MS = 90_000L
     }
 }

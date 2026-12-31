@@ -638,19 +638,26 @@ interface MessageDao :
 
     /**
      * Marks what others sent in a conversation up to [until] read, as reading it on another device of
-     * the account did. A timer that starts at read starts at [until], not now.
+     * the account did, and those of [named] whatever their time. A timer that starts at read starts at [until], not now.
      */
     @Query(
         "UPDATE messages SET status = 'READ', expires_at = CASE WHEN expires_at IS NULL AND ttl_secs IS NOT NULL " +
             "THEN :until + ttl_secs * 1000 ELSE expires_at END " +
-            "WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND status <> 'READ' AND timestamp <= :until",
+            "WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND status <> 'READ' AND (timestamp <= :until OR id IN (:named))",
     )
-    suspend fun markIncomingAsReadUntil(conversationId: String, currentUserId: String, until: Long): Int
+    suspend fun markIncomingAsReadUntil(conversationId: String, currentUserId: String, until: Long, named: List<String>): Int
+
+    /** The message from someone else whose time is nearest to [at], at most [withinMs] from it; of two as near, the earlier one. */
+    @Query(
+        "SELECT id FROM messages WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND type <> 'SYSTEM' " +
+            "AND timestamp BETWEEN :at - :withinMs AND :at + :withinMs ORDER BY ABS(timestamp - :at), timestamp LIMIT 1",
+    )
+    suspend fun nearestIncoming(conversationId: String, currentUserId: String, at: Long, withinMs: Long): String?
 
     /** Lowers [conversationId]'s unread count to the received messages it still holds that are not read; never raises it. */
     @Query(
         "UPDATE conversations SET unread_count = MIN(unread_count, " +
-            "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status <> 'READ' AND messages.wire_id <> messages.id)) " +
+            "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status NOT IN ('READ', 'SENT') AND messages.wire_id <> messages.id AND messages.from_sync = 0)) " +
             "WHERE id = :conversationId",
     )
     suspend fun clampUnreadCount(conversationId: String): Int
@@ -658,7 +665,7 @@ interface MessageDao :
     /** Lowers each conversation's unread count to the received messages it still holds that are not read; never raises it. */
     @Query(
         "UPDATE conversations SET unread_count = MIN(unread_count, " +
-            "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status <> 'READ' AND messages.wire_id <> messages.id))",
+            "(SELECT COUNT(*) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status NOT IN ('READ', 'SENT') AND messages.wire_id <> messages.id AND messages.from_sync = 0))",
     )
     suspend fun clampUnreadCounts(): Int
 

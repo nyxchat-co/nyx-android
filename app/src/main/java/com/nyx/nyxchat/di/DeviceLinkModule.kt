@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
 import com.nyx.nyxchat.domain.devices.HistoryArrival
+import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.JoinMarker
 import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.devices.LinkClock
@@ -53,6 +54,7 @@ import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.NewContactRings
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.RootChats
 import com.nyx.nyxchat.domain.devices.RootOps
@@ -126,6 +128,9 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindHistoryArrival(impl: StoredHistoryArrival): HistoryArrival
+
+    @Binds
+    abstract fun bindHistoryDebt(impl: OwedHistory): HistoryDebt
 
     @Binds
     abstract fun bindNetworkChanges(impl: DefaultNetworkChanges): NetworkChanges

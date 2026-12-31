@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
+import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -9,7 +11,13 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 
 /**
  * [PrepareService]'s foreground type (`docs/protocols/attachments.md`, "On the device"): a video's transcode runs
@@ -19,6 +27,26 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrepareServiceTest {
+
+    @Test
+    fun `should not stop a service it has asked to start and that has not gone foreground yet`() {
+        val stopped = mutableListOf<Intent>()
+        val context: Context = mock {
+            on { startForegroundService(anyOrNull()) } doReturn null
+            on { stopService(any()) } doAnswer { stopped.add(it.getArgument(0)) }
+        }
+
+        // The lock comes between the start and its answer
+        PrepareService.start(context)
+        PrepareService.stop(context)
+
+        assertTrue("stopping it now would end the app", stopped.isEmpty())
+        assertTrue("the answer is the one that stops it", PrepareService.startAnswered())
+
+        // With nothing unanswered a stop goes at once
+        PrepareService.stop(context)
+        assertEquals(1, stopped.size)
+    }
 
     @Test
     fun `should start as mediaProcessing from API 35 and as dataSync on API 34`() {

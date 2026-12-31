@@ -415,8 +415,8 @@ class ChatViewModel @Inject constructor(
                     search.onMessagesChanged(messages)
 
                     // Mark messages as read when entering chat
-                    if (conversation != null && messages.isNotEmpty()) {
-                        unread.captureOnce(conversation, messages, window.hasOlder)
+                    if (conversation != null) {
+                        if (messages.isNotEmpty()) unread.captureOnce(conversation, messages, window.hasOlder)
                         markUnreadMessagesAsRead(messages)
                     }
                 }
@@ -462,10 +462,13 @@ class ChatViewModel @Inject constructor(
         // read, as it did when the chat held all of it, so older unread messages count too.
         // The conversation's count says more is unread than the window shows
         val state = _uiState.value
-        val wholeConversation = state.hasOlderMessages && (state.conversation?.unreadCount ?: 0) > unreadMessageIds.size
-        // A chat the user marked unread by hand is read by opening it: marking the conversation read clears that mark
-        val markedUnread = state.conversation?.markedUnread == true
-        if (unreadMessageIds.isEmpty() && !wholeConversation && !markedUnread) return
+        val unreadCount = state.conversation?.unreadCount ?: 0
+        val wholeConversation = state.hasOlderMessages && unreadCount > unreadMessageIds.size
+        // A chat the user marked unread by hand is read by opening it: marking the conversation read clears that mark. One that is empty
+        // here may hold unread messages on another device, which nobody has seen
+        val markedUnread = state.conversation?.markedUnread == true && messages.isNotEmpty()
+        // A count with no unread message behind it is counted again: marking no messages does that, and tells no other device
+        if (unreadMessageIds.isEmpty() && !wholeConversation && !markedUnread && unreadCount == 0) return
 
         launchWithErrorHandling(showGlobalBanner = false) {
             markMessagesAsReadUseCase(
@@ -594,7 +597,7 @@ class ChatViewModel @Inject constructor(
     fun onScreenStarted() {
         screenVisible = true
         val state = _uiState.value
-        if (state.conversation != null && state.messages.isNotEmpty()) markUnreadMessagesAsRead(state.messages)
+        if (state.conversation != null) markUnreadMessagesAsRead(state.messages)
     }
 
     /**

@@ -776,6 +776,7 @@ class InviteRepositoryImpl @Inject constructor(
                 Logger.i(INVITE_FLOW_TAG, "Invitation already accepted - burning its nonce")
                 storeContact(conversationId, request)
                 val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+                newContactRings.contactActive(kept)
                 keepInviteMark(request.receiverDid)
                 removePendingConnection(request.inviteId, navia)
                 return AcceptInvitationResult.Success(kept, alreadyAccepted = true)
@@ -856,7 +857,6 @@ class InviteRepositoryImpl @Inject constructor(
                 unconfirmedAcceptSignals.tryEmit(Unit)
                 return AcceptInvitationResult.Failed("Could not activate the conversation")
             }
-            newContactRings.contactActive(conversationId)
             Logger.i(INVITE_FLOW_TAG, "✅ CONVERSATION ACTIVE")
 
             // Record the person we just paired with, so they appear in Contacts.
@@ -866,6 +866,7 @@ class InviteRepositoryImpl @Inject constructor(
             // be replayed against us.
             // A contact-merge that came before the row was ACTIVE is done now, before the record that holds it is burned
             val kept = foldParkedMerge(request.inviteId, conversationId, navia)
+            newContactRings.contactActive(kept)
             keepInviteMark(request.receiverDid)
             removePendingConnection(request.inviteId, navia)
             if (!pending.isCode) dropKnownTags(myPairwiseDid, request.inviteId)

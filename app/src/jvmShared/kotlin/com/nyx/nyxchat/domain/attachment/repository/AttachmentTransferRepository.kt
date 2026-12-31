@@ -32,7 +32,11 @@ interface AttachmentTransferRepository {
      */
     suspend fun enqueueSend(messageId: String)
 
-    /** Keeps [messageId] out of the transfer jobs until [enqueueSend] or [releaseSend], or until this process ends. */
+    /**
+     * Keeps [messageId] out of the transfer jobs until [enqueueSend] or [releaseSend], or until this process ends. An
+     * [enqueueSend] that ends a hold is a chat's turn of an act on several: at Maximum a mailbox chat uploads after the turns
+     * before it have ended.
+     */
     fun holdSend(messageId: String) = Unit
 
     /** Ends [holdSend] for a message whose turn will not come now: the next job takes it. */

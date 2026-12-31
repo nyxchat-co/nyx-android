@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -71,7 +72,7 @@ class NewContactRingsTest {
             { queued += it },
             { _, _ -> },
         )
-        rings = NewContactRingsImpl(database.conversationDao(), database.deviceDao(), directory, dagger.Lazy { tokens })
+        rings = NewContactRingsImpl(database.conversationDao(), database.deviceDao(), directory, { tokens }, { SentSync.None })
     }
 
     @After

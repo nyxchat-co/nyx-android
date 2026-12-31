@@ -110,6 +110,7 @@ internal suspend fun MessageRepositoryImpl.eraseConversation(conversationId: Str
         }
 
         conversationDao.deleteConversationById(conversationId)
+        if (entity.type == ConversationType.DIRECT.name && entity.status == ConversationStatus.PENDING.name) sync.get().chatEnded(conversationId)
         Erased(ourDid, attachmentFiles, pickedSources, forgottenPeerDids + listOfNotNull(ourDid))
     } ?: return
     val (ourDid, attachmentFiles, pickedSources, forgotten) = deleted
@@ -171,6 +172,7 @@ internal suspend fun MessageRepositoryImpl.mergePendingDirect(conversationId: St
         }
         contactDao.deleteContactById(conversationId)
         conversationDao.deleteConversationById(conversationId)
+        sync.get().chatEnded(conversationId)
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()
     } ?: return false
     // The removed row counts as deleted: its DID gets the closing advertise (`docs/protocols/push.md`, "Advertise attributes and hints")
@@ -185,6 +187,7 @@ internal suspend fun MessageRepositoryImpl.dropEmptyPendingDirect(conversationId
             ?: return@transaction null
         if (messageDao.getLatestMessageForConversation(conversationId) != null) return@transaction null
         conversationDao.deleteConversationById(conversationId)
+        sync.get().chatEnded(conversationId)
         peerDidsListedNowhereElse(listOfNotNull(peerDidOf(entity)), conversationId)
     } ?: return false
     pay.forget(forgotten)
@@ -207,6 +210,7 @@ internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, ke
         conversationDao.movePicture(conversationId, keptId)
         contactDao.deleteContactById(conversationId)
         conversationDao.deleteConversationById(conversationId)
+        sync.get().chatEnded(conversationId, moved = moved > 0)
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()
     } ?: return false
     pay.forget(listOf(removedDid))
