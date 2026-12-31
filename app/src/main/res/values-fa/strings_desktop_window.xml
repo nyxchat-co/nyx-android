@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">جستجو</string>
+    <string name="desktop_phone_changed_title">گوشی شما تغییر کرد</string>
+    <string name="desktop_phone_changed_message">همین‌جا تأیید کنید که خودتان بوده‌اید. تا آن زمان، این رایانه هیچ چیزی از گوشی شما نمی‌پذیرد.</string>
+    <string name="desktop_update_required_message">این نسخه دیگر نمی‌تواند پیام بفرستد یا دریافت کند. چت‌های قبلی‌تان در دسترس می‌مانند.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d پیام انتخاب شد</item>
+        <item quantity="other">%d پیام انتخاب شد</item>
+    </plurals>
     <string name="desktop_search_clear">پاک کردن جستجو</string>
     <string name="desktop_search_nothing">هیچ گفتگو یا پیامی «%1$s» ندارد</string>
     <string name="desktop_new_person">برای گفتگو با فردی جدید، او را در Nyx روی گوشی خود اضافه کنید. سپس گفتگو اینجا نمایان می‌شود.</string>
@@ -56,4 +63,21 @@
     <string name="desktop_unlink_title">این رایانه جدا شود؟</string>
     <string name="desktop_unlink_message">این رایانه از حساب شما خارج می‌شود و Nyx از آن پاک می‌شود. پیام‌هایی که از قبل دارد قابل پس‌گرفتن نیستند.</string>
     <string name="desktop_version">نسخهٔ %1$s</string>
+    <string name="desktop_lock_subtitle">برای باز کردن Nyx پین خود را وارد کنید.</string>
+    <string name="desktop_lock_wait">پین‌های نادرست زیاد بود. می‌توانید دوباره تلاش کنید پس از</string>
+    <string name="desktop_lock_warning_title">یک تلاش باقی مانده</string>
+    <string name="desktop_lock_warning_message">یک پین نادرست دیگر Nyx را برای مدتی قفل می‌کند. عجله نکنید.</string>
+    <string name="desktop_view_once_title">آن را در گوشی خود باز کنید</string>
+    <string name="desktop_view_once_message">مورد یک‌بارمصرف اینجا بسته می‌ماند، چون این پنجره نمی‌تواند آن را از عکس و ضبط صفحه دور نگه دارد.</string>
+    <string name="desktop_video_position">موقعیت ویدیو</string>
+    <string name="desktop_drop_title">رها کنید تا برای %1$s ارسال شود</string>
+    <string name="desktop_drop_note">پیش از آنکه چیزی ارسال شود می‌توانید توضیح اضافه کنید.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">ارسال %d عکس</item>
+        <item quantity="other">ارسال %d عکس</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">ارسال %d مورد</item>
+        <item quantity="other">ارسال %d مورد</item>
+    </plurals>
 </resources>

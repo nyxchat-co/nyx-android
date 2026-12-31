@@ -19,7 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.InfoModal
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.ScrollingScreenColumn
+import com.nyx.nyxchat.ui.components.WindowStatement
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -37,35 +39,52 @@ fun SupersededScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = true) { }
 
-    ScrollingScreenColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingXLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.superseded_title),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
+    if (LocalModalLook.current.isWindow) {
+        WindowStatement(
+            title = stringResource(R.string.superseded_title),
             text = stringResource(R.string.superseded_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
-            textAlign = TextAlign.Center,
-        )
-        if (uiState.eraseFailed) ErrorLine(stringResource(R.string.superseded_erase_failed))
-        GlassButton(
-            text = stringResource(if (uiState.isErasing) R.string.superseded_erasing else R.string.superseded_erase),
-            onClick = viewModel::onEraseClicked,
-            enabled = !uiState.isErasing,
-            icon = null,
-            size = ButtonSize.Medium,
-        )
+            modifier = modifier,
+            error = if (uiState.eraseFailed) stringResource(R.string.superseded_erase_failed) else null,
+        ) {
+            GlassButton(
+                text = stringResource(if (uiState.isErasing) R.string.superseded_erasing else R.string.superseded_erase),
+                onClick = viewModel::onEraseClicked,
+                enabled = !uiState.isErasing,
+                icon = null,
+                size = ButtonSize.Window,
+            )
+        }
+    } else {
+        ScrollingScreenColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingXLarge),
+            verticalArrangement = Arrangement.spacedBy(Dimensions.spacingLarge, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.superseded_title),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = stringResource(R.string.superseded_message),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                textAlign = TextAlign.Center,
+            )
+            if (uiState.eraseFailed) ErrorLine(stringResource(R.string.superseded_erase_failed))
+            GlassButton(
+                text = stringResource(if (uiState.isErasing) R.string.superseded_erasing else R.string.superseded_erase),
+                onClick = viewModel::onEraseClicked,
+                enabled = !uiState.isErasing,
+                icon = null,
+                size = ButtonSize.Medium,
+            )
+        }
     }
 
     InfoModal(

@@ -141,7 +141,7 @@ class WindowChatMenusTest {
         val selection = ChatSelectionUi(count = 2, actions = listOf(MessageAction.FORWARD, MessageAction.DELETE), onAction = { done += it.name }, onExit = entry("exit"))
         setContent { MyApplicationTheme { WindowSelectionHeader(selection, alone = false, windowButtons = 0.dp) } }
 
-        onNodeWithText("Selected: 2").assertExists()
+        onNodeWithText("2 selected").assertExists()
         listOf("Forward", "Delete", "Cancel selection").forEach { onNodeWithContentDescription(it).performClick() }
 
         assertEquals(listOf("FORWARD", "DELETE", "exit"), done)
@@ -158,6 +158,6 @@ class WindowChatMenusTest {
 
         // The window's Escape is heard only while something in the chat has the focus
         onNodeWithContentDescription("Cancel selection").assertIsFocused()
-        assertTrue(onNodeWithText("Selected: 1").getUnclippedBoundsInRoot().run { right - left } > 60.dp)
+        assertTrue(onNodeWithText("1 selected").getUnclippedBoundsInRoot().run { right - left } > 60.dp)
     }
 }

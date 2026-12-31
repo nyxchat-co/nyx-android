@@ -62,7 +62,7 @@ import java.util.Calendar
 
 /** The greeting of the hour, with no name: the screen is drawn before the PIN opens the data keys. */
 @Composable
-private fun getTimeBasedGreeting(): String {
+internal fun getTimeBasedGreeting(): String {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when (hour) {
         in 5..11 -> stringResource(R.string.greeting_good_morning)
@@ -77,6 +77,8 @@ fun LogInScreen(
     viewModel: LogInViewModel = hiltViewModel(),
     onUpdate: () -> Unit = {},
     routeToResume: () -> String?,
+    // A window's own pad, in place of the phone's with its notice before the last try and its lockout
+    pinScreen: (@Composable (LogInUiState, LogInViewModel) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = rememberPlatformContext()
@@ -155,7 +157,9 @@ fun LogInScreen(
     }
 
     // Switch between fingerprint and PIN screens
-    if (uiState.showPinInput) {
+    if (uiState.showPinInput && pinScreen != null) {
+        pinScreen(uiState, viewModel)
+    } else if (uiState.showPinInput) {
         // PIN Input Screen - completely different layout, no logo, no blur effect
         PinInputSection(
             isError = uiState.showError,
@@ -193,7 +197,7 @@ fun LogInScreen(
 
     // Wrong PIN Modal - show on PIN validation errors using universal InfoModal
     InfoModal(
-        isVisible = uiState.showWrongPinModal,
+        isVisible = uiState.showWrongPinModal && pinScreen == null,
         blursOwnContent = true,
         title = if (uiState.isLockedOut) stringResource(R.string.login_account_locked) else stringResource(R.string.security_warning_title),
         message = if (uiState.isLockedOut) {

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">검색</string>
+    <string name="desktop_phone_changed_title">휴대전화가 바뀌었습니다</string>
+    <string name="desktop_phone_changed_message">여기에서 본인이 한 일임을 확인하세요. 확인하기 전까지 이 컴퓨터는 휴대전화로부터 아무것도 받지 않습니다.</string>
+    <string name="desktop_update_required_message">이 버전으로는 더 이상 메시지를 보내거나 받을 수 없습니다. 기존 채팅은 계속 열 수 있습니다.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="other">%d개 선택됨</item>
+    </plurals>
     <string name="desktop_search_clear">검색 지우기</string>
     <string name="desktop_search_nothing">“%1$s”이(가) 포함된 채팅이나 메시지가 없습니다</string>
     <string name="desktop_new_person">새로운 사람과 채팅하려면 휴대폰의 Nyx에서 추가하세요. 그러면 채팅이 여기에 나타납니다.</string>
@@ -56,4 +62,19 @@
     <string name="desktop_unlink_title">이 컴퓨터의 연결을 해제할까요?</string>
     <string name="desktop_unlink_message">이 컴퓨터는 계정에서 나가고 Nyx는 여기에서 삭제됩니다. 이미 가지고 있는 메시지는 되돌릴 수 없습니다.</string>
     <string name="desktop_version">버전 %1$s</string>
+    <string name="desktop_lock_subtitle">Nyx를 열려면 PIN을 입력하세요.</string>
+    <string name="desktop_lock_wait">PIN을 너무 많이 틀렸습니다. 다시 시도할 수 있을 때까지</string>
+    <string name="desktop_lock_warning_title">한 번 남음</string>
+    <string name="desktop_lock_warning_message">PIN을 한 번 더 틀리면 Nyx가 한동안 잠깁니다. 천천히 입력하세요.</string>
+    <string name="desktop_view_once_title">휴대폰에서 여세요</string>
+    <string name="desktop_view_once_message">이 창은 스크린샷과 녹화를 막을 수 없으므로 한 번만 볼 수 있는 항목은 여기에서 열리지 않습니다.</string>
+    <string name="desktop_video_position">동영상 위치</string>
+    <string name="desktop_drop_title">놓으면 %1$s에게 보냅니다</string>
+    <string name="desktop_drop_note">보내기 전에 설명을 추가할 수 있습니다.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="other">사진 %d장 보내기</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="other">항목 %d개 보내기</item>
+    </plurals>
 </resources>

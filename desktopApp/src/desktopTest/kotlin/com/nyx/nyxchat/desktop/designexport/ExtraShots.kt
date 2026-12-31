@@ -60,7 +60,6 @@ internal fun paneShots(component: DesktopComponent) {
     val shots = listOf(
         PaneShot("chat", "media-links-files", "default", Destinations.conversationMediaRoute(Fake.alexChat), "com.nyx.nyxchat.ui.media.ConversationMediaScreen", "Everything shared in one chat, split into media, links and files."),
         PaneShot("groups", "group-members", "default", Destinations.groupMembersRoute(Fake.teamChat), "com.nyx.nyxchat.ui.groupmembers.GroupMembersScreen", "The members of a group: who is in it and who can be invited."),
-        PaneShot("home", "archived-chats", "default", Destinations.archivedChatsRoute(false), "com.nyx.nyxchat.ui.archive.ArchivedChatsScreen", "Chats the person moved out of the main list."),
         PaneShot("home", "hidden-chats", "default", Destinations.HIDDEN_CHATS, "com.nyx.nyxchat.ui.hidden.HiddenChatsScreen", "Chats that stay out of every list until the secret code reveals them."),
         PaneShot("settings", "change-pin", "default", Destinations.CHANGE_PIN, "com.nyx.nyxchat.ui.pinsetup.ChangePinScreen", "Changing the PIN: the current one first, then the new one twice."),
         PaneShot("settings", "duress-pin", "default", Destinations.DURESS_PIN, "com.nyx.nyxchat.ui.duress.DuressPinScreen", "Setting the second PIN that wipes the account when it is entered."),

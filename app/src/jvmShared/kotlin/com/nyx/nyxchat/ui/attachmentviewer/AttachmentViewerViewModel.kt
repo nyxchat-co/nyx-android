@@ -75,6 +75,9 @@ data class AttachmentViewerUiState(
     val viewOnce: Boolean = false,
     val message: ViewerMessage? = null,
     val sheet: ViewerSheet? = null,
+    val muted: Boolean = false,
+    /** A view-once item stays closed because this screen cannot be kept out of captures. */
+    val refusedHere: Boolean = false,
 ) {
     /** The item is not here: deleted under the viewer, or never in this conversation. */
     val isMissing: Boolean
@@ -267,6 +270,7 @@ class AttachmentViewerViewModel @Inject constructor(
         viewOnceAsked = true
         if (!viewOnceCapture.excluded) {
             viewOnceAllowed = false
+            _uiState.update { it.copy(refusedHere = true) }
             _transientMessages.tryEmit(R.string.attachment_viewer_view_once_capture)
             return
         }
@@ -390,6 +394,7 @@ class AttachmentViewerViewModel @Inject constructor(
     fun onToggleMute() {
         muted = !muted
         playback.setMuted(muted)
+        _uiState.update { it.copy(muted = muted) }
     }
 
     /**

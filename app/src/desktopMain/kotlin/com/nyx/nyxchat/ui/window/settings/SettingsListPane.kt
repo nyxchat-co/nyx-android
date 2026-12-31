@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,7 +67,7 @@ enum class SettingsTopic(val route: String) {
     }
 }
 
-private val TitleText = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.Normal, fontSize = 26.sp, lineHeight = 44.sp)
+private val TitleText = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.Normal, fontSize = 26.sp)
 private val AvatarCell = 42.dp
 
 /** The list of the Settings section: our profile on top, then the sections, the [open] one marked if any is. */
@@ -77,7 +79,7 @@ fun SettingsListPane(open: SettingsTopic?, viewModel: SettingsViewModel, onOpen:
             text = stringResource(R.string.settings_title),
             style = TitleText.copy(letterSpacing = tracked((-1.3).sp)),
             color = NyxTheme.colors.content,
-            modifier = Modifier.padding(start = 18.dp, top = 10.dp, end = 10.dp).semantics { heading() },
+            modifier = Modifier.padding(start = 18.dp, top = 10.dp, end = 10.dp).heightIn(min = 44.dp).wrapContentHeight().semantics { heading() },
         )
         RowList {
             item(key = SettingsTopic.PROFILE) {

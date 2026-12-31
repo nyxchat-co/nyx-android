@@ -576,6 +576,7 @@ class LogInViewModelTest {
             "string:${R.string.login_lockout_message}:plural:${R.plurals.lockout_seconds}:30",
             viewModel.uiState.value.lockoutMessage,
         )
+        assertEquals(30L, viewModel.uiState.value.lockoutSeconds)
     }
 
     @Test
