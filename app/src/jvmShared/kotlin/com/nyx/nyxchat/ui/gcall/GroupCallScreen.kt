@@ -390,7 +390,7 @@ private fun PeopleSheet(tiles: List<TileModel>, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
             ) {
                 AvatarImage(name = tile.name, seed = tile.seed, avatar = tile.avatar, size = 40.dp, cornerRadius = 20.dp, contentDescription = null)
-                Text(text = tile.label, style = MaterialTheme.typography.bodyLarge, color = NyxTheme.colors.content, modifier = Modifier.weight(1f), maxLines = 1)
+                TileLabel(tile, MaterialTheme.typography.bodyLarge, Modifier.weight(1f))
                 if (tile.muted) NyxIcon(glyph = NyxIcons.MicrophoneOffFilled, contentDescription = stringResource(R.string.gcall_muted), modifier = Modifier.size(20.dp), tint = NyxTheme.colors.content)
             }
         }

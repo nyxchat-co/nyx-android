@@ -349,13 +349,14 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
     private fun remoteLeft(pid: String): Boolean {
         val s = session ?: return false
         val known = s.remotes.remove(pid) != null
-        s.asked.remove(pid)
+        val asked = s.asked.remove(pid) != null
         val own = s.siblings.remove(pid)
         if (!s.strangers.remove(pid) && !known && !own) return false
-        if (s.alone) {
-            waitForSomeone(s)
-            leaveIfOver(s)
-        }
+        // The wait for a proof did not run while our own device was there
+        if (own) waitForProof(s)
+        if (s.alone) waitForSomeone(s)
+        if (asked) waitForReturn(s)
+        if (s.alone) leaveIfOver(s)
         return true
     }
 
@@ -373,6 +374,13 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         s.proofAt = if (s.starter) null else clock() + GroupCallRules.NO_PROOF_MS
         // A room that comes back does not start the longer wait again
         if (s.proofEndsAt == null) s.proofEndsAt = clock() + GroupCallRules.NO_PROOF_ASKED_MS
+    }
+
+    /** A seat we asked for its key may only be reconnecting, so it gets the usual wait before we give the call up. */
+    private fun waitForReturn(s: Session) {
+        val until = clock() + GroupCallRules.EMPTY_ROOM_JOIN_MS
+        s.proofAt = s.proofAt?.coerceAtLeast(until)
+        s.emptyAt = s.emptyAt?.coerceAtLeast(until)
     }
 
     /** Alone in a call the group was told is over, nobody would ever come: every member's banner and Join are gone. */
@@ -457,7 +465,8 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
     private fun lowerSeen(other: GroupCall, seenAtMs: Long): Boolean {
         val s = session ?: return false
         if (!s.starter || !phase.isLive() || other.groupId != s.groupId || other.callId >= s.callId) return false
-        if (seenAtMs - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty() || s.siblings.isNotEmpty()) return false
+        // Our own other device does not keep us here: it would hold this phone in the call with the higher id
+        if (seenAtMs - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
         end(null, tell = true)
         emit(GroupCallEffect.JoinLower(other, s.micMuted))
         return true
@@ -550,7 +559,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         val now = clock()
         when {
             phase == GroupCallPhase.ACTIVE && s.alone && !s.met && s.emptyAt?.let { now >= it } == true -> return leaveEmptyRoom(s, tell = true)
-            phase == GroupCallPhase.ACTIVE && !s.met && s.proofAt?.let { now >= it } == true && (s.asked.isEmpty() || now >= checkNotNull(s.proofEndsAt)) ->
+            phase == GroupCallPhase.ACTIVE && !s.met && s.siblings.isEmpty() && s.proofAt?.let { now >= it } == true && (s.asked.isEmpty() || now >= checkNotNull(s.proofEndsAt)) ->
                 return leaveUnproven(s)
             phase == GroupCallPhase.JOINING || phase == GroupCallPhase.RECONNECTING -> {
                 if (s.deadline?.let { now >= it } == true) return end(GroupCallFailure.UNAVAILABLE, tell = false)

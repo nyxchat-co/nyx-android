@@ -120,10 +120,15 @@ sealed interface GroupCallEvent {
     data object ScreenShareEnded : GroupCallEvent
 
     /** A key of [pid] opened in the session with [seatDid], a seat of the member [memberDid]: the participant may be shown. */
-    data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : GroupCallEvent
+    data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : GroupCallEvent {
+        // The DIDs name a person
+        override fun toString(): String = "Proven"
+    }
 
     /** This linked device asked [pid], the main device's seat of the member [memberDid], for its key. */
-    data class Asked(val pid: String, val memberDid: String) : GroupCallEvent
+    data class Asked(val pid: String, val memberDid: String) : GroupCallEvent {
+        override fun toString(): String = "Asked"
+    }
 
     data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
@@ -89,15 +90,25 @@ internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: 
                     tint = NyxTheme.colors.content,
                 )
             }
-            Text(
-                text = tile.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = NyxTheme.colors.content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = Dimensions.spacingXSmall),
-            )
+            TileLabel(tile, MaterialTheme.typography.labelMedium, Modifier.padding(start = Dimensions.spacingXSmall))
         }
+    }
+}
+
+/** The label of a tile on one line. Where it is too long the name is shortened, and what the label says beside the name stays whole. */
+@Composable
+internal fun TileLabel(tile: TileModel, style: TextStyle, modifier: Modifier = Modifier) {
+    val at = if (tile.label == tile.name) -1 else tile.label.indexOf(tile.name)
+    val color = NyxTheme.colors.content
+    if (at < 0) {
+        Text(text = tile.label, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        return
+    }
+    // Read by a screen reader as one label
+    Row(modifier.semantics(mergeDescendants = true) {}) {
+        if (at > 0) Text(text = tile.label.substring(0, at), style = style, color = color, maxLines = 1)
+        Text(text = tile.name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text = tile.label.substring(at + tile.name.length), style = style, color = color, maxLines = 1)
     }
 }
 
