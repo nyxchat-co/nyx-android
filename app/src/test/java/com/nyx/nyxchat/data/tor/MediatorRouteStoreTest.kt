@@ -91,6 +91,36 @@ class MediatorRouteStoreTest {
     }
 
     @Test
+    fun `a raise that was not written is written again when asked for`() {
+        val store = routeStore(preferences = preferences)
+        assertTrue(store.storeRaise())
+        preferences.commitFails = true
+        assertFalse(store.setLevel(PrivacyLevel.TOR))
+        assertFalse(store.storeRaise())
+
+        preferences.commitFails = false
+
+        assertTrue(store.storeRaise())
+        assertEquals(PrivacyLevel.TOR, MediatorRouteStore(preferences).level.value)
+    }
+
+    @Test
+    fun `a level that could not be read is a guess until one is stored, and an install that chose none guesses nothing`() {
+        assertFalse(MediatorRouteStore(preferences).isLevelGuessed)
+        preferences.values[MediatorRouteStore.KEY_PRIVACY_LEVEL] = "yes"
+        assertTrue(MediatorRouteStore(preferences).isLevelGuessed)
+        preferences.readFails = true
+        val store = MediatorRouteStore(preferences)
+        assertTrue(store.isLevelGuessed)
+
+        preferences.readFails = false
+        assertTrue(store.setLevel(PrivacyLevel.STANDARD))
+
+        assertFalse(store.isLevelGuessed)
+        assertFalse(MediatorRouteStore(preferences).isLevelGuessed)
+    }
+
+    @Test
     fun `an accepted onion AUTH writes nothing of the route when the turning on was stored or Tor is off`() {
         val store = MediatorRouteStore(preferences)
 

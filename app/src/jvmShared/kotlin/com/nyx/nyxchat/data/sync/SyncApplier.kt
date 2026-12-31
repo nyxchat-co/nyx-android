@@ -66,6 +66,7 @@ class SyncApplier internal constructor(
             return
         }
         val receiverIsMain = directory.isMain()
+        var untaken: LevelNotTaken? = null
         for (item in SyncWire.parse(body)) {
             if (!SyncRules.mayTravel(item.t, senderIsMain = device.main, receiverIsMain = receiverIsMain)) {
                 Logger.d(TAG, "Sync item dropped: its sender may not send it")
@@ -79,8 +80,14 @@ class SyncApplier internal constructor(
                 Logger.w(TAG, "Sync item dropped: a member list from a linked device")
                 continue
             }
-            take(device, item)
+            try {
+                take(device, item)
+            } catch (e: LevelNotTaken) {
+                untaken = e
+            }
         }
+        // Thrown with the rest of the frame in: the journal runs the frame again, a bounded number of times, and every item is idempotent
+        untaken?.let { throw it }
     }
 
     /**
@@ -125,11 +132,32 @@ class SyncApplier internal constructor(
 
     private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings) {
         val fromMain = device?.main == true
+        var untaken: LevelNotTaken? = null
         // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
-        if (fromMain) item.level?.let { store.takeMainLevel(it, item.rev) }
-        applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item) }
+        if (fromMain) {
+            try {
+                item.level?.let { store.takeMainLevel(it, item.rev) }
+            } catch (e: LevelNotTaken) {
+                untaken = e
+            }
+        }
+        applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
+            if (!fromMain) item.name?.takeIf { it.isNotBlank() }?.let { renameQueued(it) }
+            store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item)
+        }
+        untaken?.let { throw it }
         // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers
         if (device?.main == false && item.level != null && directory.isMain()) store.tellLevel()
+    }
+
+    /** A `settings` item still queued with another name would take a linked device's rename back, under the rev of an answer. */
+    private suspend fun renameQueued(name: String) {
+        for (device in dao.ownDevices()) {
+            for (row in dao.syncItemsOf(device.id)) {
+                val queued = SyncWire.parseItem(row.item) as? SyncItem.Settings ?: continue
+                if (queued.name != null && queued.name != name) dao.rewriteSyncItem(row.id, SyncWire.encode(SyncItem.Settings(queued.rev, name, queued.level)).toString())
+            }
+        }
     }
 
     /** A member list names who may write in a group, so only the main device's is taken. */
