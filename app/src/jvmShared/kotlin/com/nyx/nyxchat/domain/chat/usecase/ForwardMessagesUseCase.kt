@@ -5,9 +5,9 @@ import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.ForwardAttachmentRepository
 import com.nyx.nyxchat.domain.chat.ForwardRules
+import com.nyx.nyxchat.domain.chat.ourDidIn
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
-import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageText
@@ -137,7 +137,7 @@ class ForwardMessagesUseCase @Inject constructor(
         val targets = targetIds.mapNotNull { id -> messageRepository.getConversationById(id)?.takeIf(ForwardRules::acceptsForward) }
         if (targets.isEmpty()) throw AppError.ValidationError("None of the chats takes a forward", field = FIELD_TARGETS)
 
-        val sends = targets.mapNotNull { target -> ourDidIn(target)?.let { target to it } }
+        val sends = targets.mapNotNull { target -> groupRepository.ourDidIn(target)?.let { target to it } }
         scope.launch { storeThenSend(sends, messages, comment) }
         return ForwardResult(targets = targets.size, refusedTargets = targetIds.size - targets.size)
     }
@@ -235,11 +235,5 @@ class ForwardMessagesUseCase @Inject constructor(
         } catch (e: Exception) {
             Logger.w(TAG, "Notification permission not requested: ${e.javaClass.simpleName}")
         }
-    }
-
-    /** Our DID in [conversation]: the one the user is the participant under, or the group DID; null when it has none. */
-    private suspend fun ourDidIn(conversation: Conversation): String? = when (conversation.type) {
-        ConversationType.GROUP -> groupRepository.getOurGroupDid(conversation.id)
-        else -> conversation.participants.firstOrNull { it.isCurrentUser }?.userId
     }
 }

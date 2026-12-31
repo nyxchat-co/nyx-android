@@ -81,15 +81,20 @@ internal suspend fun MessageRepositoryImpl.route(message: Message, arrivedOfflin
  * packed, no outbox row is written and no socket is used. The other devices of the account are
  * told through the sync outbox, which writes nothing for an account of one device.
  */
-internal suspend fun MessageRepositoryImpl.keepNote(message: Message): Message {
+internal suspend fun MessageRepositoryImpl.keepNote(message: Message): Message = storeNote(message).also { syncNote(it) }
+
+/** The rows of [keepNote]. */
+internal suspend fun MessageRepositoryImpl.storeNote(message: Message): Message {
     val note = message.copy(status = MessageStatus.SENT)
     transaction {
         storeMessage(note, received = false)
         conversationDao.updateTimestamp(note.conversationId, note.timestamp, clock())
     }
-    sync.get().sent(note.conversationId, chatEnvelope(note), note.timestamp)
     return note
 }
+
+/** The copy of [note] for our other devices. */
+internal suspend fun MessageRepositoryImpl.syncNote(note: Message) = sync.get().sent(note.conversationId, chatEnvelope(note), note.timestamp)
 
 /**
  * Writes [message] and the thumbnail of its link preview, if it has one, in one transaction.

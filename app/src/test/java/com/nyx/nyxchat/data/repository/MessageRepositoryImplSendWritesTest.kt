@@ -139,6 +139,20 @@ class MessageRepositoryImplSendWritesTest {
     }
 
     @Test
+    fun `messages stored for sending are written SENDING and leave only when asked, one by one`() = runTest {
+        val stored = repository.storeForSending(listOf(message(DIRECT_ID), message(GROUP_ID).copy(id = "message-2", wireId = "message-2")))
+
+        assertEquals(listOf(MessageStatus.SENDING, MessageStatus.SENDING), stored.map { it.status })
+        verify(messageDao, times(2)).insertMessage(any())
+        verify(webSocketRepository, never()).sendRouted(any())
+
+        whenever(messageDao.getMessageById(MESSAGE_ID)).thenReturn(MessageMapper.toEntity(stored.first()))
+        repository.sendStored(MESSAGE_ID)
+
+        verify(webSocketRepository).sendRouted(routed("forward:$BOB_DID"))
+    }
+
+    @Test
     fun `a whistle message is not written on the main socket`() = runTest {
         repository.sendMessage(message(WHISTLE_ID))
 

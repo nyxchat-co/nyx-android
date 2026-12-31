@@ -157,12 +157,71 @@ class TransferStore @Inject constructor(
      *
      * @return false, writing nothing, when the row is gone or no longer the writer's
      */
-    suspend fun update(item: AttachmentEntity, from: String, preview: AttachmentPreviewEntity? = null): Boolean = transaction {
-        val row = attachmentDao.getAttachment(item.id) ?: return@transaction false
-        if (row.transferState != from || messageDao.getMessageById(row.messageId)?.status !in WRITABLE_MESSAGE_STATES) return@transaction false
-        if (attachmentDao.updateAttachment(item.copy(conversationId = row.conversationId, messageTimestamp = row.messageTimestamp)) == 0) return@transaction false
+    suspend fun update(item: AttachmentEntity, from: String, preview: AttachmentPreviewEntity? = null): Boolean = transaction { write(item, from, preview) }
+
+    private suspend fun write(item: AttachmentEntity, from: String, preview: AttachmentPreviewEntity?): Boolean {
+        val row = attachmentDao.getAttachment(item.id) ?: return false
+        if (row.transferState != from || messageDao.getMessageById(row.messageId)?.status !in WRITABLE_MESSAGE_STATES) return false
+        if (attachmentDao.updateAttachment(item.copy(conversationId = row.conversationId, messageTimestamp = row.messageTimestamp)) == 0) return false
         preview?.let { attachmentDao.insertPreview(it) }
-        true
+        return true
+    }
+
+    /**
+     * Sets the file [itemId] is encrypted into, or takes it back, on its row as it now is, while it is `PREPARING`.
+     * The rest of the row stays as stored: another preparation may have given it a copy to read ([encrypted]).
+     */
+    suspend fun nameFile(itemId: String, localFile: String?): Boolean = transaction {
+        val row = attachmentDao.getAttachment(itemId) ?: return@transaction false
+        write(row.copy(localFile = localFile), from = TransferState.PREPARING.name, preview = null)
+    }
+
+    /**
+     * The other `PREPARING` items that are to read the picked source of [item], of the same kind and in chats with
+     * people: one share sent to several chats. A copy of [item]'s ciphertext stands in for the source in each
+     * ([encrypted]). None for a whistle thread's item, on either side: it is prepared to a geometry of its own.
+     * [item]'s own message may be gone by now, deleted while it was prepared: the others still take their copy.
+     */
+    suspend fun sameSourceAs(item: AttachmentEntity): List<String> {
+        val source = pickedSourceOf(item) ?: return emptyList()
+        if (conversationTypeOf(item.messageId) == ConversationType.WHISTLE) return emptyList()
+        return attachmentDao.getPreparingFrom(source, item.kind)
+            .filter { it.id != item.id && conversationTypeOf(it.messageId).let { type -> type != null && type != ConversationType.WHISTLE } }
+            .map { it.id }
+    }
+
+    /**
+     * @property stored whether the item itself moved to `ENCRYPTED`
+     * @property unused the files no row names now: copies no item took, and a copy the item was given while it was
+     *   read from its source
+     */
+    class Encrypted(val stored: Boolean, val unused: List<String>)
+
+    /**
+     * [item] as its preparation from [source] left it, stored as [update] does from `PREPARING`, and in the same
+     * transaction each of [copies], a copy of its file by the id of an item [sameSourceAs] named, takes the place of
+     * [source] in that item: the copy's name, [item]'s key and padded size, which read it, what the preparation found
+     * of the content, and [preview]. The copies are given whether or not [item] itself is still wanted, so a message
+     * cancelled or deleted while it was prepared takes nothing from the others.
+     */
+    suspend fun encrypted(item: AttachmentEntity, source: String?, preview: AttachmentPreviewEntity?, copies: Map<String, String>): Encrypted = transaction {
+        val given = attachmentDao.getAttachment(item.id)?.sourceUri?.takeIf { it != source && AttachmentFileStore.isLocalFileName(it) }
+        val stored = write(item, from = TransferState.PREPARING.name, preview = preview)
+        val unused = copies.filterNot { (id, copy) ->
+            val row = attachmentDao.getAttachment(id)?.takeIf { it.sourceUri == source } ?: return@filterNot false
+            val pointed = row.copy(
+                mediaType = item.mediaType,
+                size = item.size,
+                paddedSize = item.paddedSize,
+                width = item.width,
+                height = item.height,
+                durationMs = item.durationMs,
+                blobKey = item.blobKey?.copyOf(),
+                sourceUri = copy,
+            )
+            write(pointed, from = TransferState.PREPARING.name, preview = preview?.copy(attachmentId = id))
+        }.values
+        Encrypted(stored, unused.toList() + listOfNotNull(given.takeIf { stored }))
     }
 
     /**

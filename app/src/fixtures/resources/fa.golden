@@ -1421,6 +1421,7 @@ s settings_title=تنظیمات
 s share_error_cannot_share=این مورد قابل اشتراک‌گذاری نیست
 s share_target_empty_subtitle=فقط گفتگوهای فعال می‌توانند اشتراک‌گذاری را بپذیرند. اول یک چت شروع کنید، بعد دوباره اشتراک‌گذاری کنید.
 s share_target_empty_title=گفتگویی برای اشتراک‌گذاری نیست
+s share_target_select=انتخاب
 s share_target_title=اشتراک‌گذاری با
 s site_language=en
 s storage_actions_title=آزاد کردن فضا

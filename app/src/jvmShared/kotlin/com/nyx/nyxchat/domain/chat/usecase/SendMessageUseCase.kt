@@ -76,7 +76,7 @@ class SendMessageUseCase @Inject constructor(
     /** The first half of a send in an act on several chats: the message is stored as on its way, for [send]. */
     suspend fun store(params: SendMessageParams): Message {
         val message = messageOf(params)
-        return scope.async { messageRepository.storeToSend(message) }.await()
+        return scope.async { messageRepository.storeForSending(listOf(message)).single() }.await()
     }
 
     /** Sends a message [store] stored. */

@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">Teilen mit</string>
+    <string name="share_target_select">Auswählen</string>
     <string name="share_target_empty_title">Keine Unterhaltungen zum Teilen</string>
     <string name="share_target_empty_subtitle">Nur aktive Unterhaltungen können Inhalte annehmen. Starte zuerst einen Chat und teile dann erneut.</string>
     <string name="share_error_cannot_share">Das lässt sich nicht teilen</string>

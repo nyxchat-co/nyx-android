@@ -82,10 +82,21 @@ interface MessageRepository {
      */
     suspend fun sendMessage(message: Message): Message
 
-    /** The first half of [sendMessage]: stores [message] as on its way without sending it, for an act on several chats. */
-    suspend fun storeToSend(message: Message): Message
+    /**
+     * Stores each of [messages], new messages of ours, as [sendMessage] would, all in one transaction, and sends none:
+     * [sendStored] does, one at a time. A text that goes to several chats is written for every chat before it leaves
+     * for the first, so a closed or locked app loses none: a row left `SENDING` is settled and sent again as any other.
+     *
+     * @return the messages as stored, in the order given
+     */
+    suspend fun storeForSending(messages: List<Message>): List<Message>
 
-    /** Sends a message [storeToSend] stored, unless it was sent or removed meanwhile. */
+    /**
+     * The first send of a message [storeForSending] wrote, as [sendMessage] sends one. One that is no longer
+     * `SENDING`, a note to self among them, is left as it is.
+     *
+     * @return the message with the status it ended in, or null when it is gone
+     */
     suspend fun sendStored(messageId: String): Message?
 
     /**

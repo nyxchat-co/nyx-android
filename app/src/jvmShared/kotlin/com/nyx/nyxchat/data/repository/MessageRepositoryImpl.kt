@@ -396,45 +396,58 @@ class MessageRepositoryImpl internal constructor(
     /** Whether [conversationId] is a note-to-self conversation, by its stored type. */
     internal suspend fun isNoteToSelf(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
 
-    override suspend fun storeToSend(message: Message): Message {
-        if (isNoteToSelf(message.conversationId)) return keepNote(message)
-        return tracked(message.id) { storeSending(message) }
+    private suspend fun sendToConversation(message: Message): Message = tracked(message.id) { firstSend(storeSending(message)) }
+
+    override suspend fun storeForSending(messages: List<Message>): List<Message> {
+        val stored = transaction { messages.map { if (isNoteToSelf(it.conversationId)) storeNote(it) else storeSending(it) } }
+        // A note's copy for our other devices leaves once every row is written
+        stored.filter { it.status == MessageStatus.SENT }.forEach { note ->
+            try {
+                syncNote(note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Every row is written: a throw now would have the caller write them all again. The type only.
+                Logger.w(TAG, "A note's copy was not queued: ${e.javaClass.simpleName}")
+            }
+        }
+        return stored
     }
 
     override suspend fun sendStored(messageId: String): Message? = tracked(messageId) { holders ->
-        val message = getMessage(messageId) ?: return@tracked null
-        // Cancelled or sent meanwhile, or a flush of its mailbox has it now
+        val row = messageDao.getMessageById(messageId) ?: return@tracked null
+        val message = MessageMapper.toDomainModel(row)
+        // A retry or another send holds it, or it left SENDING: nothing of ours to do
         if (holders > 1 || message.status != MessageStatus.SENDING) return@tracked message
         firstSend(message)
     }
 
-    private suspend fun sendToConversation(message: Message): Message = tracked(message.id) { firstSend(storeSending(message)) }
-
-    /** Stores [message] as on its way, under the lifetime the chat has now: its clock starts when the mediator takes it. */
+    /** Writes [message] `SENDING` and moves its conversation up. */
     private suspend fun storeSending(message: Message): Message {
-        val sending = message.copy(status = MessageStatus.SENDING, ttlSecs = message.ttlSecs ?: MessageControlOps.lifetimeOf(conversationDao.getConversationById(message.conversationId)))
-        storeMessage(sending, received = false)
+        // Store message locally with SENDING status, under the lifetime the chat has now: its clock
+        // starts when the mediator takes it
+        val messageWithSendingStatus = message.copy(status = MessageStatus.SENDING, ttlSecs = message.ttlSecs ?: MessageControlOps.lifetimeOf(conversationDao.getConversationById(message.conversationId)))
+        storeMessage(messageWithSendingStatus, received = false)
 
         conversationDao.updateTimestamp(message.conversationId, message.timestamp, clock())
-        return sending
+        return messageWithSendingStatus
     }
 
-    /** The first send of a stored message. The caller holds it in [tracked]. */
-    private suspend fun firstSend(messageWithSendingStatus: Message): Message {
+    /** The first send of [message], a row written `SENDING`; called inside [tracked]. */
+    private suspend fun firstSend(message: Message): Message {
         // A whistle that is still PENDING has the opener DID as its only recipient, and nothing but
         // the open is ever packed to it. The row stays queued as it is and goes out after the
         // accept ([flushWhistleQueue]).
-        if (isPendingWhistle(messageWithSendingStatus.conversationId)) {
+        if (isPendingWhistle(message.conversationId)) {
             Logger.i(TAG, "Message queued: the whistle is still pending")
-            return messageWithSendingStatus
+            return message
         }
 
-        val id = messageWithSendingStatus.id
-        firstSends += id
+        firstSends += message.id
         return try {
-            dispatch(messageWithSendingStatus)
+            dispatch(message)
         } finally {
-            firstSends -= id
+            firstSends -= message.id
         }
     }
 

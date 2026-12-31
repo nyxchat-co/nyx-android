@@ -118,6 +118,12 @@ import javax.inject.Inject
  * is given back. A copy that is gone fails as "Source no longer available"; one that does not open
  * fails for good.
  *
+ * **One source in several chats** ("Share to"). The `PREPARING` items of chats with people that name the same
+ * picked source, of the same kind, are prepared once: when the first is `ENCRYPTED`, each of the others is given,
+ * in the same transaction, a copy of its file to read in place of the source, as this device's own copy above
+ * ([TransferStore.encrypted]). So the read grant is needed for one preparation alone, and each chat still gets a
+ * key and a file of its own. An item that fails, or is stopped, leaves the others reading the source.
+ *
  * No URI, file name, key or digest reaches a log, nor a photo's or a video's dimensions, length or
  * thumbnail.
  */
@@ -135,14 +141,16 @@ class ItemPreparer @Inject constructor(
 ) {
     /** Prepares [item], a `PREPARING` row. */
     suspend fun prepare(item: AttachmentEntity): PrepareOutcome {
-        val sourceUri = item.sourceUri
+        // The row as it now is: another chat's preparation of the same source may have given it a copy to read
+        val row = store.item(item.id)?.takeIf { it.transferState == TransferState.PREPARING.name } ?: return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
+        val sourceUri = row.sourceUri
         val ownCopy = sourceUri != null && AttachmentFileStore.isLocalFileName(sourceUri)
         // This device's own copy was prepared once already, whatever its kind: it is only encrypted again
-        if (!ownCopy && item.kind !in PICKED_KINDS) return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
+        if (!ownCopy && row.kind !in PICKED_KINDS) return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
         if (sourceUri == null) return PrepareOutcome.Failed(SendFailure.SOURCE_GONE)
 
-        val named = item.copy(localFile = item.localFile ?: files.newLocalFileName())
-        if (named.localFile != item.localFile && !store.update(named, from = TransferState.PREPARING.name)) return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
+        val named = row.copy(localFile = row.localFile ?: files.newLocalFileName())
+        if (named.localFile != row.localFile && !store.nameFile(row.id, named.localFile)) return PrepareOutcome.Failed(SendFailure.PREPARE_FAILED)
         val file = files.fileFor(named.localFile!!)
         val source = if (ownCopy) OwnCopy(sourceUri, named) else Picked(sourceUri)
 
@@ -184,7 +192,9 @@ class ItemPreparer @Inject constructor(
         }
         if (outcome !is PrepareOutcome.Prepared) {
             withContext(NonCancellable + ioDispatcher) { file.delete() }
-            store.update(named.copy(localFile = null), from = TransferState.PREPARING.name)
+            store.nameFile(row.id, null)
+            // It was given a copy while its source was read: the next try reads that
+            if (store.item(row.id)?.sourceUri.let { it != null && it != sourceUri }) return PrepareOutcome.Retry(0)
         }
         return outcome
     }
@@ -224,7 +234,7 @@ class ItemPreparer @Inject constructor(
             transferState = TransferState.ENCRYPTED.name,
             transferredBytes = 0,
         )
-        if (!store.update(prepared, from = TransferState.PREPARING.name, preview = preview)) {
+        if (!storeWithCopies(item, prepared, preview, job)) {
             // Cancelled, deleted or failed meanwhile: nothing will name the file or the key
             key.fill(0)
             file.delete()
@@ -232,6 +242,36 @@ class ItemPreparer @Inject constructor(
         }
         source.release()
         return PrepareOutcome.Prepared(prepared)
+    }
+
+    /**
+     * Stores [prepared], and gives each item that is still to read the source of [item] a copy of the file just
+     * written ([TransferStore.encrypted]). A copy that cannot be made leaves its item reading the source.
+     *
+     * @return whether [prepared] itself was stored
+     */
+    private suspend fun storeWithCopies(item: AttachmentEntity, prepared: AttachmentEntity, preview: AttachmentPreviewEntity?, job: Job): Boolean {
+        val copies = mutableMapOf<String, String>()
+        var unused: List<String>? = null
+        var stored = false
+        try {
+            for (id in store.sameSourceAs(item)) {
+                stopIfEnded(job)
+                files.copyOf(prepared.localFile!!)?.let { copies[id] = it }
+            }
+            // Copying a video for several chats takes a while: no row is written once the session has ended
+            stopIfEnded(job)
+            // Uncancellable: a commit that was not heard of would have its copies deleted from under their rows
+            withContext(NonCancellable) {
+                val result = store.encrypted(prepared, item.sourceUri, preview, copies)
+                unused = result.unused
+                stored = result.stored
+            }
+        } finally {
+            withContext(NonCancellable) { files.deleteFiles(unused ?: copies.values) }
+            copies.values.forEach(files::release)
+        }
+        return stored
     }
 
     /**
