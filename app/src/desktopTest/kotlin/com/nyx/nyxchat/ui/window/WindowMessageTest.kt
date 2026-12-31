@@ -66,15 +66,15 @@ class WindowMessageTest {
 
     private var above by mutableStateOf(0.dp)
 
-    private fun message(direction: LayoutDirection = LayoutDirection.Ltr, body: ComposeUiTest.() -> Unit) = runComposeUiTest {
+    private fun message(direction: LayoutDirection = LayoutDirection.Ltr, own: Boolean = false, text: String = "Hello", body: ComposeUiTest.() -> Unit) = runComposeUiTest {
         setContent {
             MyApplicationTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     WindowMenuHost(remember { window }) {
                         Box(Modifier.padding(top = above).width(700.dp).testTag(ROW)) {
-                            WindowMessage(menu = { menu }, own = false) { onMenu ->
+                            WindowMessage(menu = { menu }, own = own) { onMenu ->
                                 SelectableMessage(selecting = false, selected = false, onStart = { done += "start" }, onToggle = {}, onMenu = onMenu) {
-                                    OtherMessageRow(content = "Hello", time = "10:00", startsRun = true)
+                                    OtherMessageRow(content = text, time = "10:00", startsRun = true)
                                 }
                             }
                         }
@@ -163,6 +163,31 @@ class WindowMessageTest {
     }
 
     @Test
+    fun `what the buttons of a received message open goes back over its bubble`() = message(text = LONG) {
+        listOf("React" to "👍", "More options" to "Select messages").forEach { (button, choice) ->
+            onNodeWithText(LONG).performMouseInput { moveTo(center) }
+            val pressed = onAllNodesWithContentDescription(button)[0]
+            val point = pressed.fetchSemanticsNode().boundsInRoot.center
+            pressed.performClick()
+
+            val opened = onNodeWithText(choice).fetchSemanticsNode().boundsInRoot
+            assertTrue("$button: $opened stands after $point", opened.right <= point.x)
+            window.close()
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `the menu of a short received message starts no earlier than its bubble`() = message {
+        onNodeWithText("Hello").performMouseInput { moveTo(center) }
+        onAllNodesWithContentDescription("More options")[0].performClick()
+
+        val bubble = window.open!!.anchor.bounds
+        val menu = onNodeWithText("Copy").fetchSemanticsNode().boundsInRoot
+        assertTrue("$menu starts before $bubble", menu.left >= bubble.left)
+    }
+
+    @Test
     fun `the menu goes when its message moves`() = message {
         onNodeWithText("Hello").performMouseInput { rightClick() }
         onNodeWithText("Select messages").assertExists()
@@ -193,5 +218,6 @@ class WindowMessageTest {
 
     private companion object {
         const val ROW = "row"
+        const val LONG = "A message long enough for the menu to fit over its own bubble"
     }
 }
