@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetShareAvatarUseCase
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -55,7 +56,7 @@ class ContactInfoViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(capabilities: PlatformCapabilities = PlatformCapabilities) = ContactInfoViewModel("chat", GetContactSecurityUseCase(verification), ConfirmDigitsMatchUseCase(verification), ClearContactVerificationUseCase(verification), SetContactNicknameUseCase(contacts), setShareAvatar, pictures, capabilities)
+    private fun viewModel(capabilities: PlatformCapabilities = PlatformCapabilities) = ContactInfoViewModel("chat", GetContactSecurityUseCase(verification), ConfirmDigitsMatchUseCase(verification), ClearContactVerificationUseCase(verification), SetContactNicknameUseCase(contacts, CoroutineScope(Dispatchers.Unconfined)), setShareAvatar, pictures, capabilities)
 
     @Test
     fun `should read the security of the chat and start with Advanced closed`() = runTest {

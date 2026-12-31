@@ -23,8 +23,8 @@ class ContactPictureReadersTest {
                 "AvatarEntities.kt", "ContactPictureDao.kt", "AppDatabase.kt", "Migrations.kt", "DatabaseModule.kt", "DaoModule.kt",
                 // The revision, never the bytes
                 "ConversationDao.kt",
-                // Shown, and carried in the archive
-                "AvatarFetcher.kt", "ExportScope.kt",
+                // Shown, set by the user, and carried in the archive
+                "AvatarFetcher.kt", "ContactRepositoryImpl.kt", "ExportScope.kt",
             ),
             filesNaming("contact_pictures|ContactPictureDao|ContactPictureEntity|contactPictureDao"),
         )

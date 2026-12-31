@@ -42,7 +42,7 @@ class ContactRepositoryImplTest {
         on { observeVisibleContactFaces() } doAnswer { flowOf(faces) }
     }
 
-    private fun repository() = ContactRepositoryImpl(contactDao, conversationDao)
+    private fun repository() = ContactRepositoryImpl(contactDao, conversationDao, mock(), mock())
 
     @Test
     fun `should file a new contact under the conversation it came from`() = runTest {
