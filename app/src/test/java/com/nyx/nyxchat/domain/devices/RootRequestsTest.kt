@@ -52,6 +52,8 @@ class RootRequestsTest {
         override fun remember(level: PrivacyLevel, rev: Long) {
             told = level
         }
+
+        override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit
     }
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 

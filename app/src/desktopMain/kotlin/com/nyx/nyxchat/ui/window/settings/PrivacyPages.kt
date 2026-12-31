@@ -40,6 +40,7 @@ import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.settings.SettingsUiState
 import com.nyx.nyxchat.ui.settings.SettingsViewModel
+import com.nyx.nyxchat.ui.settings.tor.LowerOnMainNote
 import com.nyx.nyxchat.ui.settings.tor.MaxAnonymityOptions
 import com.nyx.nyxchat.ui.settings.tor.ResetTorOptions
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsEffects
@@ -103,6 +104,12 @@ internal fun PrivacyPage(
     level.pendingLevel?.let { pending ->
         BottomSheetModal(title = stringResource(R.string.max_anonymity_title), onDismiss = tor::onLevelDismissed) {
             MaxAnonymityOptions(entering = pending.maxAnonymity, onConfirm = tor::onLevelConfirmed, onCancel = tor::onLevelDismissed)
+        }
+    }
+
+    if (level.showLowerOnMain) {
+        BottomSheetModal(title = stringResource(R.string.privacy_level_title), onDismiss = tor::onLowerOnMainDismissed) {
+            LowerOnMainNote(onClose = tor::onLowerOnMainDismissed, message = R.string.desktop_privacy_lower_on_phone)
         }
     }
 }

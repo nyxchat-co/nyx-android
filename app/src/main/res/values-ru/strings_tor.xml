@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx уже несколько минут не может подключиться приватным путём. Ваши сообщения ждут и будут отправлены, когда он подключится.</string>
     <string name="tor_offer_switch_body">Вы можете перейти на «Стандартный» и отправить их сейчас. Тогда наш сервер и ваша сеть смогут видеть, откуда вы подключаетесь. Сообщения остаются защищены сквозным шифрованием.</string>
     <string name="tor_offer_main_device">Уровень приватности задаётся на основном устройстве.</string>
+    <string name="privacy_lower_on_main">Сначала понизьте уровень приватности на основном устройстве. После этого его можно выбрать здесь.</string>
+    <string name="desktop_privacy_lower_on_phone">Сначала понизьте уровень приватности на телефоне. После этого его можно выбрать здесь.</string>
     <string name="tor_offer_wait">Подождать</string>
     <string name="tor_offer_switch">Перейти на «Стандартный»</string>
     <string name="tor_offer_privacy_settings">Приватность</string>

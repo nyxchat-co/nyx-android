@@ -16,8 +16,15 @@ class StoredMainDeviceLevel @Inject constructor(
         get() = held()?.second
 
     override fun remember(level: PrivacyLevel, rev: Long) {
-        if (rev > (held()?.first ?: Long.MIN_VALUE)) preferences.saveString(KEY, "$rev ${level.name}")
+        if (rev > (held()?.first ?: Long.MIN_VALUE)) store(level, rev)
     }
+
+    override fun raisedHere(level: PrivacyLevel, rev: Long) {
+        val held = held()
+        if (rev > (held?.first ?: Long.MIN_VALUE)) store(maxOf(level, held?.second ?: level), rev)
+    }
+
+    private fun store(level: PrivacyLevel, rev: Long) = preferences.saveString(KEY, "$rev ${level.name}")
 
     /** The rev and the level, stored as one value so that they are written and forgotten together. */
     private fun held(): Pair<Long, PrivacyLevel>? {

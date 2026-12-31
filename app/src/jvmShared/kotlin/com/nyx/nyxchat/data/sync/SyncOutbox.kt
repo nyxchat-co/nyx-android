@@ -253,9 +253,16 @@ class SyncOutbox internal constructor(
     }
 
     /** The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one that leaves. */
-    override suspend fun settingsChanged(name: String?, level: String?) = guarded {
-        if (name == null && level == null || dao.ownDevices().isEmpty()) return@guarded
-        if (enqueue(SyncItem.Settings(nextRev(SETTINGS_SCOPE), name, level))) flushSoon()
+    override suspend fun settingsChanged(name: String?, level: String?): Long? {
+        var queued: Long? = null
+        guarded {
+            if (name == null && level == null || dao.ownDevices().isEmpty()) return@guarded
+            val rev = nextRev(SETTINGS_SCOPE)
+            if (!enqueue(SyncItem.Settings(rev, name, level))) return@guarded
+            queued = rev
+            flushSoon()
+        }
+        return queued
     }
 
     /**

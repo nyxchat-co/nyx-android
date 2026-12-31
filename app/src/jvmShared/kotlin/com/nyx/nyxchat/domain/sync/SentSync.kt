@@ -28,8 +28,11 @@ interface SentSync {
     /** The messages [wireIds] of [conversationId] were deleted on this device only. */
     suspend fun localDelete(conversationId: String, wireIds: List<String>)
 
-    /** The account's name or privacy level changed on this device: [name] or [level] is the new one, null for the one that did not. */
-    suspend fun settingsChanged(name: String? = null, level: String? = null)
+    /**
+     * The account's name or privacy level changed on this device: [name] or [level] is the new one, null for the one that did not.
+     * Returns the rev of the `settings` item queued for it, null when none was.
+     */
+    suspend fun settingsChanged(name: String? = null, level: String? = null): Long?
 
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
@@ -70,7 +73,7 @@ interface SentSync {
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
-        override suspend fun settingsChanged(name: String?, level: String?) = Unit
+        override suspend fun settingsChanged(name: String?, level: String?): Long? = null
         override suspend fun chatDeleted(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit

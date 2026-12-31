@@ -1,12 +1,19 @@
 package com.nyx.nyxchat.domain.tor
 
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
+import com.nyx.nyxchat.data.local.preferences.UserPreferences
+import com.nyx.nyxchat.data.tor.FakeKeyValueStore
+import com.nyx.nyxchat.domain.devices.AccountDevice
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -19,6 +26,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -62,19 +70,62 @@ class SetPrivacyLevelUseCaseTest {
         }
     }
 
+    private val preferences = UserPreferences(FakeKeyValueStore())
+    private val mainLevel = StoredMainDeviceLevel(preferences)
+    private val sync: SentSync = mock()
+
+    private fun linkedUseCase() = SetPrivacyLevelUseCase(
+        routes,
+        push,
+        SetStayConnectedUseCase(stayConnected),
+        sync = { sync },
+        devices = {
+            object : LinkedDevices {
+                override fun observe() = emptyFlow<List<AccountDevice>>()
+
+                override suspend fun isMain() = false
+            }
+        },
+        mainLevel = { mainLevel },
+    )
+
     @Test
-    fun `a linked device takes a raise but cannot lower the level below the account's`() = runTest {
-        val linked = object : com.nyx.nyxchat.domain.devices.LinkedDevices {
-            override fun observe() = kotlinx.coroutines.flow.emptyFlow<List<com.nyx.nyxchat.domain.devices.AccountDevice>>()
+    fun `a linked device goes down to the level of its main device and no lower, and tells nobody`() = runTest {
+        data class Case(val main: PrivacyLevel?, val to: PrivacyLevel, val expected: PrivacyLevelResult)
+        listOf(
+            Case(PrivacyLevel.STANDARD, PrivacyLevel.STANDARD, PrivacyLevelResult.APPLIED),
+            Case(PrivacyLevel.STANDARD, PrivacyLevel.TOR, PrivacyLevelResult.APPLIED),
+            Case(PrivacyLevel.TOR, PrivacyLevel.TOR, PrivacyLevelResult.APPLIED),
+            Case(PrivacyLevel.TOR, PrivacyLevel.STANDARD, PrivacyLevelResult.BELOW_MAIN),
+            Case(PrivacyLevel.MAXIMUM, PrivacyLevel.TOR, PrivacyLevelResult.BELOW_MAIN),
+            Case(null, PrivacyLevel.TOR, PrivacyLevelResult.BELOW_MAIN),
+        ).forEach { case ->
+            val useCase = linkedUseCase()
+            preferences.removeValue(StoredMainDeviceLevel.KEY)
+            case.main?.let { mainLevel.remember(it, 1) }
+            routes.startAt(PrivacyLevel.MAXIMUM)
 
-            override suspend fun isMain() = false
+            assertEquals("$case", case.expected, useCase(case.to))
+
+            assertEquals("$case", if (case.expected == PrivacyLevelResult.APPLIED) case.to else PrivacyLevel.MAXIMUM, routes.privacyLevel.value)
         }
-        val useCase = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), devices = dagger.Lazy { linked })
-        routes.startAt(PrivacyLevel.TOR)
+        verifyNoInteractions(sync)
+    }
 
-        assertEquals(PrivacyLevelResult.NOT_CHANGED, useCase(PrivacyLevel.STANDARD))
-        assertEquals(PrivacyLevel.TOR, routes.privacyLevel.value)
+    @Test
+    fun `after its own raise a linked device stays up until its main device tells a lower level`() = runTest {
+        whenever(sync.settingsChanged(level = "maximum")).thenReturn(20L)
+        routes.startAt(PrivacyLevel.TOR)
+        mainLevel.remember(PrivacyLevel.TOR, 5)
+        val useCase = linkedUseCase()
+
         assertEquals(PrivacyLevelResult.APPLIED, useCase(PrivacyLevel.MAXIMUM))
+        // Said before the main device had the raise, and arriving after it
+        mainLevel.remember(PrivacyLevel.TOR, 10)
+
+        assertEquals(PrivacyLevelResult.BELOW_MAIN, useCase(PrivacyLevel.TOR))
+        mainLevel.remember(PrivacyLevel.TOR, 21)
+        assertEquals(PrivacyLevelResult.APPLIED, useCase(PrivacyLevel.TOR))
     }
 
     @Test

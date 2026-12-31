@@ -103,7 +103,8 @@ after a route had been judged is not a failed one. Once due it stays for the res
 process offers no more. The sheet comes up unasked, so for its first second, each time it comes up or back in front
 of what lay over it, nothing on it or beside it answers. At Medium on the main device the one tap runs the same
 change as Settings. Maximum gets no tap, only the way to the privacy level, because leaving it moves chats off
-their mailboxes over time and over Tor; a linked device cannot lower the level and is told where it is set.
+their mailboxes over time and over Tor. A linked device goes no lower than the level its main device last told it,
+or its own raise since: below that, or while it was told none, it is told where the level is set.
 
 That tap stores, in the same commit as the level, one more key of the encrypted preferences
 (`privacy_level_return`: the name of the level left), which makes the chat list offer the way back: at the first
