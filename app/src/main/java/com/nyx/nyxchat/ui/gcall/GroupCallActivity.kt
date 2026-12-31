@@ -103,7 +103,7 @@ class GroupCallActivity : ComponentActivity() {
         setCallWindowContent(observeScreenSecurity) {
             val rung = rungFor
             when {
-                rung != null -> GroupCallRing(onDecline = { announcer.stopRing(rung) }, onAnswer = { answer(rung) })
+                rung != null -> GroupCallRing(onDecline = { announcer.declineRing(rung) }, onAnswer = { answer(rung) })
                 unlocking -> Box(Modifier.callBackdrop()) { ConnectingCall(onHangUp = ::finishAndRemoveTask) }
                 else -> GroupCallRoot(viewModel = viewModel, join = asked, onClose = ::close)
             }

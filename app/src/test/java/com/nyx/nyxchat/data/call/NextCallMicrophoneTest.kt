@@ -117,7 +117,7 @@ class NextCallMicrophoneTest {
         clock = { test.testScheduler.currentTime },
         seen = mock(),
         engine = { engine },
-        sender = mock { onBlocking { send(any(), any()) } doSuspendableAnswer { awaitCancellation() } },
+        sender = mock { onBlocking { send(any(), any(), any()) } doSuspendableAnswer { awaitCancellation() } },
         ice = mock { onBlocking { request(any()) } doSuspendableAnswer { awaitCancellation() } },
         log = mock { onBlocking { failInterrupted() } doReturn emptyList() },
         peers = mock(),
@@ -143,7 +143,6 @@ class NextCallMicrophoneTest {
         videoPictures = { mock() },
         deviceSignals = mock(),
         announcer = { mock() },
-        dismisser = com.nyx.nyxchat.domain.call.RingDismisser.None,
         scope = test.backgroundScope,
     )
 }

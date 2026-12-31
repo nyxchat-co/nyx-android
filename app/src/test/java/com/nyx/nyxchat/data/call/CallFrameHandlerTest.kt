@@ -292,20 +292,4 @@ class CallFrameHandlerTest {
 
         verify(runtime, never()).releaseOtherDevices(any(), any())
     }
-
-    @Test
-    fun `should hand the runtime a dismiss of our offer's relay once, and nothing for any other`() = runTest {
-        val routes = CallRoutes()
-        val dismissing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, routes)
-        val callId = requireNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
-        routes.offerRelayed("relay-1", callId, connectionId = 3)
-
-        dismissing.onRingDismissed(4, "relay-1")
-        dismissing.onRingDismissed(3, "relay-other")
-        verifyNoInteractions(runtime)
-        dismissing.onRingDismissed(3, "relay-1")
-        dismissing.onRingDismissed(3, "relay-1")
-
-        verify(runtime, times(1)).handle(CallEvent.RingDismissed(callId))
-    }
 }

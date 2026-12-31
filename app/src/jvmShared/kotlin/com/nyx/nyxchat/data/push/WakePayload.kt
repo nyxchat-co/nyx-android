@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.push
 
-import com.nyx.nyxchat.domain.call.DismissToken
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.utils.memberNames
 import org.json.JSONException
@@ -17,8 +16,7 @@ import java.util.Base64
  * `p` is base64url without padding of `nonce (12 bytes) ‖ AES-256-GCM ciphertext (18 bytes) ‖ tag
  * (16 bytes)`: always 46 bytes, so always 62 characters, sealed under the registration's device
  * push key with the AAD `nyx-push/1`. The plaintext is `format` (`0x01`) ‖ `kinds` ‖
- * the ring id (8 bytes, zero in a wake that names no ring) ‖ the dismiss secret (8 bytes, zero in every wake but a ring that takes a
- * dismiss, [dismissTokenOf]).
+ * the ring id (8 bytes, zero in a wake that names no ring) ‖ 8 bytes of padding, whose value is ignored.
  *
  * `kinds` is a bitmask: `0x01` chat, `0x08` connection. `0x02` (whistle) counts as an
  * unknown bit, so a wake that names it reads like any other wake whose kinds the app does not know.
@@ -48,7 +46,6 @@ internal object WakePayload {
     private const val CANCEL_BIT = 0x10
     private const val RING_ID_FROM = 2
     private const val RING_ID_LENGTH = 8
-    private const val SECRET_FROM = RING_ID_FROM + RING_ID_LENGTH
 
     /** The kind of each bit this app reads, in the order their notifications are posted. */
     private val KIND_BITS = linkedMapOf(
@@ -114,15 +111,6 @@ internal object WakePayload {
 
     /** The id of the ring [plaintext] rings or cancels: bytes 2 to 9, big-endian. */
     fun ringIdOf(plaintext: ByteArray): Long = ByteBuffer.wrap(plaintext, RING_ID_FROM, RING_ID_LENGTH).long
-
-    /**
-     * What dismisses the ring [plaintext] rings, its ring id and the secret behind it, or null for a wake that rings nothing and for a
-     * secret of zeros, which says the ring takes no dismiss.
-     */
-    fun dismissTokenOf(plaintext: ByteArray): DismissToken? {
-        if (!carriesRing(plaintext) || (SECRET_FROM until PLAINTEXT_LENGTH).all { plaintext[it] == 0.toByte() }) return null
-        return DismissToken(plaintext.copyOfRange(RING_ID_FROM, PLAINTEXT_LENGTH))
-    }
 
     /**
      * The kinds [plaintext] announces, in the order their notifications are posted, or null when the
