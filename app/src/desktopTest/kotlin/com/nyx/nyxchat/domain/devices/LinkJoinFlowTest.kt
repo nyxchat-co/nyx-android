@@ -6,22 +6,30 @@ import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.BackupSummary
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.LinkArchive
+import com.nyx.nyxchat.domain.backup.RestoreRecovery
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.PeerBundle
+import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import com.nyx.nyxchat.domain.transfer.WipeNotice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -35,6 +43,7 @@ import java.io.OutputStream
 import java.nio.file.Files
 
 /** The new device's side of a link, against a main device that is only the frames it sends. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class LinkJoinFlowTest {
 
     private class MemoryBook : DeviceBook {
@@ -62,15 +71,24 @@ class LinkJoinFlowTest {
             return true
         }
 
-        override suspend fun owedUnlinks() = emptyList<OwnDevice>()
+        val owed = mutableListOf<OwnDevice>()
+        var mine = emptySet<String>()
 
-        override suspend fun oweUnlink(device: OwnDevice) = Unit
+        override suspend fun isListed(ownDeviceId: String) = false
 
-        override suspend fun settleUnlink(id: String) = Unit
+        override suspend fun owedUnlinks() = owed.toList()
+
+        override suspend fun oweUnlink(device: OwnDevice) {
+            owed += device
+        }
+
+        override suspend fun settleUnlink(device: OwnDevice) {
+            owed.remove(device)
+        }
 
         override suspend fun isMain() = rows.values.none { it.main }
 
-        override suspend fun thisDeviceRoots() = emptySet<String>()
+        override suspend fun thisDeviceRoots() = mine
 
         override suspend fun thisDeviceDid(root: String): String? = null
 
@@ -105,15 +123,33 @@ class LinkJoinFlowTest {
         on { platform() } doReturn "desktop"
     }
     private val transport: LinkTransport = mock()
-    private val minter: DeviceMinter = mock()
+    private val minter: DeviceMinter = mock { onBlocking { mintAll(any()) } doReturn 1 }
     private val archive = RecordingArchive()
     private val book = MemoryBook()
-    private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+    private val marker = MemoryJoinMarker()
+    private val time = TestScope()
+    private var slept = 0L
+    private val clock = LinkClock { time.testScheduler.currentTime + slept }
+    private val progress = JoinProgress(BackupWorkHold(), clock, marker, time.backgroundScope)
+    private var chats = listOf(RootChat(ROOT, "chat", emptyList()))
+    private var signed = true
+    private val roots = object : RootChats {
+        override suspend fun all() = chats
+
+        override suspend fun isListed(root: String) = signed
+    }
+    private val queue: SyncQueue = mock { onBlocking { nothingOwedTo(any()) } doReturn true }
+    private val users: UserRepository = mock { onBlocking { isSetupComplete() } doReturn false }
+    private val recovery: RestoreRecovery = mock { on { isPending() } doReturn false }
+    private val erased = mutableListOf<WipeNotice?>()
+    private lateinit var confirmation: JoinConfirmation
     private lateinit var cache: File
     private lateinit var join: JoinAccountUseCase
 
+    private fun runTest(body: suspend TestScope.() -> Unit) = time.runTest(testBody = body)
+
     @Before
-    fun setUp() = runTest {
+    fun setUp() = runBlocking {
         cache = Files.createTempDirectory("nyx-join").toFile()
         whenever(env.cacheDirectory()).thenReturn(cache)
         whenever(transport.mintLinkDid()).thenReturn(LINK_DID)
@@ -124,7 +160,13 @@ class LinkJoinFlowTest {
 
             override suspend fun tag(blob: ByteArray) = "tag"
         }
-        join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock())
+        confirmation = JoinConfirmation(env, book, roots, minter, queue)
+        val leaver = DeviceLeaver {
+            erased += it
+            marker.clear()
+        }
+        val unfinished = UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), users, recovery, { leaver }, marker)
+        join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock(), marker, confirmation, unfinished, clock, BackupWorkHold(), time.backgroundScope)
     }
 
     @After
@@ -133,6 +175,12 @@ class LinkJoinFlowTest {
     }
 
     private suspend fun showCode(): LinkCode = checkNotNull(LinkCodec.parse(checkNotNull(join.showCode())))
+
+    private suspend fun pair(): LinkCode = showCode().also { join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(it.nonce, "Phone")) }
+
+    private suspend fun fileSnapshot() {
+        for (chunk in SnapshotChunker.split("s1", ByteArray(10))) join.onSnapshot(chunk)
+    }
 
     @Test
     fun `the code names the desktop, its level and the link DID the main device writes to`() = runTest {
@@ -159,6 +207,13 @@ class LinkJoinFlowTest {
 
         assertArrayEquals(LinkKeys.snapshotKey(code.nonce), archive.key)
         assertArrayEquals(snapshot, archive.bytes)
+        assertEquals(JoinStep.MINTING, progress.step.value)
+        assertEquals(JoinStage.FILED, marker.stage())
+
+        confirmation.onNamed()
+        runCurrent()
+
+        assertNull(marker.stage())
         assertEquals(JoinStep.DONE, progress.step.value)
         assertFalse(File(cache, "link-snapshot.part").exists())
     }
@@ -197,39 +252,171 @@ class LinkJoinFlowTest {
         join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
 
         for (chunk in SnapshotChunker.split("s1", ByteArray(10))) join.onSnapshot(chunk)
+        advanceTimeBy(4 * 60_000L)
 
         verifyBlocking(minter) { mintAll(1) }
     }
 
     @Test
     fun `an import that outlasts its limit is cancelled and fails the join, and no DONE follows`() = runTest {
-        val code = showCode()
-        join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
+        pair()
         archive.hang = true
 
-        for (chunk in SnapshotChunker.split("s1", ByteArray(10))) join.onSnapshot(chunk)
+        fileSnapshot()
 
         assertEquals(JoinStep.FAILED, progress.step.value)
+        assertEquals("the pair is still there to tell", JoinStage.PAIRED, marker.stage())
         verifyBlocking(minter, never()) { mintAll(any()) }
     }
 
     @Test
-    fun `a link frame after 600 seconds claims nothing and the waiting row goes`() = runTest {
-        val code = showCode()
-        join.clock = { join.codeShownAt!! + LinkCodec.VALIDITY_SECONDS * 1000 + 1 }
+    fun `an import that could not take back what it filed erases the device`() = runTest {
+        pair()
+        archive.result = BackupResult.Failed(BackupFailure.Io())
+        whenever(recovery.isPending()).thenReturn(true)
 
-        join.onLink(LINK_DID, "did:peer:stranger", LinkFrames.Link(code.nonce, "Phone"))
+        fileSnapshot()
+        advanceTimeBy(1_000)
 
-        assertNull(book.ownDeviceById(code.nonce))
-        verify(transport, never()).send(any(), any(), any(), any())
-        assertEquals(JoinStep.IDLE, progress.step.value)
+        assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
     }
 
     @Test
-    fun `a link frame in the last second of the window still joins`() = runTest {
-        val code = showCode()
-        join.clock = { join.codeShownAt!! + LinkCodec.VALIDITY_SECONDS * 1000 }
+    fun `a join nobody confirms in fifteen minutes tells the main device, erases itself and never says it is done`() = runTest {
+        val code = pair()
+        fileSnapshot()
 
+        advanceTimeBy((LinkCodec.JOIN_CONFIRM_SECONDS - 1) * 1000)
+        assertEquals(JoinStep.MINTING, progress.step.value)
+        assertTrue(erased.isEmpty())
+        advanceTimeBy(2_000)
+
+        assertEquals(JoinStep.STARTING_OVER, progress.step.value)
+        assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
+        verifyBlocking(queue) { queueFor(eq(code.nonce), argThat { single().t == LinkItems.LEFT }) }
+    }
+
+    @Test
+    fun `a list that comes after ten minutes offline still finishes the join, and every try mints again`() = runTest {
+        whenever(minter.mintAll(any())).thenThrow(IllegalStateException("offline"))
+        pair()
+        fileSnapshot()
+        advanceTimeBy(10 * 60_000L)
+        verifyBlocking(minter, atLeast(30)) { mintAll(any()) }
+
+        confirmation.onNamed()
+        runCurrent()
+
+        assertEquals(JoinStep.DONE, progress.step.value)
+        assertTrue(erased.isEmpty())
+    }
+
+    @Test
+    fun `an account the main device signs no list for asks for none`() = runTest {
+        for (case in listOf("no chats", "only a group it left")) {
+            chats = if (case == "no chats") emptyList() else listOf(RootChat(ROOT, "group", emptyList()))
+            signed = false
+            book.mine = setOf(ROOT)
+            book.rows.clear()
+            pair()
+
+            fileSnapshot()
+            advanceTimeBy(1_000)
+
+            assertEquals(case, JoinStep.DONE, progress.step.value)
+            assertNull(marker.stage())
+        }
+    }
+
+    @Test
+    fun `a mark that cannot be taken off the disk leaves no join that looks done`() = runTest {
+        pair()
+        fileSnapshot()
+        marker.writable = false
+        confirmation.onNamed()
+        advanceTimeBy(60_000)
+        assertEquals(JoinStep.MINTING, progress.step.value)
+
+        marker.writable = true
+        advanceTimeBy(10_000)
+
+        assertEquals(JoinStep.DONE, progress.step.value)
+    }
+
+    @Test
+    fun `a disk that takes no mark answers no main device`() = runTest {
+        val code = showCode()
+        marker.writable = false
+
+        join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
+
+        assertTrue(book.rows.isEmpty())
+        verify(transport, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `an unlink before anything was filed asks for a new code, one after it erases the device, and one after the join is a real one`() = runTest {
+        pair()
+        assertTrue(join.resetBeforeDone())
+        assertEquals(JoinStep.FAILED, progress.step.value)
+        assertTrue(erased.isEmpty())
+
+        pair()
+        fileSnapshot()
+        confirmation.onNamed()
+        runCurrent()
+        assertFalse(join.resetBeforeDone())
+
+        book.rows.clear()
+        pair()
+        fileSnapshot()
+        assertTrue(join.resetBeforeDone())
+        advanceTimeBy(1_000)
+        assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
+        verifyBlocking(queue, never()) { queueFor(any(), any()) }
+    }
+
+    @Test
+    fun `a snapshot that comes a chunk every two minutes for an hour is filed whole, chunks that come twice or late included`() = runTest {
+        pair()
+        val snapshot = ByteArray(30 * 16) { it.toByte() }
+        val chunks = SnapshotChunker.split("s1", snapshot, chunkBytes = 16)
+        for (chunk in chunks) {
+            advanceTimeBy(2 * 60_000L)
+            join.onSnapshot(chunk)
+            join.onSnapshot(chunk)
+            join.onSnapshot(chunks.first())
+        }
+
+        assertArrayEquals(snapshot, archive.bytes)
+        assertEquals(JoinStep.MINTING, progress.step.value)
+    }
+
+    @Test
+    fun `chunks that waited out an hour of sleep file nothing`() = runTest {
+        pair()
+        val chunks = SnapshotChunker.split("s1", ByteArray(300), chunkBytes = 128)
+        join.onSnapshot(chunks.first())
+        slept = 60 * 60_000L
+
+        chunks.drop(1).forEach { join.onSnapshot(it) }
+
+        assertEquals(JoinStep.FAILED, progress.step.value)
+        assertNull(archive.bytes)
+    }
+
+    @Test
+    fun `a link frame claims a code down to its last second and not after, the hours of sleep counted`() = runTest {
+        val lapsed = showCode()
+        slept += LinkCodec.VALIDITY_SECONDS * 1000 + 1
+        join.onLink(LINK_DID, "did:peer:stranger", LinkFrames.Link(lapsed.nonce, "Phone"))
+
+        assertNull(book.ownDeviceById(lapsed.nonce))
+        verify(transport, never()).send(any(), any(), any(), any())
+        assertEquals(JoinStep.IDLE, progress.step.value)
+
+        val code = showCode()
+        slept += LinkCodec.VALIDITY_SECONDS * 1000
         join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
 
         assertEquals(MAIN_DID, book.ownDeviceById(code.nonce)?.linkPeerDid)
@@ -246,6 +433,7 @@ class LinkJoinFlowTest {
     }
 
     private companion object {
+        const val ROOT = "did:peer:root"
         const val LINK_DID = "did:peer:link"
         const val MAIN_DID = "did:peer:main"
     }

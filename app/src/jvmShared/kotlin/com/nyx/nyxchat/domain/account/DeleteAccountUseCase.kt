@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.transfer.RetireDeviceUseCase
+import com.nyx.nyxchat.domain.transfer.WipeNotice
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,7 @@ import javax.inject.Inject
  * reconnect or readvertise pass can bind a DID again behind a page. A page is sent up to [TRIES] times under a fresh id,
  * each try after the first on a socket brought up again.
  *
- * The phone is wiped ([RetireDeviceUseCase], with no note for Welcome) only after the `last` page
+ * The phone is wiped ([RetireDeviceUseCase], with a note for Welcome only where the caller has one) only after the `last` page
  * was ACKed, or on [eraseOnly]. Maximum-level mailboxes and whistle accounts are not closed, as that
  * would tie them to the account: they expire on the mediator by themselves. Peers are not told, and
  * no marker of the delete is kept anywhere.
@@ -54,19 +55,19 @@ class DeleteAccountUseCase @Inject constructor(
     }
 
     /** The delete. On [Outcome.Failed] nothing was wiped and the caller may run it again or [eraseOnly]. */
-    suspend operator fun invoke(): Outcome = scope.async { run() }.await()
+    suspend operator fun invoke(notice: WipeNotice? = null): Outcome = scope.async { run(notice) }.await()
 
     /** Wipes this phone with no call to the mediator, for a person who cannot or will not reach it. */
-    suspend fun eraseOnly() {
-        retire(notice = false)
+    suspend fun eraseOnly(notice: WipeNotice? = null) {
+        retire(notice)
     }
 
-    private suspend fun run(): Outcome {
+    private suspend fun run(notice: WipeNotice?): Outcome {
         // No advertise may bind a DID again once its page was ACKed, so none goes out from here on, the connect's own pass included
         channel.stopAdvertising(true)
         var deleted = false
         try {
-            val outcome = close()
+            val outcome = close(notice)
             deleted = outcome != Outcome.Failed
             return outcome
         } finally {
@@ -74,7 +75,7 @@ class DeleteAccountUseCase @Inject constructor(
         }
     }
 
-    private suspend fun close(): Outcome {
+    private suspend fun close(notice: WipeNotice?): Outcome {
         val pages = try {
             // Read before the connect: its readvertise pass sweeps expired invites, and a swept record names no DID any more
             val dids = receiveDids()
@@ -95,7 +96,7 @@ class DeleteAccountUseCase @Inject constructor(
         return withContext(NonCancellable) {
             if (!sendWithRetries(pages.last(), last = true)) return@withContext Outcome.Failed
             try {
-                retire(notice = false)
+                retire(notice)
                 Outcome.Deleted
             } catch (e: Exception) {
                 // The account is gone from the mediator: only this phone is left to erase

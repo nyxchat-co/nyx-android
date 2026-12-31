@@ -7,12 +7,14 @@ import com.nyx.nyxchat.data.devices.LinkFrameTaker
 import com.nyx.nyxchat.data.devices.LinkSyncItems
 import com.nyx.nyxchat.data.devices.LinkedRootMove
 import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
+import com.nyx.nyxchat.data.devices.MonotonicLinkClock
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
 import com.nyx.nyxchat.data.devices.NaviaListSigner
 import com.nyx.nyxchat.data.devices.NewContactRingsImpl
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.devices.OwnRootChats
+import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
@@ -32,7 +34,9 @@ import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.JoinMarker
 import com.nyx.nyxchat.domain.devices.LeftNotice
+import com.nyx.nyxchat.domain.devices.LinkClock
 import com.nyx.nyxchat.domain.devices.LinkDevice
 import com.nyx.nyxchat.domain.devices.LinkEnvironment
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
@@ -75,6 +79,12 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindLinkTransport(impl: NaviaLinkTransport): LinkTransport
+
+    @Binds
+    abstract fun bindJoinMarker(impl: PreferenceJoinMarker): JoinMarker
+
+    @Binds
+    abstract fun bindLinkClock(impl: MonotonicLinkClock): LinkClock
 
     @Binds
     @Singleton

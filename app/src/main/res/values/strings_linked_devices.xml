@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Receiving your account from your main device</string>
     <string name="link_join_importing">Setting up your account</string>
     <string name="link_join_minting">Almost done: preparing your chats</string>
-    <string name="link_join_failed">The account did not arrive intact. Show a new code and try again.</string>
+    <string name="link_join_unfinished">Linking did not finish. Nothing was kept.</string>
+    <string name="link_join_unfinished_scan">Linking did not finish. Nothing was kept. Scan the new code.</string>
+    <string name="link_join_starting_over">Linking did not finish. Starting over</string>
+    <string name="link_join_keep_open">Keep Nyx open on your main device.</string>
     <string name="link_join_refused_no_subscription">Your main device needs a subscription to link another device, a computer included. Subscribe there, then show a new code and try again.</string>
     <string name="link_join_refused_level">This device runs a lower privacy level than your account. Set the same level on it, then show a new code and try again.</string>
     <string name="link_join_refused_limit">Your account already has five devices. Remove one on your main device, then show a new code and try again.</string>

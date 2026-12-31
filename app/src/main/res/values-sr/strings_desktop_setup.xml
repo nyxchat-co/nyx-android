@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">Promeni nivo privatnosti</string>
     <string name="desktop_setup_limit_title">Već imaš pet uređaja</string>
     <string name="desktop_setup_limit">Ukloni jedan u Nyxu na telefonu, pa probaj ponovo.</string>
-    <string name="desktop_setup_failed_title">Tvoj nalog nije stigao</string>
-    <string name="desktop_setup_failed">Nešto je puklo usput. Probaj ponovo sa novim kodom.</string>
     <string name="desktop_setup_refused_title">Ovaj računar nije povezan</string>
 </resources>

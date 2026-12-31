@@ -31,7 +31,10 @@
     <string name="link_join_receiving">جارٍ استلام حسابك من جهازك الرئيسي</string>
     <string name="link_join_importing">جارٍ إعداد حسابك</string>
     <string name="link_join_minting">أوشكنا: جارٍ تجهيز محادثاتك</string>
-    <string name="link_join_failed">لم يصل الحساب سليمًا. اعرض رمزًا جديدًا وحاول مرة أخرى.</string>
+    <string name="link_join_unfinished">لم يكتمل الربط. لم يُحفظ أي شيء.</string>
+    <string name="link_join_unfinished_scan">لم يكتمل الربط. لم يُحفظ أي شيء. امسح الرمز الجديد.</string>
+    <string name="link_join_starting_over">لم يكتمل الربط. جارٍ البدء من جديد</string>
+    <string name="link_join_keep_open">أبقِ Nyx مفتوحًا على جهازك الرئيسي.</string>
     <string name="link_join_refused_no_subscription">يحتاج جهازك الرئيسي إلى اشتراك لربط جهاز آخر، بما في ذلك الكمبيوتر. اشترك هناك، ثم اعرض رمزًا جديدًا وحاول مرة أخرى.</string>
     <string name="link_join_refused_level">مستوى الخصوصية في هذا الجهاز أقل من مستوى حسابك. اضبط المستوى نفسه، ثم اعرض رمزًا جديدًا وحاول مرة أخرى.</string>
     <string name="link_join_refused_limit">لدى حسابك خمسة أجهزة بالفعل. أزل جهازًا من جهازك الرئيسي، ثم اعرض رمزًا جديدًا وحاول مرة أخرى.</string>

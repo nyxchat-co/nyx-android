@@ -169,6 +169,10 @@ import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.OwedUnlinks
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
+import com.nyx.nyxchat.data.devices.MonotonicLinkClock
+import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
+import com.nyx.nyxchat.domain.devices.JoinMarker
+import com.nyx.nyxchat.domain.devices.LinkClock
 import com.nyx.nyxchat.domain.devices.LinkEnvironment
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkTransport
@@ -482,6 +486,10 @@ interface SharedBindingsModule {
     @Binds fun otherSyncItems(impl: LinkSyncItems): OtherSyncItems
 
     @Binds fun linkTransport(impl: NaviaLinkTransport): LinkTransport
+
+    @Binds fun joinMarker(impl: PreferenceJoinMarker): JoinMarker
+
+    @Binds fun linkClock(impl: MonotonicLinkClock): LinkClock
 
     @Binds fun linkedRootMover(impl: LinkedRootMove): LinkedRootMover
 

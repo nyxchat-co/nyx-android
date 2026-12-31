@@ -18,6 +18,9 @@ sealed interface RestoreNotice {
 
     /** This phone was erased after its account moved to another one; the restart opened Welcome. */
     data object PhoneErased : RestoreNotice
+
+    /** The link of this device to an account did not finish, so what had arrived was erased; the restart opened Welcome. */
+    data object LinkUnfinished : RestoreNotice
 }
 
 /**

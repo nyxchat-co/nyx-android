@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Dein Konto wird vom Hauptgerät empfangen</string>
     <string name="link_join_importing">Dein Konto wird eingerichtet</string>
     <string name="link_join_minting">Fast fertig: Deine Chats werden vorbereitet</string>
-    <string name="link_join_failed">Das Konto ist nicht unversehrt angekommen. Zeige einen neuen Code und versuche es erneut.</string>
+    <string name="link_join_unfinished">Die Verknüpfung wurde nicht abgeschlossen. Nichts wurde behalten.</string>
+    <string name="link_join_unfinished_scan">Die Verknüpfung wurde nicht abgeschlossen. Nichts wurde behalten. Scanne den neuen Code.</string>
+    <string name="link_join_starting_over">Die Verknüpfung wurde nicht abgeschlossen. Es geht von vorn los</string>
+    <string name="link_join_keep_open">Lass Nyx auf deinem Hauptgerät geöffnet.</string>
     <string name="link_join_refused_no_subscription">Dein Hauptgerät braucht ein Abonnement, um ein weiteres Gerät zu verbinden, auch einen Computer. Abonniere dort, zeige dann einen neuen Code und versuche es erneut.</string>
     <string name="link_join_refused_level">Dieses Gerät hat eine niedrigere Datenschutzstufe als dein Konto. Stelle dieselbe Stufe ein, zeige dann einen neuen Code und versuche es erneut.</string>
     <string name="link_join_refused_limit">Dein Konto hat bereits fünf Geräte. Entferne eines auf deinem Hauptgerät, zeige dann einen neuen Code und versuche es erneut.</string>

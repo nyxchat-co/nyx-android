@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -22,10 +23,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -53,7 +58,11 @@ class JoinAccountListsTest {
     }
     private val transport: LinkTransport = mock()
     private val minter: DeviceMinter = mock()
-    private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+    private var now = 0L
+    private val marker = MemoryJoinMarker()
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val confirmation: JoinConfirmation = mock()
+    private val progress = JoinProgress(BackupWorkHold(), { now }, marker, scope)
 
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>) = SignedList(ByteArray(1), "tag")
@@ -70,7 +79,9 @@ class JoinAccountListsTest {
             .setTransactionExecutor(direct)
             .build()
         database.deviceDao().putDevice(DeviceEntity(MINE, OLD, null, thisDevice = true))
-        join = JoinAccountUseCase(env, transport, RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), mock(), minter, signer, mock(), progress, rootMove)
+        val book = RoomDeviceBook(database.deviceDao(), InlineTransactionRunner)
+        val unfinished = UnfinishedJoin(book, transport, mock(), OwedUnlinks(book, transport), mock(), mock(), mock(), marker)
+        join = JoinAccountUseCase(env, transport, book, mock(), minter, signer, mock(), progress, rootMove, marker, confirmation, unfinished, { now }, BackupWorkHold(), scope)
     }
 
     @After
@@ -116,30 +127,12 @@ class JoinAccountListsTest {
     }
 
     @Test
-    fun `a link frame after the code lapsed claims nothing and drops the waiting row`() = runTest {
-        val dao = database.deviceDao()
-        dao.putOwnDevice(OwnDeviceEntity("n1", "", "", main = true, linkOurDid = "did:peer:l1", linkPeerDid = ""))
-        join.codeShownAt = 0L
-        join.clock = { LinkCodec.VALIDITY_SECONDS * 1000 + 1 }
+    fun `a list that names the DID of this device under its root confirms the join, and no other list does`() = runTest {
+        join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, SIBLING)), OwnList(NEW, list(NEW, SIBLING))), emptyList()))
+        verify(confirmation, never()).onNamed()
 
-        join.onLink("did:peer:l1", "did:peer:stranger", LinkFrames.Link("n1", "Phone"))
-
-        assertNull(dao.ownDeviceById("n1"))
-    }
-
-    @Test
-    fun `a link frame inside the code window, down to its last second, joins`() = runTest {
-        val dao = database.deviceDao()
-        dao.putOwnDevice(OwnDeviceEntity("n1", "", "", main = true, linkOurDid = "did:peer:l1", linkPeerDid = ""))
-        whenever(transport.send(any(), any(), any(), any())).thenReturn(WireResult.ACKED)
-        join.codeShownAt = 0L
-        join.clock = { LinkCodec.VALIDITY_SECONDS * 1000 }
-
-        join.onLink("did:peer:l1", "did:peer:main", LinkFrames.Link("n1", "Phone"))
-
-        val paired = dao.ownDeviceById("n1")!!
-        assertEquals("did:peer:main", paired.linkPeerDid)
-        assertEquals("Phone", paired.name)
+        join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, SIBLING, MINE))), emptyList()))
+        verify(confirmation).onNamed()
     }
 
     @Test
@@ -153,12 +146,38 @@ class JoinAccountListsTest {
     }
 
     @Test
-    fun `an unlink before the join is done resets the join and keeps the account, one after it does not`() = runTest {
-        progress.set(JoinStep.RECEIVING)
-        assertTrue(join.resetBeforeDone())
-        assertEquals(JoinStep.FAILED, progress.step.value)
+    fun `a pair left behind is owed its word and stays until the mediator takes it, over a restart too`() = runTest {
+        val dao = database.deviceDao()
+        dao.putOwnDevice(OwnDeviceEntity("n1", "Phone", "", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:main"))
+        marker.mark(JoinStage.PAIRED)
+        whenever(transport.send(any(), any(), any(), any())).thenReturn(WireResult.UNCONFIRMED)
 
-        progress.set(JoinStep.IDLE)
+        join.cancel()
+
+        assertNull(dao.ownDeviceById("n1"))
+        assertNull(marker.stage())
+        verify(transport, never()).retire(any(), any())
+
+        whenever(transport.send(any(), any(), any(), any())).thenReturn(WireResult.ACKED)
+        val book = RoomDeviceBook(dao, InlineTransactionRunner)
+        OwedUnlinks(book, transport).run()
+
+        verify(transport, times(2)).send(eq(SyncWire.TYPE), argThat { toString() == LinkItems.leftBody().toString() }, eq("did:peer:l1"), eq("did:peer:main"))
+        verify(transport).retire("did:peer:l1", "did:peer:main")
+        assertTrue(book.owedUnlinks().isEmpty())
+    }
+
+    @Test
+    fun `a device that is linked, or never joined, is not touched by a code, a cancel or an unlink`() = runTest {
+        val dao = database.deviceDao()
+        dao.putOwnDevice(OwnDeviceEntity("n1", "Phone", "", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:main"))
+
+        assertNull(join.showCode())
+        join.cancel()
         assertFalse(join.resetBeforeDone())
+
+        assertEquals("did:peer:main", dao.ownDeviceById("n1")!!.linkPeerDid)
+        assertNull(marker.stage())
+        verifyNoInteractions(transport)
     }
 }

@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">تغيير مستوى الخصوصية</string>
     <string name="desktop_setup_limit_title">لديك خمسة أجهزة بالفعل</string>
     <string name="desktop_setup_limit">أزل جهازًا في Nyx على هاتفك، ثم حاول مرة أخرى.</string>
-    <string name="desktop_setup_failed_title">لم يصل حسابك</string>
-    <string name="desktop_setup_failed">حدث خطأ في الطريق. حاول مرة أخرى برمز جديد.</string>
     <string name="desktop_setup_refused_title">لم يتم ربط هذا الكمبيوتر</string>
 </resources>

@@ -4,6 +4,7 @@ import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.transfer.WipeNotice
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -78,7 +79,9 @@ interface ListSigner {
 
 /** Takes this install out of its account after `unlink` or `account-delete`: closes its own accounts and wipes. */
 fun interface DeviceLeaver {
-    suspend fun leave()
+
+    /** [notice] is what Welcome says after the restart, null for nothing. */
+    suspend fun leave(notice: WipeNotice?)
 }
 
 /** Takes the `link`, `link-accept` and `link-refused` frames of a link pair (protocol 7.6), which arrive beside the `sync` frames on the same pair. */

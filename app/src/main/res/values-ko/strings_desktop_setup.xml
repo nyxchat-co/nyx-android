@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">개인정보 보호 수준 변경</string>
     <string name="desktop_setup_limit_title">이미 기기가 다섯 대 있습니다</string>
     <string name="desktop_setup_limit">휴대폰의 Nyx에서 하나를 제거한 뒤 다시 시도하세요.</string>
-    <string name="desktop_setup_failed_title">계정이 도착하지 않았습니다</string>
-    <string name="desktop_setup_failed">도중에 문제가 생겼습니다. 새 코드로 다시 시도하세요.</string>
     <string name="desktop_setup_refused_title">이 컴퓨터가 연결되지 않았습니다</string>
 </resources>

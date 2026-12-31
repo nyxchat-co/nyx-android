@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.transfer
 
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
@@ -8,13 +9,16 @@ import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
+import com.nyx.nyxchat.domain.devices.MemoryJoinMarker
 import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -23,6 +27,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.doReturn
@@ -51,12 +57,24 @@ class LinkJoinViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+    private var elapsed = 0L
+    private val progress = JoinProgress(BackupWorkHold(), { elapsed }, MemoryJoinMarker(), CoroutineScope(Dispatchers.Unconfined))
 
-    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), flow, authState, dispatcher)
+    private val viewModels = mutableListOf<LinkJoinViewModel>()
+
+    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), flow, authState, dispatcher).also { viewModels += it }
+
+    /** Closes the view models with the test: one with a code on show asks for its age for ever. */
+    private fun test(body: suspend TestScope.() -> Unit) = runTest(dispatcher) {
+        try {
+            body()
+        } finally {
+            viewModels.forEach { it.viewModelScope.cancel() }
+        }
+    }
 
     @Test
-    fun `the session opens before the first code and only once across a retry`() = runTest(dispatcher) {
+    fun `the session opens before the first code and only once across a retry`() = test {
         val viewModel = viewModel()
         advanceUntilIdle()
         viewModel.showCode()
@@ -70,7 +88,7 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `Cancel closes the session`() = runTest(dispatcher) {
+    fun `Cancel closes the session`() = test {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -82,7 +100,7 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `Cancel ends the session even when the join cannot be cancelled, and a second tap does nothing`() = runTest(dispatcher) {
+    fun `Cancel ends the session even when the join cannot be cancelled, and a second tap does nothing`() = test {
         whenever(join.showCode()).thenReturn(null)
         whenever(join.cancel()).thenThrow(IllegalStateException("closed"))
         val viewModel = viewModel()
@@ -96,7 +114,7 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `a change of the level keeps the session and the link mode, and the next code does not open the session again`() = runTest(dispatcher) {
+    fun `a change of the level keeps the session and the link mode, and the next code does not open the session again`() = test {
         flow.choose(RestoreMode.LinkDevice)
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -116,7 +134,7 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `a code after Cancel opens the session again`() = runTest(dispatcher) {
+    fun `a code after Cancel opens the session again`() = test {
         whenever(join.showCode()).thenReturn(null)
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -130,20 +148,85 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `a code still on show is made anew before it lapses, and one that was scanned is not`() = runTest(dispatcher) {
+    fun `a code is made anew once it is old, sleep included, and one that was scanned is not`() = test {
         whenever(join.showCode()).thenReturn("code")
-        val viewModel = viewModel()
+        whenever(join.codeAgeMs()).thenReturn(0L)
+        viewModel()
         progress.set(JoinStep.SHOWING_CODE)
-        runCurrent()
+        advanceTimeBy(60_001)
         verify(join, times(1)).showCode()
 
-        advanceTimeBy(LinkCodec.RENEW_SECONDS * 1000 + 1)
-        runCurrent()
+        whenever(join.codeAgeMs()).thenReturn(LinkCodec.RENEW_SECONDS * 1000)
+        advanceTimeBy(5_000)
         verify(join, times(2)).showCode()
 
         progress.set(JoinStep.PAIRED)
         advanceTimeBy(LinkCodec.RENEW_SECONDS * 1000 + 1)
-        runCurrent()
         verify(join, times(2)).showCode()
+    }
+
+    @Test
+    fun `a join that failed shows a new code by itself and says that nothing was kept, until the next one is under way`() = test {
+        whenever(join.showCode()).thenAnswer {
+            progress.set(JoinStep.SHOWING_CODE)
+            "code"
+        }
+        val viewModel = viewModel()
+        advanceTimeBy(1)
+        assertFalse(viewModel.uiState.value.startedOver)
+
+        progress.set(JoinStep.PAIRED)
+        runCurrent()
+        progress.set(JoinStep.FAILED)
+        runCurrent()
+
+        verify(join, times(2)).showCode()
+        assertEquals(JoinStep.SHOWING_CODE, viewModel.uiState.value.step)
+        assertTrue(viewModel.uiState.value.startedOver)
+
+        progress.set(JoinStep.PAIRED)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.startedOver)
+    }
+
+    @Test
+    fun `a join that is being undone is no failed code, and Cancel leaves it alone`() = test {
+        whenever(join.showCode()).thenAnswer {
+            progress.set(JoinStep.STARTING_OVER)
+            null
+        }
+        val viewModel = viewModel()
+        advanceTimeBy(1)
+
+        viewModel.onCancelClicked()
+        advanceTimeBy(1)
+
+        assertFalse(viewModel.uiState.value.codeFailed)
+        assertEquals(JoinStep.STARTING_OVER, viewModel.uiState.value.step)
+        verify(join, never()).cancel()
+        verify(authState, never()).onSetupAbandoned()
+    }
+
+    @Test
+    fun `a Cancel that meets the account already filed leaves the session to the undo`() = test {
+        progress.set(JoinStep.RECEIVING)
+        whenever(join.cancel()).thenAnswer { progress.set(JoinStep.STARTING_OVER) }
+        val viewModel = viewModel()
+
+        viewModel.onCancelClicked()
+        advanceTimeBy(1)
+
+        verify(authState, never()).onSetupAbandoned()
+        assertEquals(JoinStep.STARTING_OVER, viewModel.uiState.value.step)
+    }
+
+    @Test
+    fun `a screen that comes back to a join on its way in makes no new code`() = test {
+        progress.set(JoinStep.RECEIVING)
+
+        viewModel()
+        advanceTimeBy(1)
+
+        verify(join, never()).showCode()
     }
 }

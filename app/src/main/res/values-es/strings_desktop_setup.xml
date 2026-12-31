@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">Cambiar nivel de privacidad</string>
     <string name="desktop_setup_limit_title">Ya tienes cinco dispositivos</string>
     <string name="desktop_setup_limit">Quita uno en Nyx en tu teléfono y vuelve a intentarlo.</string>
-    <string name="desktop_setup_failed_title">Tu cuenta no llegó</string>
-    <string name="desktop_setup_failed">Algo falló por el camino. Inténtalo de nuevo con un código nuevo.</string>
     <string name="desktop_setup_refused_title">Este ordenador no se ha vinculado</string>
 </resources>

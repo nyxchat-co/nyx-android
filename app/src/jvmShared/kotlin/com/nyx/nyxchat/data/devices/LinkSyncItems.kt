@@ -53,8 +53,8 @@ class LinkSyncItems @Inject constructor(
             LinkItems.ANSWER -> LinkItems.parseAnswer(item)?.let { requests.get().onAnswer(it) }
             LinkItems.TOKENS -> TokenItems.parse(item.json)?.let { pay.get().take(it) }
             LinkItems.RING -> LinkItems.parseRing(item)?.let { ring.get().take(it) }
-            LinkItems.UNLINK -> if (!join.get().resetBeforeDone()) leaver.get().leave()
-            LinkItems.ACCOUNT_DELETE -> leaver.get().leave()
+            LinkItems.UNLINK -> if (!join.get().resetBeforeDone()) leaver.get().leave(notice = null)
+            LinkItems.ACCOUNT_DELETE -> leaver.get().leave(notice = null)
             LinkItems.LEFT -> unlink.get().left(from.id)
             LinkItems.CONTACT -> LinkItems.parseContact(item)?.let { rows ->
                 if (contacts.get().file(rows).isNotEmpty()) join.get().mintNew()

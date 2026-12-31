@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.desktop.ports
 
+import com.nyx.nyxchat.data.transfer.ErasedNoticeFiles
+import com.nyx.nyxchat.desktop.security.DesktopAppDirs
 import com.nyx.nyxchat.domain.security.PresenceAlarm
 import com.nyx.nyxchat.domain.security.PresenceClock
 import com.nyx.nyxchat.domain.security.PresenceNow
@@ -7,7 +9,6 @@ import com.nyx.nyxchat.domain.security.PresenceReminder
 import com.nyx.nyxchat.domain.security.PresenceState
 import com.nyx.nyxchat.domain.security.PresenceStateStore
 import com.nyx.nyxchat.domain.security.UNKNOWN_BOOT
-import com.nyx.nyxchat.domain.transfer.ErasedNoticeStore
 import com.nyx.nyxchat.domain.transfer.OldInstallProbe
 import com.nyx.nyxchat.domain.transfer.WipeMarker
 import javax.inject.Inject
@@ -28,11 +29,7 @@ class NoWipeMarker @Inject constructor() : WipeMarker {
 }
 
 @Singleton
-class NoErasedNotice @Inject constructor() : ErasedNoticeStore {
-    override fun mark() = Unit
-
-    override fun consume(): Boolean = false
-}
+class DesktopErasedNotice @Inject constructor(dirs: DesktopAppDirs) : ErasedNoticeFiles({ dirs.root })
 
 /** The presence check stays off on desktop: it has no state, no alarm and nothing to post. */
 @Singleton

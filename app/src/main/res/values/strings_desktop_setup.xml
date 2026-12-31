@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">Change privacy level</string>
     <string name="desktop_setup_limit_title">You already have five devices</string>
     <string name="desktop_setup_limit">Remove one in Nyx on your phone, then try again.</string>
-    <string name="desktop_setup_failed_title">Your account did not arrive</string>
-    <string name="desktop_setup_failed">Something broke on the way. Try again with a new code.</string>
     <string name="desktop_setup_refused_title">This computer was not linked</string>
 </resources>

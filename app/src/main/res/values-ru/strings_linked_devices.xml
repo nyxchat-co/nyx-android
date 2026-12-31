@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Получаем аккаунт с основного устройства</string>
     <string name="link_join_importing">Настраиваем аккаунт</string>
     <string name="link_join_minting">Почти готово: готовим твои чаты</string>
-    <string name="link_join_failed">Аккаунт пришёл не целым. Покажи новый код и попробуй снова.</string>
+    <string name="link_join_unfinished">Связывание не завершилось. Ничего не сохранено.</string>
+    <string name="link_join_unfinished_scan">Связывание не завершилось. Ничего не сохранено. Отсканируй новый код.</string>
+    <string name="link_join_starting_over">Связывание не завершилось. Начинаем заново</string>
+    <string name="link_join_keep_open">Не закрывай Nyx на основном устройстве.</string>
     <string name="link_join_refused_no_subscription">Для привязки другого устройства, в том числе компьютера, на основном устройстве нужна подписка. Оформите её там, покажите новый код и попробуйте снова.</string>
     <string name="link_join_refused_level">У этого устройства уровень приватности ниже, чем у аккаунта. Установите такой же уровень, покажите новый код и попробуйте снова.</string>
     <string name="link_join_refused_limit">В вашем аккаунте уже пять устройств. Удалите одно на основном устройстве, покажите новый код и попробуйте снова.</string>

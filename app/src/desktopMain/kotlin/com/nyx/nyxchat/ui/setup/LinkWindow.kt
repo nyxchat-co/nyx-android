@@ -63,18 +63,14 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
 @Composable
 fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit) {
     when (state.step) {
-        JoinStep.IDLE, JoinStep.SHOWING_CODE -> CodeStep(state, onRetry, onCancel)
+        JoinStep.IDLE, JoinStep.SHOWING_CODE, JoinStep.FAILED -> CodeStep(state, onRetry, onCancel)
         // Until the account starts to arrive the phone may still give up, so the way out stays
         JoinStep.PAIRED -> ArrivingStep(current = 0, onCancel = onCancel)
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
         JoinStep.MINTING, JoinStep.DONE -> ArrivingStep(current = 2)
-        JoinStep.FAILED -> if (state.codeFailed) {
-            CodeStep(state, onRetry, onCancel)
-        } else {
-            ProblemStep(R.string.desktop_setup_failed_title, R.string.desktop_setup_failed, R.string.link_join_try_again, onRetry, onCancel)
-        }
         JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)
+        JoinStep.STARTING_OVER -> StartingOverStep()
     }
 }
 
@@ -84,6 +80,14 @@ private fun CodeStep(state: LinkJoinUiState, onRetry: () -> Unit, onCancel: () -
         Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 SetupTitle(stringResource(R.string.desktop_setup_link_title))
+                if (state.startedOver && !state.codeFailed) {
+                    Text(
+                        text = stringResource(R.string.link_join_unfinished_scan),
+                        style = SetupBody,
+                        color = NyxTheme.colors.errorTextSoft,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Instruction("1", stringResource(R.string.desktop_setup_step_open))
                     Instruction("2", stringResource(R.string.desktop_setup_step_settings))
@@ -209,6 +213,22 @@ private fun ProblemStep(title: Int, text: Int, action: Int, onAction: () -> Unit
         MiddleColumn {
             SetupHeading(stringResource(title), stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             GlassButton(text = stringResource(action), onClick = onAction, size = ButtonSize.Window, icon = null)
+        }
+    }
+}
+
+@Composable
+private fun StartingOverStep() {
+    SetupFrame(footer = { }) {
+        MiddleColumn {
+            Text(
+                text = stringResource(R.string.link_join_starting_over),
+                style = SetupBody,
+                color = NyxTheme.colors.content,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            SetupSpinner(32.dp)
         }
     }
 }

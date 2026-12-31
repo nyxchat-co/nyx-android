@@ -30,7 +30,7 @@ sealed interface SnapshotStep {
 /**
  * Puts the chunks of one snapshot back together in a file. A snapshot starts at `seq` 0 and goes on
  * in order: a chunk of another snapshot, a repeat or a gap is dropped, and the sender's items arrive
- * in order over the link pair, so nothing else is ever expected. A new `seq` 0 begins again.
+ * in order over the link pair, so nothing else is ever expected. The `seq` 0 of another snapshot begins again.
  * Bounded by [maxBytes], so a peer cannot fill the disk.
  */
 class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long = MAX_BYTES) {
@@ -40,7 +40,7 @@ class SnapshotAssembler(private val file: () -> File, private val maxBytes: Long
     private var size = 0L
 
     fun take(chunk: SnapshotChunk): SnapshotStep {
-        if (chunk.seq == 0) {
+        if (chunk.seq == 0 && chunk.id != id) {
             reset()
             id = chunk.id
         } else if (chunk.id != id || chunk.seq != next) {

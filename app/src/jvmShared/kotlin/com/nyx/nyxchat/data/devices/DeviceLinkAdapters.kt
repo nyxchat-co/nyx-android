@@ -53,13 +53,17 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun nameOwnDevice(id: String, name: String, platform: String) = dao.nameOwnDevice(id, name, platform) > 0
 
-    override suspend fun owedUnlinks() = dao.pendingUnlinks().map { OwnDevice(it.ownDeviceId, "", "", false, it.linkOurDid, it.linkPeerDid) }
-
-    override suspend fun oweUnlink(device: OwnDevice) = dao.putPendingUnlink(PendingUnlinkEntity(device.id, device.linkOurDid, device.linkPeerDid))
-
-    override suspend fun settleUnlink(id: String) {
-        dao.deletePendingUnlink(id)
+    override suspend fun owedUnlinks() = dao.pendingUnlinks().map {
+        OwnDevice(it.ownDeviceId.removePrefix(LEFT_MAIN), "", "", main = it.ownDeviceId.startsWith(LEFT_MAIN), it.linkOurDid, it.linkPeerDid)
     }
+
+    override suspend fun oweUnlink(device: OwnDevice) = dao.putPendingUnlink(PendingUnlinkEntity(owedId(device), device.linkOurDid, device.linkPeerDid))
+
+    override suspend fun settleUnlink(device: OwnDevice) {
+        dao.deletePendingUnlink(owedId(device))
+    }
+
+    private fun owedId(device: OwnDevice) = if (device.main) LEFT_MAIN + device.id else device.id
 
     override suspend fun isMain(): Boolean = dao.isMain()
 
@@ -73,6 +77,11 @@ class RoomDeviceBook @Inject constructor(
     }
 
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
+
+    private companion object {
+        /** Marks the row of a main device this one left; every other row is a device that was removed. */
+        const val LEFT_MAIN = "main:"
+    }
 }
 
 /** The [SyncQueue] over the sync outbox. */
@@ -96,6 +105,8 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 class OwnRootChats @Inject constructor(private val roots: OwnRoots) : RootChats {
 
     override suspend fun all() = roots.all().map { RootChat(it.root, it.conversationId, it.peers) }
+
+    override suspend fun isListed(root: String) = roots.of(root) != null
 }
 
 @Singleton

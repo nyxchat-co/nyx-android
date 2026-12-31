@@ -67,7 +67,7 @@ class LinkedHistoryViewModel @Inject constructor(
         appScope.launch {
             try {
                 left.send()
-                leaver.get().leave()
+                leaver.get().leave(notice = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

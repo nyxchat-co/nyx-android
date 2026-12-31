@@ -26,6 +26,8 @@ import com.nyx.nyxchat.domain.auth.usecase.ScheduleBiometricRekeyUseCase
 import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.devices.JoinStage
+import com.nyx.nyxchat.domain.devices.MemoryJoinMarker
 import com.nyx.nyxchat.domain.model.LockScreenProfile
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.notification.usecase.ClearIncomingNotificationsUseCase
@@ -117,6 +119,7 @@ class LogInViewModelTest {
         override fun getQuantityString(id: Int, quantity: Int): String = "plural:$id:$quantity"
     }
     private val repairSetupFlag: RepairSetupFlagUseCase = mock()
+    private val joinMarker = MemoryJoinMarker()
 
     private val naviaInitializer: NaviaInitializer = mock()
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
@@ -934,6 +937,21 @@ class LogInViewModelTest {
     }
 
     @Test
+    fun `a PIN over a join that did not finish leads back to the join and repairs nothing`() = runTest {
+        joinMarker.mark(JoinStage.FILED)
+        val viewModel = viewModel(noProfile())
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.loginSuccess)
+        assertTrue(viewModel.uiState.value.joinPending)
+        verifyNoInteractions(repairSetupFlag, recoverInterruptedRestore)
+    }
+
+    @Test
     fun `should not touch the setup flag of a device whose profile reads`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = false))
         viewModel.loadUserData()
@@ -1379,6 +1397,7 @@ class LogInViewModelTest {
         scheduleBiometricRekey = ScheduleBiometricRekeyUseCase(vault),
         setBiometricsEnabled = setBiometricsEnabled,
         repairSetupFlag = repairSetupFlag,
+        joinMarker = joinMarker,
         deviceLockState = phone,
     ).also { it.globalErrorHandler = errorHandler }
 

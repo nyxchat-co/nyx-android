@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Recibiendo tu cuenta desde tu dispositivo principal</string>
     <string name="link_join_importing">Configurando tu cuenta</string>
     <string name="link_join_minting">Casi listo: preparando tus chats</string>
-    <string name="link_join_failed">La cuenta no llegó intacta. Muestra un código nuevo e inténtalo de nuevo.</string>
+    <string name="link_join_unfinished">La vinculación no terminó. No se guardó nada.</string>
+    <string name="link_join_unfinished_scan">La vinculación no terminó. No se guardó nada. Escanea el código nuevo.</string>
+    <string name="link_join_starting_over">La vinculación no terminó. Empezando de nuevo</string>
+    <string name="link_join_keep_open">Mantén Nyx abierto en tu dispositivo principal.</string>
     <string name="link_join_refused_no_subscription">Tu dispositivo principal necesita una suscripción para vincular otro dispositivo, también un ordenador. Suscríbete allí, muestra un código nuevo y vuelve a intentarlo.</string>
     <string name="link_join_refused_level">Este dispositivo tiene un nivel de privacidad más bajo que tu cuenta. Pon el mismo nivel, muestra un código nuevo y vuelve a intentarlo.</string>
     <string name="link_join_refused_limit">Tu cuenta ya tiene cinco dispositivos. Quita uno en tu dispositivo principal, muestra un código nuevo y vuelve a intentarlo.</string>

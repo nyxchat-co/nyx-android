@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Prima se nalog sa glavnog uređaja</string>
     <string name="link_join_importing">Podešava se nalog</string>
     <string name="link_join_minting">Skoro gotovo: priprema se razgovori</string>
-    <string name="link_join_failed">Nalog nije stigao čitav. Prikaži novi kod i probaj ponovo.</string>
+    <string name="link_join_unfinished">Povezivanje nije završeno. Ništa nije sačuvano.</string>
+    <string name="link_join_unfinished_scan">Povezivanje nije završeno. Ništa nije sačuvano. Skeniraj novi kod.</string>
+    <string name="link_join_starting_over">Povezivanje nije završeno. Kreće se ispočetka</string>
+    <string name="link_join_keep_open">Drži Nyx otvoren na glavnom uređaju.</string>
     <string name="link_join_refused_no_subscription">Tvoj glavni uređaj treba pretplatu da poveže još jedan uređaj, i računar. Pretplati se na njemu, prikaži novi kod i probaj ponovo.</string>
     <string name="link_join_refused_level">Ovaj uređaj ima niži nivo privatnosti od tvog naloga. Podesi isti nivo, prikaži novi kod i probaj ponovo.</string>
     <string name="link_join_refused_limit">Tvoj nalog već ima pet uređaja. Ukloni jedan na glavnom uređaju, prikaži novi kod i probaj ponovo.</string>

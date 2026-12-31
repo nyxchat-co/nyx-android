@@ -31,7 +31,10 @@
     <string name="link_join_receiving">در حال دریافت حساب از دستگاه اصلی</string>
     <string name="link_join_importing">در حال راه‌اندازی حساب</string>
     <string name="link_join_minting">تقریباً تمام شد: در حال آماده‌سازی گفتگوهایت</string>
-    <string name="link_join_failed">حساب سالم نرسید. کد جدیدی نشان بده و دوباره امتحان کن.</string>
+    <string name="link_join_unfinished">پیوند کامل نشد. چیزی نگه داشته نشد.</string>
+    <string name="link_join_unfinished_scan">پیوند کامل نشد. چیزی نگه داشته نشد. کد جدید را اسکن کن.</string>
+    <string name="link_join_starting_over">پیوند کامل نشد. از نو شروع می‌شود</string>
+    <string name="link_join_keep_open">Nyx را روی دستگاه اصلی باز نگه دار.</string>
     <string name="link_join_refused_no_subscription">برای پیوند دادن دستگاه دیگر، از جمله رایانه، دستگاه اصلی شما به اشتراک نیاز دارد. آنجا مشترک شوید، سپس کد تازه‌ای نشان دهید و دوباره تلاش کنید.</string>
     <string name="link_join_refused_level">سطح حریم خصوصی این دستگاه از حساب شما پایین‌تر است. همان سطح را تنظیم کنید، سپس کد تازه‌ای نشان دهید و دوباره تلاش کنید.</string>
     <string name="link_join_refused_limit">حساب شما از قبل پنج دستگاه دارد. یکی را در دستگاه اصلی حذف کنید، سپس کد تازه‌ای نشان دهید و دوباره تلاش کنید.</string>

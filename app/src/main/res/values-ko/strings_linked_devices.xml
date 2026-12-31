@@ -31,7 +31,10 @@
     <string name="link_join_receiving">주 기기에서 계정을 받는 중</string>
     <string name="link_join_importing">계정을 설정하는 중</string>
     <string name="link_join_minting">거의 다 됐어요: 채팅을 준비하는 중</string>
-    <string name="link_join_failed">계정이 온전히 도착하지 않았어요. 새 코드를 표시하고 다시 시도하세요.</string>
+    <string name="link_join_unfinished">연결이 완료되지 않았어요. 저장된 것은 없어요.</string>
+    <string name="link_join_unfinished_scan">연결이 완료되지 않았어요. 저장된 것은 없어요. 새 코드를 스캔하세요.</string>
+    <string name="link_join_starting_over">연결이 완료되지 않았어요. 처음부터 다시 시작하는 중</string>
+    <string name="link_join_keep_open">주 기기에서 Nyx를 열어 두세요.</string>
     <string name="link_join_refused_no_subscription">다른 기기(컴퓨터 포함)를 연결하려면 주 기기에 구독이 필요합니다. 주 기기에서 구독한 뒤 새 코드를 표시하고 다시 시도하세요.</string>
     <string name="link_join_refused_level">이 기기의 개인정보 보호 수준이 계정보다 낮습니다. 같은 수준으로 설정한 뒤 새 코드를 표시하고 다시 시도하세요.</string>
     <string name="link_join_refused_limit">계정에 이미 기기가 다섯 대 있습니다. 주 기기에서 하나를 제거한 뒤 새 코드를 표시하고 다시 시도하세요.</string>

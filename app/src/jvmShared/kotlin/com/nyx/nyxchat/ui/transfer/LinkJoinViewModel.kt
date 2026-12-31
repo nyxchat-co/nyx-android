@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.di.DefaultDispatcher
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
+import com.nyx.nyxchat.domain.backup.RestoreMode
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
@@ -37,6 +38,9 @@ data class LinkJoinUiState(
     val qr: QrBitmap? = null,
     val codeFailed: Boolean = false,
     val refusal: LinkRefusal? = null,
+
+    /** A join ended before it was complete, and the code on show is for the next one. */
+    val startedOver: Boolean = false,
 )
 
 /** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */
@@ -66,23 +70,34 @@ class LinkJoinViewModel @Inject constructor(
     /** Open already after a change of the level: the session of the refused try goes on. */
     private var sessionOpened = authState.isAuthenticated.value
     private var cancelling = false
+    private var coding: Job? = null
     private var renewal: Job? = null
 
     init {
+        // After a restart the login leads here, past the choice on Welcome
+        if (flow.mode.value == null) flow.choose(RestoreMode.LinkDevice)
+        val found = progress.step.value
         progress.step.onEach { step ->
-            _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value)
-            if (step == JoinStep.DONE) {
-                flow.clear()
-                _events.trySend(LinkJoinEvent.GoHome)
+            val startedOver = step == JoinStep.FAILED || step == JoinStep.STARTING_OVER || _uiState.value.startedOver && !step.arriving
+            _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value, startedOver = startedOver)
+            when (step) {
+                JoinStep.DONE -> {
+                    flow.clear()
+                    _events.trySend(LinkJoinEvent.GoHome)
+                }
+                JoinStep.FAILED -> if (!cancelling) showCode()
+                else -> Unit
             }
         }.launchIn(viewModelScope)
-        showCode()
+        // A lock and its PIN bring a new screen to a join that went on meanwhile
+        if (!found.arriving && found != JoinStep.FAILED) showCode()
     }
 
-    /** A new code, after a failed join or a code that could not be made. */
+    /** A new code: the first, the one after a join that failed, or after a code that lapsed or could not be made. */
     fun showCode() {
         renewal?.cancel()
-        viewModelScope.launch {
+        coding?.cancel()
+        coding = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(qr = null, codeFailed = false)
             val text = try {
                 if (!sessionOpened) {
@@ -96,13 +111,10 @@ class LinkJoinViewModel @Inject constructor(
                 null
             }
             if (text == null) {
-                _uiState.value = _uiState.value.copy(codeFailed = true)
+                _uiState.value = _uiState.value.copy(codeFailed = progress.step.value != JoinStep.STARTING_OVER)
                 return@launch
             }
-            renewal = viewModelScope.launch {
-                delay(LinkCodec.RENEW_SECONDS * 1000 - Random.nextLong(RENEW_JITTER_MS))
-                if (progress.step.value == JoinStep.SHOWING_CODE) showCode()
-            }
+            renewal = viewModelScope.launch { renewWhenLapsed() }
             _uiState.value = try {
                 _uiState.value.copy(qr = renderQr(text, QR_PIXELS).toBitmap(bitmapDispatcher))
             } catch (e: CancellationException) {
@@ -110,6 +122,18 @@ class LinkJoinViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value.copy(codeFailed = true)
             }
+        }
+    }
+
+    /** Asks the age again and again: one long wait would not count the hours a computer slept with the code on its screen. */
+    private suspend fun renewWhenLapsed() {
+        val lifetime = LinkCodec.RENEW_SECONDS * 1000 - Random.nextLong(RENEW_JITTER_MS)
+        while (true) {
+            delay(RENEW_CHECK_MS)
+            val step = progress.step.value
+            if (step != JoinStep.SHOWING_CODE && step != JoinStep.IDLE) return
+            val age = join.codeAgeMs()
+            if (age == null || age >= lifetime) return showCode()
         }
     }
 
@@ -122,9 +146,11 @@ class LinkJoinViewModel @Inject constructor(
     fun onChangeLevelClicked() = leave(LinkJoinEvent.GoPrivacyLevel)
 
     private fun leave(event: LinkJoinEvent) {
-        if (cancelling) return
+        // A join that is being undone needs the session, and ends in Welcome by itself
+        if (cancelling || progress.step.value == JoinStep.STARTING_OVER) return
         cancelling = true
         renewal?.cancel()
+        coding?.cancel()
         viewModelScope.launch {
             try {
                 join.cancel()
@@ -133,6 +159,11 @@ class LinkJoinViewModel @Inject constructor(
             } catch (e: Exception) {
                 // The type only: a throwable passed to Logger skips its sanitiser.
                 Logger.w(TAG, "The join was not cancelled cleanly: ${e.javaClass.simpleName}")
+            }
+            // The cancel came as the account was being filed, and is an undo now
+            if (progress.step.value == JoinStep.STARTING_OVER) {
+                cancelling = false
+                return@launch
             }
             if (event == LinkJoinEvent.GoWelcome) {
                 authState.onSetupAbandoned()
@@ -148,5 +179,6 @@ class LinkJoinViewModel @Inject constructor(
         const val TAG = "LinkJoin"
         const val QR_PIXELS = 768
         const val RENEW_JITTER_MS = 60_000L
+        const val RENEW_CHECK_MS = 5_000L
     }
 }

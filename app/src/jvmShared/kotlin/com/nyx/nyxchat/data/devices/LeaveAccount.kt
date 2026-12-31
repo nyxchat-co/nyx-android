@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.transfer.WipeNotice
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.delay
 import javax.inject.Inject
@@ -22,11 +23,10 @@ class LeaveAccount @Inject constructor(
     private val delete: dagger.Lazy<DeleteAccountUseCase>,
 ) : DeviceLeaver {
 
-    override suspend fun leave() {
-        val outcome = delete.get()()
-        if (outcome == DeleteAccountUseCase.Outcome.Failed) {
-            Logger.w(TAG, "The account was not closed on leaving; erasing only")
-            delete.get().eraseOnly()
+    override suspend fun leave(notice: WipeNotice?) {
+        if (delete.get()(notice) != DeleteAccountUseCase.Outcome.Deleted) {
+            Logger.w(TAG, "The account was not closed and erased on leaving; erasing only")
+            delete.get().eraseOnly(notice)
         }
     }
 

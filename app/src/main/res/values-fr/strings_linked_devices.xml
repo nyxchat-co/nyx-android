@@ -31,7 +31,10 @@
     <string name="link_join_receiving">Réception de ton compte depuis ton appareil principal</string>
     <string name="link_join_importing">Configuration de ton compte</string>
     <string name="link_join_minting">Presque fini : préparation de tes discussions</string>
-    <string name="link_join_failed">Le compte n\'est pas arrivé intact. Affiche un nouveau code et réessaie.</string>
+    <string name="link_join_unfinished">La liaison n\'a pas abouti. Rien n\'a été conservé.</string>
+    <string name="link_join_unfinished_scan">La liaison n\'a pas abouti. Rien n\'a été conservé. Scanne le nouveau code.</string>
+    <string name="link_join_starting_over">La liaison n\'a pas abouti. On recommence</string>
+    <string name="link_join_keep_open">Garde Nyx ouvert sur ton appareil principal.</string>
     <string name="link_join_refused_no_subscription">Votre appareil principal a besoin d\'un abonnement pour lier un autre appareil, y compris un ordinateur. Abonnez-vous là-bas, affichez un nouveau code et réessayez.</string>
     <string name="link_join_refused_level">Cet appareil a un niveau de confidentialité plus bas que votre compte. Réglez le même niveau, affichez un nouveau code et réessayez.</string>
     <string name="link_join_refused_limit">Votre compte a déjà cinq appareils. Retirez-en un sur votre appareil principal, affichez un nouveau code et réessayez.</string>

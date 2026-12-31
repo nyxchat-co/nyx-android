@@ -40,7 +40,7 @@ class LinkedHistoryViewModelTest {
 
     private fun TestScope.viewModel() = LinkedHistoryViewModel(
         mock<FetchHistoryUseCase>(),
-        dagger.Lazy { DeviceLeaver { left++ } },
+        dagger.Lazy { DeviceLeaver { _ -> left++ } },
         {
             delay(1_000)
             told++

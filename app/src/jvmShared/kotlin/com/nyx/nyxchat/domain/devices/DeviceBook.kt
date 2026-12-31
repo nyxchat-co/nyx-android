@@ -37,14 +37,14 @@ interface DeviceBook {
     /** Names the pending device [id], which the new device answered; false when it is gone or already named, so a link that was undone meanwhile is not brought back. */
     suspend fun nameOwnDevice(id: String, name: String, platform: String): Boolean
 
-    /** Removed devices whose `unlink` the mediator has not yet taken, each with the pair it is owed over. */
+    /** Pairs that are over at this end and whose other device the mediator has not yet told: a removed device is owed an `unlink`, a main device this one left a `left`. */
     suspend fun owedUnlinks(): List<OwnDevice>
 
-    /** Keeps [device] and its pair until its `unlink` is taken. */
+    /** Keeps [device] and its pair until it is told that the pair is over. */
     suspend fun oweUnlink(device: OwnDevice)
 
-    /** The `unlink` of the device [id] was taken: the debt is paid. */
-    suspend fun settleUnlink(id: String)
+    /** [device] was told: the debt is paid. */
+    suspend fun settleUnlink(device: OwnDevice)
 
     /** Whether this device is the account's main device: no other device of the account holds that role. */
     suspend fun isMain(): Boolean
@@ -92,6 +92,9 @@ class RootChat(val root: String, val conversationId: String, val peers: List<Str
 /** Our roots, as the chats name them, the most recently active first. */
 fun interface RootChats {
     suspend fun all(): List<RootChat>
+
+    /** Whether the main device signs lists for [root]: not for a group the account has left. */
+    suspend fun isListed(root: String): Boolean = true
 }
 
 /** Takes a removed device out of the lists we sign. */

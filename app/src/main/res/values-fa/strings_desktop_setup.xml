@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">تغییر سطح حریم خصوصی</string>
     <string name="desktop_setup_limit_title">شما از قبل پنج دستگاه دارید</string>
     <string name="desktop_setup_limit">یکی را در Nyx روی گوشی خود حذف کنید، سپس دوباره تلاش کنید.</string>
-    <string name="desktop_setup_failed_title">حساب شما نرسید</string>
-    <string name="desktop_setup_failed">در راه مشکلی پیش آمد. با کد تازه‌ای دوباره تلاش کنید.</string>
     <string name="desktop_setup_refused_title">این رایانه پیوند داده نشد</string>
 </resources>

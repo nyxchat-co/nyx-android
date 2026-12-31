@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">プライバシーレベルを変更</string>
     <string name="desktop_setup_limit_title">すでに5台の端末があります</string>
     <string name="desktop_setup_limit">スマートフォンのNyxで1台を削除してから、もう一度お試しください。</string>
-    <string name="desktop_setup_failed_title">アカウントが届きませんでした</string>
-    <string name="desktop_setup_failed">途中で問題が発生しました。新しいコードでもう一度お試しください。</string>
     <string name="desktop_setup_refused_title">このパソコンはリンクされませんでした</string>
 </resources>

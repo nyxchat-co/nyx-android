@@ -45,7 +45,7 @@ fun LinkJoinScreen(
     viewModel: LinkJoinViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val busy = state.step == JoinStep.RECEIVING || state.step == JoinStep.IMPORTING || state.step == JoinStep.MINTING
+    val busy = state.step.arriving && state.step != JoinStep.PAIRED || state.step == JoinStep.STARTING_OVER
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
@@ -61,6 +61,7 @@ fun LinkJoinScreen(
         subtitle = if (state.step == JoinStep.SHOWING_CODE) stringResource(R.string.link_join_scan_hint) else null,
         onBack = if (busy) null else viewModel::onCancelClicked,
     ) {
+        if (state.startedOver && !busy && !state.codeFailed) ErrorLine(stringResource(R.string.link_join_unfinished_scan))
         when {
             state.codeFailed -> {
                 ErrorLine(stringResource(R.string.link_join_code_failed))
@@ -72,11 +73,6 @@ fun LinkJoinScreen(
                 GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
             }
 
-            state.step == JoinStep.FAILED -> {
-                ErrorLine(stringResource(R.string.link_join_failed))
-                GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
-            }
-
             state.step == JoinStep.PAIRED -> ProgressPanel(stringResource(R.string.link_join_waiting_main))
 
             state.step == JoinStep.RECEIVING -> ProgressPanel(stringResource(R.string.link_join_receiving))
@@ -84,6 +80,8 @@ fun LinkJoinScreen(
             state.step == JoinStep.IMPORTING -> ProgressPanel(stringResource(R.string.link_join_importing))
 
             state.step == JoinStep.MINTING || state.step == JoinStep.DONE -> ProgressPanel(stringResource(R.string.link_join_minting))
+
+            state.step == JoinStep.STARTING_OVER -> ProgressPanel(stringResource(R.string.link_join_starting_over))
 
             else -> {
                 state.qr?.let { bitmap ->
@@ -108,6 +106,14 @@ fun LinkJoinScreen(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
+        }
+        if (state.step.arriving) {
+            Text(
+                text = stringResource(R.string.link_join_keep_open),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
         if (!busy) {
             FlatButton(text = stringResource(R.string.backup_action_cancel), onClick = viewModel::onCancelClicked, fillMaxWidth = true, size = ButtonSize.Medium)

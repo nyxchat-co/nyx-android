@@ -51,6 +51,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -230,12 +231,12 @@ class SettingsPanesTest {
             type(listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six))
 
             onNodeWithText("Unlink this computer?").assertExists()
-            verifyBlocking(leaver, never()) { leave() }
+            verifyBlocking(leaver, never()) { leave(anyOrNull()) }
 
             onNodeWithText("Unlink").performClick()
             waitForIdle()
 
-            verifyBlocking(leaver) { leave() }
+            verifyBlocking(leaver) { leave(null) }
         }
     }
 }

@@ -23,7 +23,5 @@
     <string name="desktop_setup_change_level">Datenschutzstufe ändern</string>
     <string name="desktop_setup_limit_title">Du hast bereits fünf Geräte</string>
     <string name="desktop_setup_limit">Entferne eines in Nyx auf deinem Telefon und versuche es dann erneut.</string>
-    <string name="desktop_setup_failed_title">Dein Konto ist nicht angekommen</string>
-    <string name="desktop_setup_failed">Unterwegs ist etwas schiefgegangen. Versuche es mit einem neuen Code.</string>
     <string name="desktop_setup_refused_title">Dieser Computer wurde nicht verknüpft</string>
 </resources>
