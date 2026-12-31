@@ -13,6 +13,7 @@ import com.nyx.nyxchat.unpackedOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -889,6 +890,61 @@ class WhistleLinkTest {
         assertEquals("did:peer:2.EzOrganisation", frame.getJSONObject("body").getString("target"))
         assertTrue(sockets.sockets[0].sent.contains(packedDirect.last()))
         asking.cancel()
+    }
+
+    @Test
+    fun `what was in flight when the app left is not dialled for at the return`() = runTest {
+        val link = linkWithSendAndRequestInFlight()
+
+        link.suspendForBackground()
+        runCurrent()
+        link.resume()
+        advanceTimeBy(60_000L)
+
+        assertEquals("dialled at the return, when the main account connects", 1, sockets.attempts.size)
+    }
+
+    @Test
+    fun `what was in flight when the app left asks for nothing even when it ends after the return`() = runTest {
+        val link = linkWithSendAndRequestInFlight()
+
+        // Back before either of the two has heard that the socket is gone
+        link.suspendForBackground()
+        link.resume()
+        advanceTimeBy(60_000L)
+
+        assertEquals(1, sockets.attempts.size)
+    }
+
+    private suspend fun TestScope.linkWithSendAndRequestInFlight(): WhistleLink {
+        stubNavia()
+        val link = link()
+        authenticateWithSession(link, listOf("blob/1"))
+        val written = sockets.sockets[0].sent.size
+        backgroundScope.launch { link.request(uploadType, setOf(MediatorFeature.BLOB), members(), 30_000L) }
+        backgroundScope.launch { link.send(WhistlePacked(WHISTLE_DID, direct("SEND"), "send-1"), 30_000L) }
+        runCurrent()
+        assertEquals("both are in flight", written + 2, sockets.sockets[0].sent.size)
+        return link
+    }
+
+    @Test
+    fun `a wake while the background holds the link is kept only once the app is back on screen`() = runTest {
+        stubNavia()
+        val link = link()
+        link.suspendForBackground()
+
+        link.wake()
+        link.resume()
+        advanceTimeBy(60_000L)
+        assertTrue("dialled at the return for a wake from the background", sockets.attempts.isEmpty())
+
+        link.suspendForBackground()
+        link.wake(onScreen = true)
+        link.resume()
+        runCurrent()
+
+        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test

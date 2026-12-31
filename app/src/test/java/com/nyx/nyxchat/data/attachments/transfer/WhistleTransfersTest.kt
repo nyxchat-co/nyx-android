@@ -103,7 +103,7 @@ class WhistleTransfersTest {
     /** What the person did in every chat with work, one after another. */
     private fun WhistleTransfers.kickAll() = working.toList().forEach { act(it) }
 
-    private suspend fun TestScope.transfers(): WhistleTransfers {
+    private suspend fun TestScope.transfers(drawn: Random = Random.Default): WhistleTransfers {
         runner.stub()
         val spacing = ChatSpacing({ maximum }, Random(1))
         return WhistleTransfers(
@@ -123,7 +123,7 @@ class WhistleTransfersTest {
                 giveUp = { dropped += it.did },
                 isUp = { it.did !in down },
             ),
-            turns = DialTurns(spacing) { testScheduler.currentTime },
+            turns = DialTurns(spacing, drawn) { testScheduler.currentTime },
             mainSends = { mainSends },
         )
     }
@@ -571,6 +571,25 @@ class WhistleTransfersTest {
         advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
         runCurrent()
         assertEquals("not side by side with the main account's upload", emptyList<String>(), dialled)
+        turn()
+
+        assertEquals(listOf(DID_A), dialled)
+    }
+
+    @Test
+    fun `should draw how long a mailbox chat waits behind a main lane that does not end`() = runTest {
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        mainSends = true
+        // The least that can be drawn, which is half of the longest wait
+        val transfers = transfers(
+            object : Random() {
+                override fun nextBits(bitCount: Int): Int = 0
+            },
+        )
+
+        transfers.kickInTurn(ACCOUNT_A)
+        advanceTimeBy(5 * 60_000L)
+        assertEquals(emptyList<String>(), dialled)
         turn()
 
         assertEquals(listOf(DID_A), dialled)

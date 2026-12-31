@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.whistle
 
-import kotlinx.coroutines.selects.select
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -37,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -152,6 +152,9 @@ internal class WhistleLink(
     /** The app is in the background: the loop dials nothing until [resume]. */
     @Volatile private var suspended = false
 
+    /** How often the background has taken the link: what was written before that asks for nothing, even once [resume] has run. */
+    @Volatile private var suspensions = 0
+
     /** [retire] was called: the whistle is over, so the owner gives back its port once the link has ended. */
     @Volatile private var retireRequested = false
 
@@ -165,9 +168,13 @@ internal class WhistleLink(
 
     // what the owner and the wire ask of the link
 
-    /** Something is owed on this account: connect at once and stay until it is done. */
-    fun wake() {
-        if (draining) return
+    /**
+     * Something is owed on this account: connect at once and stay until it is done. While the background holds the link nothing
+     * is kept, or it would dial at the return, together with the main account: what is owed waits for a later authentication.
+     * [onScreen] is true once the app is back and the link is about to [resume].
+     */
+    fun wake(onScreen: Boolean = false) {
+        if (draining || (suspended && !onScreen)) return
         demand = true
         ring()
     }
@@ -183,6 +190,11 @@ internal class WhistleLink(
     fun dialAskedInBackground() {
         suspended = false
         dialAsked()
+    }
+
+    /** Nobody waits for the [dialAsked] any more: if the background still holds the link, it is not dialled for at the return. */
+    fun dialLeft() {
+        if (suspended) giveUp()
     }
 
     /** The dial that was asked for did not come up in time: it is no longer owed. What is owed, a pin and a hold stay. */
@@ -247,10 +259,11 @@ internal class WhistleLink(
 
     /**
      * The app went to the background: closes the socket, forgets what asked for it and parks the
-     * loop until [resume], so nothing dials while the app is not on screen. A pin stays and a [wake]
-     * that comes meanwhile is kept, and both dial once [resume] runs.
+     * loop until [resume], so nothing dials while the app is not on screen. A pin stays and dials once [resume] runs; what
+     * was in flight, and a [wake] that comes meanwhile, ask for nothing.
      */
     fun suspendForBackground() {
+        suspensions++
         suspended = true
         pollOnce = false
         demand = false
@@ -302,6 +315,7 @@ internal class WhistleLink(
         if (!fits(packed)) return AckResult.Failed("The frame is over the onion limit")
         val waiter = ackTracker.register(id)
         live.inFlight.incrementAndGet()
+        val taken = suspensions
         var result: AckResult = AckResult.NotConnected
         try {
             if (!live.write(packed)) {
@@ -321,8 +335,8 @@ internal class WhistleLink(
             return result
         } finally {
             live.inFlight.decrementAndGet()
-            // A send the mediator did not answer is owed again: the link dials again for it
-            if (!draining && result !is AckResult.Acked && result !is AckResult.Nacked) demand = true
+            // A send the mediator did not answer is owed again: the link dials again for it, unless the background stopped it
+            if (!draining && suspensions == taken && result !is AckResult.Acked && result !is AckResult.Nacked) demand = true
         }
     }
 
@@ -345,8 +359,8 @@ internal class WhistleLink(
      * frame goes only on an authenticated socket whose session, from the AUTH ACK, lists every
      * feature in [requires]; it carries `body.session` and a fresh id, from the whistle DID to the
      * mediator. Nothing is written when the link is not up; [ControlResult.NotSent] says so. A request
-     * that lost its socket, or whose socket refused the frame, leaves a demand on the link ([wake]),
-     * so the link is dialled again for the item that asked.
+     * that lost its socket, or whose socket refused the frame, leaves a demand on the link ([wake]), so the link is dialled
+     * again for the item that asked, unless the background took the link meanwhile.
      */
     suspend fun request(type: String, requires: Set<MediatorFeature>, members: JSONObject, timeoutMs: Long): ControlReply {
         val live = session?.takeIf { it.authenticated && !it.isRetired() }
@@ -370,16 +384,17 @@ internal class WhistleLink(
         if (!fits(frame)) return ControlReply(ControlResult.NotSent(Reason.FRAME_TOO_LARGE), connectionId)
         val waiter = correlator.register(connectionId, id) ?: return ControlReply(ControlResult.NotSent(Reason.ID_IN_USE), connectionId)
         live.inFlight.incrementAndGet()
+        val taken = suspensions
         try {
             if (!live.write(frame)) {
                 // The socket is closing: the request is owed again, so the link dials again for it
-                wake()
+                if (suspensions == taken) wake()
                 return ControlReply(ControlResult.NotSent(Reason.SOCKET_REFUSED), connectionId)
             }
             val result = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: ControlResult.TimedOut
             // A request that lost its socket is owed again, as a send is: with no other reason the link
             // would stay down, and the transfer that asked would wait for a pin it does not have
-            if (result == ControlResult.ConnectionLost) wake()
+            if (result == ControlResult.ConnectionLost && suspensions == taken) wake()
             return ControlReply(result, connectionId)
         } finally {
             live.inFlight.decrementAndGet()

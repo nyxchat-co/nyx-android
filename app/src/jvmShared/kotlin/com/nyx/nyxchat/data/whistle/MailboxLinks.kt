@@ -324,7 +324,7 @@ class MailboxLinks internal constructor(
 
     fun open(): List<String> = links.filterValues { it.isAuthenticated }.keys.toList()
 
-    override fun wake(whistleDid: String) = bringUp(whistleDid) { it.wake() }
+    override fun wake(whistleDid: String) = bringUp(whistleDid) { it.wake(onScreen = visibility.isVisible()) }
 
     private fun bringUp(whistleDid: String, ask: (WhistleLink) -> Unit) {
         if (!sessionOpen.value) return
@@ -417,11 +417,13 @@ class MailboxLinks internal constructor(
             withLink(mailboxDid) { it.dialAskedInBackground() }
             return withTimeoutOrNull(DIAL_WAIT_MS) { state(mailboxDid).first { it is WhistleLinkState.Authenticated } } != null
         }
-        return withTimeoutOrNull(DIAL_WAIT_MS) {
+        val up = withTimeoutOrNull(DIAL_WAIT_MS) {
             sessionOpen.first { it }
             bringUp(mailboxDid) { it.dialAsked() }
             state(mailboxDid).first { it is WhistleLinkState.Authenticated }
         } != null
+        if (!up) links[mailboxDid]?.dialLeft()
+        return up
     }
 
     /**

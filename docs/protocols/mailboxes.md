@@ -27,7 +27,8 @@ Links that were kept waiting must not all dial in the second Tor or the network 
 hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and links that waited for Tor, a
 whistle thread's too, take gaps of 2 to 30 s after it in one line, each beginning when the one before has ended. A link whose
 chat is on screen or that a call holds does not wait. A dial that is given up leaves what the link owes, such as a send of
-the person's.
+the person's. A request or a send that the background cut off asks for no dial at the return, when the main account connects:
+what it was for waits for the link's next authentication.
 
 A session that arrives on a mailbox is served whether or not the main socket is connected: an account whose DIDs are all
 mailboxes has none.
@@ -117,8 +118,8 @@ turns, one chat at a time:
 - after a turn that failed, or whose mailbox did not come up, the whole line stands still for a time drawn at random between
   30 and 120 s, doubling with each further failure up to 5 to 10 min, until a turn moves something. The chat of that turn
   comes again after a wait drawn from one that doubles from 30 s to 5 min, or when its mailbox authenticates;
-- a mailbox chat's turn also waits while the main account still has attachments to send, up to 10 minutes, and then one gap
-  more, so the two halves of one act do not go side by side. An upload of the main account that has just ended, and Tor
+- a mailbox chat's turn also waits while the main account still has attachments to send, up to a time drawn between 5 and
+  10 minutes, and then one gap more, so the two halves of one act do not go side by side. An upload of the main account that has just ended, and Tor
   becoming ready, when the main account connects, are each followed by a gap too;
 - a connection of the main account starts none of them;
 - an automatic download takes no turn and never dials. It starts when its message arrives on the mailbox or when the
@@ -136,8 +137,9 @@ that was started and has not finished, once the mailbox has not authenticated fo
 network.
 
 A whistle thread's account is taken in turn in the same way, at every level. Its turn may dial its link, since no sweep
-would. The deletes of its fetched blobs take turns of the same line: the turn brings the link up, asks once it is
-authenticated and ends if the app leaves the foreground, and a report of a fetched item asks its own account alone.
+would. The deletes of its fetched blobs take turns of the same line: the turn brings the link up and asks once it is
+authenticated. An account whose link is up is asked before any turn and waits for no other account's answer, a report of a
+fetched item asks its own account alone, and what is being asked ends when the app leaves the foreground.
 
 ## What an act that could not go does
 

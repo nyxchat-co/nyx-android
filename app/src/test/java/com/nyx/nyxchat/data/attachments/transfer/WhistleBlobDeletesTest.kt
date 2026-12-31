@@ -27,7 +27,9 @@ import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import com.nyx.nyxchat.unpackedOf
 import com.nyx.nyxchat.utils.Base64Url
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -612,6 +614,54 @@ class WhistleBlobDeletesTest {
         runCurrent()
 
         assertEquals(listOf(THIRD_BLOB), otherGrants.deleted)
+    }
+
+    @Test
+    fun `should not hold one account's delete behind another account's unanswered one`() = runTest {
+        twoAccountsOwe()
+        up += didOf(WHISTLE_ID)
+        up += didOf(OTHER_WHISTLE_ID)
+        grants.onDelete = { awaitCancellation() }
+
+        deletes().wake()
+        runCurrent()
+
+        assertEquals("the second delete waits for the first account's answer", listOf(THIRD_BLOB), otherGrants.deleted)
+    }
+
+    @Test
+    fun `should ask the accounts whose link is up before any turn`() = runTest {
+        twoAccountsOwe()
+        up += didOf(OTHER_WHISTLE_ID)
+        val turns = turns()
+        turns.owe()
+
+        deletes(turns).wake()
+        runCurrent()
+
+        assertEquals(emptyList<String>() to listOf(THIRD_BLOB), grants.deleted to otherGrants.deleted)
+    }
+
+    @Test
+    fun `should stop what is being asked at once when the app leaves`() = runTest {
+        uploaded("a", 0, FIRST_BLOB, "a.nyxb", conversationId = WHISTLE_ID)
+        uploaded("b", 1, SECOND_BLOB, "b.nyxb", conversationId = WHISTLE_ID)
+        fetched(0)
+        fetched(1)
+        up += didOf(WHISTLE_ID)
+        val answer = CompletableDeferred<Unit>()
+        grants.onDelete = { answer.await() }
+        deletes().wake()
+        runCurrent()
+
+        visibility.visible = false
+        visibility.stops.emit(Unit)
+        runCurrent()
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals("and nothing further is asked", emptyList<String>(), grants.deleted)
+        assertEquals(PeerDeleteState.PENDING.name to PeerDeleteState.PENDING.name, marker("a") to marker("b"))
     }
 
     @Test

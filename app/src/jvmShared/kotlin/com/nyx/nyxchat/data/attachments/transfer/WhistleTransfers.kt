@@ -463,7 +463,8 @@ class WhistleTransfers internal constructor(
             return
         }
         if (mainStuck) return
-        if (withTimeoutOrNull(MAIN_WAIT_MS) { while (mainSends()) delay(MAIN_POLL_MS) } == null) mainStuck = true
+        // Drawn between half of it and all, so that how long it held says nothing
+        if (withTimeoutOrNull(turns.drawReturn(MAIN_WAIT_MS / 2)) { while (mainSends()) delay(MAIN_POLL_MS) } == null) mainStuck = true
         turns.owe()
     }
 

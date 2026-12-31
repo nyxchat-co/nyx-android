@@ -80,8 +80,9 @@ class MailboxLinksTest {
 
     private class Switchable(var visible: Boolean = true) : AppVisibility {
         val stopped = MutableSharedFlow<Unit>()
+        val started = MutableSharedFlow<Unit>()
         override fun isVisible(): Boolean = visible
-        override val starts: Flow<Unit> = MutableSharedFlow()
+        override val starts: Flow<Unit> = started
         override val stops: Flow<Unit> = stopped
     }
 
@@ -507,6 +508,25 @@ class MailboxLinksTest {
         runCurrent()
 
         assertTrue("released link closes", sockets.sockets[0].cancelled)
+    }
+
+    @Test
+    fun `a send, a request and a dial given up while the app is away ask for no dial at the return`() = runTest {
+        val visibility = Switchable(visible = false)
+        val links = links(visibility = visibility)
+        runCurrent()
+
+        val reply = links.request(BOX_A, "blob", emptySet(), JSONObject(), 1_000)
+        assertEquals(AckResult.NotConnected, links.send(BOX_B, PEER, ENVELOPE, openNavia = false))
+        links.wake(BOX_B)
+        // Longer than a dial waits
+        assertFalse(links.dial(BOX_A))
+        visibility.visible = true
+        visibility.started.emit(Unit)
+        advanceTimeBy(60_000)
+
+        assertEquals(ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), reply.result)
+        assertTrue(sockets.dids.isEmpty())
     }
 
     @Test

@@ -279,7 +279,7 @@ class WhistleLinks internal constructor(
     override fun wake(whistleDid: String) {
         if (!sessionOpen) return
         askTor()
-        linkFor(whistleDid).wake()
+        linkFor(whistleDid).wake(onScreen = visibility.isVisible())
     }
 
     override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
@@ -307,10 +307,12 @@ class WhistleLinks internal constructor(
     suspend fun dial(whistleDid: String): Boolean {
         if (isUp(whistleDid)) return true
         if (!sessionOpen) return false
-        return withTimeoutOrNull(DIAL_WAIT_MS) {
+        val up = withTimeoutOrNull(DIAL_WAIT_MS) {
             askTor()
             linkFor(whistleDid).also { it.dialAsked() }.state.first { it is WhistleLinkState.Authenticated }
         } != null
+        if (!up) links[whistleDid]?.dialLeft()
+        return up
     }
 
     /** Drops the [dial] that did not bring the link of [whistleDid] up. What the link owes, as a send of the person's does, still dials it. */
