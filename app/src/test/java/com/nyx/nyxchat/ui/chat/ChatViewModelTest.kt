@@ -2082,7 +2082,7 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertFalse(chatViewModel.uiState.first().showTimerSheet)
-        verify(setChatTimerUseCase).invoke(any(), eq(3_600))
+        verify(setChatTimerUseCase).invoke(any(), eq(3_600), eq(true))
     }
 
     @Test
