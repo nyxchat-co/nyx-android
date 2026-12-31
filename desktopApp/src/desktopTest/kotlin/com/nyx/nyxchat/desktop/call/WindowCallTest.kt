@@ -332,7 +332,7 @@ class WindowCallTest {
     fun `the PIN of a call takes a locked window whole`() =
         windowTest(state(CallPhase.UNLOCKING, presentation = CallPresentation.GENERIC, connected = false), signedIn = false) {
             assertEquals(UnderCall.WINDOW, place.covers)
-            verify(pad).loadUserData()
+            verify(pad).loadUserData(onCallPad = true)
             onNodeWithText("The PIN pad").assertDoesNotExist()
             onNodeWithText("Daniel").assertDoesNotExist()
         }
