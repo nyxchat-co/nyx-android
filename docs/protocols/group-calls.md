@@ -186,6 +186,11 @@ against answers that are unknown, so a member who stepped out sees Join and goes
 than 12 hours is dropped from the outbox. A call whose end is queued before its start left removes the start and sends nothing.
 A start that a restart of the app finds unsent is dropped too, since the starter is no longer in that call.
 
+The chat keeps a row per call by its start. The row says missed only of a call with an end that this device was not in, and
+answered when it was in it; a running call the banner does not offer says neither. A length is left out when the end lies more
+than 12 hours after the call was stored, as that is when an unended call was swept. A call older than the oldest loaded message
+waits for the page of its time, 1:1 calls too.
+
 ### Join, never a second call
 
 While a call of the group is on, the banner and the call's row offer one Join of the call the banner follows (Return for the call

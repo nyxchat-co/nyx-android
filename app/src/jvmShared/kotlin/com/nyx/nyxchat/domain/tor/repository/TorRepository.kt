@@ -18,6 +18,9 @@ interface TorRepository {
     /** The route Tor runs on, and on every change. */
     val route: Flow<TorRouteState>
 
+    /** Emits each time the phone's default network is now another one, while it is collected. */
+    val networkChanges: Flow<Unit>
+
     /**
      * Checks [config], saves it, and moves a running Tor to it: a client that runs direct is left
      * alone. Blank text means no webtunnel lines.

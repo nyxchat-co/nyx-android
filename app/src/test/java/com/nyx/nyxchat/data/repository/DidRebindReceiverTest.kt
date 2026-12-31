@@ -129,6 +129,23 @@ class DidRebindReceiverTest {
     }
 
     @Test
+    fun `the contact's participant keeps the DID it moved away from and the time of its move`() = runTest {
+        givenChat()
+        whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
+        whenever(naviaRepository.rebindRatchetPeer(any(), any(), any(), any(), any())).doSuspendableAnswer {
+            it.getArgument<suspend () -> Unit>(4)()
+            Result.Success(Unit)
+        }
+
+        receiver.applyReceived(JSONObject(frame(TEST_PEER_BUNDLE.encoded())).put("created_time", 1_700_000_000L).toString())
+
+        val stored = argumentCaptor<String>()
+        verify(conversationDao).updateParticipants(eq(CHAT), stored.capture())
+        val contact = ConversationMapper.deserializeParticipants(stored.firstValue).single { !it.isCurrentUser }
+        assertEquals(listOf(NEW, OLD, 1_700_000_000_000L), listOf(contact.userId, contact.formerDid, contact.formerUntil))
+    }
+
+    @Test
     fun `the list that comes with a rebind is handed to the device lists in the write that moves the chat, and a move without it fails`() = runTest {
         givenChat()
         val list = byteArrayOf(5, 6, 7)
@@ -332,6 +349,21 @@ class DidRebindReceiverTest {
     fun `a move to a did that another group holds is refused`() = runTest {
         givenGroup()
         whenever(groupMemberDao.findMemberByGroupDid(NEW)).thenReturn(GroupMemberEntity(groupId = "other", groupDid = NEW, displayName = "x", addedAt = 0L))
+
+        receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
+
+        verify(naviaRepository, never()).rebindRatchetPeer(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a move to the DID the contact of another chat moved away from is refused`() = runTest {
+        givenChat()
+        val participants = listOf(
+            Participant(OURS_NEW, "", null, ParticipantRole.MEMBER, 0L, true),
+            Participant(FIRST, "Other", null, ParticipantRole.MEMBER, 0L, false, formerDid = NEW, formerUntil = 1L),
+        )
+        val other = Conversation(id = "chat-2", name = "Other", participants = participants, lastMessage = null, unreadCount = 0, isPinned = false, mutedUntil = null, createdAt = 0L, updatedAt = 0L, type = ConversationType.DIRECT, status = ConversationStatus.ACTIVE, avatarUrl = null)
+        whenever(conversationDao.findAnyConversationCandidates(NEW)).thenReturn(listOf(ConversationMapper.toEntity(other)))
 
         receiver.applyReceived(frame(TEST_PEER_BUNDLE.encoded()))
 

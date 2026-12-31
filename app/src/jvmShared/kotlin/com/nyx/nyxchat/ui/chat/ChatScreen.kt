@@ -256,7 +256,7 @@ fun ChatScreen(
     val peerDid = uiState.conversation?.participants?.firstOrNull { !it.isCurrentUser }?.userId
     val needsSubscriptionFrom = uiState.otherParticipant.takeIf { uiState.conversation?.type == ConversationType.DIRECT && peerDid in unfunded }
     val rows = remember(sortedMessages, expiryTick, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
-        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom)
+        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom, hasOlderMessages = uiState.hasOlderMessages)
     }
 
     val scroll = rememberChatListScroll(uiState, viewModel, rows, listState)

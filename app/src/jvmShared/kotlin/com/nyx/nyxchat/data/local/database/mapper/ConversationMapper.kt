@@ -152,6 +152,15 @@ object ConversationMapper {
     fun hasParticipant(entity: ConversationEntity, participantDid: String): Boolean = deserializeParticipants(entity.participants).any { it.userId == participantDid }
 
     /**
+     * Whether [entity] holds [did]: as a participant, or as the DID its contact moved away from and may come back on
+     * ([Participant.formerDid]). For the checks that a DID a peer chose is nobody's yet; routing asks [hasParticipant].
+     */
+    fun claimsDid(entity: ConversationEntity, did: String): Boolean = did in claimedIds(entity.participants)
+
+    /** The DIDs a serialized participants column holds, as [claimsDid] counts them. */
+    fun claimedIds(participantsJson: String): List<String> = deserializeParticipants(participantsJson).flatMap { listOfNotNull(it.userId, it.formerDid) }
+
+    /**
      * The participant DIDs (`userId`) in a serialized participants column, read the same way
      * [hasParticipant] reads them.
      */
@@ -210,6 +219,8 @@ object ConversationMapper {
                 role = participant.role.name,
                 joinedAt = participant.joinedAt,
                 isCurrentUser = participant.isCurrentUser,
+                formerDid = participant.formerDid,
+                formerUntil = participant.formerUntil,
             )
         }
 
@@ -219,7 +230,7 @@ object ConversationMapper {
     /**
      * Deserialize JSON string to participants list.
      */
-    private fun deserializeParticipants(json: String): List<Participant> = try {
+    internal fun deserializeParticipants(json: String): List<Participant> = try {
         val type = object : TypeToken<List<ParticipantData>>() {}.type
         val rows = JsonArray().apply { gson.fromJson(json, JsonArray::class.java).forEach { add(it.asJsonObject.withFieldNames()) } }
         val participantData = gson.fromJson<List<ParticipantData>>(rows, type)
@@ -232,6 +243,8 @@ object ConversationMapper {
                 role = ParticipantRole.valueOf(data.role),
                 joinedAt = data.joinedAt,
                 isCurrentUser = data.isCurrentUser,
+                formerDid = data.formerDid,
+                formerUntil = data.formerUntil,
             )
         }
     } catch (e: Exception) {
@@ -262,5 +275,7 @@ object ConversationMapper {
         @SerializedName("role") val role: String,
         @SerializedName("joinedAt") val joinedAt: Long,
         @SerializedName("isCurrentUser") val isCurrentUser: Boolean,
+        @SerializedName("formerDid") val formerDid: String? = null,
+        @SerializedName("formerUntil") val formerUntil: Long? = null,
     )
 }

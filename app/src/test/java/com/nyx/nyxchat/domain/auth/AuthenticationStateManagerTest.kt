@@ -14,7 +14,10 @@ import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.notification.usecase.ClearIncomingNotificationsUseCase
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.push.usecase.RemovePushRegistrationUseCase
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.ChooseInitialPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.tor.usecase.ObserveStandardOfferUseCase
+import com.nyx.nyxchat.domain.tor.usecase.ObserveStandardReturnUseCase
 import com.nyx.nyxchat.domain.usecase.navia.NaviaInitializer
 import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.testKeys
@@ -37,6 +40,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +51,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.inOrder
@@ -1770,6 +1776,55 @@ class AuthenticationStateManagerTest {
         }
         naviaInitializer.stub { onBlocking { cleanupOnLogout() } doSuspendableAnswer { seen += "navia cleanup" to keyGate.isOpen } }
         return seen
+    }
+
+    // the offer of Standard and its way back, over the session this manager keeps
+
+    @Test
+    fun `neither the offer of Standard nor the way back shows before the PIN, and both go with the lock`() = runTest {
+        val connection: com.nyx.nyxchat.domain.repository.WebSocketRepository = mock {
+            on { isConnected } doReturn MutableStateFlow(false)
+            on { isDialling } doReturn MutableStateFlow(true)
+            on { clockFault } doReturn MutableStateFlow(false)
+        }
+        val network: com.nyx.nyxchat.domain.repository.NetworkConnectivityRepository = mock {
+            on { networkStatus } doReturn MutableStateFlow(com.nyx.nyxchat.domain.model.NetworkStatus.CONNECTED)
+        }
+        val visibility = object : com.nyx.nyxchat.domain.message.AppVisibility {
+            override fun isVisible() = true
+            override val starts = kotlinx.coroutines.flow.emptyFlow<Unit>()
+            override val stops = kotlinx.coroutines.flow.emptyFlow<Unit>()
+        }
+        val tor = com.nyx.nyxchat.domain.tor.FakeTorRepository()
+        val devices: com.nyx.nyxchat.domain.devices.LinkedDevices = mock { onBlocking { isMain() } doReturn true }
+        val atMedium = com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository().also { it.startAt(PrivacyLevel.TOR) }
+        val wentToStandard = com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository().also {
+            it.startAt(PrivacyLevel.STANDARD)
+            it.remembered = PrivacyLevel.TOR
+        }
+        manager.setSetupCompletedState(true)
+        val offer = ObserveStandardOfferUseCase(atMedium, connection, tor, manager, network, visibility, { devices }, backgroundScope)()
+        val row = ObserveStandardReturnUseCase(wentToStandard, tor, manager, visibility, backgroundScope)()
+        backgroundScope.launch { offer.collect {} }
+
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertTrue(atMedium.levelFollowers > 0 && wentToStandard.levelFollowers > 0)
+        assertNull(offer.value)
+        assertNull(row.value)
+        assertEquals(0, wentToStandard.returnReads)
+
+        manager.unlockAndLogin()
+        runCurrent()
+        advanceTimeBy(300_000)
+        runCurrent()
+        assertNotNull(offer.value)
+        assertNotNull(row.value)
+
+        manager.onLocked()
+        runCurrent()
+        assertNull(offer.value)
+        assertNull(row.value)
     }
 
     private fun manager(

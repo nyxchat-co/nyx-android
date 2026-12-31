@@ -257,6 +257,12 @@ data class Participant(
     val role: ParticipantRole,
     val joinedAt: Long,
     val isCurrentUser: Boolean,
+    /**
+     * The DID the contact of a direct chat had before its last move (`did-rebind`), and when it moved (epoch ms). Its
+     * device may be restored from a backup older than the move, and then speaks as this DID again.
+     */
+    val formerDid: String? = null,
+    val formerUntil: Long? = null,
 )
 
 /**

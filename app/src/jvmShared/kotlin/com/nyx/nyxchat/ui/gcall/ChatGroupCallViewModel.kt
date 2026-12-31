@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.STRIP_GRACE_MS
 import com.nyx.nyxchat.domain.gcall.STRIP_UNANSWERED_MS
@@ -72,7 +73,7 @@ fun groupCallHeader(entry: GroupCallEntry, live: GroupCall?, engagedCallId: Stri
 fun followedCall(all: List<GroupCall>, hidden: Set<String>, engagedCallId: String?): GroupCall? = all.firstOrNull { it.callId == engagedCallId && it.secret != null } ?: openCalls(all, hidden).firstOrNull()
 
 /** The chat's call rows, with the call the strip shows marked as on: it is not missed while it can still be joined. */
-fun withLiveCall(rows: List<CallLogRow>, live: GroupCall?): List<CallLogRow> = if (live == null) rows else rows.map { if (it.callId == live.callId) it.copy(outcome = CallOutcome.IN_PROGRESS) else it }
+fun withLiveCall(rows: List<CallLogRow>, live: GroupCall?): List<CallLogRow> = if (live == null) rows else rows.map { if (it.callId == live.callId) it.copy(outcome = CallOutcome.IN_PROGRESS, outcomeKnown = true) else it }
 
 /** The shortest wait between two peeks of a shown strip's room; each wait is drawn up to [STRIP_PEEK_MAX_MS], so members' peeks do not line up. */
 const val STRIP_PEEK_MIN_MS = 4_000L
@@ -267,7 +268,9 @@ class ChatGroupCallViewModel @Inject constructor(
 
     private fun rowOf(call: GroupCall): CallLogRow {
         val joined = call.joinedAtMs != null
-        val duration = if (joined && call.endedAtMs != null) (call.endedAtMs - call.joinedAtMs!!).coerceAtLeast(0) else null
+        // An end later than a room lives is when the call was swept, not how long it talked
+        val ended = call.endedAtMs?.takeIf { it - call.receivedAtMs <= GroupCallRules.ROOM_LIFETIME_MS }
+        val duration = if (joined && ended != null) (ended - call.joinedAtMs!!).coerceAtLeast(0) else null
         return CallLogRow(
             callId = call.callId,
             conversationId = call.groupId,
@@ -278,6 +281,7 @@ class ChatGroupCallViewModel @Inject constructor(
             startedAtMs = call.startedAtMs,
             durationMs = duration,
             canCall = false,
+            outcomeKnown = joined || call.endedAtMs != null,
         )
     }
 }

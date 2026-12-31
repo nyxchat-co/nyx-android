@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">You can change it any time in Settings, under Privacy level.</string>
     <string name="privacy_setup_continue">Continue</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">Can\'t connect privately</string>
+    <string name="tor_offer_body">Nyx hasn\'t been able to connect privately for a few minutes. Your messages are waiting and will be sent when it connects.</string>
+    <string name="tor_offer_switch_body">You can switch to Standard and send them now. Our server and your network can then see where you connect from. Messages stay end-to-end encrypted.</string>
+    <string name="tor_offer_main_device">The privacy level is set on your main device.</string>
+    <string name="tor_offer_wait">Keep waiting</string>
+    <string name="tor_offer_switch">Switch to Standard</string>
+    <string name="tor_offer_privacy_settings">Privacy settings</string>
+    <string name="tor_offer_return_row">You are on Standard. Go back to Medium</string>
+
 </resources>

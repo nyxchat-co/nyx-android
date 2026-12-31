@@ -78,6 +78,17 @@ class ChatRowsTest {
     }
 
     @Test
+    fun `a call older than the oldest message held waits for its page`() {
+        fun call(id: String, at: Long) = CallLogRow(id, "c1", "Ana", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, startedAtMs = at, durationMs = null, canCall = true)
+        val calls = listOf(call("older", 1_000L), call("newer", 3_000L))
+        val held = listOf(message(id = "held", senderId = ALICE_DID, timestamp = 2_000L))
+        val keys = { hasOlder: Boolean -> buildChatRows(held, OWN_DID, calls = calls, hasOlderMessages = hasOlder).filter { it !is ChatRow.DateRow }.map { it.key } }
+
+        assertEquals(listOf("call_newer", "msg_held"), keys(true))
+        assertEquals(listOf("call_newer", "msg_held", "call_older"), keys(false))
+    }
+
+    @Test
     fun `a message drops out of the rows once its time has passed, with no other change`() {
         val waiting = message(id = "wait", senderId = OWN_DID, timestamp = 1_000L).copy(expiresAt = 5_000L)
         val keys = { now: Long -> buildChatRows(listOf(waiting), OWN_DID, now = now).filter { it !is ChatRow.DateRow }.map { it.key } }

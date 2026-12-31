@@ -577,15 +577,16 @@ class GroupRepositoryImpl @Inject constructor(
      * Inbound group traffic is routed by its `from` DID alone, so a group DID has to name exactly
      * one group and nothing else. It is spoken for when:
      * - another group has a row for it, our own self rows included;
-     * - a conversation other than this group's names it as a participant: a contact's pairwise DID,
-     *   one of our own, a whistle thread DID, or a member of another group;
+     * - a conversation other than this group's holds it ([ConversationMapper.claimsDid]): a
+     *   contact's pairwise DID or the one they moved away from, one of our own, a whistle thread
+     *   DID, or a member of another group;
      * - it is the mediator's DID.
      *
      * Modelled on `WhistleRepositoryImpl.isDidAlreadyInUse`, for the paths that check one DID (an
      * invite, an accept). The conversation lookup is a plain substring match over the participants
      * JSON, so `%` and `_` in a peer's DID match only themselves. That JSON also carries
      * peer-chosen display names, so every candidate is confirmed with
-     * [ConversationMapper.hasParticipant]. A roster checks its entries against [didsClaimedOutside]
+     * [ConversationMapper.claimsDid]. A roster checks its entries against [didsClaimedOutside]
      * instead, which reads the same three sources; the two have to stay in step.
      */
     internal suspend fun isDidClaimedElsewhere(did: String, groupId: String): Boolean {
@@ -593,7 +594,7 @@ class GroupRepositoryImpl @Inject constructor(
 
         val inAnotherConversation = conversationDao.findAnyConversationCandidates(did)
             .filter { it.id != groupId }
-            .any { ConversationMapper.hasParticipant(it, did) }
+            .any { ConversationMapper.claimsDid(it, did) }
 
         return inAnotherConversation || did == BuildConfig.FIXED_MEDIATOR_DID
     }
@@ -601,7 +602,7 @@ class GroupRepositoryImpl @Inject constructor(
     /**
      * Every DID that is spoken for on this device outside [groupId], by the rules of
      * [isDidClaimedElsewhere]: the group DIDs of every other group (our own self rows included),
-     * the participants of every other conversation, and the mediator's DID.
+     * what every other conversation holds, and the mediator's DID.
      *
      * Two reads and one parse of each other conversation's participants, however many DIDs are
      * then checked against the result. Call it inside the transaction that writes the members it
@@ -611,7 +612,7 @@ class GroupRepositoryImpl @Inject constructor(
         val claimed = HashSet<String>()
         claimed += groupMemberDao.getGroupDidsOutside(groupId)
         for (participantsJson in conversationDao.getParticipantsOfOtherConversations(groupId)) {
-            claimed += ConversationMapper.participantIds(participantsJson)
+            claimed += ConversationMapper.claimedIds(participantsJson)
         }
         claimed += BuildConfig.FIXED_MEDIATOR_DID
         return claimed

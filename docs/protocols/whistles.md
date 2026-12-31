@@ -77,7 +77,8 @@ separate fixed isolation key so the organisation a device looks at is not seen n
 
 The setting "Use Tor for all chats" moves the main account the same way (same hosts, own isolation keys for the
 socket and for blobs; the AUTH adds `"account": "main"`). It is off until chosen, a stored value that cannot be
-read counts as on, and nothing but the person's confirmed action ever moves a chat back to the clearnet. With it
+read counts as on, and nothing but the person's own tap ever moves a chat back to the clearnet: the confirmed one
+in Settings, or the button of the offer of Standard below. With it
 on, link previews are off and every clearnet client of the app refuses requests before any DNS lookup.
 
 Its socket pings every 30 s (a whistle's every 20 s), and its open, from the SOCKS connect to the answer of the
@@ -90,6 +91,27 @@ a session) and says that Tor is slow after 90 s. Waiting adds up over drops and 
 connected, at most 90 s of it is remembered, it stands still in the background, while the phone is offline and while
 nothing dials, and a lock forgets it. "Waiting for network" is shown as before. Nothing moves to the clearnet by
 itself.
+
+**The offer of Standard.** A second count, apart from that one, is the time Tor has not been connected since the
+socket last authenticated; it is not paid back, and an authenticated socket, a lock or a level without Tor ends it.
+While Tor is connected it does not grow: a server that stays silent, or is made to, brings up the strip and nothing
+more. At 3 minutes once a full round of routes has failed, and at 5 minutes otherwise, a sheet offers Standard:
+only past the PIN, with the app in front, the phone online (a sign-in portal is not) and neither Tor nor the
+server's frames calling the clock wrong, and never as a notification. A round in which the phone lost its network
+after a route had been judged is not a failed one. Once due it stays for the rest of that wait. "Keep waiting"
+(the default, and what Back does) holds it until the socket has authenticated once, and after the second one the
+process offers no more. The sheet comes up unasked, so for its first second, each time it comes up or back in front
+of what lay over it, nothing on it or beside it answers. At Medium on the main device the one tap runs the same
+change as Settings. Maximum gets no tap, only the way to the privacy level, because leaving it moves chats off
+their mailboxes over time and over Tor; a linked device cannot lower the level and is told where it is set.
+
+That tap stores, in the same commit as the level, one more key of the encrypted preferences
+(`privacy_level_return`: the name of the level left), which makes the chat list offer the way back: at the first
+chance in a process, after the phone moved to another network, after a tap on it that failed and a day after the
+list last drew it, until the app leaves the foreground. While the key is there the push transport stays the one of
+the level left ([push](push.md)). Any change of the level, a sign-out and an erase remove it, and it is in no backup.
+By a rule of the code the chat list reads it only past the PIN; the push registrar reads it, like the level,
+whenever it picks a transport. Nyx moves in neither direction by itself.
 
 Calls are offered on that main onion session too: it lists `call/2` and `ice-servers/1`, the call signals and TURN
 requests travel over Tor, and only the call's media leaves it, from the phone's own address to the Nyx call relay.
@@ -174,6 +196,18 @@ After a restore a chat has no session until the contact answers, and it never ge
 another DID since the backup. Such a chat is neither tagged nor recognised, so a new code gives both people a chat of its
 own; the old one stays as it is, and no verification mark is carried over. A code scanned after a restore while the contact
 has yet to answer therefore makes a second chat beside one that would have come back by itself.
+
+A chat whose restored side is the one that had moved comes back without a new code. A device that applies a contact's
+`did-rebind` keeps the DID the contact left with the participant, one per chat, and with it the later of two times the
+contact wrote: the `created_time` of the frame that carried the rebind and that of the last `init` taken from that DID. It
+takes an `init` with reason `restored` from that DID when it was made after that time. The frame is authcrypted with the key
+of that DID, which only the contact's phone and its backups from before the move hold. The chat goes back to that DID as
+after any restore: the "restored on a new phone" line is always written and the verification mark always cleared, a blocked
+chat stays blocked and the contact's devices follow. Nothing sent meanwhile goes out again: the device brings a new key,
+and a new key is owed no history. It is refused while another chat or a group member holds that DID, and a DID kept this
+way counts as held wherever a DID a peer chose has to be free. Every other frame from that DID
+is dropped. Each device of an account decides for itself: one on a version that keeps no former DID, or one that the restored
+backup did not list, stays on the DID the contact had moved to, and only a new invite brings it back.
 
 - Tag: `HMAC-SHA256(pair, "nyx-known/3" 0 code_did 0 nonce)[0..6]`. A set is always 512 tags of 6 bytes (3072 bytes):
   the real tags shuffled in with random ones, so it tells neither how many chats the owner has nor whether it has any.

@@ -388,8 +388,8 @@ internal suspend fun WhistleRepositoryImpl.findThreadConversation(threadDid: Str
 }
 
 /**
- * Whether [did] already identifies a participant of some other conversation, or a known group
- * member.
+ * Whether some other conversation already holds [did] ([ConversationMapper.claimsDid]), or a known
+ * group member does.
  *
  * [exceptConversationId] is the whistle being accepted: its own row is skipped, since the
  * pending record's whistle DID legitimately lives there.
@@ -401,7 +401,7 @@ internal suspend fun WhistleRepositoryImpl.findThreadConversation(threadDid: Str
 internal suspend fun WhistleRepositoryImpl.isDidAlreadyInUse(did: String, exceptConversationId: String): Boolean {
     val collision = conversationDao.findAnyConversationCandidates(did)
         .filter { it.id != exceptConversationId }
-        .any { ConversationMapper.hasParticipant(it, did) }
+        .any { ConversationMapper.claimsDid(it, did) }
 
     return collision || groupMemberDao.findMemberByGroupDid(did) != null
 }
