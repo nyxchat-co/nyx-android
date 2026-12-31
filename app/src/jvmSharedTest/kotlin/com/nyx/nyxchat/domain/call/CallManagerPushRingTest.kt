@@ -906,7 +906,7 @@ class CallManagerPushRingTest {
                 handle(CallEvent.AnswerTapped)
             },
             Row("a ringing offer") { receive(offer(callId)) },
-            Row("an accepted call", CallOutcome.DECLINED, listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED))) {
+            Row("an accepted call", CallOutcome.DECLINED) {
                 receive(offer(callId))
                 handle(CallEvent.Accept(CallMedia.AUDIO))
             },

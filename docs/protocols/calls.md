@@ -86,7 +86,7 @@ is at most 32 768 characters, an `ice` batch at most 16 candidates of 512 charac
 | `answer` | callee | `rev` (the offer or renegotiate it answers), `media`, `sdp` | 60 |
 | `ice` | either | `ufrag`, `candidates` (`candidate`, `sdp_mid`, `sdp_m_line_index`), `complete` | 60 |
 | `renegotiate` | either | `rev`, `reason` (`ice_restart` or `media`), `media`, `sdp` | 60 |
-| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare`; `busy` is read and no longer sent | 86 400 |
+| `end` | either | `reason`: `hangup`, `cancelled`, `timeout`, `declined`, `busy`, `failed`, `glare`; `declined` and `busy` are read and no longer sent | 86 400 |
 | `screen_share` | either | `sharing` (boolean, required) | 60 |
 | `ringing` | reserved | v1 never sends it, because it would reveal that the callee's device is online | 60 |
 
@@ -157,7 +157,7 @@ the next at once; those after it wait as always.
   The cancel path reads no database, Navia or other PIN-gated store.
 - **Several calls at once.** A caller learns nothing from a person who is on another call: what goes out is what goes out from a phone that is
   off or not answered, which is nothing, and the caller's own 60 s end the call. An offer that comes during a group call is filed as a missed
-  call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends `end{declined}`, never `busy`.
+  call with its notice; so is a third one beside a call and a waiting one. "Decline" of the waiting call sends nothing (see "A declined call" below), and no `busy` is ever sent.
   "Answer" ends the current call as a hang-up, or as a decline if it only rang, and answers the waiting one with audio, whatever the current
   one showed and the waiting one asked for. It needs what any answer needs, the PIN on a locked phone, the IP warning where there is one and
   the microphone, and the current call goes on until all of it is there. Every call starts unmuted, the second one too, answered from the
@@ -173,18 +173,27 @@ the next at once; those after it wait as always.
 - **Glare.** When an offer from peer P arrives while our own call to P is `PREPARING` or `OFFERED`, the lower
   `call_id` wins. The loser sends `end{glare}` and answers the winning offer at once, because its user already chose
   to call this peer. Renegotiation uses WebRTC perfect negotiation: the original callee is polite and rolls back,
-  the caller ignores a colliding offer. This holds too for a peer whose ring the person declined without keys: a fresh offer of theirs,
-  read while we call them back, is settled by `call_id` and not filed by that decline. So is one that was read and filed before the call back,
+  the caller ignores a colliding offer. This holds too for a peer whose call the person declined: a fresh offer of theirs, read while we
+  call them back, is settled by `call_id` and not filed by that decline. So is one that was read before the call back and filed or declined,
   while it may still be answered: where theirs wins, the call back answers it and nothing of ours goes out.
 - **Reconnection.** ICE `disconnected` for 3 s, ICE `failed` or a default-network change starts an ICE restart
   (`renegotiate{ice_restart}`); giving up takes 30 s without a connection or 3 restarts in 60 s, with `end{failed}`.
-  A fresh offer from the same peer during a call ends the old call as failed and rings the new one. After a process
+  A fresh offer from the same peer during a call ends the old call as failed and rings the new one; where no answer had gone out
+  yet, no `end` goes with it. After a process
   death, an unfinished call becomes `FAILED`, and a best-effort `end{failed}` is sent if it is under 2 minutes old and we placed it or it
   had connected; the caller of one that only rang here is told nothing.
 - **What the callee withholds.** Before accepting, the callee sends no answer, no `ice`, no `ringing`, no TURN
   request, creates no PeerConnection and opens neither microphone nor camera, so nothing is gathered and the TURN
-  provider learns nothing. A decline from a generic ring without keys sends nothing; the caller sees no answer. More
-  than 3 rings from the same peer in 2 minutes become silent missed calls.
+  provider learns nothing. More than 3 rings from the same peer in 2 minutes become silent missed calls.
+- **A declined call.** The caller is told nothing: an incoming call sends no `end` until its `answer` has gone out, whatever ended
+  its ring. So it is for "Decline" on a named or a generic ring and on the waiting card, for "Answer" to a waiting call over a ringing
+  one, for a hang-up after "Answer" while the answer is still being made and for a refusal from a car or a headset, at every level,
+  locked or not. The call log says declined. The caller rings its 60 s and reads "No answer", and its `end{timeout}` changes nothing
+  here. Until the ring's deadline, 60 s once "Answer" was tapped, the callee keeps a declined offer it has read, with the caller's
+  candidates, in memory: a call back
+  meets it (see "Glare"), the same offer and its wake ring nothing and post no notice, and a mailbox link stays open as long as for
+  a missed ring. A closing session drops it. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
+  was tapped and before the answer has gone out is filed as failed here, and the caller is told nothing either.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
   upgrading an audio call is a `renegotiate{media}` and the other side answers `recvonly` until its own user
   turns the camera on.
@@ -250,7 +259,9 @@ The desktop app shares a screen or one window; the phones only view it.
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. A one-to-one ring that Telecom ends so is filed as missed and nothing goes to the caller, who rings on;
-  on Android only a disconnect with the cause `REJECTED`, the person's own refusal on a car or a headset, declines.
+  on Android only a disconnect with the cause `REJECTED`, the person's own refusal on a car or a headset, declines, and only 2 s or
+  more after the call was added, with the audio mode quiet or ringing (no phone call and no other app's call). Any other such end
+  is filed as missed.
 - A second caller shows as a card at the top of the call screen that says "Incoming call" and names nobody, with Answer and
   Decline, also for a muted chat. It lies over the picture in a video call. It makes no sound and does not vibrate. It goes when the caller gives up, at the
   offer's deadline (60 s once its Answer was tapped), or when the first call ends, after which the second rings on the same screen. A PIN pad

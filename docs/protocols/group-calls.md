@@ -292,8 +292,9 @@ after its room was opened, so the room of a ring is not late, it is gone. Any ot
 another body, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After` waits at least that
 long. On Android no peek goes out while this device is in a group call; the ring is peeked again once the call is left. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once first, for at most 1.5 s: an
 empty room or one `not_found` gives the plain new-message notification and no ring; an unknown or late answer rings. The
-watch ends with the ring: when the person joins or declines, when the app locks, when a push-woken ring is answered (as missed) and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
-the last participant left.
+watch ends with the ring: when the person joins, when the app locks, when a push-woken ring is answered (as missed) and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
+the last participant left. Decline silences the ring, and its watch goes on as for a ring nobody answered; it posts nothing when
+it ends.
 
 On Android the ring is the 1:1 ring's notification: the incoming-call channel, `CallStyle` with Answer and Decline, a full-screen
 intent, and "Nyx" with "Group call started" for a name. A tap on it, a locked phone or a dark screen opens the ring's own screen, which

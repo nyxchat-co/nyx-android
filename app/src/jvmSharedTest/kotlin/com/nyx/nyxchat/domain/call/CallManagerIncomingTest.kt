@@ -4,6 +4,7 @@ import com.nyx.nyxchat.domain.call.model.AnswerIntent
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallEnded
+import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallMedia
@@ -138,6 +139,23 @@ class CallManagerIncomingTest {
         // Then
         val allowed = setOf(CallEffect.LogCall::class, CallEffect.NotifyMissedCall::class)
         assertEquals(emptyList<CallEffect>(), device.effects.filter { it::class !in allowed })
+    }
+
+    @Test
+    fun `no candidate of this phone leaves before the answer does`() = runTest {
+        // Given an answer being made, and a candidate the engine gathered for it already
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.handle(CallEvent.Accept(CallMedia.AUDIO))
+        device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+        device.handle(CallEvent.LocalCandidates(callId, "ours", listOf(candidate(1)), complete = false))
+        assertEquals(emptyList<CallSignal>(), device.sent())
+
+        // When
+        device.handle(CallEvent.LocalDescriptionReady(callId, device.lastOp(), sdp("ours")))
+
+        // Then
+        assertEquals(listOf(CallSignal.Answer::class, CallSignal.Ice::class), device.sent().map { it::class })
     }
 
     @Test
@@ -423,52 +441,163 @@ class CallManagerIncomingTest {
         assertEquals(CallPresentation.GENERIC, device.state.call?.presentation)
     }
 
-    @Test
-    fun `should send end declined when the user declines with the keys open`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.receive(offer(callId))
-        device.take()
+    // a declined call
 
-        // When
+    @Test
+    fun `a declined call tells its caller nothing, however it was declined`() = runTest {
+        class Row(val case: String, val declined: CallId = callId, val steps: suspend CallHarness.() -> Unit)
+        listOf(
+            Row("Decline on the ring") {
+                receive(offer(callId))
+                handle(CallEvent.Decline)
+            },
+            Row("a refusal from a car or a headset, which hangs up") {
+                receive(offer(callId))
+                handle(CallEvent.HangUp)
+            },
+            Row("a hang-up after Answer, before the TURN servers") {
+                receive(offer(callId))
+                handle(CallEvent.Accept(CallMedia.AUDIO))
+                handle(CallEvent.HangUp)
+            },
+            Row("a hang-up after Answer, while the answer is made") {
+                receive(offer(callId))
+                handle(CallEvent.Accept(CallMedia.AUDIO))
+                handle(CallEvent.IceServersGranted(lastGrantToken(), grant()))
+                handle(CallEvent.HangUp)
+            },
+            Row("Decline of a second caller", CallIds.OTHER_ID) {
+                answerUntilActive(callId)
+                receive(offer(CallIds.OTHER_ID), from = CAROL)
+                handle(CallEvent.DeclineWaiting)
+            },
+            Row("an Answer to a second caller over the ring") {
+                receive(offer(callId))
+                receive(offer(CallIds.OTHER_ID), from = CAROL)
+                check(handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = false)))
+            },
+        ).forEach { row ->
+            val device = CallHarness(this)
+
+            row.steps(device)
+            device.advance(CallConstants.OFFER_TTL_MS)
+
+            val told = device.sent().filter { it.callId == row.declined && it !is CallSignal.Answer }
+            assertEquals(row.case, emptyList<CallSignal>(), told)
+            assertEquals(row.case, CallOutcome.DECLINED, device.effects.filterIsInstance<CallEffect.LogCall>().last { it.entry.callId == row.declined }.entry.outcome)
+            assertTrue(row.case, device.effects.none { it == CallEffect.NotifyMissedCall })
+        }
+    }
+
+    @Test
+    fun `nothing of a declined call rings again or is told as missed`() = runTest {
+        // Given a named ring a ring wake belongs to, declined
+        val device = CallHarness(this)
+        device.receive(offer(callId), ringId = 7)
         device.handle(CallEvent.Decline)
+        device.take()
+
+        // When the offer, the wake, a candidate and the caller's end still arrive
+        device.receive(offer(callId), ringId = 7)
+        device.handle(CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = 1_700_000_002_000, ringId = 7))
+        device.receive(CallSignal.Ice(callId, 3, "peer", listOf(candidate(1)), complete = false))
+        device.receive(CallSignal.End(callId, 4, CallEndReason.TIMEOUT))
+        device.advance(CallConstants.OFFER_TTL_MS)
 
         // Then
-        assertEquals(CallEnded(CallOutcome.DECLINED, CallEndReason.DECLINED, null), device.state.ended)
-        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED)), device.sent())
-        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertTrue(device.state.phase.isIdle)
+        assertEquals(emptyList<CallEffect>(), device.take().filter { it == CallEffect.NotifyMissedCall || it is CallEffect.SendSignal || it is CallEffect.LogCall })
     }
 
     @Test
-    fun `should send a decline when the callee hangs up while its answer is still being prepared`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.receive(offer(callId))
-        device.handle(CallEvent.Accept(CallMedia.AUDIO))
-        device.take()
+    fun `a call back to a caller who still rings after a decline meets their offer`() = runTest {
+        class Row(
+            val case: String,
+            val answers: Boolean,
+            val theirs: CallId = CallIds.LOW_ID,
+            val callAfterMs: Long = 1_000,
+            val meanwhile: suspend CallHarness.() -> Unit = {},
+            val decline: suspend CallHarness.(CallId) -> Unit = { theirs ->
+                receive(offer(theirs))
+                receive(CallSignal.Ice(theirs, 2, "peer", listOf(candidate(1)), complete = false))
+                handle(CallEvent.Decline)
+            },
+        )
+        val rows = listOf(
+            Row("their id wins", answers = true),
+            Row("ours wins", answers = false, theirs = CallIds.HIGH_ID),
+            Row("declined as a second caller", answers = true) { theirs ->
+                answerUntilActive(CallIds.OTHER_ID, CAROL)
+                receive(offer(theirs))
+                receive(CallSignal.Ice(theirs, 2, "peer", listOf(candidate(1)), complete = false))
+                handle(CallEvent.DeclineWaiting)
+                handle(CallEvent.HangUp)
+            },
+            Row("hung up after Answer, the engine holding their candidate", answers = true) { theirs ->
+                receive(offer(theirs))
+                receive(CallSignal.Ice(theirs, 2, "peer", listOf(candidate(1)), complete = false))
+                handle(CallEvent.Accept(CallMedia.AUDIO))
+                handle(CallEvent.IceServersGranted(lastGrantToken(), grant()))
+                handle(CallEvent.HangUp)
+            },
+            Row("another caller declined since", answers = true, meanwhile = {
+                receive(offer(CallIds.OTHER_ID), from = CAROL)
+                handle(CallEvent.Decline)
+            }),
+            Row("past their ring", answers = false, callAfterMs = CallConstants.OFFER_TTL_MS),
+            Row("they gave up", answers = false, meanwhile = { receive(CallSignal.End(CallIds.LOW_ID, 3, CallEndReason.CANCELLED)) }),
+            Row("the session closed", answers = false, meanwhile = { handle(CallEvent.SessionClosed) }),
+        )
+        for (row in rows) {
+            // Given
+            val device = CallHarness(this)
+            row.decline(device, row.theirs)
+            device.receive(CallSignal.Ice(row.theirs, 4, "peer", listOf(candidate(2)), complete = false))
+            row.meanwhile(device)
+            device.advance(row.callAfterMs)
+            device.take()
 
-        // When
-        device.handle(CallEvent.HangUp)
+            // When
+            check(device.handle(CallEvent.StartCall(BOB, CallMedia.AUDIO))) { row.case }
 
-        // Then
-        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.DECLINED)), device.sent())
-        assertEquals(CallOutcome.DECLINED, device.state.ended?.outcome)
+            // Then
+            assertEquals(row.case, if (row.answers) CallPhase.ACCEPTING else CallPhase.PREPARING, device.state.phase)
+            if (!row.answers) continue
+            assertEquals(row.case, row.theirs, device.state.call?.callId)
+            device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+            device.handle(CallEvent.LocalDescriptionReady(row.theirs, device.lastOp(), sdp("ours")))
+            assertEquals("${row.case}: only the answer goes out", listOf(row.theirs), device.sent().filterIsInstance<CallSignal.Answer>().map { it.callId })
+            assertEquals(row.case, emptyList<CallSignal>(), device.sent().filter { it.callId == row.theirs && it !is CallSignal.Answer })
+            val added = device.effects.filterIsInstance<CallEffect.AddRemoteCandidates>().flatMap { it.candidates }
+            assertEquals("${row.case}: the candidates from both sides of the decline", listOf(candidate(1), candidate(2)), added)
+        }
     }
 
     @Test
-    fun `should fail with end failed when the answer is not acknowledged by the time the caller has given up`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        device.receive(offer(callId))
-        device.handle(CallEvent.Accept(CallMedia.AUDIO))
-        device.take()
+    fun `a call that fails before its answer goes out tells its caller nothing`() = runTest {
+        val failures = listOf<Pair<String, suspend CallHarness.() -> Unit>>(
+            "no answer made in time" to { advance(CallConstants.ANSWERABLE_OFFER_AGE_MS + 10_000) },
+            "TURN servers refused" to { handle(CallEvent.IceServersRefused(lastGrantToken(), CallFailure.UNAVAILABLE)) },
+            "the media fails while the answer is made" to {
+                handle(CallEvent.IceServersGranted(lastGrantToken(), grant()))
+                handle(CallEvent.MediaFailed(callId))
+            },
+            "the caller offers again" to { receive(offer(CallIds.OTHER_ID)) },
+        )
+        for ((case, fail) in failures) {
+            // Given
+            val device = CallHarness(this)
+            device.receive(offer(callId))
+            device.handle(CallEvent.Accept(CallMedia.AUDIO))
 
-        // When
-        device.advance(CallConstants.ANSWERABLE_OFFER_AGE_MS + 10_000)
+            // When
+            device.fail()
 
-        // Then
-        assertEquals(CallOutcome.FAILED, device.state.ended?.outcome)
-        assertEquals(listOf(CallSignal.End(callId, 1, CallEndReason.FAILED)), device.sent())
+            // Then
+            assertEquals(case, emptyList<CallSignal>(), device.sent())
+            val row = device.effects.filterIsInstance<CallEffect.LogCall>().last { it.entry.callId == callId }.entry
+            assertEquals(case, CallOutcome.FAILED, row.outcome)
+        }
     }
 
     @Test
@@ -866,7 +995,7 @@ class CallManagerIncomingTest {
     }
 
     @Test
-    fun `should turn the second caller away with an ordinary decline and go on with the call`() = runTest {
+    fun `should turn the second caller away without a word to them and go on with the call`() = runTest {
         // Given
         val device = CallHarness(this)
         device.answerUntilActive(CallIds.MID_ID)
@@ -878,7 +1007,7 @@ class CallManagerIncomingTest {
 
         // Then
         assertNull(device.state.waiting)
-        assertEquals(listOf(CallEffect.SendSignal(CAROL, CallSignal.End(CallIds.OTHER_ID, 1, CallEndReason.DECLINED))), device.take().filterIsInstance<CallEffect.SendSignal>())
+        assertEquals(emptyList<CallSignal>(), device.sent())
         assertEquals(CallPhase.ACTIVE, device.state.phase)
     }
 

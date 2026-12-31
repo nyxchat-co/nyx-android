@@ -1,7 +1,9 @@
 package com.nyx.nyxchat.domain.call
 
+import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.call.model.LinkHolds
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,6 +27,14 @@ class CallLinkHoldsTest {
         check(handle(CallEvent.Accept(CallMedia.AUDIO, warned = true)))
     }
 
+    /** As [acceptFrom], with the answer out, so that a hang-up ends the call and keeps nothing of it. */
+    private suspend fun CallHarness.answerFrom(peer: CallPeer) {
+        acceptFrom(peer)
+        effects.filterIsInstance<CallEffect.CheckPack>().lastOrNull()?.let { check(handle(CallEvent.PackChecked(it.token, packed = true))) }
+        check(handle(CallEvent.IceServersGranted(lastGrantToken(), grant())))
+        check(handle(CallEvent.LocalDescriptionReady(CallIds.MID_ID, lastOp(), sdp("ours"))))
+    }
+
     @Test
     fun `a push ring holds no link, also after a mailbox call has finished`() = runTest {
         val device = CallHarness(this)
@@ -32,6 +42,7 @@ class CallLinkHoldsTest {
         assertEquals(setOf(mailboxBob.ourDid), device.holds())
         device.handle(CallEvent.Decline)
         device.finishOwedEffects()
+        device.advance(CallConstants.OFFER_TTL_MS)
         assertEquals(emptySet<String>(), device.holds())
 
         device.environment.closeKeys()
@@ -52,7 +63,7 @@ class CallLinkHoldsTest {
     @Test
     fun `a promoted waiting ring holds its own link and the old call's once its end is out`() = runTest {
         val device = CallHarness(this)
-        device.acceptFrom(mailboxBob)
+        device.answerFrom(mailboxBob)
         device.receive(offer(CallIds.OTHER_ID), from = mailboxCarol)
         assertEquals("the waiting ring is held as soon as it waits", setOf(mailboxBob.ourDid, mailboxCarol.ourDid), device.holds())
 
@@ -66,7 +77,7 @@ class CallLinkHoldsTest {
     @Test
     fun `a call started while the last one is finishing holds its own link`() = runTest {
         val device = CallHarness(this)
-        device.acceptFrom(mailboxBob)
+        device.answerFrom(mailboxBob)
         device.handle(CallEvent.HangUp)
 
         device.handle(CallEvent.StartCall(mailboxCarol, CallMedia.AUDIO, warned = true))
@@ -74,6 +85,55 @@ class CallLinkHoldsTest {
 
         device.finishOwedEffects()
         assertEquals(setOf(mailboxCarol.ourDid), device.holds())
+    }
+
+    @Test
+    fun `a declined call keeps its link as long as its caller may still ring`() = runTest {
+        class Way(val case: String, val extraMs: Long = 0, val end: suspend CallHarness.() -> Unit = {})
+        val ways = listOf(
+            Way("missed"),
+            Way("declined") { handle(CallEvent.Decline) },
+            // The caller of an answered tap may ring for its whole 60 s
+            Way("hung up after Answer", CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS) {
+                handle(CallEvent.Accept(CallMedia.AUDIO, warned = true))
+                handle(CallEvent.HangUp)
+            },
+        )
+        for (way in ways) {
+            val device = CallHarness(this)
+            val deadline = CallFreshness.ringDeadline(device.now, 0) + way.extraMs
+            device.receive(offer(CallIds.MID_ID), from = mailboxBob)
+            way.end(device)
+            device.finishOwedEffects()
+
+            device.advance(deadline - device.now - 1)
+            device.finishOwedEffects()
+            assertEquals(way.case, setOf(mailboxBob.ourDid), device.holds())
+
+            device.advance(1)
+            device.finishOwedEffects()
+            assertEquals(way.case, emptySet<String>(), device.holds())
+        }
+    }
+
+    @Test
+    fun `each declined caller keeps a link of its own until it gives up or the session closes`() = runTest {
+        // Given two declined calls
+        val device = CallHarness(this)
+        for ((id, peer) in listOf(CallIds.MID_ID to mailboxBob, CallIds.OTHER_ID to mailboxCarol)) {
+            device.receive(offer(id), from = peer)
+            device.handle(CallEvent.Decline)
+        }
+        device.finishOwedEffects()
+        assertEquals(setOf(mailboxBob.ourDid, mailboxCarol.ourDid), device.holds())
+
+        // When one caller gives up, then
+        device.receive(CallSignal.End(CallIds.MID_ID, 2, CallEndReason.CANCELLED), from = mailboxBob)
+        assertEquals(setOf(mailboxCarol.ourDid), device.holds())
+
+        // When the session closes, then
+        device.handle(CallEvent.SessionClosed)
+        assertEquals(emptySet<String>(), device.holds())
     }
 
     @Test

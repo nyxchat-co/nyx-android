@@ -75,7 +75,12 @@ internal class CallRecord(
 
     /** Caller: the offer was handed to the relay, so the peer may get it whatever the reply. */
     var offerMayBeQueued: Boolean = false
+
+    /** The seq of the offer, ours or the caller's. */
     var offerSeq: Long? = null
+
+    /** Callee, until the answer goes out: every candidate the caller sent. */
+    val callerIce = ArrayList<CallSignal.Ice>()
 
     /** Callee: the answer was handed to the relay. */
     var answerSeq: Long? = null
