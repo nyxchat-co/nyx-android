@@ -23,6 +23,7 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.domain.control.ChatTimer
 import com.nyx.nyxchat.domain.control.PeerFrameFollower
+import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.message.schedule.ScheduledMessageRepository
@@ -115,6 +116,7 @@ class MessageRepositoryImpl internal constructor(
     internal val devices: PeerDevices = PeerDevices.None,
     internal val inFlight: SendsInFlight = SendsInFlight(),
     internal val mailboxes: MailboxHold = MailboxHold.None,
+    private val history: dagger.Lazy<HistoryDebt> = dagger.Lazy { HistoryDebt.None },
 ) : MessageRepository,
     AttachmentDispatch,
     ScheduledMessageRepository {
@@ -143,10 +145,11 @@ class MessageRepositoryImpl internal constructor(
         devices: PeerDevices = PeerDevices.None,
         inFlight: SendsInFlight = SendsInFlight(),
         mailboxes: MailboxHold = MailboxHold.None,
+        history: dagger.Lazy<HistoryDebt> = dagger.Lazy { HistoryDebt.None },
     ) : this(
         messageDao, conversationDao, groupMemberDao, groupInviteDao, groupRosterOutboxDao, contactDao, naviaManager,
         webSocketRepository, groupRepository, transaction, mediatorAuthAdvertiser, outgoingAttachments, whistleWire, chatDeleteOutboxDao, { System.currentTimeMillis() }, pay, receiveDids, receipts,
-        followers, sync, devices, inFlight, mailboxes,
+        followers, sync, devices, inFlight, mailboxes, history,
     )
 
     companion object {
@@ -760,10 +763,19 @@ class MessageRepositoryImpl internal constructor(
     ) > 0
 
     override suspend fun markMessagesAsRead(conversationId: String, messageIds: List<String>) {
+        if (history.get().isOwed()) return markReadBeforeTheHistory(conversationId, messageIds)
         messageIds.forEach { messageId ->
             messageDao.updateMessageStatus(messageId, MessageStatus.READ.name)
         }
         refreshUnreadCount(conversationId)
+    }
+
+    /** The count holds messages that are still to come, and those stay unread by it: it only loses the ones read now. */
+    private suspend fun markReadBeforeTheHistory(conversationId: String, messageIds: List<String>) = transaction {
+        val ownId = currentUserIdOf(conversationId)
+        val read = messageIds.mapNotNull { messageDao.getMessageById(it) }.filter { it.senderId != ownId && it.status != MessageStatus.READ.name }
+        read.forEach { messageDao.updateMessageStatus(it.id, MessageStatus.READ.name) }
+        if (read.isNotEmpty()) conversationDao.lowerUnread(conversationId, read.size)
     }
 
     override suspend fun markConversationAsRead(conversationId: String) {

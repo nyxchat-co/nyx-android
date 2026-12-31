@@ -90,6 +90,13 @@ interface ConversationDao {
     )
     suspend fun recountUnread(conversationId: String, currentUserId: String)
 
+    /** Takes [read] messages off [conversationId]'s unread count, and the mention mark with the last one. */
+    @Query(
+        "UPDATE conversations SET unread_count = MAX(unread_count - :read, 0), unread_mention = unread_mention AND unread_count > :read " +
+            "WHERE id = :conversationId",
+    )
+    suspend fun lowerUnread(conversationId: String, read: Int)
+
     /**
      * Moves the conversation's last activity forward to [timestamp], never back. A message that
      * waited in the mediator's queue is stamped with when it was sent, which can be older than a
