@@ -27,6 +27,11 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -44,6 +49,7 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.Executor
 
 /** The main device's side of linking: what it does with the DID a linked device minted (protocol 7.7, `device-keys`). */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class OwnDeviceListsTest {
@@ -105,9 +111,12 @@ class OwnDeviceListsTest {
         )
         database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
         database.deviceDao().putOwnDevice(linkedRow)
-        val directory = DeviceDirectory(database.deviceDao())
-        val outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
-        lists = OwnDeviceLists(
+        lists = lists { _, recipient -> released += recipient }
+    }
+
+    private fun lists(scope: CoroutineScope? = null, release: suspend (String, String) -> Unit): OwnDeviceLists {
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L }
+        return OwnDeviceLists(
             database.deviceDao(),
             OwnRoots(database.conversationDao(), database.groupMemberDao()),
             signer,
@@ -120,10 +129,11 @@ class OwnDeviceListsTest {
             { 5L },
             ringTokens = { _, _, _ -> if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") },
             devicesOf = { peer -> listOf(peer) + peerDevices },
-            release = { _, recipient -> released += recipient },
+            release = release,
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
+            scope = scope,
         )
     }
 
@@ -221,6 +231,23 @@ class OwnDeviceListsTest {
         hasSpare = false
         lists.takeKeys(linkedRow, keys("did:peer:d2"))
 
+        assertEquals(listOf(PEER, PEER), released)
+    }
+
+    @Test
+    fun `the next frame of the new device does not wait for the contacts, and a removal does`() = runTest {
+        val slow = lists(backgroundScope) { _, recipient ->
+            delay(1_000)
+            released += recipient
+        }
+
+        slow.takeKeys(linkedRow, keys())
+        assertEquals(0L, currentTime)
+        assertEquals(PEER, owedToPeer().single().recipientDid)
+        advanceTimeBy(1_001)
+        assertEquals(listOf(PEER), released)
+
+        slow.withdraw("d1")
         assertEquals(listOf(PEER, PEER), released)
     }
 

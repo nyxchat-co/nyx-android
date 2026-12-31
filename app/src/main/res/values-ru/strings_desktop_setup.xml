@@ -17,6 +17,13 @@
     <string name="desktop_setup_receiving">Получаем аккаунт</string>
     <string name="desktop_setup_preparing">Готовим ваши чаты</string>
     <string name="desktop_history_hint">Откройте Nyx на телефоне и подключите телефон и этот компьютер к одной сети Wi-Fi.</string>
+    <string name="desktop_history_waiting">Ждём ответа телефона</string>
+    <string name="desktop_history_open">Откройте Nyx на телефоне и не закрывайте.</string>
+    <string name="desktop_history_unreachable">Телефон недоступен</string>
+    <string name="desktop_history_still_there">Ваши сообщения ещё на телефоне</string>
+    <string name="desktop_history_hint_mac">Подключите телефон и этот компьютер к одной сети Wi-Fi. Также разрешите доступ для Nyx: Системные настройки > Конфиденциальность и безопасность > Локальная сеть.</string>
+    <string name="desktop_history_blocked">macOS не даёт Nyx связаться с телефоном</string>
+    <string name="desktop_history_blocked_hint">Откройте Системные настройки > Конфиденциальность и безопасность > Локальная сеть и разрешите доступ для Nyx.</string>
     <string name="desktop_setup_no_subscription_title">Вашему аккаунту нужна подписка</string>
     <string name="desktop_setup_no_subscription">Связывание компьютера входит в неё. Оформите подписку в Nyx на телефоне и попробуйте снова.</string>
     <string name="desktop_setup_level_below_title">На телефоне уровень выше</string>

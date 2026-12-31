@@ -17,6 +17,12 @@ enum class TransferFailure {
     /** None of the addresses in the code accepted a connection. */
     Unreachable,
 
+    /** The system of this device let no connection out: every dial met no route to an address of its own network, as macOS answers an app it keeps off that network. */
+    Blocked,
+
+    /** Every address answered that nobody listens there: the session behind the code is over. */
+    Refused,
+
     /** The other side failed the key proof or the confirmation, so nothing was exchanged. */
     AuthFailed,
 

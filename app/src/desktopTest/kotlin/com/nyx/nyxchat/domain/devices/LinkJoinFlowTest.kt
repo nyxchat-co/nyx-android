@@ -654,4 +654,25 @@ class LinkJoinFlowTest {
         const val LINK_DID = "did:peer:link"
         const val MAIN_DID = "did:peer:main"
     }
+
+    @Test
+    fun `the first DID goes alone, and the rest follow the list that answers it or a wait of fifteen seconds`() = runTest {
+        for (answered in listOf(true, false)) {
+            val passes = mutableListOf<Int>()
+            whenever(minter.mintAll(any())).doSuspendableAnswer { call -> 1.also { passes += call.getArgument<Int>(0) } }
+            restart()
+            confirmation.reset()
+            book.rows.clear()
+            pair()
+            fileSnapshot()
+            advanceTimeBy(14_000)
+            assertEquals(listOf(1), passes)
+
+            if (answered) confirmation.onNamed() else advanceTimeBy(1_000)
+            runCurrent()
+
+            assertEquals(listOf(1, DeviceMinter.MAX_PER_PASS), passes)
+            assertEquals(if (answered) JoinStep.DONE else JoinStep.MINTING, progress.step.value)
+        }
+    }
 }

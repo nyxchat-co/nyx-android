@@ -52,7 +52,7 @@ data class LinkJoinUiState(
     val history: HistoryState? = null,
 ) {
     /** Whether the person may go on without the messages: they come by themselves, and a transfer at hand is not cut short. */
-    val canGoOn: Boolean get() = history == HistoryState.WAITING || history == HistoryState.RECEIVING
+    val canGoOn: Boolean get() = history?.stalled == true || history == HistoryState.RECEIVING
 }
 
 /** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */
@@ -85,6 +85,7 @@ class LinkJoinViewModel @Inject constructor(
     private var cancelling = false
     private var coding: Job? = null
     private var gone = false
+    private val shown = MutableStateFlow(false)
     private var renewal: Job? = null
 
     init {
@@ -107,14 +108,24 @@ class LinkJoinViewModel @Inject constructor(
 
     /** The join goes on to the messages by itself, and the app opens once they are here. */
     private fun followHistory() {
-        combine(progress.step, owed.state) { step, history -> history.takeIf { step == JoinStep.DONE } to step }.onEach { (history, step) ->
-            _uiState.value = _uiState.value.copy(history = history)
-            owed.awaited = step == JoinStep.DONE && !gone
-            if (history == HistoryState.SETTLED) goHome()
+        combine(progress.step, owed.state, shown) { step, history, shown ->
+            _uiState.value = _uiState.value.copy(history = history.takeIf { step == JoinStep.DONE })
+            owed.awaited = shown && step == JoinStep.DONE && !gone
+            step == JoinStep.DONE && history == HistoryState.SETTLED
+        }.onEach { arrived ->
+            if (arrived) goHome()
         }.launchIn(viewModelScope)
     }
 
-    /** Into the app without the messages; [OwedHistory] goes on by itself. */
+    /** The screen came to the front, or left it. */
+    fun onShown(isShown: Boolean) {
+        shown.value = isShown
+    }
+
+    /** The person asks for the messages again, where they do not come by themselves. */
+    fun onMessagesClicked() = owed.tryNow()
+
+    /** Into the app without the messages; [OwedHistory] goes on from there. */
     fun onLaterClicked() = goHome()
 
     private fun goHome() {

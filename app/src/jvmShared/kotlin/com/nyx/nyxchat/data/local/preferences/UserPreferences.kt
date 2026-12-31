@@ -292,17 +292,19 @@ class UserPreferences(
     }
 
     /**
-     * Stores [value] under [key], or removes the key for null, and removes the [forgotten] keys in the same write. False when that did not reach the disk; the value before is then
-     * read again, so what this process goes on with is what the next one finds.
+     * Stores [value] under [key], or removes the key for null, and what is [alongside] in the same write. False when that did not reach the disk; the value before of [key] is
+     * then read again, so what this process goes on with is what the next one finds.
      */
-    fun commitString(key: String, value: String?, forgotten: Set<String> = emptySet()): Boolean {
+    fun commitString(key: String, value: String?, alongside: Map<String, String?> = emptyMap()): Boolean {
         val before = sharedPreferences.getString(key, null)
-        val written = forgotten.fold(put(key, value)) { editor, other -> editor.remove(other) }.commit()
+        val written = alongside.entries.fold(put(key, value)) { editor, (other, its) -> editor.put(other, its) }.commit()
         if (!written) put(key, before).apply()
         return written
     }
 
-    private fun put(key: String, value: String?): KeyValueEditor = sharedPreferences.edit().let { if (value == null) it.remove(key) else it.putString(key, value) }
+    private fun put(key: String, value: String?): KeyValueEditor = sharedPreferences.edit().put(key, value)
+
+    private fun KeyValueEditor.put(key: String, value: String?): KeyValueEditor = if (value == null) remove(key) else putString(key, value)
 
     /**
      * Removes whatever is stored under [key], synchronously, for the same reason as [saveLong]: a
