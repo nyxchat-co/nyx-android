@@ -2,6 +2,8 @@ package com.nyx.nyxchat.domain.invite.usecase
 
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
@@ -10,6 +12,7 @@ import javax.inject.Inject
  */
 class SendInviteMessageUseCase @Inject constructor(
     private val inviteRepository: InviteRepository,
+    private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
 ) {
 
     /**
@@ -55,7 +58,10 @@ class SendInviteMessageUseCase @Inject constructor(
         }
 
         return try {
-            inviteRepository.sendInviteMessage(myDid, contactDid, nonce, contactName, keys, kem, note)
+            inviteRepository.sendInviteMessage(myDid, contactDid, nonce, contactName, keys, kem, note).also {
+                // The chat stands now and waits for the answer; one whose invite did not go is deleted by the caller
+                if (it.isSuccess || it.exceptionOrNull() is SendUnconfirmedException) sync.get().chatMade()
+            }
         } catch (e: CancellationException) {
             // The caller's scope is gone; reporting a failure would let it carry on as if it were not.
             throw e

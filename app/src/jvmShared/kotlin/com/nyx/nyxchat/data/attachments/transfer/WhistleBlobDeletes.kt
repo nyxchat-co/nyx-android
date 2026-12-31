@@ -4,19 +4,29 @@ import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.attachments.control.BlobControlResult
 import com.nyx.nyxchat.data.attachments.control.BlobRetry
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
+import com.nyx.nyxchat.data.tor.TorController
+import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.whistle.WhistleControl
+import com.nyx.nyxchat.data.whistle.WhistleLinks
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,11 +60,14 @@ enum class PeerDeleteState {
  *   lacks `blob/1`, which also passes over the rest of that thread's items for this pass: the pass goes
  *   on with the other whistle accounts', each of which has a link of its own. A whistle that is
  *   closed, or gone, has nothing asked of its link ([WhistleBlobControl]) and its item is `DONE`.
- * - **When.** A pass runs on [wake] (the fetch-status write and the PIN) and on each authentication
- *   of a whistle link, one at a time, and goes over the queue once; a wake during a pass makes it go once
- *   more. Each pass, and each item in it, first checks that the session is usable. A request
- *   is written only on an account's link that is up; with none it wakes the link, which dials only
- *   while the app is in the foreground, and the next authentication asks again.
+ * - **When.** A pass over every account runs on [wake], the PIN, and goes over each once; a wake during a pass makes it go
+ *   once more. A fetch report ([fetched]) and a link that authenticates have a pass for that one account. Each pass, and
+ *   each item in it, first checks that the session is usable.
+ * - **One account at a time.** An account whose link is up is asked at once, before any turn, and waits for no other
+ *   account's answer. One whose link is down has a turn of the queue the whistle transfers dial in ([DialTurns]): a gap
+ *   after the one before it, and a pause after one that failed, so that accounts of one device are not dialled together. The
+ *   turn brings the link up and asks once it is authenticated, and is taken only while the app is in the foreground. When the
+ *   app leaves the foreground, what is being asked ends, turn or not.
  * - **What stays.** The item's row and this device's encrypted copy of it: the source still sees
  *   what it sent.
  *
@@ -65,8 +78,12 @@ class WhistleBlobDeletes internal constructor(
     private val session: SessionUsableCheck,
     private val store: Lazy<TransferStore>,
     private val whistleLanes: Lazy<WhistleBlobLanes>,
-    private val connections: Flow<Unit>,
+    private val authentications: Flow<String>,
     private val scope: CoroutineScope,
+    private val links: AccountLinks,
+    private val visibility: AppVisibility,
+    private val torStatus: StateFlow<TorStatus>,
+    private val turns: DialTurns,
 ) {
     @Inject
     constructor(
@@ -75,13 +92,25 @@ class WhistleBlobDeletes internal constructor(
         whistleLanes: Lazy<WhistleBlobLanes>,
         control: WhistleControl,
         @WebSocketScope scope: CoroutineScope,
+        whistles: Lazy<WhistleLinks>,
+        visibility: AppVisibility,
+        tor: TorController,
+        turns: DialTurns,
     ) : this(
         session = session,
         store = store,
         whistleLanes = whistleLanes,
         // Each authentication of a whistle link: the account whose link is up can send what it owes
-        connections = control.authentications.map { },
+        authentications = control.authentications,
         scope = scope,
+        links = AccountLinks(
+            dial = { whistles.get().dial(it.did) },
+            giveUp = { whistles.get().giveUp(it.did) },
+            isUp = { whistles.get().isUp(it.did) },
+        ),
+        visibility = visibility,
+        torStatus = tor.status,
+        turns = turns,
     )
 
     /** Asks for a pass; a request that comes during one is taken once it ends. */
@@ -89,46 +118,120 @@ class WhistleBlobDeletes internal constructor(
 
     private val started = AtomicBoolean(false)
 
-    /** Something may be owed: an item was marked, or a PIN made the session usable. Only asks for a pass. */
+    /**
+     * One account's deletes are asked at a time, by conversation, so that no item is asked for twice. No account waits for
+     * another's: the end of one answer would set off the next.
+     */
+    private val asking = ConcurrentHashMap<String, Mutex>()
+
+    /** The asks under way, which end when the app leaves the foreground. */
+    private val underWay = ConcurrentHashMap.newKeySet<Job>()
+
+    /** Something may be owed: a PIN made the session usable. Only asks for a pass over every account. */
     fun wake() {
         start()
         wakeUps.trySend(Unit)
     }
 
-    private fun start() {
-        if (!started.compareAndSet(false, true)) return
-        scope.launch { connections.collect { wakeUps.trySend(Unit) } }
+    /** The gateway reported an item of [messageId] fetched: a pass over the account of that message's thread alone. */
+    fun fetched(messageId: String) {
+        start()
         scope.launch {
-            for (wakeUp in wakeUps) {
-                try {
-                    pass()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // A storage failure: the next wake tries again. The type only.
-                    Logger.e(TAG, "Blob deletes not run: ${e.javaClass.simpleName}")
-                }
+            logged {
+                if (!session.checkSessionUsable()) return@logged
+                val conversationId = store.get().pendingBlobDeletes().firstOrNull { it.messageId == messageId }?.conversationId ?: return@logged
+                ask(conversationId, whistleLanes.get().accountOf(conversationId))
             }
         }
     }
 
-    /** One pass over every item still owed a delete; returns how many it settled. */
-    internal suspend fun pass(): Int {
+    private fun start() {
+        if (!started.compareAndSet(false, true)) return
+        scope.launch { authentications.collect { did -> launch { logged { pass(did) } } } }
+        scope.launch { visibility.stops.collect { underWay.forEach { it.cancel() } } }
+        scope.launch {
+            for (wakeUp in wakeUps) logged { pass() }
+        }
+    }
+
+    private suspend fun logged(run: suspend () -> Unit) {
+        try {
+            run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A storage failure: the next wake tries again. The type only.
+            Logger.e(TAG, "Blob deletes not run: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** One pass over what is owed, by every account or by that of [did] alone; returns how many items it settled. */
+    internal suspend fun pass(did: String? = null): Int {
+        if (!session.checkSessionUsable()) return 0
+        val owing = store.get().pendingBlobDeletes().map { it.conversationId }.distinct()
+            .map { it to whistleLanes.get().accountOf(it) }
+            .filter { (_, account) -> did == null || account?.did == did }
+        // What needs no turn is asked before any turn is taken, and never right after one
+        val (atOnce, inTurn) = owing.partition { (_, account) -> account == null || links.isUp(account) }
+        val settled = AtomicInteger()
+        coroutineScope {
+            atOnce.forEach { (conversationId, account) -> launch { settled.addAndGet(ask(conversationId, account)) } }
+            inTurn.forEach { (conversationId, account) -> settled.addAndGet(ask(conversationId, account)) }
+        }
+        // A count only: blob ids are the metadata this app keeps out of logs
+        if (settled.get() > 0) Logger.d(TAG, "Deleted ${settled.get()} fetched blob(s)")
+        return settled.get()
+    }
+
+    /**
+     * Asks for what [conversationId] owes: at once on a link that is up, or with no account left to dial, and in a turn
+     * otherwise. It ends when the app leaves the foreground; what is left is asked again at the account's next authentication.
+     */
+    private suspend fun ask(conversationId: String, account: BlobAccount?): Int = coroutineScope {
+        var settled = 0
+        val job = launch {
+            if (account == null || links.isUp(account)) {
+                settled = oneAtATime(conversationId)
+            } else if (visibility.isVisible()) {
+                turns.take {
+                    if (!visibility.isVisible() || !session.checkSessionUsable()) return@take TurnEnd.UNUSED
+                    // The wait may have been long: what was asked for meanwhile needs no link
+                    if (!owes(conversationId)) return@take TurnEnd.UNUSED
+                    if (!links.dial(account)) {
+                        // Links left dialling through an outage would all come up in the second Tor returned
+                        if (torStatus.value != TorStatus.Ready) links.giveUp(account)
+                        return@take TurnEnd.FAILED
+                    }
+                    settled = oneAtATime(conversationId)
+                    if (owes(conversationId)) TurnEnd.FAILED else TurnEnd.MOVED
+                }
+            }
+        }
+        underWay += job
+        try {
+            job.join()
+        } finally {
+            underWay -= job
+        }
+        settled
+    }
+
+    private suspend fun oneAtATime(conversationId: String): Int = asking.computeIfAbsent(conversationId) { Mutex() }.withLock { deletesOf(conversationId) }
+
+    private suspend fun owes(conversationId: String): Boolean = store.get().pendingBlobDeletes().any { it.conversationId == conversationId }
+
+    /** Asks for what the thread [conversationId] owes, until its account has no connection to ask on. */
+    private suspend fun deletesOf(conversationId: String): Int {
         if (!session.checkSessionUsable()) return 0
         var settled = 0
-        // The threads whose account has no connection to ask on: the pass goes on with every other account's
-        val waiting = mutableSetOf<String>()
-        for (item in store.get().pendingBlobDeletes()) {
+        for (item in store.get().pendingBlobDeletes().filter { it.conversationId == conversationId }) {
             if (!session.checkSessionUsable()) break
-            if (item.conversationId in waiting) continue
             when (delete(item)) {
                 Outcome.DONE -> if (store.get().blobDeleteDone(item.id)) settled++
                 Outcome.LATER -> Unit
-                Outcome.NEXT_CONNECTION -> waiting += item.conversationId
+                Outcome.NEXT_CONNECTION -> break
             }
         }
-        // A count only: blob ids are the metadata this app keeps out of logs
-        if (settled > 0) Logger.d(TAG, "Deleted $settled fetched blob(s)")
         return settled
     }
 

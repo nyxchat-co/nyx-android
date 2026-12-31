@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.rebind.DidRebind
 import com.nyx.nyxchat.domain.rebind.RebindProgressSource
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.domain.whistle.WhistleSession
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.repository.OrgDirectoryRepository
@@ -68,6 +69,10 @@ abstract class WhistleModule {
     /** What the session's owner starts and ends the links through, whistle and mailbox. */
     @Binds
     abstract fun bindWhistleSession(session: AccountSession): WhistleSession
+
+    /** Which DIDs no pass over several chats writes on. */
+    @Binds
+    abstract fun bindWhistleDids(links: WhistleLinks): WhistleDids
 
     /** Which DIDs the main socket's lists leave out. */
     @Binds

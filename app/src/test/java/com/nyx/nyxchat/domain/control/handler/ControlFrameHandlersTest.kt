@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.control.ContactConfirmCodec
 import com.nyx.nyxchat.domain.control.ContactMerge
 import com.nyx.nyxchat.domain.control.ContactMergeCodec
 import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
@@ -225,6 +226,17 @@ class ControlFrameHandlersTest {
     }
 
     @Test
+    fun `reaction marked late is applied and notifies nobody`() = runTest {
+        database.messageDao().insertNewMessage(MessageEntity(id = "ours-1", wireId = "ours-1", conversationId = DIRECT, senderId = OUR, wireSenderId = OUR, content = "mine", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name))
+        val late = InboundSync.markLate(JSONObject(frame(ReactionCodec.TYPE_REACTION, JSONObject().put("id", "ours-1").put("from", OUR).put("emoji", "👍").put("at", 5)))).toString()
+
+        reactionHandler().handleMessage(late)
+
+        assertEquals(listOf("👍"), database.messageDao().getReactions("ours-1").map { it.emoji })
+        verify(notifier, never()).notifyIncoming(any())
+    }
+
+    @Test
     fun `reaction should not notify in a muted chat`() = runTest {
         database.messageDao().insertNewMessage(MessageEntity(id = "ours-1", wireId = "ours-1", conversationId = DIRECT, senderId = OUR, wireSenderId = OUR, content = "mine", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name))
         whenever(sender.resolve(PEER)).thenReturn(ControlFrameSender.Resolved(conversation().copy(mutedUntil = Long.MAX_VALUE), OUR))
@@ -423,14 +435,16 @@ class ControlFrameHandlersTest {
     // the one registered handler
 
     @Test
-    fun `the relay is told whether the frame started a call that is new here`() = runTest {
+    fun `the relay is told whether the frame started a call that is new here, or took a message away`() = runTest {
+        val messageDelete: IncomingMessageDeleteHandler = mock()
+        whenever(messageDelete.handleMessage("{}")).thenReturn(true)
         val groupCall: IncomingGroupCallHandler = mock()
         val staleList: com.nyx.nyxchat.domain.sync.StaleListHandler = mock()
         whenever(groupCall.handleMessage("{}")).thenReturn(true)
 
-        IncomingControlFrameHandler(mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), groupCall, mock(), mock(), mock(), staleList).handleMessage("{}")
+        IncomingControlFrameHandler(mock(), mock(), mock(), mock(), messageDelete, mock(), mock(), mock(), mock(), mock(), groupCall, mock(), mock(), mock(), staleList).handleMessage("{}")
 
-        verify(staleList).handleMessage("{}", true)
+        verify(staleList).handleMessage("{}", true, true)
     }
 
     @Test

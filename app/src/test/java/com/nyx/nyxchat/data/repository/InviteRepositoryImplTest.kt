@@ -19,6 +19,7 @@ import com.nyx.nyxchat.data.prekey.SlotResult
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
+import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.invite.InviteCodeLimitException
 import com.nyx.nyxchat.domain.invite.InviteKeyUnavailableException
 import com.nyx.nyxchat.domain.invite.InviteSlotCodec
@@ -212,6 +213,7 @@ class InviteRepositoryImplTest {
         pay: com.nyx.nyxchat.domain.pay.PayFunding = com.nyx.nyxchat.domain.pay.PayFunding.None,
         webSocketRepository: WebSocketRepository = this.webSocketRepository,
         mailboxes: MailboxHold = MailboxHold.None,
+        newContactRings: NewContactRings = NewContactRings.None,
     ) = InviteRepositoryImpl(
         keyDirectory = keyDirectory,
         webSocketRepository = webSocketRepository,
@@ -233,6 +235,7 @@ class InviteRepositoryImplTest {
         mainSocket = { settler },
         scope = CoroutineScope(Dispatchers.Unconfined),
         mailboxes = mailboxes,
+        newContactRings = newContactRings,
     )
 
     private suspend fun stubConnectedAndPacking() {
@@ -1242,6 +1245,20 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `should tell of the new chat once the accepted conversation is active and has its contact`() = runTest {
+        stubAcceptable(storedRecord())
+        val told = mutableListOf<String>()
+        val rings = NewContactRings {
+            verify(contactRepository).upsertDirectContact(eq(it), any(), any())
+            told += it
+        }
+
+        val result = repository(newContactRings = rings).acceptInvitation(acceptRequest())
+
+        assertEquals(listOf((result as AcceptInvitationResult.Success).conversationId), told)
+    }
+
+    @Test
     fun `should still accept the invitation when the contact cannot be stored`() = runTest {
         // Given - the INVITE-ACCEPT is already confirmed by the mediator by this point
         stubAcceptable(storedRecord())
@@ -1521,10 +1538,12 @@ class InviteRepositoryImplTest {
         val parked = JSONObject(storedRecord()).put("merge_into", "old-chat").toString()
         AcceptWorld(parked).apply { install() }
         whenever(contactVerification.foldInto(any(), eq("old-chat"))).thenReturn("old-chat")
+        val told = mutableListOf<String>()
 
-        val result = repository().acceptInvitation(acceptRequest())
+        val result = repository(newContactRings = { told += it }).acceptInvitation(acceptRequest())
 
         assertEquals("old-chat", (result as AcceptInvitationResult.Success).conversationId)
+        assertEquals("the folded chat is nobody's any more", listOf("old-chat"), told)
     }
 
     @Test

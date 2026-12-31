@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -53,6 +54,7 @@ import javax.imageio.ImageIO
 import javax.swing.RepaintManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -63,9 +65,7 @@ private const val HANDOVER_WAIT_MS = 10_000L
 private const val SELF_CHECK_FLAG = "--self-check"
 private const val VOICE_FIXTURE = "/voice/android-voice-16k.m4a"
 private const val VOICE_FIXTURE_SECONDS = 2
-private const val CAPTURE_NOTICE_MARKER = "capture-notice-shown"
 private const val TRAY_NOTICE_MARKER = "tray-notice-shown"
-private const val UNBOUND_NOTICE_MARKER = "vault-unbound-notice-shown"
 private const val TAG = "Desktop"
 
 /**
@@ -262,16 +262,8 @@ fun main(args: Array<String>) {
             }
             LaunchedEffect(window) {
                 component.viewOnceCapture.excluded = CaptureExclusion.exclude(window.windowHandle)
-                val noticeShown = File(dirs.root, CAPTURE_NOTICE_MARKER)
-                if (!component.viewOnceCapture.excluded && !noticeShown.exists()) {
-                    component.inApp.error(R.string.desktop_capture_not_blocked)
-                    noticeShown.createNewFile()
-                }
-                val unbound = File(dirs.root, UNBOUND_NOTICE_MARKER)
-                if (!secrets.available && !unbound.exists()) {
-                    component.inApp.error(R.string.desktop_vault_not_device_bound)
-                    unbound.createNewFile()
-                }
+                snapshotFlow { setup }.first { !it }
+                LimitNotices(dirs.root, component.inApp).show(capturesBlocked = component.viewOnceCapture.excluded, vaultBound = secrets.available)
             }
             LaunchedEffect(window) {
                 component.shellCommands.raises.collect {

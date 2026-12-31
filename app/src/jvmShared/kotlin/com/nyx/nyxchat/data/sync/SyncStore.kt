@@ -15,8 +15,11 @@ interface SyncStore {
     /** Takes the mute, pin, archive, block and nickname of [item] over, with the effects the local change has. */
     suspend fun applyConv(item: SyncItem.Conv)
 
-    /** Clears the by-hand unread mark of the chat and marks what others sent up to [until] read, with the disappearing timers started at [until]. */
-    suspend fun markRead(conversationId: String, until: Long)
+    /**
+     * Clears the by-hand unread mark of the chat and marks what others sent up to [until] read, and the messages [wireIds] whatever
+     * their time, with the disappearing timers started at [until]. [wireIds] is null from an app that does not name them.
+     */
+    suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?)
 
     /** Removes the messages [wireIds] of [conversationId] from this device only. */
     suspend fun deleteLocal(conversationId: String, wireIds: List<String>)
@@ -39,6 +42,13 @@ interface SyncStore {
     /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. */
     suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean
 
-    /** Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its type; a type no handler takes is dropped. */
-    suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject)
+    /**
+     * Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its
+     * type; a type no handler takes is dropped. One received long ago notifies nobody, and a group call that started long ago
+     * is not handed over. Returns the chat that got a message late and did not have it, else null ([tellOfLate]).
+     */
+    suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject): String?
+
+    /** After a frame: one quiet notice for the chats [conversations] that got messages late, at most one a chat in a while. */
+    suspend fun tellOfLate(conversations: Set<String>)
 }

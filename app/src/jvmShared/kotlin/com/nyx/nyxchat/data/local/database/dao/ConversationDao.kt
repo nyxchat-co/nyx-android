@@ -5,7 +5,9 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
+import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.model.AvatarRef
@@ -14,6 +16,10 @@ import kotlinx.coroutines.flow.Flow
 
 /** Matches the conversations that are not muted now: no mute, or one that has run out. */
 internal const val SQL_NOT_MUTED = "(conversations.muted_until IS NULL OR conversations.muted_until <= $SQL_NOW_MS)"
+
+/** How many messages of `:conversationId` somebody other than `:currentUserId` sent and nobody read. */
+private const val UNREAD_OF_OTHERS =
+    "(SELECT COUNT(*) FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId)"
 
 /**
  * Data Access Object for Conversation operations in the encrypted local database.
@@ -77,16 +83,21 @@ interface ConversationDao {
      * Sets [conversationId]'s unread count to the messages it holds that are not read and not ours
      * ([currentUserId]), counted and written in one statement so an increment from an arriving
      * message cannot fall between the two. Read status is local-only, and never sent back to the sender.
-     * The mention mark goes with the last unread message.
+     * The mention mark goes with the last unread message. A row that is right already is not written, so an open chat may
+     * ask on every emission without causing the next one.
      */
     @Query(
-        "UPDATE conversations SET unread_count = " +
-            "(SELECT COUNT(*) FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId), " +
-            "unread_mention = unread_mention AND EXISTS " +
-            "(SELECT 1 FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId) " +
-            "WHERE id = :conversationId",
+        "UPDATE conversations SET unread_count = $UNREAD_OF_OTHERS, unread_mention = unread_mention AND $UNREAD_OF_OTHERS > 0 " +
+            "WHERE id = :conversationId AND (unread_count <> $UNREAD_OF_OTHERS OR unread_mention > $UNREAD_OF_OTHERS)",
     )
     suspend fun recountUnread(conversationId: String, currentUserId: String)
+
+    /** Takes [read] messages off [conversationId]'s unread count, and the mention mark with the last one. */
+    @Query(
+        "UPDATE conversations SET unread_count = MAX(unread_count - :read, 0), unread_mention = unread_mention AND unread_count > :read " +
+            "WHERE id = :conversationId",
+    )
+    suspend fun lowerUnread(conversationId: String, read: Int)
 
     /**
      * Moves the conversation's last activity forward to [timestamp], never back. A message that
@@ -428,9 +439,21 @@ interface ConversationDao {
     @Query("UPDATE conversations SET draft_text = :text, draft_reply_to_id = :replyToId, draft_at = :at WHERE id = :id")
     suspend fun setDraft(id: String, text: String?, replyToId: String?, at: Long?)
 
-    /** Hides or reveals the conversations in [ids], and only those. */
+    /**
+     * Hides or reveals the conversations in [ids], and only those. A hidden chat is each device's own, so hiding one also
+     * drops, in the same write, the messages of it that wait to be relayed to a linked device; a delete stays.
+     */
+    @Transaction
+    suspend fun setHidden(ids: List<String>, hidden: Boolean) {
+        writeHidden(ids, hidden)
+        if (hidden) deleteReceivedSyncCopiesIn(ids)
+    }
+
     @Query("UPDATE conversations SET is_hidden = :hidden WHERE id IN (:ids)")
-    suspend fun setHidden(ids: List<String>, hidden: Boolean)
+    suspend fun writeHidden(ids: List<String>, hidden: Boolean)
+
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.t') = 'recv' AND json_extract(item, '$.conv') IN (:ids)")
+    suspend fun deleteReceivedSyncCopiesIn(ids: List<String>): Int
 
     /** Brings every hidden conversation back to the lists. */
     @Query("UPDATE conversations SET is_hidden = 0 WHERE is_hidden = 1")

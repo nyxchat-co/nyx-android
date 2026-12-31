@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -14,6 +15,7 @@ import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandle
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ChatTimerCodec
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
@@ -29,9 +31,12 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
@@ -45,11 +50,13 @@ import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +66,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -95,6 +103,7 @@ class RoomSyncStoreTest {
     private val groupHandler: IncomingGroupMessageHandler = mock()
     private val controlHandler: IncomingControlFrameHandler = mock()
     private val mainLevel: MainDeviceLevel = mock()
+    private val notifier: IncomingNotifier = mock()
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -116,7 +125,7 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
-            { NOW }, mainLevel,
+            { NOW }, mainLevel, notifier,
         )
     }
 
@@ -127,8 +136,8 @@ class RoomSyncStoreTest {
 
     private fun inner(body: String = "hello", type: String = DidCommTypes.CHAT_MESSAGE) = JSONObject().put("id", ID).put("type", type).put("body", body).put("created_time", NOW - 5)
 
-    private suspend fun received(id: String, at: Long, ttl: Int? = null) {
-        val message = Message.createTextMessage("c1", PEER, "hi").copy(id = id, wireId = "wire-$id", timestamp = at, status = MessageStatus.DELIVERED, ttlSecs = ttl)
+    private suspend fun received(id: String, at: Long, ttl: Int? = null, wireId: String = "wire-$id", from: String = PEER) {
+        val message = Message.createTextMessage("c1", from, "hi").copy(id = id, wireId = wireId, wireSenderId = from, timestamp = at, status = MessageStatus.DELIVERED, ttlSecs = ttl)
         database.messageDao().insertNewMessage(MessageMapper.toEntity(message))
         database.conversationDao().incrementUnreadCount("c1", false)
     }
@@ -220,7 +229,7 @@ class RoomSyncStoreTest {
         received("m2", NOW - 10)
         received("m3", NOW + 10)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         val m1 = database.messageDao().getMessageById("m1")!!
         assertEquals("READ", m1.status)
@@ -231,10 +240,67 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `a read marks the messages it names whatever their time here, and no other after it`() = runTest {
+        received("m1", NOW + 60_000, ttl = 60)
+        received("m2", NOW + 100)
+
+        store.markRead("c1", NOW, listOf("wire-m1", "wire-gone"))
+
+        val named = database.messageDao().getMessageById("m1")!!
+        assertEquals("READ" to NOW + 60_000, named.status to named.expiresAt)
+        assertEquals("DELIVERED", database.messageDao().getMessageById("m2")!!.status)
+        assertEquals(1, database.conversationDao().getConversationById("c1")!!.unreadCount)
+    }
+
+    @Test
+    fun `an id that a member took from another member's message, or from ours, marks nothing of anyone else`() = runTest {
+        received("theirs", NOW + 100, wireId = "taken")
+        received("copy", NOW + 200, wireId = "taken", from = "did:peer:other")
+        val ours = Message.createTextMessage("c1", OUR, "hello").copy(id = "ours", wireId = "ours", timestamp = NOW + 300, status = MessageStatus.SENT)
+        database.messageDao().insertNewMessage(MessageMapper.toEntity(ours))
+        received("copy of ours", NOW + 400, wireId = "ours")
+
+        store.markRead("c1", NOW, listOf("taken", "ours"))
+
+        val statuses = listOf("theirs", "copy", "ours", "copy of ours").associateWith { database.messageDao().getMessageById(it)!!.status }
+        assertEquals(mapOf("theirs" to "DELIVERED", "copy" to "DELIVERED", "ours" to "SENT", "copy of ours" to "READ"), statuses)
+    }
+
+    @Test
+    fun `a read that names no message reaches past its time for the one nearest to it at most`() = runTest {
+        val table = listOf(
+            Triple("the nearest of two after it", listOf(900L, 1_900L), listOf("m0")),
+            Triple("one before it is nearer", listOf(-100L, 900L), listOf("m0")),
+            Triple("one before it is further", listOf(-2_000L, 900L), listOf("m0", "m1")),
+            Triple("none is within three seconds", listOf(3_001L), emptyList()),
+        )
+        for ((why, offsets, read) in table) {
+            database.messageDao().deleteMessagesForConversation("c1")
+            offsets.forEachIndexed { index, offset -> received("m$index", NOW + offset) }
+
+            store.markRead("c1", NOW, null)
+
+            assertEquals(why, read, offsets.indices.map { "m$it" }.filter { database.messageDao().getMessageById(it)!!.status == "READ" })
+        }
+    }
+
+    @Test
+    fun `what we wrote on another device does not hold the unread count up after a read there`() = runTest {
+        received("m1", NOW - 20)
+        val ours = Message.createTextMessage("c1", OUR, "hello").copy(id = "m2", wireId = "wire-m2", timestamp = NOW - 10, status = MessageStatus.SENT)
+        database.messageDao().insertNewMessage(MessageMapper.toEntity(ours))
+
+        store.markRead("c1", NOW - 20, emptyList())
+
+        assertEquals(0, database.conversationDao().getConversationById("c1")!!.unreadCount)
+        assertEquals("SENT", database.messageDao().getMessageById("m2")!!.status)
+    }
+
+    @Test
     fun `a read takes the by-hand unread mark of the chat back`() = runTest {
         database.conversationDao().setMarkedUnread(listOf("c1"), true)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         assertTrue(!database.conversationDao().getConversationById("c1")!!.markedUnread)
     }
@@ -256,6 +322,16 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `the relayed name and picture of a person or a group go to their handlers from who sent them`() = runTest {
+        for (type in listOf(DidCommTypes.PROFILE, DidCommTypes.GROUP_INFO)) {
+            clearInvocations(controlHandler)
+            store.deliverReceived("c1", PEER, NOW, inner(body = """{"name":{"rev":2,"value":"Ana"}}""", type = type))
+
+            assertEquals(type, listOf(type, PEER), handedTo("control").let { listOf(it.getString("type"), it.getString("from")) })
+        }
+    }
+
+    @Test
     fun `a relayed message of a type that is no message between two people is dropped`() = runTest {
         for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_END, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
             store.deliverReceived("c1", PEER, NOW, inner(type = type))
@@ -271,7 +347,7 @@ class RoomSyncStoreTest {
     fun `a read that leaves nothing unread takes the chat notifications back`() = runTest {
         received("m1", NOW - 20)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         verify(notifications).clearIncoming(any())
     }
@@ -356,7 +432,7 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { NOW }, told,
+            { groupHandler }, { controlHandler }, { NOW }, told, notifier,
         )
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
         useCase(PrivacyLevel.TOR)
@@ -377,5 +453,69 @@ class RoomSyncStoreTest {
         store.deleteLocal("c1", listOf("wire-m1", "unknown"))
 
         verify(deletions).deleteForMe("c1", listOf("m1"))
+    }
+
+    private val tenMinutes = 10L * 60 * 1_000
+
+    private fun relayed(id: String, type: String = DidCommTypes.CHAT_MESSAGE) = JSONObject().put("id", id).put("type", type).put("body", "hello")
+
+    /** The handler files the message as the real one does, unread. */
+    private fun filesMessages() = runBlocking {
+        doSuspendableAnswer { call ->
+            val frame = JSONObject(call.getArgument<String>(0))
+            database.messageDao().insertNewMessage(
+                MessageEntity(id = frame.getString("id"), wireId = frame.getString("id"), conversationId = "c1", senderId = PEER, content = "hello", timestamp = NOW, status = MessageStatus.DELIVERED.name, type = MessageType.TEXT.name, wireSenderId = PEER),
+            )
+            Unit
+        }.whenever(chatHandler).handleMessage(any())
+    }
+
+    @Test
+    fun `a message received long ago is marked late, and its chat is told of only when it did not have it`() = runTest {
+        filesMessages()
+
+        assertEquals("c1", store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("late")))
+        assertNull("had it already", store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("late", DidCommTypes.ATTACHMENT)))
+        assertNull("fresh", store.deliverReceived("c1", PEER, NOW - InboundSync.LATE_AFTER_MS, relayed("fresh")))
+
+        val handed = argumentCaptor<String>()
+        verify(chatHandler, times(2)).handleMessage(handed.capture())
+        assertEquals(listOf(true, false), handed.allValues.map { InboundSync.isLate(JSONObject(it)) })
+    }
+
+    @Test
+    fun `a group call that started long ago is not handed over`() = runTest {
+        store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("g1", DidCommTypes.GCALL_START))
+        verify(controlHandler, never()).handleMessage(any())
+
+        store.deliverReceived("c1", PEER, NOW, relayed("g2", DidCommTypes.GCALL_START))
+        verify(controlHandler).handleMessage(any())
+    }
+
+    @Test
+    fun `late messages are told of quietly, at most once in five minutes, and not for a muted, hidden or read chat`() = runTest {
+        var now = NOW
+        val store = RoomSyncStore(
+            database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
+            messages, deletions, contacts, notifications, { level }, { chatHandler }, { attachmentHandler },
+            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier,
+        )
+        suspend fun keep(change: (Conversation) -> Conversation) = database.conversationDao().insertConversation(ConversationMapper.toEntity(change(conversation.copy(unreadCount = 1))))
+
+        for (silent in listOf<(Conversation) -> Conversation>({ it.copy(unreadCount = 0) }, { it.copy(mutedUntil = Long.MAX_VALUE) }, { it.copy(isHidden = true) })) {
+            keep(silent)
+            store.tellOfLate(setOf("c1"))
+        }
+        verify(notifier, never()).notifyLate(any())
+
+        keep { it }
+        store.tellOfLate(setOf("c1"))
+        now += 5L * 60 * 1_000 - 1
+        store.tellOfLate(setOf("c1"))
+        verify(notifier, times(1)).notifyLate(NotificationKind.CHAT)
+
+        now += 1
+        store.tellOfLate(setOf("c1"))
+        verify(notifier, times(2)).notifyLate(NotificationKind.CHAT)
     }
 }

@@ -121,6 +121,27 @@ class WhistleLinksTest {
         whenever(repository.linkedWhistles()).thenReturn(dids.mapIndexed { i, did -> LinkedWhistle(did, "conversation-$i") })
     }
 
+    @Test
+    fun `a dial that is given up drops what the dial asked for and keeps what the person's own act asked for`() = runTest {
+        givenWhistles(WHISTLE_A, WHISTLE_B)
+        val links = links()
+        links.onSessionOpen()
+        runCurrent()
+        // Something of the person's own is owed on the first account; the second is only dialled
+        links.request(WHISTLE_A, "type", emptySet(), JSONObject(), 1_000)
+        backgroundScope.launch { links.dial(WHISTLE_A) }
+        backgroundScope.launch { links.dial(WHISTLE_B) }
+        advanceTimeBy(DIAL_TIMEOUT_MS + 1)
+
+        links.giveUp(WHISTLE_A)
+        links.giveUp(WHISTLE_B)
+        torStatus.value = TorStatus.Ready
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        runCurrent()
+
+        assertEquals(listOf(WHISTLE_A), sockets.dids.distinct())
+    }
+
     // when Tor starts
 
     @Test
@@ -519,7 +540,7 @@ class WhistleLinksTest {
     }
 
     @Test
-    fun `a delayed wake that fires in the background opens no socket, and the demand is kept for the foreground`() = runTest {
+    fun `a delayed wake that fires in the background opens no socket, and nothing dials for it at the return before the poll`() = runTest {
         givenWhistles(WHISTLE_A)
         torStatus.value = TorStatus.Ready
         visibility.visible = false
@@ -534,9 +555,11 @@ class WhistleLinksTest {
 
         visibility.visible = true
         visibility.startEvents.emit(Unit)
-        runCurrent()
+        advanceTimeBy(AppConstants.Whistle.POLL_FIRST_MIN_MS - 1)
+        assertTrue("dialled at the return, when the main account connects", sockets.attempts.isEmpty())
+        advanceTimeBy(AppConstants.Whistle.POLL_FIRST_MAX_MS)
 
-        assertEquals(1, sockets.attempts.size)
+        assertEquals("the poll of the return takes what is owed", 1, sockets.attempts.size)
     }
 
     @Test
@@ -723,6 +746,7 @@ class WhistleLinksTest {
     }
 
     private companion object {
+        const val DIAL_TIMEOUT_MS = 90_000L
         const val WHISTLE_A = "did:peer:2.EzWhistleA"
         const val WHISTLE_B = "did:peer:2.EzWhistleB"
         const val THREAD = "did:peer:2.EzThread"

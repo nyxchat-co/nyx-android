@@ -85,6 +85,7 @@ class MailboxLinks internal constructor(
     private val random: Random,
     /** Whether the phone is at Maximum, where a [MailboxReach] binds what is written. */
     private val maximum: suspend () -> Boolean = { false },
+    private val spreadLine: SpreadLine = SpreadLine(),
 ) : WhistleWire,
     WhistleControl,
     MailboxLinkState {
@@ -104,9 +105,10 @@ class MailboxLinks internal constructor(
         lockDeadline: dagger.Lazy<LockDeadlineCheck>,
         @WebSocketScope scope: CoroutineScope,
         mode: dagger.Lazy<MaxAnonymityMode>,
+        spreadLine: SpreadLine,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, registry, attributes, receipts, lockDeadline, scope,
-        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } },
+        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } }, spreadLine,
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -238,7 +240,7 @@ class MailboxLinks internal constructor(
         while (!torReady()) withTimeoutOrNull(AppConstants.Whistle.TOR_START_REPEAT_MS) { tor.status.first { it == TorStatus.Ready } }
     }
 
-    /** Drops what asks for the link of [mailboxDid] to be dialled: what it owes stays queued for a later dial. */
+    /** Drops the [dial] that did not bring the link of [mailboxDid] up. What the link owes, as a send of the person's does, still dials it. */
     fun giveUp(mailboxDid: String) {
         links[mailboxDid]?.giveUp()
     }
@@ -285,6 +287,7 @@ class MailboxLinks internal constructor(
             scope = scope,
             clock = clock,
             random = random,
+            spreadLine = spreadLine,
         )
         if (!visibility.isVisible() && mailboxDid !in callPins) {
             link.suspendForBackground()
@@ -321,10 +324,12 @@ class MailboxLinks internal constructor(
 
     fun open(): List<String> = links.filterValues { it.isAuthenticated }.keys.toList()
 
-    override fun wake(whistleDid: String) {
+    override fun wake(whistleDid: String) = bringUp(whistleDid) { it.wake(onScreen = visibility.isVisible()) }
+
+    private fun bringUp(whistleDid: String, ask: (WhistleLink) -> Unit) {
         if (!sessionOpen.value) return
         askTor()
-        withLink(whistleDid) { it.wake() }
+        withLink(whistleDid, ask)
     }
 
     override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
@@ -409,14 +414,16 @@ class MailboxLinks internal constructor(
             // A key acts in the background only on a session whose lock deadline has not passed
             if (lockDeadline.get().lockIfDeadlinePassed()) return false
             askTor()
-            withLink(mailboxDid) { it.wakeInBackground() }
+            withLink(mailboxDid) { it.dialAskedInBackground() }
             return withTimeoutOrNull(DIAL_WAIT_MS) { state(mailboxDid).first { it is WhistleLinkState.Authenticated } } != null
         }
-        return withTimeoutOrNull(DIAL_WAIT_MS) {
+        val up = withTimeoutOrNull(DIAL_WAIT_MS) {
             sessionOpen.first { it }
-            wake(mailboxDid)
+            bringUp(mailboxDid) { it.dialAsked() }
             state(mailboxDid).first { it is WhistleLinkState.Authenticated }
         } != null
+        if (!up) links[mailboxDid]?.dialLeft()
+        return up
     }
 
     /**

@@ -35,7 +35,7 @@ class IncomingControlFrameHandler @Inject constructor(
         reaction.handleMessage(message)
         pin.handleMessage(message)
         messageEdit.handleMessage(message)
-        messageDelete.handleMessage(message)
+        val tookAway = messageDelete.handleMessage(message)
         chatDelete.handleMessage(message)
         contactConfirm.handleMessage(message)
         contactMerge.handleMessage(message)
@@ -45,6 +45,6 @@ class IncomingControlFrameHandler @Inject constructor(
         devices.handleMessage(message)
         spare.handleMessage(message)
         sync.handleMessage(message)
-        staleList.handleMessage(message, newCall)
+        staleList.handleMessage(message, newCall, tookAway)
     }
 }

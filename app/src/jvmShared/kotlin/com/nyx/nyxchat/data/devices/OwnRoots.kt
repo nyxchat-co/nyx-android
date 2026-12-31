@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -35,6 +36,20 @@ class OwnRoots @Inject constructor(
             chats += OwnRootChat(own, groupId, groupMemberDao.getOtherMembers(groupId).map { it.groupDid }, chat.timestamp)
         }
         return chats.sortedByDescending { it.lastActivity }
+    }
+
+    /** The direct chat [conversationId] while the other person has not answered; null in any other state. */
+    suspend fun waiting(conversationId: String): OwnRootChat? = conversationDao.getConversationById(conversationId)?.let(::waitingChat)
+
+    /** Every direct chat whose other person has not answered. */
+    suspend fun allWaiting(): List<OwnRootChat> = conversationDao.getConversationsByType(ConversationType.DIRECT.name).mapNotNull(::waitingChat)
+
+    private fun waitingChat(entity: ConversationEntity): OwnRootChat? {
+        if (entity.type != ConversationType.DIRECT.name || entity.status != ConversationStatus.PENDING.name) return null
+        val participants = ConversationMapper.toDomainModel(entity).participants
+        val own = participants.firstOrNull { it.isCurrentUser }?.userId ?: return null
+        val peer = participants.firstOrNull { !it.isCurrentUser }?.userId ?: return null
+        return OwnRootChat(own, entity.id, listOf(peer), entity.timestamp)
     }
 
     /** Our root in the chat [conversationId], a direct chat or a group, or null when there is none. */

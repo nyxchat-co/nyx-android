@@ -22,8 +22,11 @@ interface SentSync {
     /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
     suspend fun fromMailbox(did: String, queuedBy: Long)
 
-    /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
-    suspend fun read(conversationId: String, until: Long)
+    /** A session arrived between our held mailbox [ourDid] and [peerDid]: what waits for a device of ours that [peerDid] is leaves on it. */
+    suspend fun sessionReady(ourDid: String, peerDid: String) = Unit
+
+    /** [conversationId] was read up to [until]; [wireIds] are the messages just marked, as far as they are known, the newest last. The item waits for a frame to leave behind. */
+    suspend fun read(conversationId: String, until: Long, wireIds: List<String> = emptyList())
 
     /** The mute, pin, archive, block or nickname of each of [conversationIds] changed. */
     suspend fun conversationsChanged(conversationIds: List<String>)
@@ -83,6 +86,20 @@ interface SentSync {
      */
     suspend fun actSent(conversationId: String) = Unit
 
+    /**
+     * A direct chat was asked for or went active here, or a group was made or joined, and its rows are committed. The other devices are told of
+     * it a moment later. Where the chats have mailboxes of their own the item only waits for the link pair's own turn: a frame there right
+     * after a new mailbox would tie the two.
+     */
+    suspend fun chatMade() = Unit
+
+    /**
+     * The direct chat [conversationId] ended here and no peer is told: it waited for the other person, or it was a second chat with a
+     * contact, and [moved] says that messages of it went to the chat that stays. The computers that were told of it delete it, but not one
+     * they may hold messages in that would go with it. Called in the transaction that takes the rows, and sends nothing in it.
+     */
+    suspend fun chatEnded(conversationId: String, moved: Boolean = false) = Unit
+
     /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
     suspend fun joined(groupId: String)
 
@@ -97,7 +114,7 @@ interface SentSync {
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
         override suspend fun fromMailbox(did: String, queuedBy: Long) = Unit
-        override suspend fun read(conversationId: String, until: Long) = Unit
+        override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit

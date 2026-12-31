@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.DeviceListBlob
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
@@ -49,7 +50,7 @@ class StaleListRelay @Inject constructor(
     /** The recipients and list tags a call start has already sent a list to, since the app started. */
     private val released = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
-    override suspend fun handleMessage(message: String, newCall: Boolean) {
+    override suspend fun handleMessage(message: String, newCall: Boolean, tookAway: Boolean) {
         try {
             val json = JSONObject(message)
             if (!InboundChannel.isRatchet(json)) return
@@ -61,9 +62,23 @@ class StaleListRelay @Inject constructor(
             val resolved = sender.resolve(from) ?: return
             // The device that sent it is the one that used the stale list; a frame of a linked device names it as `via`
             val to = json.optString("via", "").ifBlank { from }
-            val blob = directory.ownList(resolved.ourDid) ?: return
-            val tag = dao.ownListTag(resolved.ourDid) ?: return
-            if (json.optString("dl", "") == tag) return
+            val blob = directory.ownList(resolved.ourDid)
+            val tag = dao.ownListTag(resolved.ourDid)
+            val list = if (blob != null && tag != null) blob to tag else null
+            // The list the sender missed, when it named another than ours
+            val missed = list?.takeIf { json.optString("dl", "") != it.second }
+            var owed = dao.ownDevices()
+            if (missed == null) {
+                // A device is served by the sender once our signed list names its DID, not once it is filed
+                val named = list?.let { DeviceListBlob.devicesOf(it.first) }.orEmpty().toSet()
+                owed = owed.filterNot { device -> dao.devicesOfOwn(device.id).any { it.rootDid == resolved.ourDid && it.deviceDid in named } }
+                if (owed.isEmpty()) return
+            }
+            // A hidden chat is each device's own: it is relayed for a stale list only, and at Maximum only to a device that has a DID in it
+            if (resolved.conversation.isHidden) {
+                if (missed == null) return
+                if (routes.perConversation()) owed = owed.filter { device -> dao.devicesOfOwn(device.id).any { it.rootDid == resolved.ourDid } }
+            }
 
             // The document holds a structured body decoded; an inner message carries it as text (protocol 4.9)
             val body = json.opt("body")
@@ -71,7 +86,9 @@ class StaleListRelay @Inject constructor(
                 .put("id", json.getString("id"))
                 .put("type", type)
                 .put("body", body?.toString().orEmpty())
-            outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString())
+            outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString(), owed, tookAway)
+            if (missed == null) return
+            val (missedBlob, missedTag) = missed
 
             // A row already queued is current, and may carry a new device's bundle: it is never replaced by one without
             if (control.queuedAt(ControlOutboxKind.DEVICES.name, resolved.conversation.id, "", "", to) == null) {
@@ -83,12 +100,12 @@ class StaleListRelay @Inject constructor(
                         targetWireId = "",
                         recipientDid = to,
                         queuedAt = clock.nowMillis(),
-                        payload = DeviceFrames.devicesBody(DevicesFrame(blob, emptyList())).toString(),
+                        payload = DeviceFrames.devicesBody(DevicesFrame(missedBlob, emptyList())).toString(),
                     ),
                 )
             }
             // Only a call new here, and once for each recipient and list: a start sent again and again makes this phone answer once
-            if (callStart && newCall && !routes.perConversation() && released.add(to to tag)) {
+            if (callStart && newCall && !routes.perConversation() && released.add(to to missedTag)) {
                 outboxFlush.get().releaseDevices(resolved.conversation.id, to)
             }
         } catch (e: CancellationException) {

@@ -30,9 +30,11 @@ class MarkMessagesAsReadUseCase @Inject constructor(
      * @param params MarkMessagesAsReadParams containing conversation ID and message IDs to mark as read
      */
     override suspend operator fun invoke(params: MarkMessagesAsReadParams) {
+        val read = params.messageIds.mapNotNull { messageRepository.getMessage(it) }.sortedBy { it.timestamp }
+        val wireIds = read.map { it.wireId }
         if (params.wholeConversation) {
             messageRepository.markConversationAsRead(params.conversationId)
-            sync.read(params.conversationId, System.currentTimeMillis())
+            sync.read(params.conversationId, System.currentTimeMillis(), wireIds)
             return
         }
         messageRepository.markMessagesAsRead(
@@ -40,7 +42,7 @@ class MarkMessagesAsReadUseCase @Inject constructor(
             messageIds = params.messageIds,
         )
         // The other devices read the chat up to the newest message marked here, no further
-        val newest = params.messageIds.mapNotNull { messageRepository.getMessage(it)?.timestamp }.maxOrNull() ?: return
-        sync.read(params.conversationId, newest)
+        val newest = read.lastOrNull() ?: return
+        sync.read(params.conversationId, newest.timestamp, wireIds)
     }
 }

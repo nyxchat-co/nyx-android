@@ -24,7 +24,9 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.notification.notificationKindOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -34,6 +36,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import dagger.Lazy
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,7 +58,11 @@ class RoomSyncStore @Inject constructor(
     private val controlHandler: Lazy<IncomingControlFrameHandler>,
     private val clock: StorageClock,
     private val mainLevel: MainDeviceLevel,
+    private val notifier: IncomingNotifier,
 ) : SyncStore {
+
+    /** When each chat was last told of its late messages. Memory only. */
+    private val toldOfLateAt = ConcurrentHashMap<String, Long>()
 
     override suspend fun conversationState(conversationId: String): SyncItem.Conv? {
         val row = conversationDao.getConversationById(conversationId) ?: return null
@@ -75,17 +82,25 @@ class RoomSyncStore @Inject constructor(
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
     }
 
-    override suspend fun markRead(conversationId: String, until: Long) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
         val chat = localChat(conversationId)
         val entity = conversationDao.getConversationById(chat) ?: return
         val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
         conversationDao.setMarkedUnread(listOf(chat), false)
-        messageDao.markIncomingAsReadUntil(chat, own, until)
-        messageDao.clampUnreadCount(chat)
+        val named = if (wireIds == null) listOfNotNull(messageDao.nearestIncoming(chat, own, until, COPY_SPREAD_MS)) else receivedAs(chat, own, wireIds)
+        messageDao.markIncomingAsReadUntil(chat, own, until, named)
+        conversationDao.recountUnread(chat, own)
         if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
             notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
         }
     }
+
+    /** The messages from others that [wireIds] name. An id two of them carry names none: a member of a group can reuse the id of another member's message. */
+    private suspend fun receivedAs(chat: String, own: String, wireIds: List<String>): List<String> = wireIds.distinct().chunked(CHUNK)
+        .flatMap { messageDao.resolveWireIds(chat, it) }
+        .filter { it.senderId != own }
+        .groupBy { it.wireId }
+        .values.mapNotNull { it.singleOrNull()?.id }
 
     override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
         val chat = localChat(conversationId)
@@ -135,19 +150,48 @@ class RoomSyncStore @Inject constructor(
         return true
     }
 
-    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject) {
+    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject): String? {
         val type = inner.optString("type")
-        if (type !in RELAYED_TYPES) return
-        dispatch(type, documentOf(inner, from, receivedAt))
+        if (type !in RELAYED_TYPES) return null
+        val late = receivedAt < clock.nowMillis() - InboundSync.LATE_AFTER_MS
+        // A call that started long ago is not one to join
+        if (late && type == DidCommTypes.GCALL_START) return null
+        // Our DID in the chat, which tells a frame kept for a roster what group it is of. A sender with a member row, one who
+        // left included, has no roster to wait for
+        val to = if (groupMemberDao.findMemberByGroupDid(from) != null) {
+            emptyList()
+        } else {
+            listOfNotNull(conversationDao.getConversationById(conversationId)?.let { ourDidIn(ConversationMapper.toDomainModel(it)) })
+        }
+        val document = documentOf(inner, from, receivedAt, to)
+        if (late) InboundSync.markLate(document)
+        val id = inner.optString("id")
+        val isNews = late && (type == DidCommTypes.CHAT_MESSAGE || type == DidCommTypes.ATTACHMENT) && messageDao.findBySenderAndWireId(from, id) == null
+        dispatch(type, document)
+        return if (isNews) messageDao.findBySenderAndWireId(from, id)?.conversationId else null
     }
 
-    private fun documentOf(inner: JSONObject, from: String, receivedAt: Long): JSONObject {
+    override suspend fun tellOfLate(conversations: Set<String>) {
+        val now = clock.nowMillis()
+        val kinds = LinkedHashSet<NotificationKind>()
+        for (id in conversations) {
+            val chat = conversationDao.getConversationById(id)?.let(ConversationMapper::toDomainModel) ?: continue
+            if (chat.unreadCount <= 0 || chat.isMuted || chat.isHidden) continue
+            val told = toldOfLateAt[id]
+            if (told != null && now - told in 0 until LATE_NOTICE_SPACING_MS) continue
+            toldOfLateAt[id] = now
+            kinds += notificationKindOf(chat.type, isHidden = false)
+        }
+        kinds.forEach(notifier::notifyLate)
+    }
+
+    private fun documentOf(inner: JSONObject, from: String, receivedAt: Long, to: List<String> = emptyList()): JSONObject {
         val body = inner.opt("body")
         return InboundMessageJson.build(
             id = inner.optString("id"),
             type = inner.optString("type"),
             from = from,
-            to = emptyList(),
+            to = to,
             body = if (body is String) body else body?.toString().orEmpty(),
             receivedAt = receivedAt,
             channel = InboundChannel.RATCHET,
@@ -174,6 +218,13 @@ class RoomSyncStore @Inject constructor(
 
     companion object {
         private const val CHUNK = 500
+        private const val LATE_NOTICE_SPACING_MS = 5L * 60 * 1000
+
+        /**
+         * How far from its time an app that does not name what it read may have its newest message stamped here. Each device
+         * gets a frame of its own and moves the mediator's time onto its own clock, by a reading in whole seconds that took a trip over Tor.
+         */
+        private const val COPY_SPREAD_MS = 3_000L
 
         private val GROUP_TYPES = setOf(
             DidCommTypes.GROUP_INVITE,
@@ -183,7 +234,7 @@ class RoomSyncStore @Inject constructor(
             DidCommTypes.GROUP_REMOVE,
         )
 
-        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the roster of a group and the start of its call. */
+        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the name and picture of a person or a group, the roster of a group and the start of its call. */
         internal val RELAYED_TYPES = setOf(
             DidCommTypes.CHAT_MESSAGE,
             DidCommTypes.ATTACHMENT,
@@ -192,6 +243,8 @@ class RoomSyncStore @Inject constructor(
             MessageEditCodec.TYPE_MESSAGE_EDIT,
             MessageDeleteCodec.TYPE_MESSAGE_DELETE,
             ChatTimerCodec.TYPE_CHAT_TIMER,
+            DidCommTypes.PROFILE,
+            DidCommTypes.GROUP_INFO,
             DidCommTypes.GROUP_MEMBERS,
             DidCommTypes.GCALL_START,
         )

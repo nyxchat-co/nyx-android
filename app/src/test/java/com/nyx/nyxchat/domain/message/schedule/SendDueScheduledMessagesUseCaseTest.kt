@@ -142,6 +142,16 @@ class SendDueScheduledMessagesUseCaseTest {
     }
 
     @Test
+    fun `should send what came due as nothing done by hand, and what the person sends now as their own`() = runTest {
+        scheduled.rows.value = listOf(scheduledMessage("due", at = 1_000), scheduledMessage("ahead", at = 99_000))
+
+        useCase()
+        useCase.sendNow("ahead")
+
+        assertEquals(listOf("due"), scheduled.byItself)
+    }
+
+    @Test
     fun `should not send now in a session that cannot use its keys`() = runTest {
         scheduled.rows.value = listOf(scheduledMessage("a", at = 99_000))
         usable = false
