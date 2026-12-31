@@ -59,29 +59,33 @@ class FetchHistoryUseCaseTest {
     private fun filed() = BackupResult.Success(BackupSummary(records = 3, rows = 2, mediaFiles = 0, bytes = 10))
 
     @Test
-    fun `the code the main device answers is dialled, the history filed and the main device told`() = runTest {
+    fun `the code the main device answers is dialled and the history filed`() = runTest {
         mainAnswers(code("the-qr"))
-        whenever(archive.restoreHistory(any(), any(), any())).thenReturn(filed())
+        whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(filed())
         receiver.confirm()
 
         assertEquals(Outcome.Done, fetch())
 
         assertEquals("the-qr", receiver.scanned)
-        assertTrue(receiver.acknowledged)
         assertTrue(arrival.arrived)
         verify(messages).applyParked()
     }
 
     @Test
-    fun `a main device that is gone before it is told does not undo the arrival`() = runTest {
+    fun `the connection is closed once all of the history is here, before it is filed`() = runTest {
         mainAnswers(code("the-qr"))
-        whenever(archive.restoreHistory(any(), any(), any())).thenReturn(filed())
-        receiver.importedError = TransferException(TransferFailure.PeerClosed)
+        var closedWhenFiled = false
+        whenever(archive.restoreHistory(any(), any(), any(), any())).doSuspendableAnswer {
+            assertFalse(receiver.cancelled)
+            it.getArgument<() -> Unit>(2)()
+            closedWhenFiled = receiver.cancelled
+            filed()
+        }
         receiver.confirm()
 
         assertEquals(Outcome.Done, fetch())
 
-        assertTrue(arrival.arrived)
+        assertTrue(closedWhenFiled)
     }
 
     @Test
@@ -161,14 +165,13 @@ class FetchHistoryUseCaseTest {
     }
 
     @Test
-    fun `a history that cannot be filed is not acknowledged, so the main device is not told it arrived`() = runTest {
+    fun `a history that cannot be filed has not arrived`() = runTest {
         mainAnswers(code("the-qr"))
-        whenever(archive.restoreHistory(any(), any(), any())).thenReturn(BackupResult.Failed(BackupFailure.Corrupt))
+        whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(BackupResult.Failed(BackupFailure.Corrupt))
         receiver.confirm()
 
         assertEquals(Outcome.Failed, fetch())
 
-        assertFalse(receiver.acknowledged)
         assertFalse(arrival.arrived)
         assertTrue(receiver.cancelled)
         verify(archive, never()).createHistory(any(), any(), any())

@@ -21,9 +21,9 @@ import com.nyx.nyxchat.domain.sync.SyncWire
  */
 internal class HistoryFiling private constructor(
     private val db: RawSql,
-    private val now: Long,
     private val ownLines: List<Line>,
     private val deletedHere: Set<String>,
+    private val tombstones: Set<Pair<String, String>>,
 ) {
     /** A line about the chat this device wrote itself. */
     private class Line(val id: String, val chat: String, val content: String, val at: Long)
@@ -32,9 +32,6 @@ internal class HistoryFiling private constructor(
     private val leftMessages = HashSet<String>()
     private val takenItems = HashSet<String>()
     private val leftItems = HashSet<String>()
-
-    /** The files under `attachments/` the taken items name. */
-    private val takenFiles = HashSet<String>()
 
     /** For each chat of the archive this device has, the wire ids it held before the first of these rows. */
     private val heldBefore = HashMap<String, Set<String>>()
@@ -46,20 +43,12 @@ internal class HistoryFiling private constructor(
         "message_recipients" -> decoded.rows.filter { it["message_id"] !in leftMessages && it["status"] !in OWED_COPIES }
         "attachments" -> decoded.rows.filter { row ->
             val taken = row["message_id"] !in leftMessages
-            if (taken) {
-                takenItems += row.id()
-                listOf("local_file", "source_uri").mapNotNullTo(takenFiles) { row[it] as? String }
-            } else {
-                leftItems += row.id()
-            }
+            (if (taken) takenItems else leftItems) += row.id()
             taken
         }
         "attachment_previews" -> decoded.rows.filter { it["attachment_id"] !in leftItems }
         else -> decoded.rows.filter { it["message_id"] !in leftMessages }
     }
-
-    /** Whether the file [name] is one this device lacks: a taken item names it, or one held here does and it [exists] no more. */
-    suspend fun needs(name: String, exists: Boolean): Boolean = name in takenFiles || (!exists && isNamed(db, name))
 
     /** Settles what was taken once the archive has ended, [files] being the attachment files it brought. */
     suspend fun settle(files: Set<String>) {
@@ -71,8 +60,9 @@ internal class HistoryFiling private constructor(
     private suspend fun takeMessages(rows: List<Map<String, Any?>>): List<Map<String, Any?>> {
         val taken = ArrayList<Map<String, Any?>>()
         for (row in rows) {
-            if (!filedEarlier && !isLine(row) && exists("SELECT 1 FROM messages WHERE id = ?", row["id"])) giveBack(taken)
-            if (filedEarlier || !adds(row)) {
+            val held = if (filedEarlier) null else heldAs(row)
+            if (held == Held.UNDER_ITS_ROW_ID && !isLine(row)) giveBack(taken)
+            if (filedEarlier || held != null || !adds(row)) {
                 leftMessages += row.id()
                 continue
             }
@@ -92,17 +82,28 @@ internal class HistoryFiling private constructor(
         takenMessages.clear()
     }
 
+    private enum class Held { UNDER_ITS_ROW_ID, UNDER_ITS_WIRE_ID }
+
+    private suspend fun heldAs(row: Map<String, Any?>): Held? = db.query(
+        "SELECT MAX(id = ?1) FROM messages WHERE id = ?1 OR (wire_sender_id = ?2 AND wire_id = ?3)",
+        listOf(row["id"], row["wire_sender_id"], row["wire_id"]),
+    ) { c ->
+        when {
+            !c.next() || c.isNull(0) -> null
+            c.long(0) == 1L -> Held.UNDER_ITS_ROW_ID
+            else -> Held.UNDER_ITS_WIRE_ID
+        }
+    }
+
     private suspend fun adds(row: Map<String, Any?>): Boolean {
         val chat = row["conversation_id"] as? String ?: return false
         if (chat !in heldBefore) {
             if (!exists("SELECT 1 FROM conversations WHERE id = ?", chat)) return false
             heldBefore[chat] = wireIdsOf(chat)
         }
-        if (exists("SELECT 1 FROM messages WHERE id = ? OR (wire_sender_id = ? AND wire_id = ?)", row["id"], row["wire_sender_id"], row["wire_id"])) return false
         if (isLine(row)) return true
         if (isOwn(row) && row["status"] == MessageStatus.FAILED.name) return false
-        if (row["wire_id"] in deletedHere) return false
-        if (exists("SELECT 1 FROM message_tombstones WHERE sender_did = ? AND message_id = ? AND (purge_at IS NULL OR purge_at > ?)", row["wire_sender_id"], row["wire_id"], now)) return false
+        if (row["wire_id"] in deletedHere || (row["wire_sender_id"] to row["wire_id"]) in tombstones) return false
         return !heldUnderAnotherSender(chat, row)
     }
 
@@ -161,15 +162,19 @@ internal class HistoryFiling private constructor(
     private suspend fun exists(sql: String, vararg args: Any?): Boolean = db.query(sql, args.toList()) { it.next() }
 
     companion object {
-        /** Whether an attachment held here names the file [name]. */
-        suspend fun isNamed(db: RawSql, name: String): Boolean = db.query("SELECT 1 FROM attachments WHERE local_file = ? OR source_uri = ?", listOf(name, name)) { it.next() }
+        /** The files under `attachments/` that the attachments held here name. */
+        suspend fun filesNamed(db: RawSql): Set<String> = db.query("SELECT local_file, source_uri FROM attachments") { c ->
+            HashSet<String>().apply {
+                while (c.next()) for (column in 0..1) if (!c.isNull(column)) add(c.text(column))
+            }
+        }
 
         /** The mediator holds a frame for its devices for less than this, so two lines further apart are not of one event. */
         private const val SAME_EVENT_MS = MessageControlOps.TOMBSTONE_RETENTION_MS
 
         private val OWED_COPIES = setOf(MessageRecipientStatus.SENDING.name, MessageRecipientStatus.FAILED.name, MessageRecipientStatus.AWAITING_SESSION.name)
 
-        suspend fun into(db: RawSql, now: Long): HistoryFiling = HistoryFiling(db, now, ownLines(db), deletedHere(db))
+        suspend fun into(db: RawSql, now: Long): HistoryFiling = HistoryFiling(db, ownLines(db), deletedHere(db), tombstones(db, now))
 
         private suspend fun ownLines(db: RawSql): List<Line> = db.query("SELECT id, conversation_id, content, timestamp FROM messages WHERE type = 'SYSTEM'") { c ->
             ArrayList<Line>().apply { while (c.next()) add(Line(c.text(0), c.text(1), c.text(2), c.long(3))) }
@@ -179,6 +184,11 @@ internal class HistoryFiling private constructor(
         private suspend fun deletedHere(db: RawSql): Set<String> = db.query("SELECT item FROM sync_outbox WHERE item LIKE '%${SyncItem.LOCAL_DELETE}%'") { c ->
             HashSet<String>().apply { while (c.next()) (SyncWire.parseItem(c.text(0)) as? SyncItem.LocalDelete)?.let { addAll(it.ids) } }
         }
+
+        private suspend fun tombstones(db: RawSql, now: Long): Set<Pair<String, String>> = db.query(
+            "SELECT sender_did, message_id FROM message_tombstones WHERE purge_at IS NULL OR purge_at > ?",
+            listOf(now),
+        ) { c -> HashSet<Pair<String, String>>().apply { while (c.next()) add(c.text(0) to c.text(1)) } }
 
         private fun Map<String, Any?>.id(): String = this["id"] as? String ?: throw ArchiveCorruptException("A row has no id")
 

@@ -95,7 +95,7 @@ class LinkJoinFlowTest {
 
         override suspend fun createHistory(output: OutputStream, key: ByteArray, progress: (BackupProgress) -> Unit) = error("A new device sends no history")
 
-        override suspend fun restoreHistory(input: InputStream, key: ByteArray, progress: (BackupProgress) -> Unit) = error("The history is not part of the snapshot")
+        override suspend fun restoreHistory(input: InputStream, key: ByteArray, onTaken: () -> Unit, progress: (BackupProgress) -> Unit) = error("The history is not part of the snapshot")
     }
 
     private val level = PrivacyLevel.TOR

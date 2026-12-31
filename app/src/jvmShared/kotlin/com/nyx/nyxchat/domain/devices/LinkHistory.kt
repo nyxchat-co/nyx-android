@@ -170,32 +170,21 @@ class FetchHistoryUseCase @Inject constructor(
             val link = receiver.awaitChannel()
             onReceiving()
             val filed = try {
-                link.stream.use { archive.restoreHistory(it, link.key) }
+                // The main device can serve again while this one files what it gave
+                link.stream.use { archive.restoreHistory(it, link.key, onTaken = receiver::cancel) }
             } finally {
                 link.key.fill(0)
             }
             if (filed !is BackupResult.Success) return@coroutineScope Outcome.Failed
             messages.applyParked()
             arrival.markArrived()
-            acknowledge(receiver)
             Outcome.Done
         } finally {
             connection.cancel()
         }
     }
 
-    /** The history is here either way: a main device that is not told only waits a little longer before it closes. */
-    private suspend fun acknowledge(receiver: TransferReceiver) {
-        try {
-            receiver.sendImported()
-        } catch (e: TransferException) {
-            Logger.d(TAG, "The main device was not told of the history: ${e.failure}")
-        }
-    }
-
     private companion object {
-        const val TAG = "DEVICE_LINK"
-
         /**
          * How long an ask with no answer stands before another goes, across restarts too. Each one is a frame on the link pair, at
          * Maximum as well, and the main device finds all of them when it is opened, and for the first listens on the network for two minutes.
