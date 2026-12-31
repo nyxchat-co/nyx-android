@@ -247,15 +247,20 @@ class LinkJoinFlowTest {
     }
 
     @Test
-    fun `a Maximum device mints one mailbox for the most recent chat at once and leaves the rest to the schedule`() = runTest {
+    fun `at Maximum a join is complete with its first mailbox, whose report waits for the link of the pair, and the schedule makes the rest`() = runTest {
         whenever(env.level()).thenReturn(PrivacyLevel.MAXIMUM)
         val code = showCode()
         join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
 
-        for (chunk in SnapshotChunker.split("s1", ByteArray(10))) join.onSnapshot(chunk)
-        advanceTimeBy(4 * 60_000L)
+        fileSnapshot()
+        advanceTimeBy(60_000L)
+        assertEquals("no mailbox could be made yet", JoinStep.MINTING, progress.step.value)
 
-        verifyBlocking(minter) { mintAll(1) }
+        book.mine = setOf(ROOT)
+        advanceTimeBy(16_000L)
+
+        assertEquals(JoinStep.DONE, progress.step.value)
+        verifyBlocking(minter, never()) { mintAll(DeviceMinter.MAX_PER_PASS) }
     }
 
     @Test

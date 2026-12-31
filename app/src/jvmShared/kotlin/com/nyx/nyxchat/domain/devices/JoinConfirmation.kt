@@ -12,7 +12,9 @@ import javax.inject.Singleton
 /**
  * The last step of a join: the main device answers the first DID this device made with a signed list that names it, and only then is
  * this device a part of the account. A main device signs no list for a group the account has left, and has nothing to sign for an
- * account with no chats: those ask for no answer, only that the reports have left.
+ * account with no chats: those ask for no answer, only that the reports have left. At Maximum the report of a new mailbox waits until the
+ * link of the pair next comes up by itself, which can be a day (`docs/protocols/mailboxes.md`), so there the join is complete once the first
+ * mailbox is made and its report is queued with it.
  */
 @Singleton
 class JoinConfirmation @Inject constructor(
@@ -33,14 +35,12 @@ class JoinConfirmation @Inject constructor(
         named.value = true
     }
 
-    /** Makes the DIDs and returns once the main device has them. It tries for as long as its caller lets it. */
+    /** Makes the DIDs and returns once the join is complete. It tries for as long as its caller lets it. */
     suspend fun await() {
-        var untilMint = 0L
         while (true) {
-            if (untilMint <= 0) untilMint = if (mint() > 0 && atMaximum()) NEXT_MAILBOX_MS else RETRY_MS
+            mint()
             if (isComplete()) return
             if (withTimeoutOrNull(RETRY_MS) { named.first { it } } == true) return
-            untilMint -= RETRY_MS
             queue.flush()
         }
     }
@@ -48,13 +48,14 @@ class JoinConfirmation @Inject constructor(
     private suspend fun isComplete(): Boolean = guarded(false) {
         when {
             named.value || roots.all().isEmpty() -> true
-            roots.all().any { roots.isListed(it.root) } -> false
             devices.thisDeviceRoots().isEmpty() -> false
+            atMaximum() -> true
+            roots.all().any { roots.isListed(it.root) } -> false
             else -> devices.ownDevices().filter { it.main }.all { queue.nothingOwedTo(it.id) }
         }
     }
 
-    /** At Maximum one DID, a mailbox, goes out and has its time to be answered before the next: several at once would tie them together. */
+    /** At Maximum one, a mailbox: several at once would tie them together, and the rest follow on the schedule of the chat moves. */
     private suspend fun mint(): Int = guarded(0) { minter.mintAll(if (atMaximum()) DeviceMinter.CHATS_AT_MAXIMUM else DeviceMinter.MAX_PER_PASS) }
 
     private suspend fun atMaximum() = env.level() == PrivacyLevel.MAXIMUM
@@ -71,6 +72,5 @@ class JoinConfirmation @Inject constructor(
     private companion object {
         const val TAG = "DEVICE_LINK"
         const val RETRY_MS = 15_000L
-        const val NEXT_MAILBOX_MS = 5 * 60_000L
     }
 }

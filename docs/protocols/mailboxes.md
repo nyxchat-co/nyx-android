@@ -109,6 +109,10 @@ with the mailboxes that are due by their age. One that did not come up is not pu
 dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox
 waits there.
 
+Two parts of linking a device follow from this. A join is complete at Maximum once the new device has made its first mailbox and
+queued the report of it; below Maximum it is complete once a list of the main device names it. And a link the main device's app
+died in is taken up, and ended if it cannot finish, when the pair's own link comes up.
+
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 
 ## Copies queued for other devices
