@@ -86,6 +86,8 @@ class PayFacts @Inject constructor(
 
     override suspend fun tokensLeft(): Int = wallet.get().freeCount(PayEpoch.of(System.currentTimeMillis()))
 
+    override suspend fun monthUsedUp(): Boolean = state.get().usedUp(PayEpoch.of(System.currentTimeMillis()))
+
     override suspend fun hasCode(): Boolean = dao.get().codes().any { it.kind != PayCodeEntity.TRIAL && it.kind != PayCodeEntity.FAMILY }
 
     override suspend fun hasFamilyCode(): Boolean = dao.get().codes().any { it.kind == PayCodeEntity.FAMILY }

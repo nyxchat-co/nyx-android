@@ -17,7 +17,7 @@ class SubscriptionPlanRowTest {
             Triple("nothing", status(Tier.FREE, null), R.string.subscription_plan_free),
             Triple("a store plan", status(Tier.ACTIVE, Plan.SOLO), R.string.subscription_plan_solo),
             Triple("an activation code", status(Tier.ACTIVE, Plan.CODE), R.string.subscription_plan_solo),
-            Triple("a lifetime code", status(Tier.ACTIVE, Plan.LIFETIME), R.string.subscription_plan_lifetime),
+            Triple("a lifetime code reads as the plan it buys", status(Tier.ACTIVE, Plan.LIFETIME), R.string.subscription_plan_solo),
             Triple("a lifetime code the issuer refused", status(Tier.ENDED, Plan.LIFETIME), R.string.subscription_plan_free),
             Triple("a family plan", status(Tier.ACTIVE, Plan.FAMILY), R.string.subscription_plan_family),
             Triple("a family member code", status(Tier.ACTIVE, Plan.FAMILY_MEMBER), R.string.subscription_plan_family),

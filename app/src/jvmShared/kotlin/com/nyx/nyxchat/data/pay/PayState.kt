@@ -60,7 +60,14 @@ class PayStatePrefs @Inject constructor(
         get() = preferences.getString(KEY_LIFETIME_OWNER)?.takeIf { it.isNotEmpty() }
         set(value) = preferences.putString(KEY_LIFETIME_OWNER, value.orEmpty())
 
+    override fun usedUp(epoch: String): Boolean = preferences.getString("$KEY_USED_UP$epoch") == "1"
+
+    override fun setUsedUp(epoch: String, usedUp: Boolean) {
+        if (usedUp != usedUp(epoch)) preferences.putString("$KEY_USED_UP$epoch", if (usedUp) "1" else "")
+    }
+
     private companion object {
+        const val KEY_USED_UP = "pay_used_up_"
         const val KEY_LIFETIME_OWNER = "pay_lifetime_owner"
         const val KEY_PAID_THROUGH = "pay_paid_through_"
         const val KEY_GIVEN = "pay_given_"
