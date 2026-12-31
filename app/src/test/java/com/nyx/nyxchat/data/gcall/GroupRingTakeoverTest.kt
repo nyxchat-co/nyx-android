@@ -102,6 +102,8 @@ class GroupRingTakeoverTest {
             override fun notifyIncoming(kind: NotificationKind) {
                 seen += "notice"
             }
+
+            override fun notifyLate(kind: NotificationKind) = Unit
         }
         private val ringer = object : GroupCallRinger {
             override fun ring(call: GroupCall) {

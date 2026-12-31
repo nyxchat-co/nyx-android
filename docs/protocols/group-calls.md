@@ -339,7 +339,7 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   main device that receives a `gcall-start` whose `dl` is stale relays the start to its linked devices, as it relays a message, so
   their ring is counted from when the main device received it; an app up to 1.0.2 drops that relay. It owes the sender the list and,
   below Maximum, sends it at once, only for a call that is new to it and once for each recipient and list. At Maximum the list waits
-  for a frame of that chat.
+  for a frame of that chat. A linked device does not take a relayed start the main device received more than 5 minutes ago.
 - **Sessions made in the room.** A device's first contact with a seat can be a pre-key message on the data channel. The message is
   checked (call, pid, root) in the same write that opens it, so a refused one leaves no session behind. The session it makes is held:
   nothing is sealed for the pair and no connect serves it while the call is on, so nothing owed to the pair leaves while the seat is

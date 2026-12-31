@@ -39,6 +39,13 @@ interface SyncStore {
     /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. */
     suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean
 
-    /** Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its type; a type no handler takes is dropped. */
-    suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject)
+    /**
+     * Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its
+     * type; a type no handler takes is dropped. One received long ago notifies nobody, and a group call that started long ago
+     * is not handed over. Returns the chat that got a message late and did not have it, else null ([tellOfLate]).
+     */
+    suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject): String?
+
+    /** After a frame: one quiet notice for the chats [conversations] that got messages late, at most one a chat in a while. */
+    suspend fun tellOfLate(conversations: Set<String>)
 }

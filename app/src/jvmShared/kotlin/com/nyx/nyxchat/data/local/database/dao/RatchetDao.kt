@@ -83,6 +83,14 @@ abstract class RatchetDao {
     @Query("DELETE FROM ratchet_peers WHERE our_did = :ourDid AND peer_did = :peerDid")
     abstract suspend fun deletePeer(ourDid: String, peerDid: String): Int
 
+    /** [deleteSessionsOf] for every DID of ours. */
+    @Query("DELETE FROM ratchet_sessions WHERE peer_did = :peerDid")
+    abstract suspend fun deleteSessionsWith(peerDid: String): Int
+
+    /** [deletePeer] for every DID of ours. */
+    @Query("DELETE FROM ratchet_peers WHERE peer_did = :peerDid")
+    abstract suspend fun deletePeersWith(peerDid: String): Int
+
     @Query("DELETE FROM ratchet_peers WHERE our_did = :ourDid")
     abstract suspend fun deletePeersOfDid(ourDid: String): Int
 }

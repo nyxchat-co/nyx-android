@@ -4,12 +4,15 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupPendingFrameDao
 import com.nyx.nyxchat.data.local.database.entity.GroupPendingFrameEntity
+import com.nyx.nyxchat.data.sync.SyncStore
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.handler.IncomingGroupInfoHandler
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.StaleListHandler
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -46,6 +49,8 @@ class PendingGroupFrames internal constructor(
     private val chatHandler: Provider<IncomingChatMessageHandler>,
     private val attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
     private val groupInfoHandler: Provider<IncomingGroupInfoHandler>,
+    private val staleList: Provider<StaleListHandler>,
+    private val sync: Provider<SyncStore>,
     private val clock: () -> Long,
 ) : PendingGroupFrameBuffer {
     @Inject
@@ -56,7 +61,9 @@ class PendingGroupFrames internal constructor(
         chatHandler: Provider<IncomingChatMessageHandler>,
         attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
         groupInfoHandler: Provider<IncomingGroupInfoHandler>,
-    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, System::currentTimeMillis)
+        staleList: Provider<StaleListHandler>,
+        sync: Provider<SyncStore>,
+    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, staleList, sync, System::currentTimeMillis)
 
     override suspend fun hold(frame: JSONObject, from: String, wireId: String): Boolean {
         val groupId = groupAddressedBy(frame)
@@ -83,7 +90,7 @@ class PendingGroupFrames internal constructor(
     }
 
     /**
-     * Deletes each frame once its handler returns. A frame whose handler throws stays, as does one
+     * Deletes each frame once its handler returns and it has been looked at for a relay. A frame whose handler or relay throws stays, as does one
      * the handler held again, for the next roster; the others are still handed back, and a failure
      * is thrown at the end so the roster that triggered this is not ACKed and runs again, which
      * applying a roster allows.
@@ -100,7 +107,15 @@ class PendingGroupFrames internal constructor(
                     DidCommTypes.ATTACHMENT -> attachmentHandler.get().handleMessage(row.frame)
                     DidCommTypes.GROUP_INFO -> groupInfoHandler.get().handleMessage(row.frame)
                 }
-                if (heldAgain.get()) Logger.d(TAG, "Frame held again on release stays") else frameDao.delete(row.id)
+                if (heldAgain.get()) {
+                    Logger.d(TAG, "Frame held again on release stays")
+                } else {
+                    // Only now does the frame have a chat, which a linked device may have to be told of too
+                    staleList.get().handleMessage(row.frame, newCall = false, tookAway = false)
+                    frameDao.delete(row.id)
+                    // A linked device's: relayed late, so filed with no notification of its own
+                    if (InboundSync.isLate(JSONObject(row.frame))) sync.get().tellOfLate(setOf(row.groupId))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

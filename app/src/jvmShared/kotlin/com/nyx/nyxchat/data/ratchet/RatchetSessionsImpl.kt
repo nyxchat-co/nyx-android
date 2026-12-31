@@ -250,11 +250,22 @@ class RatchetSessionsImpl internal constructor(
                     Logger.e(TAG, "Serving an account failed: ${e.javaClass.simpleName}")
                 }
             }
+            askOwnRoot(ratchet, ourDid)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Serving an account failed: ${e.javaClass.simpleName}")
         }
+    }
+
+    /**
+     * A linked device starts the session between its DID of a chat and our root once that root's list names the DID: the main
+     * device asks none of a device, and what it keeps of the chat for this one waits for that session. Asked again after a
+     * day when no answer made it.
+     */
+    private suspend fun askOwnRoot(ratchet: RatchetService, ourDid: String) {
+        val root = peerDevices.rootNaming(ourDid) ?: return
+        if (ratchet.needsSession(ourDid, root, AppConstants.Ratchet.RESTORE_YOUNG_PAIR_MS)) ratchet.requestReset(ourDid, root, InitReason.NEW)
     }
 
     /**

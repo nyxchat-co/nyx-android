@@ -204,7 +204,7 @@ class IncomingChatMessageHandler internal constructor(
             // Stored, so the user may hear of it. Before the receipt, whose failure must not cost
             // the notification; the notifier itself never throws. A muted chat stays silent,
             // mentions and replies included: only its unread count and the @ mark show it.
-            if (!conversation.isMuted) incomingNotifier.notifyStored(conversation)
+            if (!conversation.isMuted && !InboundSync.isLate(messageJson)) incomingNotifier.notifyStored(conversation)
 
             // Confirm the message to its sender, after the write and never before: the sender
             // stops chasing a message once it is confirmed. The receipt is queued, not sent: the

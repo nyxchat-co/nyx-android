@@ -4,11 +4,13 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.control.ControlFrameSender
+import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.model.Conversation
@@ -47,6 +49,7 @@ class StaleListRelayTest {
         const val OUR = "did:peer:our-root"
         const val PEER = "did:peer:peer-root"
         const val TAG = "tag-ours"
+        const val DEVICE = "did:peer:device-of-ours"
         const val ID = "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"
     }
 
@@ -56,10 +59,13 @@ class StaleListRelayTest {
     private val wire = RecordingWire()
     private val control: ControlOutboxRepository = mock()
     private var maximum = false
+    private var hidden = false
+
+    /** Every chat has its mailboxes for every device, so what was queued for a device can be seen leaving. */
     private val routes = object : SyncRoutes by SyncRoutes.LinkPair {
         override fun perConversation() = maximum
     }
-    private val blob = ByteArray(40) { 3 }
+    private val blob = deviceListBlob(OUR, listOf(DEVICE), version = 2)
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -77,10 +83,10 @@ class StaleListRelayTest {
         database.conversationDao().insertConversation(ConversationMapper.toEntity(conversation))
         database.deviceDao().putList(DeviceListEntity(OUR, own = true, version = 2, tag = TAG, blob = blob))
         val sender: ControlFrameSender = mock()
-        whenever(sender.resolve(PEER)).thenReturn(ControlFrameSender.Resolved(conversation, OUR))
         val directory = DeviceDirectory(database.deviceDao())
         outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
         relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L }, routes) { control }
+        whenever(sender.resolve(PEER)).thenAnswer { ControlFrameSender.Resolved(conversation.copy(isHidden = hidden), OUR) }
     }
 
     @After
@@ -88,8 +94,21 @@ class StaleListRelayTest {
         database.close()
     }
 
-    /** This device is the main one: the other device of the account is linked. */
-    private suspend fun asMain() = database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2"))
+    private suspend fun empty(device: String) = database.deviceDao().syncItemsOf(device).forEach { database.deviceDao().removeSyncItem(it.id) }
+
+    /** This device is the main one: the other device of the account is linked, and our list names its DID. */
+    private suspend fun asMain() {
+        linkDevice("d1")
+        fileDid("d1", DEVICE)
+    }
+
+    private suspend fun linkDevice(id: String) = database.deviceDao().putOwnDevice(OwnDeviceEntity(id, "Phone", "android", main = false, linkOurDid = "did:peer:$id-ours", linkPeerDid = "did:peer:$id-theirs"))
+
+    private suspend fun fileDid(device: String, did: String) = database.deviceDao().putDevice(DeviceEntity(did, OUR, ByteArray(32), ownerDeviceId = device))
+
+    private suspend fun queuedFor(device: String) = database.deviceDao().syncItemsOf(device).map { JSONObject(it.item).getString("t") }
+
+    private suspend fun hide() = database.conversationDao().setHidden(listOf("c1"), true)
 
     private suspend fun asLinked() = database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2"))
 
@@ -97,7 +116,7 @@ class StaleListRelayTest {
         .put("id", ID).put("type", type).put("from", PEER).put("to", org.json.JSONArray().put(OUR)).put("body", "hello")
         .put("channel", channel).apply { if (dl != null) put("dl", dl) }.toString()
 
-    private suspend fun check(message: String, newCall: Boolean = true) = relay.handleMessage(message, newCall)
+    private suspend fun check(message: String, newCall: Boolean = true, tookAway: Boolean = false) = relay.handleMessage(message, newCall, tookAway)
 
     private suspend fun owedLists() = database.messageControlOutboxDao().getAll().filter { it.kind == ControlOutboxKind.DEVICES.name }
 
@@ -240,6 +259,77 @@ class StaleListRelayTest {
 
         assertEquals(listOf("with bundles"), owedLists().map { it.payload })
         verify(control).releaseDevices("c1", PEER)
+    }
+
+    @Test
+    fun `a linked device that has no DID under the root is relayed to, whatever list the sender named`() = runTest {
+        linkDevice("d1")
+        // The tag it names, and whether the account has signed a list at all
+        for ((case, signed, dl) in listOf(Triple("current tag", true, TAG), Triple("no list yet", false, null))) {
+            if (!signed) database.deviceDao().deleteList(OUR)
+
+            check(message(dl))
+
+            assertEquals(case, listOf("recv"), queuedFor("d1"))
+            assertTrue(case, owedLists().isEmpty())
+            empty("d1")
+        }
+    }
+
+    @Test
+    fun `with a current tag only the device that has no DID is relayed to`() = runTest {
+        asMain()
+        linkDevice("d2")
+        wire.held += listOf("did:peer:d1-theirs", "did:peer:d2-theirs")
+
+        check(message(TAG))
+
+        assertEquals(emptyList<String>(), queuedFor("d1"))
+        assertEquals(listOf("recv"), queuedFor("d2"))
+    }
+
+    @Test
+    fun `a DID our list does not name yet serves no device`() = runTest {
+        linkDevice("d1")
+        fileDid("d1", "did:peer:not-signed-yet")
+        wire.held += "did:peer:d1-theirs"
+
+        check(message(TAG))
+
+        assertEquals(listOf("recv"), queuedFor("d1"))
+    }
+
+    @Test
+    fun `a hidden chat is relayed for a stale list only, at Maximum only to a device with a DID in it`() = runTest {
+        hidden = true
+        asMain()
+        linkDevice("d2")
+        wire.held += listOf("did:peer:d1-theirs", "did:peer:d2-theirs")
+        // The level, the tag the sender named, who gets the copy
+        for ((maximumLevel, dl, expected) in listOf(Triple(false, TAG, emptyList()), Triple(false, "stale-tag", listOf("d1", "d2")), Triple(true, TAG, emptyList()), Triple(true, "stale-tag", listOf("d1")))) {
+            maximum = maximumLevel
+
+            check(message(dl))
+
+            assertEquals("$maximumLevel $dl", expected, listOf("d1", "d2").filter { queuedFor(it).isNotEmpty() })
+            empty("d1")
+            empty("d2")
+        }
+    }
+
+    @Test
+    fun `a relayed delete is marked when it took something away, and the mark does not travel`() = runTest {
+        asMain()
+        wire.held += "did:peer:d1-theirs"
+        val delete = JSONObject(message("stale-tag", type = MessageDeleteCodec.TYPE_MESSAGE_DELETE)).put("body", JSONObject().put("ids", org.json.JSONArray().put("w1"))).toString()
+
+        check(delete, tookAway = true)
+
+        assertTrue(JSONObject(database.deviceDao().syncItemsOf("d1").single().item).has("held"))
+        wire.held.clear()
+        wire.sent.clear()
+        outbox.flush()
+        assertTrue("\"held\"" !in wire.sent.single().envelope)
     }
 
     @Test
