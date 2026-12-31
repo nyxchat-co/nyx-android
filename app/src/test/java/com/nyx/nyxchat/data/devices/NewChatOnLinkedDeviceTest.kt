@@ -232,6 +232,20 @@ class NewChatOnLinkedDeviceTest {
             outbox = startOutbox()
         }
 
+        /** The device [id] answered the link and gets its snapshot; [meanwhile] is what happens as it is read. */
+        suspend fun sendSnapshot(id: String, meanwhile: suspend () -> Unit) {
+            val archive: LinkArchive = mock {
+                onBlocking { createLink(any(), any(), any()) } doSuspendableAnswer {
+                    meanwhile()
+                    it.getArgument<OutputStream>(0).write(1)
+                    BackupResult.Success(BackupSummary(0L, 0L, 0, 0L))
+                }
+            }
+            outbox.snapshotBegins(id)
+            db.deviceDao().nameOwnDevice(id, "Laptop", "desktop")
+            SnapshotSender(archive, OutboxSyncQueue(outbox)).send(id) {}
+        }
+
         suspend fun scan(outcome: kotlin.Result<String> = kotlin.Result.success(""), ours: String = OURS): String {
             val chat = pendingDirectConversation(PEER, ours, "Me", "Ana")
             db.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
@@ -422,17 +436,11 @@ class NewChatOnLinkedDeviceTest {
             phone.groups.createGroup("Climbers").getOrThrow()
             if (linkedBefore) soon()
             assertEquals(emptyList<List<String>>(), phone.frames)
-            phone.link("now")
 
-            val archive: LinkArchive = mock {
-                onBlocking { createLink(any(), any(), any()) } doSuspendableAnswer {
-                    phone.joinGroup()
-                    soon()
-                    it.getArgument<OutputStream>(0).write(1)
-                    BackupResult.Success(BackupSummary(0L, 0L, 0, 0L))
-                }
+            phone.sendSnapshot("now") {
+                phone.joinGroup()
+                soon()
             }
-            SnapshotSender(archive, OutboxSyncQueue(phone.outbox)).send("now") {}
             runCurrent()
 
             assertEquals("linked before: $linkedBefore", listOf("snapshot", "contact"), phone.frames.flatten())
@@ -453,6 +461,62 @@ class NewChatOnLinkedDeviceTest {
 
         assertEquals(listOf(listOf("contact")), phone.frames)
         assertEquals(emptyList<Pair<String?, ConversationStatus>>(), computer.list)
+    }
+
+    @Test
+    fun `what is said while a device is being linked follows its snapshot and the chats made meanwhile, in order and after a restart`() = runTest {
+        for (restarts in listOf(false, true)) {
+            val computer = Linked(this)
+            val phone = Phone(computer, this)
+            phone.link("before")
+            phone.outbox.flush()
+            phone.unlink("before")
+            phone.link("now", name = "")
+            val old = phone.scan()
+            phone.peerAccepts()
+            phone.send(old)
+            soon()
+            assertEquals(emptyList<List<String>>(), phone.frames)
+
+            phone.sendSnapshot("now") {
+                phone.joinGroup()
+                phone.send("g1")
+                phone.send(old)
+                soon()
+                assertEquals(emptyList<List<String>>(), phone.frames)
+                phone.online = !restarts
+            }
+            if (restarts) {
+                phone.restart()
+                phone.online = true
+                phone.outbox.flush()
+            }
+            runCurrent()
+
+            assertEquals("restarts: $restarts", listOf("snapshot", "contact", "sent", "sent", "sent"), phone.frames.flatten())
+            assertEquals("the snapshot of this test brings no chat", listOf("g1"), computer.said)
+        }
+    }
+
+    @Test
+    fun `at Maximum a note to self written while a device is being linked waits for its snapshot`() = runTest {
+        val computer = Linked(this)
+        val phone = Phone(computer, this, perChat)
+        phone.link("now", name = "")
+
+        phone.sendSnapshot("now") {
+            phone.send(NOTE)
+            phone.online = false
+        }
+        phone.restart()
+        phone.online = true
+        phone.send(NOTE)
+        runCurrent()
+        assertEquals(emptyList<List<String>>(), phone.frames)
+
+        phone.outbox.flush()
+
+        assertEquals(listOf("snapshot", "sent", "sent"), phone.frames.flatten())
     }
 
     private val ends = listOf<Pair<String, suspend (Phone, String) -> Unit>>(

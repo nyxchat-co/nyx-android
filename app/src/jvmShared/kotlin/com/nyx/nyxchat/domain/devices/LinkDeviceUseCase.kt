@@ -235,6 +235,8 @@ class LinkDeviceUseCase @Inject constructor(
         val device = devices.ownDeviceByPeerLink(peerDid) ?: return Logger.d(TAG, "A link-accept from a DID that is no pair dropped")
         if (device.id != accept.nonce || device.main || device.name.isNotBlank()) return Logger.d(TAG, "A link-accept that does not match a pending device dropped")
         if (current.get()?.id != device.id) return Logger.d(TAG, "A link-accept for a link that was undone dropped")
+        // Ahead of the name, which tells the outbox that the device answered and may be sent what is said in the chats
+        outbox.snapshotBegins(device.id)
         // Only a row that is still unnamed is named: a Cancel that ran meanwhile has deleted it, and it stays deleted
         if (!devices.nameOwnDevice(device.id, accept.name.ifBlank { accept.platform }, accept.platform)) return Logger.d(TAG, "A link-accept for a pair that is gone dropped")
         if (current.get()?.id != device.id) return
@@ -376,7 +378,6 @@ class SnapshotSender @Inject constructor(
      * of it is queued and before any of it is sent, which can take long: from there on it leaves in the next process too.
      */
     suspend fun send(ownDeviceId: String, onQueued: () -> Unit): Boolean {
-        outbox.snapshotBegins(ownDeviceId)
         val out = ByteArrayOutputStream()
         val key = LinkKeys.snapshotKey(ownDeviceId)
         try {

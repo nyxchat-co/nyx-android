@@ -203,6 +203,26 @@ abstract class DeviceDao {
     @Query("SELECT EXISTS (SELECT 1 FROM conversations WHERE id = :conversationId)")
     abstract suspend fun hasConversation(conversationId: String): Boolean
 
+    /** Queues what [ownDeviceId] is owed in the chats again, in its order, behind all the rest it is owed. */
+    @Transaction
+    open suspend fun moveChatItemsBehind(ownDeviceId: String) {
+        val last = lastSyncItemOf(ownDeviceId) ?: return
+        copyChatItemsOf(ownDeviceId)
+        removeChatItemsUpTo(ownDeviceId, last)
+    }
+
+    @Query("SELECT MAX(id) FROM sync_outbox WHERE own_device_id = :ownDeviceId")
+    protected abstract suspend fun lastSyncItemOf(ownDeviceId: String): Long?
+
+    @Query(
+        "INSERT INTO sync_outbox (own_device_id, item, queued_at) SELECT own_device_id, item, queued_at FROM sync_outbox " +
+            "WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') IS NOT NULL ORDER BY id",
+    )
+    protected abstract suspend fun copyChatItemsOf(ownDeviceId: String)
+
+    @Query("DELETE FROM sync_outbox WHERE own_device_id = :ownDeviceId AND id <= :last AND json_extract(item, '$.conv') IS NOT NULL")
+    protected abstract suspend fun removeChatItemsUpTo(ownDeviceId: String, last: Long)
+
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>
 

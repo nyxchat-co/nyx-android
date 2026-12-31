@@ -92,7 +92,7 @@ interface SyncQueue {
      */
     suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {})
 
-    /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on goes to that device behind it. [queueForPerson] of the snapshot ends this. */
+    /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on, and what is said in any, goes to that device behind it. [queueForPerson] of the snapshot ends this. */
     suspend fun snapshotBegins(ownDeviceId: String)
 
     /** Whether every item owed to [ownDeviceId] has been taken by the mediator. */

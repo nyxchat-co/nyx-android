@@ -320,8 +320,9 @@ class SyncOutbox internal constructor(
     suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}) = guarded {
         queueQuietFor(ownDeviceId, items)
         snapshot?.takeIf { it.ownDeviceId == ownDeviceId }?.let {
+            queueQuietFor(ownDeviceId, it.close().mapNotNull { conv -> contacts.rows(conv) }.map { row -> LinkItems.contact(listOf(row)) })
+            dao.moveChatItemsBehind(ownDeviceId)
             snapshot = null
-            queueQuietFor(ownDeviceId, it.madeMeanwhile.mapNotNull { conv -> contacts.rows(conv) }.map { row -> LinkItems.contact(listOf(row)) })
         }
         onQueued()
         linking(Trigger.Person(ownDeviceId))
@@ -329,17 +330,35 @@ class SyncOutbox internal constructor(
 
     /**
      * The snapshot of [ownDeviceId] is about to be read. The chats there are now are in it; one made from here on goes to that device behind
-     * the snapshot, which is filed only on a device that has no chat yet.
+     * the snapshot, which is filed only on a device that has no chat yet, and what is said in any chat goes behind both.
      */
     suspend fun snapshotBegins(ownDeviceId: String) = guarded {
         val begun = Snapshot(ownDeviceId)
         snapshot = begun
         announceContacts(null)
-        begun.madeMeanwhile.clear()
+        begun.forget()
     }
 
+    /** The snapshot being made for [ownDeviceId], with the chats made meanwhile. */
     private class Snapshot(val ownDeviceId: String) {
-        val madeMeanwhile: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        private val made = LinkedHashSet<String>()
+        private var closed = false
+
+        /** False once [close] was called: the chat then needs an item of its own. */
+        @Synchronized
+        fun keep(conversation: String): Boolean {
+            if (!closed) made += conversation
+            return !closed
+        }
+
+        @Synchronized
+        fun forget() = made.clear()
+
+        @Synchronized
+        fun close(): List<String> {
+            closed = true
+            return made.toList()
+        }
     }
 
     /** The snapshot being made, until it is queued. */
@@ -559,18 +578,19 @@ class SyncOutbox internal constructor(
         if (dao.revOf(scope) != null) return
         if (!counted) {
             val row = contacts.rows(conv) ?: return
-            enqueue(LinkItems.contact(listOf(row)), targets = dao.ownDevices().filter { which(it) && !awaitsSnapshot(it, conv) })
+            enqueue(LinkItems.contact(listOf(row)), targets = dao.ownDevices().filter { which(it) && !comesWithSnapshot(it, conv) })
         }
         dao.putRev(SyncRevEntity(scope, 1))
     }
 
-    /** Whether [device] is still to get its snapshot: that carries [conv], or [conv] follows it. */
-    private fun awaitsSnapshot(device: OwnDeviceEntity, conv: String): Boolean {
-        val begun = snapshot?.takeIf { it.ownDeviceId == device.id }
-        begun?.madeMeanwhile?.add(conv)
-        // A device has no name until it has answered the link, and the snapshot is made after that
-        return begun != null || (!device.main && device.name.isBlank())
-    }
+    /** Whether [conv] needs no item for [device] now: the snapshot still to be made carries it, or it follows the one being made. */
+    private fun comesWithSnapshot(device: OwnDeviceEntity, conv: String): Boolean = snapshot?.takeIf { it.ownDeviceId == device.id }?.keep(conv) ?: isUnanswered(device)
+
+    /** Whether the snapshot of [device] is not queued yet. What is said in a chat waits for it: the device drops an item of a chat it does not have. */
+    private fun awaitsSnapshot(device: OwnDeviceEntity): Boolean = snapshot?.ownDeviceId == device.id || isUnanswered(device)
+
+    /** A device has no name until it has answered the link, and its snapshot is made after that. */
+    private fun isUnanswered(device: OwnDeviceEntity): Boolean = !device.main && device.name.isBlank()
 
     /** A failure here costs the sync, never the send or the pass that called: it is logged and the items stay queued. */
     private suspend fun guarded(block: suspend () -> Unit) {
@@ -589,11 +609,15 @@ class SyncOutbox internal constructor(
      * holds its own items only, and the pass goes on.
      */
     private suspend fun deliver(device: OwnDeviceEntity, trigger: Trigger, from: String?): Boolean {
-        if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(dao.syncItemsOf(device.id), device.linkOurDid, device.linkPeerDid)
+        val awaitsSnapshot = awaitsSnapshot(device)
+        if (!routes.perConversation()) {
+            return trigger is Trigger.LinkUp || sendRows(if (awaitsSnapshot) dao.syncItemsOfNoChat(device.id) else dao.syncItemsOf(device.id), device.linkOurDid, device.linkPeerDid)
+        }
         // Read once, and only when a chat has no mailboxes of its own any more
         var kept: Map<String, Via>? = null
         for (waiting in waitingOn(device.id)) {
             val conversation = waiting.conversation
+            if (conversation != null && awaitsSnapshot) continue
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
             val linkPair = device.linkOurDid to device.linkPeerDid
             val named = if (conversation == null || conversation == Conversation.NOTE_TO_SELF_SYNC_ID) linkPair else routes.pairOf(device, conversation)
@@ -605,6 +629,7 @@ class SyncOutbox internal constructor(
             }
             // With no mailboxes yet, the chat's items wait for them
             val pair = named ?: via?.let { it.ours to it.theirs } ?: continue
+            if (conversation != null && pair == linkPair && dao.waitingSyncItem(device.id, LinkItems.SNAPSHOT, "") != null) continue
             // The end of a chat with no mailbox goes on the link pair, at the turns of an item of no chat
             val turn = conversation.takeUnless { via != null && pair == linkPair }
             val held = mailboxes.holds(pair.first)
