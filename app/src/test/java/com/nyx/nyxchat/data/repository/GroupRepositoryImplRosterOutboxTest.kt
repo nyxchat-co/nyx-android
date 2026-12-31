@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.websocket.model.FrameTooLargeException
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -87,6 +88,8 @@ class GroupRepositoryImplRosterOutboxTest {
         const val DIDCOMM_GROUP_MEMBERS = "https://didcomm.org/navia/1.0/group-members"
     }
 
+    private val held = mutableSetOf<String>()
+    private val up = mutableSetOf<String>()
     private val transaction = NumberedTransactionRunner()
     private val members = FakeGroupMemberDao(transaction)
     private val outbox = FakeGroupRosterOutboxDao(transaction)
@@ -140,6 +143,7 @@ class GroupRepositoryImplRosterOutboxTest {
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
             sync = dagger.Lazy { sync },
+            mailboxes = MailboxHold(linkUp = { it in up }) { it in held },
         )
     }
 
@@ -358,6 +362,31 @@ class GroupRepositoryImplRosterOutboxTest {
         verify(webSocketRepository, never()).sendRouted(any())
 
         assertEquals(GroupFanOutResult(sent = 1, queued = 0), repository.resendPendingRoster(GROUP_ID, from = OUR_GROUP_DID).getOrThrow())
+    }
+
+    @Test
+    fun `should leave a roster owed from a held mailbox to that mailbox's link`() = runTest {
+        held += OUR_GROUP_DID
+        givenGroupWith(BOB_GROUP_DID to "Bob")
+        givenQueued(BOB_GROUP_DID)
+
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.resendPendingRoster(GROUP_ID).getOrThrow())
+        verify(webSocketRepository, never()).sendRouted(any())
+
+        assertEquals(GroupFanOutResult(sent = 1, queued = 0), repository.resendPendingRoster(GROUP_ID, from = OUR_GROUP_DID).getOrThrow())
+    }
+
+    @Test
+    fun `should broadcast after an accept on a held mailbox only while its link is up, and dial nothing`() = runTest {
+        held += OUR_GROUP_DID
+        givenGroupWith(BOB_GROUP_DID to "Bob")
+        givenQueued(BOB_GROUP_DID)
+
+        assertEquals(GroupFanOutResult(sent = 0, queued = 0), repository.broadcastMemberList(GROUP_ID).getOrThrow())
+        verify(webSocketRepository, never()).sendRouted(any())
+
+        up += OUR_GROUP_DID
+        assertEquals(GroupFanOutResult(sent = 1, queued = 0), repository.broadcastMemberList(GROUP_ID).getOrThrow())
     }
 
     // membership changes

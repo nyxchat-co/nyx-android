@@ -16,6 +16,12 @@ interface SentSync {
     /** A user frame that is not a send went out (a receipt, a reaction, a control frame): the owed items may leave behind it where that links no chats. */
     suspend fun userFrame()
 
+    /** A frame of a link pair was taken. Where it arrived on a mailbox, what that pair owes leaves on it, and on no other. */
+    suspend fun linkPairHeard() = Unit
+
+    /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
+    suspend fun fromMailbox(did: String, queuedBy: Long)
+
     /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
     suspend fun read(conversationId: String, until: Long)
 
@@ -38,6 +44,12 @@ interface SentSync {
     suspend fun chatDeleted(conversationId: String)
 
     /**
+     * Called before the rows of a chat deleted for everyone go. At Maximum the chat's mailbox route goes with them, so the
+     * other devices are told now, as part of the person's act; elsewhere [chatDeleted] tells them.
+     */
+    suspend fun chatDeleting(conversationId: String)
+
+    /**
      * We removed [memberDid] from our group [groupId]: the other devices remove the member too. Called in the transaction of the removal,
      * which fails with this, and sends nothing: [flushChat] does. [heard] is the removal of another device this one carried out; only the
      * main device passes it on, since the linked ones have a pair with nobody else.
@@ -56,6 +68,12 @@ interface SentSync {
     /** The leaves the other devices are still to be told of. One of a group we are still in was cut off between [leaving] and the leave itself. */
     suspend fun queuedLeaves(): List<QueuedLeave>
 
+    /**
+     * The turn of [conversationId] in an act on several chats ([com.nyx.nyxchat.domain.whistle.ChatSpacing]): what was
+     * stored for our other devices, a delete or a leave, goes now, and its mailbox is dialled for it.
+     */
+    suspend fun actSent(conversationId: String) = Unit
+
     /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
     suspend fun joined(groupId: String)
 
@@ -69,12 +87,14 @@ interface SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
+        override suspend fun fromMailbox(did: String, queuedBy: Long) = Unit
         override suspend fun read(conversationId: String, until: Long) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?): Long? = null
         override suspend fun chatDeleted(conversationId: String) = Unit
+        override suspend fun chatDeleting(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
         override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = Unit

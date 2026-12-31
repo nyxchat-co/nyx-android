@@ -250,7 +250,7 @@ class MessageControlPinTest {
 
         val sent = mutableListOf<Sent>()
 
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += Sent(envelope, from, to)
             return WireResult.ACKED
         }

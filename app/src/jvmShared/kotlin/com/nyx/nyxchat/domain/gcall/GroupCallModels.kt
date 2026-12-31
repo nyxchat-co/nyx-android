@@ -110,8 +110,11 @@ enum class GroupCallFailure {
     /** This device is in another call. */
     BUSY,
 
-    /** A linked device is in no group call: the members send the call's keys to the main one alone. */
+    /** Only the main device starts a group call. */
     MAIN_DEVICE_ONLY,
+
+    /** This linked device has no DID of its own in the group yet, so it has no seat to sit under. */
+    NOT_READY,
 
     /** The chosen path cannot be taken without the IP sheet being confirmed, or it was declined. */
     NOT_CONFIRMED,
@@ -162,6 +165,12 @@ object GroupCallRules {
 
     /** How long after a member's start was taken the end of the call leaves by itself; a later one goes behind another frame. */
     const val END_AT_ONCE_MS = 60_000L
+
+    /** How long a linked device waits for a member it has asked for a key before it says that their app may be too old to hear it. */
+    const val OUTDATED_AFTER_MS = 30_000L
+
+    /** How long a linked device stays where nobody has proved themself while a member it has asked is in the room. */
+    const val NO_PROOF_ASKED_MS = 5 * 60_000L
 
     /** The SFU's room limit. */
     const val MAX_PARTICIPANTS = 50

@@ -530,7 +530,7 @@
     <string name="contact_info_send_link_hint">Ihr könnt den Code nicht persönlich oder am Telefon vergleichen? Sende der Person einen Bestätigungslink außerhalb von Nyx. Öffnet sie ihn auf ihrem Handy, wird derselbe Code geprüft.</string>
     <string name="contact_info_clear_verification">Bestätigung löschen</string>
     <string name="contact_info_nickname_label">Spitzname</string>
-    <string name="contact_info_nickname_hint">Nur du siehst diesen Namen</string>
+    <string name="contact_info_nickname_hint">Nur du siehst diesen Namen und dieses Bild</string>
     <string name="contact_info_nickname_clear">Spitznamen entfernen</string>
     <string name="contact_info_their_name">Ihr Name: %1$s</string>
     <string name="contact_info_link_share_text">Öffne diesen Link in Nyx, um unseren Chat zu verifizieren: %1$s</string>

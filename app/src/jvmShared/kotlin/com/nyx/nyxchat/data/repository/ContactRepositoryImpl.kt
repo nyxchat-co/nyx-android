@@ -3,12 +3,16 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ContactFace
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.mapper.ContactMapper
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.model.Contact
 import com.nyx.nyxchat.domain.model.ContactGroup
+import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.search.SearchText
 import com.nyx.nyxchat.utils.DisplayNameSanitizer
@@ -22,10 +26,21 @@ import javax.inject.Singleton
  * Provides contact data from encrypted local storage with selection state management.
  */
 @Singleton
-class ContactRepositoryImpl @Inject constructor(
+class ContactRepositoryImpl internal constructor(
     private val contactDao: ContactDao,
     private val conversationDao: ConversationDao,
+    private val contactPictures: ContactPictureDao,
+    private val transaction: DatabaseTransactionRunner,
+    private val clock: () -> Long,
 ) : ContactRepository {
+
+    @Inject
+    constructor(
+        contactDao: ContactDao,
+        conversationDao: ConversationDao,
+        contactPictures: ContactPictureDao,
+        transaction: DatabaseTransactionRunner,
+    ) : this(contactDao, conversationDao, contactPictures, transaction, System::currentTimeMillis)
 
     companion object {
         private const val TAG = "ContactRepository"
@@ -168,6 +183,19 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun setNickname(conversationId: String, nickname: String) {
         contactDao.setNickname(conversationId, nickname.trim().take(AppConstants.Validation.MAX_NICKNAME_LENGTH).ifEmpty { null })
+    }
+
+    override suspend fun setPicture(conversationId: String, jpeg: ByteArray?) {
+        transaction {
+            if (conversationDao.getConversationById(conversationId)?.type != ConversationType.DIRECT.name) return@transaction
+            if (jpeg == null) {
+                contactPictures.delete(conversationId)
+            } else {
+                // Later than the one it replaces whatever the clock says, or the image would be taken from the cache
+                val rev = maxOf(clock(), (contactPictures.revOf(conversationId) ?: 0) + 1)
+                contactPictures.put(ContactPictureEntity(conversationId, jpeg, rev))
+            }
+        }
     }
 
     /** What the chat of each contact shows of them: the picture and the nickname. */

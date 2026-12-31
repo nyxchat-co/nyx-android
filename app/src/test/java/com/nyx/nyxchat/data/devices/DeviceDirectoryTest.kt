@@ -117,6 +117,15 @@ class DeviceDirectoryTest {
     }
 
     @Test
+    fun `a root asked about stays itself, whatever another account's list names as its device`() = runTest {
+        device("did:peer:other-root", PEER_ROOT)
+
+        val all = directory.fanOut(listOf(PEER_ROOT, "did:peer:other-root"))
+
+        assertEquals("did:peer:other-root", all["did:peer:other-root"])
+    }
+
+    @Test
     fun `a spare is taken once, because a one-time key is spent once`() = runTest {
         database.deviceDao().putSpareIn(SpareInEntity(OUR_ROOT, PEER_LINKED, ByteArray(32) { 2 }, ByteArray(1184), 0, 7L))
 

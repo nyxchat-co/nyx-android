@@ -510,6 +510,37 @@ class TransferRunnerTest {
     }
 
     @Test
+    fun `should keep the order of the queue in a pass given one conversation`() = runTest {
+        // Given - an encrypted message, a newer one still to prepare and a newest one encrypted
+        givenWhistleItem("whistle-1", "whistle-message-1", "whistle-item-1", timestamp = 1_000)
+        database.messageDao().insertMessage(testMessage("whistle-message-2", conversationId = "whistle-1", timestamp = 2_000))
+        sources.add(SOURCE, ByteArray(5_000) { 3 })
+        database.attachmentDao().insertAttachments(listOf(testItem("whistle-item-2", "whistle-message-2", TransferState.PREPARING, size = 5_000, sourceUri = SOURCE).copy(conversationId = "whistle-1")))
+        database.messageDao().insertMessage(testMessage("whistle-message-3", conversationId = "whistle-1", timestamp = 3_000))
+        ciphertextFile(File(noBackupDir, "attachments"), "third.nyxb", NyxBlob.ciphertextSize(PADDED))
+        database.attachmentDao().insertAttachments(
+            listOf(testItem("whistle-item-3", "whistle-message-3", TransferState.ENCRYPTED, size = PADDED - 100, paddedSize = PADDED, localFile = "third.nyxb", blobKey = ByteArray(32) { 1 }, digest = ByteArray(32) { 2 }).copy(conversationId = "whistle-1")),
+        )
+        val accountGrants = FakeBlobGrants()
+        val accountUploads = FakeBlobUploads()
+        for (blobId in listOf(TEST_BLOB_ID, "iy7Z1u_E9jHEhjwiMU7tpg", "kR8v3mTqX2dLw9bYc4nHfA")) {
+            accountGrants.grant(blobId = blobId)
+            accountUploads.putAnswers += BlobPutResult.Complete
+        }
+        val whistles = FakeWhistleAttachments().apply { supports["whistle-1"] = supportedFile() }
+        val lanes = lanesOf(mapOf("whistle-1" to BlobLane(accountGrants, accountUploads, FakeBlobDownloads())))
+        val phases = mutableListOf<TransferPhase>()
+
+        // When
+        val result = runner(TransferLane.WHISTLE, lanes, whistles).run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD), conversationId = "whistle-1") { phases += it }
+
+        // Then - the older one did not wait for the preparation, and the newest did not pass it
+        assertEquals(TransferPassResult.Done, result)
+        assertEquals(listOf(TransferPhase.UPLOAD, TransferPhase.PREPARE, TransferPhase.UPLOAD), turns(phases))
+        assertEquals(listOf("whistle-message-1", "whistle-message-2", "whistle-message-3"), dispatched)
+    }
+
+    @Test
     fun `should leave every other conversation's message alone in a pass given one conversation`() = runTest {
         // Given
         givenWhistleItem("whistle-1", "whistle-message-1", "whistle-item-1", timestamp = 1_000)
@@ -754,30 +785,38 @@ class TransferRunnerTest {
     }
 
     @Test
-    fun `should prepare every message of the queue before the first upload when one pass does both`() = runTest {
-        // Given - a share to two chats, on a single worker
+    fun `should send what is ready, then prepare every queued message before the next upload, in a pass that does both`() = runTest {
+        // Given - a share to two chats, on a single worker, and a newer message that waits for no preparation
+        val other = "content://com.example.documents/document/43"
         sources.add(SOURCE, ByteArray(5_000) { 3 })
+        sources.add(other, ByteArray(5_000) { 4 })
         database.messageDao().insertMessage(testMessage(SECOND_MESSAGE_ID, timestamp = 2_000))
+        database.messageDao().insertMessage(testMessage("message-3", timestamp = 3_000))
+        ciphertextFile(File(noBackupDir, "attachments"), "third.nyxb", NyxBlob.ciphertextSize(PADDED))
         database.attachmentDao().insertAttachments(
             listOf(
                 testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
-                testItem("item-2", SECOND_MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
+                testItem("item-2", SECOND_MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = other),
+                testItem("item-3", "message-3", TransferState.ENCRYPTED, paddedSize = PADDED, localFile = "third.nyxb", blobKey = ByteArray(32), digest = ByteArray(32)),
             ),
         )
-        grants.grant()
-        grants.grant(blobId = "iy7Z1u_E9jHEhjwiMU7tpg")
-        repeat(2) { uploads.putAnswers += BlobPutResult.Complete }
-        var secondAtFirstUpload: String? = null
-        uploads.onPut = { if (secondAtFirstUpload == null) secondAtFirstUpload = database.attachmentDao().getAttachment("item-2")!!.transferState }
+        for (blobId in listOf(TEST_BLOB_ID, "iy7Z1u_E9jHEhjwiMU7tpg", "kR8v3mTqX2dLw9bYc4nHfA")) {
+            grants.grant(blobId = blobId)
+            uploads.putAnswers += BlobPutResult.Complete
+        }
+        val phases = mutableListOf<TransferPhase>()
 
         // When
-        val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
+        val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD)) { phases += it }
 
         // Then
         assertEquals(TransferPassResult.Done, result)
-        assertEquals(TransferState.ENCRYPTED.name, secondAtFirstUpload)
-        assertEquals(listOf(MESSAGE_ID, SECOND_MESSAGE_ID), dispatched)
+        assertEquals(listOf(TransferPhase.UPLOAD, TransferPhase.PREPARE, TransferPhase.UPLOAD), turns(phases))
+        assertEquals(listOf("message-3", MESSAGE_ID, SECOND_MESSAGE_ID), dispatched)
     }
+
+    /** The phases in order, a run of one phase taken once. */
+    private fun turns(phases: List<TransferPhase>) = phases.filterIndexed { index, phase -> index == 0 || phases[index - 1] != phase }
 
     @Test
     fun `should leave an item to prepare alone in a pass that only uploads`() = runTest {

@@ -32,6 +32,12 @@ interface AttachmentTransferRepository {
      */
     suspend fun enqueueSend(messageId: String)
 
+    /** Keeps [messageId] out of the transfer jobs until [enqueueSend] or [releaseSend], or until this process ends. */
+    fun holdSend(messageId: String) = Unit
+
+    /** Ends [holdSend] for a message whose turn will not come now: the next job takes it. */
+    fun releaseSend(messageId: String) = Unit
+
     /**
      * Cancels sending [messageId] before its descriptor left the device: deletes the blobs it
      * uploaded, then its rows and its files. A scheduled message has uploaded

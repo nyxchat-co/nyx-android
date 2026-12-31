@@ -159,7 +159,7 @@ interface MessageDao :
      * under its local id), the blobs a delete of the conversation asks the mediator to drop.
      */
     @Query(
-        "SELECT blob_id FROM attachments WHERE blob_id IS NOT NULL AND message_id IN " +
+        "SELECT blob_id FROM attachments WHERE $DELETABLE_BLOB AND message_id IN " +
             "(SELECT id FROM messages WHERE conversation_id = :conversationId AND wire_id = id)",
     )
     suspend fun getOwnBlobIds(conversationId: String): List<String>

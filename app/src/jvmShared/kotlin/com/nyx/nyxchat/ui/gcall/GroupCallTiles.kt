@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
@@ -46,16 +47,23 @@ internal class TileModel(
     val muted: Boolean,
     val camera: Boolean,
     val speaking: Boolean,
+    /** What is written under the tile; [name] is what the avatar's letters come from. */
+    val label: String = name,
 )
 
-internal fun TileModel(participant: GroupCallParticipant) = TileModel(participant.pid, participant.pid, participant.name, participant.seed, participant.avatar, participant.muted, participant.camera, participant.speaking)
+internal fun TileModel(participant: GroupCallParticipant, label: String) = TileModel(participant.pid, participant.pid, participant.name, participant.seed, participant.avatar, participant.muted, participant.camera, participant.speaking, label)
+
+/** A member's second device is told apart from their first. */
+@Composable
+internal fun shownName(participant: GroupCallParticipant): String = if (participant.otherDevice) stringResource(R.string.gcall_other_device, participant.name) else participant.name
 
 /**
  * One person of the call: their picture while their camera is on and the tile is [showVideo], else their avatar, with their
- * name and a muted mark, and the accent ring while they speak.
+ * name and a muted mark, and the accent ring while they speak. A tile [inStrip] has room for the name only, and reads out the
+ * whole label.
  */
 @Composable
-internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: Boolean, modifier: Modifier = Modifier, inStrip: Boolean = false, onClick: (() -> Unit)? = null) {
     val ring = if (tile.speaking) Modifier.border(2.dp, NyxTheme.colors.accent, TileShape) else Modifier
     Box(
         modifier = modifier
@@ -83,15 +91,26 @@ internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: 
                     tint = NyxTheme.colors.content,
                 )
             }
-            Text(
-                text = tile.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = NyxTheme.colors.content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = Dimensions.spacingXSmall),
-            )
+            val spoken = if (inStrip) Modifier.semantics { contentDescription = tile.label } else Modifier
+            NameLine(if (inStrip) tile.name else tile.label, tile.name, MaterialTheme.typography.labelMedium, Modifier.padding(start = Dimensions.spacingXSmall).then(spoken))
         }
+    }
+}
+
+/** A line that says who is shown. Where it is too long the name in it is shortened first, and what the line says beside the name only where that alone does not fit. */
+@Composable
+internal fun NameLine(text: String, name: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val at = if (text == name) -1 else text.indexOf(name)
+    val color = NyxTheme.colors.content
+    if (at < 0) {
+        Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        return
+    }
+    // Read by a screen reader as one label
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
+        if (at > 0) Text(text = text.substring(0, at), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text = text.substring(at + name.length), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -102,12 +121,10 @@ internal fun ScreenTile(sharer: GroupCallParticipant, video: GroupCallVideo, mod
         PinchZoom(Modifier.fillMaxSize()) {
             NativeVideo(sharer.pid, { context -> video.createScreenView(context, sharer.pid) }, video::release, Modifier.fillMaxSize())
         }
-        Text(
-            text = stringResource(R.string.gcall_screen_of, sharer.name),
+        NameLine(
+            text = stringResource(R.string.gcall_screen_of, shownName(sharer)),
+            name = sharer.name,
             style = MaterialTheme.typography.labelMedium,
-            color = NyxTheme.colors.content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(Dimensions.spacingSmall),
         )
     }

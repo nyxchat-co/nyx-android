@@ -31,6 +31,7 @@ class GroupCallKeyPlanOf10OnIos {
         is Event.PeerJoined -> joined(event)
         is Event.Mapped -> error("the app reports a pid once it is mapped")
         is Event.PeerLeft -> left(event)
+        is Event.Own -> error("the ten are ten members, none of them a device of one account")
         is Event.KeyReceived -> {
             proved(event.pid, event.member, event.now)
             peers[event.pid]?.hasKey = true

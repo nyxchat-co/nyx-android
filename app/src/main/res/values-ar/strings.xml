@@ -546,7 +546,7 @@
     <string name="contact_info_send_link_hint">لا يمكنك المقارنة شخصيًا أو في مكالمة؟ أرسل لهم رابط تحقق خارج Nyx. عندما يفتحونه على هاتفهم، سيفحص الرمز نفسه.</string>
     <string name="contact_info_clear_verification">إلغاء التحقق</string>
     <string name="contact_info_nickname_label">الاسم المستعار</string>
-    <string name="contact_info_nickname_hint">أنت وحدك ترى هذا الاسم</string>
+    <string name="contact_info_nickname_hint">أنت وحدك ترى هذا الاسم وهذه الصورة</string>
     <string name="contact_info_nickname_clear">إزالة الاسم المستعار</string>
     <string name="contact_info_their_name">اسمهم: %1$s</string>
     <string name="contact_info_link_share_text">افتح هذا الرابط في Nyx للتحقق من دردشتنا: %1$s</string>

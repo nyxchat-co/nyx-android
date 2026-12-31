@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.repository.MessageControlRepositoryImpl
@@ -12,6 +13,7 @@ import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
+import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -251,6 +253,20 @@ class ProfileHandlersTest {
     private suspend fun groupAvatar(body: JSONObject, from: String = CREATOR) = IncomingGroupInfoHandler(sender, repository, pendingFrames).handleMessage(frame(DidCommTypes.GROUP_INFO, body, from))
 
     private suspend fun held(conversationId: String) = database.avatarDao().of(conversationId)?.toList()
+
+    @Test
+    fun `a picture the contact sends while the user's own for them is set is kept underneath, and shows once that is removed`() = runTest {
+        database.contactPictureDao().put(ContactPictureEntity(DIRECT, picture(9), rev = 100))
+
+        peerAvatar(avatarBody(5, picture(1)))
+
+        suspend fun shown() = ConversationMapper.toDomainModel(database.conversationDao().getConversationById(DIRECT)!!, local = database.conversationDao().localOf(DIRECT)).avatarRef
+        assertEquals(picture(1).toList(), held(DIRECT))
+        assertEquals(AvatarRef(DIRECT, 100, local = true), shown())
+
+        database.contactPictureDao().delete(DIRECT)
+        assertEquals(AvatarRef(DIRECT, 5), shown())
+    }
 
     @Test
     fun `a picture in a direct chat is adopted, replaced and removed, newest revision only`() = runTest {

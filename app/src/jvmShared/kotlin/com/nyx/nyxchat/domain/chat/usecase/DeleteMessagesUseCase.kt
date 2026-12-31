@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.chat.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,7 @@ class DeleteMessagesUseCase @Inject constructor(
      */
     suspend fun forEveryone(conversationId: String, messageIds: List<String>): Int {
         val deleted = repository.deleteForEveryone(conversationId, messageIds)
-        if (deleted > 0) scope.launch { flush() }
+        if (deleted > 0) scope.launch { flush(FlushCause.Chat(conversationId)) }
         return deleted
     }
 }

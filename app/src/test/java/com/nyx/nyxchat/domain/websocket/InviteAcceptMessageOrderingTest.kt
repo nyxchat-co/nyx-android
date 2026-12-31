@@ -357,7 +357,7 @@ class InviteAcceptMessageOrderingTest {
         )
         val acceptUseCase = ProcessInviteAcceptUseCase(
             messageRepository = messageRepository,
-            contactRepository = ContactRepositoryImpl(database.contactDao(), conversationDao),
+            contactRepository = ContactRepositoryImpl(database.contactDao(), conversationDao, database.contactPictureDao(), com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner),
             contactVerification = ContactVerificationRepositoryImpl(
                 conversationDao,
                 database.contactDao(),

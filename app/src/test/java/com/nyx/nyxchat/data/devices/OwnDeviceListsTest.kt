@@ -172,20 +172,20 @@ class OwnDeviceListsTest {
     }
 
     @Test
-    fun `a peer with no spare to hand over gets the list at once, one with a spare waits for a frame`() = runTest {
+    fun `the list of a new device goes to the peer at once, with a spare to hand over or without`() = runTest {
         lists.takeKeys(linkedRow, keys())
-        assertEquals(emptyList<String>(), released)
+        assertEquals(listOf(PEER), released)
 
         hasSpare = false
         lists.takeKeys(linkedRow, keys("did:peer:d2"))
 
-        assertEquals(listOf(PEER), released)
+        assertEquals(listOf(PEER, PEER), released)
     }
 
     @Test
     fun `a removed device's list goes to the peer at once`() = runTest {
         lists.takeKeys(linkedRow, keys())
-        assertEquals(emptyList<String>(), released)
+        released.clear()
 
         lists.withdraw("d1")
 

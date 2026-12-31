@@ -6,9 +6,11 @@ import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
+import com.nyx.nyxchat.domain.model.ContactLocal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -310,5 +312,22 @@ class HiddenConversationsRepositoryTest {
         assertFalse(row.isPinned)
         assertFalse(row.isHidden)
         assertFalse(row.markedUnread)
+    }
+
+    @Test
+    fun `a chat folded into another by a repeated pairing hands over the name and the picture, only where the kept one has none`() = runTest {
+        for (chat in listOf("old", "bare", "older", "kept")) insert(chat, 1_000L)
+        for ((chat, nickname) in listOf("old" to "Nick old", "bare" to null, "older" to "Nick older", "kept" to "Nick kept")) {
+            database.contactDao().insertContact(ContactEntity(chat, "Peer", "peer-$chat", nickname = nickname))
+        }
+        for ((rev, chat) in listOf("old", "older", "kept").withIndex()) {
+            database.contactPictureDao().put(ContactPictureEntity(chat, byteArrayOf(rev.toByte()), rev + 1L))
+        }
+
+        repository.foldDirectConversation("old", "bare")
+        repository.foldDirectConversation("older", "kept")
+
+        assertEquals(ContactLocal("Nick old", 1L), conversationDao.localOf("bare"))
+        assertEquals(ContactLocal("Nick kept", 3L), conversationDao.localOf("kept"))
     }
 }

@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.selection
 
 import android.util.Log
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
@@ -20,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,7 +64,7 @@ class ConversationSelectionTest {
     private val b = selectionConversation("b", type = ConversationType.GROUP)
     private val c = selectionConversation("c")
 
-    private fun TestScope.rig(isCodeSet: Boolean = true) = SelectionTestRig(mainDispatcherRule.testDispatcher, isCodeSet)
+    private fun TestScope.rig(isCodeSet: Boolean = true, maximum: Boolean = false) = SelectionTestRig(mainDispatcherRule.testDispatcher, isCodeSet, maximum)
 
     private fun TestScope.selection(rig: SelectionTestRig, inHiddenList: Boolean = false) = rig.factory.create(this, inHiddenList)
 
@@ -325,6 +327,34 @@ class ConversationSelectionTest {
         verify(rig.deleteConversation, never()).invoke("c")
         assertFalse(sel.state.value.isSelecting)
         assertNull(sel.state.value.pendingConfirmation)
+    }
+
+    @Test
+    fun `every chat of a delete of several is deleted here before the first delete leaves, and the rest wait their gap`() = runTest {
+        val rig = rig(maximum = true)
+        val sel = selection(rig)
+        val left = mutableListOf<String>()
+        listOf("a", "b").forEach { id ->
+            whenever(rig.deleteConversation.store(id, true)).thenReturn(
+                DeleteConversationUseCase.Stored {
+                    left += id
+                    DeleteConversationUseCase.Result.Success
+                },
+            )
+        }
+        sel.selectAll(listOf(a, b))
+        sel.onAction(ConversationAction.DELETE)
+
+        sel.onConfirm(alsoOnOtherSide = true)
+        runCurrent()
+
+        verify(rig.deleteConversation).store("a", true)
+        verify(rig.deleteConversation).store("b", true)
+        assertEquals(listOf("a"), left)
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf("a", "b"), left)
     }
 
     @Test

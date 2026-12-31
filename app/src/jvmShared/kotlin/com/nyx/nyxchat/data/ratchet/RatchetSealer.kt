@@ -24,7 +24,7 @@ import kotlin.coroutines.coroutineContext
  *
  * A pack that finds no session throws [RatchetNoSessionException] after asking the peer for one
  * ([RatchetService.requestReset], rate-limited): the caller keeps the copy queued, it does not
- * fail it.
+ * fail it. A pair held since a group call ([RatchetService.isHeld]) throws it too, and asks for nothing.
  */
 @Singleton
 class RatchetSealer @Inject constructor(
@@ -43,6 +43,8 @@ class RatchetSealer @Inject constructor(
     suspend fun seal(message: DidCommMessage, from: String, to: String, sentAt: Long? = null): DidCommMessage {
         if (message.msgType in RatchetWire.BARE_SEND_TYPES) return message
         val ratchet = service.get()
+        // Kept queued like a message with no session, and nothing is asked of the peer: the pair has one
+        if (ratchet.isHeld(from, to)) throw RatchetNoSessionException()
         val inner = RatchetWire.innerBytes(message.id, message.msgType, message.body, System.currentTimeMillis(), sentAt, devices.listTag(devices.rootOf(to)))
         val ct = try {
             ratchet.encrypt(from, to, inner)
@@ -76,8 +78,8 @@ class RatchetSealer @Inject constructor(
     /** The DID this device sends as when a message is written from our [root]: its device DID on a linked device, [root] itself otherwise. */
     suspend fun speakingAs(root: String): String = devices.ourDeviceDid(root)
 
-    /** Whether a message from [from] to [to] has to wait because the pair has no session. */
-    suspend fun awaits(from: String, to: String): Boolean = !service.get().hasSession(from, to)
+    /** Whether a message from [from] to [to] has to wait because the pair has no session, or is held. */
+    suspend fun awaits(from: String, to: String): Boolean = service.get().let { !it.hasSession(from, to) || it.isHeld(from, to) }
 
     /** Owes [peerDid] a resend of [ourDid]'s undelivered messages; see [RatchetService.oweResend]. */
     suspend fun oweResend(ourDid: String, peerDid: String) = service.get().oweResend(ourDid, peerDid)

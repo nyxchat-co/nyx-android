@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.control.handler
 
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkFrames
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncFrameApplier
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.utils.logging.Logger
@@ -16,6 +17,7 @@ import javax.inject.Singleton
 class IncomingSyncHandler @Inject constructor(
     private val applier: SyncFrameApplier,
     private val links: LinkFrameHandler = LinkFrameHandler.None,
+    private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
 ) {
 
     suspend fun handleMessage(message: String) {
@@ -30,6 +32,7 @@ class IncomingSyncHandler @Inject constructor(
                 LinkFrames.TYPE_LINK, LinkFrames.TYPE_ACCEPT, LinkFrames.TYPE_REFUSED -> links.take(type, from, json.optJSONArray("to")?.optString(0).orEmpty(), json.optJSONObject("body"))
                 else -> return
             }
+            sync.get().linkPairHeard()
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {

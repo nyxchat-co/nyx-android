@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.control.ControlFrameSender
@@ -16,6 +17,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
@@ -27,7 +29,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -49,6 +54,11 @@ class StaleListRelayTest {
     private lateinit var relay: StaleListRelay
     private lateinit var outbox: SyncOutbox
     private val wire = RecordingWire()
+    private val control: ControlOutboxRepository = mock()
+    private var maximum = false
+    private val routes = object : SyncRoutes by SyncRoutes.LinkPair {
+        override fun perConversation() = maximum
+    }
     private val blob = ByteArray(40) { 3 }
     private val conversation = Conversation(
         "c1", null,
@@ -70,7 +80,7 @@ class StaleListRelayTest {
         whenever(sender.resolve(PEER)).thenReturn(ControlFrameSender.Resolved(conversation, OUR))
         val directory = DeviceDirectory(database.deviceDao())
         outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
-        relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L })
+        relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L }, routes) { control }
     }
 
     @After
@@ -87,13 +97,15 @@ class StaleListRelayTest {
         .put("id", ID).put("type", type).put("from", PEER).put("to", org.json.JSONArray().put(OUR)).put("body", "hello")
         .put("channel", channel).apply { if (dl != null) put("dl", dl) }.toString()
 
+    private suspend fun check(message: String, newCall: Boolean = true) = relay.handleMessage(message, newCall)
+
     private suspend fun owedLists() = database.messageControlOutboxDao().getAll().filter { it.kind == ControlOutboxKind.DEVICES.name }
 
     @Test
     fun `the main device relays a message whose list tag is stale to its linked devices and owes the sender the list`() = runTest {
         asMain()
 
-        relay.handleMessage(message("stale-tag"))
+        check(message("stale-tag"))
         outbox.flush()
 
         val item = wire.sent.single().items.single() as SyncItem.Recv
@@ -109,7 +121,7 @@ class StaleListRelayTest {
     fun `a structured body is relayed as text`() = runTest {
         asMain()
 
-        relay.handleMessage(JSONObject(message("stale-tag", type = ReactionCodec.TYPE_REACTION)).put("body", JSONObject().put("id", "w1")).toString())
+        check(JSONObject(message("stale-tag", type = ReactionCodec.TYPE_REACTION)).put("body", JSONObject().put("id", "w1")).toString())
         outbox.flush()
 
         val inner = JSONObject((wire.sent.single().items.single() as SyncItem.Recv).inner)
@@ -120,7 +132,7 @@ class StaleListRelayTest {
     fun `a message with no list tag is relayed too`() = runTest {
         asMain()
 
-        relay.handleMessage(message(null))
+        check(message(null))
         outbox.flush()
 
         assertEquals(listOf("recv"), wire.sent.single().items.map { it.t })
@@ -130,7 +142,7 @@ class StaleListRelayTest {
     fun `a message that carries the current tag is neither relayed nor answered`() = runTest {
         asMain()
 
-        relay.handleMessage(message(TAG))
+        check(message(TAG))
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(owedLists().isEmpty())
@@ -140,7 +152,7 @@ class StaleListRelayTest {
     fun `a linked device relays nothing`() = runTest {
         asLinked()
 
-        relay.handleMessage(message("stale-tag"))
+        check(message("stale-tag"))
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(owedLists().isEmpty())
@@ -148,7 +160,7 @@ class StaleListRelayTest {
 
     @Test
     fun `a single-device account relays nothing`() = runTest {
-        relay.handleMessage(message("stale-tag"))
+        check(message("stale-tag"))
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(owedLists().isEmpty())
@@ -158,8 +170,8 @@ class StaleListRelayTest {
     fun `a bare frame or a type that is no message is left alone`() = runTest {
         asMain()
 
-        relay.handleMessage(message("stale-tag", channel = "bare"))
-        relay.handleMessage(message("stale-tag", type = DeviceFrames.TYPE_SPARE))
+        check(message("stale-tag", channel = "bare"))
+        check(message("stale-tag", type = DeviceFrames.TYPE_SPARE))
 
         assertTrue(wire.sent.isEmpty())
     }
@@ -168,10 +180,66 @@ class StaleListRelayTest {
     fun `a reaction, a pin, an edit, a delete and a timer from a stale sender are relayed as a message is`() = runTest {
         asMain()
 
-        for (type in RoomSyncStore.RELAYED_TYPES) relay.handleMessage(message("stale-tag", type = type))
+        for (type in RoomSyncStore.RELAYED_TYPES) check(message("stale-tag", type = type))
         outbox.flush()
 
         assertEquals(RoomSyncStore.RELAYED_TYPES.size, wire.sent.single().items.size)
+    }
+
+    @Test
+    fun `a call start from a stale sender sends the list at once, except at Maximum`() = runTest {
+        // With no linked device left, as after the only one was removed
+        for ((case, level, dl, released) in listOf(Start("stale", false, "stale-tag", 1), Start("stale at Maximum", true, "stale-tag", 0), Start("current", false, TAG, 0))) {
+            maximum = level
+            clearInvocations(control)
+
+            check(message(dl, type = DidCommTypes.GCALL_START))
+            outbox.flush()
+
+            verify(control, times(released)).releaseDevices("c1", PEER)
+            assertTrue(case, wire.sent.isEmpty())
+            assertEquals(case, dl != TAG, owedLists().isNotEmpty())
+            database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
+        }
+    }
+
+    private data class Start(val case: String, val maximum: Boolean, val dl: String, val released: Int)
+
+    @Test
+    fun `a call start from a stale sender is relayed to the linked devices, which it did not reach`() = runTest {
+        asMain()
+
+        check(JSONObject(message("stale-tag", type = DidCommTypes.GCALL_START)).put("body", JSONObject().put("call", "c-1")).toString())
+        outbox.flush()
+
+        val inner = JSONObject((wire.sent.single().items.single() as SyncItem.Recv).inner)
+        assertEquals(DidCommTypes.GCALL_START to """{"call":"c-1"}""", inner.getString("type") to inner.getString("body"))
+    }
+
+    @Test
+    fun `a call start releases the list only for a call that is new here, and once for each recipient and list`() = runTest {
+        suspend fun start(newCall: Boolean) = check(message("stale-tag", type = DidCommTypes.GCALL_START), newCall)
+
+        start(newCall = false)
+        verify(control, times(0)).releaseDevices("c1", PEER)
+        start(newCall = true)
+        start(newCall = true)
+        verify(control, times(1)).releaseDevices("c1", PEER)
+
+        database.deviceDao().putList(DeviceListEntity(OUR, own = true, version = 3, tag = "tag-next", blob = blob))
+        start(newCall = true)
+        verify(control, times(2)).releaseDevices("c1", PEER)
+    }
+
+    @Test
+    fun `a devices row already queued is released as it is, never replaced by one without its bundles`() = runTest {
+        val queued = MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, "c1", "", "", PEER, queuedAt = 1L, payload = "with bundles")
+        database.messageControlOutboxDao().enqueue(queued)
+
+        check(message("stale-tag", type = DidCommTypes.GCALL_START))
+
+        assertEquals(listOf("with bundles"), owedLists().map { it.payload })
+        verify(control).releaseDevices("c1", PEER)
     }
 
     @Test
@@ -179,7 +247,7 @@ class StaleListRelayTest {
         asMain()
         val device = "did:peer:peer-device"
 
-        relay.handleMessage(JSONObject(message("stale-tag")).put("via", device).toString())
+        check(JSONObject(message("stale-tag")).put("via", device).toString())
 
         assertEquals(device, owedLists().single().recipientDid)
     }

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.ForwardAttachmentRepository
 import com.nyx.nyxchat.domain.chat.ForwardRules
@@ -15,8 +16,14 @@ import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +34,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -34,6 +42,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /**
  * [ForwardMessagesUseCase]: what is refused before anything is sent, and what each chat gets: new
@@ -60,7 +69,7 @@ class ForwardMessagesUseCaseTest {
     private val forwardAttachments: ForwardAttachmentRepository = mock()
     private val transfers: AttachmentTransferRepository = mock()
     private val permission: RequestNotificationPermissionUseCase = mock()
-    private val useCase = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(Dispatchers.Unconfined))
+    private val useCase = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(Dispatchers.Unconfined), ChatSpacing({ false }, Random(1)))
 
     private val stored = mutableMapOf<String, Message>()
 
@@ -108,7 +117,16 @@ class ForwardMessagesUseCaseTest {
         whenever(messages.getConversationById(NOTE)).thenReturn(conversation(NOTE, ConversationType.NOTE_TO_SELF, ours = "note-to-self-me"))
         whenever(groups.getOurGroupDid(GROUP)).thenReturn(OUR_GROUP)
         whenever(messages.getMessage(any())).thenAnswer { stored[it.getArgument<String>(0)] }
-        whenever(sendMessage(any())).thenAnswer { message("sent", conversationId = it.getArgument<SendMessageParams>(0).conversationId) }
+        whenever(sendMessage.store(any())).thenAnswer {
+            val params = it.getArgument<SendMessageParams>(0)
+            val id = "new-${asked.size}"
+            asked[id] = params
+            message(id, conversationId = params.conversationId)
+        }
+        whenever(sendMessage.send(any())).thenAnswer {
+            sent.add(asked.getValue(it.getArgument(0)))
+            Unit
+        }
         whenever(forwardAttachments.isForwardable(any())).thenReturn(true)
         whenever(forwardAttachments.createForward(any(), any())).thenAnswer { it.getArgument<Message>(0) }
     }
@@ -117,10 +135,59 @@ class ForwardMessagesUseCaseTest {
 
     private fun refusal(block: suspend () -> Unit): AppError.ValidationError = assertThrows(AppError.ValidationError::class.java) { kotlinx.coroutines.runBlocking { block() } }
 
-    private fun sentTo(conversation: String): List<SendMessageParams> {
-        val captor = argumentCaptor<SendMessageParams>()
-        kotlinx.coroutines.runBlocking { verify(sendMessage, org.mockito.kotlin.atLeast(0)).invoke(captor.capture()) }
-        return captor.allValues.filter { it.conversationId == conversation }
+    private val asked = mutableMapOf<String, SendMessageParams>()
+    private val sent = mutableListOf<SendMessageParams>()
+
+    private fun sentTo(conversation: String): List<SendMessageParams> = sent.filter { it.conversationId == conversation }
+
+    @Test
+    fun `should start each chat a gap after the one before at the maximum level`() = runTest {
+        val spaced = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), ChatSpacing({ true }, Random(1)))
+        message("m1")
+
+        spaced(ForwardParams(SOURCE, listOf("m1"), listOf(DIRECT, GROUP), null))
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        assertEquals(listOf(1, 0), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf(1, 1), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
+    }
+
+    private fun TestScope.forwardAt(spacing: ChatSpacing) = ForwardMessagesUseCase(messages, groups, sendMessage, forwardAttachments, transfers, permission, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), spacing)
+
+    @Test
+    fun `should hold a chat on a mailbox a gap behind a chat of the main account in the same forward`() = runTest {
+        message("m1")
+
+        forwardAt(ChatSpacing({ true }, Random(1)) { it == OUR_GROUP })(ForwardParams(SOURCE, listOf("m1"), listOf(GROUP, DIRECT), null))
+        assertEquals(listOf(1, 0), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf(1, 1), listOf(sentTo(DIRECT).size, sentTo(GROUP).size))
+    }
+
+    @Test
+    fun `should count the next chat's gap from when the turn before it ran`() = runTest {
+        message("m1")
+        val gate = CompletableDeferred<Unit>()
+        whenever(sendMessage.send(any())).doSuspendableAnswer {
+            val params = asked.getValue(it.getArgument(0))
+            if (params.conversationId == DIRECT) gate.await()
+            sent.add(params)
+            Unit
+        }
+
+        forwardAt(ChatSpacing({ true }, Random(1)))(ForwardParams(SOURCE, listOf("m1"), listOf(DIRECT, GROUP), null))
+        advanceTimeBy(2 * AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(0, sentTo(GROUP).size)
+
+        gate.complete(Unit)
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(1, sentTo(GROUP).size)
     }
 
     // what goes
@@ -226,11 +293,11 @@ class ForwardMessagesUseCaseTest {
     fun `should go on with the other messages when one fails`() = runTest {
         message("a", timestamp = 1)
         message("b", timestamp = 2)
-        whenever(sendMessage(org.mockito.kotlin.argThat { content == "text a" })).thenThrow(IllegalStateException("disk"))
+        whenever(sendMessage.store(org.mockito.kotlin.argThat { content == "text a" })).thenThrow(IllegalStateException("disk"))
 
         forward(listOf("a", "b"), listOf(DIRECT))
 
-        assertEquals(listOf("text a", "text b"), sentTo(DIRECT).map { it.content })
+        assertEquals(listOf("text b"), sentTo(DIRECT).map { it.content })
     }
 
     @Test

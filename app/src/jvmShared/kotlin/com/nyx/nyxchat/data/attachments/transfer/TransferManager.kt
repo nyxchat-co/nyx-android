@@ -199,7 +199,16 @@ class TransferManager internal constructor(
         scope.launch { watchdog() }
     }
 
+    override fun holdSend(messageId: String) {
+        store.get().hold(messageId)
+    }
+
+    override fun releaseSend(messageId: String) {
+        store.get().release(messageId)
+    }
+
     override suspend fun enqueueSend(messageId: String) {
+        releaseSend(messageId)
         failures.clear(messageId)
         restartWatchdog()
         // A voice note of the note to self is encrypted already: it is kept at once, with no job
@@ -340,7 +349,7 @@ class TransferManager internal constructor(
         whistleTransfers.get().cancelRunning(messageId)
         // A whistle thread's blob, and a mailbox chat's, is deleted on the account's own link, never the main socket
         val blobGrants = if (lane == TransferLane.WHISTLE) whistleLanes.get().laneOf(message.conversationId)?.grants else grants.get()
-        for (blobId in store.get().items(messageId).mapNotNull { it.blobId }) {
+        for (blobId in store.get().deletableBlobs(messageId)) {
             val deleted = try {
                 blobGrants?.delete(blobId)
             } catch (e: CancellationException) {

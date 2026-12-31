@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.invite.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -21,7 +22,7 @@ class ConfirmInPersonUseCase @Inject constructor(
     /** @return whether the chat was marked and the frame queued */
     suspend operator fun invoke(conversationId: String, codeDid: String, nonce: String): Boolean {
         val queued = verification.confirmInPerson(conversationId, codeDid, nonce)
-        if (queued) scope.launch { flushControlOutbox() }
+        if (queued) scope.launch { flushControlOutbox(FlushCause.Chat(conversationId)) }
         return queued
     }
 }

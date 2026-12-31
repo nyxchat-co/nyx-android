@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
 import com.nyx.nyxchat.domain.model.ReplyToCodec
+import com.nyx.nyxchat.domain.sync.SyncItem
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
@@ -43,6 +44,8 @@ import java.util.UUID
  * nothing, which makes a frame the journal runs again a no-op.
  */
 internal object MessageControlOps {
+    /** How many wire ids one read of the queued copies names: each is bound twice, and SQLite takes 999 variables. */
+    private const val COPY_CHUNK = 400
 
     /** How long a parked op waits for its message, matching the journal's retention window. */
     const val PARKED_RETENTION_MS = 31L * 24 * 60 * 60 * 1000
@@ -70,11 +73,27 @@ internal object MessageControlOps {
      * (expiry, delete for me), in the caller's transaction: a received message leaves a tombstone,
      * kept [TOMBSTONE_RETENTION_MS], so a resend after a ratchet reset cannot bring it back; the
      * quotes of it lose their snippet; the control-outbox rows that name it go, except the DELETE
-     * rows that still ask the peers to remove a message of ours; and the row goes, with its items,
+     * rows that still ask the peers to remove a message of ours; the copies queued for our other
+     * devices go ([removeSyncCopies]); and the row goes, with its items,
      * previews, recipients, thumbnail and reactions by foreign key. The files of the items and the
      * unread count are the caller's.
      */
-    suspend fun removeRow(dao: MessageDao, row: MessageEntity, now: Long) {
+    suspend fun removeRow(dao: MessageDao, row: MessageEntity, now: Long) = removeRows(dao, listOf(row), now)
+
+    /** [removeRow] for each of [rows], with the queued copies read once for them all. */
+    suspend fun removeRows(dao: MessageDao, rows: List<MessageEntity>, now: Long) {
+        for (row in rows) removeOne(dao, row, now)
+        removeSyncCopies(dao, rows)
+    }
+
+    /** Drops the copies queued for our other devices of [rows], one read of the queue a chat. */
+    suspend fun removeSyncCopies(dao: MessageDao, rows: List<MessageEntity>) {
+        for ((conversationId, these) in rows.groupBy { it.conversationId }) {
+            for (wireIds in these.map { it.wireId }.chunked(COPY_CHUNK)) dao.deleteSyncCopiesOf(conversationId, wireIds)
+        }
+    }
+
+    private suspend fun removeOne(dao: MessageDao, row: MessageEntity, now: Long) {
         tombstoneReceived(dao, listOf(row), now)
         rewriteQuotes(dao, row, null)
         dao.deleteControlOutboxExceptDeletesFor(row.wireSenderId, row.wireId)
@@ -168,12 +187,55 @@ internal object MessageControlOps {
         // Mentions belong to a group's text row: a caption or a direct chat ends with none
         val mentions = frame.mentions.takeIf { inGroup && !isCaption }.orEmpty()
         if (dao.applyEdit(target.id, frame.text, stored, MentionsCodec.encodeStored(mentions), frame.at) == 0) return false
+        rewriteSyncCopies(dao, target, frame.text)
 
         dao.deleteThumb(target.id)
         preview?.thumb?.let { dao.insertThumb(LinkPreviewThumbEntity(target.id, it)) }
         rewriteQuotes(dao, target, ReplyToCodec.snippetOf(frame.text))
         return true
     }
+
+    /**
+     * The queued copies of [target] and of its earlier edits carry [text], so the text before an edit goes to no other device
+     * after it. A link preview and mentions of the old text go with it. Only the copies of this author's message: an id is
+     * its sender's choice, so another may have sent one with the same.
+     */
+    private suspend fun rewriteSyncCopies(dao: MessageDao, target: MessageEntity, text: String) {
+        val copies = dao.syncCopiesNaming(target.conversationId, target.wireId)
+        if (copies.isEmpty()) return
+        val ours = isOurs(dao, target)
+        for (row in copies) {
+            val item = JSONObject(row.item)
+            // A relayed copy names its author; a sent one is a message of ours
+            val ofAuthor = if (item.optString("t") == SyncItem.RECV) item.optString("from") == target.wireSenderId else ours
+            if (!ofAuthor) continue
+            val inner = item.getJSONObject("inner")
+            val original = inner.optString("id") == target.wireId
+            if (!original && inner.optString("type") != MessageEditCodec.TYPE_MESSAGE_EDIT) continue
+            val body = inner.optString("body")
+            val document = try {
+                JSONObject(body)
+            } catch (e: JSONException) {
+                null
+            }
+            // A plain text message's body is the text itself, which may read as a document of the person's own
+            val isDocument = document != null && (!original || target.type != MessageType.TEXT.name || document.optString("text") == target.content)
+            val rewritten = if (isDocument) {
+                checkNotNull(document).put("text", text).apply {
+                    remove(LinkPreviewCodec.FIELD_LINK_PREVIEW)
+                    remove(MentionsCodec.FIELD_MENTIONS)
+                }.toString()
+            } else {
+                text
+            }
+            dao.rewriteSyncCopy(row.id, item.put("inner", inner.put("body", rewritten)).toString())
+        }
+    }
+
+    /** Whether this account wrote [row]: it travels under its local id, or, written on another device of ours, it is filed under our DID in the chat. */
+    private suspend fun isOurs(dao: MessageDao, row: MessageEntity): Boolean = row.wireId == row.id ||
+        dao.syncCopyOwnGroupDid(row.conversationId) == row.wireSenderId ||
+        dao.syncCopyParticipants(row.conversationId)?.let { row.wireSenderId in ConversationMapper.currentUserIds(it) } == true
 
     /**
      * Rewrites the snippet of every quote of [target] in its conversation to [snippet], or removes

@@ -21,4 +21,7 @@
     <string name="gcall_view_speaker">Prikaz govornika</string>
     <string name="gcall_participants_count">Učesnika: %1$d</string>
     <string name="gcall_screen_of">Ekran: %1$s</string>
+    <string name="gcall_needs_update">%1$s mora da ažurira Nyx da biste se čuli na ovom uređaju.</string>
+    <string name="gcall_other_device">%1$s (drugi uređaj)</string>
+    <string name="gcall_not_ready_here">Ova grupa još nije spremna na ovom uređaju. Uključi se sa glavnog uređaja.</string>
 </resources>

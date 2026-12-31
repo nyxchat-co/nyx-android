@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.MailboxUnavailableException
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.logging.Logger
@@ -47,8 +48,9 @@ class ReceiveDidFactoryImpl @Inject internal constructor(
 
     override fun usesMailboxes(): Boolean = mode.isOn()
 
-    override suspend fun create(serviceEndpoint: String, routingKeys: List<String>, conversation: String?, replaces: String?): String {
-        if (!usesMailboxes()) return normalDid(serviceEndpoint, routingKeys)
+    // A new mailbox is brought up whatever asked for it, such as a request of a linked device
+    override suspend fun create(serviceEndpoint: String, routingKeys: List<String>, conversation: String?, replaces: String?): String = withContext(MailboxReach.Unbound) {
+        if (!usesMailboxes()) return@withContext normalDid(serviceEndpoint, routingKeys)
         val did = registry.mint(serviceEndpoint, routingKeys, conversation, replaces)
         try {
             if (!links.dial(did)) throw MailboxUnavailableException()
@@ -60,7 +62,7 @@ class ReceiveDidFactoryImpl @Inject internal constructor(
             withContext(NonCancellable) { forget(did) }
             throw if (e is CancellationException || e is MailboxUnavailableException) e else MailboxUnavailableException()
         }
-        return did
+        did
     }
 
     /** Before the caller advertises it, the main socket is up: with mailboxes about, nothing else would have kept it so. */

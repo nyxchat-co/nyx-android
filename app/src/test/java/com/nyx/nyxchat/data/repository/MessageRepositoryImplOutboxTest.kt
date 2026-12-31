@@ -4,6 +4,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.transfer.AttachmentPayload
 import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.OutgoingAttachments
+import com.nyx.nyxchat.data.attachments.transfer.StaleAttachments
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
@@ -27,6 +28,7 @@ import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -117,7 +119,7 @@ class MessageRepositoryImplOutboxTest {
         repository = repositoryWith(NoOutgoingAttachments)
     }
 
-    private fun repositoryWith(attachments: OutgoingAttachments) = MessageRepositoryImpl(
+    private fun repositoryWith(attachments: OutgoingAttachments, mailboxes: MailboxHold = MailboxHold.None) = MessageRepositoryImpl(
         messageDao = messageDao,
         conversationDao = conversationDao,
         groupMemberDao = groupMemberDao,
@@ -132,6 +134,7 @@ class MessageRepositoryImplOutboxTest {
         chatDeleteOutboxDao = org.mockito.kotlin.mock(),
         outgoingAttachments = attachments,
         whistleWire = wire,
+        mailboxes = mailboxes,
     )
 
     @Test
@@ -706,6 +709,19 @@ class MessageRepositoryImplOutboxTest {
     }
 
     @Test
+    fun `should leave a message of a held mailbox to its link, not to the stale sweep`() = runTest {
+        whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(failedEntity().copy(status = MessageStatus.SENDING.name)))
+        whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
+        whenever(naviaManager.awaitsRatchetSession(OUR_DID, BOB_DID)).thenReturn(false)
+        val attachments: OutgoingAttachments = mock { onBlocking { staleState(any()) } doReturn StaleAttachments.NONE }
+        val held = repositoryWith(attachments, MailboxHold { it == OUR_DID })
+
+        assertEquals(0, held.failStaleSendingMessages(olderThan = Long.MAX_VALUE))
+
+        verify(messageDao, never()).transitionStatus(any(), any(), org.mockito.kotlin.eq(MessageStatus.FAILED.name))
+    }
+
+    @Test
     fun `should keep a message that waits for the socket out of the stale sweep`() = runTest {
         // Given a send waiting for the socket, and a sweep that finds its SENDING row
         whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
@@ -1272,4 +1288,20 @@ class MessageRepositoryImplOutboxTest {
         joinedAt = 0L,
         isCurrentUser = isCurrentUser,
     )
+
+    @Test
+    fun `should settle only the rows of the mailbox whose link came up`() = runTest {
+        val held = MailboxHold { it.startsWith("did:mb:") }
+        val repository = repositoryWith(NoOutgoingAttachments, held)
+        whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(failedEntity().copy(id = "main-row", status = MessageStatus.SENDING.name)))
+        whenever(messageDao.getMessagesWithStaleSendingRecipients(any())).thenReturn(listOf("main-group", "own-group"))
+        whenever(messageDao.getMessageById("main-group")).thenReturn(failedEntity().copy(id = "main-group"))
+        whenever(messageDao.getMessageById("own-group")).thenReturn(failedEntity().copy(id = "own-group", senderId = "did:mb:one"))
+
+        repository.failStaleSendingMessagesOf("did:mb:one", olderThan = 500L)
+
+        verify(messageDao, never()).transitionStatus(org.mockito.kotlin.eq("main-row"), any(), any())
+        verify(messageDao, never()).failStaleSendingRecipients(org.mockito.kotlin.eq("main-group"), any(), any())
+        verify(messageDao).failStaleSendingRecipients(org.mockito.kotlin.eq("own-group"), any(), any())
+    }
 }
