@@ -183,6 +183,8 @@ class CallManagerIncomingTest {
 
         // Then
         assertEquals(listOf(CallSignal.Answer::class, CallSignal.Ice::class), device.sent().map { it::class })
+        // and the sender knows which answer an `end` has to stay behind
+        assertEquals(listOf(true, false), device.effects.filterIsInstance<CallEffect.SendSignal>().map { it.answersRing })
     }
 
     @Test
@@ -1052,7 +1054,7 @@ class CallManagerIncomingTest {
 
         // Then
         assertTrue(answered)
-        assertEquals(listOf(CallEffect.SendSignal(BOB, CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP))), device.effects.filterIsInstance<CallEffect.SendSignal>())
+        assertEquals(listOf(CallEffect.SendSignal(BOB, CallSignal.End(CallIds.MID_ID, 2, CallEndReason.HANGUP), connected = true)), device.effects.filterIsInstance<CallEffect.SendSignal>())
         assertTrue(device.effects.contains(CallEffect.CloseMedia(CallIds.MID_ID)))
         assertEquals(CallPhase.ACCEPTING, device.state.phase)
         assertEquals(CallIds.OTHER_ID, device.state.call?.callId)

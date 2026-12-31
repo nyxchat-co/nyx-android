@@ -28,8 +28,10 @@ sealed interface CallEffect {
      * `peer.peerDid`, with the `ttl_s` of `CallConstants.relayTtlSeconds` and, on an offer only,
      * `wake: {"kind": "ring"}`. The result comes back as `RelayAcked` or `RelayFailed`. Only
      * produced while the keys are open.
+     * [answersRing] marks the answer to a ring: no `end` of that call goes unless the relay took it, or the call [connected],
+     * which only a peer that has the answer can do.
      */
-    data class SendSignal(val peer: CallPeer, val signal: CallSignal) : CallEffect
+    data class SendSignal(val peer: CallPeer, val signal: CallSignal, val answersRing: Boolean = false, val connected: Boolean = false) : CallEffect
 
     /**
      * Check, by reading only, that a signal from `peer.ourDid` can be packed and sent on its mailbox link, for a call on a mailbox: the answer comes back as

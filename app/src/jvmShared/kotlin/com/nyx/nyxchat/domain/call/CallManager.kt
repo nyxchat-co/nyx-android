@@ -1178,7 +1178,7 @@ class CallManager(
             DescriptionKind.ANSWER -> {
                 val seq = record.nextSeq()
                 record.answerSeq = seq
-                send(record, CallSignal.Answer(record.callId, seq, 1L, record.localMedia ?: CallMedia.AUDIO, sdp))
+                send(record, CallSignal.Answer(record.callId, seq, 1L, record.localMedia ?: CallMedia.AUDIO, sdp), answersRing = true)
             }
             DescriptionKind.RENEGOTIATION -> {
                 val pending = record.pendingRenegotiation ?: return true
@@ -1659,8 +1659,8 @@ class CallManager(
 
     // persistence and output
 
-    private fun send(record: CallRecord, signal: CallSignal) {
-        if (environment.keysOpen()) emit(CallEffect.SendSignal(record.peer, signal))
+    private fun send(record: CallRecord, signal: CallSignal, answersRing: Boolean = false) {
+        if (environment.keysOpen()) emit(CallEffect.SendSignal(record.peer, signal, answersRing, record.connected))
     }
 
     private suspend fun markSeen(callId: CallId, ended: Boolean) = enqueueOrWrite(PendingWrite.Seen(callId, ended))

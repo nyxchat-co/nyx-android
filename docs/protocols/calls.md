@@ -194,7 +194,9 @@ the next at once; those after it wait as always.
   meets it (see "Glare"), the same offer and its wake ring nothing and post no notice, and a mailbox link stays open as long as for
   a missed ring. One offer is kept per chat and four in all, the oldest going first; a lock or a closed session drops them, and
   nothing is kept of a decline made on a locked app. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
-  was tapped and before the answer has gone out is filed as failed here, and the caller is told nothing either.
+  was tapped and before the answer has gone out is filed as failed here, and the caller is told nothing either. A decline is
+  not told to the caller or to a group. The server that carries the connection may still infer it from when the phone goes
+  offline.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
   upgrading an audio call is a `renegotiate{media}` and the other side answers `recvonly` until its own user
   turns the camera on.
@@ -312,7 +314,9 @@ The desktop app shares a screen or one window; the phones only view it.
   once (`CallSendLanes`). An `end` never overtakes a signal of its own call, as the mediator refuses a non-ring relay
   before the callee took the ring and the offer would then ring with its `end` lost: the send of that call still going
   out is cancelled and awaited first, and what is still queued for it is dropped. A frame already written stays ahead of
-  the `end` on the same socket.
+  the `end` on the same socket. The answer to a ring is the exception: the `end` behind it waits up to 5 s and goes only
+  if the relay took the answer, or may have, or the call had connected, so that a caller whose answer never got there is told
+  nothing.
 - A ring wake in the foreground with a usable session and no offer redials after 5 s. During an engaged call the
   app may redial in the background, under the foreground service; outside a call nothing dials in the background.
 - Do Not Disturb and a chat mute are absolute: nothing makes a sound through them, whatever exceptions the user
