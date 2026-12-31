@@ -1,10 +1,10 @@
 package com.nyx.nyxchat.ui.chat
 
 import com.nyx.nyxchat.R
-import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.control.usecase.SetChatTimerUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase

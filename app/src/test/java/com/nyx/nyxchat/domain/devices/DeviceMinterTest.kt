@@ -40,7 +40,10 @@ class DeviceMinterTest {
         // level chosen and Maximum, level not stored yet, below Maximum
         for ((maximum, chosen, expected) in listOf(Triple(true, true, listOf("new")), Triple(true, false, listOf("old", "new")), Triple(false, true, listOf("old", "new")))) {
             val made = mutableListOf<String>()
-            val devices: DeviceBook = mock { onBlocking { thisDeviceRoots() } doReturn emptySet() }
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn false
+                onBlocking { thisDeviceRoots() } doReturn emptySet()
+            }
             val transport: LinkTransport = mock {
                 onBlocking { mintDeviceDid(any()) } doAnswer { call -> "did:peer:mine-${call.arguments[0]}".also { made += call.arguments[0] as String } }
                 onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE

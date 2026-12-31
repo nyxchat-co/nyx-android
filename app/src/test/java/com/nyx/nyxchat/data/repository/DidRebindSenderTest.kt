@@ -259,6 +259,7 @@ class DidRebindSenderTest {
     fun `a linked device shows no move of chats, at either level`() = runTest {
         main = false
         whenever(registry.quietMoves()).thenReturn(emptySet())
+        whenever(registry.hasAny()).thenReturn(false)
         whenever(registry.rebinding()).thenReturn(emptyList())
         whenever(conversationDao.getActiveDirectConversations()).thenReturn(listOf(chat(OLD)))
 
