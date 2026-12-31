@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageSearchResult
-import com.nyx.nyxchat.ui.platform.inAppScript
+import com.nyx.nyxchat.ui.platform.currentLocale
+import com.nyx.nyxchat.ui.platform.formatDayAndMonth
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -109,7 +110,7 @@ fun MessageSearchResultItem(
 
                 // Timestamp
                 Text(
-                    text = formatSearchResultTimestamp(result.timestamp),
+                    text = formatSearchResultTimestamp(result.timestamp, currentLocale()),
                     fontSize = 12.sp,
                     color = NyxTheme.colors.contentHint,
                     fontFamily = Inter,
@@ -190,10 +191,12 @@ fun MessageSearchResultItem(
  * Format timestamp for search results
  * - Today: "HH:mm"
  * - This week: "Mon", "Tue", etc.
- * - This year: "Dec 15"
- * - Older: "Dec 15, 2023"
+ * - This year: day and month
+ * - Older: day, month and year
+ *
+ * [locale] is the app's language, which the weekday and the dates are written in.
  */
-internal fun formatSearchResultTimestamp(timestamp: Long): String {
+internal fun formatSearchResultTimestamp(timestamp: Long, locale: Locale): String {
     val messageDate = Calendar.getInstance().apply { timeInMillis = timestamp }
     val now = Calendar.getInstance()
 
@@ -207,8 +210,7 @@ internal fun formatSearchResultTimestamp(timestamp: Long): String {
 
     return when {
         isToday -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
-        isThisWeek -> SimpleDateFormat("EEE", Locale.getDefault().inAppScript()).format(Date(timestamp))
-        isThisYear -> SimpleDateFormat("MMM d", Locale.getDefault().inAppScript()).format(Date(timestamp))
-        else -> SimpleDateFormat("MMM d, yyyy", Locale.getDefault().inAppScript()).format(Date(timestamp))
+        isThisWeek -> SimpleDateFormat("EEE", locale).format(Date(timestamp))
+        else -> formatDayAndMonth(timestamp, locale, withYear = !isThisYear)
     }
 }

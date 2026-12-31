@@ -586,8 +586,8 @@
     <string name="paywall_start_trial">Начать бесплатный месяц</string>
     <string name="paywall_subscribe">Подписаться</string>
     <string name="paywall_renewal_note">Подписка продлевается, пока вы не отмените её в Google Play. Отменить можно в любой момент.</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">Условия использования</string>
+    <string name="paywall_privacy_link">Политика конфиденциальности</string>
     <string name="paywall_have_one">Уже подписаны?</string>
     <string name="paywall_restore">Восстановить покупки</string>
     <string name="paywall_continue_free">Продолжить бесплатно</string>

@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.data.attachments.export
 
+import android.text.format.DateFormat
 import com.nyx.nyxchat.data.attachments.crypto.FilenameSanitizer
+import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -12,6 +15,15 @@ import java.util.Locale
  * user's locale format. Never a contact, a conversation or an id.
  */
 internal object ShareFileName {
+
+    /**
+     * [of] with the kind's word and the time written in the app's language: below API 33 the application's own
+     * resources are in the phone's.
+     */
+    fun inAppLanguage(strings: AppLanguageStrings, filename: String?, kind: AttachmentKind, extension: String?, now: Instant, zone: ZoneId): String {
+        val locale = strings.locale()
+        return of(filename, extension, strings.getString(SavedDocuments.wordOf(kind)), now, zone, locale, DateFormat.getBestDateTimePattern(locale, "yyyyMMdd HHmm"))
+    }
 
     /**
      * @param filename the item's own name, if it has one

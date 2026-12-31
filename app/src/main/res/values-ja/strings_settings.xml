@@ -79,6 +79,23 @@
     <string name="settings_about_terms_description">Nyx のデータの取り扱いと利用ルール</string>
     <string name="settings_about_licences">ライセンス</string>
     <string name="settings_about_licences_description">Nyx が使用するソフトウェアのオープンソースライセンスと通知</string>
+    <string name="licences_intro">Nyx は GNU Affero General Public License バージョン 3 で提供されます。以下の第三者ソフトウェアを含みます。ライセンス本文は原文のままです。</string>
+    <string name="licences_section_android">Android ライブラリ</string>
+    <string name="licences_section_play_only">Google Play 版のみ</string>
+    <string name="licences_section_native">ネイティブコード: Navia</string>
+    <string name="licences_section_rust">Navia の Rust クレート</string>
+    <string name="licences_section_go">go-pt の Go モジュール</string>
+    <string name="licences_section_ffmpeg">FFmpeg（パソコン版のボイスメッセージ、Linux のみ）</string>
+    <string name="licences_section_fonts">フォント</string>
+    <string name="licences_section_word_list">英単語リスト（BIP-39）</string>
+    <string name="licences_section_emoji">Unicode 絵文字データ</string>
+    <string name="licences_section_texts">ライセンス本文</string>
+    <string name="licences_section_go_texts">Go モジュールのライセンス本文</string>
+    <string name="licences_column_library">ライブラリ</string>
+    <string name="licences_column_package">パッケージ</string>
+    <string name="licences_column_version">バージョン</string>
+    <string name="licences_column_licence">ライセンス</string>
+    <string name="licences_column_copyright">著作権</string>
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">現在の PIN を入力</string>

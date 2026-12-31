@@ -87,6 +87,23 @@
     <string name="settings_about_terms_description">Nyx با داده‌های شما چگونه رفتار می‌کند و قوانین استفاده از آن</string>
     <string name="settings_about_licences">مجوزها</string>
     <string name="settings_about_licences_description">مجوزهای متن‌باز و اطلاعیه‌های نرم‌افزارهایی که Nyx استفاده می‌کند</string>
+    <string name="licences_intro">Nyx تحت مجوز GNU Affero General Public License، نسخهٔ ۳ است و نرم‌افزارهای دیگرانی را که در ادامه آمده در خود دارد. متن مجوزها به زبان اصلی است.</string>
+    <string name="licences_section_android">کتابخانه‌های Android</string>
+    <string name="licences_section_play_only">فقط نسخهٔ Google Play</string>
+    <string name="licences_section_native">کد بومی: Navia</string>
+    <string name="licences_section_rust">بسته‌های Rust در Navia</string>
+    <string name="licences_section_go">ماژول‌های Go در go-pt</string>
+    <string name="licences_section_ffmpeg">FFmpeg (پیام‌های صوتی در رایانه، فقط Linux)</string>
+    <string name="licences_section_fonts">قلم‌ها</string>
+    <string name="licences_section_word_list">فهرست واژه‌های انگلیسی (BIP-39)</string>
+    <string name="licences_section_emoji">داده‌های ایموجی Unicode</string>
+    <string name="licences_section_texts">متن مجوزها</string>
+    <string name="licences_section_go_texts">متن مجوزهای ماژول‌های Go</string>
+    <string name="licences_column_library">کتابخانه</string>
+    <string name="licences_column_package">بسته</string>
+    <string name="licences_column_version">نسخه</string>
+    <string name="licences_column_licence">مجوز</string>
+    <string name="licences_column_copyright">حق نشر</string>
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">PIN فعلی را وارد کنید</string>

@@ -602,8 +602,8 @@
     <string name="paywall_start_trial">ابدأ الشهر المجاني</string>
     <string name="paywall_subscribe">اشترك</string>
     <string name="paywall_renewal_note">يتجدد الاشتراك حتى تلغيه في Google Play. يمكنك الإلغاء في أي وقت.</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">شروط الاستخدام</string>
+    <string name="paywall_privacy_link">سياسة الخصوصية</string>
     <string name="paywall_have_one">هل أنت مشترك بالفعل؟</string>
     <string name="paywall_restore">استعادة المشتريات</string>
     <string name="paywall_continue_free">المتابعة مجانًا</string>

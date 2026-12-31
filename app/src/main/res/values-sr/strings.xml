@@ -174,7 +174,7 @@
     <!-- PIN Error Messages -->
 
     <!-- Content Descriptions -->
-    <string name="content_desc_nyx_logo">Nyx Logo</string>
+    <string name="content_desc_nyx_logo">Nyx logo</string>
     <string name="content_desc_warning_modal">Upozorenje</string>
     <string name="content_desc_fingerprint_button">Otisak prsta</string>
 
@@ -585,8 +585,8 @@
     <string name="paywall_start_trial">Započni besplatan mesec</string>
     <string name="paywall_subscribe">Pretplati se</string>
     <string name="paywall_renewal_note">Pretplata se obnavlja dok je ne otkažete u Google Play-u. Možete otkazati u bilo kom trenutku.</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">Uslovi korišćenja</string>
+    <string name="paywall_privacy_link">Politika privatnosti</string>
     <string name="paywall_have_one">Već ste pretplaćeni?</string>
     <string name="paywall_restore">Vrati kupovine</string>
     <string name="paywall_continue_free">Nastavi besplatno</string>

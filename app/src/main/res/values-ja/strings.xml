@@ -585,8 +585,8 @@
     <string name="paywall_start_trial">無料の1か月を始める</string>
     <string name="paywall_subscribe">登録する</string>
     <string name="paywall_renewal_note">サブスクリプションは Google Play で解約するまで更新されます。いつでも解約できます。</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">利用規約</string>
+    <string name="paywall_privacy_link">プライバシーポリシー</string>
     <string name="paywall_have_one">すでに加入していますか？</string>
     <string name="paywall_restore">購入を復元</string>
     <string name="paywall_continue_free">無料で続ける</string>

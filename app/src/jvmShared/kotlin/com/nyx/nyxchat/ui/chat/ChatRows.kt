@@ -21,9 +21,11 @@ import com.nyx.nyxchat.domain.model.ReplyToCodec
 import com.nyx.nyxchat.domain.reminder.Reminder
 import com.nyx.nyxchat.ui.chat.components.formatMessageDate
 import com.nyx.nyxchat.ui.chat.components.formatMessageTime
+import com.nyx.nyxchat.ui.platform.inAppScript
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 /**
  * One rendered row of the chat list.
@@ -327,6 +329,7 @@ internal fun quoteOf(reply: ReplyTo, byRef: Map<MessageRef, Message>, currentUse
  *   messages are left out and a [ChatRow.NeedsSubscriptionRow] stands in their place. Null for a chat that can send.
  * @param hasOlderMessages whether older messages are still to be loaded: a call older than every one of [messages] then waits for
  *   the page of its time.
+ * @param locale the app's language, which the date separators are written in.
  */
 internal fun buildChatRows(
     messages: List<Message>,
@@ -343,6 +346,7 @@ internal fun buildChatRows(
     knownMemberDids: Set<String> = emptySet(),
     needsSubscriptionFrom: String? = null,
     hasOlderMessages: Boolean = false,
+    locale: Locale = Locale.getDefault().inAppScript(),
 ): List<ChatRow> {
     // A SYSTEM message that holds a code this build does not know is left out, not shown as its JSON
     val drawn = messages.filter {
@@ -376,7 +380,7 @@ internal fun buildChatRows(
             val itemsForDate = itemsByDate[day].orEmpty()
             val callsForDate = callsByDate[day].orEmpty()
             val dayTimestamp = itemsForDate.firstOrNull()?.timestamp ?: callsForDate.first().startedAtMs
-            val dateString = formatMessageDate(dayTimestamp)
+            val dateString = formatMessageDate(dayTimestamp, locale)
             var pendingCalls = callsForDate.sortedByDescending { it.startedAtMs }
             itemsForDate.forEach { message ->
                 // Calls newer than this message sit above it, so the day reads in time order

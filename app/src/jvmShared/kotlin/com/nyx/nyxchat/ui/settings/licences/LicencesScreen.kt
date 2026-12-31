@@ -65,7 +65,7 @@ fun LicencesScreen(navigationHandler: NavigationHandler, modifier: Modifier = Mo
     val context = rememberPlatformContext()
     val blocks by produceState(emptyList<LicenceBlock>()) {
         value = withContext(Dispatchers.IO) {
-            parseLicenceBlocks(readAsset(context, NOTICES_ASSET))
+            shownLicenceBlocks(parseLicenceBlocks(readAsset(context, NOTICES_ASSET)))
         }
     }
     val title = stringResource(R.string.settings_about_licences)
@@ -85,6 +85,7 @@ fun LicencesScreen(navigationHandler: NavigationHandler, modifier: Modifier = Mo
             ) {
                 item { ScreenTitle(title = title, fade = fade, hasBack = true) }
                 item { Spacer(modifier = Modifier.height(Dimensions.spacingMedium)) }
+                item { LicenceBlockItem(LicenceBlock.Paragraph(stringResource(R.string.licences_intro))) }
                 items(blocks) { block -> LicenceBlockItem(block) }
             }
         }
@@ -95,7 +96,7 @@ fun LicencesScreen(navigationHandler: NavigationHandler, modifier: Modifier = Mo
 private fun LicenceBlockItem(block: LicenceBlock) {
     when (block) {
         is LicenceBlock.Heading -> InlineText(
-            text = block.text,
+            text = licenceHeadingRes(block.text)?.let { stringResource(it) } ?: block.text,
             style = when (block.level) {
                 1 -> MaterialTheme.typography.titleLarge
                 2 -> MaterialTheme.typography.titleMedium
@@ -139,7 +140,8 @@ private fun LicenceBlockItem(block: LicenceBlock) {
 private fun LicenceTableRow(row: LicenceBlock.TableRow) {
     val color = if (row.isHeader) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground
     val style = MaterialTheme.typography.bodySmall.let { if (row.isHeader) it.copy(fontWeight = FontWeight.SemiBold) else it }
-    fun cell(index: Int) = row.cells.getOrElse(index) { "" }
+    val cells = if (row.isHeader) row.cells.map { header -> licenceColumnRes(header)?.let { stringResource(it) } ?: header } else row.cells
+    fun cell(index: Int) = cells.getOrElse(index) { "" }
     Column {
         Row(
             horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
