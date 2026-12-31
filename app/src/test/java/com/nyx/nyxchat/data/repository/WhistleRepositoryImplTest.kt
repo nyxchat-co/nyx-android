@@ -29,6 +29,8 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.domain.whistle.model.LinkedWhistle
 import com.nyx.nyxchat.domain.whistle.model.OrgDirectory
 import com.nyx.nyxchat.domain.whistle.model.Organization
@@ -105,6 +107,9 @@ class WhistleRepositoryImplTest {
     private val mediatorDidRepository: com.nyx.nyxchat.domain.repository.MediatorDidRepository = mock()
     private val ratchetSessions: com.nyx.nyxchat.domain.ratchet.RatchetSessions = mock()
 
+    /** The DIDs whose failed messages a link-up had replayed, and the reach each replay ran under. */
+    private val replayed = mutableListOf<Pair<String, String?>>()
+
     private val repository = WhistleRepositoryImpl(
         orgDirectoryRepository = orgDirectoryRepository,
         naviaRepository = naviaRepository,
@@ -118,6 +123,7 @@ class WhistleRepositoryImplTest {
         mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
         mediatorDidRepository = mediatorDidRepository,
         ratchetSessions = dagger.Lazy { ratchetSessions },
+        retries = dagger.Lazy { MailboxRetries { replayed += it to MailboxReach.current()?.mailbox } },
     )
 
     @Before
@@ -1680,6 +1686,13 @@ class WhistleRepositoryImplTest {
     }
 
     @Test
+    fun `a link that comes up has what failed from its account replayed, under its own reach`() = runTest {
+        repository.onLinkUp(WHISTLE_DID)
+
+        assertEquals(listOf<Pair<String, String?>>(WHISTLE_DID to WHISTLE_DID), replayed)
+    }
+
+    @Test
     fun `an open the mediator confirmed is marked confirmed, held for the accept and never sent again`() = runTest {
         openAndLinkUp()
 
@@ -2739,6 +2752,7 @@ class WhistleRepositoryImplTest {
         mediatorOrigin = mediatorOrigin,
         mediatorDidRepository = mediatorDidRepository,
         ratchetSessions = dagger.Lazy { ratchetSessions },
+        retries = dagger.Lazy { MailboxRetries { } },
     )
 
     private fun cachedDirectory() = OrgDirectory(version = 1L, generatedAt = "2026-11-26T00:00:00Z", expiresAt = 1_798_243_200_000L, orgs = listOf(organization()), keyId = "key-1")

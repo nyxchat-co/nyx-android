@@ -8,14 +8,17 @@ import com.nyx.nyxchat.data.whistle.WhistleControl
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,11 +53,13 @@ enum class PeerDeleteState {
  *   lacks `blob/1`, which also passes over the rest of that thread's items for this pass: the pass goes
  *   on with the other whistle accounts', each of which has a link of its own. A whistle that is
  *   closed, or gone, has nothing asked of its link ([WhistleBlobControl]) and its item is `DONE`.
- * - **When.** A pass runs on [wake] (the fetch-status write and the PIN) and on each authentication
- *   of a whistle link, one at a time, and goes over the queue once; a wake during a pass makes it go once
- *   more. Each pass, and each item in it, first checks that the session is usable. A request
- *   is written only on an account's link that is up; with none it wakes the link, which dials only
- *   while the app is in the foreground, and the next authentication asks again.
+ * - **When.** A pass runs on [wake] (the fetch-status write and the PIN), and goes over every account once; a wake
+ *   during a pass makes it go once more. A whistle link that authenticates has a pass for its own account alone. Each
+ *   pass, and each item in it, first checks that the session is usable. A request is written only on an account's link
+ *   that is up; with none it wakes the link, which dials only while the app is in the foreground, and the next
+ *   authentication asks again.
+ * - **One account at a time.** A pass over every account wakes the next link that is down a gap after the one before
+ *   it ([ChatSpacing.gap]), so that accounts of one device are not dialled together.
  * - **What stays.** The item's row and this device's encrypted copy of it: the source still sees
  *   what it sent.
  *
@@ -65,8 +70,10 @@ class WhistleBlobDeletes internal constructor(
     private val session: SessionUsableCheck,
     private val store: Lazy<TransferStore>,
     private val whistleLanes: Lazy<WhistleBlobLanes>,
-    private val connections: Flow<Unit>,
+    private val authentications: Flow<String>,
     private val scope: CoroutineScope,
+    private val spacing: ChatSpacing,
+    private val isUp: (String) -> Boolean,
 ) {
     @Inject
     constructor(
@@ -75,19 +82,26 @@ class WhistleBlobDeletes internal constructor(
         whistleLanes: Lazy<WhistleBlobLanes>,
         control: WhistleControl,
         @WebSocketScope scope: CoroutineScope,
+        spacing: ChatSpacing,
+        whistles: Lazy<WhistleDids>,
     ) : this(
         session = session,
         store = store,
         whistleLanes = whistleLanes,
         // Each authentication of a whistle link: the account whose link is up can send what it owes
-        connections = control.authentications.map { },
+        authentications = control.authentications,
         scope = scope,
+        spacing = spacing,
+        isUp = { did -> whistles.get().isUp(did) },
     )
 
     /** Asks for a pass; a request that comes during one is taken once it ends. */
     private val wakeUps = Channel<Unit>(Channel.CONFLATED)
 
     private val started = AtomicBoolean(false)
+
+    /** One account's deletes are asked at a time, so that no item is asked for twice. */
+    private val asking = Mutex()
 
     /** Something may be owed: an item was marked, or a PIN made the session usable. Only asks for a pass. */
     fun wake() {
@@ -97,38 +111,54 @@ class WhistleBlobDeletes internal constructor(
 
     private fun start() {
         if (!started.compareAndSet(false, true)) return
-        scope.launch { connections.collect { wakeUps.trySend(Unit) } }
+        scope.launch { authentications.collect { did -> launch { logged { pass(did) } } } }
         scope.launch {
-            for (wakeUp in wakeUps) {
-                try {
-                    pass()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // A storage failure: the next wake tries again. The type only.
-                    Logger.e(TAG, "Blob deletes not run: ${e.javaClass.simpleName}")
-                }
-            }
+            for (wakeUp in wakeUps) logged { pass() }
         }
     }
 
-    /** One pass over every item still owed a delete; returns how many it settled. */
-    internal suspend fun pass(): Int {
+    private suspend fun logged(run: suspend () -> Unit) {
+        try {
+            run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A storage failure: the next wake tries again. The type only.
+            Logger.e(TAG, "Blob deletes not run: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** One pass over what is owed, by every account or by that of [did] alone; returns how many items it settled. */
+    internal suspend fun pass(did: String? = null): Int {
         if (!session.checkSessionUsable()) return 0
         var settled = 0
-        // The threads whose account has no connection to ask on: the pass goes on with every other account's
-        val waiting = mutableSetOf<String>()
-        for (item in store.get().pendingBlobDeletes()) {
-            if (!session.checkSessionUsable()) break
-            if (item.conversationId in waiting) continue
-            when (delete(item)) {
-                Outcome.DONE -> if (store.get().blobDeleteDone(item.id)) settled++
-                Outcome.LATER -> Unit
-                Outcome.NEXT_CONNECTION -> waiting += item.conversationId
+        var dialled = false
+        for (conversationId in store.get().pendingBlobDeletes().map { it.conversationId }.distinct()) {
+            val account = whistleLanes.get().accountOf(conversationId)?.did
+            if (did != null && account != did) continue
+            if (did == null && account != null && !isUp(account)) {
+                if (dialled) spacing.gap()
+                dialled = true
             }
+            settled += asking.withLock { deletesOf(conversationId) }
         }
         // A count only: blob ids are the metadata this app keeps out of logs
         if (settled > 0) Logger.d(TAG, "Deleted $settled fetched blob(s)")
+        return settled
+    }
+
+    /** Asks for what the thread [conversationId] owes, until its account has no connection to ask on. */
+    private suspend fun deletesOf(conversationId: String): Int {
+        if (!session.checkSessionUsable()) return 0
+        var settled = 0
+        for (item in store.get().pendingBlobDeletes().filter { it.conversationId == conversationId }) {
+            if (!session.checkSessionUsable()) break
+            when (delete(item)) {
+                Outcome.DONE -> if (store.get().blobDeleteDone(item.id)) settled++
+                Outcome.LATER -> Unit
+                Outcome.NEXT_CONNECTION -> break
+            }
+        }
         return settled
     }
 

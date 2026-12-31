@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.tor.PowSolver
 import com.nyx.nyxchat.data.tor.TorBridgeStore
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.domain.whistle.WhistleSession
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.model.LinkedWhistle
@@ -80,7 +82,8 @@ class WhistleLinks internal constructor(
 ) : WhistleWire,
     WhistleControl,
     WhistleTransport,
-    WhistleSession {
+    WhistleSession,
+    WhistleDids {
 
     @Inject
     constructor(
@@ -260,6 +263,12 @@ class WhistleLinks internal constructor(
     // WhistleWire
 
     override suspend fun carries(did: String): Boolean = navia.isWhistleDidIfOpen(did)
+
+    override suspend fun isWhistleOrUnknown(did: String): Boolean = try {
+        navia.isWhistleDidIfOpen(did)
+    } catch (e: NaviaClosedException) {
+        true
+    }
 
     override fun isUp(whistleDid: String): Boolean = links[whistleDid]?.isAuthenticated == true
 

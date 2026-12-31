@@ -65,6 +65,7 @@ import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.domain.whistle.handler.IncomingWhistleMessageHandler
 import com.nyx.nyxchat.domain.whistle.model.OrgDirectory
 import com.nyx.nyxchat.domain.whistle.model.Organization
@@ -665,6 +666,7 @@ class RatchetPeer internal constructor(
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             mediatorDidRepository = whistleHandlerParts.mediatorDids,
             ratchetSessions = dagger.Lazy { sessions },
+            retries = dagger.Lazy { MailboxRetries { } },
         )
         val handler = IncomingWhistleMessageHandler(repository, whistleHandlerParts.receipts, whistleHandlerParts.notifier, mock())
         manager.addMessageHandler("whistle") { handler.handleMessage(it) }

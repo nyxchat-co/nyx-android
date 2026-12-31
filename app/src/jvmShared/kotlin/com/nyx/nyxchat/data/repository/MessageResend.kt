@@ -271,6 +271,8 @@ internal suspend fun MessageRepositoryImpl.syncSent(conversationId: String, enve
     sync.get().sent(conversationId, envelope, message.timestamp)
 }
 
+internal suspend fun MessageRepositoryImpl.isWhistleThread(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
+
 /** Whether [conversationId] is a whistle that is not closed: its messages wait for its link, not for the sweep. */
 internal suspend fun MessageRepositoryImpl.isLiveWhistle(conversationId: String): Boolean {
     val conversation = conversationDao.getConversationById(conversationId) ?: return false

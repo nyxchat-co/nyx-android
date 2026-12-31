@@ -30,6 +30,8 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.domain.whistle.model.LinkedWhistle
 import com.nyx.nyxchat.domain.whistle.model.Organization
 import com.nyx.nyxchat.domain.whistle.model.WhistleCloseReason
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
@@ -98,6 +101,7 @@ class WhistleRepositoryImpl @Inject constructor(
     private val mediatorOrigin: MediatorOriginConfig,
     private val mediatorDidRepository: MediatorDidRepository,
     private val ratchetSessions: dagger.Lazy<RatchetSessions>,
+    private val retries: dagger.Lazy<MailboxRetries>,
 ) : WhistleRepository {
 
     internal val pendingStore = PendingWhistleStore(naviaRepository)
@@ -279,7 +283,7 @@ class WhistleRepositoryImpl @Inject constructor(
     /**
      * The whistle [whistleDid]'s link is authenticated: sends what the whistle owes. Its open, if
      * the mediator has not confirmed it (or a `busy` answer's wait is over), and, for an accepted
-     * whistle, the queue of messages and the replies waiting for the link, and what the ratchet
+     * whistle, what failed and the queue of messages and the replies waiting for the link, and what the ratchet
      * sessions of the account owe (the first frame of a session and the resend after a rebind), which
      * the main socket's pass does not reach when it is down. Never throws except to propagate
      * cancellation.
@@ -289,6 +293,10 @@ class WhistleRepositoryImpl @Inject constructor(
             linkUpMutex.withLock {
                 pendingStore.sweepExpired()
                 pendingStore.nonceOfWhistleDid(whistleDid)?.let { sendOwedOpen(it) }
+            }
+            // No pass of the main connection takes these up: they go again behind this link and no other
+            withContext(MailboxReach(whistleDid)) { retries.get().fromMailbox(whistleDid) }
+            linkUpMutex.withLock {
                 findWhistleByParticipant(whistleDid)?.takeIf { it.status == ConversationStatus.ACTIVE }?.let { flushQueue(it.id, includeFailed = false) }
             }
             // Outside the lock: the first frame waits for the mediator's answer, and no other pass needs to wait for it

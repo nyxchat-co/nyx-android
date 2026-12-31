@@ -261,6 +261,7 @@ import com.nyx.nyxchat.domain.whistle.MailboxChatPin
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.repository.OrgDirectoryRepository
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
@@ -432,6 +433,8 @@ interface SharedBindingsModule {
     @Binds fun directoryTransport(impl: TorDirectoryTransport): DirectoryTransport
 
     @Binds fun whistleControl(impl: WhistleLinks): WhistleControl
+
+    @Binds fun whistleDids(impl: WhistleLinks): WhistleDids
 
     @Binds fun incomingAttachmentRepository(impl: IncomingAttachmentRepositoryImpl): IncomingAttachmentRepository
 

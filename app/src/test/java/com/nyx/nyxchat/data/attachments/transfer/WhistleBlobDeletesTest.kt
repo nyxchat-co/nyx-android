@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import androidx.room.Room
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.attachments.control.BlobControlResult
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -10,9 +11,11 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -29,6 +32,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.Executor
+import kotlin.random.Random
 
 /**
  * [WhistleBlobDeletes] (`docs/protocols/attachments.md`, "Lifetimes"): once a whistle gateway reports an item
@@ -65,8 +69,13 @@ class WhistleBlobDeletesTest {
     /** Each whistle thread's lane has its account's grants for its deletes: the account's own link, never the main socket. */
     private val lanes = object : WhistleBlobLanes {
         override suspend fun laneOf(conversationId: String): BlobLane? = BlobLane(if (conversationId == OTHER_WHISTLE_ID) otherGrants else grants, FakeBlobUploads(), FakeBlobDownloads())
+
+        override suspend fun accountOf(conversationId: String): BlobAccount? = BlobAccount(didOf(conversationId), mailbox = false)
     }
-    private val connections = MutableSharedFlow<Unit>()
+    private val authentications = MutableSharedFlow<String>()
+    private val up = mutableSetOf<String>()
+
+    private fun didOf(conversationId: String) = "did:peer:2.$conversationId"
     private var usable = true
 
     @Before
@@ -92,8 +101,10 @@ class WhistleBlobDeletesTest {
         session = { usable },
         store = dagger.Lazy { store },
         whistleLanes = dagger.Lazy { lanes },
-        connections = connections,
+        authentications = authentications,
         scope = backgroundScope,
+        spacing = ChatSpacing({ false }, Random(1)),
+        isUp = { it in up },
     )
 
     /** An item this device uploaded to the thread, [index] of [messageId], with its local copy. */
@@ -136,7 +147,7 @@ class WhistleBlobDeletesTest {
         deletes.wake()
         runCurrent()
         deletes.wake()
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then - each blob once
@@ -202,14 +213,14 @@ class WhistleBlobDeletesTest {
         deletes.wake()
         runCurrent()
         assertEquals(PeerDeleteState.PENDING.name, marker("a"))
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then - still owed
         assertEquals(PeerDeleteState.PENDING.name, marker("a"))
 
         // When - the next connection, which answers
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then
@@ -237,7 +248,7 @@ class WhistleBlobDeletesTest {
         assertEquals(PeerDeleteState.PENDING.name, marker("b"))
 
         // When - the next connection
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then
@@ -262,7 +273,7 @@ class WhistleBlobDeletesTest {
 
         // When
         deletes.wake()
-        runCurrent()
+        aTurn()
 
         // Then - the first account was asked once and its second item waits behind that answer; the other account's delete went
         assertEquals(listOf(FIRST_BLOB), grants.deleted)
@@ -272,7 +283,7 @@ class WhistleBlobDeletesTest {
         assertEquals(PeerDeleteState.DONE.name, marker("c"))
 
         // When - the first account's link comes up
-        connections.emit(Unit)
+        authentications.emit(didOf(WHISTLE_ID))
         runCurrent()
 
         // Then
@@ -294,7 +305,7 @@ class WhistleBlobDeletesTest {
 
         // Then - done for good, and not asked again
         assertEquals(PeerDeleteState.DONE.name, marker("a"))
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
         assertEquals(listOf(FIRST_BLOB), grants.deleted)
     }
@@ -326,7 +337,7 @@ class WhistleBlobDeletesTest {
 
         // When
         deletes.wake()
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then
@@ -352,10 +363,71 @@ class WhistleBlobDeletesTest {
         fetched(0)
 
         // When - the next connection
-        connections.emit(Unit)
+        authentications.emit(didOf(TEST_CONVERSATION_ID))
         runCurrent()
 
         // Then
         assertEquals(listOf(FIRST_BLOB), grants.deleted)
+    }
+
+    // one account at a time
+
+    /** The longest a gap between two accounts lasts. */
+    private fun TestScope.aTurn() {
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        runCurrent()
+    }
+
+    /** A second whistle account that owes a delete beside the first. */
+    private suspend fun twoAccountsOwe() {
+        database.conversationDao().insertConversation(testConversation(id = OTHER_WHISTLE_ID, type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(OTHER_MESSAGE_ID, status = MessageStatus.DELIVERED, conversationId = OTHER_WHISTLE_ID, timestamp = 2_000))
+        uploaded("a", 0, FIRST_BLOB, "a.nyxb", conversationId = WHISTLE_ID)
+        uploaded("c", 0, THIRD_BLOB, "c.nyxb", messageId = OTHER_MESSAGE_ID, conversationId = OTHER_WHISTLE_ID)
+        fetched(0)
+        fetched(0, OTHER_MESSAGE_ID)
+    }
+
+    @Test
+    fun `should wake the link of the next account a gap after the one before`() = runTest {
+        twoAccountsOwe()
+
+        deletes().wake()
+        runCurrent()
+
+        assertEquals(listOf(FIRST_BLOB), grants.deleted)
+        assertEquals("the second link is not dialled with the first", emptyList<String>(), otherGrants.deleted)
+
+        aTurn()
+
+        assertEquals(listOf(THIRD_BLOB), otherGrants.deleted)
+    }
+
+    @Test
+    fun `should ask an account whose link is up without a gap`() = runTest {
+        twoAccountsOwe()
+        up += didOf(OTHER_WHISTLE_ID)
+
+        deletes().wake()
+        runCurrent()
+
+        assertEquals(listOf(THIRD_BLOB), otherGrants.deleted)
+    }
+
+    @Test
+    fun `should ask only for the account whose link authenticated`() = runTest {
+        // Given - woken with nothing owed
+        val deletes = deletes()
+        deletes.wake()
+        runCurrent()
+        twoAccountsOwe()
+
+        // When
+        authentications.emit(didOf(OTHER_WHISTLE_ID))
+        aTurn()
+
+        // Then
+        assertEquals(listOf(THIRD_BLOB), otherGrants.deleted)
+        assertEquals(emptyList<String>(), grants.deleted)
     }
 }

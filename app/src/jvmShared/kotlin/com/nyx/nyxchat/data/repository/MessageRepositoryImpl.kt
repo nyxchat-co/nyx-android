@@ -602,8 +602,8 @@ class MessageRepositoryImpl internal constructor(
             settled += when (outgoingAttachments.staleState(entity.id)) {
                 StaleAttachments.IN_TRANSFER -> 0
                 StaleAttachments.SOURCE_LOST -> if (outgoingAttachments.failForLostSource(entity.id)) 1 else 0
-                // From a held mailbox it is queued for that mailbox's link, not stranded
-                StaleAttachments.NONE -> if (mailboxes.holds(entity.senderId)) {
+                // From a held DID it is queued for that DID's link, not stranded; a closed whistle thread has none
+                StaleAttachments.NONE -> if (mailboxes.holds(entity.senderId) && !isWhistleThread(entity.conversationId)) {
                     0
                 } else {
                     messageDao.transitionStatus(entity.id, SETTLE_FROM, MessageStatus.FAILED.name).also { moved ->
