@@ -596,6 +596,7 @@ internal class InboundPipeline(
                 body = inner.body,
                 receivedAt = message.receivedAt,
                 channel = InboundChannel.RATCHET,
+                createdTime = frame.createdTimeSeconds,
                 sentAt = inner.sentAt,
                 via = placed.via,
                 dl = inner.dl,
