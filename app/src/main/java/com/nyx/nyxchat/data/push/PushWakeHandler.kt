@@ -108,10 +108,9 @@ constructor(
             val rings = WakePayload.carriesRing(plaintext)
             val cancels = WakePayload.cancels(plaintext)
             val ringId = WakePayload.ringIdOf(plaintext)
-            val dismiss = WakePayload.dismissTokenOf(plaintext)
             plaintext.fill(0)
             // A ring only starts the generic ring: it dials nothing and opens no key (`docs/protocols/calls.md`, "On the device")
-            if (rings) ring.onRing(sentTimeMs, highPriority, ringId, dismiss)
+            if (rings) ring.onRing(sentTimeMs, highPriority, ringId)
             if (cancels) ring.onCancel(ringId)
             val outcome = when {
                 rings -> WAKE_RING

@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.gcall.RING_PEEK_MAX_MS
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
@@ -153,6 +155,29 @@ class GroupCallAnnouncerImplTest {
     }
 
     @Test
+    fun `the room of a declined ring is looked at until it is empty or the ring would have been over, and nothing is said`() {
+        // Every look an unanswered ring would still have made, and the one that finds no one
+        listOf(GroupCallPeek(1) to GroupCallRules.RING_MAX_AGE_MS / RING_PEEK_MAX_MS - 1, GroupCallPeek(0) to 1L).forEach { (answer, atLeast) ->
+            runTest {
+                val ringer: GroupCallRinger = mock()
+                val mediator = Mediator(answer)
+                val announcer = announcer(ringer, mediator)
+                announcer.announce(call, chat(), now, interrupting = true, members = 3)
+                testScheduler.advanceTimeBy(1_000)
+
+                announcer.declineRing(call.callId)
+                verify(ringer).stop(call.callId)
+                testScheduler.advanceTimeBy(GroupCallRules.RING_MAX_AGE_MS)
+
+                assertTrue("looked ${mediator.peeks} times", mediator.peeks >= atLeast)
+                if (answer.count == 0) assertEquals(1, mediator.peeks)
+                assertEquals(0, mediator.holders)
+                verify(ringer, never()).missed(any())
+            }
+        }
+    }
+
+    @Test
     fun `a ring nobody answered is one missed call, whatever ends it, and an answered or declined one is none`() {
         class Ending(val case: String, val missed: Int, val answer: GroupCallPeek = GroupCallPeek(1), val action: suspend (GroupCallAnnouncerImpl) -> Unit = {})
 
@@ -161,10 +186,19 @@ class GroupCallAnnouncerImplTest {
             Ending("the end comes, twice", 1) { announcer -> repeat(2) { announcer.callEnded(call.callId) } },
             Ending("the app locks", 1) { it.onLocked() },
             Ending("the ring is over by its age", 1),
-            Ending("joined or declined, and the end comes after it", 0) {
+            Ending("joined, and the end comes after it", 0) {
                 it.stopRing(call.callId)
                 it.callEnded(call.callId)
             },
+            Ending("declined, and the end comes after it", 0) {
+                it.declineRing(call.callId)
+                it.callEnded(call.callId)
+            },
+            Ending("declined, and the app locks", 0) {
+                it.declineRing(call.callId)
+                it.onLocked()
+            },
+            Ending("declined, and the ring would be over by its age", 0) { it.declineRing(call.callId) },
         ).forEach { ending ->
             runTest {
                 val ringer: GroupCallRinger = mock()
@@ -184,7 +218,20 @@ class GroupCallAnnouncerImplTest {
     fun `no peek follows a ring once the person is in the call, declined it, the app locked or the call ended, and the room is given back`() {
         listOf<Pair<String, suspend (GroupCallAnnouncerImpl, CallEngagement) -> Unit>>(
             "in the call" to { _, engagement -> engagement.setGroup(true) },
-            "joined or declined here, or ended" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "joined here" to { announcer, _ -> announcer.stopRing(call.callId) },
+            "ended" to { announcer, _ -> announcer.callEnded(call.callId) },
+            "declined, and ended" to { announcer, _ ->
+                announcer.declineRing(call.callId)
+                announcer.callEnded(call.callId)
+            },
+            "declined, and locked" to { announcer, _ ->
+                announcer.declineRing(call.callId)
+                announcer.onLocked()
+            },
+            "locked, and declined after" to { announcer, _ ->
+                announcer.onLocked()
+                announcer.declineRing(call.callId)
+            },
             "locked" to { announcer, _ -> announcer.onLocked() },
         ).forEach { (case, action) ->
             runTest {

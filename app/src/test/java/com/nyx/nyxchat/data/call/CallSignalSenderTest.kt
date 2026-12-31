@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -138,6 +137,38 @@ class CallSignalSenderTest {
         assertEquals(false, sender.canPack(peer))
         verify(navia, never()).packPeerDirectIfOpen(any(), any(), any())
         verify(navia, never()).packDirectIfOpen(any(), any(), any())
+    }
+
+    @Test
+    fun `should say a signal may be with the relay from before its request is written until it is known not to be`() = runTest {
+        val offline = ControlResult.NotSent(ControlResult.NotSent.Reason.FEATURE_NOT_LISTED)
+        val refused = ControlResult.Nacked(NackCode.RATE_LIMITED, null)
+        class Case(val name: String, val answers: List<ControlResult>, val mayBeOut: Boolean)
+        for (case in listOf(
+            Case("taken", listOf(ControlResult.Acked), mayBeOut = true),
+            Case("never left", listOf(offline), mayBeOut = false),
+            Case("refused", listOf(refused), mayBeOut = false),
+            Case("no answer, then no way to send", listOf(ControlResult.TimedOut, offline), mayBeOut = true),
+            Case("no answer, then refused", listOf(ControlResult.ConnectionLost, refused), mayBeOut = true),
+        )) {
+            val control: MediatorControlClient = mock { on { connection } doReturn MutableStateFlow(null) }
+            val answers = ArrayDeque(case.answers)
+            val said = mutableListOf<Boolean>()
+            val whileWritten = mutableListOf<Boolean?>()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
+                whileWritten += said.lastOrNull()
+                answers.removeFirst()
+            }
+            whenever(links.owns(any())).thenReturn(false)
+            val navia: NaviaManager = mock()
+            whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+            whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+
+            CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, signal) { said += it }
+
+            assertEquals(case.name, List(case.answers.size) { true }, whileWritten)
+            assertEquals(case.name, case.mayBeOut, said.last())
+        }
     }
 
     @Test
@@ -327,48 +358,5 @@ class CallSignalSenderTest {
 
             assertEquals("$result", taken, sender.ringGroup(GroupRingSender.Ring("g", "c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32)), ttlS = 31))
         }
-    }
-
-    @Test
-    fun `an offer on the main socket asks for a dismiss and is remembered by its relay id, and no other relay asks`() = runTest {
-        val control: MediatorControlClient = mock()
-        whenever(control.connectionId).thenReturn(7)
-        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
-        whenever(links.owns(any())).thenReturn(false)
-        val navia: NaviaManager = mock()
-        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
-        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
-        val routes = CallRoutes()
-        val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState(), routes = routes)
-        val member = GroupRingSender.Ring("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32))
-
-        sender.send(peer, offer)
-        sender.send(peer, signal)
-        sender.ringGroup(member, ttlS = 31)
-
-        val members = argumentCaptor<JSONObject>()
-        val ids = argumentCaptor<String>()
-        verify(control, times(3)).request(any(), any(), members.capture(), ids.capture(), anyOrNull(), any())
-        assertEquals(true, members.firstValue.get("dismiss"))
-        assertFalse("an end", members.secondValue.has("dismiss"))
-        assertFalse("a group ring", members.thirdValue.has("dismiss"))
-        assertEquals(offer.callId, routes.dismissedOffer(ids.firstValue, 7))
-        assertNull(routes.dismissedOffer(ids.secondValue, 7))
-    }
-
-    @Test
-    fun `an offer on a mailbox link asks for no dismiss`() = runTest {
-        val navia: NaviaManager = mock()
-        whenever(navia.packPeerDirectIfOpen(any(), eq(peer.ourDid), any())).thenReturn(PeerDirectPacked(peer.ourDid, """{"protected":"x"}"""))
-        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
-        whenever(links.owns(peer.ourDid)).thenReturn(true)
-        whenever(links.dial(peer.ourDid)).thenReturn(true)
-        whenever(links.request(eq(peer.ourDid), any(), any(), any(), any())).thenReturn(ControlReply(ControlResult.Acked, 1))
-
-        CallSignalSender(mock(), navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, offer)
-
-        val members = argumentCaptor<JSONObject>()
-        verify(links).request(eq(peer.ourDid), any(), any(), members.capture(), any())
-        assertFalse(members.firstValue.has("dismiss"))
     }
 }
