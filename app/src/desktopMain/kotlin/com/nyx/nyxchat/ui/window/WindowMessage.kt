@@ -58,7 +58,11 @@ import com.nyx.nyxchat.ui.chat.components.ReactionPickerBar
 import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
+import com.nyx.nyxchat.ui.components.GlassHaze
+import com.nyx.nyxchat.ui.components.GlassOver
 import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.ui.components.glassGround
+import com.nyx.nyxchat.ui.components.rememberGlassHaze
 import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -78,13 +82,14 @@ private val HoverGap = 8.dp
 /**
  * One message of the window: a press of the secondary button opens its menu at the pointer, and while the pointer is over
  * the row a few buttons stand at the free side of its bubble. It also takes the keyboard, where the menu key opens the menu
- * and [stop] says where Tab and the arrows lead.
+ * and [stop] says where Tab and the arrows lead. The buttons blur what [ground] holds and the message itself.
  */
 @Composable
 internal fun WindowMessage(
     menu: (() -> MessageMenuUi?)?,
     own: Boolean,
     stop: MessageStop = remember { MessageStop() },
+    ground: GlassHaze = rememberGlassHaze(),
     content: @Composable (onMenu: (() -> Unit)?) -> Unit,
 ) {
     val window = LocalWindowMenu.current
@@ -98,19 +103,21 @@ internal fun WindowMessage(
     val focusManager = LocalFocusManager.current
     val rim = NyxTheme.colors.content
     val openAt = remember(window, label) {
-        { at: Offset? ->
+        { at: Offset?, towardsStart: Boolean ->
             val ui = current?.invoke()
             val anchor = place.anchor()
-            if (ui != null && anchor != null) window.showMessageMenu(label, ui, anchor, at)
+            if (ui != null && anchor != null) window.showMessageMenu(label, ui, anchor, at, towardsStart)
         }
     }
-    val openMenu = remember(openAt) { { openAt(place.pointerInRoot()) } }
-    val openReactions = remember(window, label) {
+    val openMenu = remember(openAt) { { openAt(place.pointerInRoot(), false) } }
+    // The buttons stand beside the bubble, and what they open goes back over it
+    val openMore = remember(openAt, own) { { openAt(place.pointerInRoot(), !own) } }
+    val openReactions = remember(window, label, own) {
         {
             val choices = current?.invoke()?.reactions
             val anchor = place.anchor()
             if (choices != null && anchor != null) {
-                window.show(label, anchor, MessageMenuWidth, place.pointerInRoot(), above = { QuickReactions(choices, window::close) }, content = null)
+                window.show(label, anchor, MessageMenuWidth, place.pointerInRoot(), towardsStart = !own, above = { QuickReactions(choices, window::close) }, content = null)
             }
         }
     }
@@ -133,10 +140,14 @@ internal fun WindowMessage(
 
     Layout(
         content = {
-            Box(propagateMinConstraints = true) {
+            Box(if (hovered) Modifier.glassGround(ground, layer = 1f) else Modifier, propagateMinConstraints = true) {
                 CompositionLocalProvider(LocalBubbleModifier provides bubble) { content(openMenu.takeIf { menu != null }) }
             }
-            if (hovered) menu?.invoke()?.let { HoverButtons(it, openReactions, openMenu) }
+            if (hovered) {
+                menu?.invoke()?.let {
+                    GlassOver(ground) { HoverButtons(it, openReactions, openMore) }
+                }
+            }
         },
         modifier = Modifier
             .onGloballyPositioned { place.row = it }
@@ -146,7 +157,7 @@ internal fun WindowMessage(
                     Modifier
                 } else {
                     // Its own focus only: a link or a picture inside has its own
-                    Modifier.onFocusChanged { focused = it.isFocused }.onMenuKey { openAt(null) }.focusable()
+                    Modifier.onFocusChanged { focused = it.isFocused }.onMenuKey { openAt(null, false) }.focusable()
                 },
             )
             .hoverable(hover)
@@ -273,8 +284,8 @@ private fun QuickReactions(choices: ReactionChoicesUi, close: () -> Unit) {
     )
 }
 
-private fun WindowMenuState.showMessageMenu(label: String, ui: MessageMenuUi, anchor: MenuAnchor, at: Offset?) {
-    show(label, anchor, MessageMenuWidth, at, above = ui.reactions?.let { { QuickReactions(it, ::close) } }) {
+private fun WindowMenuState.showMessageMenu(label: String, ui: MessageMenuUi, anchor: MenuAnchor, at: Offset?, towardsStart: Boolean) {
+    show(label, anchor, MessageMenuWidth, at, towardsStart, above = ui.reactions?.let { { QuickReactions(it, ::close) } }) {
         ui.onReply?.let { WindowMenuItem(NyxIcons.ArrowBackUp, stringResource(R.string.chat_reply_action), it) }
         ui.actions.filter { it != MessageAction.DELETE }.forEach { action ->
             WindowMenuItem(action.icon(), stringResource(action.labelRes()), { ui.onAction(action) })

@@ -82,6 +82,9 @@ interface RatchetPeerDirectory {
      */
     suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) = Unit
 
+    /** Whether [did] is a device DID that was removed: no record of it is written again. */
+    suspend fun isRetired(did: String): Boolean = false
+
     /** Whether [did] is a root of this account: a device of ours is not a peer whose list generation starts. */
     suspend fun isOwnRoot(did: String): Boolean = false
 }

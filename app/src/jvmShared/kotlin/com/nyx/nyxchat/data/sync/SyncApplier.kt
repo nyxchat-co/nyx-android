@@ -66,6 +66,7 @@ class SyncApplier internal constructor(
             return
         }
         val receiverIsMain = directory.isMain()
+        val late = LinkedHashSet<String>()
         var untaken: LevelNotTaken? = null
         for (item in SyncWire.parse(body)) {
             if (!SyncRules.mayTravel(item.t, senderIsMain = device.main, receiverIsMain = receiverIsMain)) {
@@ -81,11 +82,12 @@ class SyncApplier internal constructor(
                 continue
             }
             try {
-                take(device, item)
+                take(device, item)?.let(late::add)
             } catch (e: LevelNotTaken) {
                 untaken = e
             }
         }
+        if (late.isNotEmpty()) store.tellOfLate(late)
         // Thrown with the rest of the frame in: the journal runs the frame again, a bounded number of times, and every item is idempotent
         untaken?.let { throw it }
     }
@@ -97,6 +99,7 @@ class SyncApplier internal constructor(
      */
     private suspend fun applyInConversation(conversation: String, body: Any?) {
         val receiverIsMain = directory.isMain()
+        val late = LinkedHashSet<String>()
         for (item in SyncWire.parse(body)) {
             val conv = when (item) {
                 is SyncItem.Sent -> item.conv
@@ -114,20 +117,23 @@ class SyncApplier internal constructor(
                 Logger.w(TAG, "Sync item dropped: a member list from a linked device")
                 continue
             }
-            take(null, item)
+            take(null, item)?.let(late::add)
         }
+        if (late.isNotEmpty()) store.tellOfLate(late)
     }
 
-    private suspend fun take(device: OwnDeviceEntity?, item: SyncItem) {
+    /** Applies [item]; returns the chat that got a message late with it ([SyncStore.deliverReceived]). */
+    private suspend fun take(device: OwnDeviceEntity?, item: SyncItem): String? {
         when (item) {
+            is SyncItem.Recv -> return store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
             is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
-            is SyncItem.Recv -> store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
             is SyncItem.Read -> store.markRead(item.conv, item.until)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
             is SyncItem.Settings -> takeSettings(device, item)
             is SyncItem.Other -> device?.let { others(it, item) }
         }
+        return null
     }
 
     private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings) {

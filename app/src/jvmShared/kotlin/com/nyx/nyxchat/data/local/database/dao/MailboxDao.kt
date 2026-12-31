@@ -181,8 +181,10 @@ interface MailboxDao {
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') AND x.deleted_at IS NULL AND " +
             "(x.timestamp > m.last_auth_at OR x.timestamp <= :now - $OWED_AGE_MS) AND x.timestamp <= :now) " +
-            "OR EXISTS (SELECT 1 FROM sync_outbox s WHERE json_extract(s.item, '$.via[0]') = m.did AND " +
-            "(s.queued_at > m.last_auth_at OR s.queued_at <= :now - $OWED_AGE_MS) AND s.queued_at <= :now) " +
+            // Only what was written here keeps a mailbox to leave from. The queue is read once for all mailboxes, not once for each
+            "OR m.did IN (SELECT w.did FROM sync_outbox s CROSS JOIN mailboxes w ON w.did = json_extract(s.item, '$.via[0]') " +
+            "WHERE s.queued_at <= :now AND json_extract(s.item, '$.t') = 'sent' AND " +
+            "(s.queued_at > w.last_auth_at OR s.queued_at <= :now - $OWED_AGE_MS)) " +
             // An invite waiting for its turn goes from our DID in the invitee's chat, whose participants Gson writes with an escaped '='
             "OR EXISTS (SELECT 1 FROM group_invites i JOIN conversations c ON c.id = m.conversation AND c.type = 'DIRECT' " +
             "WHERE i.status = 'QUEUED' AND instr(replace(c.participants, '\\u003d', '='), '\"' || i.invitee_pairwise_did || '\"') > 0 AND " +
@@ -203,7 +205,7 @@ interface MailboxDao {
     suspend fun startedDownloads(now: Long): List<StartedDownload>
 
     /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
-    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.via[0]') = :did")
+    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.t') = 'sent' AND json_extract(item, '$.via[0]') = :did")
     suspend fun owesSync(did: String): Boolean
 
     /** The linked devices of the contact of [conversation] still have to hear of its move. A row of `sync_revs`, as [markQuietMove] is. */

@@ -61,7 +61,7 @@ class IncomingReactionHandler @Inject constructor(
             }
             val outcome: ControlOutcome = repository.applyReaction(resolved.conversation.id, from, frame, body.toString())
             Logger.d(TAG, "Reaction ${outcome.name.lowercase()}")
-            if (outcome == ControlOutcome.APPLIED && frame.targetSender == resolved.ourDid && from != resolved.ourDid) announce(resolved.conversation, frame)
+            if (outcome == ControlOutcome.APPLIED && frame.targetSender == resolved.ourDid && from != resolved.ourDid && !InboundSync.isLate(json)) announce(resolved.conversation, frame)
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {

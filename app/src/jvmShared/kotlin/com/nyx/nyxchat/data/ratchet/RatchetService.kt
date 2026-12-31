@@ -370,6 +370,16 @@ class RatchetService internal constructor(
         heldUntil.remove(ourDid to peerDid)
     }
 
+    /** Drops every session and peer record with [peerDid], a device DID of ours that was removed from the account. */
+    suspend fun forgetDevice(peerDid: String) {
+        transaction {
+            dao.deleteSessionsWith(peerDid)
+            dao.deletePeersWith(peerDid)
+        }
+        initTakenAt.keys.removeAll { it.second == peerDid }
+        heldUntil.keys.removeAll { it.second == peerDid }
+    }
+
     // receive
 
     /**
@@ -685,6 +695,8 @@ class RatchetService internal constructor(
         // A restore tells every peer once, whatever was sent before; every other reason is limited
         val limited = reason != InitReason.RESTORED
         val bundle = transaction {
+            // A record written for a removed device would make it a known peer again
+            if (directory.isRetired(peerDid)) return@transaction null
             val peer = dao.getPeer(ourDid, peerDid)
             if (limited && peer != null && t - peer.initSentAt < AppConstants.Ratchet.INIT_FAILED_MIN_INTERVAL_MS) return@transaction null
             val minted = mintBundle(ourDid)
@@ -823,8 +835,14 @@ class RatchetService internal constructor(
 
         var newDevice = false
         var limited = false
+        var removed = false
         val accepted = try {
             transaction {
+                // Asked again inside the write: a removal can have run since the sender was judged a peer
+                if (directory.isRetired(peerDid)) {
+                    removed = true
+                    return@transaction false
+                }
                 val peer = dao.getPeer(ourDid, peerDid)
                 if (peer != null && createdTimeSeconds <= peer.lastInitTime) return@transaction false
                 if (moved != null && directory.movedFrom(ourDid, peerDid) != moved) return@transaction false
@@ -863,6 +881,7 @@ class RatchetService internal constructor(
             if (!e.refusesBundle()) throw e
             return InitOutcome.REFUSED_MALFORMED
         }
+        if (removed) return InitOutcome.REFUSED_UNKNOWN_PEER
         if (!accepted) return if (limited) InitOutcome.REFUSED_RATE_LIMITED else InitOutcome.REFUSED_STALE
         initTakenAt[ourDid to peerDid] = t
         ready.tryEmit(SessionReady(ourDid, peerDid))

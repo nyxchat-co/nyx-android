@@ -10,5 +10,5 @@ fun interface SyncFrameApplier {
  * `newCall` says that the message started a group call not known here, which is when the sender's list may not wait.
  */
 fun interface StaleListHandler {
-    suspend fun handleMessage(message: String, newCall: Boolean)
+    suspend fun handleMessage(message: String, newCall: Boolean, tookAway: Boolean)
 }

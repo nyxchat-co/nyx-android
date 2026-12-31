@@ -127,6 +127,7 @@ class MessageRepositoryImplConversationTest {
         verify(conversationDao).deleteConversationById(CONVERSATION_ID)
         // What waits for our other devices of its messages goes with them
         verify(messageDao).deleteSyncCopiesIn(CONVERSATION_ID)
+        verify(messageDao).deleteRelayedDeletesIn(CONVERSATION_ID)
     }
 
     @Test

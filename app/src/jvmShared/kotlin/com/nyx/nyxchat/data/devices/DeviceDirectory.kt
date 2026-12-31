@@ -35,6 +35,14 @@ class DeviceDirectory @Inject constructor(
     /** The linked devices of [root] that are not retired, by DID. The root itself is not among them. */
     override suspend fun linkedOf(root: String): List<String> = dao.linkedDevicesOf(root).map { it.deviceDid }
 
+    override suspend fun rootNaming(did: String): String? {
+        if (isMain()) return null
+        val root = dao.thisDeviceRootOf(did) ?: return null
+        val list = ownList(root) ?: return null
+        // From then on the main device holds the DID
+        return root.takeIf { did in DeviceListBlob.devicesOf(list) }
+    }
+
     /** The DID this device speaks as for our [root]: its own device DID on a linked device, [root] on the main one. */
     suspend fun ourDeviceDid(root: String): String = dao.thisDeviceOf(root) ?: root
 
