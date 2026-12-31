@@ -206,6 +206,17 @@ class StaleListRelayTest {
     }
 
     @Test
+    fun `the name and picture of a person or a group are relayed to a device the sender does not know, and to no other`() = runTest {
+        asMain()
+        linkDevice("d2")
+
+        for (type in listOf(DidCommTypes.PROFILE, DidCommTypes.GROUP_INFO)) check(message(TAG, type = type))
+
+        assertEquals(listOf("recv", "recv"), queuedFor("d2"))
+        assertEquals(emptyList<String>(), queuedFor("d1"))
+    }
+
+    @Test
     fun `a call start from a stale sender sends the list at once, except at Maximum`() = runTest {
         // With no linked device left, as after the only one was removed
         for ((case, level, dl, released) in listOf(Start("stale", false, "stale-tag", 1), Start("stale at Maximum", true, "stale-tag", 0), Start("current", false, TAG, 0))) {

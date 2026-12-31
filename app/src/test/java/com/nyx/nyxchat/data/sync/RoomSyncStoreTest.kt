@@ -265,6 +265,16 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `the relayed name and picture of a person or a group go to their handlers from who sent them`() = runTest {
+        for (type in listOf(DidCommTypes.PROFILE, DidCommTypes.GROUP_INFO)) {
+            clearInvocations(controlHandler)
+            store.deliverReceived("c1", PEER, NOW, inner(body = """{"name":{"rev":2,"value":"Ana"}}""", type = type))
+
+            assertEquals(type, listOf(type, PEER), handedTo("control").let { listOf(it.getString("type"), it.getString("from")) })
+        }
+    }
+
+    @Test
     fun `a relayed message of a type that is no message between two people is dropped`() = runTest {
         for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_END, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
             store.deliverReceived("c1", PEER, NOW, inner(type = type))

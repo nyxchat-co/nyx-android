@@ -199,6 +199,7 @@ with the id and time it came with; a linked device passes nothing on.
   a device that has no chat. A device that still waits for its snapshot files no `contact` item, which 1.0 can send too early.
 - A `contact` item changes a chat the receiver has (a waiting one turned active, a group joined again) only when the main device
   sent it. The main device makes every pairing and joins every group, for a linked device too.
+- The main device relays a `profile` and a `group-info` frame as it relays a message: to a device the sender does not know.
 - A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
