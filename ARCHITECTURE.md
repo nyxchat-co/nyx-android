@@ -168,8 +168,9 @@ ratchet sessions; see "Backup and restore" in [SECURITY.md](SECURITY.md).
 A linked device gets the account from the main device over the mediator, and the message history straight from it over the
 local network, never over a server. `OwedHistory` brings it with nobody asking: as the last stage of the join and, where the
 two did not meet then, in every open session until it is there once. With all chats over Tor, and on a device that 1.0 linked, it
-comes only when the person asks for it. `HistoryFiling` decides which rows are taken, so a history
-that is filed again, or late, adds only what the device has neither shown nor deleted.
+comes only when the person asks for it, one try for each time; the same goes after a history that did not fit on the disk.
+`HistoryFiling` decides which rows are taken, so a history that is filed again, or late, adds only what the device has neither
+shown nor deleted.
 
 ## Security in one paragraph
 

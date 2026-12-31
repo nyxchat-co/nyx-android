@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">휴대폰의 응답을 기다리는 중</string>
     <string name="desktop_history_open">휴대폰에서 Nyx를 열고 열어 두세요.</string>
     <string name="desktop_history_unreachable">휴대폰에 연결할 수 없음</string>
+    <string name="desktop_history_still_there">메시지가 아직 휴대폰에 있습니다</string>
     <string name="desktop_history_hint_mac">휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결하세요. 시스템 설정 > 개인정보 보호 및 보안 > 로컬 네트워크에서 Nyx도 허용하세요.</string>
     <string name="desktop_history_blocked">macOS가 Nyx의 휴대폰 연결을 막고 있음</string>
     <string name="desktop_history_blocked_hint">시스템 설정 > 개인정보 보호 및 보안 > 로컬 네트워크를 열고 Nyx를 허용하세요.</string>

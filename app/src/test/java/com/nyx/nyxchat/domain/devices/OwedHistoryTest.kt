@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,15 +64,23 @@ class OwedHistoryTest {
     /** How long each try would wait for an answer, in seconds. */
     private val waits = mutableListOf<Long>()
 
+    /** Whether the last try may still dial. */
+    private var mayDial = { false }
+
+    /** How long the device slept, which the clock of the tests does not count. */
+    private var sleptMs = 0L
+    private val raising = MutableStateFlow(false)
+
     private fun TestScope.owed(): OwedHistory {
-        wheneverBlocking { fetch.invoke(any(), any(), any()) }.doSuspendableAnswer {
+        wheneverBlocking { fetch.invoke(any(), any(), any(), any()) }.doSuspendableAnswer {
             tries += currentTime / 1_000
             byPerson += it.getArgument<Boolean>(1)
             waits += it.getArgument<Long>(0) / 1_000
-            outcome(it.getArgument(2))
+            mayDial = it.getArgument(2)
+            outcome(it.getArgument(3))
         }
         join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
-        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { routesAt(level) }, { moved }, hold, backgroundScope).apply { start() }
+        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { routesAt(level, raising) }, { moved }, { testScheduler.currentTime + sleptMs }, hold, backgroundScope).apply { start() }
     }
 
     @Test
@@ -264,12 +273,10 @@ class OwedHistoryTest {
     }
 
     @Test
-    fun `a code at hand is dialled again every three seconds while somebody waits, and over Tor or for nobody at the old pace`() {
+    fun `a code at hand is dialled again every three seconds while somebody waits, and for nobody at the old pace`() {
         for (held in listOf(Outcome.Unreachable, Outcome.Blocked)) {
             for ((awaited, at, expected) in listOf(
                 Triple(true, PrivacyLevel.STANDARD, listOf(0L, 3L, 6L, 9L, 12L)),
-                Triple(true, PrivacyLevel.TOR, listOf(0L, 10L)),
-                Triple(true, PrivacyLevel.MAXIMUM, listOf(0L, 10L)),
                 Triple(false, PrivacyLevel.STANDARD, listOf(0L)),
             )) {
                 outcome = { held }
@@ -287,13 +294,12 @@ class OwedHistoryTest {
     }
 
     @Test
-    fun `an ask with no answer is looked after every twenty seconds while somebody waits, and over Tor or for nobody every ten minutes`() {
-        for ((awaited, at, wait) in listOf(Triple(true, PrivacyLevel.STANDARD, 20L), Triple(true, PrivacyLevel.TOR, 600L), Triple(false, PrivacyLevel.STANDARD, 600L))) {
+    fun `an ask with no answer is looked after every twenty seconds while somebody waits, and for nobody every ten minutes`() {
+        for ((awaited, wait) in listOf(true to 20L, false to 600L)) {
             outcome = {
                 delay(waits.last() * 1_000)
                 Outcome.MainAway
             }
-            level.value = at
             waits.clear()
 
             runTest {
@@ -307,10 +313,17 @@ class OwedHistoryTest {
 
     @Test
     fun `with all chats over Tor, and on a device 1_0 linked, nothing is tried by itself and a tap makes one try`() {
-        for ((at, byItself) in listOf(PrivacyLevel.TOR to true, PrivacyLevel.MAXIMUM to true, PrivacyLevel.STANDARD to false)) {
+        for ((at, byItself, rest) in listOf(
+            Triple(PrivacyLevel.TOR, true, HistoryState.ON_TAP),
+            Triple(PrivacyLevel.MAXIMUM, true, HistoryState.ON_TAP),
+            Triple(PrivacyLevel.STANDARD, false, HistoryState.UNSURE),
+        )) {
             level.value = at
             arrival.comesByItself = byItself
-            outcome = { Outcome.Unreachable }
+            outcome = {
+                delay(waits.last() * 1_000)
+                Outcome.MainAway
+            }
             tries.clear()
             byPerson.clear()
 
@@ -320,12 +333,15 @@ class OwedHistoryTest {
                 moved.emit(Unit)
                 advanceTimeBy(60_000)
                 assertTrue("$at", tries.isEmpty())
-                assertEquals(HistoryState.ON_TAP, owed.state.value)
+                assertEquals(rest, owed.state.value)
 
                 owed.tryNow()
+                runCurrent()
+                assertEquals(HistoryState.ASKING, owed.state.value)
+                advanceTimeBy(20_001)
+                assertEquals("$at", rest, owed.state.value)
                 advanceTimeBy(24 * 60 * 60_000L)
                 assertEquals("$at", listOf(true), byPerson)
-                assertEquals(HistoryState.ON_TAP, owed.state.value)
             }
         }
     }
@@ -388,6 +404,97 @@ class OwedHistoryTest {
     }
 
     @Test
+    fun `with all chats over Tor a try dials only while the act it was made for is younger than a code, sleep counted`() = runTest {
+        level.value = PrivacyLevel.TOR
+        outcome = { awaitCancellation() }
+        val owed = owed()
+        runCurrent()
+
+        owed.tryNow()
+        advanceTimeBy(1_000)
+        assertTrue(mayDial())
+        sleptMs = 119_000
+        assertFalse(mayDial())
+
+        owed.tryNow()
+        runCurrent()
+        assertTrue(mayDial())
+    }
+
+    @Test
+    fun `with all chats over Tor another network ends the try of the person, but not a transfer that runs`() {
+        level.value = PrivacyLevel.TOR
+        for (receiving in listOf(false, true)) {
+            outcome = { onReceiving ->
+                if (receiving) onReceiving()
+                awaitCancellation()
+            }
+            tries.clear()
+
+            runTest {
+                val owed = owed()
+                runCurrent()
+                owed.tryNow()
+                runCurrent()
+                moved.emit(Unit)
+                advanceTimeBy(24 * 60 * 60_000L)
+
+                assertEquals(1, tries.size)
+                assertEquals(if (receiving) HistoryState.RECEIVING else HistoryState.ON_TAP, owed.state.value)
+            }
+        }
+    }
+
+    @Test
+    fun `with all chats over Tor a setup that stays open makes one try, and none after the next PIN`() = runTest {
+        level.value = PrivacyLevel.TOR
+        val owed = owed()
+        owed.awaited = true
+        advanceTimeBy(24 * 60 * 60_000L)
+        locked.value = true
+        runCurrent()
+        locked.value = false
+        advanceTimeBy(24 * 60 * 60_000L)
+
+        assertEquals(1, tries.size)
+        assertEquals(HistoryState.ON_TAP, owed.state.value)
+    }
+
+    @Test
+    fun `a raise of the level that is only under way ends the try, and nothing follows by itself until it is over`() = runTest {
+        outcome = { awaitCancellation() }
+        val owed = owed()
+        runCurrent()
+
+        raising.value = true
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(1, tries.size)
+        assertEquals(HistoryState.ON_TAP, owed.state.value)
+
+        raising.value = false
+        runCurrent()
+        assertEquals(2, tries.size)
+    }
+
+    @Test
+    fun `a history with no room for it is not sent again until the person asks`() = runTest {
+        outcome = { Outcome.NoSpace }
+        val owed = owed()
+        owed.awaited = true
+        advanceTimeBy(24 * 60 * 60_000L)
+        locked.value = true
+        runCurrent()
+        locked.value = false
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(1, tries.size)
+        assertEquals(HistoryState.NO_SPACE, owed.state.value)
+
+        owed.tryNow()
+        runCurrent()
+        assertEquals(2, tries.size)
+    }
+
+    @Test
     fun `an erase ends the try and waits for what it still has to put away`() = runTest {
         var ended = false
         outcome = {
@@ -412,7 +519,9 @@ class OwedHistoryTest {
     fun `the state says what the messages wait for`() {
         for ((ended, state) in listOf(
             Outcome.MainAway to HistoryState.WAITING,
-            Outcome.Failed to HistoryState.WAITING,
+            Outcome.Failed to HistoryState.FAILED,
+            Outcome.NoSpace to HistoryState.NO_SPACE,
+            Outcome.Refused to HistoryState.UNREACHABLE,
             Outcome.NotOnNetwork to HistoryState.UNREACHABLE,
             Outcome.Unreachable to HistoryState.UNREACHABLE,
             Outcome.Blocked to HistoryState.BLOCKED,

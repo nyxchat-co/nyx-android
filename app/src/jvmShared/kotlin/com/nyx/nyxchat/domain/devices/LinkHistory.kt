@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
@@ -123,7 +124,7 @@ class FetchHistoryUseCase @Inject constructor(
         /** This device has no main device to ask. */
         NoMainDevice,
 
-        /** The main device has not answered yet. The ask stands, and the next call waits for its answer. */
+        /** The main device has not answered yet, or not in time to be dialled. The ask stands, and the next call waits for its answer. */
         MainAway,
 
         /** The main device could not listen, or this device is on no local network. */
@@ -135,17 +136,30 @@ class FetchHistoryUseCase @Inject constructor(
         /** As [Unreachable], and it was the system of this device that let no connection out. */
         Blocked,
 
+        /** Nobody listens under the code any more: the main device closed the session it opened for this one. */
+        Refused,
+
         /** The transfer broke off, or what came could not be filed. */
         Failed,
+
+        /** This device has no room for the history. */
+        NoSpace,
     }
 
     /**
      * One try, which waits up to [answerWithinMs] for the main device to answer; [onReceiving] is called once the history is on its way. It is
-     * [byPerson] while a person waits for it. A device that is on no local network could not dial, and asks for nothing.
+     * [byPerson] while a person waits for it. A device that is on no local network could not dial, and asks for nothing. Nothing is
+     * dialled once [mayDial] is false, and a code that came too late for it is kept for the next call.
      */
-    suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, onReceiving: () -> Unit = {}): Outcome {
+    suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, mayDial: () -> Boolean = { true }, onReceiving: () -> Unit = {}): Outcome {
         if (!sessions.hasLocalNetwork()) return Outcome.NotOnNetwork
-        held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
+        val outcome = attempt(answerWithinMs, byPerson, mayDial, onReceiving)
+        // Once: a main device that keeps answering with dead codes is left alone like one that cannot listen
+        return if (outcome == Outcome.Refused) attempt(answerWithinMs, byPerson, mayDial, onReceiving) else outcome
+    }
+
+    private suspend fun attempt(answerWithinMs: Long, byPerson: Boolean, mayDial: () -> Boolean, onReceiving: () -> Unit): Outcome {
+        held?.takeIf { it.isLive() }?.let { return dial(it, mayDial, onReceiving) }
         while (true) {
             val begun = elapsed.elapsedMs()
             if (!ask(byPerson)) return Outcome.NoMainDevice
@@ -157,7 +171,7 @@ class FetchHistoryUseCase @Inject constructor(
                     val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
                     // One that lay here past its life is no answer to this try
                     val code = Code(qr, reply.atMs)
-                    if (code.isLive()) return dial(code, onReceiving)
+                    if (code.isLive()) return dial(code, mayDial, onReceiving)
                 }
                 RootRequests.Reply.NoMainDevice -> return Outcome.NoMainDevice
                 RootRequests.Reply.TimedOut -> return Outcome.MainAway
@@ -180,7 +194,8 @@ class FetchHistoryUseCase @Inject constructor(
 
     private fun isAsked(): Boolean = arrival.ask?.let { clock() - it.atMs in 0..ASK_STANDS_MS } == true
 
-    private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
+    private suspend fun dial(code: Code, mayDial: () -> Boolean, onReceiving: () -> Unit): Outcome {
+        if (!mayDial()) return Outcome.MainAway.also { held = code }
         held = null
         running.incrementAndGet()
         val begun = elapsed.elapsedMs()
@@ -192,6 +207,7 @@ class FetchHistoryUseCase @Inject constructor(
                 TransferFailure.InvalidQr -> Outcome.NotOnNetwork
                 TransferFailure.Unreachable -> Outcome.Unreachable.also { held = code }
                 TransferFailure.Blocked -> Outcome.Blocked.also { held = code }
+                TransferFailure.Refused -> Outcome.Refused
                 else -> Outcome.Failed
             }
         } finally {
@@ -220,7 +236,7 @@ class FetchHistoryUseCase @Inject constructor(
             } finally {
                 link.key.fill(0)
             }
-            if (filed !is BackupResult.Success) return@coroutineScope Outcome.Failed
+            if (filed is BackupResult.Failed) return@coroutineScope if (filed.failure == BackupFailure.NoSpace) Outcome.NoSpace else Outcome.Failed
             messages.applyParked()
             arrival.markArrived()
             log("received and filed", begun)

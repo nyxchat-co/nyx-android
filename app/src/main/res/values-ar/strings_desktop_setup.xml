@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">في انتظار رد هاتفك</string>
     <string name="desktop_history_open">افتح Nyx على هاتفك وأبقِه مفتوحًا.</string>
     <string name="desktop_history_unreachable">تعذّر الوصول إلى هاتفك</string>
+    <string name="desktop_history_still_there">لا تزال رسائلك على هاتفك</string>
     <string name="desktop_history_hint_mac">صِل هاتفك وهذا الكمبيوتر بشبكة Wi-Fi نفسها. واسمح أيضًا لـ Nyx من إعدادات النظام > الخصوصية والأمن > الشبكة المحلية.</string>
     <string name="desktop_history_blocked">يمنع macOS تطبيق Nyx من الوصول إلى هاتفك</string>
     <string name="desktop_history_blocked_hint">افتح إعدادات النظام > الخصوصية والأمن > الشبكة المحلية واسمح لـ Nyx.</string>

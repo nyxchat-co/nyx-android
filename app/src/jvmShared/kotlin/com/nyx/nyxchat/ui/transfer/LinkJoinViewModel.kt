@@ -122,7 +122,10 @@ class LinkJoinViewModel @Inject constructor(
         shown.value = isShown
     }
 
-    /** Into the app without the messages; [OwedHistory] goes on by itself. */
+    /** The person asks for the messages again, where they do not come by themselves. */
+    fun onMessagesClicked() = owed.tryNow()
+
+    /** Into the app without the messages; [OwedHistory] goes on from there. */
     fun onLaterClicked() = goHome()
 
     private fun goHome() {

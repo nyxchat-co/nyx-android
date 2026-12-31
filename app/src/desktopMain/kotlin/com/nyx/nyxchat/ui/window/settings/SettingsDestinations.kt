@@ -55,7 +55,7 @@ fun NavGraphBuilder.windowSettingsDestinations(
         AboutPage(viewModel, onLicences = { navigationHandler.navigate(Destinations.LICENCES) { launchSingleTop = true } }, back = back())
     }
 
-    pastPin(SettingsTopic.COMPUTER.route) { ComputerPage(hiltViewModel(), back()) }
+    pastPin(SettingsTopic.COMPUTER.route) { ComputerPage(hiltViewModel(), hiltViewModel(), back()) }
 
     pastPin(Destinations.TOR_ADVANCED) {
         val privacy = remember(it) { navigation.getBackStackEntry(Destinations.TOR_SETTINGS) }

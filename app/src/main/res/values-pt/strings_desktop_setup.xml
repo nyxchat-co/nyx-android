@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">Aguardando a resposta do telefone</string>
     <string name="desktop_history_open">Abra o Nyx no telefone e mantenha-o aberto.</string>
     <string name="desktop_history_unreachable">Não é possível acessar o telefone</string>
+    <string name="desktop_history_still_there">Suas mensagens ainda estão no telefone</string>
     <string name="desktop_history_hint_mac">Conecte o telefone e este computador à mesma rede Wi-Fi. Permita também o Nyx em Definições do sistema > Privacidade e segurança > Rede local.</string>
     <string name="desktop_history_blocked">O macOS impede que o Nyx acesse o telefone</string>
     <string name="desktop_history_blocked_hint">Abra Definições do sistema > Privacidade e segurança > Rede local e permita o Nyx.</string>

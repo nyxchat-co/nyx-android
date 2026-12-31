@@ -270,12 +270,41 @@ class FetchHistoryUseCaseTest {
     }
 
     @Test
-    fun `a history that cannot be filed has not arrived`() = runTest {
-        mainAnswers(code(qrText(1)))
-        whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(BackupResult.Failed(BackupFailure.Corrupt))
-        receiver.confirm()
+    fun `a code nobody listens under any more is dropped and another asked for at once, but not a third`() = runTest {
+        val second = qrText(2)
+        mainAnswers(code(qrText(1)), code(second))
+        receiver.connectError = TransferException(TransferFailure.Refused)
 
-        assertEquals(Outcome.Failed, fetch())
+        assertEquals(Outcome.Refused, fetch())
+
+        verify(requests, times(2)).askForHistory(any(), any())
+        assertEquals(second, receiver.scanned)
+        clearInvocations(requests)
+        fetch()
+        verify(requests, times(2)).askForHistory(any(), any())
+    }
+
+    @Test
+    fun `a code that comes too late to be dialled is kept for the next try`() = runTest {
+        mainAnswers(code(qrText(1)))
+        receiver.connectError = TransferException(TransferFailure.Unreachable)
+
+        assertEquals(Outcome.MainAway, useCase(100, byPerson = true, mayDial = { false }))
+        assertNull(receiver.scanned)
+
+        assertEquals(Outcome.Unreachable, fetch())
+        verify(requests, times(1)).askForHistory(any(), any())
+    }
+
+    @Test
+    fun `a history that cannot be filed has not arrived, and a full disk is told apart`() = runTest {
+        for ((failure, outcome) in listOf(BackupFailure.Corrupt to Outcome.Failed, BackupFailure.NoSpace to Outcome.NoSpace)) {
+            mainAnswers(code(qrText(1)))
+            whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(BackupResult.Failed(failure))
+            receiver.confirm()
+
+            assertEquals(outcome, fetch())
+        }
 
         assertFalse(arrival.arrived)
         assertTrue(receiver.cancelled)

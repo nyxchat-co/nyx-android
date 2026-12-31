@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">در انتظار پاسخ گوشی</string>
     <string name="desktop_history_open">Nyx را روی گوشی باز کنید و باز نگه دارید.</string>
     <string name="desktop_history_unreachable">گوشی در دسترس نیست</string>
+    <string name="desktop_history_still_there">پیام‌های شما هنوز روی گوشی هستند</string>
     <string name="desktop_history_hint_mac">گوشی و این رایانه را به یک شبکهٔ Wi-Fi وصل کنید. همچنین در System Settings > Privacy &amp; Security > Local Network به Nyx اجازه دهید.</string>
     <string name="desktop_history_blocked">macOS نمی‌گذارد Nyx به گوشی دسترسی پیدا کند</string>
     <string name="desktop_history_blocked_hint">در System Settings > Privacy &amp; Security > Local Network به Nyx اجازه دهید.</string>

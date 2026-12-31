@@ -103,12 +103,14 @@ class DesignExportTest {
             "messages-waiting" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.WAITING),
             "messages-unreachable" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.UNREACHABLE),
             "messages-blocked" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.BLOCKED),
+            "messages-on-click" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.ON_TAP),
+            "messages-no-space" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.NO_SPACE),
             "failed" to LinkJoinUiState(step = JoinStep.FAILED),
             "outdated" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.OUTDATED),
             "no-space" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.NO_SPACE),
         ) + LinkRefusal.entries.map { "refused-${it.name.lowercase()}" to LinkJoinUiState(step = JoinStep.REFUSED, refusal = it) }) {
             setupShot("link", state, "LinkWindow", "Joining an existing account as a linked device: the code the main device scans, then the account on its way, or why it does not come.") {
-                LinkWindowContent(ui, {}, {}, {}, {})
+                LinkWindowContent(ui, {}, {}, {}, {}, {})
             }
         }
     }

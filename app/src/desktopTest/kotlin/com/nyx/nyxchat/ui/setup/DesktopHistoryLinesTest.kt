@@ -19,11 +19,16 @@ class DesktopHistoryLinesTest {
             ),
             DesktopHistoryLines(R.string.desktop_history_unreachable, R.string.desktop_history_hint).let { Triple(false, it, it) },
         )) {
+            val stillThere = DesktopHistoryLines(R.string.desktop_history_still_there, unreachable.hint)
             val expected = mapOf(
                 null to waiting,
                 HistoryState.TRYING to waiting,
                 HistoryState.WAITING to waiting,
-                HistoryState.ON_TAP to waiting,
+                HistoryState.ASKING to waiting,
+                HistoryState.ON_TAP to stillThere,
+                HistoryState.UNSURE to stillThere,
+                HistoryState.FAILED to DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_history_open),
+                HistoryState.NO_SPACE to DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_setup_no_space),
                 HistoryState.UNREACHABLE to unreachable,
                 HistoryState.BLOCKED to blocked,
                 HistoryState.RECEIVING to receiving,

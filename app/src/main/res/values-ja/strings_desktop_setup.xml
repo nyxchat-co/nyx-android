@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">スマートフォンの応答を待っています</string>
     <string name="desktop_history_open">スマートフォンでNyxを開き、開いたままにしてください。</string>
     <string name="desktop_history_unreachable">スマートフォンに接続できません</string>
+    <string name="desktop_history_still_there">メッセージはまだスマートフォンにあります</string>
     <string name="desktop_history_hint_mac">スマートフォンとこのパソコンを同じWi-Fiネットワークに接続してください。また、システム設定 > プライバシーとセキュリティ > ローカルネットワークでNyxを許可してください。</string>
     <string name="desktop_history_blocked">macOSがNyxからスマートフォンへの接続を止めています</string>
     <string name="desktop_history_blocked_hint">システム設定 > プライバシーとセキュリティ > ローカルネットワークを開き、Nyxを許可してください。</string>

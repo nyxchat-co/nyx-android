@@ -60,6 +60,7 @@
     <string name="desktop_computer_linked">Это связанное устройство. Устройства добавляются и удаляются на телефоне.</string>
     <string name="desktop_history_banner">Сообщения придут, когда телефон и этот компьютер будут в одной сети Wi-Fi. Нажмите, чтобы попробовать сейчас.</string>
     <string name="desktop_history_on_tap">Ваши сообщения ещё на телефоне. Откройте на нём Nyx, подключите телефон и этот компьютер к одной сети Wi-Fi и нажмите здесь.</string>
+    <string name="desktop_history_title">История сообщений</string>
     <string name="desktop_unlink_computer">Отвязать этот компьютер</string>
     <string name="desktop_unlink_description">Nyx выйдет из вашей учётной записи и сотрёт себя здесь. На телефоне всё останется.</string>
     <string name="desktop_unlink_title">Отвязать этот компьютер?</string>

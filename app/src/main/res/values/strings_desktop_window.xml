@@ -60,6 +60,7 @@
     <string name="desktop_computer_linked">This is a linked device. Devices are added and removed on your phone.</string>
     <string name="desktop_history_banner">Your messages arrive when your phone and this computer are on the same Wi-Fi network. Click to try now.</string>
     <string name="desktop_history_on_tap">Your messages are still on your phone. Open Nyx there, connect it and this computer to the same Wi-Fi network and click here.</string>
+    <string name="desktop_history_title">Message history</string>
     <string name="desktop_unlink_computer">Unlink this computer</string>
     <string name="desktop_unlink_description">Nyx leaves your account and erases itself here. Your phone keeps everything.</string>
     <string name="desktop_unlink_title">Unlink this computer?</string>

@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">Čeka se odgovor telefona</string>
     <string name="desktop_history_open">Otvori Nyx na telefonu i drži ga otvorenog.</string>
     <string name="desktop_history_unreachable">Telefon nije dostupan</string>
+    <string name="desktop_history_still_there">Poruke su još na telefonu</string>
     <string name="desktop_history_hint_mac">Poveži telefon i ovaj računar na istu Wi-Fi mrežu. Dozvoli i Nyx u System Settings > Privacy &amp; Security > Local Network.</string>
     <string name="desktop_history_blocked">macOS ne da Nyx-u da dođe do telefona</string>
     <string name="desktop_history_blocked_hint">Otvori System Settings > Privacy &amp; Security > Local Network i dozvoli Nyx.</string>

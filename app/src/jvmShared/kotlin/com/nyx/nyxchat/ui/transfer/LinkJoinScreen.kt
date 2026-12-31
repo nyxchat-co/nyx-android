@@ -104,7 +104,7 @@ fun LinkJoinScreen(
 
             state.step == JoinStep.DONE -> {
                 val lines = linkedHistoryLines(state.history)
-                ProgressPanel(stringResource(lines.stage))
+                if (state.history?.isLeftToPerson == true) ErrorLine(stringResource(lines.stage)) else ProgressPanel(stringResource(lines.stage))
                 lines.hint?.let { hint ->
                     Text(
                         text = stringResource(hint),
@@ -112,6 +112,9 @@ fun LinkJoinScreen(
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                }
+                if (state.history?.isLeftToPerson == true) {
+                    GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::onMessagesClicked, fillMaxWidth = true, size = ButtonSize.Medium)
                 }
                 if (state.canGoOn) {
                     FlatButton(text = stringResource(R.string.linked_history_later), onClick = viewModel::onLaterClicked, fillMaxWidth = true, size = ButtonSize.Medium)
@@ -162,8 +165,11 @@ fun LinkJoinScreen(
 internal data class HistoryLines(val stage: Int, val hint: Int?)
 
 internal fun linkedHistoryLines(history: HistoryState?): HistoryLines = when (history) {
-    null, HistoryState.TRYING, HistoryState.WAITING, HistoryState.ON_TAP -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
+    null, HistoryState.TRYING, HistoryState.ASKING, HistoryState.WAITING -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
     HistoryState.UNREACHABLE, HistoryState.BLOCKED -> HistoryLines(R.string.linked_history_unreachable, R.string.linked_history_hint)
+    HistoryState.ON_TAP, HistoryState.UNSURE -> HistoryLines(R.string.linked_history_still_there, R.string.linked_history_hint)
+    HistoryState.FAILED -> HistoryLines(R.string.linked_history_failed, R.string.linked_history_open)
+    HistoryState.NO_SPACE -> HistoryLines(R.string.linked_history_failed, R.string.backup_error_no_space)
     HistoryState.RECEIVING, HistoryState.SETTLED -> HistoryLines(R.string.linked_history_receiving, null)
 }
 

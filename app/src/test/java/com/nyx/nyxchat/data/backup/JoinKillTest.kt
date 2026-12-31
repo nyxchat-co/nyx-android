@@ -284,13 +284,13 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         }
         private val arrival = StoredHistoryArrival(preferences)
         private val fetch: FetchHistoryUseCase = mock {
-            onBlocking { invoke(any(), any(), any()) } doSuspendableAnswer {
+            onBlocking { invoke(any(), any(), any(), any()) } doSuspendableAnswer {
                 reach(Kill.HISTORY)
                 arrival.markArrived()
                 FetchHistoryUseCase.Outcome.Done
             }
         }
-        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { routesAt() }, { emptyFlow() }, BackupWorkHold(), scope)
+        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { routesAt() }, { emptyFlow() }, { 0L }, BackupWorkHold(), scope)
 
         /** The stage after the join; what is left of it goes on in every open session. */
         suspend fun bringHistory() {

@@ -20,6 +20,7 @@
     <string name="desktop_history_waiting">Ждём ответа телефона</string>
     <string name="desktop_history_open">Откройте Nyx на телефоне и не закрывайте.</string>
     <string name="desktop_history_unreachable">Телефон недоступен</string>
+    <string name="desktop_history_still_there">Ваши сообщения ещё на телефоне</string>
     <string name="desktop_history_hint_mac">Подключите телефон и этот компьютер к одной сети Wi-Fi. Также разрешите доступ для Nyx: Системные настройки > Конфиденциальность и безопасность > Локальная сеть.</string>
     <string name="desktop_history_blocked">macOS не даёт Nyx связаться с телефоном</string>
     <string name="desktop_history_blocked_hint">Откройте Системные настройки > Конфиденциальность и безопасность > Локальная сеть и разрешите доступ для Nyx.</string>

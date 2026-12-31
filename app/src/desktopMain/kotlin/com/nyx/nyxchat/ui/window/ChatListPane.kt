@@ -194,7 +194,13 @@ fun ChatListPane(
                 state.isLoadingConversations -> CenteredProgress(color = NyxTheme.colors.content)
                 state.hasNoConversationsAtAll -> Said(stringResource(R.string.desktop_no_chats_title), stringResource(R.string.desktop_no_chats))
                 else -> Column {
-                    HistoryBanner(historyBanner, waiting = R.string.desktop_history_banner, onTap = R.string.desktop_history_on_tap)
+                    HistoryBanner(
+                        historyBanner,
+                        waiting = R.string.desktop_history_banner,
+                        onTap = R.string.desktop_history_on_tap,
+                        asking = R.string.desktop_history_waiting,
+                        noSpace = R.string.desktop_setup_no_space,
+                    )
                     MoveBanner(moveBanner)
                     if (state.shouldShowFilters) Filters(state.currentFilter, viewModel::onFilterSelected)
                     Chats(state, selection.selectedIds, openChatId, viewModel, onArchive)

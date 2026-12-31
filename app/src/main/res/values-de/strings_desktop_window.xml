@@ -58,6 +58,7 @@
     <string name="desktop_computer_linked">Das ist ein verknüpftes Gerät. Geräte werden auf deinem Telefon hinzugefügt und entfernt.</string>
     <string name="desktop_history_banner">Deine Nachrichten kommen an, wenn dein Telefon und dieser Computer im selben WLAN sind. Klicke, um es jetzt zu versuchen.</string>
     <string name="desktop_history_on_tap">Deine Nachrichten sind noch auf deinem Telefon. Öffne dort Nyx, verbinde es und diesen Computer mit demselben WLAN und klicke hier.</string>
+    <string name="desktop_history_title">Nachrichtenverlauf</string>
     <string name="desktop_unlink_computer">Diesen Computer trennen</string>
     <string name="desktop_unlink_description">Nyx verlässt dein Konto und löscht sich hier. Auf deinem Telefon bleibt alles erhalten.</string>
     <string name="desktop_unlink_title">Diesen Computer trennen?</string>

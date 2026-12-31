@@ -52,10 +52,13 @@
     <string name="linked_history_waiting">Čeka se odgovor glavnog uređaja</string>
     <string name="linked_history_open">Otvori Nyx na glavnom uređaju i drži ga otvorenog.</string>
     <string name="linked_history_unreachable">Glavni uređaj nije dostupan</string>
+    <string name="linked_history_still_there">Poruke su još na glavnom uređaju</string>
+    <string name="linked_history_failed">Poruke nisu stigle</string>
     <string name="linked_history_hint">Otvori Nyx na glavnom uređaju i poveži oba uređaja na istu Wi-Fi mrežu.</string>
     <string name="linked_history_later">Preuzmi kasnije</string>
     <string name="linked_history_banner">Poruke stižu kad glavni i ovaj uređaj budu na istoj Wi-Fi mreži. Dodirni da probaš odmah.</string>
     <string name="linked_history_on_tap">Poruke su još na glavnom uređaju. Otvori Nyx na njemu, poveži oba uređaja na istu Wi-Fi mrežu i dodirni ovde.</string>
+    <string name="linked_devices_history_action">Prebaci istoriju</string>
     <string name="main_replaced_title">Tvoj glavni uređaj se promenio</string>
     <string name="main_replaced_message">Potvrdi na ovom uređaju da si to bio ti. Dok to ne uradiš, ovaj uređaj ne prihvata ništa od tvog glavnog uređaja.</string>
     <string name="main_replaced_confirm">Bio sam ja</string>

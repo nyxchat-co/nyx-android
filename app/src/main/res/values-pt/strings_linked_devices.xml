@@ -52,10 +52,13 @@
     <string name="linked_history_waiting">Aguardando a resposta do dispositivo principal</string>
     <string name="linked_history_open">Abra o Nyx no dispositivo principal e mantenha-o aberto.</string>
     <string name="linked_history_unreachable">Não é possível acessar o dispositivo principal</string>
+    <string name="linked_history_still_there">Suas mensagens ainda estão no dispositivo principal</string>
+    <string name="linked_history_failed">Suas mensagens não chegaram</string>
     <string name="linked_history_hint">Abra o Nyx no dispositivo principal e conecte os dois dispositivos à mesma rede Wi-Fi.</string>
     <string name="linked_history_later">Receber mais tarde</string>
     <string name="linked_history_banner">Suas mensagens chegam quando o dispositivo principal e este estiverem na mesma rede Wi-Fi. Toque para tentar agora.</string>
     <string name="linked_history_on_tap">Suas mensagens ainda estão no dispositivo principal. Abra o Nyx nele, conecte os dois dispositivos à mesma rede Wi-Fi e toque aqui.</string>
+    <string name="linked_devices_history_action">Transferir histórico</string>
     <string name="main_replaced_title">O teu dispositivo principal mudou</string>
     <string name="main_replaced_message">Confirma neste dispositivo que foste tu. Até o fazeres, este dispositivo não aceita nada do teu dispositivo principal.</string>
     <string name="main_replaced_confirm">Fui eu</string>

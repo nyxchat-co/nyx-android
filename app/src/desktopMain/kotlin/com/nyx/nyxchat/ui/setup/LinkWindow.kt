@@ -51,7 +51,7 @@ import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
 private val CodeSide = 328.dp
 private val CodeShape = RoundedCornerShape(16.dp)
 private const val EDGE_ALPHA = 0.3f
-private val onMac = System.getProperty("os.name").startsWith("Mac")
+private val isMac = System.getProperty("os.name").startsWith("Mac")
 private const val FILL_ALPHA = 0.05f
 
 /** Setup on a computer: the code the phone scans, then the account on its way, or why it does not come. */
@@ -65,11 +65,11 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
         viewModel.onShown(true)
         onStopOrDispose { viewModel.onShown(false) }
     }
-    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked, onLater = viewModel::onLaterClicked)
+    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked, onMessages = viewModel::onMessagesClicked, onLater = viewModel::onLaterClicked)
 }
 
 @Composable
-fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit) {
+fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit, onMessages: () -> Unit, onLater: () -> Unit) {
     when (state.step) {
         JoinStep.IDLE, JoinStep.SHOWING_CODE, JoinStep.FAILED -> when (state.problem) {
             JoinProblem.OUTDATED -> UnlinkedStep(R.string.desktop_setup_outdated, onRetry, onCancel)
@@ -81,7 +81,7 @@ fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
         JoinStep.MINTING -> ArrivingStep(current = 2)
-        JoinStep.DONE -> ArrivingStep(current = 3, last = desktopHistoryLines(state.history, onMac)) {
+        JoinStep.DONE -> ArrivingStep(current = 3, last = desktopHistoryLines(state.history), onRetry = onMessages.takeIf { state.history?.isLeftToPerson == true }) {
             if (state.canGoOn) SetupTextButton(stringResource(R.string.linked_history_later), onLater)
         }
         JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)
@@ -180,30 +180,38 @@ internal data class DesktopHistoryLines(val stage: Int, val hint: Int)
 private val Arriving = DesktopHistoryLines(R.string.linked_history_receiving, R.string.desktop_setup_arriving_hint)
 
 /** A dial the system refuses at once is its Local Network setting only [onMac]: elsewhere it is a phone that is not on the network. */
-internal fun desktopHistoryLines(history: HistoryState?, onMac: Boolean): DesktopHistoryLines = when (history) {
-    null, HistoryState.TRYING, HistoryState.WAITING, HistoryState.ON_TAP -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
+internal fun desktopHistoryLines(history: HistoryState?, onMac: Boolean = isMac): DesktopHistoryLines = when (history) {
+    null, HistoryState.TRYING, HistoryState.ASKING, HistoryState.WAITING -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
     HistoryState.BLOCKED if onMac -> DesktopHistoryLines(R.string.desktop_history_blocked, R.string.desktop_history_blocked_hint)
-    HistoryState.UNREACHABLE, HistoryState.BLOCKED ->
-        DesktopHistoryLines(R.string.desktop_history_unreachable, if (onMac) R.string.desktop_history_hint_mac else R.string.desktop_history_hint)
+    HistoryState.UNREACHABLE, HistoryState.BLOCKED -> DesktopHistoryLines(R.string.desktop_history_unreachable, networkHint(onMac))
+    HistoryState.ON_TAP, HistoryState.UNSURE -> DesktopHistoryLines(R.string.desktop_history_still_there, networkHint(onMac))
+    HistoryState.FAILED -> DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_history_open)
+    HistoryState.NO_SPACE -> DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_setup_no_space)
     HistoryState.RECEIVING, HistoryState.SETTLED -> Arriving
 }
 
-/** The stages of the account on its way; those before [current] are done. [last] is the one the messages come in, [footer] is the way out. */
+private fun networkHint(onMac: Boolean) = if (onMac) R.string.desktop_history_hint_mac else R.string.desktop_history_hint
+
+/**
+ * The stages of the account on its way; those before [current] are done. [last] is the one the messages come in, and with [onRetry]
+ * nothing goes on until the person asks for it. [footer] is the way out.
+ */
 @Composable
-private fun ArrivingStep(current: Int, last: DesktopHistoryLines = Arriving, footer: @Composable () -> Unit = {}) {
+private fun ArrivingStep(current: Int, last: DesktopHistoryLines = Arriving, onRetry: (() -> Unit)? = null, footer: @Composable () -> Unit = {}) {
     val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing, last.stage)
     SetupFrame(footer = { footer() }) {
         MiddleColumn {
             SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(last.hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current) }
+                stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current, resting = onRetry != null) }
             }
+            if (onRetry != null) GlassButton(text = stringResource(R.string.link_join_try_again), onClick = onRetry, size = ButtonSize.Window, icon = null)
         }
     }
 }
 
 @Composable
-private fun Stage(text: String, done: Boolean, running: Boolean) {
+private fun Stage(text: String, done: Boolean, running: Boolean, resting: Boolean) {
     val colors = NyxTheme.colors
     Row(
         modifier = if (running) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
@@ -213,7 +221,7 @@ private fun Stage(text: String, done: Boolean, running: Boolean) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             when {
                 done -> NyxIcon(glyph = NyxIcons.Check, contentDescription = null, tint = colors.content, modifier = Modifier.fillMaxSize())
-                running -> SetupSpinner(20.dp)
+                running && !resting -> SetupSpinner(20.dp)
             }
         }
         Text(
