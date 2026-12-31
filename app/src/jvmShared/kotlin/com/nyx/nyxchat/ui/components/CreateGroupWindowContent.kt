@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.MaterialTheme
@@ -33,14 +32,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
 import com.nyx.nyxchat.ui.groupmembers.MemberCandidate
+import com.nyx.nyxchat.ui.groupmembers.components.SelectableMemberRow
 import com.nyx.nyxchat.ui.groupmembers.matching
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -103,9 +101,14 @@ internal fun ColumnScope.CreateGroupWindowContent(
                         LazyColumn(modifier = Modifier.weight(1f, fill = false).heightIn(max = ListMaxHeight)) {
                             items(visible, key = { "member_${it.conversationId}" }) { candidate ->
                                 val isSelected = candidate.pairwiseDid in selected
-                                CandidateRow(candidate, isSelected) {
-                                    selected = if (isSelected) selected - candidate.pairwiseDid else selected + candidate.pairwiseDid
-                                }
+                                SelectableMemberRow(
+                                    name = candidate.displayName,
+                                    seed = candidate.conversationId,
+                                    isSelected = isSelected,
+                                    onToggle = { selected = if (isSelected) selected - candidate.pairwiseDid else selected + candidate.pairwiseDid },
+                                    avatarUrl = candidate.avatarUrl,
+                                    avatar = candidate.avatar,
+                                )
                             }
                         }
                     }
@@ -145,7 +148,7 @@ internal fun ColumnScope.CreateGroupWindowContent(
 private fun explanationStyle() = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
 
 @Composable
-private fun Explanation(text: String, isError: Boolean = false) {
+internal fun Explanation(text: String, isError: Boolean = false) {
     Text(
         text = text,
         style = explanationStyle(),
@@ -155,9 +158,8 @@ private fun Explanation(text: String, isError: Boolean = false) {
 }
 
 @Composable
-private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun ChatSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = stringResource(R.string.group_members_picker_search_placeholder)) {
     val colors = NyxTheme.colors
-    val label = stringResource(R.string.group_members_picker_search_placeholder)
     SearchInput(query, label, MaterialTheme.typography.bodyMedium, onQueryChange, modifier.fillMaxWidth()) { input ->
         Row(
             modifier = Modifier
@@ -174,40 +176,9 @@ private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit, modi
     }
 }
 
-@Composable
-private fun CandidateRow(candidate: MemberCandidate, selected: Boolean, onToggle: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(Inset),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AvatarImage(
-            name = candidate.displayName,
-            seed = candidate.conversationId,
-            imageUrl = candidate.avatarUrl,
-            avatar = candidate.avatar,
-            size = 36.dp,
-            cornerRadius = 11.dp,
-        )
-        Text(
-            text = candidate.displayName,
-            style = MaterialTheme.typography.titleMedium,
-            color = NyxTheme.colors.content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        CheckBox(selected)
-    }
-}
-
 /** The mark only: the row it stands in is the toggle. */
 @Composable
-private fun CheckBox(checked: Boolean) {
+internal fun CheckBox(checked: Boolean) {
     val colors = NyxTheme.colors
     val shape = RoundedCornerShape(7.dp)
     Box(

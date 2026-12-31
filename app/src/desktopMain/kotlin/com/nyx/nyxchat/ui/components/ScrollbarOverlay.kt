@@ -64,14 +64,17 @@ private fun ScrollbarHost(state: ScrollableState, adapter: ScrollbarAdapter, mod
         content()
         if (alpha > 0f) {
             CompositionLocalProvider(LocalScrollbarStyle provides style) {
-                VerticalScrollbar(
-                    adapter = adapter,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .graphicsLayer { this.alpha = alpha }
-                        .testTag(SCROLLBAR_TAG),
-                )
+                // In a box of its own: the least width the list is given would stretch the bar over it
+                Box(Modifier.matchParentSize()) {
+                    VerticalScrollbar(
+                        adapter = adapter,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .graphicsLayer { this.alpha = alpha }
+                            .testTag(SCROLLBAR_TAG),
+                    )
+                }
             }
         }
     }

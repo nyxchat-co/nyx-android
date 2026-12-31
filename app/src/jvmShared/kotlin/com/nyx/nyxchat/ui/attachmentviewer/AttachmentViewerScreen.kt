@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -35,12 +37,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -79,6 +83,7 @@ import com.nyx.nyxchat.ui.chat.components.DeleteMessagesSheet
 import com.nyx.nyxchat.ui.chat.components.ForwardPickerSheet
 import com.nyx.nyxchat.ui.chat.components.ReactionPickerBar
 import com.nyx.nyxchat.ui.chat.components.ReactionPickerSheet
+import com.nyx.nyxchat.ui.chat.components.formatMessageTime
 import com.nyx.nyxchat.ui.chat.components.imageFailure
 import com.nyx.nyxchat.ui.chat.components.statusText
 import com.nyx.nyxchat.ui.chat.formatPlaybackTime
@@ -92,12 +97,15 @@ import com.nyx.nyxchat.ui.inapp.TransientNotices
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.platform.formatFileSize
 import com.nyx.nyxchat.ui.platform.formatShortDateTime
+import com.nyx.nyxchat.ui.platform.formatShortDateWithYear
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.whistles.components.WhistleDefaults
 import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 /**
  * One image or video of a chat, full screen (`docs/protocols/attachments.md`, "On the device"): a zoomable image, or a
@@ -111,7 +119,10 @@ import dev.chrisbanes.haze.hazeSource
 fun AttachmentViewerScreen(viewModel: AttachmentViewerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    TransientNotices(viewModel.transientMessages)
+    val look = LocalViewerLook.current
+    // A window says in a notice of its own why a view-once item stays closed
+    val notices = remember(look == null) { viewModel.transientMessages.filter { look == null || it != R.string.attachment_viewer_view_once_capture } }
+    TransientNotices(notices)
     val reactionsViewModel: MessageReactionsViewModel = hiltViewModel()
     TransientNotices(reactionsViewModel.notices)
     val reactions by reactionsViewModel.reactions.collectAsStateWithLifecycle()
@@ -159,7 +170,11 @@ fun AttachmentViewerScreen(viewModel: AttachmentViewerViewModel = hiltViewModel(
         },
         onPageSelected = viewModel::onPageSelected,
         modifier = if (isExportModalVisible) Modifier.hazeSource(exportHazeState) else Modifier,
+        actions = viewerActions(viewModel),
+        onMenuDismiss = viewModel::onSheetDismissed,
     )
+
+    if (state.refusedHere) look?.refused?.invoke(viewModel::navigateBack)
 
     ViewerSheets(state = state, viewModel = viewModel, hazeState = exportHazeState)
 
@@ -206,15 +221,24 @@ internal fun AttachmentViewerContent(
     onMenuClick: () -> Unit = {},
     reactions: (@Composable () -> Unit)? = null,
     onPageSelected: (Int) -> Unit = {},
+    actions: ViewerActions = ViewerActions(),
+    onMenuDismiss: () -> Unit = {},
 ) {
+    val look = LocalViewerLook.current
+    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = state.index) { state.items.size }
+    val keys = remember { FocusRequester() }
+    val toPage: (Int) -> Unit = { page ->
+        // The arrow to the first or last page goes away with the focus, and without a focus no key arrives
+        if (canSeekVideo && (page == 0 || page == state.items.lastIndex)) keys.requestFocus()
+        scope.launch { pagerState.animateScrollToPage(page) }
+    }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     // The page nearest the screen's middle, which leads the settled one while a swipe runs: the
     // title names what the user sees
     val shown = state.items.getOrNull(pagerState.currentPage) ?: state.item
     val message = state.message
     val senderTitle = message?.let { if (it.own) stringResource(R.string.chat_reply_to_you) else it.sender }
-    val keys = remember { FocusRequester() }
     if (canSeekVideo) LaunchedEffect(Unit) { keys.requestFocus() }
     // The system bar insets are the app scaffold's, as on every other screen
     Column(
@@ -245,18 +269,32 @@ internal fun AttachmentViewerContent(
                     state.items.size,
                 )
             }
-            ViewerHeader(
-                title = when {
-                    state.viewOnce -> stringResource(R.string.attachment_viewer_view_once)
-                    senderTitle != null -> senderTitle
-                    else -> shown?.let { viewerTitle(it) }.orEmpty()
-                },
-                subtitle = if (state.viewOnce) null else listOfNotNull(moment, counter).joinToString(" · ").ifEmpty { null },
-                // A screen reader would read "2 / 6" as "2 slash 6", so it hears the cell's own label
-                subtitleDescription = if (state.viewOnce) null else listOfNotNull(moment, counterDescription).joinToString(" · ").ifEmpty { null },
-                onBackClick = onBackClick,
-                onMoreClick = onMenuClick.takeIf { message != null && !state.viewOnce },
-            )
+            val title = when {
+                state.viewOnce -> stringResource(R.string.attachment_viewer_view_once)
+                senderTitle != null -> senderTitle
+                else -> shown?.let { viewerTitle(it) }.orEmpty()
+            }
+            val subtitle = if (state.viewOnce) null else listOfNotNull(moment, counter).joinToString(" · ").ifEmpty { null }
+            // A screen reader would read "2 / 6" as "2 slash 6", so it hears the cell's own label
+            val subtitleDescription = if (state.viewOnce) null else listOfNotNull(moment, counterDescription).joinToString(" · ").ifEmpty { null }
+            val onMore = onMenuClick.takeIf { message != null && !state.viewOnce }
+            if (look == null) {
+                ViewerHeader(title, subtitle, subtitleDescription, onBackClick, onMoreClick = onMore)
+            } else {
+                val exportable = shown?.takeIf { !state.viewOnce && AttachmentAction.EXPORT in it.actions }
+                look.header(
+                    ViewerHeaderUi(
+                        title = title,
+                        subtitle = subtitle,
+                        subtitleDescription = subtitleDescription,
+                        onClose = onBackClick,
+                        onSave = exportable?.let { item -> { actions.onSave(item.id) } },
+                        onForward = actions.onForward.takeIf { message?.canForward == true && !state.viewOnce },
+                        onMore = onMore,
+                        menu = message?.takeIf { state.sheet == ViewerSheet.MENU }?.let { ViewerMenuUi(it, actions, onMenuDismiss) },
+                    ),
+                )
+            }
         }
 
         Box(
@@ -270,7 +308,7 @@ internal fun AttachmentViewerContent(
                 state.isLoading -> CircularProgressIndicator(
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = WhistleDefaults.PROGRESS_ALPHA),
                 )
-                item == null -> StatusMessage(text = stringResource(R.string.attachment_state_unopenable))
+                item == null -> if (look == null || !state.refusedHere) StatusMessage(text = stringResource(R.string.attachment_state_unopenable))
                 else -> ViewerPager(
                     state = state,
                     pagerState = pagerState,
@@ -279,8 +317,11 @@ internal fun AttachmentViewerContent(
                     onSeek = onSeek,
                     onDownloadClick = onDownloadClick,
                     onTap = { chromeVisible = !chromeVisible },
+                    onToggleMute = onToggleMute,
+                    modifier = Modifier.padding(horizontal = look?.sides ?: 0.dp),
                 )
             }
+            if (look != null && state.items.size > 1) look.arrows.invoke(this, pagerState.currentPage, state.items.size, toPage)
         }
 
         if (message != null && !state.viewOnce) {
@@ -291,6 +332,7 @@ internal fun AttachmentViewerContent(
                             text = caption,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center.takeIf { look != null },
                             maxLines = CAPTION_MAX_LINES,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -298,10 +340,16 @@ internal fun AttachmentViewerContent(
                                 .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall),
                         )
                     }
-                    reactions?.invoke()
+                    if (look == null) {
+                        reactions?.invoke()
+                    } else {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Box(Modifier.widthIn(max = look.barWidth)) { reactions?.invoke() } }
+                    }
                 }
             }
         }
+
+        if (look != null && chromeVisible && state.items.size > 1) look.strip(state.items, pagerState.currentPage, toPage)
     }
 }
 
@@ -318,7 +366,11 @@ private fun Modifier.swipeDownToClose(onClose: () -> Unit): Modifier = pointerIn
 }
 
 @Composable
-private fun formatMoment(millis: Long): String = formatShortDateTime(rememberPlatformContext(), millis)
+private fun formatMoment(millis: Long): String {
+    val context = rememberPlatformContext()
+    // A window shows the time of day as its chat does
+    return if (LocalViewerLook.current == null) formatShortDateTime(context, millis) else "${formatShortDateWithYear(context, millis)}, ${formatMessageTime(millis)}"
+}
 
 private val OPEN_WITH_KINDS = setOf(AttachmentKind.VIDEO, AttachmentKind.FILE)
 
@@ -327,26 +379,15 @@ private val OPEN_WITH_KINDS = setOf(AttachmentKind.VIDEO, AttachmentKind.FILE)
 private fun ViewerSheets(state: AttachmentViewerUiState, viewModel: AttachmentViewerViewModel, hazeState: HazeState) {
     val message = state.message ?: return
     when (state.sheet) {
-        ViewerSheet.MENU -> BottomSheetModal(
-            title = stringResource(R.string.chat_more_options),
-            onDismiss = viewModel::onSheetDismissed,
-            hazeState = hazeState,
-        ) {
-            ViewerMenu(
-                message = message,
-                item = state.item,
-                actions = ViewerActions(
-                    onReply = viewModel::onReplyClick,
-                    onForward = viewModel::onForwardClick,
-                    onShare = { viewModel.onShare(it) },
-                    onSave = { viewModel.onSave(it) },
-                    onOpenWith = { viewModel.onOpenWith(it) },
-                    onShowInChat = viewModel::onShowInChat.takeUnless { viewModel.fromChat },
-                    onAllMedia = viewModel::onAllMedia,
-                    onInfo = viewModel::onInfoClick,
-                    onDelete = viewModel::onDeleteClick,
-                ),
-            )
+        // A window's menu stands under its button
+        ViewerSheet.MENU -> if (LocalViewerLook.current == null) {
+            BottomSheetModal(
+                title = stringResource(R.string.chat_more_options),
+                onDismiss = viewModel::onSheetDismissed,
+                hazeState = hazeState,
+            ) {
+                ViewerMenu(message = message, item = state.item, actions = viewerActions(viewModel))
+            }
         }
         ViewerSheet.INFO -> BottomSheetModal(
             title = stringResource(R.string.attachment_viewer_info),
@@ -385,6 +426,18 @@ private fun ViewerSheets(state: AttachmentViewerUiState, viewModel: AttachmentVi
         null -> Unit
     }
 }
+
+private fun viewerActions(viewModel: AttachmentViewerViewModel) = ViewerActions(
+    onReply = viewModel::onReplyClick,
+    onForward = viewModel::onForwardClick,
+    onShare = { viewModel.onShare(it) },
+    onSave = { viewModel.onSave(it) },
+    onOpenWith = { viewModel.onOpenWith(it) },
+    onShowInChat = viewModel::onShowInChat.takeUnless { viewModel.fromChat },
+    onAllMedia = viewModel::onAllMedia,
+    onInfo = viewModel::onInfoClick,
+    onDelete = viewModel::onDeleteClick,
+)
 
 /** Every action of the message on screen, Delete last, each only where it is offered. */
 @Composable
@@ -431,6 +484,8 @@ private fun ViewerPager(
     onSeek: (Float) -> Unit,
     onDownloadClick: (String) -> Unit,
     onTap: () -> Unit,
+    onToggleMute: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val currentOnPageSelected by rememberUpdatedState(onPageSelected)
     LaunchedEffect(pagerState) {
@@ -445,7 +500,7 @@ private fun ViewerPager(
 
     HorizontalPager(
         state = pagerState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         key = { page -> state.items[page].id },
     ) { page ->
         val item = state.items[page]
@@ -461,8 +516,10 @@ private fun ViewerPager(
                     item = item,
                     video = state.video,
                     playback = state.playback,
+                    muted = state.muted,
                     onTogglePlayback = onTogglePlayback,
                     onSeek = onSeek,
+                    onToggleMute = onToggleMute,
                     onDownloadClick = { onDownloadClick(item.id) },
                 )
                 item.kind == AttachmentKind.VIDEO -> VideoPoster(item)
@@ -597,13 +654,15 @@ private fun ImageViewer(
         return
     }
 
+    val look = LocalViewerLook.current
+    val corner = look?.let { RoundedCornerShape(it.corner) }
     AttachmentPicture(
         item = item,
         ref = ref,
         contentDescription = stringResource(R.string.attachment_content_desc_photo),
         onBubble = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier
-            .fillMaxSize()
+        // In a window the frame is the picture's own shape, so its corners are round
+        modifier = (item.aspectRatio?.takeIf { look != null }?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize())
             // A drag at rest is the pager's swipe; it pans only once the picture is zoomed in
             .transformable(transformState, canPan = { scale > 1f })
             .pointerInput(ref) {
@@ -620,6 +679,10 @@ private fun ImageViewer(
                 scaleY = scale
                 translationX = offset.x
                 translationY = offset.y
+                if (corner != null) {
+                    shape = corner
+                    clip = true
+                }
             },
         contentScale = ContentScale.Fit,
         onError = { message -> failure = imageFailure(message) },
@@ -635,12 +698,28 @@ private fun VideoViewer(
     item: AttachmentUi,
     video: VideoSurface?,
     playback: PlaybackUi?,
+    muted: Boolean,
     onTogglePlayback: () -> Unit,
     onSeek: (Float) -> Unit,
+    onToggleMute: () -> Unit,
     onDownloadClick: () -> Unit,
 ) {
     if (video == null) {
         PendingContent(item = item, onDownloadClick = onDownloadClick)
+        return
+    }
+
+    val look = LocalViewerLook.current
+    if (look != null) {
+        // The controls lie on the foot of the video, which takes the room it is given
+        Box(Modifier.aspectRatio(item.aspectRatio ?: AttachmentBubbleDefaults.DEFAULT_ASPECT_RATIO).clip(RoundedCornerShape(look.corner))) {
+            video.Draw(Modifier.fillMaxSize())
+            val duration = playback?.durationMs?.takeIf { it > 0L } ?: item.durationMs ?: 0L
+            Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                item.status?.let { StatusMessage(text = statusText(it, item.claimedKind)) }
+                look.videoControls(ViewerVideoUi(playback, duration, muted, onTogglePlayback, onSeek, onToggleMute), Modifier)
+            }
+        }
         return
     }
 

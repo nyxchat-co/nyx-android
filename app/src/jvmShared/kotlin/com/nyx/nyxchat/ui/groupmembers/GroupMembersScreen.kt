@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.groupmembers
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,15 +33,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.CenteredProgress
+import com.nyx.nyxchat.ui.components.ChatSearchField
 import com.nyx.nyxchat.ui.components.ErrorState
+import com.nyx.nyxchat.ui.components.Explanation
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.FloatingBottomAction
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.GlassTextField
+import com.nyx.nyxchat.ui.components.LocalModalLook
+import com.nyx.nyxchat.ui.components.WindowActions
 import com.nyx.nyxchat.ui.groupmembers.components.SelectableMemberRow
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -82,6 +91,10 @@ fun GroupMembersContent(
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalModalLook.current.isWindow) {
+        GroupMembersWindow(state, onBackClick, onSearchQueryChange, onCandidateToggle, onInviteClick, onSkipClick, onRetryClick)
+        return
+    }
     FloatingBottomAction(
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         button = { buttonModifier ->
@@ -122,12 +135,82 @@ fun GroupMembersContent(
                     else -> CandidateList(
                         state = state,
                         onCandidateToggle = onCandidateToggle,
+                        modifier = Modifier.fillMaxSize(),
                         bottomClearance = buttonHeight,
                     )
                 }
             }
         }
     }
+}
+
+/** The picker as a panel over the group's chat in a desktop window. */
+@Composable
+private fun GroupMembersWindow(
+    state: GroupMembersUiState,
+    onBackClick: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onCandidateToggle: (String) -> Unit,
+    onInviteClick: () -> Unit,
+    onSkipClick: () -> Unit,
+    onRetryClick: () -> Unit,
+) {
+    BottomSheetModal(
+        title = stringResource(R.string.group_members_picker_title),
+        onDismiss = onBackClick,
+        scrollable = false,
+        windowWidth = WINDOW_WIDTH,
+    ) {
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Explanation(stringResource(R.string.group_members_picker_subtitle))
+            when {
+                state.isLoading -> Box(Modifier.fillMaxWidth().height(LIST_HEIGHT / 2)) {
+                    CenteredProgress(NyxTheme.colors.content)
+                }
+                state.loadFailed -> LoadFailedState(onRetryClick = onRetryClick, modifier = Modifier.fillMaxWidth().height(LIST_HEIGHT))
+                state.showEmptyState -> {
+                    Explanation(stringResource(R.string.group_members_picker_empty_title))
+                    Explanation(stringResource(R.string.group_members_picker_empty_subtitle))
+                }
+                else -> {
+                    ChatSearchField(state.searchQuery, onSearchQueryChange, Modifier.padding(horizontal = 8.dp))
+                    if (state.showNoMatches) {
+                        Explanation(stringResource(R.string.group_members_picker_no_matches, state.searchQuery))
+                    } else {
+                        CandidateList(
+                            state = state,
+                            onCandidateToggle = onCandidateToggle,
+                            modifier = Modifier.weight(1f, fill = false).heightIn(max = LIST_HEIGHT),
+                            bottomClearance = 0.dp,
+                        )
+                    }
+                }
+            }
+        }
+        InviteFailure(state, stoppedBecause = state.stoppedBecause)
+        WindowActions(Modifier.padding(start = 8.dp, top = 20.dp, end = 8.dp)) {
+            FlatButton(
+                text = stringResource(R.string.group_members_picker_skip),
+                onClick = onSkipClick,
+                enabled = !state.isInviting,
+                size = ButtonSize.Window,
+            )
+            GlassButton(
+                text = inviteLabel(state),
+                onClick = onInviteClick,
+                enabled = state.canInvite,
+                size = ButtonSize.Window,
+                icon = null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun inviteLabel(state: GroupMembersUiState): String = if (state.hasSelection) {
+    pluralStringResource(R.plurals.group_members_picker_invite_count, state.selectedCount, state.selectedCount)
+} else {
+    stringResource(R.string.group_members_picker_invite)
 }
 
 /**
@@ -204,7 +287,7 @@ private fun CandidateList(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier,
         contentPadding = PaddingValues(top = Dimensions.spacingSmall, bottom = Dimensions.spacingSmall + bottomClearance),
         verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXSmall),
     ) {
@@ -287,8 +370,8 @@ private fun NoMatchesState(
 
 /** What stopped the last invites, above the list so it is never under the buttons. */
 @Composable
-private fun InviteFailure(state: GroupMembersUiState) {
-    val failureMessage = when {
+private fun InviteFailure(state: GroupMembersUiState, @StringRes stoppedBecause: Int? = null) {
+    val failed = when {
         state.allInvitesFailed -> stringResource(R.string.group_members_picker_all_failed)
         state.failedDids.isNotEmpty() -> stringResource(
             R.string.group_members_picker_partial_failure,
@@ -296,7 +379,8 @@ private fun InviteFailure(state: GroupMembersUiState) {
         )
         else -> null
     }
-    failureMessage?.let { message ->
+    val why = stoppedBecause?.let { stringResource(it) }
+    listOfNotNull(failed, why).joinToString("\n").takeIf { it.isNotEmpty() }?.let { message ->
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
@@ -316,15 +400,7 @@ private fun InviteButtons(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimensions.buttonGap)) {
         GlassButton(
-            text = if (state.hasSelection) {
-                pluralStringResource(
-                    id = R.plurals.group_members_picker_invite_count,
-                    count = state.selectedCount,
-                    state.selectedCount,
-                )
-            } else {
-                stringResource(R.string.group_members_picker_invite)
-            },
+            text = inviteLabel(state),
             onClick = onInviteClick,
             enabled = state.canInvite,
             fillMaxWidth = true,
@@ -342,3 +418,6 @@ private fun InviteButtons(
         )
     }
 }
+
+private val WINDOW_WIDTH = 440.dp
+private val LIST_HEIGHT = 260.dp

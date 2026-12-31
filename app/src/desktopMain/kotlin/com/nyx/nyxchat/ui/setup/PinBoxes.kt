@@ -62,7 +62,7 @@ private const val SHAKE_MILLIS = 400
 
 /** The PIN typed on a keyboard: a box for each digit, the phone's asterisks in the filled ones and a caret in the next. */
 @Composable
-internal fun PinBoxes(enteredPin: String, isError: Boolean, focused: Boolean, modifier: Modifier = Modifier) {
+internal fun PinBoxes(enteredPin: String, isError: Boolean, focused: Boolean, modifier: Modifier = Modifier, caretInError: Boolean = false) {
     val count = enteredPinDigitCount(enteredPin)
     val spoken = stringResource(R.string.content_desc_pin_progress, count, PIN_INDICATOR_COUNT)
     val still = rememberMotionReduced()
@@ -71,6 +71,7 @@ internal fun PinBoxes(enteredPin: String, isError: Boolean, focused: Boolean, mo
     val previous = remember { intArrayOf(0) }
     val clearedTogether = previous[0] - count > 1
     SideEffect { previous[0] = count }
+    SecureTyping(focused)
 
     // Digits run left to right in every language
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -79,7 +80,7 @@ internal fun PinBoxes(enteredPin: String, isError: Boolean, focused: Boolean, mo
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             repeat(PIN_INDICATOR_COUNT) { index ->
-                val active = focused && index == count && !isError
+                val active = focused && index == count && (!isError || caretInError)
                 PinBox(active = active, isError = isError) {
                     PinSlot(
                         star = stars[index],

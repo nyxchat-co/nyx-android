@@ -48,6 +48,7 @@ data class LogInUiState(
     val isLockedOut: Boolean = false,
     val lockoutMessage: String = "",
     val lockoutTimeOnly: String = "",
+    val lockoutSeconds: Long = 0,
     val remainingAttempts: Int = AppConstants.Security.MAX_PIN_ATTEMPTS,
     val showWrongPinModal: Boolean = false,
     val shouldResetPin: Boolean = false,
@@ -170,6 +171,7 @@ constructor(
                             ""
                         },
                         lockoutTimeOnly = timeFormatted,
+                        lockoutSeconds = info.remainingLockoutSeconds,
                         remainingAttempts = info.remainingAttempts,
                     )
 
@@ -203,6 +205,7 @@ constructor(
                             isLockedOut = false,
                             lockoutMessage = "",
                             lockoutTimeOnly = "",
+                            lockoutSeconds = 0,
                             showError = false,
                             errorMessage = "",
                             showWrongPinModal = false, // Close the modal
@@ -219,6 +222,7 @@ constructor(
                     _uiState.value.copy(
                         lockoutMessage = strings.getString(R.string.login_lockout_message, timeFormatted),
                         lockoutTimeOnly = timeFormatted,
+                        lockoutSeconds = info.remainingLockoutSeconds,
                     )
 
                 // Wait before updating again

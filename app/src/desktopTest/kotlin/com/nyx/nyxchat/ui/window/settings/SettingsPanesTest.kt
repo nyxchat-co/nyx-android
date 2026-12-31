@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -102,6 +104,12 @@ class SettingsPanesTest {
         )
 
         sections.forEach { (route, section) -> assertEquals(route, section, SettingsTopic.of(route)) }
+    }
+
+    @Test
+    fun `the title of the list has the height of the other lists' titles above the first row`() = window({ SettingsListPane(null, settings(), {}) }) {
+        val row = onNode(hasText("Sam") and hasClickAction()).getUnclippedBoundsInRoot()
+        assertEquals(54f, row.top.value, 0.5f)
     }
 
     @Test

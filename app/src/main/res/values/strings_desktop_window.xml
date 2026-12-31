@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Search</string>
+    <string name="desktop_phone_changed_title">Your phone changed</string>
+    <string name="desktop_phone_changed_message">Confirm here that it was you. Until you do, this computer accepts nothing from your phone.</string>
+    <string name="desktop_update_required_message">This version can no longer send or receive messages. Your old chats stay open.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
     <string name="desktop_search_clear">Clear search</string>
     <string name="desktop_search_nothing">No chat or message has “%1$s”</string>
     <string name="desktop_new_person">To chat with someone new, add them in Nyx on your phone. The chat then appears here.</string>
@@ -58,4 +65,21 @@
     <string name="desktop_unlink_title">Unlink this computer?</string>
     <string name="desktop_unlink_message">This computer leaves your account and Nyx is erased here. Messages it already holds cannot be taken back.</string>
     <string name="desktop_version">Version %1$s</string>
+    <string name="desktop_lock_subtitle">Enter your PIN to open Nyx.</string>
+    <string name="desktop_lock_wait">Too many wrong PINs. You can try again in</string>
+    <string name="desktop_lock_warning_title">One try left</string>
+    <string name="desktop_lock_warning_message">One more wrong PIN locks Nyx for a while. Take your time.</string>
+    <string name="desktop_view_once_title">Open it on your phone</string>
+    <string name="desktop_view_once_message">A view-once item stays closed here, because this window cannot keep it out of screenshots and recordings.</string>
+    <string name="desktop_video_position">Video position</string>
+    <string name="desktop_drop_title">Drop to send to %1$s</string>
+    <string name="desktop_drop_note">You can add a caption before anything is sent.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">Send %d photo</item>
+        <item quantity="other">Send %d photos</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">Send %d item</item>
+        <item quantity="other">Send %d items</item>
+    </plurals>
 </resources>

@@ -3,20 +3,27 @@ package com.nyx.nyxchat.ui.window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,10 +31,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.ui.chat.MessageMenuUi
 import com.nyx.nyxchat.ui.chat.ReactionChoicesUi
@@ -36,6 +47,7 @@ import com.nyx.nyxchat.ui.chat.components.SelectableMessage
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -54,14 +66,16 @@ class WindowMessageTest {
 
     private var above by mutableStateOf(0.dp)
 
-    private fun message(body: ComposeUiTest.() -> Unit) = runComposeUiTest {
+    private fun message(direction: LayoutDirection = LayoutDirection.Ltr, body: ComposeUiTest.() -> Unit) = runComposeUiTest {
         setContent {
             MyApplicationTheme {
-                WindowMenuHost(remember { window }) {
-                    Box(Modifier.padding(top = above).width(700.dp).testTag(ROW)) {
-                        WindowMessage(menu = { menu }, own = false) { onMenu ->
-                            SelectableMessage(selecting = false, selected = false, onStart = { done += "start" }, onToggle = {}, onMenu = onMenu) {
-                                OtherMessageRow(content = "Hello", time = "10:00", startsRun = true)
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    WindowMenuHost(remember { window }) {
+                        Box(Modifier.padding(top = above).width(700.dp).testTag(ROW)) {
+                            WindowMessage(menu = { menu }, own = false) { onMenu ->
+                                SelectableMessage(selecting = false, selected = false, onStart = { done += "start" }, onToggle = {}, onMenu = onMenu) {
+                                    OtherMessageRow(content = "Hello", time = "10:00", startsRun = true)
+                                }
                             }
                         }
                     }
@@ -69,6 +83,34 @@ class WindowMessageTest {
             }
         }
         body()
+    }
+
+    @Test
+    fun `a focused message opens its menu with the menu key and with Shift+F10`() {
+        val keys: List<KeyInjectionScope.() -> Unit> = listOf(
+            { pressKey(Key(java.awt.event.KeyEvent.VK_CONTEXT_MENU)) },
+            { withKeyDown(Key.ShiftLeft) { pressKey(Key.F10) } },
+        )
+        keys.forEach { press ->
+            message {
+                val row = onNode(isFocusable() and hasAnyDescendant(hasText("Hello")), useUnmergedTree = true)
+                row.performSemanticsAction(SemanticsActions.RequestFocus)
+
+                row.performKeyInput(press)
+
+                onNodeWithText("Select messages").assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun `a menu opened at a point of a window written from the right stands before the point`() = message(LayoutDirection.Rtl) {
+        val point = onNodeWithText("Hello").fetchSemanticsNode().boundsInRoot.center
+        onNodeWithText("Hello").performMouseInput { rightClick() }
+
+        val menuEnd = onNodeWithText("Copy").fetchSemanticsNode().boundsInRoot.right
+
+        assertTrue("$menuEnd stands after $point", menuEnd <= point.x)
     }
 
     @Test

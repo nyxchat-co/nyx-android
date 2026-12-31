@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +60,8 @@ import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.utils.rememberPlatformContext
+import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.ZoneId
 
 private val AvatarSize = 42.dp
@@ -93,7 +97,8 @@ fun CallListPane(
         Header(showMore = state.rows.isNotEmpty(), onClearLog = viewModel::onClearLogClicked)
         if (state.rows.isNotEmpty()) {
             val locale = currentLocale()
-            val days = remember(state.rows, locale) { groupByDay(state.rows, System.currentTimeMillis(), ZoneId.systemDefault(), locale) }
+            val today = rememberToday()
+            val days = remember(state.rows, locale, today) { groupByDay(state.rows, System.currentTimeMillis(), ZoneId.systemDefault(), locale) }
             RowList {
                 days.forEach { day ->
                     item(key = "day_" + day.rows.first().callId) { SectionHeading(day.label.text()) }
@@ -145,18 +150,32 @@ fun CallListPane(
     )
 }
 
+/** The day it is, followed past midnight: a list names its days by it. */
+@Composable
+internal fun rememberToday(now: () -> LocalDate = LocalDate::now): LocalDate {
+    val today by produceState(now()) {
+        while (true) {
+            // Looked at again and again, as a sleeping computer stops the wait
+            delay(DAY_CHECK_MS)
+            value = now()
+        }
+    }
+    return today
+}
+
+private const val DAY_CHECK_MS = 30_000L
+
 @Composable
 private fun Header(showMore: Boolean, onClearLog: () -> Unit) {
     val menu = LocalWindowMenu.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val more = stringResource(R.string.chat_more_options)
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, top = 10.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, top = 10.dp, end = 10.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(R.string.calls_title),
             fontFamily = BricolageGrotesque,
             fontWeight = FontWeight.Normal,
             fontSize = 26.sp,
-            lineHeight = 44.sp,
             letterSpacing = tracked((-1.3).sp),
             color = NyxTheme.colors.content,
             modifier = Modifier.weight(1f).semantics { heading() },

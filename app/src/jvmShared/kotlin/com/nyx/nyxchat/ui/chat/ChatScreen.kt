@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.chat.DoubleTapOutcome
 import com.nyx.nyxchat.domain.chat.DoubleTapRules
@@ -255,7 +256,7 @@ fun ChatScreen(
     val peerDid = uiState.conversation?.participants?.firstOrNull { !it.isCurrentUser }?.userId
     val needsSubscriptionFrom = uiState.otherParticipant.takeIf { uiState.conversation?.type == ConversationType.DIRECT && peerDid in unfunded }
     val rows = remember(sortedMessages, expiryTick, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
-        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom)
+        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom, hasOlderMessages = uiState.hasOlderMessages)
     }
 
     val scroll = rememberChatListScroll(uiState, viewModel, rows, listState)
@@ -418,7 +419,7 @@ fun ChatScreen(
 
     // What stands under the messages, measured for a look whose list ends above it
     var barHeightPx by remember { mutableIntStateOf(0) }
-    val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }
+    val barMeasure = Modifier.onSizeChanged { barHeightPx = it.height }.then(look.belowList)
     val selectionPanel = selecting && look.selectionHeader == null
     val showsBar = selectionPanel || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
     val barHeight = if (look.listEndsAtComposer && showsBar) with(LocalDensity.current) { barHeightPx.toDp() } else 0.dp
@@ -720,7 +721,7 @@ fun ChatScreen(
                         isAddingAttachments = uiState.isAddingAttachments,
                         onAttachClick = viewModel::onAttachClicked,
                         // Edit mode writes a text only: what the composer holds to send waits for it to end
-                        pendingAttachments = if (uiState.isEditing) emptyList() else uiState.pendingAttachments,
+                        pendingAttachments = if (uiState.isEditing || look.sendWindow != null) emptyList() else uiState.pendingAttachments,
                         onRemoveAttachment = viewModel::onRemoveAttachment,
                         onSendAsFileChange = viewModel::onSendAsFileChanged,
                         onEditAttachment = viewModel::onEditPhoto.takeIf { canEditPhotos },
@@ -757,6 +758,7 @@ fun ChatScreen(
                         showsVoiceRecorder = uiState.showsVoiceRecorder,
                         voiceRecordingMs = uiState.voiceRecordingMs,
                         voiceCapture = uiState.voiceCapture,
+                        voiceLevels = uiState.voiceLevels,
                         onVoicePress = microphone.onPress,
                         onVoiceRelease = viewModel::onVoiceRecordReleased,
                         onVoiceCancel = viewModel::onVoiceRecordCancelled,
@@ -836,6 +838,32 @@ fun ChatScreen(
             },
             hazeState = modalHazeState,
         )
+    }
+
+    look.sendWindow?.let { window ->
+        if (uiState.pendingAttachments.isNotEmpty() && !uiState.isEditing) {
+            window(
+                SendUi(
+                    state = uiState,
+                    field = viewModel.inputField,
+                    onRemove = viewModel::onRemoveAttachment,
+                    onSendAsFile = viewModel::onSendAsFileChanged,
+                    onViewOnce = viewModel::onViewOnceChanged,
+                    onPhotos = viewModel::onPhotosPicked,
+                    onDocuments = viewModel::onDocumentsPicked,
+                    onMentionPicked = viewModel::onMentionPicked,
+                    onSend = viewModel::sendMessage,
+                    onSchedule = if (uiState.canScheduleDraft && canScheduleSend) scheduledViewModel::openDraftSheet else null,
+                ),
+            )
+        }
+    }
+    look.dropHint?.let { hint ->
+        val open = uiState.conversation
+        val takesDrop = uiState.canSendMessage && uiState.attachAvailability is AttachmentSendAvailability.Available
+        if (open != null && takesDrop && !uiState.isEditing) {
+            hint(if (open.isNoteToSelf) stringResource(R.string.note_to_self_title) else open.displayName)
+        }
     }
 
     ChatSheets(

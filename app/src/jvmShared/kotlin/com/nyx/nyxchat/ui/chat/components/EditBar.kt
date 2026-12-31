@@ -2,8 +2,10 @@ package com.nyx.nyxchat.ui.chat.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.ReplyToCodec
+import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -36,12 +39,15 @@ internal fun EditBar(
     modifier: Modifier = Modifier,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val marked = LocalChatLook.current.checkedEdit
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .padding(start = Dimensions.spacingMedium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (marked) QuoteMark()
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -68,13 +74,15 @@ internal fun EditBar(
             horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NyxIcon(
-                glyph = NyxIcons.Pencil,
-                // The title beside it says it
-                contentDescription = null,
-                tint = onSurface,
-                modifier = Modifier.size(Dimensions.iconSizeSmall),
-            )
+            if (!marked) {
+                NyxIcon(
+                    glyph = NyxIcons.Pencil,
+                    // The title beside it says it
+                    contentDescription = null,
+                    tint = onSurface,
+                    modifier = Modifier.size(Dimensions.iconSizeSmall),
+                )
+            }
             IconButton(onClick = onCancel, modifier = Modifier.size(Dimensions.minTouchTarget)) {
                 NyxIcon(
                     glyph = NyxIcons.X,

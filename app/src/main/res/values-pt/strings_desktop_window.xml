@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Pesquisar</string>
+    <string name="desktop_phone_changed_title">O teu telemóvel mudou</string>
+    <string name="desktop_phone_changed_message">Confirma aqui que foste tu. Até o fazeres, este computador não aceita nada do teu telemóvel.</string>
+    <string name="desktop_update_required_message">Esta versão já não pode enviar nem receber mensagens. As tuas conversas antigas continuam disponíveis.</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
     <string name="desktop_search_clear">Limpar pesquisa</string>
     <string name="desktop_search_nothing">Nenhuma conversa ou mensagem tem “%1$s”</string>
     <string name="desktop_new_person">Para conversar com alguém novo, adicione a pessoa no Nyx no seu telefone. A conversa aparece aqui em seguida.</string>
@@ -56,4 +63,23 @@
     <string name="desktop_unlink_title">Desvincular este computador?</string>
     <string name="desktop_unlink_message">Este computador sai da sua conta e o Nyx é apagado aqui. As mensagens que já tem não podem ser recuperadas.</string>
     <string name="desktop_version">Versão %1$s</string>
+    <string name="desktop_lock_subtitle">Digite seu PIN para abrir o Nyx.</string>
+    <string name="desktop_lock_wait">Muitos PINs errados. Você poderá tentar de novo em</string>
+    <string name="desktop_lock_warning_title">Resta uma tentativa</string>
+    <string name="desktop_lock_warning_message">Mais um PIN errado bloqueia o Nyx por um tempo. Faça com calma.</string>
+    <string name="desktop_view_once_title">Abra no seu telefone</string>
+    <string name="desktop_view_once_message">Um item de visualização única fica fechado aqui, porque esta janela não consegue impedir capturas e gravações de tela.</string>
+    <string name="desktop_video_position">Posição do vídeo</string>
+    <string name="desktop_drop_title">Solte para enviar a %1$s</string>
+    <string name="desktop_drop_note">Você pode adicionar uma legenda antes de qualquer envio.</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="one">Enviar %d foto</item>
+        <item quantity="many">Enviar %d fotos</item>
+        <item quantity="other">Enviar %d fotos</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="one">Enviar %d item</item>
+        <item quantity="many">Enviar %d itens</item>
+        <item quantity="other">Enviar %d itens</item>
+    </plurals>
 </resources>

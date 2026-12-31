@@ -22,6 +22,8 @@ data class CallLogRow(
     val canCall: Boolean,
     /** The contact's picture, or null. */
     val avatar: AvatarRef? = null,
+    /** False for a group call with no end that this device was not in: until the strip answers, it says neither missed nor answered. */
+    val outcomeKnown: Boolean = true,
 )
 
 interface CallLogRepository {

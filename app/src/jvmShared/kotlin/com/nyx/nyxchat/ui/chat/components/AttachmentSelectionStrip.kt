@@ -441,10 +441,10 @@ private fun RemoveButton(label: String, onRemove: () -> Unit) {
 
 /** The chip's label: the provider's name for a pick, or what the item is when it has none. */
 @Composable
-private fun PendingAttachment.label(): String = displayName?.takeIf { it.isNotBlank() } ?: stringResource(labelRes)
+internal fun PendingAttachment.label(): String = displayName?.takeIf { it.isNotBlank() } ?: stringResource(labelRes)
 
 /** What the item is, by its origin and kind, for an item with no name of its own. */
-private val PendingAttachment.labelRes: Int
+internal val PendingAttachment.labelRes: Int
     get() = when {
         origin == AttachmentOrigin.CAMERA && kind == AttachmentKind.VIDEO -> R.string.attachment_strip_camera_video
         origin == AttachmentOrigin.CAMERA -> R.string.attachment_strip_camera_photo
@@ -454,7 +454,7 @@ private val PendingAttachment.labelRes: Int
     }
 
 /** The glyph for what the item is sent as: a photo sent as a file shows the file's. */
-private val PendingAttachment.icon: NyxGlyph
+internal val PendingAttachment.icon: NyxGlyph
     get() = when {
         sendAsFile || kind == AttachmentKind.FILE -> NyxIcons.FileDescription
         origin == AttachmentOrigin.CAMERA && kind == AttachmentKind.VIDEO -> NyxIcons.Video
