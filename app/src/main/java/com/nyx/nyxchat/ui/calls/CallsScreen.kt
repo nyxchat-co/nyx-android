@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -157,7 +159,7 @@ fun CallsScreen(
                                     }
                                 },
                                 onSelect = { viewModel.onToggle(row.callId) },
-                                onCallBack = { startCall(row.conversationId, row.media, entry) },
+                                onCall = { media -> startCall(row.conversationId, media, entry) },
                             )
                         }
                     }
@@ -203,10 +205,11 @@ private fun CallRow(
     callEntry: ChatCallEntry,
     onClick: () -> Unit,
     onSelect: () -> Unit,
-    onCallBack: () -> Unit,
+    onCall: (CallMedia) -> Unit,
 ) {
     val title = row.name ?: stringResource(R.string.chat_unknown_user)
     val selectLabel = stringResource(R.string.calls_select_action)
+    val offersCall = !selected && !selecting && callEntry != ChatCallEntry.Hidden
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,9 +224,9 @@ private fun CallRow(
                 )
             }
             .combinedClickable(onClick = onClick, onLongClick = onSelect)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            // A call button leaves 12dp around its glyph, so the row pads only the rest and the last glyph stands 20dp in
+            .padding(start = 20.dp, top = 12.dp, end = if (offersCall) 8.dp else 20.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         AvatarImage(
             name = title,
@@ -234,6 +237,7 @@ private fun CallRow(
             cornerRadius = Dimensions.avatarCornerRadiusChatHeader,
             contentDescription = null,
         )
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
@@ -270,23 +274,30 @@ private fun CallRow(
                 }
             }
         }
-        when {
-            selected -> GlowCheckmark()
-            !selecting && callEntry != ChatCallEntry.Hidden -> {
-                val video = row.media == CallMedia.VIDEO
-                IconButton(
-                    onClick = onCallBack,
-                    modifier = Modifier.size(Dimensions.minTouchTarget),
-                ) {
-                    NyxIcon(
-                        glyph = if (video) NyxIcons.Video else NyxIcons.Phone,
-                        contentDescription = stringResource(if (video) R.string.call_video_call else R.string.call_voice_call),
-                        tint = NyxTheme.colors.contentSecondary.copy(alpha = if (callEntry.isCallable()) 1f else DISABLED_ALPHA),
-                        modifier = Modifier.size(Dimensions.iconSizeMedium),
-                    )
-                }
-            }
+        if (selected) {
+            Spacer(Modifier.width(12.dp))
+            GlowCheckmark()
+        } else if (offersCall) {
+            CallButton(CallMedia.AUDIO, callEntry, onCall)
+            CallButton(CallMedia.VIDEO, callEntry, onCall)
         }
+    }
+}
+
+/** Calls the contact of the row, with or without video, whatever the logged call was. */
+@Composable
+private fun CallButton(media: CallMedia, entry: ChatCallEntry, onCall: (CallMedia) -> Unit) {
+    val video = media == CallMedia.VIDEO
+    IconButton(
+        onClick = { onCall(media) },
+        modifier = Modifier.size(Dimensions.minTouchTarget),
+    ) {
+        NyxIcon(
+            glyph = if (video) NyxIcons.Video else NyxIcons.Phone,
+            contentDescription = stringResource(if (video) R.string.call_video_call else R.string.call_voice_call),
+            tint = NyxTheme.colors.contentSecondary.copy(alpha = if (entry.isCallable()) 1f else DISABLED_ALPHA),
+            modifier = Modifier.size(Dimensions.iconSizeMedium),
+        )
     }
 }
 
