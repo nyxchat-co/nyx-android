@@ -48,6 +48,7 @@ class RootRequestsTest {
     private var shown = 0
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
+    private var elapsedMs = 0L
     private var told: PrivacyLevel? = null
     private val mainLevel = object : MainDeviceLevel {
         override val level get() = told
@@ -110,7 +111,7 @@ class RootRequestsTest {
     /** The asks of a process that has just started. */
     private fun startedRequests(over: ControlWire = wire): RootRequests {
         val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), over) { 1L })
-        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival)
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival) { elapsedMs }
     }
 
     @After
@@ -275,9 +276,11 @@ class RootRequestsTest {
         assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
 
         requests.onAnswer(Answer("asked-before-the-restart", ok = true, result = JSONObject().put("qr", "the-qr")))
+        elapsedMs = 5_000
         requests.askForHistory(byPerson = false)
 
-        assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
+        val answer = requests.historyAnswer(100) as RootRequests.Reply.Done
+        assertEquals("the-qr" to 0L, answer.result.getString("qr") to answer.atMs)
         assertEquals(1, wire.sent.size)
     }
 

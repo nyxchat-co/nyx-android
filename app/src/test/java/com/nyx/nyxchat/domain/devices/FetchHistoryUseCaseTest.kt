@@ -42,8 +42,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.Inet4Address
 import java.net.InetAddress
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TestTimeSource
 
 /** The linked device's side of the history transfer: ask the main device, dial its code, file what arrives, say so. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,11 +56,8 @@ class FetchHistoryUseCaseTest {
     private val messages: MessageControlRepository = mock()
     private val arrival = FakeHistoryArrival()
     private var now = 1_800_000_000_000L
-    private val time = TestTimeSource()
-    private val useCase = FetchHistoryUseCase(requests, sessions, archive, messages, arrival).apply {
-        clock = { now }
-        time = this@FetchHistoryUseCaseTest.time
-    }
+    private var elapsedMs = 0L
+    private val useCase = FetchHistoryUseCase(requests, sessions, archive, messages, arrival) { elapsedMs }.apply { clock = { now } }
 
     init {
         receiver.reads = { TransferQrPayload.parse(it, now, AddressPolicy.PrivateLan) != null }
@@ -72,7 +67,7 @@ class FetchHistoryUseCaseTest {
 
     private fun pass(seconds: Int) {
         now += seconds * 1_000L
-        time += seconds.seconds
+        elapsedMs += seconds * 1_000L
     }
 
     /** What a main device that opened the transfer now shows; [n] tells two of them apart. */
@@ -96,7 +91,7 @@ class FetchHistoryUseCaseTest {
         whenever(requests.historyAnswer(any())).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
     }
 
-    private fun code(qr: String) = RootRequests.Reply.Done(JSONObject().put("qr", qr))
+    private fun code(qr: String) = RootRequests.Reply.Done(JSONObject().put("qr", qr), elapsedMs)
 
     private fun filed() = BackupResult.Success(BackupSummary(records = 3, rows = 2, mediaFiles = 0, bytes = 10))
 
@@ -135,7 +130,7 @@ class FetchHistoryUseCaseTest {
         mainAnswers(RootRequests.Reply.TimedOut)
 
         fetch()
-        val restarted = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply { clock = { now } }
+        val restarted = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival) { elapsedMs }.apply { clock = { now } }
         restarted(100, byPerson = false)
         verify(requests, times(1)).askForHistory(any(), any())
 
@@ -147,8 +142,7 @@ class FetchHistoryUseCaseTest {
     @Test
     fun `a main device out of reach is dialled under the same code for as long as it listens, and then asked for another`() = runTest {
         val first = qrText(1)
-        val second = qrText(2)
-        mainAnswers(code(first), code(second))
+        mainAnswers(code(first))
         receiver.connectError = TransferException(TransferFailure.Unreachable)
         fetch()
         pass(119)
@@ -157,10 +151,26 @@ class FetchHistoryUseCaseTest {
         assertEquals(first, receiver.scanned)
 
         pass(1)
+        val second = qrText(2)
+        mainAnswers(code(second))
         fetch()
 
         verify(requests, times(2)).askForHistory(any(), any())
         assertEquals(second, receiver.scanned)
+    }
+
+    @Test
+    fun `a code that lay here longer than the main device listens is not dialled, and another is asked for at once`() = runTest {
+        val late = code(qrText(1))
+        val fresh = qrText(2)
+        elapsedMs += 120_000
+        mainAnswers(late, code(fresh))
+        receiver.connectError = TransferException(TransferFailure.Unreachable)
+
+        fetch(byPerson = true)
+
+        assertEquals(fresh, receiver.scanned)
+        verify(requests, times(2)).askForHistory(any(), any())
     }
 
     @Test

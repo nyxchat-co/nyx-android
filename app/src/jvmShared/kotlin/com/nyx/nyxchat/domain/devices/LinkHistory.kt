@@ -24,8 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
@@ -99,6 +97,7 @@ class FetchHistoryUseCase @Inject constructor(
     private val archive: LinkArchive,
     private val messages: MessageControlRepository,
     private val arrival: HistoryArrival,
+    private val elapsed: LinkClock,
 ) {
     private val running = AtomicInteger()
 
@@ -107,18 +106,16 @@ class FetchHistoryUseCase @Inject constructor(
 
     internal var clock: () -> Long = System::currentTimeMillis
 
-    internal var time: TimeSource = TimeSource.Monotonic
-
     /** The code of a main device that could not be reached. It listens under it until the code runs out, so it is dialled again before another is asked for. */
     private var held: Code? = null
 
     /** An ask is made or hurried by one caller at a time, or the wish of the person would send a second one. */
     private val asking = Mutex()
 
-    private class Code(val qr: String, val since: TimeMark) {
-        /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
-        fun isLive(): Boolean = since.elapsedNow() < TransferTiming.QR_TTL_SECONDS.seconds
-    }
+    private class Code(val qr: String, val cameAtMs: Long)
+
+    /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
+    private fun Code.isLive(): Boolean = elapsed.elapsedMs() - cameAtMs < TransferTiming.QR_TTL_SECONDS * 1_000L
 
     enum class Outcome {
         Done,
@@ -149,19 +146,23 @@ class FetchHistoryUseCase @Inject constructor(
     suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, onReceiving: () -> Unit = {}): Outcome {
         if (!sessions.hasLocalNetwork()) return Outcome.NotOnNetwork
         held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
-        val begun = time.markNow()
-        if (!ask(byPerson)) return Outcome.NoMainDevice
-        val reply = requests.historyAnswer(answerWithinMs)
-        log("the wait for the answer ended with ${reply.javaClass.simpleName}", begun)
-        if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
-        return when (reply) {
-            is RootRequests.Reply.Done -> {
-                val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
-                dial(Code(qr, time.markNow()), onReceiving)
+        while (true) {
+            val begun = elapsed.elapsedMs()
+            if (!ask(byPerson)) return Outcome.NoMainDevice
+            val reply = requests.historyAnswer(answerWithinMs)
+            log("the wait for the answer ended with ${reply.javaClass.simpleName}", begun)
+            if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
+            when (reply) {
+                is RootRequests.Reply.Done -> {
+                    val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
+                    // One that lay here past its life is no answer to this try
+                    val code = Code(qr, reply.atMs)
+                    if (code.isLive()) return dial(code, onReceiving)
+                }
+                RootRequests.Reply.NoMainDevice -> return Outcome.NoMainDevice
+                RootRequests.Reply.TimedOut -> return Outcome.MainAway
+                is RootRequests.Reply.Failed -> return Outcome.NotOnNetwork
             }
-            RootRequests.Reply.NoMainDevice -> Outcome.NoMainDevice
-            RootRequests.Reply.TimedOut -> Outcome.MainAway
-            is RootRequests.Reply.Failed -> Outcome.NotOnNetwork
         }
     }
 
@@ -182,7 +183,7 @@ class FetchHistoryUseCase @Inject constructor(
     private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
         held = null
         running.incrementAndGet()
-        val begun = time.markNow()
+        val begun = elapsed.elapsedMs()
         return try {
             receive(sessions.newReceiver(skipSas = true), code.qr, onReceiving)
         } catch (e: TransferException) {
@@ -207,7 +208,7 @@ class FetchHistoryUseCase @Inject constructor(
                 receiver.cancel()
             }
         }
-        val begun = time.markNow()
+        val begun = elapsed.elapsedMs()
         try {
             receiver.connect(qr)
             val link = receiver.awaitChannel()
@@ -229,7 +230,7 @@ class FetchHistoryUseCase @Inject constructor(
         }
     }
 
-    private fun log(step: String, begun: TimeMark) = Logger.i(TAG, "History: $step after ${begun.elapsedNow().inWholeMilliseconds} ms")
+    private fun log(step: String, begunMs: Long) = Logger.i(TAG, "History: $step after ${elapsed.elapsedMs() - begunMs} ms")
 
     private companion object {
         const val TAG = "DEVICE_LINK"

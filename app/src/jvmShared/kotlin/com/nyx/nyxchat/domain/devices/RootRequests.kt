@@ -58,10 +58,12 @@ class RootRequests @Inject constructor(
     private val maximum: MaxAnonymityMode,
     private val mainLevel: MainDeviceLevel,
     private val arrival: HistoryArrival,
+    private val clock: LinkClock,
 ) {
 
     sealed interface Reply {
-        class Done(val result: JSONObject) : Reply {
+        /** [atMs] is when the answer to [askForHistory] came, by [LinkClock]. */
+        class Done(val result: JSONObject, val atMs: Long = 0) : Reply {
             override fun toString() = "Done"
         }
 
@@ -80,6 +82,8 @@ class RootRequests @Inject constructor(
     /** An ask on its way: its id, when it was made and its answer to come. */
     private class Sent(val id: String, val atMs: Long, val answer: CompletableDeferred<Answer>)
 
+    private class Kept(val answer: Answer, val atMs: Long)
+
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
 
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
@@ -89,7 +93,7 @@ class RootRequests @Inject constructor(
     @Volatile private var leaving: String? = null
 
     /** The answers for [historyAnswer]: one that nobody waits for is kept for the next that does. */
-    private val historyAnswers = Channel<Answer>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
+    private val historyAnswers = Channel<Kept>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
 
     /**
      * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [refusedHere] names is not sent:
@@ -128,7 +132,7 @@ class RootRequests @Inject constructor(
      */
     suspend fun askForHistory(byPerson: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
         val main = mainDevice() ?: return false
-        val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.ok }
+        val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.answer.ok }
         if (late != null) {
             // A code that came late is dialled before another is asked for; a refusal says nothing of now
             historyAnswers.trySend(late)
@@ -161,7 +165,7 @@ class RootRequests @Inject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun historyAnswer(timeoutMs: Long): Reply = select {
-        historyAnswers.onReceive { replyOf(it) }
+        historyAnswers.onReceive { replyOf(it.answer, it.atMs) }
         onTimeout(timeoutMs) { Reply.TimedOut }
     }
 
@@ -200,7 +204,7 @@ class RootRequests @Inject constructor(
         return replyOf(answer)
     }
 
-    private fun replyOf(answer: Answer) = if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+    private fun replyOf(answer: Answer, atMs: Long = 0) = if (answer.ok) Reply.Done(answer.result, atMs) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
 
     private fun forget(what: String) {
         unanswered.remove(what)?.let { waiting.remove(it.id) }
@@ -212,7 +216,7 @@ class RootRequests @Inject constructor(
         if (asked != null) {
             asked.complete(answer)
         } else if (answer.id == leaving || answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
-            historyAnswers.trySend(answer)
+            historyAnswers.trySend(Kept(answer, clock.elapsedMs()))
         }
     }
 
