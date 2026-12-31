@@ -155,7 +155,7 @@ class StorageRepositoryImpl @Inject constructor(
         val now = clock.nowMillis()
         val deleted = transaction {
             val rows = messageDao.getClearableMessages(conversationId, now)
-            MessageControlOps.tombstoneReceived(messageDao, rows, now)
+            MessageControlOps.tombstoneAll(messageDao, rows, now)
             MessageControlOps.rewriteQuotesOfRemoved(messageDao, rows)
             // Only our own message has a packed copy, under the id it travels under
             packed += rows.filter { it.wireId == it.id }.map { it.id }
