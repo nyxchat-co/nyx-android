@@ -1015,6 +1015,29 @@ class AuthenticationStateManagerTest {
     }
 
     @Test
+    fun `an unlock nobody waits for leaves a session a call holds past the lock locked, with its keys`() = runTest {
+        signIn()
+        engagedCall.engaged.value = true
+        manager.onLocked()
+        advanceUntilIdle()
+
+        manager.unlockAndStartSession(
+            unlock = {
+                keyGate.load(testKeys())
+                true
+            },
+            opened = { it },
+            wanted = { false },
+        )
+        advanceUntilIdle()
+
+        assertTrue(manager.isLocked.value)
+        assertTrue(manager.isAuthenticated.value)
+        assertTrue(keyGate.isOpen)
+        assertArrayEquals(testKeys().dbPassphrase(), keyGate.dbPassphrase())
+    }
+
+    @Test
     fun `should lock but defer the close while a call is engaged`() = runTest {
         // Given
         signIn()

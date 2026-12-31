@@ -233,6 +233,10 @@ The desktop app shares a screen or one window; the phones only view it.
   surface shows the caller only when the session is usable and the keyguard is unlocked; otherwise the ring is
   generic. A Telecom answer from a car or a headset on a locked device is refused and the full-screen ring is
   raised again so the person reaches the PIN.
+  That PIN step offers Nyx's own fingerprint where it is on, and only while the phone's own lock is off: on a locked phone it
+  takes the PIN alone, and once that lock goes the fingerprint appears and its prompt is raised once. It follows the rules of
+  the login screen: the first-PIN rule, the PIN lockout and the invalidated key. It never enrols one; the login screen does at
+  its next PIN. A PIN step that has gone opens nothing.
 - A window swiped away ends no ring and no call; both go on in the service's notification, and the caller is told
   nothing. Where the system kills the app for that swipe, it makes a new service under the old notification, and that
   service takes it down (`CallService.onTaskRemoved`).
@@ -332,6 +336,10 @@ to the account or mailbox and the contact. The other peer never sees it (relay-o
 so nothing is restored or withdrawn afterwards. The app warns, once per call and on both sides, when our DID in the chat
 is a mailbox or the device uses Tor (read fresh at each decision); the confirmation is held in memory, consumed by that call,
 and no TURN request or call signal leaves before it. A call link is held only for a mailbox DID, never for a main DID.
+The one exception is a second caller answered during a call: where the call that is on was placed or answered with that
+confirmation and neither chat is a mailbox, it is not asked again, also after a lock since. The relay then links the main
+account to a second contact without a new warning. A call answered that way is no confirmation of its own, so a third
+caller is asked.
 
 When a push-woken ring is answered on Android at a Tor level, the warning comes at once after the PIN, before the offer or the group
 call is read, and the call is answered or joined as soon as it is. That confirmation is for this ring: a lock after it takes it
