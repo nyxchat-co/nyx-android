@@ -1421,6 +1421,7 @@ s settings_title=设置
 s share_error_cannot_share=无法分享此内容
 s share_target_empty_subtitle=只有活跃的对话才能接收分享。请先开始一个聊天，然后再次分享。
 s share_target_empty_title=没有可分享的对话
+s share_target_select=选择
 s share_target_title=分享到
 s site_language=zh
 s storage_actions_title=释放空间

@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">Поделиться с</string>
+    <string name="share_target_select">Выбрать</string>
     <string name="share_target_empty_title">Нет бесед, куда можно отправить</string>
     <string name="share_target_empty_subtitle">Принимать можно только в активных беседах. Сначала начните чат, затем поделитесь снова.</string>
     <string name="share_error_cannot_share">Этим нельзя поделиться</string>
