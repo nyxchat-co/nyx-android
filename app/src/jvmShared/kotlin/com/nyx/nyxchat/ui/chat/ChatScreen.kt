@@ -89,6 +89,7 @@ import com.nyx.nyxchat.ui.components.CenteredProgress
 import com.nyx.nyxchat.ui.components.ErrorState
 import com.nyx.nyxchat.ui.components.GlassBackdrop
 import com.nyx.nyxchat.ui.components.GlassScene
+import com.nyx.nyxchat.ui.components.glassGround
 import com.nyx.nyxchat.ui.gcall.ChatGroupCallViewModel
 import com.nyx.nyxchat.ui.gcall.GroupCallHeader
 import com.nyx.nyxchat.ui.gcall.GroupCallStrip
@@ -448,13 +449,14 @@ fun ChatScreen(
     }
 
     GlassScene {
+        val wall = Modifier.background(NyxTheme.colors.background).chatWallpaper(enabled = uiState.conversation != null)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NyxTheme.colors.background)
-                .chatWallpaper(enabled = uiState.conversation != null)
+                .then(if (look.ground == null) wall else Modifier)
                 .imePadding(), // Handle keyboard padding
         ) {
+            look.ground?.let { Box(Modifier.matchParentSize().glassGround(it).then(wall)) }
             GlassBackdrop(Modifier.fillMaxSize().hazeSource(state = modalHazeState)) {
                 Column(
                     modifier = Modifier.fillMaxSize(),

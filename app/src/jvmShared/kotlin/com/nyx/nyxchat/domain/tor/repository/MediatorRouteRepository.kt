@@ -29,6 +29,12 @@ interface MediatorRouteRepository {
      */
     suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean
 
+    /** Whether the level is a guess: the stored one could not be read, and none was stored since. */
+    val isLevelGuessed: Boolean
+
+    /** Writes again a raise that could not be written; true when the level in force is the stored one. */
+    fun storeRaise(): Boolean
+
     /**
      * Stores the first choice of a level, which [setPrivacyLevel] does not for the level an unchosen
      * account already reads as. Nothing runs yet that has to move with it.
