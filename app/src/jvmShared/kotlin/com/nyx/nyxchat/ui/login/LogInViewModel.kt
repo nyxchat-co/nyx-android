@@ -109,6 +109,9 @@ constructor(
     /** The PIN whose check waits for the phone's own ([LogInUiState.phoneUnlockDue]), in memory until that is answered. */
     private var pinOnHold: String? = null
 
+    /** Counted up as a pad goes, so that a check which ends afterwards holds no PIN. */
+    private var padsGone = 0
+
     // The biometric prompt opens by itself once per visit to this screen. Dismissing it leaves
     // the fingerprint button to open it again, and a reload must not reopen it uninvited.
     private var biometricPromptOffered = false
@@ -381,9 +384,10 @@ constructor(
         if (isValidating) return
         isValidating = true
         typedPin = ""
+        val pad = padsGone
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
-                checkPin(enteredPin, mayAskPhone)
+                checkPin(enteredPin, mayAskPhone, pad)
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -402,6 +406,7 @@ constructor(
 
     /** The digits and a PIN on hold leave memory: the pad is gone for good, which this view model may outlive. */
     fun forgetTypedPin() {
+        padsGone++
         pinOnHold = null
         typedPin = ""
     }
@@ -411,7 +416,7 @@ constructor(
         super.onCleared()
     }
 
-    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean) {
+    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean, pad: Int) {
         // The unlock and the start of the session are one step, so the close of a lock cannot
         // zero the keys between them. Navia initialises for returning users inside it.
         // It runs before loginSuccess, which navigates to HOME: the session is open
@@ -477,7 +482,7 @@ constructor(
                     ValidatePinUseCase.Result.ErrorType.VALIDATION_ERROR -> R.string.login_pin_check_failed
                     ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED -> R.string.login_unlock_phone_first
                 }
-                val asksPhone = mayAskPhone && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
+                val asksPhone = mayAskPhone && pad == padsGone && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
                 if (asksPhone) pinOnHold = enteredPin
                 _uiState.value =
                     _uiState.value.copy(

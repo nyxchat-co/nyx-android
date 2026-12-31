@@ -641,6 +641,24 @@ class LogInViewModelTest {
     }
 
     @Test
+    fun `a PIN whose check ends after its pad is gone is not held for the phone's unlock`() = runTest {
+        val check = CompletableDeferred<ValidatePinUseCase.Result>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer { check.await() }
+        val viewModel = viewModel(profileWithBiometrics(enabled = false))
+        viewModel.onPinChange(PIN)
+        runCurrent()
+
+        viewModel.forgetTypedPin()
+        check.complete(ValidatePinUseCase.Result.Error(ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.phoneUnlockDue)
+        viewModel.onPhoneUnlockAnswered(unlocked = true)
+        advanceUntilIdle()
+        verify(validatePinUseCase, times(1)).invoke(any())
+    }
+
+    @Test
     fun `should show the authentication failure and clear the pad when the check fails as authentication`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = false))
         viewModel.loadUserData()
