@@ -73,6 +73,7 @@ class CallPinPadTest {
             }
             ComposeSemanticsHost { MyApplicationTheme { PinStep(onVerified = {}) { login } } }.use { host ->
                 verify(login).loadUserData(onCallPad = true)
+                verify(login).onPadInFront()
                 assertEquals(offered, host.hasText(text(R.string.login_pin_first)))
                 val keys = host.nodes().count { it.config.toString().contains(text(R.string.content_desc_fingerprint_button)) }
                 assertEquals(if (offered) 1 else 0, keys)

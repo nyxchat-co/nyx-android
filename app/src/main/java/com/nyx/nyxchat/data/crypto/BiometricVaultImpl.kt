@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.crypto
 
 import android.os.Build
 import android.security.KeyStoreException
+import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
@@ -64,9 +65,21 @@ constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.security("Biometric unlock could not be prepared: ${e.javaClass.simpleName}")
+            logRefusal(e)
             BiometricVault.UnlockCipher.Unavailable
         }
+    }
+
+    /**
+     * The type of the refusal, the types under it and the Keystore's code, never a message. A release build keeps none of the line
+     * and takes a name from the throwable handed over, so that is the first platform one ([platformCause]).
+     */
+    private fun logRefusal(refusal: Exception) {
+        val chain = causesOf(refusal)
+        val types = chain.joinToString(" < ") { it.javaClass.simpleName }
+        val code = chain.firstNotNullOfOrNull(::keystoreErrorCode) ?: "none"
+        // A debug build would print the refusal's message and stack with it
+        logger.w("Biometric unlock could not be prepared: $types, Keystore code $code", platformCause(refusal).takeUnless { BuildConfig.DEBUG })
     }
 
     override suspend fun unlock(cipher: Cipher): BiometricVault.UnlockResult = try {
@@ -137,6 +150,13 @@ constructor(
 
     override suspend fun removeBlock() = keyVault.removeBiometricBlock()
 }
+
+private const val REFUSAL_CAUSES = 3
+
+private fun causesOf(refusal: Throwable): List<Throwable> = generateSequence(refusal) { it.cause }.take(REFUSAL_CAUSES).toList()
+
+/** The first platform type of the chain, which a release build may name; one of our own it calls only a failure. */
+internal fun platformCause(refusal: Throwable): Throwable = causesOf(refusal).firstOrNull(Logger::isPlatformType) ?: refusal
 
 @Module
 @InstallIn(SingletonComponent::class)

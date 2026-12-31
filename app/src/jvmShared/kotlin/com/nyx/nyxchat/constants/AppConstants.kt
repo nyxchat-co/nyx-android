@@ -993,6 +993,9 @@ object AppConstants {
      */
     object UI {
         const val COUNTDOWN_INTERVAL_MS = 1000L // 1 second
+
+        /** How long after a refused biometric cipher, on an unlocked phone, the login asks for one again. */
+        const val BIOMETRIC_SECOND_TRY_DELAY_MS = 1_500L
     }
 
     /**
