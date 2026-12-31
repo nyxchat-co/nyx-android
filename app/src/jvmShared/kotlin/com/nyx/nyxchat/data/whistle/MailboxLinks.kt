@@ -85,6 +85,7 @@ class MailboxLinks internal constructor(
     private val random: Random,
     /** Whether the phone is at Maximum, where a [MailboxReach] binds what is written. */
     private val maximum: suspend () -> Boolean = { false },
+    private val spreadLine: SpreadLine = SpreadLine(),
 ) : WhistleWire,
     WhistleControl,
     MailboxLinkState {
@@ -104,9 +105,10 @@ class MailboxLinks internal constructor(
         lockDeadline: dagger.Lazy<LockDeadlineCheck>,
         @WebSocketScope scope: CoroutineScope,
         mode: dagger.Lazy<MaxAnonymityMode>,
+        spreadLine: SpreadLine,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, registry, attributes, receipts, lockDeadline, scope,
-        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } },
+        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } }, spreadLine,
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -285,6 +287,7 @@ class MailboxLinks internal constructor(
             scope = scope,
             clock = clock,
             random = random,
+            spreadLine = spreadLine,
         )
         if (!visibility.isVisible() && mailboxDid !in callPins) {
             link.suspendForBackground()

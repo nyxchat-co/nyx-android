@@ -1,26 +1,50 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import androidx.room.Room
+import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.tor.TorBridgeStore
+import com.nyx.nyxchat.data.tor.TorController
+import com.nyx.nyxchat.data.tor.TorStatus
+import com.nyx.nyxchat.data.wake.WakeState
+import com.nyx.nyxchat.data.whistle.MailboxLinkDialer
 import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.data.whistle.MailboxRegistry
+import com.nyx.nyxchat.data.whistle.RecordingDeliveries
+import com.nyx.nyxchat.data.whistle.RecordingPow
+import com.nyx.nyxchat.data.whistle.ScriptedSockets
+import com.nyx.nyxchat.data.whistle.WhistlePacked
 import com.nyx.nyxchat.domain.attachment.model.TransferState
+import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.message.AppVisibility
+import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.unpackedOf
+import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +55,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -119,7 +144,10 @@ class AutoDownloadsTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
-    private fun TestScope.autoDownloads() = AutoDownloads(
+    private fun TestScope.autoDownloads(
+        hold: MailboxHold = MailboxHold(linkUp = { it in up }) { it.startsWith(MAILBOX) },
+        authentications: Flow<String> = this@AutoDownloadsTest.authentications,
+    ) = AutoDownloads(
         session = { usable },
         store = dagger.Lazy { store },
         downloader = dagger.Lazy { downloader() },
@@ -132,7 +160,7 @@ class AutoDownloadsTest {
         mailboxChats = object : MailboxChats {
             override suspend fun mailboxDidOf(conversationId: String): String? = mailboxOf(conversationId).takeIf { conversationId in onMailbox }
         },
-        hold = MailboxHold(linkUp = { it in up }) { it.startsWith(MAILBOX) },
+        hold = hold,
         authentications = authentications,
         random = Random(1),
     )
@@ -811,5 +839,91 @@ class AutoDownloadsTest {
         runCurrent()
 
         assertEquals(listOf("first", "other"), grants.downloadRequests.map { it.first.trimEnd('A') })
+    }
+
+    @Test
+    fun `should never dial for a mailbox download, which the sweep brings when the link does not come up by itself`() = runTest {
+        // Given - over the real links: one download a process that died left, one message that has just arrived, no link up
+        onMailbox += TEST_CONVERSATION_ID
+        database.mailboxDao().insert(MailboxEntity(did = MAILBOX, conversation = TEST_CONVERSATION_ID, wakeKey = "key", state = "ACTIVE"))
+        val started = received("started", state = TransferState.DOWNLOADING)
+        val arrived = received("arrived")
+        answers(2)
+        val sockets = ScriptedSockets()
+        val navia: NaviaManager = mock()
+        val tor: TorController = mock()
+        whenever(tor.status).thenReturn(MutableStateFlow<TorStatus>(TorStatus.Ready))
+        val registry = MailboxRegistry(navia, dagger.Lazy { database.mailboxDao() })
+        val links = mailboxLinks(sockets, navia, tor, registry)
+        val auto = autoDownloads(hold = MailboxHold(linkUp = links::isUp) { it == MAILBOX }, authentications = links.authentications)
+
+        // When - an hour with nothing that brings the link up
+        auto.resumeAfterPin()
+        auto.enqueue("arrived")
+        advanceTimeBy(60 * 60_000L)
+
+        // Then - nothing was dialled for either
+        assertEquals(emptyList<String>(), sockets.dids)
+        assertEquals(0, grants.downloadRequests.size)
+
+        // When - the sweep, which finds the mailbox owing and dials it
+        val dialer = MailboxLinkDialer(links, registry, StorageClock { NOW }, mock { on { read() } doReturn WakeState() }, HeldDownloads(testAutoDownloadPolicy { NOW }, conditions, tapped))
+        assertTrue("nothing is owed for the download that was started", dialer.mailboxes().single { it.did == MAILBOX }.owes)
+        backgroundScope.launch { dialer.dial(MAILBOX) }
+        advanceTimeBy(10_000)
+
+        // Then - both came over the link the sweep brought up
+        assertEquals(TransferState.AVAILABLE.name to TransferState.AVAILABLE.name, state(started) to state(arrived))
+        assertEquals(1, sockets.dids.size)
+        assertFalse("still owed", dialer.mailboxes().single { it.did == MAILBOX }.owes)
+    }
+
+    /** The mailbox links as the app wires them, with a mediator that authenticates each socket a second after it opens. */
+    private suspend fun TestScope.mailboxLinks(sockets: ScriptedSockets, navia: NaviaManager, tor: TorController, registry: MailboxRegistry): MailboxLinks {
+        var authId = ""
+        doAnswer {
+            authId = JSONObject(it.getArgument<String>(0)).getString("id")
+            WhistlePacked(it.getArgument(1), it.getArgument(0), null)
+        }.whenever(navia).packWhistleDirectIfOpen(any(), any(), any())
+        backgroundScope.launch {
+            while (sockets.sockets.isEmpty()) delay(100)
+            val socket = sockets.sockets.first()
+            val listener = sockets.listeners.first()
+            delay(1_000)
+            val hello = JSONObject()
+                .put("type", "https://didcomm.org/navia/1.0/hello")
+                .put("challenge", Base64Url.encode(ByteArray(16) { (it + 1).toByte() }))
+                .put("pow", JSONObject().put("alg", "sha256").put("bits_known", 8).put("bits_new", 20))
+            listener.onMessage(socket, hello.toString())
+            delay(100)
+            val ack = "{\"protected\":\"eyJ\",\"ciphertext\":\"ACK\"}"
+            val body = JSONObject().put("ids", JSONArray(listOf(authId))).put("session", JSONObject().put("nonce", "nonce").put("features", JSONArray(listOf("blob/1"))))
+            whenever(navia.unpackIfOpen(ack)).thenReturn(
+                unpackedOf(id = "mediator-auth", msgType = "https://didcomm.org/navia/1.0/ack", body = body.toString(), from = BuildConfig.FIXED_MEDIATOR_DID, to = listOf(MAILBOX)),
+            )
+            listener.onMessage(socket, ack)
+        }
+        val visibility = object : AppVisibility {
+            override fun isVisible(): Boolean = true
+            override val starts: Flow<Unit> = MutableSharedFlow()
+            override val stops: Flow<Unit> = MutableSharedFlow()
+        }
+        return MailboxLinks(
+            tor = tor,
+            bridges = TorBridgeStore(InMemoryAutoDownloadPreferences()),
+            sockets = sockets,
+            pow = RecordingPow(),
+            navia = navia,
+            deliveries = RecordingDeliveries(),
+            visibility = visibility,
+            registry = registry,
+            attributes = dagger.Lazy { mock() },
+            receipts = dagger.Lazy { DeliveredReceiptQueue.None },
+            lockDeadline = dagger.Lazy { LockDeadlineCheck { false } },
+            scope = backgroundScope,
+            clock = { testScheduler.currentTime },
+            random = Random(7),
+            maximum = { true },
+        ).also { it.onSessionOpen() }
     }
 }

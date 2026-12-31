@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.desktop.ports
 
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.data.attachments.transfer.DialTurns
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.AttachmentSources
 import com.nyx.nyxchat.data.attachments.control.BlobControlResult
@@ -134,6 +136,8 @@ class DesktopTransfersTest {
             dagger.Lazy {
                 object : AttachmentDispatch {
                     override suspend fun dispatchUploaded(messageId: String): Message? = null.also { dispatched += messageId }
+
+                    override suspend fun awaitsPeer(messageId: String): Boolean = false
                 }
             },
             dagger.Lazy { sockets },
@@ -143,6 +147,7 @@ class DesktopTransfersTest {
             failures,
             mock<MediatorRouteStore>(),
             mock<TorController>(),
+            dagger.Lazy { DialTurns(ChatSpacing.None) },
         )
         val network = DesktopNetwork(scope, { setOf("en0") }, emptyFlow(), { }, 50)
         val conditions = DesktopDownloadConditions(focus, network, scope)

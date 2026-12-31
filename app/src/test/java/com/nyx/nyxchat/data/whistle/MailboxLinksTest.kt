@@ -22,6 +22,7 @@ import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
+import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.unpackedOf
@@ -184,6 +185,7 @@ class MailboxLinksTest {
         attributes: ReceiveDidAttributesReader = mock(),
         openSession: Boolean = true,
         maximum: suspend () -> Boolean = { false },
+        random: Random = Random(7),
     ): MailboxLinks {
         whenever(tor.status).thenReturn(torStatus)
         val none = DeliveredReceiptQueue.None
@@ -201,7 +203,7 @@ class MailboxLinksTest {
             lockDeadline = dagger.Lazy { LockDeadlineCheck { deadlinePassed } },
             scope = backgroundScope,
             clock = { testScheduler.currentTime },
-            random = Random(7),
+            random = random,
             maximum = maximum,
         ).also { if (openSession) it.onSessionOpen() }
     }
@@ -316,6 +318,8 @@ class MailboxLinksTest {
         withContext(MailboxReach(BOX_A)) {
             assertEquals(AckResult.NotConnected, links.send(BOX_B, PEER, ENVELOPE, openNavia = false))
             assertFalse(links.dial(BOX_A))
+            // What a download asks on its own chat's link, once that link is down
+            assertEquals(ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), links.request(BOX_A, "blob", emptySet(), JSONObject(), 1_000).result)
         }
         runCurrent()
         assertTrue(sockets.dids.isEmpty())
@@ -339,6 +343,59 @@ class MailboxLinksTest {
         }
 
         assertEquals(written, socket.sent.size)
+    }
+
+    /** Draws the least of everything, so that every gap is the shortest one, the same for each link. */
+    private object Lowest : Random() {
+        override fun nextBits(bitCount: Int): Int = 0
+    }
+
+    @Test
+    fun `links that waited for Tor run their gaps one after another, and one that leaves the line holds nobody back`() = runTest {
+        val gap = AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS
+        torStatus.value = TorStatus.Off
+        val links = links(random = Lowest)
+        runCurrent()
+        links.wake(BOX_A)
+        links.wake(BOX_B)
+        runCurrent()
+
+        // When - both gaps are drawn to the same length
+        torStatus.value = TorStatus.Ready
+        advanceTimeBy(gap + 1)
+
+        // Then - one dialled, and the other only a gap after it
+        assertEquals(1, sockets.dids.size)
+        advanceTimeBy(gap - 2)
+        assertEquals(1, sockets.dids.size)
+        advanceTimeBy(2)
+        assertEquals(2, sockets.dids.size)
+    }
+
+    @Test
+    fun `a link whose chat comes on screen leaves the line after Tor, and the next one starts its gap`() = runTest {
+        val gap = AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS
+        torStatus.value = TorStatus.Off
+        val links = links(random = Lowest)
+        runCurrent()
+        links.wake(BOX_A)
+        runCurrent()
+        links.wake(BOX_B)
+        runCurrent()
+        torStatus.value = TorStatus.Ready
+        advanceTimeBy(gap / 2)
+
+        // When - the chat of the first in line is opened
+        links.pin(BOX_A)
+        runCurrent()
+
+        // Then - it dials at once, and the other a whole gap after it left
+        assertEquals(listOf(BOX_A), sockets.dids)
+        advanceTimeBy(gap - 1)
+        assertEquals(listOf(BOX_A), sockets.dids)
+        advanceTimeBy(2)
+        assertEquals(listOf(BOX_A, BOX_B), sockets.dids)
+        links.unpin(BOX_A)
     }
 
     @Test

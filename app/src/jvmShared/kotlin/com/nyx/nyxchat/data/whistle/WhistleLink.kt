@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import kotlinx.coroutines.selects.select
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -113,6 +114,7 @@ internal class WhistleLink(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
+    private val spreadLine: SpreadLine,
 ) {
     private val _state = MutableStateFlow<WhistleLinkState>(WhistleLinkState.Idle)
     val state: StateFlow<WhistleLinkState> = _state.asStateFlow()
@@ -478,10 +480,19 @@ internal class WhistleLink(
         _state.value = WhistleLinkState.Idle
     }
 
-    /** Links that waited for Tor together do not dial together: each takes a gap of its own, unless its chat is on screen. */
+    /** Links that waited for Tor together do not dial together: each takes a gap of its own in [spreadLine], unless its chat is on screen. */
     private suspend fun spreadAfterTor() {
         if (draining || !hasReason() || pins.get() > 0 || torStatus.value != TorStatus.Ready) return
-        withTimeoutOrNull(catchUpGap(random)) { while (pins.get() == 0 && !draining) bell.receive() }
+        coroutineScope {
+            val gap = launch { spreadLine.wait(catchUpGap(random)) }
+            while (gap.isActive && pins.get() == 0 && !draining) {
+                select {
+                    gap.onJoin {}
+                    bell.onReceive {}
+                }
+            }
+            gap.cancel()
+        }
     }
 
     private val finished = AtomicBoolean(false)

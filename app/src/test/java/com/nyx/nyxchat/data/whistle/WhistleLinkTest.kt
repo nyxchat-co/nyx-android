@@ -96,6 +96,7 @@ class WhistleLinkTest {
         scope = backgroundScope,
         clock = { testScheduler.currentTime },
         random = Random(1),
+        spreadLine = SpreadLine(),
     )
 
     private fun hello(alg: String = "sha256", known: Int = 8, new: Int = 20, challenge: String = this.challenge, box: Int? = null): String = JSONObject()

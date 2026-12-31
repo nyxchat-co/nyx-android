@@ -80,6 +80,7 @@ class WhistleLinks internal constructor(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
+    private val spreadLine: SpreadLine = SpreadLine(),
 ) : WhistleWire,
     WhistleControl,
     WhistleTransport,
@@ -98,9 +99,10 @@ class WhistleLinks internal constructor(
         whistles: dagger.Lazy<WhistleRepository>,
         receipts: dagger.Lazy<DeliveredReceiptQueue>,
         @WebSocketScope scope: CoroutineScope,
+        spreadLine: SpreadLine,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, whistles, receipts, scope,
-        { System.nanoTime() / 1_000_000 }, Random.Default,
+        { System.nanoTime() / 1_000_000 }, Random.Default, spreadLine,
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -241,6 +243,7 @@ class WhistleLinks internal constructor(
             scope = scope,
             clock = clock,
             random = random,
+            spreadLine = spreadLine,
         )
         // A link made while the app is in the background keeps what it is asked for until the foreground
         if (!visibility.isVisible()) link.suspendForBackground()

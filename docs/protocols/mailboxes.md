@@ -24,9 +24,10 @@ Anything queued while a link is up waits for the next of these. No timer sends i
 wait is added: the sweep already spreads the links.
 
 Links that were kept waiting must not all dial in the second Tor or the network returns. The sweep and the catch-up after a
-hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and a link that waited for Tor, a
-whistle thread's too, takes a gap of its own of 2 to 30 s after it, unless its chat is on screen or a call holds it. A dial
-that is given up leaves what the link owes, such as a send of the person's.
+hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and links that waited for Tor, a
+whistle thread's too, take gaps of 2 to 30 s after it in one line, each beginning when the one before has ended. A link whose
+chat is on screen or that a call holds does not wait. A dial that is given up leaves what the link owes, such as a send of
+the person's.
 
 A session that arrives on a mailbox is served whether or not the main socket is connected: an account whose DIDs are all
 mailboxes has none.
