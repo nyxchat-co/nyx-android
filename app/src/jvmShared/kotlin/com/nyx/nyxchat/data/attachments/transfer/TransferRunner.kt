@@ -382,9 +382,9 @@ class TransferRunner internal constructor(
 
     /**
      * The order one pass works through [queue] in. A pass over the whole lane that both prepares and uploads sends what
-     * waits for no preparation first, then prepares all the rest before the first of it uploads: a source is read while
-     * its grant holds, and one source in several chats is read once for all of them, however long an upload takes. A pass
-     * of one conversation never holds two chats of a share, and keeps the order of the queue.
+     * waits for no preparation first, then prepares all the rest before the first of those uploads. No source is read
+     * until what was ready has been sent. A pass of one conversation never holds two chats of a share, and keeps the order
+     * of the queue.
      */
     private suspend fun ordered(queue: List<Pair<String, Set<TransferPhase>>>, phases: Set<TransferPhase>, conversationId: String?): List<Pair<String, Set<TransferPhase>>> {
         if (conversationId != null || TransferPhase.PREPARE !in phases || TransferPhase.UPLOAD !in phases) return queue

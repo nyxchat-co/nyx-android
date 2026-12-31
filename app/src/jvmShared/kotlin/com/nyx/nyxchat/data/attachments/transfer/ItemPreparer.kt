@@ -202,8 +202,6 @@ class ItemPreparer @Inject constructor(
         if (outcome !is PrepareOutcome.Prepared) {
             withContext(NonCancellable + ioDispatcher) { file.delete() }
             store.nameFile(row.id, null)
-            // It was given a copy while its source was read: the next try reads that
-            if (store.item(row.id)?.sourceUri.let { it != null && it != sourceUri }) return PrepareOutcome.Retry(0)
         }
         return outcome
     }

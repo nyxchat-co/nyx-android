@@ -40,6 +40,9 @@ class TransferStore @Inject constructor(
     /** The picked sources that preparations of this process hold or wait for; a source leaves with its last one. */
     private val heldSources = mutableMapOf<String, HeldSource>()
 
+    /** Whether a preparation holds [source] or waits for it. */
+    internal fun isHoldingSource(source: String): Boolean = synchronized(heldSources) { source in heldSources }
+
     /** Runs [block] once no other preparation holds the picked source [source]. */
     suspend fun <T> holdingSource(source: String, block: suspend () -> T): T {
         val held = synchronized(heldSources) { heldSources.getOrPut(source) { HeldSource() }.also { it.holders++ } }
@@ -195,8 +198,7 @@ class TransferStore @Inject constructor(
 
     /**
      * @property stored whether the item itself moved to `ENCRYPTED`
-     * @property unused the files no row names now: copies no item took, and a copy the item was given while it was
-     *   read from its source
+     * @property unused the files no row names now: copies no item took
      */
     class Encrypted(val stored: Boolean, val unused: List<String>)
 
@@ -208,7 +210,6 @@ class TransferStore @Inject constructor(
      * cancelled or deleted while it was prepared takes nothing from the others.
      */
     suspend fun encrypted(item: AttachmentEntity, source: String?, preview: AttachmentPreviewEntity?, copies: Map<String, String>): Encrypted = transaction {
-        val given = attachmentDao.getAttachment(item.id)?.sourceUri?.takeIf { it != source && AttachmentFileStore.isLocalFileName(it) }
         val stored = write(item, from = TransferState.PREPARING.name, preview = preview)
         val unused = copies.filterNot { (id, copy) ->
             val row = attachmentDao.getAttachment(id)?.takeIf { it.sourceUri == source } ?: return@filterNot false
@@ -224,7 +225,7 @@ class TransferStore @Inject constructor(
             )
             write(pointed, from = TransferState.PREPARING.name, preview = preview?.copy(attachmentId = id))
         }.values
-        Encrypted(stored, unused.toList() + listOfNotNull(given.takeIf { stored }))
+        Encrypted(stored, unused.toList())
     }
 
     /**

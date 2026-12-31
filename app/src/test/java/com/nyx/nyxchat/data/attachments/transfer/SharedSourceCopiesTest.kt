@@ -11,18 +11,22 @@ import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -160,6 +164,22 @@ class SharedSourceCopiesTest {
     }
 
     @Test
+    fun `should let a source go when a preparation that waits for it is cancelled`() = runTest {
+        val row = picked(FIRST)
+        val release = CompletableDeferred<Unit>()
+        val holder = launch { store.holdingSource(SOURCE) { release.await() } }
+        val waiting = launch { preparer().prepare(row) }
+        runCurrent()
+
+        waiting.cancelAndJoin()
+        release.complete(Unit)
+        holder.join()
+
+        assertTrue(preparer().prepare(row) is PrepareOutcome.Prepared)
+        assertFalse("nothing keeps the picked source", store.isHoldingSource(SOURCE))
+    }
+
+    @Test
     fun `should copy neither for the other kind of item nor to or from a whistle thread`() = runTest {
         val first = picked(FIRST)
         picked(SECOND, kind = AttachmentKind.IMAGE)
@@ -194,21 +214,5 @@ class SharedSourceCopiesTest {
         val prepared = listOf(stored(FIRST), stored(SECOND))
         prepared.forEach { assertArrayEquals(it.id, content, decrypt(it)) }
         assertEquals(prepared.map { it.localFile!! }.toSet(), filesOnDisk())
-    }
-
-    @Test
-    fun `should not put the source back over a copy a chat was given while it failed to read it`() = runTest {
-        val second = picked(SECOND)
-        // Another lane's preparation of the same source ends while this one reads it
-        sources.onOpen = { _, _ ->
-            runBlocking { database.attachmentDao().updateAttachment(stored(SECOND).copy(sourceUri = "given.nyxb", blobKey = ByteArray(32) { 1 }, paddedSize = 81_920)) }
-            throw SecurityException("the grant ended")
-        }
-
-        val outcome = preparer().prepare(second)
-
-        assertTrue("$outcome", outcome is PrepareOutcome.Retry)
-        assertEquals("given.nyxb", stored(SECOND).sourceUri)
-        assertNotNull(stored(SECOND).blobKey)
     }
 }
