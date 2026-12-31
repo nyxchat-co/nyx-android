@@ -101,6 +101,8 @@ class DesignExportTest {
             "preparing" to LinkJoinUiState(step = JoinStep.MINTING),
             "messages" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.RECEIVING),
             "messages-waiting" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.WAITING),
+            "messages-unreachable" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.UNREACHABLE),
+            "messages-blocked" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.BLOCKED),
             "failed" to LinkJoinUiState(step = JoinStep.FAILED),
             "outdated" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.OUTDATED),
             "no-space" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.NO_SPACE),

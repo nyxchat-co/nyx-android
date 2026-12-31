@@ -54,15 +54,20 @@ class OwedHistoryTest {
     private val byPerson = mutableListOf<Boolean>()
     private var outcome: suspend (onReceiving: () -> Unit) -> Outcome = { Outcome.NotOnNetwork }
     private val fetch: FetchHistoryUseCase = mock()
+    private var atMaximum = false
+
+    /** How long each try would wait for an answer, in seconds. */
+    private val waits = mutableListOf<Long>()
 
     private fun TestScope.owed(): OwedHistory {
         wheneverBlocking { fetch.invoke(any(), any(), any()) }.doSuspendableAnswer {
             tries += currentTime / 1_000
             byPerson += it.getArgument<Boolean>(1)
+            waits += it.getArgument<Long>(0) / 1_000
             outcome(it.getArgument(2))
         }
         join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
-        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { moved }, BackupWorkHold(), backgroundScope).apply { start() }
+        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { maximumMode { atMaximum } }, { moved }, BackupWorkHold(), backgroundScope).apply { start() }
     }
 
     @Test
@@ -70,7 +75,7 @@ class OwedHistoryTest {
         val owed = owed()
         advanceTimeBy(82 * 60_000L)
         assertEquals(listOf(0L, 60L, 6 * 60L, 21 * 60L, 81 * 60L), tries)
-        assertEquals(HistoryState.WAITING, owed.state.value)
+        assertEquals(HistoryState.UNREACHABLE, owed.state.value)
 
         outcome = {
             arrival.markArrived()
@@ -252,5 +257,73 @@ class OwedHistoryTest {
 
         assertEquals(HistoryState.SETTLED, owed.state.value)
         assertTrue(tries.isEmpty())
+    }
+
+    @Test
+    fun `a code at hand is dialled again every three seconds while somebody waits, and at Maximum or for nobody at the old pace`() {
+        for (held in listOf(Outcome.Unreachable, Outcome.Blocked)) {
+            for ((awaited, maximum, expected) in listOf(
+                Triple(true, false, listOf(0L, 3L, 6L, 9L, 12L)),
+                Triple(true, true, listOf(0L, 10L)),
+                Triple(false, false, listOf(0L)),
+            )) {
+                outcome = { held }
+                atMaximum = maximum
+                tries.clear()
+
+                runTest {
+                    owed().awaited = awaited
+                    advanceTimeBy(13_000)
+                }
+
+                assertEquals("$held, awaited $awaited, at Maximum $maximum", expected, tries)
+            }
+        }
+    }
+
+    @Test
+    fun `an ask with no answer is looked after every twenty seconds while somebody waits, and at Maximum or for nobody every ten minutes`() {
+        for ((awaited, maximum, wait) in listOf(Triple(true, false, 20L), Triple(true, true, 600L), Triple(false, false, 600L))) {
+            outcome = {
+                delay(waits.last() * 1_000)
+                Outcome.MainAway
+            }
+            atMaximum = maximum
+            waits.clear()
+
+            runTest {
+                owed().awaited = awaited
+                advanceTimeBy(30_000)
+            }
+
+            assertEquals(listOf(20L, wait), waits)
+        }
+    }
+
+    @Test
+    fun `the state says what the messages wait for`() {
+        for ((ended, state) in listOf(
+            Outcome.MainAway to HistoryState.WAITING,
+            Outcome.Failed to HistoryState.WAITING,
+            Outcome.NotOnNetwork to HistoryState.UNREACHABLE,
+            Outcome.Unreachable to HistoryState.UNREACHABLE,
+            Outcome.Blocked to HistoryState.BLOCKED,
+            Outcome.NoMainDevice to HistoryState.SETTLED,
+        )) {
+            outcome = {
+                delay(1_000)
+                ended
+            }
+
+            runTest {
+                val owed = owed()
+                runCurrent()
+                assertEquals(HistoryState.TRYING, owed.state.value)
+
+                advanceTimeBy(1_001)
+
+                assertEquals(state, owed.state.value)
+            }
+        }
     }
 }

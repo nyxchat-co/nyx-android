@@ -22,8 +22,11 @@ import java.io.DataOutputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketAddress
+import java.net.SocketTimeoutException
 import java.util.Random
 import java.util.zip.CRC32
 
@@ -710,5 +713,27 @@ class TransferLoopbackTest {
         } catch (_: IllegalStateException) {
         }
         server.cancel()
+    }
+
+    @Test
+    fun aDialTheSystemRefusesOnEveryAddressIsBlockedAndOneThatEndsOtherwiseIsUnreachable() = runBlocking {
+        val refused = { NoRouteToHostException("No route to host") }
+        val silent = { SocketTimeoutException("Connect timed out") }
+        for ((ends, failure) in listOf(
+            listOf(refused, refused) to TransferFailure.Blocked,
+            listOf(refused, silent) to TransferFailure.Unreachable,
+            listOf(silent, silent) to TransferFailure.Unreachable,
+        )) {
+            val qr = TransferQrPayload(ends.map { TransferEndpoint(loopback, 9) }, ByteArray(32) { 1 }, ByteArray(16), ByteArray(16), System.currentTimeMillis() + 60_000).encode()
+            val left = ArrayDeque(ends)
+            val client = TransferClient(scope, policy = allowLoopback, sockets = {
+                object : Socket() {
+                    override fun connect(endpoint: SocketAddress, timeout: Int) = throw left.removeFirst()()
+                }
+            })
+
+            assertEquals(failure, failureOf { runBlocking { client.connect(qr) } })
+            assertTrue(left.isEmpty())
+        }
     }
 }

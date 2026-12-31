@@ -54,18 +54,22 @@ class HistoryServer @Inject constructor(
             sender.cancel()
             return null
         }
+        Logger.i(TAG, "History: listening for the linked device")
         scope.launch { serve(sender) }
         return qr
     }
 
     private suspend fun serve(sender: TransferSender) {
+        val begun = TimeSource.Monotonic.markNow()
         try {
             val link = sender.awaitChannel()
+            Logger.i(TAG, "History: the linked device connected after ${begun.elapsedNow().inWholeMilliseconds} ms")
             try {
                 link.stream.use { archive.createHistory(it, link.key) }
             } finally {
                 link.key.fill(0)
             }
+            Logger.i(TAG, "History: written after ${begun.elapsedNow().inWholeMilliseconds} ms")
             sender.awaitImported(TransferTiming.IMPORT_ACK_MILLIS)
         } catch (e: CancellationException) {
             throw e
@@ -125,8 +129,14 @@ class FetchHistoryUseCase @Inject constructor(
         /** The main device has not answered yet. The ask stands, and the next call waits for its answer. */
         MainAway,
 
-        /** The main device could not listen, or this device could not reach it: not on the same network. */
+        /** The main device could not listen, or this device is on no local network. */
         NotOnNetwork,
+
+        /** The main device listens and could not be reached: not on the same network. The next call dials it again and asks for nothing. */
+        Unreachable,
+
+        /** As [Unreachable], and it was the system of this device that let no connection out. */
+        Blocked,
 
         /** The transfer broke off, or what came could not be filed. */
         Failed,
@@ -139,8 +149,10 @@ class FetchHistoryUseCase @Inject constructor(
     suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, onReceiving: () -> Unit = {}): Outcome {
         if (!sessions.hasLocalNetwork()) return Outcome.NotOnNetwork
         held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
+        val begun = time.markNow()
         if (!ask(byPerson)) return Outcome.NoMainDevice
         val reply = requests.historyAnswer(answerWithinMs)
+        log("the wait for the answer ended with ${reply.javaClass.simpleName}", begun)
         if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
         return when (reply) {
             is RootRequests.Reply.Done -> {
@@ -170,12 +182,15 @@ class FetchHistoryUseCase @Inject constructor(
     private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
         held = null
         running.incrementAndGet()
+        val begun = time.markNow()
         return try {
             receive(sessions.newReceiver(skipSas = true), code.qr, onReceiving)
         } catch (e: TransferException) {
+            log("the transfer ended with ${e.failure}", begun)
             when (e.failure) {
                 TransferFailure.InvalidQr -> Outcome.NotOnNetwork
-                TransferFailure.Unreachable -> Outcome.NotOnNetwork.also { held = code }
+                TransferFailure.Unreachable -> Outcome.Unreachable.also { held = code }
+                TransferFailure.Blocked -> Outcome.Blocked.also { held = code }
                 else -> Outcome.Failed
             }
         } finally {
@@ -192,9 +207,11 @@ class FetchHistoryUseCase @Inject constructor(
                 receiver.cancel()
             }
         }
+        val begun = time.markNow()
         try {
             receiver.connect(qr)
             val link = receiver.awaitChannel()
+            log("connected", begun)
             onReceiving()
             val filed = try {
                 // The main device can serve again while this one files what it gave
@@ -205,13 +222,18 @@ class FetchHistoryUseCase @Inject constructor(
             if (filed !is BackupResult.Success) return@coroutineScope Outcome.Failed
             messages.applyParked()
             arrival.markArrived()
+            log("received and filed", begun)
             Outcome.Done
         } finally {
             connection.cancel()
         }
     }
 
+    private fun log(step: String, begun: TimeMark) = Logger.i(TAG, "History: $step after ${begun.elapsedNow().inWholeMilliseconds} ms")
+
     private companion object {
+        const val TAG = "DEVICE_LINK"
+
         /**
          * How long an ask with no answer stands before another goes, across restarts too. Each one is a frame on the link pair, at
          * Maximum as well, and the main device finds all of them when it is opened, and for the first listens on the network for two minutes.

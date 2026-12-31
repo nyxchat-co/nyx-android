@@ -32,7 +32,7 @@ fun HistoryBanner(viewModel: HistoryBannerViewModel, waiting: Int) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (state) {
         HistoryState.RECEIVING -> WhistleBanner(message = stringResource(R.string.linked_history_receiving))
-        HistoryState.TRYING, HistoryState.WAITING -> WhistleBanner(
+        HistoryState.TRYING, HistoryState.WAITING, HistoryState.UNREACHABLE, HistoryState.BLOCKED -> WhistleBanner(
             message = stringResource(waiting),
             modifier = Modifier.clickable(role = Role.Button, onClick = viewModel::onTryNowClicked),
         )

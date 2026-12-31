@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">두 기기의 시간이 서로 다릅니다. 둘 다 자동으로 설정한 후 다시 시도하세요.</string>
     <string name="qr_scan_error_already_contact">이미 이 연락처와 채팅이 있습니다.</string>
     <string name="linked_history_receiving">메시지를 받는 중</string>
+    <string name="linked_history_waiting">주 기기의 응답을 기다리는 중</string>
+    <string name="linked_history_open">주 기기에서 Nyx를 열고 열어 두세요.</string>
+    <string name="linked_history_unreachable">주 기기에 연결할 수 없음</string>
     <string name="linked_history_hint">주 기기에서 Nyx를 열고 두 기기를 같은 Wi-Fi 네트워크에 연결하세요.</string>
     <string name="linked_history_later">나중에 받기</string>
     <string name="linked_history_banner">주 기기와 이 기기가 같은 Wi-Fi 네트워크에 있으면 메시지가 도착합니다. 탭하면 지금 시도합니다.</string>

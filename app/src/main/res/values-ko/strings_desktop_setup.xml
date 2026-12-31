@@ -17,6 +17,12 @@
     <string name="desktop_setup_receiving">계정을 받는 중</string>
     <string name="desktop_setup_preparing">채팅을 준비하는 중</string>
     <string name="desktop_history_hint">휴대폰에서 Nyx를 열고 휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결하세요.</string>
+    <string name="desktop_history_waiting">휴대폰의 응답을 기다리는 중</string>
+    <string name="desktop_history_open">휴대폰에서 Nyx를 열고 열어 두세요.</string>
+    <string name="desktop_history_unreachable">휴대폰에 연결할 수 없음</string>
+    <string name="desktop_history_hint_mac">휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결하세요. 시스템 설정 > 개인정보 보호 및 보안 > 로컬 네트워크에서 Nyx도 허용하세요.</string>
+    <string name="desktop_history_blocked">macOS가 Nyx의 휴대폰 연결을 막고 있음</string>
+    <string name="desktop_history_blocked_hint">시스템 설정 > 개인정보 보호 및 보안 > 로컬 네트워크를 열고 Nyx를 허용하세요.</string>
     <string name="desktop_setup_no_subscription_title">계정에 구독이 필요합니다</string>
     <string name="desktop_setup_no_subscription">컴퓨터 연결은 구독에 포함됩니다. 휴대폰의 Nyx에서 구독한 뒤 다시 시도하세요.</string>
     <string name="desktop_setup_level_below_title">휴대폰이 더 높은 수준을 사용합니다</string>

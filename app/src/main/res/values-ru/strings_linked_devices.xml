@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">Время на двух ваших устройствах различается. Включите автоматическую настройку на обоих и повторите попытку.</string>
     <string name="qr_scan_error_already_contact">У тебя уже есть чат с этим контактом.</string>
     <string name="linked_history_receiving">Получаем сообщения</string>
+    <string name="linked_history_waiting">Ждём ответа основного устройства</string>
+    <string name="linked_history_open">Откройте Nyx на основном устройстве и не закрывайте.</string>
+    <string name="linked_history_unreachable">Основное устройство недоступно</string>
     <string name="linked_history_hint">Откройте Nyx на основном устройстве и подключите оба устройства к одной сети Wi-Fi.</string>
     <string name="linked_history_later">Получить позже</string>
     <string name="linked_history_banner">Сообщения придут, когда основное и это устройство будут в одной сети Wi-Fi. Нажмите, чтобы попробовать сейчас.</string>

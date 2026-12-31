@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase.Outcome
 import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
@@ -39,10 +40,20 @@ enum class HistoryState {
     /** The first try of this session, before it is known whether the main device can be reached. */
     TRYING,
 
-    /** The main device was not reached, and is tried again by itself. */
+    /** The main device has not answered, and is tried again by itself. */
     WAITING,
 
+    /** There is no way to the main device: it answered and cannot be reached on a network of this device, or one of them is on none. Tried again by itself. */
+    UNREACHABLE,
+
+    /** As [UNREACHABLE], and it is the system of this device that lets no connection out. */
+    BLOCKED,
+
     RECEIVING,
+    ;
+
+    /** Nothing is on its way, and the person can do something about it. */
+    val stalled: Boolean get() = this == WAITING || this == UNREACHABLE || this == BLOCKED
 }
 
 /**
@@ -60,6 +71,7 @@ class OwedHistory @Inject constructor(
     private val users: Lazy<UserRepository>,
     private val arrival: Lazy<HistoryArrival>,
     private val fetch: Lazy<FetchHistoryUseCase>,
+    private val maximum: Lazy<MaxAnonymityMode>,
     private val network: NetworkChanges,
     private val workHold: BackupWorkHold,
     @ApplicationScope private val scope: CoroutineScope,
@@ -121,20 +133,34 @@ class OwedHistory @Inject constructor(
                 Logger.w(TAG, "The history was not brought: ${e.javaClass.simpleName}")
                 Outcome.Failed
             }
-            if (outcome == Outcome.Done || outcome == Outcome.NoMainDevice) {
-                _state.value = HistoryState.SETTLED
-                return
-            }
-            _state.value = HistoryState.WAITING
-            wished = false
-            // An ask with no answer stands, so the next round only goes on waiting for it
-            if (outcome != Outcome.MainAway) {
-                if (closely != awaited) failures = 0
-                closely = awaited
-                wished = pause(if (closely) AWAITED_PAUSES_MS else PAUSES_MS, failures++)
+            _state.value = outcome.asState()
+            if (_state.value == HistoryState.SETTLED) return
+            wished = when {
+                // An ask with no answer stands, so the next round only goes on waiting for it
+                outcome == Outcome.MainAway -> false
+                // The main device listens under its code for two minutes: a dial costs it nothing, and works from the moment the person let it through
+                outcome.isCodeHeld && isHasty() -> pause(REDIAL_MS)
+                else -> {
+                    if (closely != awaited) failures = 0
+                    closely = awaited
+                    val pauses = if (closely) AWAITED_PAUSES_MS else PAUSES_MS
+                    pause(pauses[failures++.coerceAtMost(pauses.lastIndex)])
+                }
             }
         }
     }
+
+    private val Outcome.isCodeHeld get() = this == Outcome.Unreachable || this == Outcome.Blocked
+
+    private fun Outcome.asState() = when (this) {
+        Outcome.Done, Outcome.NoMainDevice -> HistoryState.SETTLED
+        Outcome.MainAway, Outcome.Failed -> HistoryState.WAITING
+        Outcome.NotOnNetwork, Outcome.Unreachable -> HistoryState.UNREACHABLE
+        Outcome.Blocked -> HistoryState.BLOCKED
+    }
+
+    /** Whether somebody waits on the screen and nothing speaks against trying as often as it helps: at Maximum the tries keep their pace. */
+    private fun isHasty(): Boolean = awaited && !(maximum.get().isLevelChosen && maximum.get().isOn())
 
     private suspend fun tryOnce(byPerson: Boolean): Outcome {
         if (!isOwed()) return Outcome.Done
@@ -142,7 +168,8 @@ class OwedHistory @Inject constructor(
         return coroutineScope {
             val hurrying = launch { for (wish in wishes) fetch.get().askNow() }
             try {
-                fetch.get()(if (first) FIRST_ANSWER_MS else ANSWER_MS, byPerson) { _state.value = HistoryState.RECEIVING }
+                // Each round sends an ask that still lies here again, so while somebody waits the rounds are short
+                fetch.get()(if (first || isHasty()) FIRST_ANSWER_MS else ANSWER_MS, byPerson) { _state.value = HistoryState.RECEIVING }
             } finally {
                 hurrying.cancel()
             }
@@ -153,12 +180,13 @@ class OwedHistory @Inject constructor(
         users.get().isSetupComplete() &&
         devices.get().ownDevices().any { it.main && it.linkPeerDid.isNotEmpty() }
 
-    /** Waits as long as [pauses] say after [failures] tries before, or until this device is on another network. True when the person ended it. */
-    private suspend fun pause(pauses: List<Long>, failures: Int): Boolean = coroutineScope {
+    /** Waits for [length], or until this device is on another network. True when the person ended it. */
+    private suspend fun pause(length: Long): Boolean = coroutineScope {
+        val least = minOf(length, LEAST_PAUSE_MS)
         val moved = async(start = CoroutineStart.UNDISPATCHED) { network.observe().first() }
         val waited = launch {
-            delay(LEAST_PAUSE_MS)
-            withTimeoutOrNull(pauses[failures.coerceAtMost(pauses.lastIndex)] - LEAST_PAUSE_MS) { moved.await() }
+            delay(least)
+            withTimeoutOrNull(length - least) { moved.await() }
         }
         val wished = select {
             wishes.onReceive { true }
@@ -179,11 +207,15 @@ class OwedHistory @Inject constructor(
         /** A network that comes and goes does not make the tries follow each other faster than this. */
         const val LEAST_PAUSE_MS = 10_000L
 
+        /** The pause before the code at hand is dialled again while somebody waits. */
+        const val REDIAL_MS = 3_000L
+
         /**
          * The pauses after a failed try, the last one repeated. A try costs the main device something: a frame on the link pair asks it for
          * a code, at Maximum too, and it then listens on the network for two minutes and refuses every other ask meanwhile. Within those
-         * two minutes the same code is dialled again and nothing is asked, so even the short pauses of the setup soon make an
-         * ask no more often than every two minutes, or every minute while the main device has no network to listen on.
+         * two minutes the same code is dialled again and nothing is asked ([REDIAL_MS] apart while somebody waits below Maximum), so even
+         * the short pauses of the setup soon make an ask no more often than every two minutes, or every minute while the main device has
+         * no network to listen on.
          */
         val AWAITED_PAUSES_MS = listOf(10_000L, 20_000L, 40_000L, 60_000L)
         val PAUSES_MS = listOf(60_000L, 5 * 60_000L, 15 * 60_000L, 60 * 60_000L)

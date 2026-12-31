@@ -54,7 +54,7 @@ fun LinkJoinScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val busy = state.step in BUSY
-    val waiting = state.history == HistoryState.WAITING
+    val waiting = state.history?.stalled == true
     val problem = state.problem
 
     LaunchedEffect(viewModel) {
@@ -98,10 +98,11 @@ fun LinkJoinScreen(
             state.step == JoinStep.MINTING -> ProgressPanel(stringResource(R.string.link_join_minting))
 
             state.step == JoinStep.DONE -> {
-                ProgressPanel(stringResource(R.string.linked_history_receiving))
-                if (waiting) {
+                val lines = linkedHistoryLines(state.history)
+                ProgressPanel(stringResource(lines.stage))
+                lines.hint?.let { hint ->
                     Text(
-                        text = stringResource(R.string.linked_history_hint),
+                        text = stringResource(hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -150,6 +151,15 @@ fun LinkJoinScreen(
             FlatButton(text = stringResource(R.string.backup_action_cancel), onClick = viewModel::onCancelClicked, fillMaxWidth = true, size = ButtonSize.Medium)
         }
     }
+}
+
+/** What the last stage of a join waits for, and what the person can do about it. */
+internal data class HistoryLines(val stage: Int, val hint: Int?)
+
+internal fun linkedHistoryLines(history: HistoryState?): HistoryLines = when (history) {
+    null, HistoryState.TRYING, HistoryState.WAITING -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
+    HistoryState.UNREACHABLE, HistoryState.BLOCKED -> HistoryLines(R.string.linked_history_unreachable, R.string.linked_history_hint)
+    HistoryState.RECEIVING, HistoryState.SETTLED -> HistoryLines(R.string.linked_history_receiving, null)
 }
 
 private fun JoinProblem.messageRes(): Int = when (this) {

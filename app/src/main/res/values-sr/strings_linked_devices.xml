@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">Vreme na tvoja dva uređaja se razlikuje. Podesi ga na automatsko na oba, pa pokušaj ponovo.</string>
     <string name="qr_scan_error_already_contact">Već imaš razgovor sa ovim kontaktom.</string>
     <string name="linked_history_receiving">Primaju se poruke</string>
+    <string name="linked_history_waiting">Čeka se odgovor glavnog uređaja</string>
+    <string name="linked_history_open">Otvori Nyx na glavnom uređaju i drži ga otvorenog.</string>
+    <string name="linked_history_unreachable">Glavni uređaj nije dostupan</string>
     <string name="linked_history_hint">Otvori Nyx na glavnom uređaju i poveži oba uređaja na istu Wi-Fi mrežu.</string>
     <string name="linked_history_later">Preuzmi kasnije</string>
     <string name="linked_history_banner">Poruke stižu kad glavni i ovaj uređaj budu na istoj Wi-Fi mreži. Dodirni da probaš odmah.</string>

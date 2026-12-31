@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">A hora dos teus dois dispositivos é diferente. Define-a como automática em ambos e tenta de novo.</string>
     <string name="qr_scan_error_already_contact">Já tens uma conversa com este contacto.</string>
     <string name="linked_history_receiving">Recebendo suas mensagens</string>
+    <string name="linked_history_waiting">Aguardando a resposta do dispositivo principal</string>
+    <string name="linked_history_open">Abra o Nyx no dispositivo principal e mantenha-o aberto.</string>
+    <string name="linked_history_unreachable">Não é possível acessar o dispositivo principal</string>
     <string name="linked_history_hint">Abra o Nyx no dispositivo principal e conecte os dois dispositivos à mesma rede Wi-Fi.</string>
     <string name="linked_history_later">Receber mais tarde</string>
     <string name="linked_history_banner">Suas mensagens chegam quando o dispositivo principal e este estiverem na mesma rede Wi-Fi. Toque para tentar agora.</string>

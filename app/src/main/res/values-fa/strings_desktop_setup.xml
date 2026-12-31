@@ -17,6 +17,12 @@
     <string name="desktop_setup_receiving">در حال دریافت حساب</string>
     <string name="desktop_setup_preparing">در حال آماده‌سازی گفتگوهای شما</string>
     <string name="desktop_history_hint">Nyx را روی گوشی باز کنید و گوشی و این رایانه را به یک شبکهٔ Wi-Fi وصل کنید.</string>
+    <string name="desktop_history_waiting">در انتظار پاسخ گوشی</string>
+    <string name="desktop_history_open">Nyx را روی گوشی باز کنید و باز نگه دارید.</string>
+    <string name="desktop_history_unreachable">گوشی در دسترس نیست</string>
+    <string name="desktop_history_hint_mac">گوشی و این رایانه را به یک شبکهٔ Wi-Fi وصل کنید. همچنین در System Settings > Privacy &amp; Security > Local Network به Nyx اجازه دهید.</string>
+    <string name="desktop_history_blocked">macOS نمی‌گذارد Nyx به گوشی دسترسی پیدا کند</string>
+    <string name="desktop_history_blocked_hint">در System Settings > Privacy &amp; Security > Local Network به Nyx اجازه دهید.</string>
     <string name="desktop_setup_no_subscription_title">حساب شما به اشتراک نیاز دارد</string>
     <string name="desktop_setup_no_subscription">پیوند دادن رایانه بخشی از آن است. در Nyx روی گوشی خود مشترک شوید، سپس دوباره تلاش کنید.</string>
     <string name="desktop_setup_level_below_title">گوشی شما از سطح بالاتری استفاده می‌کند</string>

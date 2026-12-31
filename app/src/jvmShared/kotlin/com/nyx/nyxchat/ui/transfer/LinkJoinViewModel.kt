@@ -52,7 +52,7 @@ data class LinkJoinUiState(
     val history: HistoryState? = null,
 ) {
     /** Whether the person may go on without the messages: they come by themselves, and a transfer at hand is not cut short. */
-    val canGoOn: Boolean get() = history == HistoryState.WAITING || history == HistoryState.RECEIVING
+    val canGoOn: Boolean get() = history?.stalled == true || history == HistoryState.RECEIVING
 }
 
 /** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */

@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
@@ -243,13 +244,19 @@ class FetchHistoryUseCaseTest {
     }
 
     @Test
-    fun `a main device that cannot be dialled on this network is reported as not on the network`() = runTest {
-        mainAnswers(code(qrText(1)))
-        receiver.connectError = TransferException(TransferFailure.Unreachable)
+    fun `a main device that cannot be dialled is told apart from a system that lets no dial out, and its code is kept for both`() = runTest {
+        for ((failure, outcome) in listOf(TransferFailure.Unreachable to Outcome.Unreachable, TransferFailure.Blocked to Outcome.Blocked)) {
+            mainAnswers(code(qrText(1)))
+            receiver.connectError = TransferException(failure)
 
-        assertEquals(Outcome.NotOnNetwork, fetch())
+            assertEquals(outcome, fetch())
+            assertEquals(outcome, fetch())
 
-        assertTrue(receiver.cancelled)
+            assertTrue(receiver.cancelled)
+            verify(requests, times(1)).historyAnswer(any())
+            pass(120)
+            clearInvocations(requests)
+        }
     }
 
     @Test

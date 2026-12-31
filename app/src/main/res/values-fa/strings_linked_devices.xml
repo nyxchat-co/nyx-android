@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">ساعت دو دستگاه شما با هم فرق دارد. آن را روی هر دو خودکار کنید و دوباره تلاش کنید.</string>
     <string name="qr_scan_error_already_contact">شما از قبل با این مخاطب گفتگو دارید.</string>
     <string name="linked_history_receiving">در حال دریافت پیام‌ها</string>
+    <string name="linked_history_waiting">در انتظار پاسخ دستگاه اصلی</string>
+    <string name="linked_history_open">Nyx را روی دستگاه اصلی باز کنید و باز نگه دارید.</string>
+    <string name="linked_history_unreachable">دستگاه اصلی در دسترس نیست</string>
     <string name="linked_history_hint">Nyx را روی دستگاه اصلی باز کنید و هر دو دستگاه را به یک شبکهٔ Wi-Fi وصل کنید.</string>
     <string name="linked_history_later">دریافت در زمانی دیگر</string>
     <string name="linked_history_banner">پیام‌های شما وقتی می‌رسند که دستگاه اصلی و این دستگاه در یک شبکهٔ Wi-Fi باشند. برای تلاش همین حالا ضربه بزنید.</string>

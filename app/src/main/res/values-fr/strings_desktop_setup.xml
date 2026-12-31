@@ -17,6 +17,12 @@
     <string name="desktop_setup_receiving">Réception de votre compte</string>
     <string name="desktop_setup_preparing">Préparation de vos discussions</string>
     <string name="desktop_history_hint">Ouvrez Nyx sur votre téléphone et connectez-le au même réseau Wi-Fi que cet ordinateur.</string>
+    <string name="desktop_history_waiting">En attente de la réponse de votre téléphone</string>
+    <string name="desktop_history_open">Ouvrez Nyx sur votre téléphone et gardez-le ouvert.</string>
+    <string name="desktop_history_unreachable">Votre téléphone est injoignable</string>
+    <string name="desktop_history_hint_mac">Connectez votre téléphone et cet ordinateur au même réseau Wi-Fi. Autorisez aussi Nyx dans Réglages système > Confidentialité et sécurité > Réseau local.</string>
+    <string name="desktop_history_blocked">macOS empêche Nyx de joindre votre téléphone</string>
+    <string name="desktop_history_blocked_hint">Ouvrez Réglages système > Confidentialité et sécurité > Réseau local et autorisez Nyx.</string>
     <string name="desktop_setup_no_subscription_title">Votre compte a besoin d\'un abonnement</string>
     <string name="desktop_setup_no_subscription">Lier un ordinateur en fait partie. Abonnez-vous dans Nyx sur votre téléphone, puis réessayez.</string>
     <string name="desktop_setup_level_below_title">Votre téléphone utilise un niveau plus élevé</string>

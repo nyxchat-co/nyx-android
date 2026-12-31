@@ -175,7 +175,7 @@ class LinkJoinViewModelTest {
     fun `the person can go on without the messages, on their way or not, and Cancel no longer undoes the join`() = test {
         val viewModel = viewModel()
         progress.set(JoinStep.DONE)
-        for (state in listOf(HistoryState.WAITING, HistoryState.RECEIVING)) {
+        for (state in listOf(HistoryState.WAITING, HistoryState.UNREACHABLE, HistoryState.BLOCKED, HistoryState.RECEIVING)) {
             history.value = state
             advanceUntilIdle()
             assertTrue("$state", viewModel.uiState.value.canGoOn)

@@ -49,6 +49,9 @@
     <string name="device_clocks_differ">الوقت على جهازيك مختلف. اضبط الوقت في كليهما على التلقائي، ثم حاول مرة أخرى.</string>
     <string name="qr_scan_error_already_contact">لديك بالفعل محادثة مع جهة الاتصال هذه.</string>
     <string name="linked_history_receiving">جارٍ استلام رسائلك</string>
+    <string name="linked_history_waiting">في انتظار رد جهازك الرئيسي</string>
+    <string name="linked_history_open">افتح Nyx على جهازك الرئيسي وأبقِه مفتوحًا.</string>
+    <string name="linked_history_unreachable">تعذّر الوصول إلى جهازك الرئيسي</string>
     <string name="linked_history_hint">افتح Nyx على جهازك الرئيسي وصِل الجهازين بشبكة Wi-Fi نفسها.</string>
     <string name="linked_history_later">استلامها لاحقًا</string>
     <string name="linked_history_banner">تصل رسائلك عندما يكون جهازك الرئيسي وهذا الجهاز على شبكة Wi-Fi نفسها. انقر للمحاولة الآن.</string>

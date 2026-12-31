@@ -50,6 +50,7 @@ import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
 private val CodeSide = 328.dp
 private val CodeShape = RoundedCornerShape(16.dp)
 private const val EDGE_ALPHA = 0.3f
+private val onMac = System.getProperty("os.name").startsWith("Mac")
 private const val FILL_ALPHA = 0.05f
 
 /** Setup on a computer: the code the phone scans, then the account on its way, or why it does not come. */
@@ -75,7 +76,7 @@ fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
         JoinStep.MINTING -> ArrivingStep(current = 2)
-        JoinStep.DONE -> ArrivingStep(current = 3, hint = if (state.history == HistoryState.WAITING) R.string.desktop_history_hint else R.string.desktop_setup_arriving_hint) {
+        JoinStep.DONE -> ArrivingStep(current = 3, last = desktopHistoryLines(state.history, onMac)) {
             if (state.canGoOn) SetupTextButton(stringResource(R.string.linked_history_later), onLater)
         }
         JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)
@@ -168,13 +169,27 @@ private fun CodeCard(state: LinkJoinUiState, onRetry: () -> Unit) {
     }
 }
 
-/** The stages of the account on its way; those before [current] are done. [hint] says what the person can do meanwhile, [footer] is the way out. */
+/** The text of the last stage, and what the person can do meanwhile. */
+internal data class DesktopHistoryLines(val stage: Int, val hint: Int)
+
+private val Arriving = DesktopHistoryLines(R.string.linked_history_receiving, R.string.desktop_setup_arriving_hint)
+
+/** A dial the system refuses at once is its Local Network setting only [onMac]: elsewhere it is a phone that is not on the network. */
+internal fun desktopHistoryLines(history: HistoryState?, onMac: Boolean): DesktopHistoryLines = when (history) {
+    null, HistoryState.TRYING, HistoryState.WAITING -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
+    HistoryState.BLOCKED if onMac -> DesktopHistoryLines(R.string.desktop_history_blocked, R.string.desktop_history_blocked_hint)
+    HistoryState.UNREACHABLE, HistoryState.BLOCKED ->
+        DesktopHistoryLines(R.string.desktop_history_unreachable, if (onMac) R.string.desktop_history_hint_mac else R.string.desktop_history_hint)
+    HistoryState.RECEIVING, HistoryState.SETTLED -> Arriving
+}
+
+/** The stages of the account on its way; those before [current] are done. [last] is the one the messages come in, [footer] is the way out. */
 @Composable
-private fun ArrivingStep(current: Int, hint: Int = R.string.desktop_setup_arriving_hint, footer: @Composable () -> Unit = {}) {
-    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing, R.string.linked_history_receiving)
+private fun ArrivingStep(current: Int, last: DesktopHistoryLines = Arriving, footer: @Composable () -> Unit = {}) {
+    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing, last.stage)
     SetupFrame(footer = { footer() }) {
         MiddleColumn {
-            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(last.hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current) }
             }

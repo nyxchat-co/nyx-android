@@ -17,6 +17,12 @@
     <string name="desktop_setup_receiving">Prima se nalog</string>
     <string name="desktop_setup_preparing">Pripremaju se razgovori</string>
     <string name="desktop_history_hint">Otvori Nyx na telefonu i poveži telefon i ovaj računar na istu Wi-Fi mrežu.</string>
+    <string name="desktop_history_waiting">Čeka se odgovor telefona</string>
+    <string name="desktop_history_open">Otvori Nyx na telefonu i drži ga otvorenog.</string>
+    <string name="desktop_history_unreachable">Telefon nije dostupan</string>
+    <string name="desktop_history_hint_mac">Poveži telefon i ovaj računar na istu Wi-Fi mrežu. Dozvoli i Nyx u System Settings > Privacy &amp; Security > Local Network.</string>
+    <string name="desktop_history_blocked">macOS ne da Nyx-u da dođe do telefona</string>
+    <string name="desktop_history_blocked_hint">Otvori System Settings > Privacy &amp; Security > Local Network i dozvoli Nyx.</string>
     <string name="desktop_setup_no_subscription_title">Tvom nalogu treba pretplata</string>
     <string name="desktop_setup_no_subscription">Povezivanje računara je deo pretplate. Pretplati se u Nyxu na telefonu, pa probaj ponovo.</string>
     <string name="desktop_setup_level_below_title">Tvoj telefon koristi viši nivo</string>
