@@ -103,6 +103,7 @@ internal class OpenMenu(
     val width: Dp,
     val anchor: MenuAnchor,
     val at: Offset?,
+    val towardsStart: Boolean,
     val above: (@Composable () -> Unit)?,
     val content: (@Composable ColumnScope.() -> Unit)?,
 )
@@ -117,17 +118,19 @@ class WindowMenuState {
 
     /**
      * Opens a menu under [anchor], or over it where there is no room: from the point [at] of the root on, or along the end
-     * edge when it is null. [above] stands over the panel of the choices, and alone when there is no [content].
+     * edge when it is null. With [towardsStart] it ends at the point instead, and goes no further than the start of [anchor].
+     * [above] stands over the panel of the choices, and alone when there is no [content].
      */
     internal fun show(
         label: String,
         anchor: MenuAnchor,
         width: Dp,
         at: Offset? = null,
+        towardsStart: Boolean = false,
         above: (@Composable () -> Unit)? = null,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
-        open = OpenMenu(label, width, anchor, at, above, content)
+        open = OpenMenu(label, width, anchor, at, towardsStart, above, content)
     }
 
     fun close() {
@@ -208,9 +211,14 @@ private fun MenuLayer(menu: OpenMenu, origin: Offset, state: WindowMenuState) {
         val gap = MenuGap.roundToPx()
         val panel = measurables.single().measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = (constraints.maxHeight - 2 * margin).coerceAtLeast(0)))
         val point = menu.at?.minus(origin)
-        // From the point on in the direction of reading, or along the end edge
         val rtl = layoutDirection == LayoutDirection.Rtl
         val left = when {
+            point != null && menu.towardsStart ->
+                if (rtl) {
+                    point.x.roundToInt().coerceAtMost(anchor.right.roundToInt() - panel.width)
+                } else {
+                    (point.x.roundToInt() - panel.width).coerceAtLeast(anchor.left.roundToInt())
+                }
             point != null -> point.x.roundToInt() - if (rtl) panel.width else 0
             rtl -> anchor.left.roundToInt()
             else -> anchor.right.roundToInt() - panel.width
