@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.data.local.database.mapper
 
 import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
@@ -218,7 +221,8 @@ object ConversationMapper {
      */
     private fun deserializeParticipants(json: String): List<Participant> = try {
         val type = object : TypeToken<List<ParticipantData>>() {}.type
-        val participantData = gson.fromJson<List<ParticipantData>>(json, type)
+        val rows = JsonArray().apply { gson.fromJson(json, JsonArray::class.java).forEach { add(it.asJsonObject.withFieldNames()) } }
+        val participantData = gson.fromJson<List<ParticipantData>>(rows, type)
 
         participantData.map { data ->
             Participant(
@@ -235,14 +239,28 @@ object ConversationMapper {
     }
 
     /**
-     * Data class for JSON serialization of participant information.
+     * This participant under the names of [ParticipantData]. The release builds up to 1.0.2 wrote the letters
+     * R8 gave the fields, in their order: `a` to `e` where it had dropped the avatar, `a` to `f` where it had not.
+     * Such rows are on people's phones and in what a phone hands to its linked devices and backups.
      */
-    private data class ParticipantData(
-        val userId: String,
-        val displayName: String,
-        val avatarUrl: String?,
-        val role: String,
-        val joinedAt: Long,
-        val isCurrentUser: Boolean,
+    private fun JsonObject.withFieldNames(): JsonObject {
+        if (!has("a")) return this
+        val names = if (has("f")) FIELD_NAMES else FIELD_NAMES - "avatarUrl"
+        return JsonObject().also { named -> names.forEachIndexed { i, name -> named.add(name, get(('a' + i).toString())) } }
+    }
+
+    private val FIELD_NAMES = listOf("userId", "displayName", "avatarUrl", "role", "joinedAt", "isCurrentUser")
+
+    /**
+     * One participant as the column holds it. iOS and the desktop read the same text, so every name is
+     * spelled out: without [SerializedName] R8 shortens it in a release build.
+     */
+    internal data class ParticipantData(
+        @SerializedName("userId") val userId: String,
+        @SerializedName("displayName") val displayName: String,
+        @SerializedName("avatarUrl") val avatarUrl: String?,
+        @SerializedName("role") val role: String,
+        @SerializedName("joinedAt") val joinedAt: Long,
+        @SerializedName("isCurrentUser") val isCurrentUser: Boolean,
     )
 }
