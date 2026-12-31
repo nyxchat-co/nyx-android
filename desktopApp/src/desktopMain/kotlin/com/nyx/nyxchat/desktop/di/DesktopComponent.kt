@@ -44,6 +44,7 @@ import com.nyx.nyxchat.domain.transfer.DeviceWipe
 import com.nyx.nyxchat.ui.attachmentviewer.ViewOnceCapture
 import com.nyx.nyxchat.ui.call.CallDeviceSelector
 import com.nyx.nyxchat.desktop.storage.DesktopSettings
+import com.nyx.nyxchat.desktop.update.DesktopUpdateController
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.domain.conversation.usecase.ObserveUnreadCountUseCase
@@ -142,6 +143,9 @@ interface DesktopComponent {
     val globalModals: GlobalModalManager
 
     val observeUpdateRequired: ObserveUpdateRequiredUseCase
+
+    /** Fetches what the mediator announces and holds the soft update banner's state. */
+    val desktopUpdates: DesktopUpdateController
 
     val pictures: DesktopPictures
 

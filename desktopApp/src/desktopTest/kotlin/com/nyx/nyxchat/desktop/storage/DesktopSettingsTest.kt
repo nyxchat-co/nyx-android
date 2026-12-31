@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -41,5 +42,15 @@ class DesktopSettingsTest {
 
         assertTrue(settings().autostart)
         assertFalse(settings().closeToTray)
+    }
+
+    @Test
+    fun `a dismissed update is kept for the next start and never lowered`() {
+        settings().dismiss(101)
+        settled()
+
+        settings().dismiss(100)
+
+        assertEquals(101, settings().dismissedVersionCode())
     }
 }

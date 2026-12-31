@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nyx.nyxchat.domain.version.model.FlexibleUpdate
 
 /**
  * The quiet update banner at the top of the signed-in app ([FlexibleUpdateViewModel]): "A new version is
