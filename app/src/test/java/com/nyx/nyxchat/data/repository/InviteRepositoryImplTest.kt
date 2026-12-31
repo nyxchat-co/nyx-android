@@ -1245,11 +1245,15 @@ class InviteRepositoryImplTest {
     }
 
     @Test
-    fun `should tell of the new chat once the accepted conversation is active`() = runTest {
+    fun `should tell of the new chat once the accepted conversation is active and has its contact`() = runTest {
         stubAcceptable(storedRecord())
         val told = mutableListOf<String>()
+        val rings = NewContactRings {
+            verify(contactRepository).upsertDirectContact(eq(it), any(), any())
+            told += it
+        }
 
-        val result = repository(newContactRings = { told += it }).acceptInvitation(acceptRequest())
+        val result = repository(newContactRings = rings).acceptInvitation(acceptRequest())
 
         assertEquals(listOf((result as AcceptInvitationResult.Success).conversationId), told)
     }
@@ -1534,10 +1538,12 @@ class InviteRepositoryImplTest {
         val parked = JSONObject(storedRecord()).put("merge_into", "old-chat").toString()
         AcceptWorld(parked).apply { install() }
         whenever(contactVerification.foldInto(any(), eq("old-chat"))).thenReturn("old-chat")
+        val told = mutableListOf<String>()
 
-        val result = repository().acceptInvitation(acceptRequest())
+        val result = repository(newContactRings = { told += it }).acceptInvitation(acceptRequest())
 
         assertEquals("old-chat", (result as AcceptInvitationResult.Success).conversationId)
+        assertEquals("the folded chat is nobody's any more", listOf("old-chat"), told)
     }
 
     @Test
