@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -14,6 +15,7 @@ import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandle
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ChatTimerCodec
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
@@ -29,26 +31,32 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -58,6 +66,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -94,6 +103,7 @@ class RoomSyncStoreTest {
     private val groupHandler: IncomingGroupMessageHandler = mock()
     private val controlHandler: IncomingControlFrameHandler = mock()
     private val mainLevel: MainDeviceLevel = mock()
+    private val notifier: IncomingNotifier = mock()
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -110,11 +120,12 @@ class RoomSyncStoreTest {
             .build()
         database.conversationDao().insertConversation(ConversationMapper.toEntity(conversation))
         whenever(level.level).thenReturn(PrivacyLevel.TOR)
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
         store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
-            { NOW }, mainLevel,
+            { NOW }, mainLevel, notifier,
         )
     }
 
@@ -343,13 +354,16 @@ class RoomSyncStoreTest {
     }
 
     @Test
-    fun `a name is taken without owing it to peers, and a level only when it is higher`() = runTest {
-        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
-        verify(level, never()).takeOver(any())
-        assertEquals("Bea", database.accountDao().get()?.displayName)
+    fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.applySettings(SyncItem.Settings(2, null, "maximum"))
-        verify(level).takeOver(eq(PrivacyLevel.MAXIMUM))
+        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
+        assertEquals("Bea", database.accountDao().get()?.displayName)
+        // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
+        verify(level).takeOver(eq(PrivacyLevel.STANDARD))
+        store.applySettings(SyncItem.Settings(2, null, null))
+
+        verifyNoMoreInteractions(level)
     }
 
     @Test
@@ -368,6 +382,37 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `the middle level is read by an iPhone's name for it as well, and an unknown name is refused`() = runTest {
+        whenever(level.level).thenReturn(PrivacyLevel.STANDARD)
+        whenever(mainLevel.remember(any(), any())).thenReturn(true)
+        // The body an iPhone sends, word for word
+        val item = SyncWire.parse(JSONObject("""{"items":[{"t":"settings","rev":1798700000000,"level":"medium"}]}""")).single() as SyncItem.Settings
+
+        store.applySettings(item)
+        store.takeMainLevel(checkNotNull(item.level), item.rev)
+        store.takeMainLevel("middle", item.rev + 1)
+
+        verify(level, times(2)).takeOver(PrivacyLevel.TOR)
+        verify(mainLevel).remember(PrivacyLevel.TOR, 1798700000000)
+    }
+
+    @Test
+    fun `a takeover that did not put the level in force and store it is said, so the frame runs again`() = runTest {
+        whenever(mainLevel.remember(PrivacyLevel.MAXIMUM, 2)).thenReturn(true)
+        for (result in PrivacyLevelResult.entries) {
+            whenever(level.takeOver(PrivacyLevel.MAXIMUM)).thenReturn(result)
+            val untaken = result != PrivacyLevelResult.APPLIED && result != PrivacyLevelResult.BELOW_MAIN
+
+            val byItem = runCatching { store.applySettings(SyncItem.Settings(1, "Bea", "maximum")) }.exceptionOrNull()
+            val byMain = runCatching { store.takeMainLevel("maximum", 2) }.exceptionOrNull()
+
+            assertEquals("$result", untaken, byItem is LevelNotTaken)
+            assertEquals("$result", untaken, byMain is LevelNotTaken)
+        }
+        assertEquals("Bea", database.accountDao().get()?.displayName)
+    }
+
+    @Test
     fun `a raise of the main device under a lower rev than one made here is still taken over, and is the floor`() = runTest {
         val told = StoredMainDeviceLevel(UserPreferences(FakeKeyValueStore()))
         val routes = FakeMediatorRouteRepository().apply { startAt(PrivacyLevel.STANDARD) }
@@ -377,7 +422,7 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { NOW }, told,
+            { groupHandler }, { controlHandler }, { NOW }, told, notifier,
         )
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
         useCase(PrivacyLevel.TOR)
@@ -398,5 +443,69 @@ class RoomSyncStoreTest {
         store.deleteLocal("c1", listOf("wire-m1", "unknown"))
 
         verify(deletions).deleteForMe("c1", listOf("m1"))
+    }
+
+    private val tenMinutes = 10L * 60 * 1_000
+
+    private fun relayed(id: String, type: String = DidCommTypes.CHAT_MESSAGE) = JSONObject().put("id", id).put("type", type).put("body", "hello")
+
+    /** The handler files the message as the real one does, unread. */
+    private fun filesMessages() = runBlocking {
+        doSuspendableAnswer { call ->
+            val frame = JSONObject(call.getArgument<String>(0))
+            database.messageDao().insertNewMessage(
+                MessageEntity(id = frame.getString("id"), wireId = frame.getString("id"), conversationId = "c1", senderId = PEER, content = "hello", timestamp = NOW, status = MessageStatus.DELIVERED.name, type = MessageType.TEXT.name, wireSenderId = PEER),
+            )
+            Unit
+        }.whenever(chatHandler).handleMessage(any())
+    }
+
+    @Test
+    fun `a message received long ago is marked late, and its chat is told of only when it did not have it`() = runTest {
+        filesMessages()
+
+        assertEquals("c1", store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("late")))
+        assertNull("had it already", store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("late", DidCommTypes.ATTACHMENT)))
+        assertNull("fresh", store.deliverReceived("c1", PEER, NOW - InboundSync.LATE_AFTER_MS, relayed("fresh")))
+
+        val handed = argumentCaptor<String>()
+        verify(chatHandler, times(2)).handleMessage(handed.capture())
+        assertEquals(listOf(true, false), handed.allValues.map { InboundSync.isLate(JSONObject(it)) })
+    }
+
+    @Test
+    fun `a group call that started long ago is not handed over`() = runTest {
+        store.deliverReceived("c1", PEER, NOW - tenMinutes, relayed("g1", DidCommTypes.GCALL_START))
+        verify(controlHandler, never()).handleMessage(any())
+
+        store.deliverReceived("c1", PEER, NOW, relayed("g2", DidCommTypes.GCALL_START))
+        verify(controlHandler).handleMessage(any())
+    }
+
+    @Test
+    fun `late messages are told of quietly, at most once in five minutes, and not for a muted, hidden or read chat`() = runTest {
+        var now = NOW
+        val store = RoomSyncStore(
+            database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
+            messages, deletions, contacts, notifications, { level }, { chatHandler }, { attachmentHandler },
+            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier,
+        )
+        suspend fun keep(change: (Conversation) -> Conversation) = database.conversationDao().insertConversation(ConversationMapper.toEntity(change(conversation.copy(unreadCount = 1))))
+
+        for (silent in listOf<(Conversation) -> Conversation>({ it.copy(unreadCount = 0) }, { it.copy(mutedUntil = Long.MAX_VALUE) }, { it.copy(isHidden = true) })) {
+            keep(silent)
+            store.tellOfLate(setOf("c1"))
+        }
+        verify(notifier, never()).notifyLate(any())
+
+        keep { it }
+        store.tellOfLate(setOf("c1"))
+        now += 5L * 60 * 1_000 - 1
+        store.tellOfLate(setOf("c1"))
+        verify(notifier, times(1)).notifyLate(NotificationKind.CHAT)
+
+        now += 1
+        store.tellOfLate(setOf("c1"))
+        verify(notifier, times(2)).notifyLate(NotificationKind.CHAT)
     }
 }

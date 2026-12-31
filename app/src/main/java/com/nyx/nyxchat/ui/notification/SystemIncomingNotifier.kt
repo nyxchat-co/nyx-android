@@ -104,14 +104,16 @@ class SystemIncomingNotifier internal constructor(
 
     override fun notifyChatIncoming(chat: String) = postIncoming(NotificationKind.CHAT, chat)
 
-    private fun postIncoming(kind: NotificationKind, chat: String?) {
+    override fun notifyLate(kind: NotificationKind) = postIncoming(kind, null, quiet = true)
+
+    private fun postIncoming(kind: NotificationKind, chat: String?, quiet: Boolean = false) {
         try {
             val inCall = onlyCallShows()
             if ((isInForeground() && !inCall) || !canPost()) return
             synchronized(lastAlertAt) {
-                val alert = !inCall && shouldAlert(kind)
+                val alert = !inCall && !quiet && shouldAlert(kind)
                 trackChat(kind, chat)
-                NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert, silent = inCall))
+                NotificationManagerCompat.from(context).notify(kind.notificationId, build(kind, alert, silent = inCall || quiet))
                 unseen += kind
                 if (kind.notificationId == MESSAGE_NOTIFICATION_ID) storedAt = wallClock()
             }

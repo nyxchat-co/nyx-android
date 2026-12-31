@@ -67,6 +67,19 @@ class StoredMainDeviceLevelTest {
     }
 
     @Test
+    fun `a level told more than a year ahead of our clock is refused, and one stored up there counts as the oldest`() {
+        val ahead = System.currentTimeMillis() + 367L * 24 * 60 * 60 * 1000
+
+        assertFalse(level.remember(PrivacyLevel.MAXIMUM, ahead))
+        assertNull(level.level)
+
+        preferences.saveString(StoredMainDeviceLevel.KEY, "$ahead TOR")
+        assertEquals(PrivacyLevel.TOR, level.level)
+        assertTrue(level.remember(PrivacyLevel.STANDARD, 7))
+        assertEquals(PrivacyLevel.STANDARD, level.level)
+    }
+
+    @Test
     fun `what is told while a raise is being written is not lost`() {
         val store = FakeKeyValueStore()
         val reading = CountDownLatch(1)

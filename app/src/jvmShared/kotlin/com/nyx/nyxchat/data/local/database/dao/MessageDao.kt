@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.data.local.database.entity.LinkPreviewThumbEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
@@ -401,10 +402,29 @@ interface MessageDao :
      * for the same peer, so a message routed into the leftover row is kept rather than deleted
      * with it. [toConversationId] must exist: the foreign key refuses the move otherwise.
      *
+     * The copies queued for our other devices of the moved messages move with them, so what takes a
+     * message later finds its copy.
+     *
      * @return how many messages moved
      */
+    @Transaction
+    suspend fun moveMessagesToConversation(fromConversationId: String, toConversationId: String): Int {
+        moveSyncCopiesToConversation(fromConversationId, toConversationId)
+        return moveMessageRows(fromConversationId, toConversationId)
+    }
+
     @Query("UPDATE messages SET conversation_id = :toConversationId WHERE conversation_id = :fromConversationId")
-    suspend fun moveMessagesToConversation(fromConversationId: String, toConversationId: String): Int
+    suspend fun moveMessageRows(fromConversationId: String, toConversationId: String): Int
+
+    @Query(
+        "UPDATE sync_outbox SET item = json_set(item, '$.conv', :toConversationId) " +
+            "WHERE json_extract(item, '$.conv') = :fromConversationId AND json_extract(item, '$.t') IN ('sent', 'recv')",
+    )
+    suspend fun moveSyncCopiesToConversation(fromConversationId: String, toConversationId: String): Int
+
+    /** A peer's deletes waiting to be relayed to a linked device go with their chat, as its copies do ([deleteSyncCopiesIn]). */
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_RELAYED_DELETE AND json_extract(item, '$.conv') = :conversationId")
+    suspend fun deleteRelayedDeletesIn(conversationId: String): Int
 
     /**
      * Refiles the items of every message of [fromConversationId] under [toConversationId], the

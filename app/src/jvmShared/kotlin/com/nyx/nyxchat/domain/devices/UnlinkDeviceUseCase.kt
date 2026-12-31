@@ -17,6 +17,7 @@ class UnlinkDeviceUseCase @Inject constructor(
     private val lists: DeviceWithdrawal,
     private val outbox: SyncQueue,
     private val transport: LinkTransport,
+    private val mainLevel: MainDeviceLevel,
 ) {
 
     enum class Outcome {
@@ -38,11 +39,11 @@ class UnlinkDeviceUseCase @Inject constructor(
         // The lists first: they need the device's rows, which the removal retires
         lists.withdraw(device.id)
         if (reached) {
-            devices.deleteOwnDevice(device.id)
+            remove(device)
             transport.retire(device.linkOurDid, device.linkPeerDid)
         } else {
             devices.oweUnlink(device)
-            devices.deleteOwnDevice(device.id)
+            remove(device)
             Logger.d(TAG, "A removed device was not told")
         }
         return if (reached) Outcome.Removed else Outcome.RemovedUnreached
@@ -53,8 +54,14 @@ class UnlinkDeviceUseCase @Inject constructor(
         val device = devices.ownDeviceById(ownDeviceId)
         if (device == null || device.main || !devices.isMain()) return
         lists.withdraw(device.id)
-        devices.deleteOwnDevice(device.id)
+        remove(device)
         transport.retire(device.linkOurDid, device.linkPeerDid)
+    }
+
+    private suspend fun remove(device: OwnDevice) {
+        devices.deleteOwnDevice(device.id)
+        // A raise a linked device asked for, and this one could not take, is not owed once none is linked
+        if (devices.ownDevices().none { !it.main && it.name.isNotBlank() }) mainLevel.untaken = null
     }
 
     private companion object {

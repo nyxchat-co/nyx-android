@@ -82,6 +82,13 @@ class RootRequests @Inject constructor(
 
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
 
+    /**
+     * The asks served in this run of the app, by device and id: null while one is worked on, then how it ended, for one that
+     * [MAKES_SOMETHING]. No code, no transfer secret and nothing an answer named stays here, so a lock has nothing to drop, and
+     * every erase ends the process.
+     */
+    private val served = LinkedHashMap<String, Answer?>()
+
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
@@ -208,21 +215,43 @@ class RootRequests @Inject constructor(
         }
     }
 
-    /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
+    /**
+     * An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. One that comes
+     * again, as when its frame runs again, is not run again: its answer is sent again, or comes from the run still under way.
+     */
     suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
+        val key = "${from.id} ${ask.id}"
+        val before = synchronized(served) {
+            if (key in served) {
+                served[key] ?: return
+            } else {
+                served[key] = null
+                if (served.size > MAX_SERVED) served.remove(served.keys.first())
+                null
+            }
+        }
+        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
+        outbox.queueForPerson(from.id, listOf(LinkItems.answer(before ?: serve(key, ask, nowMs))))
+    }
+
+    private suspend fun serve(key: String, ask: Ask, nowMs: Long): Answer {
         val answer = try {
             // Before any work: a linked device on an older app still asks
             if (refusedAsMain(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
         } catch (e: CancellationException) {
+            synchronized(served) { served.remove(key) }
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
-        outbox.queueForPerson(from.id, listOf(LinkItems.answer(answer)))
+        // Any other ask runs again, which makes nothing twice
+        synchronized(served) { if (ask.op in MAKES_SOMETHING) served[key] = outcomeOf(answer) else served.remove(key) }
+        return answer
     }
+
+    private fun outcomeOf(answer: Answer) = Answer(answer.id, answer.ok, JSONObject().apply { answer.result.opt("error")?.let { put("error", it) } })
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {
         LinkItems.OP_SHOW_CODE -> ops.showCode()?.let { done(ask.id, JSONObject().put("code", it)) } ?: failed(ask.id, ERROR_FAILED)
@@ -287,12 +316,14 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+        private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
 
         /** In the answer to a `history` ask: the code to dial. */
         const val FIELD_QR = "qr"
         private const val HISTORY_ANSWERS_KEPT = 8
         private const val MAX_MEMBERS = 100
+        private const val MAX_SERVED = 64
         private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
     }

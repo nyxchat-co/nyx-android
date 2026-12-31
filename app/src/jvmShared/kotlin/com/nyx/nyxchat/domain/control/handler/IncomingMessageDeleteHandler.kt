@@ -30,24 +30,25 @@ class IncomingMessageDeleteHandler @Inject constructor(
     private val repository: MessageDeletionRepository,
 ) {
 
-    suspend fun handleMessage(message: String) {
+    /** @return whether the delete removed a message here. */
+    suspend fun handleMessage(message: String): Boolean {
         try {
             val json = JSONObject(message)
-            if (json.optString(FIELD_TYPE, "") != MessageDeleteCodec.TYPE_MESSAGE_DELETE) return
+            if (json.optString(FIELD_TYPE, "") != MessageDeleteCodec.TYPE_MESSAGE_DELETE) return false
 
             val from = json.optString(FIELD_FROM, "")
-            if (from.isBlank()) return
+            if (from.isBlank()) return false
             val ids = MessageDeleteCodec.parse(json.opt(FIELD_BODY) as? JSONObject)
             if (ids == null) {
                 Logger.d(TAG, "Unreadable message-delete dropped")
-                return
+                return false
             }
             val resolved = sender.resolveFor(from, InboundSync.conversationOf(json))
             if (resolved == null) {
                 Logger.d(TAG, "Message-delete from a sender no conversation takes it from ignored")
-                return
+                return false
             }
-            repository.applyDelete(resolved.conversation.id, from, ids)
+            return repository.applyDelete(resolved.conversation.id, from, ids).erased > 0
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {
@@ -57,6 +58,7 @@ class IncomingMessageDeleteHandler @Inject constructor(
             Logger.e(TAG, "Exception while handling a message-delete: ${e.javaClass.simpleName}")
             throw e
         }
+        return false
     }
 
     private companion object {

@@ -117,6 +117,7 @@ class RoomRatchetPeerDirectoryTest {
         assertEquals(true, directory.isKnownPeer(OUR, "did:key:zLinked"))
         assertEquals(false, directory.isKnownPeer(OUR, "did:key:zGone"))
         assertEquals(false, directory.isKnownPeer(OUR, "did:key:zUnlisted"))
+        assertEquals(listOf("did:key:zGone"), listOf("did:key:zLinked", "did:key:zGone", "did:key:zUnlisted").filter { directory.isRetired(it) })
     }
 
     @Test

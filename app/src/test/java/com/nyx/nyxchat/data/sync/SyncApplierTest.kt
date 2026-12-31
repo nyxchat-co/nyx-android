@@ -8,9 +8,11 @@ import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.Revisions
+import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -162,6 +164,92 @@ class SyncApplierTest {
         assertEquals(2, store.levelsTold)
     }
 
+    /** This device as the main one: a real outbox on a wire that holds everything, so what is queued can be read. */
+    private fun mainOutbox(clock: Long = CLOCK) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, RecordingWire(WireResult.HELD)) { clock }
+
+    private suspend fun queued() = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }
+
+    private fun settingsItem(rev: Long, level: String? = null, name: String? = null) = JSONObject().put("t", "settings").put("rev", rev).put("level", level).put("name", name)
+
+    @Test
+    fun `a change a linked device made after one that was answered is not lost, and each answer is one above what is held`() = runTest {
+        // Given - two changes made while this main device was offline, its clock well past both
+        pairWith(otherIsMain = false)
+        val outbox = mainOutbox()
+        val answering = object : SyncStore by store {
+            override suspend fun tellLevel() {
+                outbox.levelByItself("tor")
+            }
+        }
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), answering, mainReplaced = guard, clock = { CLOCK }) { _, _ -> }
+        val first = CLOCK - 2_000
+        val second = CLOCK - 1_000
+
+        // When - the first arrives and is answered, then the second
+        applier.apply(PEER_LINK, OUR_LINK, body(settingsItem(first, level = "tor")))
+        assertEquals(listOf(first + 1), queued().map { it.rev })
+        applier.apply(PEER_LINK, OUR_LINK, body(settingsItem(second, level = "maximum", name = "Ana")))
+
+        // Then
+        assertEquals(listOf("tor", "maximum"), store.settings.map { it.level })
+        assertEquals("Ana", store.settings.last().name)
+        assertEquals(listOf(second + 1), queued().map { it.rev })
+    }
+
+    @Test
+    fun `a name a linked device set takes the place of one still queued for it, so no answer takes it back`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = mainOutbox()
+        outbox.settingsChanged(name = "Ana", level = "tor")
+
+        applier.apply(PEER_LINK, OUR_LINK, body(settingsItem(CLOCK + 10, name = "Bea")))
+        outbox.levelByItself("tor")
+
+        assertEquals(listOf("Bea" to CLOCK + 11), queued().map { it.name to it.rev })
+    }
+
+    @Test
+    fun `a level that cannot be taken over leaves the rest of the frame applied and the frame to run again`() = runTest {
+        var broken = true
+        val failing = object : SyncStore by store {
+            override suspend fun takeMainLevel(level: String, rev: Long) = if (broken) throw LevelNotTaken() else store.takeMainLevel(level, rev)
+
+            override suspend fun applySettings(item: SyncItem.Settings) {
+                store.applySettings(item)
+                if (broken && item.level != null) throw LevelNotTaken()
+            }
+        }
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), failing, mainReplaced = guard, clock = { CLOCK }) { _, _ -> }
+        val frame = body(settingsItem(5, level = "tor", name = "Ana"), conv(1))
+
+        for (otherIsMain in listOf(true, false)) {
+            database.deviceDao().dropRev(SyncOutbox.SETTINGS_SCOPE)
+            database.deviceDao().dropRev("${SyncOutbox.CONV_SCOPE}c1")
+            database.deviceDao().deleteOwnDevice("d1")
+            pairWith(otherIsMain)
+            store.settings.clear()
+            store.appliedConvs.clear()
+            store.mainLevels.clear()
+            store.levelsTold = 0
+            broken = true
+
+            assertTrue(runCatching { applier.apply(PEER_LINK, OUR_LINK, frame) }.exceptionOrNull() is LevelNotTaken)
+
+            assertEquals("main sender $otherIsMain", 1, store.appliedConvs.size)
+            assertEquals("Ana", store.settings.single().name)
+            // From the main device the name is in; a linked device's item stays unrecorded, and nothing is answered
+            assertEquals("main sender $otherIsMain", if (otherIsMain) 5L else null, database.deviceDao().revOf(SyncOutbox.SETTINGS_SCOPE))
+            assertEquals(0, store.levelsTold)
+
+            broken = false
+            applier.apply(PEER_LINK, OUR_LINK, frame)
+
+            assertEquals(5L, database.deviceDao().revOf(SyncOutbox.SETTINGS_SCOPE))
+            assertEquals(if (otherIsMain) listOf("tor" to 5L) else emptyList<Pair<String, Long>>(), store.mainLevels)
+            assertEquals(if (otherIsMain) 0 else 1, store.levelsTold)
+        }
+    }
+
     @Test
     fun `a member list is taken from the main device only`() = runTest {
         val roster = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_MEMBERS))
@@ -235,6 +323,31 @@ class SyncApplierTest {
 
         assertEquals(listOf("c1" to "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"), store.received.map { it.first to it.third })
         assertEquals(listOf("lists", "unlink"), others)
+    }
+
+    @Test
+    fun `behind a frame, the chats that got a message late are told of together, and none when none did`() = runTest {
+        pairWith(otherIsMain = true)
+        fun recv(conv: String, id: String) = JSONObject().put("t", "recv").put("conv", conv).put("from", "did:peer:p").put("received_at", 5)
+            .put("inner", JSONObject().put("id", id).put("type", "t").put("body", "b"))
+
+        applier.apply(PEER_LINK, OUR_LINK, body(recv("c1", "fresh")))
+        assertTrue(store.toldOfLate.isEmpty())
+
+        store.late += listOf("late-1", "late-2")
+        applier.apply(PEER_LINK, OUR_LINK, body(recv("c1", "late-1"), recv("c2", "late-2"), recv("c1", "late-1")))
+
+        assertEquals(listOf(setOf("c1", "c2")), store.toldOfLate)
+
+        // At Maximum the frame arrives on the chat's own mailboxes
+        store.toldOfLate.clear()
+        val mailboxes = object : SyncRoutes by SyncRoutes.LinkPair {
+            override suspend fun conversationOf(from: String, to: String) = "c1"
+        }
+        SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mailboxes, guard, clock = { CLOCK }) { _, _ -> }
+            .apply("did:mb:theirs", "did:mb:ours", body(recv("c1", "late-1")))
+
+        assertEquals(listOf(setOf("c1")), store.toldOfLate)
     }
 
     @Test

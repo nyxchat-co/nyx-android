@@ -49,6 +49,8 @@ class IncomingNotifierCallersTest {
             "domain/control/handler/IncomingGroupCallHandler.kt",
             // A start that waited for its ring notifies once that is settled; GroupRingTakeoverTest holds a muted chat silent through it
             "data/gcall/GroupCallAnnouncerImpl.kt",
+            // One quiet notice for messages our main device relayed late; RoomSyncStoreTest holds a muted and a hidden chat silent through it
+            "data/sync/RoomSyncStore.kt",
             "domain/control/handler/IncomingReactionHandler.kt",
             "domain/invite/handler/IncomingInvitationHandler.kt",
             "domain/whistle/handler/IncomingWhistleMessageHandler.kt",

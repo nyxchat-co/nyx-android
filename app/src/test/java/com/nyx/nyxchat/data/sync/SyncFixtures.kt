@@ -7,6 +7,26 @@ import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import org.json.JSONObject
 
+/** A signed device list as navia writes it, its signature left empty: [root] at [version] naming [devices]. */
+fun deviceListBlob(root: String, devices: List<String>, version: Int = 1): ByteArray {
+    val bytes = java.io.ByteArrayOutputStream()
+    java.io.DataOutputStream(bytes).apply {
+        writeBytes("NYXD")
+        writeByte(1)
+        writeInt(version)
+        writeShort(root.length)
+        writeBytes(root)
+        writeByte(devices.size)
+        for (did in devices) {
+            writeShort(did.length)
+            writeBytes(did)
+            write(ByteArray(32))
+        }
+        write(ByteArray(64))
+    }
+    return bytes.toByteArray()
+}
+
 /** A wire that records what it was asked to send and answers [result]. */
 class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
     class Sent(val envelope: String, val from: String, val to: String, val dial: Boolean, val reach: MailboxReach? = null) {
@@ -71,7 +91,16 @@ class RecordingStore : SyncStore {
         return true
     }
 
-    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject) {
+    /** The ids [deliverReceived] answers as having reached their chat late. */
+    val late = mutableSetOf<String>()
+    val toldOfLate = mutableListOf<Set<String>>()
+
+    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject): String? {
         received += Triple(conversationId, from, inner.getString("id"))
+        return conversationId.takeIf { inner.getString("id") in late }
+    }
+
+    override suspend fun tellOfLate(conversations: Set<String>) {
+        toldOfLate += conversations
     }
 }

@@ -163,7 +163,7 @@ class IncomingAttachmentMessageHandler internal constructor(
 
             // Stored, so the user may hear of it, before the receipt, whose failure must not cost the
             // notification; the notifier itself never throws
-            if (!conversation.isMuted) incomingNotifier.notifyStored(conversation)
+            if (!conversation.isMuted && !InboundSync.isLate(json)) incomingNotifier.notifyStored(conversation)
 
             // After the rows and never before: the sender stops chasing a message once it is
             // confirmed. Queued, and sent with the other ids owed to this sender a few seconds later.

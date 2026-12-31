@@ -5,7 +5,9 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
+import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.model.AvatarRef
@@ -437,9 +439,21 @@ interface ConversationDao {
     @Query("UPDATE conversations SET draft_text = :text, draft_reply_to_id = :replyToId, draft_at = :at WHERE id = :id")
     suspend fun setDraft(id: String, text: String?, replyToId: String?, at: Long?)
 
-    /** Hides or reveals the conversations in [ids], and only those. */
+    /**
+     * Hides or reveals the conversations in [ids], and only those. A hidden chat is each device's own, so hiding one also
+     * drops, in the same write, the messages of it that wait to be relayed to a linked device; a delete stays.
+     */
+    @Transaction
+    suspend fun setHidden(ids: List<String>, hidden: Boolean) {
+        writeHidden(ids, hidden)
+        if (hidden) deleteReceivedSyncCopiesIn(ids)
+    }
+
     @Query("UPDATE conversations SET is_hidden = :hidden WHERE id IN (:ids)")
-    suspend fun setHidden(ids: List<String>, hidden: Boolean)
+    suspend fun writeHidden(ids: List<String>, hidden: Boolean)
+
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.t') = 'recv' AND json_extract(item, '$.conv') IN (:ids)")
+    suspend fun deleteReceivedSyncCopiesIn(ids: List<String>): Int
 
     /** Brings every hidden conversation back to the lists. */
     @Query("UPDATE conversations SET is_hidden = 0 WHERE is_hidden = 1")
