@@ -93,10 +93,16 @@ sealed interface CallEvent {
      * A decrypted push of kind `call`. [sentTimeMs] is FCM's `sentTime`; [networkNowMs]
      * is `SystemClock.currentNetworkTimeClock()` at receipt, or null when it has no time; [ringId] is the mediator's id of the ring.
      */
-    data class RingWake(val sentTimeMs: Long, val networkNowMs: Long?, val ringId: Long) : CallEvent
+    data class RingWake(val sentTimeMs: Long, val networkNowMs: Long?, val ringId: Long, val dismiss: DismissToken? = null) : CallEvent
 
     /** A decrypted push that says the caller ended the ring [ringId] before it was answered. */
     data class RingCancelled(val ringId: Long) : CallEvent
+
+    /**
+     * The mediator says that someone who could open the wake of our ring dismissed it, for the offer of the call [callId]
+     * (`docs/protocols/calls.md`, "Ring dismiss"). It is not the callee's word: an unanswered call ends as a ring timeout.
+     */
+    data class RingDismissed(val callId: CallId) : CallEvent
 
     /**
      * A frame of the ring [ringId] was read and rings nothing: a group call's that is not for us, does not wake or is a second one of its
