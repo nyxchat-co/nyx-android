@@ -32,7 +32,8 @@ import javax.inject.Inject
  * [RERUN_DELAY_MILLIS], until the runner has counted the stalls that fail the message
  * ([runPasses]); the service has no platform back-off to do it. A send that lands while a pass
  * prepares is taken by that pass ([TransferRunner.offerWork]) rather than starting the service
- * again. The app lock stops it ([TransferManager]).
+ * again. The app lock stops it ([TransferManager]). A stop that comes before a start was answered waits for that answer:
+ * the platform ends the app that stops a service it was asked to start in the foreground and has not yet.
  *
  * Its fields are `dagger.Lazy`, so a start in a process with no session builds nothing that holds
  * a key: the job checks the session first and ends.
@@ -69,7 +70,12 @@ class PrepareService : Service() {
             transferRunner.get().preparationNotStarted()
             // Nothing else asks again: the next connection or foregrounding must
             transferManager.get().rescheduleLater()
+            startAnswered()
             if (passes == 0) stopSelf()
+            return START_NOT_STICKY
+        }
+        if (startAnswered()) {
+            stopSelf()
             return START_NOT_STICKY
         }
         passes++
@@ -154,16 +160,32 @@ class PrepareService : Service() {
          * Starts the preparation; false when the platform refused, because the app is not in the
          * foreground.
          */
-        fun start(context: Context): Boolean = try {
-            ContextCompat.startForegroundService(context, intent(context))
-            true
-        } catch (e: IllegalStateException) {
-            // ForegroundServiceStartNotAllowedException, or a background start refused below API 31
-            false
+        fun start(context: Context): Boolean = synchronized(this) {
+            try {
+                ContextCompat.startForegroundService(context, intent(context))
+                unanswered++
+                stopOwed = false
+                true
+            } catch (e: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException, or a background start refused below API 31
+                false
+            }
         }
 
-        fun stop(context: Context) {
-            context.stopService(intent(context))
+        fun stop(context: Context): Unit = synchronized(this) {
+            if (unanswered > 0) stopOwed = true else context.stopService(intent(context))
+        }
+
+        /** Starts asked for that [onStartCommand] has not answered, and whether a stop waits for that. */
+        private var unanswered = 0
+        private var stopOwed = false
+
+        /** A start went foreground or was refused: true when it was the last one and a stop waited for it. */
+        internal fun startAnswered(): Boolean = synchronized(this) {
+            unanswered = (unanswered - 1).coerceAtLeast(0)
+            val stops = unanswered == 0 && stopOwed
+            if (stops) stopOwed = false
+            stops
         }
     }
 }
