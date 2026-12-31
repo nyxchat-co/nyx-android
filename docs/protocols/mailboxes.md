@@ -72,6 +72,8 @@ A chat made on the main device goes to the linked devices as a `contact` item. B
 At Maximum it is only queued then: a frame on the link pair right after a new mailbox, or behind the first message in it, would tie
 the account's devices to that chat. It waits for the pair's own turn like every item above, and until it came a message sent in that
 chat waits here too.
+A chat that ends before the other person answered has no mailbox to a linked device, so the `chat-delete` for it goes on the link
+pair, at that pair's turns too.
 
 A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
 for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history

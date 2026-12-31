@@ -2,27 +2,37 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
+import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.backup.RoomBackupDatabase
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.repository.ContactRepositoryImpl
 import com.nyx.nyxchat.data.repository.ContactVerificationRepositoryImpl
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl
+import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
+import com.nyx.nyxchat.data.sync.ContactSource
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.SyncApplier
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.SyncRoutes
 import com.nyx.nyxchat.data.sync.SyncStore
+import com.nyx.nyxchat.data.whistle.NoWhistleWire
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.BackupSummary
 import com.nyx.nyxchat.domain.backup.LinkArchive
+import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ControlFrameSender
 import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.control.handler.IncomingChatDeleteHandler
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.SnapshotSender
 import com.nyx.nyxchat.domain.invite.model.pendingDirectConversation
@@ -31,10 +41,13 @@ import com.nyx.nyxchat.domain.invite.usecase.ProcessInviteAcceptUseCase
 import com.nyx.nyxchat.domain.invite.usecase.SendInviteMessageUseCase
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
+import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.Result
-import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.repository.ConversationLeftovers
+import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
 import com.nyx.nyxchat.domain.whistle.MailboxHold
@@ -60,6 +73,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -80,6 +94,7 @@ class NewChatOnLinkedDeviceTest {
         const val LINKED_LINK = "did:peer:link-linked"
         const val PEER = "did:peer:ana"
         const val OURS = "did:peer:ours-for-ana"
+        const val NOTE = "note"
         const val SOON = SyncOutbox.FLUSH_DEBOUNCE_MS + 1
     }
 
@@ -98,6 +113,25 @@ class NewChatOnLinkedDeviceTest {
             .also { open += it }
     }
 
+    private fun messagesOf(db: TestAppDatabase, sync: () -> SentSync) = MessageRepositoryImpl(
+        messageDao = db.messageDao(),
+        conversationDao = db.conversationDao(),
+        groupMemberDao = db.groupMemberDao(),
+        groupInviteDao = db.groupInviteDao(),
+        groupRosterOutboxDao = db.groupRosterOutboxDao(),
+        contactDao = db.contactDao(),
+        naviaManager = mock(),
+        webSocketRepository = mock(),
+        groupRepository = mock(),
+        transaction = db.transactionRunner(),
+        mediatorAuthAdvertiser = mock(),
+        chatDeleteOutboxDao = db.chatDeleteOutboxDao(),
+        outgoingAttachments = NoOutgoingAttachments,
+        whistleWire = NoWhistleWire,
+        clock = { 1L },
+        sync = { sync() },
+    )
+
     private fun contactsOf(db: TestAppDatabase) = ContactRows(RoomBackupDatabase(db), OwnRoots(db.conversationDao(), db.groupMemberDao()), db.conversationDao())
 
     /** The linked device, with its chat list open. */
@@ -105,12 +139,27 @@ class NewChatOnLinkedDeviceTest {
         val db = database()
         var awaitsSnapshot = false
         val join: JoinAccountUseCase = mock { on { awaitsSnapshot() } doAnswer { awaitsSnapshot } }
-        val messagesOf = mutableListOf<String>()
+
+        /** The chat of each message that was filed. */
+        val said = mutableListOf<String>()
+
+        private val messages = messagesOf(db) { SentSync.None }
+        private val deletions: MessageDeletionRepository = mock { onBlocking { leftoversOf(any()) } doReturn ConversationLeftovers(emptyList(), hadUnread = false) }
+        private val deleter = IncomingChatDeleteHandler(ControlFrameSender(messages, mock()), messages, deletions, scope.backgroundScope)
 
         /** The names and states the list shows now. */
         var list = emptyList<Pair<String?, ConversationStatus>>()
         private val store = object : SyncStore by RecordingStore() {
-            override suspend fun storeSent(conversationId: String, inner: JSONObject) = (db.conversationDao().getConversationById(conversationId) != null).also { if (it) messagesOf += conversationId }
+            override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+                val chat = db.conversationDao().getConversationById(conversationId) ?: return false
+                if (inner.getString("type") == ChatDeleteCodec.TYPE_CHAT_DELETE) {
+                    val ours = ConversationMapper.toDomainModel(chat).participants.single { it.isCurrentUser }.userId
+                    deleter.handleMessage(InboundSync.mark(JSONObject(inner.toString()).put("from", ours), conversationId).toString())
+                } else {
+                    said += conversationId
+                }
+                return true
+            }
         }
         private val items = LinkSyncItems({ join }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { contactsOf(db) })
         val applier = SyncApplier(db.deviceDao(), DeviceDirectory(db.deviceDao()), store) { device, item -> items.take(device, item) }
@@ -124,13 +173,16 @@ class NewChatOnLinkedDeviceTest {
 
     private inner class Phone(private val linked: Linked, scope: TestScope, routes: SyncRoutes = SyncRoutes.LinkPair, hold: MailboxHold = MailboxHold.None) {
         val db = database()
+        val oldChat get() = bob.id
         private val bob = pendingDirectConversation("did:key:zBob", "did:key:zOursForBob", "Me", "Bob").copy(status = ConversationStatus.ACTIVE)
 
         /** The kinds of the items of every frame that left. */
         val frames = mutableListOf<List<String>>()
         var whileSending: suspend () -> Unit = {}
+        var online = true
         private val wire = object : ControlWire {
             override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+                if (!online) return WireResult.UNCONFIRMED
                 val body = JSONObject(envelope).get("body")
                 frames += SyncWire.parse(body).map { it.t }
                 linked.applier.apply(from, to, body)
@@ -139,19 +191,25 @@ class NewChatOnLinkedDeviceTest {
             }
         }
         private val directory = DeviceDirectory(db.deviceDao())
-        val outbox = SyncOutbox(db.deviceDao(), directory, RecordingStore(), wire, routes, MainReplacedGuard.None, contactsOf(db), scope.backgroundScope, mailboxes = hold) { System.currentTimeMillis() }
-        private val messages: MessageRepository = mock {
-            onBlocking { findPendingDirectConversations(any()) } doSuspendableAnswer {
-                db.conversationDao().getConversationsByType("DIRECT").map(ConversationMapper::toDomainModel).filter { it.status == ConversationStatus.PENDING }
-            }
+
+        /** Runs once the rows of a chat are read for its item, and before the item is queued. */
+        var whileTelling: suspend (String) -> Unit = {}
+        private val chats = contactsOf(db)
+        private val source = object : ContactSource by chats {
+            override suspend fun rows(conversation: String) = chats.rows(conversation).also { whileTelling(conversation) }
         }
+        private val store = RecordingStore().apply { notes += NOTE }
+        private val startOutbox = { SyncOutbox(db.deviceDao(), directory, store, wire, routes, MainReplacedGuard.None, source, scope.backgroundScope, mailboxes = hold) { System.currentTimeMillis() } }
+        var outbox = startOutbox()
+            private set
+        val messages = messagesOf(db) { outbox }
         private val accept = ProcessInviteAcceptUseCase(
             messages,
             ContactRepositoryImpl(db.contactDao(), db.conversationDao(), db.contactPictureDao(), db.transactionRunner()),
             ContactVerificationRepositoryImpl(db.conversationDao(), db.contactDao(), db.messageControlOutboxDao(), db.ratchetDao(), db.transactionRunner(), mock(), mock(), messages, { mock() }) { 1L },
             mock(),
             mock(),
-            mock(),
+            ReceiveDidFactory.None,
             NewContactRingsImpl(db.conversationDao(), db.deviceDao(), directory, { mock() }, { outbox }),
         )
         private val invites: InviteRepository = mock()
@@ -169,11 +227,16 @@ class NewChatOnLinkedDeviceTest {
             linked.db.deviceDao().deleteOwnDevice(id)
         }
 
-        suspend fun scan(outcome: kotlin.Result<String> = kotlin.Result.success("")): String {
-            val chat = pendingDirectConversation(PEER, OURS, "Me", "Ana")
+        /** The process ended, and with it what was in memory. */
+        fun restart() {
+            outbox = startOutbox()
+        }
+
+        suspend fun scan(outcome: kotlin.Result<String> = kotlin.Result.success(""), ours: String = OURS): String {
+            val chat = pendingDirectConversation(PEER, ours, "Me", "Ana")
             db.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
             whenever(invites.sendInviteMessage(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(outcome)
-            sendInvite(OURS, PEER, "9f86d081", "Me", TEST_PEER_BUNDLE.inviteKeys())
+            sendInvite(ours, PEER, "9f86d081", "Me", TEST_PEER_BUNDLE.inviteKeys())
             return chat.id
         }
 
@@ -238,6 +301,12 @@ class NewChatOnLinkedDeviceTest {
         override suspend fun conversationOf(from: String, to: String): String? = null
     }
 
+    /** What lets the items of no chat leave at Maximum, where the link pair is a mailbox and where it is none. */
+    private val turns = listOf<Pair<Boolean, suspend (Phone) -> Unit>>(
+        true to { it.outbox.fromMailbox(PHONE_LINK, queuedBy = System.currentTimeMillis()) },
+        false to { it.outbox.flush() },
+    )
+
     private fun TestScope.soon() {
         advanceTimeBy(SOON)
         runCurrent()
@@ -257,6 +326,8 @@ class NewChatOnLinkedDeviceTest {
             val chat = phone.scan(outcome)
             soon()
             assertEquals(listOf("Ana" to ConversationStatus.PENDING), computer.list)
+            // It has no root yet, so a DID made for it would be one for some other chat
+            verify(computer.join, never()).mintNew()
 
             phone.peerAccepts()
             soon()
@@ -267,7 +338,7 @@ class NewChatOnLinkedDeviceTest {
             phone.send(chat)
             phone.outbox.flush()
             assertEquals(listOf(listOf("contact"), listOf("contact"), listOf("sent")), phone.frames)
-            assertEquals(listOf(chat), computer.messagesOf)
+            assertEquals(listOf(chat), computer.said)
         }
     }
 
@@ -324,10 +395,6 @@ class NewChatOnLinkedDeviceTest {
 
     @Test
     fun `at Maximum a new contact sends nothing and waits for the link of the pair, or for a connect where the pair is no mailbox`() = runTest {
-        val turns = listOf<Pair<Boolean, suspend (Phone) -> Unit>>(
-            true to { it.outbox.fromMailbox(PHONE_LINK, queuedBy = System.currentTimeMillis()) },
-            false to { it.outbox.flush() },
-        )
         for ((pairIsMailbox, turn) in turns) {
             val computer = Linked(this)
             val phone = Phone(computer, this, perChat, MailboxHold { pairIsMailbox && it == PHONE_LINK })
@@ -386,5 +453,129 @@ class NewChatOnLinkedDeviceTest {
 
         assertEquals(listOf(listOf("contact")), phone.frames)
         assertEquals(emptyList<Pair<String?, ConversationStatus>>(), computer.list)
+    }
+
+    private val ends = listOf<Pair<String, suspend (Phone, String) -> Unit>>(
+        "deleted, or its invite failed" to { phone, chat -> phone.messages.deleteConversation(chat) },
+        "accepted by nobody" to { phone, chat -> check(phone.messages.removeEmptyPendingDirect(chat)) },
+        "folded into a chat of the contact" to { phone, chat ->
+            phone.db.conversationDao().updateStatus(chat, ConversationStatus.ACTIVE.name)
+            check(phone.messages.foldDirectConversation(chat, phone.oldChat))
+        },
+    )
+
+    @Test
+    fun `a waiting chat that ends on the phone goes from the computer that was told of it, and nothing is said of one that ends before`() = runTest {
+        for ((how, end) in ends) {
+            val computer = Linked(this)
+            val phone = Phone(computer, this)
+            phone.link("now")
+            phone.outbox.flush()
+
+            end(phone, phone.scan())
+            soon()
+            assertEquals(how, emptyList<List<String>>(), phone.frames)
+
+            val chat = phone.scan()
+            soon()
+            assertEquals(how, listOf("Ana"), computer.list.map { it.first })
+            end(phone, chat)
+            soon()
+            assertEquals(how, emptyList<String>(), computer.list.map { it.first })
+            assertEquals(how, listOf("contact", "sent"), phone.frames.flatten())
+        }
+    }
+
+    @Test
+    fun `a second scan of a code goes from the computer once the first is answered`() = runTest {
+        val computer = Linked(this)
+        val phone = Phone(computer, this)
+        phone.link("now")
+        phone.outbox.flush()
+        phone.scan(ours = "did:peer:ours-of-the-second-scan")
+        val answered = phone.scan()
+        soon()
+        assertEquals(2, computer.list.size)
+
+        phone.peerAccepts()
+        soon()
+
+        assertEquals(listOf("Ana" to ConversationStatus.ACTIVE), computer.list)
+        assertEquals(ConversationStatus.ACTIVE.name, computer.db.conversationDao().getConversationById(answered)?.status)
+    }
+
+    @Test
+    fun `a folded chat the computer holds with messages stays there`() = runTest {
+        val computer = Linked(this)
+        val phone = Phone(computer, this)
+        phone.link("now")
+        phone.outbox.flush()
+        val chat = phone.scan()
+        phone.peerAccepts()
+        soon()
+        phone.db.messageDao().insertNewMessage(MessageMapper.toEntity(Message.createTextMessage(chat, PEER, "hi").copy(id = "m1", wireId = "m1")))
+
+        check(phone.messages.foldDirectConversation(chat, phone.oldChat))
+        soon()
+
+        assertEquals(listOf("Ana" to ConversationStatus.ACTIVE), computer.list)
+    }
+
+    @Test
+    fun `a waiting chat that ends while its rows are read is told to no computer`() = runTest {
+        val computer = Linked(this)
+        val phone = Phone(computer, this)
+        phone.link("now")
+        phone.outbox.flush()
+        phone.whileTelling = { phone.messages.deleteConversation(it) }
+
+        phone.scan()
+        soon()
+        soon()
+
+        assertEquals(emptyList<List<String>>(), phone.frames)
+    }
+
+    @Test
+    fun `at Maximum the end of a waiting chat goes on the link pair at that pair's own turns`() = runTest {
+        for ((pairIsMailbox, turn) in turns) {
+            for ((how, end) in ends) {
+                val computer = Linked(this)
+                val phone = Phone(computer, this, perChat, MailboxHold { pairIsMailbox && it == PHONE_LINK })
+                phone.link("now")
+                phone.outbox.flush()
+                val chat = phone.scan()
+                phone.outbox.flush()
+                turn(phone)
+                runCurrent()
+                assertEquals(how, listOf("Ana"), computer.list.map { it.first })
+                phone.frames.clear()
+
+                end(phone, chat)
+                soon()
+                assertEquals(how, emptyList<List<String>>(), phone.frames)
+
+                turn(phone)
+                runCurrent()
+                assertEquals(how, emptyList<String>(), computer.list.map { it.first })
+                assertEquals(how, emptyList<String>(), phone.db.deviceDao().syncItemsOf("now").map { it.item })
+            }
+        }
+    }
+
+    @Test
+    fun `a linked device cannot answer for the person a chat of the main device waits for`() = runTest {
+        val main = Linked(this)
+        val chat = pendingDirectConversation(PEER, OURS, "Me", "Ana")
+        main.db.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        val sender = database()
+        sender.conversationDao().insertConversation(ConversationMapper.toEntity(chat.copy(name = "Eve", status = ConversationStatus.ACTIVE)))
+        val item = LinkItems.contact(listOf(checkNotNull(contactsOf(sender).rows(chat.id))))
+
+        for ((fromMain, status) in listOf(false to ConversationStatus.PENDING, true to ConversationStatus.ACTIVE)) {
+            main.db.deviceDao().putOwnDevice(OwnDeviceEntity("other", "Other", "desktop", main = fromMain, linkOurDid = LINKED_LINK, linkPeerDid = PHONE_LINK))
+            main.applier.apply(PHONE_LINK, LINKED_LINK, JSONObject().put("items", JSONArray().put(SyncWire.encode(item))))
+            assertEquals(status.name, main.db.conversationDao().getConversationById(chat.id)?.status)
+        }
     }
 }

@@ -93,6 +93,13 @@ interface SentSync {
      */
     suspend fun chatMade() = Unit
 
+    /**
+     * The direct chat [conversationId] ended here and no peer is told: it waited for the other person, or it was a second chat with a
+     * contact, and [moved] says that messages of it went to the chat that stays. The computers that were told of it delete it, but not one
+     * they may hold messages in that would go with it. Called in the transaction that takes the rows, and sends nothing in it.
+     */
+    suspend fun chatEnded(conversationId: String, moved: Boolean = false) = Unit
+
     /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
     suspend fun joined(groupId: String)
 

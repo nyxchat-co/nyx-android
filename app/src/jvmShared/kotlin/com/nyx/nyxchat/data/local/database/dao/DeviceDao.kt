@@ -196,6 +196,13 @@ abstract class DeviceDao {
     )
     abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
 
+    /** Drops the queued `contact` items that tell of the chat [conversationId], each of which tells of one. */
+    @Query("DELETE FROM sync_outbox WHERE json_extract(item, '$.t') = 'contact' AND json_extract(item, '$.rows[0].conv') = :conversationId")
+    abstract suspend fun removeContactItemOf(conversationId: String): Int
+
+    @Query("SELECT EXISTS (SELECT 1 FROM conversations WHERE id = :conversationId)")
+    abstract suspend fun hasConversation(conversationId: String): Boolean
+
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>
 
