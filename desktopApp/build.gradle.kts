@@ -306,8 +306,9 @@ compose.desktop.application {
         "-Djna.library.path=\$APPDIR/resources",
         "-Djna.nosys=true",
         "-XX:+DisableAttachMechanism",
-        // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later.
-        "-Xms64m",
+        // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later. The first is also the floor
+        // under which no collection gives memory back.
+        "-Xms32m",
         "-Xmx1g",
         // The app holds some 40 MB of objects. The default collector keeps 60 MB of its own books for that and lets the garbage grow to
         // several times the size before it looks.
