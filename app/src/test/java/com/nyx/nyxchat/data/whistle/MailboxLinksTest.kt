@@ -6,6 +6,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.transfer.InMemoryAutoDownloadPreferences
 import com.nyx.nyxchat.data.local.database.dao.MailboxDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.local.database.dao.StartedDownload
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -88,6 +89,7 @@ class MailboxLinksTest {
         override suspend fun get(did: String): MailboxEntity? = rows[did]
         override suspend fun allDids(): List<String> = rows.keys.toList()
         override suspend fun owing(now: Long): List<String> = emptyList()
+        override suspend fun startedDownloads(now: Long): List<StartedDownload> = emptyList()
         override suspend fun owesSync(did: String): Boolean = false
         override suspend fun markOwedTell(conversation: String) = Unit
         override suspend fun clearOwedTell(conversation: String) = Unit

@@ -9,6 +9,9 @@ import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A download of a mailbox chat that was started and has not finished, as [MailboxDao.startedDownloads] lists it. */
+data class StartedDownload(val did: String, val conversationType: String, val kind: String, val paddedSize: Long, val itemId: String)
+
 /** Data Access Object for `mailboxes` (`docs/protocols/mailboxes.md`): one row per mailbox DID. */
 @Dao
 interface MailboxDao {
@@ -160,9 +163,7 @@ interface MailboxDao {
      * authentication, and again once it has stayed queued for [OWED_AGE_MS]: what was refused or left unanswered on a link
      * that did come up is not left until the mailbox's ordinary period. One dated after [now] does not count, since a clock set
      * back would keep it new for good. A leave is dated by when it may go. A link pair never owes for its items of no chat:
-     * a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account. A download of the
-     * chat that was started and has not finished counts once the mailbox has not authenticated for [OWED_AGE_MS]: it starts
-     * at that authentication and at nothing else.
+     * a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account.
      */
     @Query(
         "SELECT m.did FROM mailboxes m WHERE " +
@@ -185,10 +186,21 @@ interface MailboxDao {
             // An invite waiting for its turn goes from our DID in the invitee's chat, whose participants Gson writes with an escaped '='
             "OR EXISTS (SELECT 1 FROM group_invites i JOIN conversations c ON c.id = m.conversation AND c.type = 'DIRECT' " +
             "WHERE i.status = 'QUEUED' AND instr(replace(c.participants, '\\u003d', '='), '\"' || i.invitee_pairwise_did || '\"') > 0 AND " +
-            "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now) " +
-            "OR (m.last_auth_at <= :now - $OWED_AGE_MS AND EXISTS (SELECT 1 FROM attachments a WHERE a.conversation_id = m.conversation AND a.transfer_state = 'DOWNLOADING'))",
+            "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now)",
     )
     suspend fun owing(now: Long): List<String>
+
+    /**
+     * The downloads that were started and have not finished, in the chats whose mailbox has not authenticated for
+     * [OWED_AGE_MS]: they start at that authentication and at nothing else. Listed one by one, since whether one is held for
+     * an unmetered network is not in its row.
+     */
+    @Query(
+        "SELECT m.did AS did, c.type AS conversationType, a.kind AS kind, a.padded_size AS paddedSize, a.id AS itemId FROM mailboxes m " +
+            "JOIN conversations c ON c.id = m.conversation JOIN attachments a ON a.conversation_id = m.conversation " +
+            "WHERE a.transfer_state = 'DOWNLOADING' AND m.last_auth_at <= :now - $OWED_AGE_MS",
+    )
+    suspend fun startedDownloads(now: Long): List<StartedDownload>
 
     /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
     @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.via[0]') = :did")
