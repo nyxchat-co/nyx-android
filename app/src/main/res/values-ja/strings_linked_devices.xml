@@ -12,6 +12,7 @@
     <string name="linked_devices_link">デバイスをリンク</string>
     <string name="linked_devices_pending_name">新しいデバイス</string>
     <string name="linked_devices_pending">デバイスの応答を待っています</string>
+    <string name="linked_devices_platform_computer">パソコン</string>
     <string name="linked_devices_remove">削除</string>
     <string name="linked_devices_remove_title">このデバイスを削除しますか？</string>
     <string name="linked_devices_remove_message">%1$s はアカウントから削除され、消去されます。すでに持っているメッセージは取り戻せません。</string>

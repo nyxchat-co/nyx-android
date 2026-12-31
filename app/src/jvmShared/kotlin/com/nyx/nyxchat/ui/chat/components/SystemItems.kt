@@ -35,7 +35,7 @@ import com.nyx.nyxchat.ui.chat.chatSurface
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
-import com.nyx.nyxchat.ui.platform.inAppScript
+import com.nyx.nyxchat.ui.platform.formatDayAndMonth
 import com.nyx.nyxchat.ui.theme.Dimensions
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -215,9 +215,9 @@ internal fun formatMessageTime(timestamp: Long): String {
 }
 
 /**
- * Format date for date separator
+ * Format date for date separator, in [locale], the app's language
  */
-fun formatMessageDate(timestamp: Long): String {
+fun formatMessageDate(timestamp: Long, locale: Locale): String {
     val calendar = Calendar.getInstance()
     calendar.timeInMillis = timestamp
 
@@ -226,11 +226,8 @@ fun formatMessageDate(timestamp: Long): String {
     return when {
         isSameDay(calendar, now) -> TODAY_KEY
         isYesterday(calendar, now) -> YESTERDAY_KEY
-        else -> {
-            // A date of another year says the year, so the same day of two years reads as two days
-            val pattern = if (calendar.get(Calendar.YEAR) == now.get(Calendar.YEAR)) "MMM dd" else "MMM dd, yyyy"
-            SimpleDateFormat(pattern, Locale.getDefault().inAppScript()).format(calendar.time)
-        }
+        // A date of another year says the year, so the same day of two years reads as two days
+        else -> formatDayAndMonth(timestamp, locale, withYear = calendar.get(Calendar.YEAR) != now.get(Calendar.YEAR))
     }
 }
 

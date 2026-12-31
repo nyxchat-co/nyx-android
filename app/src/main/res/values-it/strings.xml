@@ -586,8 +586,8 @@
     <string name="paywall_start_trial">Inizia il mese gratis</string>
     <string name="paywall_subscribe">Abbonati</string>
     <string name="paywall_renewal_note">L’abbonamento si rinnova finché non lo annulli in Google Play. Puoi annullare quando vuoi.</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">Termini di utilizzo</string>
+    <string name="paywall_privacy_link">Informativa sulla privacy</string>
     <string name="paywall_have_one">Hai già un abbonamento?</string>
     <string name="paywall_restore">Ripristina acquisti</string>
     <string name="paywall_continue_free">Continua gratis</string>

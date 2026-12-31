@@ -602,8 +602,8 @@
     <string name="paywall_start_trial">شروع ماه رایگان</string>
     <string name="paywall_subscribe">اشتراک</string>
     <string name="paywall_renewal_note">اشتراک تا زمانی که در Google Play لغو نکنید تمدید می‌شود. هر زمان می‌توانید لغو کنید.</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">شرایط استفاده</string>
+    <string name="paywall_privacy_link">سیاست حریم خصوصی</string>
     <string name="paywall_have_one">قبلاً مشترک شده‌اید؟</string>
     <string name="paywall_restore">بازیابی خریدها</string>
     <string name="paywall_continue_free">ادامه به‌صورت رایگان</string>

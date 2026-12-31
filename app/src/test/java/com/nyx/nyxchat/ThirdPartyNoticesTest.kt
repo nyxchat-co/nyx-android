@@ -1,6 +1,7 @@
 package com.nyx.nyxchat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -27,6 +28,16 @@ class ThirdPartyNoticesTest {
 
         assertEquals(emptyList<String>(), play.filterNot { it in playOnly })
         assertEquals(emptyList<String>(), (directModules() - play.toSet()).filter { it in playOnly })
+    }
+
+    @Test
+    fun `every Android library under MIT or BSD has its copyright line`() {
+        val android = notices.substringAfter("## Android libraries (Gradle)").substringBefore("\n## ")
+
+        val owing = modulesOf(android.lines().filter { ASKS_FOR_A_HOLDER.containsMatchIn(it) }.joinToString("\n"))
+
+        assertTrue("no MIT or BSD library found", owing.isNotEmpty())
+        assertEquals(emptyList<String>(), owing.filterNot { "\n- $it: Copyright" in android })
     }
 
     private fun modulesOf(text: String) = text.lines()
@@ -60,6 +71,7 @@ class ThirdPartyNoticesTest {
 
     private companion object {
         const val PLAY_ONLY_HEADING = "### Play build only"
+        val ASKS_FOR_A_HOLDER = Regex("""\| (MIT|BSD-[23]-Clause) \|$""")
         val CATALOG_ENTRY = Regex("""([\w-]+)\s*=\s*\{(.*)\}""")
         val DIRECT = Regex("""^(implementation|api|"playImplementation")\(""")
     }

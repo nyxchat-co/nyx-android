@@ -61,6 +61,9 @@ fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = in
     )
 }
 
+/** The pattern of a day and month, with the year when [withYear], in the order and punctuation of [locale]. */
+fun dayMonthPattern(locale: Locale, withYear: Boolean): String = DateFormat.getBestDateTimePattern(locale, if (withYear) "dMMMy" else "dMMM")
+
 fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeFormat(context.inAppScript()).format(Date(millis))
 
 fun is24HourClock(context: PlatformContext): Boolean = DateFormat.is24HourFormat(context)

@@ -12,6 +12,7 @@
     <string name="linked_devices_link">Link a device</string>
     <string name="linked_devices_pending_name">New device</string>
     <string name="linked_devices_pending">Waiting for the device to answer</string>
+    <string name="linked_devices_platform_computer">Computer</string>
     <string name="linked_devices_remove">Remove</string>
     <string name="linked_devices_remove_title">Remove this device?</string>
     <string name="linked_devices_remove_message">%1$s will be removed from your account and wiped. Messages it already holds cannot be taken back.</string>

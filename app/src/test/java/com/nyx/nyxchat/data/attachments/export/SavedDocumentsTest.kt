@@ -133,8 +133,8 @@ class SavedDocumentsTest {
 
     @Test
     fun `should treat a blank filename as none`() {
-        assertEquals(SaveDocument("file.pdf", PDF), SavedDocuments.of(AttachmentKind.FILE, PDF, SniffedType.PDF, "  "))
-        assertEquals(SaveDocument("file.pdf", PDF), SavedDocuments.of(AttachmentKind.FILE, PDF, SniffedType.PDF, ""))
+        assertEquals(SaveDocument("file.pdf", PDF), SavedDocuments.of(PDF, SniffedType.PDF, "  ", "file"))
+        assertEquals(SaveDocument("file.pdf", PDF), SavedDocuments.of(PDF, SniffedType.PDF, "", "file"))
     }
 
     // Limits
@@ -187,11 +187,14 @@ class SavedDocumentsTest {
         assertEquals("SaveDocument", file("secret plans.pdf", PDF, SniffedType.PDF).toString())
     }
 
-    private fun file(name: String, claimedType: String, sniffed: SniffedType) = SavedDocuments.of(AttachmentKind.FILE, claimedType, sniffed, name)
+    private fun file(name: String, claimedType: String, sniffed: SniffedType) = SavedDocuments.of(claimedType, sniffed, name, "file")
 
-    private fun unnamed(kind: AttachmentKind, claimedType: String, sniffed: SniffedType) = SavedDocuments.of(kind, claimedType, sniffed, null)
+    private fun unnamed(kind: AttachmentKind, claimedType: String, sniffed: SniffedType) = SavedDocuments.of(claimedType, sniffed, null, WORDS.getValue(kind))
 
     private companion object {
+        /** The words the callers pass, short ones here so a name shows which was taken. */
+        val WORDS = mapOf(AttachmentKind.IMAGE to "photo", AttachmentKind.VIDEO to "video", AttachmentKind.VOICE to "voice-message", AttachmentKind.FILE to "file")
+
         const val PDF = "application/pdf"
         const val TEXT = "text/plain"
         const val ZIP = "application/zip"

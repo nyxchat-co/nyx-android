@@ -79,6 +79,23 @@
     <string name="settings_about_terms_description">So geht Nyx mit Ihren Daten um und welche Regeln gelten</string>
     <string name="settings_about_licences">Lizenzen</string>
     <string name="settings_about_licences_description">Open-Source-Lizenzen und Hinweise zu der Software, die Nyx verwendet</string>
+    <string name="licences_intro">Nyx steht unter der GNU Affero General Public License, Version 3. Es enthält die unten aufgeführte Software von Dritten. Die Lizenztexte sind in der Originalsprache.</string>
+    <string name="licences_section_android">Android-Bibliotheken</string>
+    <string name="licences_section_play_only">Nur Google-Play-Version</string>
+    <string name="licences_section_native">Nativer Code: Navia</string>
+    <string name="licences_section_rust">Rust-Crates von Navia</string>
+    <string name="licences_section_go">Go-Module von go-pt</string>
+    <string name="licences_section_ffmpeg">FFmpeg (Sprachnachrichten am Computer, nur Linux)</string>
+    <string name="licences_section_fonts">Schriftarten</string>
+    <string name="licences_section_word_list">Englische Wortliste (BIP-39)</string>
+    <string name="licences_section_emoji">Unicode-Emoji-Daten</string>
+    <string name="licences_section_texts">Lizenztexte</string>
+    <string name="licences_section_go_texts">Lizenztexte der Go-Module</string>
+    <string name="licences_column_library">Bibliothek</string>
+    <string name="licences_column_package">Paket</string>
+    <string name="licences_column_version">Version</string>
+    <string name="licences_column_licence">Lizenz</string>
+    <string name="licences_column_copyright">Urheberrecht</string>
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">Aktuelle PIN eingeben</string>
