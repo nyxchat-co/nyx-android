@@ -68,7 +68,7 @@ fun ThemeChoiceCards(
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(if (low) LOW_CARD_GAP else Dimensions.spacingSmall),
     ) {
-        (if (low) LOW_CARD_ORDER else ThemeMode.entries).forEach { mode ->
+        ThemeMode.entries.forEach { mode ->
             ThemeChoiceCard(
                 mode = mode,
                 selected = mode == selected,
@@ -237,7 +237,6 @@ private val PREVIEW_TITLE_HEIGHT = Dimensions.spacingSmall
 private val PREVIEW_BUBBLE_HEIGHT = Dimensions.spacingLarge
 private val PREVIEW_FIELD_HEIGHT = Dimensions.spacingLarge
 private val LABEL_SIZE = 14.sp
-private val LOW_CARD_ORDER = listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM)
 private val LOW_CARD_HEIGHT = 132.dp
 private val LOW_CARD_RADIUS = 16.dp
 private val LOW_CARD_GAP = 14.dp
