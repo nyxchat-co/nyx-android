@@ -107,13 +107,6 @@ data class ChatsUiState(
             messageSearchResults.isNotEmpty()
 
     /**
-     * Check if we should show the compact header (when conversations exist)
-     * The header text is smaller and positioned higher when showing conversation list
-     */
-    val shouldShowCompactHeader: Boolean
-        get() = (!hasNoConversationsAtAll && !isLoadingConversations && !showLoadFailedState) && !isSearchActive
-
-    /**
      * Check if we should show filters: when the user has BOTH messages AND groups, or something
      * is unread. A chosen filter keeps the row up, so the way back to All never disappears.
      */

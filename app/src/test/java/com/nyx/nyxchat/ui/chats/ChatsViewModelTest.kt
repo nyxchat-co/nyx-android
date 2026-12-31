@@ -571,20 +571,18 @@ class ChatsViewModelTest {
         // Given - Setup mocks for conversations with header display logic
         setupSuccessfulMocks()
 
-        // Test 1: With conversations, no search - should show compact header
+        // Test 1: With conversations, no search
         viewModel = createViewModel()
         advanceUntilIdle()
 
         var state = viewModel.uiState.first()
-        assertTrue("Should show compact header with conversations", state.shouldShowCompactHeader)
         assertTrue("Should show filters with conversations", state.shouldShowFilters)
 
-        // Test 2: With search active - should not show compact header or filters
+        // Test 2: With search active - should not show filters
         viewModel.onSearchActivated()
         advanceUntilIdle()
 
         state = viewModel.uiState.first()
-        assertFalse("Should not show compact header in search", state.shouldShowCompactHeader)
         assertFalse("Should not show filters in search", state.shouldShowFilters)
     }
 
