@@ -72,6 +72,9 @@ internal class GroupCallKeys(
     /** The member [pid] is a seat of, by root. */
     fun memberOf(pid: String): String? = seatOf(pid)?.second
 
+    /** The member whose main device [pid] is, by root; null for any other seat of theirs. */
+    fun mainDeviceOf(pid: String): String? = seatOf(pid)?.takeIf { (seat, member) -> seat == member }?.second
+
     /** The seat DID and the root behind [pid]. */
     private fun seatOf(pid: String): Pair<String, String>? {
         val all = seats()

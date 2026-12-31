@@ -541,22 +541,25 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a linked device starts and joins no call, and names no room to the mediator`() = runTest {
+    fun `a linked device starts no call and joins one under its own DID, or says that the group is not ready on it`() = runTest {
+        whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
         val gate: GroupCallGatePort = mock()
-        val open: GroupCall = mock {
-            on { status } doReturn GroupCallStatus.LIVE
-            on { secret } doReturn ByteArray(32)
-            on { groupId } doReturn GROUP_ID
-        }
-        whenever(calls.get("call-1")).thenReturn(open)
-        val runtime = runtime(RecordingOutbox(), gate, Room(), main = false)
+        val unready = runtime(RecordingOutbox(), gate, Room(), main = false, seats = Seats(own = null))
 
-        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.start(GROUP_ID, video = false, warned = true))
-        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, runtime.join(GroupCallJoin("call-1", GroupCallOrigin.STRIP), warned = true))
+        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, unready.start(GROUP_ID, video = false, warned = true))
+        assertEquals(GroupCallFailure.NOT_READY, unready.join(GroupCallJoin("live", GroupCallOrigin.STRIP), warned = true))
         runCurrent()
 
         verifyNoInteractions(gate)
-        assertEquals(GroupCallPhase.IDLE, runtime.state.value.phase)
+        assertEquals(GroupCallPhase.IDLE, unready.state.value.phase)
+
+        val room = Room()
+        val ready = runtime(RecordingOutbox(), Gate(grant), room, main = false, seats = Seats(own = OUR_DEVICE))
+        assertNull(ready.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
+        runCurrent()
+
+        assertEquals(GroupCallPhase.ACTIVE, ready.state.value.phase)
+        assertEquals(OUR_DEVICE, GroupCallSecrets.memberOf(ByteArray(32) { 1 }, room.ownPid!!, setOf(OUR_DEVICE, OUR_GROUP_DID)))
     }
 
     @Test
@@ -1247,6 +1250,28 @@ class GroupCallRuntimeTest {
         runCurrent()
 
         assertEquals(1, announced)
+    }
+
+    @Test
+    fun `an ask a linked device sent to a member's main device and got no answer to is what says the member has to update`() {
+        class Case(val name: String, val own: String, val asked: String, val line: String?)
+        listOf(
+            Case("a linked device asks the main device", OUR_DEVICE, MEMBER_DID, "Member"),
+            Case("a linked device asks another device of the member", OUR_DEVICE, MEMBER_DEVICE, null),
+            Case("the main device asks", OUR_GROUP_DID, MEMBER_DID, null),
+        ).forEach { case ->
+            runTest {
+                val seats = Seats(own = case.own).apply { devices.value = mapOf(MEMBER_DEVICE to MEMBER_DID, OUR_DEVICE to OUR_GROUP_DID) }
+                val call = Joined(this, seats, main = case.own == OUR_GROUP_DID).join()
+                call.appears(case.asked)
+                call.pass(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
+
+                assertEquals(case.name, case.line, call.runtime.state.value.needsUpdate?.name)
+                assertEquals(case.name, case.line != null, call.runtime.state.value.phase == GroupCallPhase.ACTIVE)
+                call.runtime.hangUp()
+                runCurrent()
+            }
+        }
     }
 
     @Test

@@ -210,6 +210,12 @@ connection, or after its last reconnection, leaves, whoever sits in the room. No
 stops it for good. The joiner does not mark the call ended and announces nothing, since others may be in it; the banner and a tap do not
 follow that call again while the app runs. A starter waits without end here too.
 
+An app from before device seats drops what a linked device sends, so a member on one and a linked device never prove themselves to each
+other. A linked device that has sent a `need` to a member's main device waits longer while that seat is in the room: it leaves in the
+same way 5 minutes after its first media connection, if still nobody has proved. After 30 s without a proof from any seat of that member
+the call says "<name> needs to update Nyx so you can hear each other on this device", one member at a time, until a seat of theirs proves.
+Nothing is heard either way meanwhile, since our key goes only to a pid that has proved. The main device does neither.
+
 When the first time is up the joiner leaves, marks the call ended here and announces the end, which is true: it was the only one in the room.
 After a tap on a call button another call takes its place, after either time, with the microphone and the camera as they were and under the
 same answer to the IP sheet, since the person asked to call this group. It does so only while the call screen is in front of them and the
@@ -257,14 +263,14 @@ Every refusal is one sentence:
 | Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
-| A linked device | Group calls work on your main device |
+| A start on a linked device | Group calls work on your main device |
+| A join on a linked device that has no DID of its own in the group yet | This group is not ready on this device yet. Join from your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
 available, though a backup or a transfer may still hold the session open. A call that was joined reconnects and changes rooms as before.
 
-A linked device starts and joins no call: the members seal the call's keys to the root alone, so it would hear nobody. It says
-"Group calls work on your main device" before a room is named or a mark is funded.
+A linked device joins a call and starts none. A start says so before a room is named or a mark is funded.
 
 ### Ring
 
@@ -309,6 +315,7 @@ the pid and the pair session are the seat's. A member can be in the call on two 
 - **Keys.** They go inside the pair session of the two seat DIDs. A message from a seat that is not a root carries `"root"`, and its
   receiver takes it only when that is the root its own copy of the list gives the seat, so a member who signs a list naming
   another's device cannot have that device shown as itself.
+- **Two devices of a member** are two participants. The later one is named "<name> (on another device)".
 - **Our own account's other seats** get cover packets only, never a key, and are never shown. A device subscribes to their audio with
   no key, so the frames are dropped and the SFU sees the two exchange what any pair does. One in the room is somebody: a hang-up of
   one device does not end the call the other is in. A seat under our own DID that is not ours now is what is left of an earlier one,

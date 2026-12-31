@@ -46,9 +46,15 @@ internal class TileModel(
     val muted: Boolean,
     val camera: Boolean,
     val speaking: Boolean,
+    /** What is written under the tile; [name] is what the avatar's letters come from. */
+    val label: String = name,
 )
 
-internal fun TileModel(participant: GroupCallParticipant) = TileModel(participant.pid, participant.pid, participant.name, participant.seed, participant.avatar, participant.muted, participant.camera, participant.speaking)
+internal fun TileModel(participant: GroupCallParticipant, label: String) = TileModel(participant.pid, participant.pid, participant.name, participant.seed, participant.avatar, participant.muted, participant.camera, participant.speaking, label)
+
+/** A member's second device is told apart from their first. */
+@Composable
+internal fun shownName(participant: GroupCallParticipant): String = if (participant.otherDevice) stringResource(R.string.gcall_other_device, participant.name) else participant.name
 
 /**
  * One person of the call: their picture while their camera is on and the tile is [showVideo], else their avatar, with their
@@ -84,7 +90,7 @@ internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: 
                 )
             }
             Text(
-                text = tile.name,
+                text = tile.label,
                 style = MaterialTheme.typography.labelMedium,
                 color = NyxTheme.colors.content,
                 maxLines = 1,
@@ -103,7 +109,7 @@ internal fun ScreenTile(sharer: GroupCallParticipant, video: GroupCallVideo, mod
             NativeVideo(sharer.pid, { context -> video.createScreenView(context, sharer.pid) }, video::release, Modifier.fillMaxSize())
         }
         Text(
-            text = stringResource(R.string.gcall_screen_of, sharer.name),
+            text = stringResource(R.string.gcall_screen_of, shownName(sharer)),
             style = MaterialTheme.typography.labelMedium,
             color = NyxTheme.colors.content,
             maxLines = 1,

@@ -18,9 +18,16 @@ data class GroupCallParticipant(
     val proven: Boolean,
     /** Colours the avatar: the direct chat with this member when there is one, else their group DID. */
     val seed: String = memberDid,
+    /** The member is in the call on another device as well, shown before this one. */
+    val otherDevice: Boolean = false,
 ) {
     // The DID and the name name a person
     override fun toString(): String = "GroupCallParticipant(muted=$muted, camera=$camera, speaking=$speaking, proven=$proven)"
+}
+
+/** A member who has not answered this linked device: an app from before linked devices drops what it sends. */
+data class GroupCallOutdated(val memberDid: String, val name: String) {
+    override fun toString(): String = "GroupCallOutdated"
 }
 
 /** What the person changes about their own side of the call. */
@@ -40,6 +47,7 @@ data class GroupCallControls(
  * @property participants the other members of the call whose key opened, speakers first
  * @property connectedAtElapsedMs when the media connected first, on the monotonic clock; null before
  * @property video whether the call was started with video, so the screen opens on a camera
+ * @property needsUpdate on a linked device, a member who has to update the app before the two can hear each other; null when none
  * @property screenSharer the pseudonym of the participant whose screen is shown large; null when none shares. At most one does: a new sharer replaces the old
  */
 data class GroupCallState(
@@ -52,6 +60,7 @@ data class GroupCallState(
     val video: Boolean = false,
     val connectedAtElapsedMs: Long? = null,
     val screenSharer: String? = null,
+    val needsUpdate: GroupCallOutdated? = null,
 ) {
     /** The call holds the device: a second call cannot start and the session stays open. */
     val isEngaged: Boolean get() = phase == GroupCallPhase.JOINING || phase == GroupCallPhase.ACTIVE || phase == GroupCallPhase.RECONNECTING
@@ -112,6 +121,9 @@ sealed interface GroupCallEvent {
 
     /** A key of [pid] opened in the session with [seatDid], a seat of the member [memberDid]: the participant may be shown. */
     data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : GroupCallEvent
+
+    /** This linked device asked [pid], the main device's seat of the member [memberDid], for its key. */
+    data class Asked(val pid: String, val memberDid: String) : GroupCallEvent
 
     data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
 

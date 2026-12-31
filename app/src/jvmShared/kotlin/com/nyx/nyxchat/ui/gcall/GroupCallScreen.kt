@@ -116,10 +116,6 @@ private fun GroupCallWindow(viewModel: GroupCallViewModel, join: GroupCallJoin?,
         if (join == null || state.isEngaged) return@LaunchedEffect
         // The window may still show the end of the call before this one
         viewModel.dismiss()
-        if (!viewModel.worksHere()) {
-            joinFailed = R.string.gcall_main_device_only
-            return@LaunchedEffect
-        }
         when (viewModel.needsWarning(join.callId)) {
             null -> joinFailed = R.string.gcall_error_gone
             true -> if (confirmed) askPermissions() else asking = true
@@ -181,6 +177,7 @@ internal fun groupCallFailureText(failure: GroupCallFailure): Int = when (failur
     GroupCallFailure.RATE_LIMITED -> R.string.gcall_error_rate_limited
     GroupCallFailure.BUSY -> R.string.gcall_error_busy
     GroupCallFailure.MAIN_DEVICE_ONLY -> R.string.gcall_main_device_only
+    GroupCallFailure.NOT_READY -> R.string.gcall_not_ready_here
     GroupCallFailure.MEDIA -> R.string.call_error_media
     GroupCallFailure.UNAVAILABLE, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable
 }
@@ -219,7 +216,7 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
     val you = stringResource(R.string.gcall_you)
     val ownPicture by remember { viewModel.ownPicture() }.collectAsState(null)
     val self = TileModel("self", null, you, AvatarGradient.OWN_SEED, ownPicture, state.self.muted, state.self.cameraOn, speaking = false)
-    val tiles = listOf(self) + state.participants.map(::TileModel)
+    val tiles = listOf(self) + state.participants.map { TileModel(it, shownName(it)) }
     val pages = tiles.chunked(TILES_PER_PAGE)
     val pager = rememberPagerState { pages.size.coerceAtLeast(1) }
     // The loudest speaker is shown large unless the person chose one
@@ -266,6 +263,7 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
                 }
             }
         }
+        state.needsUpdate?.let { ControlsNote(stringResource(R.string.gcall_needs_update, it.name)) }
         Controls(state, viewModel)
     }
     if (showingPeople) PeopleSheet(tiles, onDismiss = { showingPeople = false })
@@ -337,15 +335,7 @@ private fun Header(state: GroupCallState, title: String?, layout: Layout, onLayo
 private fun Controls(state: GroupCallState, viewModel: GroupCallViewModel) {
     val cameraOn = state.self.cameraOn
     val toggleCamera = rememberCameraToggle(cameraOn, viewModel::setCamera)
-    if (state.self.muted) {
-        Text(
-            text = stringResource(R.string.gcall_microphone_off),
-            style = MaterialTheme.typography.bodyMedium,
-            color = NyxTheme.colors.content,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).padding(top = Dimensions.spacingMedium),
-        )
-    }
+    if (state.self.muted) ControlsNote(stringResource(R.string.gcall_microphone_off))
     Row(
         modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).navigationBarsPadding().padding(vertical = Dimensions.spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
@@ -378,6 +368,18 @@ private fun Controls(state: GroupCallState, viewModel: GroupCallViewModel) {
     }
 }
 
+/** A line over the controls. */
+@Composable
+private fun ControlsNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = NyxTheme.colors.content,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(NyxTheme.colors.background).padding(start = Dimensions.spacingMedium, top = Dimensions.spacingMedium, end = Dimensions.spacingMedium),
+    )
+}
+
 @Composable
 private fun PeopleSheet(tiles: List<TileModel>, onDismiss: () -> Unit) {
     BottomSheetModal(title = stringResource(R.string.gcall_participants), onDismiss = onDismiss) {
@@ -388,7 +390,7 @@ private fun PeopleSheet(tiles: List<TileModel>, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
             ) {
                 AvatarImage(name = tile.name, seed = tile.seed, avatar = tile.avatar, size = 40.dp, cornerRadius = 20.dp, contentDescription = null)
-                Text(text = tile.name, style = MaterialTheme.typography.bodyLarge, color = NyxTheme.colors.content, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(text = tile.label, style = MaterialTheme.typography.bodyLarge, color = NyxTheme.colors.content, modifier = Modifier.weight(1f), maxLines = 1)
                 if (tile.muted) NyxIcon(glyph = NyxIcons.MicrophoneOffFilled, contentDescription = stringResource(R.string.gcall_muted), modifier = Modifier.size(20.dp), tint = NyxTheme.colors.content)
             }
         }

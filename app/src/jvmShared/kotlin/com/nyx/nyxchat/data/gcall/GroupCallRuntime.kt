@@ -203,7 +203,7 @@ class GroupCallRuntime @Inject constructor(
     private var sendJob: Job? = null
 
     /** A packet for [to]: [message] seals it outside the key lock, and a null from it, or no [message], sends a cover. */
-    private class Outgoing(val keys: GroupCallKeys, val to: String, val message: (suspend () -> ByteArray?)?)
+    private class Outgoing(val keys: GroupCallKeys, val to: String, val message: (suspend () -> ByteArray?)?, val onSealed: () -> Unit = {})
 
     /** The cipher of the last call, which may hold sessions it has not announced. */
     @Volatile
@@ -292,6 +292,7 @@ class GroupCallRuntime @Inject constructor(
     override suspend fun start(groupId: String, video: Boolean, warned: Boolean): GroupCallFailure? = start(groupId, video, warned, replaces = null)
 
     private suspend fun start(groupId: String, video: Boolean, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
+        if (!worksHere()) return GroupCallFailure.MAIN_DEVICE_ONLY
         refusal(replaces)?.let { return it }
         val ourDid = groups.get().getOurGroupDid(groupId)
         if (ourDid == null || groups.get().getOtherMemberDids(groupId).isEmpty()) return GroupCallFailure.UNAVAILABLE
@@ -312,15 +313,14 @@ class GroupCallRuntime @Inject constructor(
         refusal(replaces)?.let { return it }
         val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
-        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.UNAVAILABLE
+        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.NOT_READY
         if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val next = Live(call, call.secret!!, ourDid, seat, warned)
         begin(next, GroupCallEvent.Join(call, seat, rosterOf(next), join.origin, join.video, replaces), goesOn)
     }
 
     /** What stands in the way of any group call on this device now, or null; the call [replaces], whose room is left already, does not. */
-    private suspend fun refusal(replaces: String?): GroupCallFailure? = when {
-        !worksHere() -> GroupCallFailure.MAIN_DEVICE_ONLY
+    private fun refusal(replaces: String?): GroupCallFailure? = when {
         manager.state.value.let { it.isEngaged && it.callId != replaces } || engagement.oneToOneEngaged -> GroupCallFailure.BUSY
         else -> null
     }
@@ -689,7 +689,7 @@ class GroupCallRuntime @Inject constructor(
                     current.pid?.let { media.frameKeys.setKey(it, keys.ownKey) }
                 }
                 is GroupCallKeyPlan.Effect.DropKey -> media.frameKeys.dropKey(effect.pid)
-                is GroupCallKeyPlan.Effect.SendNeed -> current.sends?.trySend(Outgoing(keys, effect.to) { keys.needOf(effect.to) })
+                is GroupCallKeyPlan.Effect.SendNeed -> current.sends?.trySend(Outgoing(keys, effect.to, { keys.needOf(effect.to) }) { asked(current, keys, effect.to) })
                 is GroupCallKeyPlan.Effect.SendCover -> current.sends?.trySend(Outgoing(keys, effect.to, null))
             }
         }
@@ -699,13 +699,20 @@ class GroupCallRuntime @Inject constructor(
     /** One packet to each of [to] and [covers]: [key] where it can be sealed, else a cover of the same size. */
     private fun deliver(current: Live, keys: GroupCallKeys, to: List<String>, covers: List<String>, key: ByteArray) {
         val sends = current.sends ?: return
-        to.forEach { pid -> sends.trySend(Outgoing(keys, pid) { keys.sealed(pid, key) }) }
+        to.forEach { pid -> sends.trySend(Outgoing(keys, pid, { keys.sealed(pid, key) })) }
         covers.forEach { sends.trySend(Outgoing(keys, it, null)) }
     }
 
     private suspend fun send(outgoing: Outgoing) {
         val packet = guarded("Group call key not sealed", failed = null) { outgoing.message?.invoke() }
         media.sendData(outgoing.to, packet ?: outgoing.keys.cover(outgoing.to))
+        if (packet != null) outgoing.onSealed()
+    }
+
+    /** An app from before device seats drops what a linked device sends, so an ask of ours that stays unanswered is what shows it. */
+    private fun asked(current: Live, keys: GroupCallKeys, pid: String) {
+        if (current.seat == current.root) return
+        keys.mainDeviceOf(pid)?.let { manager.handle(GroupCallEvent.Asked(pid, it)) }
     }
 
     /** The plan's timer: it ticks when something is due, and sleeps until then or until an event changes what is due. */

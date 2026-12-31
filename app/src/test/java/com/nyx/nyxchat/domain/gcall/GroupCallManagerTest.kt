@@ -172,6 +172,70 @@ class GroupCallManagerTest {
     }
 
     @Test
+    fun `a linked device waits past thirty seconds while a member it asked is in the room, says so, and leaves at five minutes`() {
+        val carol = "did:peer:2.carol"
+        val here = GroupCallEvent.RemoteJoined("pid-bob")
+        val asked = GroupCallEvent.Asked("pid-bob", bob)
+        val left = listOf(GroupCallEffect.Disconnect(callId), GroupCallEffect.Hide(callId))
+        class Case(val name: String, val events: List<Pair<Long, GroupCallEvent>>, val leftAt: Long?, val line: List<Pair<Long, String?>>)
+        listOf(
+            Case("the member stays silent", listOf(0L to here, 0L to asked), 300_000, listOf(29_000L to null, 30_000L to "Bob", 299_000L to "Bob")),
+            Case("asked again later, counted from the first ask", listOf(0L to here, 0L to asked, 20_000L to asked), 300_000, listOf(30_000L to "Bob")),
+            Case("asked late, the line comes thirty seconds after", listOf(0L to here, 10_000L to asked), 300_000, listOf(39_000L to null, 40_000L to "Bob")),
+            Case("the member leaves", listOf(0L to here, 0L to asked, 100_000L to GroupCallEvent.RemoteLeft("pid-bob")), 100_000, listOf(99_000L to "Bob")),
+            Case("the member proves at 100 s", listOf(0L to here, 0L to asked, 100_000L to GroupCallEvent.Proven("pid-bob", bob)), null, listOf(99_000L to "Bob", 100_000L to null)),
+            Case(
+                "another seat of the member proves, and the line never comes back",
+                listOf(
+                    0L to here,
+                    0L to asked,
+                    0L to GroupCallEvent.RemoteJoined("pid-bob-desktop"),
+                    40_000L to GroupCallEvent.Proven("pid-bob-desktop", bob, "did:peer:2.bob-desktop"),
+                    50_000L to GroupCallEvent.RemoteLeft("pid-bob-desktop"),
+                ),
+                null,
+                listOf(39_000L to "Bob", 40_000L to null, 60_000L to null),
+            ),
+            Case(
+                "another member proves",
+                listOf(0L to here, 0L to asked, 0L to GroupCallEvent.RemoteJoined("pid-carol"), 5_000L to GroupCallEvent.Proven("pid-carol", carol)),
+                null,
+                listOf(30_000L to "Bob", 400_000L to "Bob"),
+            ),
+            Case("an ask of a seat that is not in the room", listOf(0L to asked, 0L to GroupCallEvent.StrangerJoined("pid-new")), 30_000, listOf(29_000L to null)),
+        ).forEach { case ->
+            val m = joined(GroupCallOrigin.STRIP)
+            val begun = now
+            var leftAt: Long? = null
+            val line = HashMap<Long, String?>()
+            for (at in 0L..400_000L step 1_000) {
+                now = begun + at
+                case.events.filter { it.first == at }.forEach { m.handle(it.second) }
+                m.handle(GroupCallEvent.Tick)
+                line[at] = m.state.value.needsUpdate?.name
+                if (leftAt == null && m.state.value.phase != GroupCallPhase.ACTIVE) leftAt = at
+            }
+            assertEquals(case.name, case.leftAt, leftAt)
+            assertEquals(case.name, case.line, case.line.map { it.first to line[it.first] })
+            assertEquals(case.name, if (case.leftAt == null) emptyList<GroupCallEffect>() else left, takeEffects(m))
+        }
+    }
+
+    @Test
+    fun `should show the second device of a member as another device`() {
+        val m = joined(GroupCallOrigin.STRIP)
+        listOf("pid-bob" to bob, "pid-bob-desktop" to "did:peer:2.bob-desktop").forEach { (pid, seat) ->
+            m.handle(GroupCallEvent.RemoteJoined(pid))
+            m.handle(GroupCallEvent.Proven(pid, bob, seat))
+        }
+        assertEquals(listOf("pid-bob" to false, "pid-bob-desktop" to true), m.state.value.participants.map { it.pid to it.otherDevice })
+
+        // The one that speaks moves up and keeps its name
+        m.handle(GroupCallEvent.Speakers(setOf("pid-bob-desktop")))
+        assertEquals(listOf("pid-bob-desktop" to true, "pid-bob" to false), m.state.value.participants.map { it.pid to it.otherDevice })
+    }
+
+    @Test
     fun `should say that a call is over after everything its end asks for, and once`() {
         val m = joined(GroupCallOrigin.STRIP)
 
