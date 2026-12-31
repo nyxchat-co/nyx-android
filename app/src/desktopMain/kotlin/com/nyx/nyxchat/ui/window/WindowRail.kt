@@ -101,7 +101,7 @@ private fun RailItem(item: BottomNavItem, selected: BottomNavItem, onSelect: (Bo
             if (unread > 0) {
                 BadgeCount(
                     count = unread,
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 29.dp, y = (-7).dp).wrapContentSize(Alignment.TopStart, unbounded = true),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 25.dp, y = (-3).dp).wrapContentSize(Alignment.TopStart, unbounded = true),
                 )
             }
         }
