@@ -125,8 +125,8 @@ class RoomSyncStoreTest {
 
     private fun inner(body: String = "hello", type: String = DidCommTypes.CHAT_MESSAGE) = JSONObject().put("id", ID).put("type", type).put("body", body).put("created_time", NOW - 5)
 
-    private suspend fun received(id: String, at: Long, ttl: Int? = null) {
-        val message = Message.createTextMessage("c1", PEER, "hi").copy(id = id, wireId = "wire-$id", timestamp = at, status = MessageStatus.DELIVERED, ttlSecs = ttl)
+    private suspend fun received(id: String, at: Long, ttl: Int? = null, wireId: String = "wire-$id", from: String = PEER) {
+        val message = Message.createTextMessage("c1", from, "hi").copy(id = id, wireId = wireId, wireSenderId = from, timestamp = at, status = MessageStatus.DELIVERED, ttlSecs = ttl)
         database.messageDao().insertNewMessage(MessageMapper.toEntity(message))
         database.conversationDao().incrementUnreadCount("c1", false)
     }
@@ -216,9 +216,9 @@ class RoomSyncStoreTest {
     fun `a read clears what was unread up to its time and starts the disappearing timers there`() = runTest {
         received("m1", NOW - 20, ttl = 60)
         received("m2", NOW - 10)
-        received("m3", NOW + 10_000)
+        received("m3", NOW + 10)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         val m1 = database.messageDao().getMessageById("m1")!!
         assertEquals("READ", m1.status)
@@ -229,13 +229,48 @@ class RoomSyncStoreTest {
     }
 
     @Test
-    fun `a read names its newest message by the other device's time, and the copy here may be stamped a little later`() = runTest {
-        received("m1", NOW + 900)
+    fun `a read marks the messages it names whatever their time here, and no other after it`() = runTest {
+        received("m1", NOW + 60_000, ttl = 60)
+        received("m2", NOW + 100)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, listOf("wire-m1", "wire-gone"))
 
-        assertEquals("READ", database.messageDao().getMessageById("m1")!!.status)
-        assertEquals(0, database.conversationDao().getConversationById("c1")!!.unreadCount)
+        val named = database.messageDao().getMessageById("m1")!!
+        assertEquals("READ" to NOW + 60_000, named.status to named.expiresAt)
+        assertEquals("DELIVERED", database.messageDao().getMessageById("m2")!!.status)
+        assertEquals(1, database.conversationDao().getConversationById("c1")!!.unreadCount)
+    }
+
+    @Test
+    fun `an id that a member took from another member's message, or from ours, marks nothing of anyone else`() = runTest {
+        received("theirs", NOW + 100, wireId = "taken")
+        received("copy", NOW + 200, wireId = "taken", from = "did:peer:other")
+        val ours = Message.createTextMessage("c1", OUR, "hello").copy(id = "ours", wireId = "ours", timestamp = NOW + 300, status = MessageStatus.SENT)
+        database.messageDao().insertNewMessage(MessageMapper.toEntity(ours))
+        received("copy of ours", NOW + 400, wireId = "ours")
+
+        store.markRead("c1", NOW, listOf("taken", "ours"))
+
+        val statuses = listOf("theirs", "copy", "ours", "copy of ours").associateWith { database.messageDao().getMessageById(it)!!.status }
+        assertEquals(mapOf("theirs" to "DELIVERED", "copy" to "DELIVERED", "ours" to "SENT", "copy of ours" to "READ"), statuses)
+    }
+
+    @Test
+    fun `a read that names no message reaches past its time for the one nearest to it at most`() = runTest {
+        val table = listOf(
+            Triple("the nearest of two after it", listOf(900L, 1_900L), listOf("m0")),
+            Triple("one before it is nearer", listOf(-100L, 900L), listOf("m0")),
+            Triple("one before it is further", listOf(-2_000L, 900L), listOf("m0", "m1")),
+            Triple("none is within three seconds", listOf(3_001L), emptyList()),
+        )
+        for ((why, offsets, read) in table) {
+            database.messageDao().deleteMessagesForConversation("c1")
+            offsets.forEachIndexed { index, offset -> received("m$index", NOW + offset) }
+
+            store.markRead("c1", NOW, null)
+
+            assertEquals(why, read, offsets.indices.map { "m$it" }.filter { database.messageDao().getMessageById(it)!!.status == "READ" })
+        }
     }
 
     @Test
@@ -244,7 +279,7 @@ class RoomSyncStoreTest {
         val ours = Message.createTextMessage("c1", OUR, "hello").copy(id = "m2", wireId = "wire-m2", timestamp = NOW - 10, status = MessageStatus.SENT)
         database.messageDao().insertNewMessage(MessageMapper.toEntity(ours))
 
-        store.markRead("c1", NOW - 20)
+        store.markRead("c1", NOW - 20, emptyList())
 
         assertEquals(0, database.conversationDao().getConversationById("c1")!!.unreadCount)
         assertEquals("SENT", database.messageDao().getMessageById("m2")!!.status)
@@ -254,7 +289,7 @@ class RoomSyncStoreTest {
     fun `a read takes the by-hand unread mark of the chat back`() = runTest {
         database.conversationDao().setMarkedUnread(listOf("c1"), true)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         assertTrue(!database.conversationDao().getConversationById("c1")!!.markedUnread)
     }
@@ -291,7 +326,7 @@ class RoomSyncStoreTest {
     fun `a read that leaves nothing unread takes the chat notifications back`() = runTest {
         received("m1", NOW - 20)
 
-        store.markRead("c1", NOW)
+        store.markRead("c1", NOW, emptyList())
 
         verify(notifications).clearIncoming(any())
     }

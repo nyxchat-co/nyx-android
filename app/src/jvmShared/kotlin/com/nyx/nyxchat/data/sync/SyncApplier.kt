@@ -115,7 +115,7 @@ class SyncApplier internal constructor(
         when (item) {
             is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
             is SyncItem.Recv -> store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
-            is SyncItem.Read -> store.markRead(item.conv, item.until)
+            is SyncItem.Read -> store.markRead(item.conv, item.until, item.ids)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
             is SyncItem.Settings -> takeSettings(device, item)

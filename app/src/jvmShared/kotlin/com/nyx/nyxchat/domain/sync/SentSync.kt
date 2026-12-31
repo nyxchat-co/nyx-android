@@ -22,8 +22,8 @@ interface SentSync {
     /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
     suspend fun fromMailbox(did: String, queuedBy: Long)
 
-    /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
-    suspend fun read(conversationId: String, until: Long)
+    /** [conversationId] was read up to [until]; [wireIds] are the messages just marked, as far as they are known, the newest last. The item waits for a frame to leave behind. */
+    suspend fun read(conversationId: String, until: Long, wireIds: List<String> = emptyList())
 
     /** The mute, pin, archive, block or nickname of each of [conversationIds] changed. */
     suspend fun conversationsChanged(conversationIds: List<String>)
@@ -88,7 +88,7 @@ interface SentSync {
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
         override suspend fun fromMailbox(did: String, queuedBy: Long) = Unit
-        override suspend fun read(conversationId: String, until: Long) = Unit
+        override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit

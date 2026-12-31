@@ -618,15 +618,21 @@ interface MessageDao :
 
     /**
      * Marks what others sent in a conversation up to [until] read, as reading it on another device of
-     * the account did. A timer that starts at read starts at [until], not now. [until] is on the clock of that device, and
-     * the copy of a message that came here may be stamped up to [spreadMs] later than the one read there.
+     * the account did, and those of [named] whatever their time. A timer that starts at read starts at [until], not now.
      */
     @Query(
         "UPDATE messages SET status = 'READ', expires_at = CASE WHEN expires_at IS NULL AND ttl_secs IS NOT NULL " +
             "THEN :until + ttl_secs * 1000 ELSE expires_at END " +
-            "WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND status <> 'READ' AND timestamp <= :until + :spreadMs",
+            "WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND status <> 'READ' AND (timestamp <= :until OR id IN (:named))",
     )
-    suspend fun markIncomingAsReadUntil(conversationId: String, currentUserId: String, until: Long, spreadMs: Long): Int
+    suspend fun markIncomingAsReadUntil(conversationId: String, currentUserId: String, until: Long, named: List<String>): Int
+
+    /** The message from someone else whose time is nearest to [at], at most [withinMs] from it; of two as near, the earlier one. */
+    @Query(
+        "SELECT id FROM messages WHERE conversation_id = :conversationId AND sender_id <> :currentUserId AND type <> 'SYSTEM' " +
+            "AND timestamp BETWEEN :at - :withinMs AND :at + :withinMs ORDER BY ABS(timestamp - :at), timestamp LIMIT 1",
+    )
+    suspend fun nearestIncoming(conversationId: String, currentUserId: String, at: Long, withinMs: Long): String?
 
     /** Lowers [conversationId]'s unread count to the received messages it still holds that are not read; never raises it. */
     @Query(

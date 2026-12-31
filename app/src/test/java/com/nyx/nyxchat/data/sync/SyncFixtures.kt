@@ -43,7 +43,7 @@ class RecordingStore : SyncStore {
         appliedConvs += item
     }
 
-    override suspend fun markRead(conversationId: String, until: Long) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
         reads += conversationId to until
     }
 
