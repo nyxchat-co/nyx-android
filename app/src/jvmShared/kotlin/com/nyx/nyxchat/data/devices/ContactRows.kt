@@ -23,7 +23,7 @@ import javax.inject.Singleton
 /**
  * The `contact` item of protocol 7.7: a chat made after linking, as the rows of the tables it lives in. [rows] reads them on the
  * device that made the chat, [file] writes them on the other. A chat that is already there is left as it is, so an item that comes twice
- * or after the snapshot changes nothing; only a group we left and joined again is taken over ([rejoin]). No secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
+ * or after the snapshot changes nothing; only a group we left and joined again is taken over ([rejoin]), and a chat that waited for the other person goes active ([activate]). Those two change a chat this device has, so the main device alone asks for them: it is the one that joins and pairs, for a linked device too. No secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
  */
 @Singleton
 class ContactRows @Inject constructor(
@@ -34,7 +34,9 @@ class ContactRows @Inject constructor(
 
     override suspend fun chats(only: String?): List<String> = if (only == null) roots.all().map { it.conversationId } else listOfNotNull(chatOf(only)?.conversationId)
 
-    override suspend fun rows(conversation: String): ContactRow? = chatOf(conversation)?.let { chat -> database.transaction { read(chat) } }
+    override suspend fun waiting(only: String?): List<String> = (if (only == null) roots.allWaiting() else listOfNotNull(roots.waiting(only))).map { it.conversationId }
+
+    override suspend fun rows(conversation: String): ContactRow? = (chatOf(conversation) ?: roots.waiting(conversation))?.let { chat -> database.transaction { read(chat) } }
 
     private suspend fun chatOf(conversation: String): OwnRootChat? = roots.rootOfConversation(conversation)?.let { roots.of(it) }?.takeIf { it.conversationId == conversation }
 
@@ -71,7 +73,7 @@ class ContactRows @Inject constructor(
         return RowCodec.encodeRecord(table, array).toString(Charsets.UTF_8) to rows
     }
 
-    override suspend fun file(items: List<ContactRow>): List<String> {
+    override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> {
         val filed = ArrayList<String>()
         for (item in items) {
             val known = conversations.getConversationById(item.conv)
@@ -92,7 +94,7 @@ class ContactRows @Inject constructor(
             }
             try {
                 if (known != null) {
-                    if (rejoin(known, byTable)) filed += item.conv
+                    if (fromMain && (rejoin(known, byTable) || activate(known, byTable))) filed += item.conv
                     continue
                 }
                 database.transaction {
@@ -107,7 +109,8 @@ class ContactRows @Inject constructor(
                 continue
             }
             // A row the schema ignores, one with no value for a required column, leaves the chat unfiled
-            if (conversations.getConversationById(item.conv) != null) filed += item.conv
+            val status = conversations.getConversationById(item.conv)?.status ?: continue
+            if (status != ConversationStatus.PENDING.name) filed += item.conv
         }
         return filed
     }
@@ -160,6 +163,24 @@ class ContactRows @Inject constructor(
         return true
     }
 
+    /**
+     * The other person answered: the chat [known], which waited for that here, is active as it is on the device that made it, with its
+     * contact. What this device keeps of the chat, a pin or a mute, stays.
+     *
+     * @return whether the chat went active now
+     */
+    private suspend fun activate(known: ConversationEntity, byTable: Map<String, RowCodec.Decoded>): Boolean {
+        val row = byTable[CONVERSATIONS]?.rows?.single() ?: return false
+        val waited = known.type == ConversationType.DIRECT.name && known.status == ConversationStatus.PENDING.name
+        if (!waited || row["type"] != known.type || row["status"] != ConversationStatus.ACTIVE.name) return false
+        val taken = TAKEN_WHEN_ACTIVE.filter { it in row }
+        database.transaction {
+            execute("UPDATE conversations SET ${taken.joinToString { "$it = ?" }} WHERE id = ?", taken.map { row[it] } + known.id)
+            for (table in ALLOWED - CONVERSATIONS) byTable[table]?.rows?.forEach { insert(table, it) }
+        }
+        return true
+    }
+
     private fun fits(item: ContactRow, conversation: RowCodec.Decoded?): Boolean {
         val row = conversation?.rows?.singleOrNull() ?: return false
         val type = row["type"] as? String
@@ -186,5 +207,6 @@ class ContactRows @Inject constructor(
         const val MEMBERS = "group_members"
         val COLUMN = Regex("[a-z][a-z0-9_]*")
         val ALLOWED = listOf(CONVERSATIONS, "contacts", MEMBERS, "conversation_avatars")
+        val TAKEN_WHEN_ACTIVE = listOf("status", "participants", "display_name", "name_rev", "has_avatar", "avatar_rev", "verified_via", "verified_at")
     }
 }

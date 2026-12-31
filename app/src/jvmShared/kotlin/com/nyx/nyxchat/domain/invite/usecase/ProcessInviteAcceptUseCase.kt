@@ -189,8 +189,6 @@ class ProcessInviteAcceptUseCase @Inject constructor(
         Logger.i(TAG, "[SENDER] 🎉 CONVERSATION UPDATED TO ACTIVE!")
 
         receiveDids.bind(myDid, conversation.id)
-        newContactRings.contactActive(conversation.id)
-        owePeerProfile(conversation.id, handshake = true)
         applyDefaultChatTimer(conversation.id, byPerson = false)
 
         removeSiblingPendingConversations(
@@ -198,12 +196,18 @@ class ProcessInviteAcceptUseCase @Inject constructor(
             activatedConversationId = conversation.id,
         )
 
-        storeContact(conversation, from, senderName)
-
-        Logger.i(TAG, "[SENDER] ✅ INVITE-ACCEPT PROCESSED")
-
-        val kept = mergeIntoKnownChat(conversation.id, body, from, nonce)
-        return Result.Success(kept ?: conversation.id, senderName)
+        var kept = conversation.id
+        try {
+            storeContact(conversation, from, senderName)
+            Logger.i(TAG, "[SENDER] ✅ INVITE-ACCEPT PROCESSED")
+            mergeIntoKnownChat(conversation.id, body, from, nonce)?.let { kept = it }
+        } finally {
+            // Behind both, so that the chat goes out with its contact and is not one that was folded; owed after a failure too, since the
+            // accept that runs again finds the chat active and owes nothing
+            newContactRings.contactActive(kept)
+            owePeerProfile(kept, handshake = true)
+        }
+        return Result.Success(kept, senderName)
     }
 
     /**

@@ -132,6 +132,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             if (messageDao.findBySenderAndWireId(senderDid, wireId) != null) return@transaction DescriptorStoreResult.DUPLICATE
             if (messageDao.isTombstoned(senderDid, wireId, now)) return@transaction DescriptorStoreResult.TOMBSTONED
             messageDao.insertNewMessage(message)
+            if (ours) messageDao.markFromSync(senderDid, wireId)
             // What waited for the message, and the setting its timer teaches, in the same transaction
             MessageControlOps.applyParked(messageDao, message, now)
             descriptor.timer?.let { MessageControlOps.adoptTimer(messageDao, conversationDao, conversation.id, it, byDid = null, lineAt = receivedAt - 1) }

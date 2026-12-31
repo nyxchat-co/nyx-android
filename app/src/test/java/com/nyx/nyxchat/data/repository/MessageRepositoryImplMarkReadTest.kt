@@ -101,6 +101,34 @@ class MessageRepositoryImplMarkReadTest {
     }
 
     @Test
+    fun `a count with nothing unread behind it is lowered once, and a count that is right is not written again`() = runTest {
+        database.conversationDao().insertConversation(
+            ConversationEntity(
+                id = CONVERSATION,
+                displayName = "Ana",
+                participants = """[{"userId":"did:me","displayName":"Me","role":"OWNER","isCurrentUser":true,"joinedAt":1000}]""",
+                unreadCount = 3,
+                timestamp = 1_000,
+                type = "DIRECT",
+                unreadMention = true,
+            ),
+        )
+
+        repository.markMessagesAsRead(CONVERSATION, emptyList())
+
+        val healed = database.conversationDao().getConversationById(CONVERSATION)!!
+        assertEquals(0 to false, healed.unreadCount to healed.unreadMention)
+        val writes = rowsWritten()
+        repository.markMessagesAsRead(CONVERSATION, emptyList())
+        assertEquals(writes, rowsWritten())
+    }
+
+    private fun rowsWritten(): Long = database.openHelper.writableDatabase.query("SELECT total_changes()").use {
+        it.moveToFirst()
+        it.getLong(0)
+    }
+
+    @Test
     fun `a conversation that does not name us never touches our own sending and failed rows`() = runTest {
         database.conversationDao().insertConversation(
             ConversationEntity(

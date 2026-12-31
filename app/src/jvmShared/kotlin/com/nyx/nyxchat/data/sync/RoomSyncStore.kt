@@ -82,17 +82,25 @@ class RoomSyncStore @Inject constructor(
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
     }
 
-    override suspend fun markRead(conversationId: String, until: Long) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
         val chat = localChat(conversationId)
         val entity = conversationDao.getConversationById(chat) ?: return
         val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
         conversationDao.setMarkedUnread(listOf(chat), false)
-        messageDao.markIncomingAsReadUntil(chat, own, until)
-        messageDao.clampUnreadCount(chat)
+        val named = if (wireIds == null) listOfNotNull(messageDao.nearestIncoming(chat, own, until, COPY_SPREAD_MS)) else receivedAs(chat, own, wireIds)
+        messageDao.markIncomingAsReadUntil(chat, own, until, named)
+        conversationDao.recountUnread(chat, own)
         if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
             notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
         }
     }
+
+    /** The messages from others that [wireIds] name. An id two of them carry names none: a member of a group can reuse the id of another member's message. */
+    private suspend fun receivedAs(chat: String, own: String, wireIds: List<String>): List<String> = wireIds.distinct().chunked(CHUNK)
+        .flatMap { messageDao.resolveWireIds(chat, it) }
+        .filter { it.senderId != own }
+        .groupBy { it.wireId }
+        .values.mapNotNull { it.singleOrNull()?.id }
 
     override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
         val chat = localChat(conversationId)
@@ -212,6 +220,12 @@ class RoomSyncStore @Inject constructor(
         private const val CHUNK = 500
         private const val LATE_NOTICE_SPACING_MS = 5L * 60 * 1000
 
+        /**
+         * How far from its time an app that does not name what it read may have its newest message stamped here. Each device
+         * gets a frame of its own and moves the mediator's time onto its own clock, by a reading in whole seconds that took a trip over Tor.
+         */
+        private const val COPY_SPREAD_MS = 3_000L
+
         private val GROUP_TYPES = setOf(
             DidCommTypes.GROUP_INVITE,
             DidCommTypes.GROUP_INVITE_ACCEPT,
@@ -220,7 +234,7 @@ class RoomSyncStore @Inject constructor(
             DidCommTypes.GROUP_REMOVE,
         )
 
-        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the roster of a group and the start of its call. */
+        /** The types a message between two people can be, and so what a `recv` item relays: the chat message, its attachment, the control frames of a message, the name and picture of a person or a group, the roster of a group and the start of its call. */
         internal val RELAYED_TYPES = setOf(
             DidCommTypes.CHAT_MESSAGE,
             DidCommTypes.ATTACHMENT,
@@ -229,6 +243,8 @@ class RoomSyncStore @Inject constructor(
             MessageEditCodec.TYPE_MESSAGE_EDIT,
             MessageDeleteCodec.TYPE_MESSAGE_DELETE,
             ChatTimerCodec.TYPE_CHAT_TIMER,
+            DidCommTypes.PROFILE,
+            DidCommTypes.GROUP_INFO,
             DidCommTypes.GROUP_MEMBERS,
             DidCommTypes.GCALL_START,
         )

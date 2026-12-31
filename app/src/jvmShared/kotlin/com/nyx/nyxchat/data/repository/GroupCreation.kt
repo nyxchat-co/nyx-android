@@ -101,6 +101,7 @@ internal suspend fun GroupRepositoryImpl.openGroup(groupName: String): Result<Co
             }
             created = true
             receiveDids.bind(groupDid, groupId)
+            sync.get().chatMade()
 
             Logger.i(GROUP_FLOW_TAG, "Group created")
             Result.success(conversation)

@@ -186,8 +186,10 @@ import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.HistoryArrival
+import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.NetworkChanges
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
@@ -381,6 +383,8 @@ interface SharedBindingsModule {
     @Binds fun linkedDevices(impl: RoomLinkedDevices): LinkedDevices
 
     @Binds fun historyArrival(impl: StoredHistoryArrival): HistoryArrival
+
+    @Binds fun historyDebt(impl: OwedHistory): HistoryDebt
 
     @Binds fun networkChanges(impl: DefaultNetworkChanges): NetworkChanges
 

@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.control.KnownChat
 import com.nyx.nyxchat.domain.control.KnownTags
 import com.nyx.nyxchat.domain.control.usecase.ApplyDefaultChatTimerUseCase
 import com.nyx.nyxchat.domain.control.usecase.OwePeerProfileUseCase
+import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -29,6 +30,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -72,7 +74,8 @@ class ProcessInviteAcceptUseCaseTest {
     private val contactVerification: ContactVerificationRepository = mock()
     private val applyDefaultChatTimer: ApplyDefaultChatTimerUseCase = mock()
     private val owePeerProfile: OwePeerProfileUseCase = mock()
-    private val useCase = ProcessInviteAcceptUseCase(messageRepository, contactRepository, contactVerification, applyDefaultChatTimer, owePeerProfile, mock())
+    private val newContactRings: NewContactRings = mock()
+    private val useCase = ProcessInviteAcceptUseCase(messageRepository, contactRepository, contactVerification, applyDefaultChatTimer, owePeerProfile, mock(), newContactRings)
 
     @Test
     fun `should store the peer as a contact when the conversation becomes active`() = runTest {
@@ -101,6 +104,9 @@ class ProcessInviteAcceptUseCaseTest {
 
             assertEquals(failure is ChatsDamagedException, outcome.isFailure)
         }
+        // The accept that runs again finds the chat active, so what is owed for it is owed now
+        verify(newContactRings, times(2)).contactActive(CONVERSATION_ID)
+        verify(owePeerProfile, times(2)).invoke(CONVERSATION_ID, handshake = true)
     }
 
     @Test
@@ -288,6 +294,12 @@ class ProcessInviteAcceptUseCaseTest {
         val result = useCase(inviteAccept(pair = ByteArray(32), known = known))
 
         assertEquals(ProcessInviteAcceptUseCase.Result.Success("old-chat", "Bojana"), result)
+        inOrder(contactRepository, contactVerification, newContactRings, owePeerProfile) {
+            verify(contactRepository).upsertDirectContact(eq(CONVERSATION_ID), any(), any())
+            verify(contactVerification).mergeChats("old-chat", CONVERSATION_ID)
+            verify(newContactRings).contactActive("old-chat")
+            verify(owePeerProfile).invoke("old-chat", handshake = true)
+        }
     }
 
     @Test

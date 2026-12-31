@@ -138,6 +138,17 @@ class LinkDeviceWatchdogTest {
     }
 
     @Test
+    fun `what is said in the chats is held back for the snapshot before the device counts as one that answered`() = runTest {
+        var nameThen: String? = null
+        outbox.stub { onBlocking { snapshotBegins(code.nonce) } doSuspendableAnswer { nameThen = book.devices.single().name } }
+
+        useCase().linkAndAccept()
+
+        assertEquals("", nameThen)
+        assertEquals("Desk", book.devices.single().name)
+    }
+
+    @Test
     fun `Cancel drops the pair, retires its DID and stops the snapshot`() = runTest {
         val useCase = useCase()
         assertEquals(LinkDeviceUseCase.Outcome.Linked, useCase.link(code))
