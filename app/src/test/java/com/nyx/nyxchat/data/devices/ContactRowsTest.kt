@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.backup.RoomBackupDatabase
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ConversationAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -77,7 +78,7 @@ class ContactRowsTest {
             linked.invite("ignored", "g1", GroupInviteStatus.REJECTED)
             linked.invite("elsewhere", "g2", GroupInviteStatus.PENDING)
 
-            assertEquals(listOf("g1"), linkedRows.file(listOf(item)))
+            assertEquals(listOf("g1"), linkedRows.file(listOf(item), fromMain = true))
 
             val statuses = listOf("waits", "sent-again", "ignored", "elsewhere").map { linked.statusOf(it) }
             assertEquals("held before: $heldBefore", listOf("ACCEPTED", "ACCEPTED", "REJECTED", "PENDING"), statuses)
@@ -91,16 +92,35 @@ class ContactRowsTest {
         main.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
         val waiting = mainRows.rows(chat.id)!!
         val (linked, linkedRows) = device()
-        assertEquals(listOf(chat.id), linkedRows.file(listOf(waiting)))
+        assertEquals("it has no root of ours to make a DID for yet", emptyList<String>(), linkedRows.file(listOf(waiting), fromMain = true))
         linked.conversationDao().setPinned(listOf(chat.id), true)
 
         main.conversationDao().activateVerified(chat.id, "SCAN", 5L)
         main.contactDao().insertContact(ContactEntity(chat.id, "Ana", "did:peer:ana"))
-        assertEquals(listOf(chat.id), linkedRows.file(listOf(mainRows.rows(chat.id)!!)))
-        assertEquals(emptyList<String>(), linkedRows.file(listOf(waiting)))
+        main.avatarDao().put(ConversationAvatarEntity(chat.id, byteArrayOf(1, 2)))
+        main.conversationDao().setAvatarState(chat.id, 7L, true)
+        main.conversationDao().setNameRev(chat.id, 6L)
+        assertEquals(listOf(chat.id), linkedRows.file(listOf(mainRows.rows(chat.id)!!), fromMain = true))
+        assertEquals(emptyList<String>(), linkedRows.file(listOf(waiting), fromMain = true))
 
         val row = linked.conversationDao().getConversationById(chat.id)!!
         assertEquals(listOf("ACTIVE", "SCAN", 5L, true), listOf(row.status, row.verifiedVia, row.verifiedAt, row.isPinned))
+        assertEquals("the picture shows and only a newer one or a newer name replaces them", listOf(true, 7L, 6L), listOf(row.hasAvatar, row.avatarRev, row.nameRev))
         assertEquals("Ana", linked.contactDao().getContactByDid("did:peer:ana")?.displayName)
+    }
+
+    @Test
+    fun `a group is joined again on the word of the main device alone`() = runTest {
+        val (main, mainRows) = device()
+        main.group("did:peer:our-new-group-did", joinedAt = 20)
+        val item = mainRows.rows("g1")!!
+        val (linked, linkedRows) = device()
+        linked.group("did:peer:our-old-group-did", joinedAt = 10)
+
+        assertEquals(emptyList<String>(), linkedRows.file(listOf(item), fromMain = false))
+        assertEquals("did:peer:our-old-group-did", linked.groupMemberDao().getOurGroupDid("g1"))
+
+        assertEquals(listOf("g1"), linkedRows.file(listOf(item), fromMain = true))
+        assertEquals("did:peer:our-new-group-did", linked.groupMemberDao().getOurGroupDid("g1"))
     }
 }

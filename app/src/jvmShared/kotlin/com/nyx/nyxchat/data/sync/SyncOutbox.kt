@@ -62,15 +62,18 @@ interface ContactSource {
     /** The rows of the chat [conversation], or null when it has none. */
     suspend fun rows(conversation: String): ContactRow?
 
-    /** Files the chats of [items] this device does not have yet; the ids of the chats it filed. */
-    suspend fun file(items: List<ContactRow>): List<String>
+    /**
+     * Files the chats of [items] this device does not have yet, and changes one it has where the item comes [fromMain]. The ids of the
+     * chats that are open here by it, which need a DID of this device: not of one that waits for the other person.
+     */
+    suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String>
 
     object None : ContactSource {
         override suspend fun chats(only: String?): List<String> = emptyList()
 
         override suspend fun rows(conversation: String): ContactRow? = null
 
-        override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+        override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> = emptyList()
     }
 }
 

@@ -197,6 +197,8 @@ with the id and time it came with; a linked device passes nothing on.
   1.0 leaves a chat it holds as it is. The same second item heals a chat that a snapshot brought while it waited.
 - A chat made while the snapshot of a new device is read follows the snapshot, never goes ahead of it: a snapshot is filed only on
   a device that has no chat. A device that still waits for its snapshot files no `contact` item, which 1.0 can send too early.
+- A `contact` item changes a chat the receiver has (a waiting one turned active, a group joined again) only when the main device
+  sent it. The main device makes every pairing and joins every group, for a linked device too.
 - A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the

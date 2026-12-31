@@ -61,7 +61,7 @@ class LinkSyncItems @Inject constructor(
             }
             LinkItems.CONTACT -> LinkItems.parseContact(item)?.let { rows ->
                 // An app of 1.0 can send one ahead of the snapshot, which would then not be filed
-                if (!join.get().awaitsSnapshot() && contacts.get().file(rows).isNotEmpty()) join.get().mintNew()
+                if (!join.get().awaitsSnapshot() && contacts.get().file(rows, fromMain = from.main).isNotEmpty()) join.get().mintNew()
             }
             else -> Logger.d(TAG, "A sync item with no owner yet dropped")
         }

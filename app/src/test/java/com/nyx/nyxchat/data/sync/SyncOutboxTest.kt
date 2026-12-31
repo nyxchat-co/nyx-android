@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
@@ -475,7 +476,7 @@ class SyncOutboxTest {
 
             override suspend fun rows(conversation: String) = chats.firstOrNull { it.conv == conversation }
 
-            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+            override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> = emptyList()
         }
         val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source) { now++ }
 
@@ -483,6 +484,7 @@ class SyncOutboxTest {
         assertTrue(wire.sent.isEmpty())
 
         chats += ContactRow("fresh", LinkItems.KIND_GROUP, "Fresh", emptyList())
+        database.conversationDao().insertConversation(ConversationEntity(id = "fresh", displayName = "Fresh", participants = "[]", timestamp = 1L, status = "ACTIVE", type = "GROUP"))
         announcing.sent("fresh", ENVELOPE, NOW)
 
         val items = wire.sent.single().items
@@ -507,7 +509,7 @@ class SyncOutboxTest {
 
             override suspend fun rows(conversation: String) = chats.firstOrNull { it.conv == conversation }
 
-            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+            override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> = emptyList()
         }
         val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source, joining = { joining }) { now++ }
 
@@ -534,7 +536,7 @@ class SyncOutboxTest {
                 return chats.firstOrNull { it.conv == conversation }
             }
 
-            override suspend fun file(items: List<ContactRow>): List<String> = emptyList()
+            override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> = emptyList()
         }
         val announcing = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, SyncRoutes.LinkPair, MainReplacedGuard.None, source) { now++ }
 
