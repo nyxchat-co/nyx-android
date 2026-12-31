@@ -121,6 +121,7 @@ class WhistleTransfersTest {
                     it.did !in down
                 },
                 giveUp = { dropped += it.did },
+                isUp = { it.did !in down },
             ),
             turns = DialTurns(spacing) { testScheduler.currentTime },
             mainSends = { mainSends },
@@ -134,6 +135,8 @@ class WhistleTransfersTest {
             Unit
         }
         whenever(hasNetworkWork(any(), any())).thenAnswer { it.getArgument<String>(0) !in unready }
+        whenever(workAtHand(any(), any())).thenAnswer { setOfNotNull(it.getArgument<String>(0).takeIf { id -> id !in unready }) }
+        whenever(leftBehind(any(), any(), any())).thenReturn(false)
         whenever(hasQueued(any(), any())).thenAnswer { queued }
         whenever(run(any(), anyOrNull(), any())).doSuspendableAnswer {
             val asked = it.getArgument<Set<TransferPhase>>(0)
@@ -372,7 +375,11 @@ class WhistleTransfersTest {
         passesOf(send).single().complete(TransferPassResult.Retry(30_000))
         runCurrent()
         assertEquals(2, passes.size)
-        advanceTimeBy(30_001)
+        advanceTimeBy(29_999)
+        runCurrent()
+        assertEquals("not before the wait it named", 2, passes.size)
+        // The return is drawn between the wait and twice it
+        advanceTimeBy(30_002)
         runCurrent()
 
         assertEquals(1, passesOf(download).size)
@@ -522,7 +529,9 @@ class WhistleTransfersTest {
         val transfers = transfers()
 
         transfers.resume()
+        // A gap, the failed dial, the pause of the line that follows it, and the second chat's turn
         turn()
+        advanceTimeBy(120_000)
         turn()
         assertEquals("the second chat was not held", listOf<String?>(ACCOUNT_B, ACCOUNT_B), conversations)
         assertEquals("a link that may still come up is left dialling", emptyList<String>(), dropped)

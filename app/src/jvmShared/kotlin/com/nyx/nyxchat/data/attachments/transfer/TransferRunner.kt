@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
@@ -116,6 +117,8 @@ class TransferRunner internal constructor(
     private val sleep: suspend (Long) -> Unit,
     private val lane: TransferLane = TransferLane.MAIN,
     private val networkReady: () -> Boolean = { true },
+    /** Told each time an upload or a descriptor of this lane has used the network. */
+    private val usedNetwork: () -> Unit = {},
 ) {
     @Inject
     constructor(
@@ -131,10 +134,13 @@ class TransferRunner internal constructor(
         failures: TransferFailures,
         route: MediatorRouteStore,
         tor: TorController,
+        turns: Lazy<DialTurns>,
     ) : this(
         session, store, preparer, uploader, dispatch, webSocketRepository, downloads, downloader, tapped, failures, { delay(it) },
         // While all chats go through Tor, a pass that spent its tries with Tor not ready does not count among the stalled ones
         networkReady = { !route.isTor || tor.status.value == TorStatus.Ready },
+        // A turn that dials another account right behind this one would tie the two together
+        usedNetwork = { turns.get().owe() },
     )
 
     /** The three phase locks of one conversation's runs, or of the whole lane's when no conversation is named. */
@@ -213,26 +219,49 @@ class TransferRunner internal constructor(
         return queued + downloading
     }
 
+    /** Whether a pass of [phases] over [conversationId] would use the network now ([workAtHand]). */
+    suspend fun hasNetworkWork(conversationId: String, phases: Set<TransferPhase>): Boolean = workAtHand(conversationId, phases).isNotEmpty()
+
     /**
-     * Whether a pass of [phases] over [conversationId] would use the network now: a message with an item ready to upload, or
-     * with all of them up and its descriptor still to go, or a download the user tapped.
+     * What a pass of [phases] over [conversationId] would move over the network now, by id: each message with an item ready to
+     * upload, or with all of them up and its descriptor still to go, and each download the user tapped. A message that waits
+     * only for its peer is not here: nothing this device does would send it.
      */
-    suspend fun hasNetworkWork(conversationId: String, phases: Set<TransferPhase>): Boolean {
-        if (TransferPhase.DOWNLOAD in phases && hasTappedDownload(conversationId)) return true
-        if (TransferPhase.UPLOAD !in phases) return false
-        return store.get().queue(lane, conversationId).any { messageId ->
-            val states = store.get().items(messageId).map { it.transferState }
-            states.isNotEmpty() &&
-                states.all { it in TransferStore.OUTGOING_STATES } &&
-                (states.any { it == TransferState.ENCRYPTED.name || it == TransferState.UPLOADING.name } || states.all { it == TransferState.UPLOADED.name })
+    suspend fun workAtHand(conversationId: String, phases: Set<TransferPhase>): Set<String> {
+        val fetches = if (TransferPhase.DOWNLOAD in phases) tappedDownloads(conversationId) else emptyList()
+        val sends = if (TransferPhase.UPLOAD in phases) store.get().queue(lane, conversationId).filter { isReady(it) } else emptyList()
+        return (fetches + sends).toSet()
+    }
+
+    /** Whether any of [work], taken from [workAtHand] before a turn, did not go: it failed, or it is still at hand. */
+    suspend fun leftBehind(conversationId: String, phases: Set<TransferPhase>, work: Set<String>): Boolean {
+        val still = workAtHand(conversationId, phases)
+        return work.any { id ->
+            id in still ||
+                store.get().message(id)?.status == MessageStatus.FAILED.name ||
+                downloads.get().item(id).let { it != null && it.transferState != TransferState.AVAILABLE.name }
         }
     }
+
+    private suspend fun isReady(messageId: String): Boolean {
+        val states = store.get().items(messageId).map { it.transferState }
+        if (states.isEmpty() || states.any { it !in TransferStore.OUTGOING_STATES }) return false
+        if (states.any { it == TransferState.ENCRYPTED.name || it == TransferState.UPLOADING.name }) return true
+        return states.all { it == TransferState.UPLOADED.name } && !dispatch.get().awaitsPeer(messageId)
+    }
+
+    /** Whether the lane has something left to send that this device can still move on: what waits for its peer alone does not count. */
+    suspend fun hasSends(): Boolean = store.get().queue(lane).any { !store.get().staysLocal(it) && !waitsForPeer(it) }
+
+    private suspend fun waitsForPeer(messageId: String): Boolean = store.get().items(messageId).all { it.transferState == TransferState.UPLOADED.name } && dispatch.get().awaitsPeer(messageId)
 
     /** Whether [conversationId] still has something for a pass of [phases] to send or fetch, ready or not. */
     suspend fun hasQueued(conversationId: String, phases: Set<TransferPhase>): Boolean = (TransferPhase.UPLOAD in phases && store.get().queue(lane, conversationId).isNotEmpty()) ||
         (TransferPhase.DOWNLOAD in phases && hasTappedDownload(conversationId))
 
-    private suspend fun hasTappedDownload(conversationId: String): Boolean = downloads.get().downloading(lane).any { it.conversationId == conversationId && it.id in tapped }
+    private suspend fun hasTappedDownload(conversationId: String): Boolean = tappedDownloads(conversationId).isNotEmpty()
+
+    private suspend fun tappedDownloads(conversationId: String): List<String> = downloads.get().downloading(lane).filter { it.conversationId == conversationId && it.id in tapped }.map { it.id }
 
     /**
      * Hands work of [phase] to a pass of that phase running in this process.
@@ -592,6 +621,7 @@ class TransferRunner internal constructor(
             }
             onPhase(TransferPhase.UPLOAD)
             dispatch.get().dispatchUploaded(messageId)
+            usedNetwork()
         }
         return MessageOutcome.Done
     }
@@ -602,7 +632,7 @@ class TransferRunner internal constructor(
         is PrepareOutcome.Retry -> Attempt.Transient(outcome.afterMs)
     }
 
-    private suspend fun uploadAttempt(messageId: String, item: AttachmentEntity, run: Run): Attempt = when (val outcome = uploader.get().upload(item)) {
+    private suspend fun uploadAttempt(messageId: String, item: AttachmentEntity, run: Run): Attempt = when (val outcome = uploader.get().upload(item).also { usedNetwork() }) {
         is UploadOutcome.Uploaded -> Attempt.Success(outcome.item)
         is UploadOutcome.Failed -> Attempt.Permanent(TransferFailure(outcome.reason, outcome.retryAfterSeconds))
         is UploadOutcome.Retry -> Attempt.Transient(outcome.afterMs)

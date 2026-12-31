@@ -121,6 +121,27 @@ class WhistleLinksTest {
         whenever(repository.linkedWhistles()).thenReturn(dids.mapIndexed { i, did -> LinkedWhistle(did, "conversation-$i") })
     }
 
+    @Test
+    fun `a dial that is given up drops what the dial asked for and keeps what the person's own act asked for`() = runTest {
+        givenWhistles(WHISTLE_A, WHISTLE_B)
+        val links = links()
+        links.onSessionOpen()
+        runCurrent()
+        // Something of the person's own is owed on the first account; the second is only dialled
+        links.request(WHISTLE_A, "type", emptySet(), JSONObject(), 1_000)
+        backgroundScope.launch { links.dial(WHISTLE_A) }
+        backgroundScope.launch { links.dial(WHISTLE_B) }
+        advanceTimeBy(DIAL_TIMEOUT_MS + 1)
+
+        links.giveUp(WHISTLE_A)
+        links.giveUp(WHISTLE_B)
+        torStatus.value = TorStatus.Ready
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        runCurrent()
+
+        assertEquals(listOf(WHISTLE_A), sockets.dids.distinct())
+    }
+
     // when Tor starts
 
     @Test
@@ -723,6 +744,7 @@ class WhistleLinksTest {
     }
 
     private companion object {
+        const val DIAL_TIMEOUT_MS = 90_000L
         const val WHISTLE_A = "did:peer:2.EzWhistleA"
         const val WHISTLE_B = "did:peer:2.EzWhistleB"
         const val THREAD = "did:peer:2.EzThread"

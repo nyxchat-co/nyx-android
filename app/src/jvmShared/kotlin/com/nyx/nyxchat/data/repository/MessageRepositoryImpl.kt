@@ -529,6 +529,8 @@ class MessageRepositoryImpl internal constructor(
         dispatch(message, Payload.ATTACHMENTS)
     }
 
+    override suspend fun awaitsPeer(messageId: String): Boolean = messageDao.getMessageById(messageId)?.let { awaitsSession(it) || awaitsFirstMember(it) } == true
+
     override suspend fun storeScheduled(message: Message): Message = keepScheduled(message)
 
     override suspend fun sendScheduled(messageId: String, at: Long): Message? = sendDueScheduled(messageId, at)

@@ -216,6 +216,8 @@ class TransferManagerTest {
             dispatch = dagger.Lazy {
                 object : AttachmentDispatch {
                     override suspend fun dispatchUploaded(messageId: String): Message? = null
+
+                    override suspend fun awaitsPeer(messageId: String): Boolean = false
                 }
             },
             webSocketRepository = dagger.Lazy { webSocketRepository },

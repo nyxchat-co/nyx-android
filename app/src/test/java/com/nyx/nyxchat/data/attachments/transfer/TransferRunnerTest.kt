@@ -103,6 +103,8 @@ class TransferRunnerTest {
             database.messageDao().transitionStatus(messageId, listOf(MessageStatus.SENDING.name), MessageStatus.SENT.name)
             return null
         }
+
+        override suspend fun awaitsPeer(messageId: String): Boolean = false
     }
 
     @Before

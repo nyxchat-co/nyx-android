@@ -59,6 +59,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -79,6 +80,12 @@ class WhistleTransfersLinksTest {
 
     private companion object {
         val CHATS = listOf("chat-a", "chat-b", "chat-c")
+
+        /** A chat of the main account, which is on no mailbox. */
+        const val MAIN_CHAT = "chat-main"
+        const val DIAL_TIMEOUT_MS = 90_000L
+        const val PAUSE_MIN_MS = 30_000L
+        const val PAUSE_MAX_MS = 120_000L
         const val PADDED = 30_720L
         const val DIAL_MS = 3_000L
         const val UPLOAD_MS = 40_000L
@@ -103,6 +110,19 @@ class WhistleTransfersLinksTest {
     private val uploading = mutableListOf<Upload>()
     private class Upload(val chat: String, val startedAt: Long, var endedAt: Long = -1)
 
+    private var uploadMs = UPLOAD_MS
+    private val torState = MutableStateFlow<TorStatus>(TorStatus.Ready)
+
+    /** When the first socket of each mailbox opened, to the mediator's 100 ms. */
+    private val openedAt = mutableMapOf<String, Long>()
+
+    /** The messages that wait for the other side, which a dispatch leaves `SENDING`. */
+    private val waitingForPeer = mutableSetOf<String>()
+
+    /** Whether a descriptor goes only on a link that is up, and when each went. */
+    private var descriptorNeedsLink = false
+    private val sentAt = mutableMapOf<String, Long>()
+
     private val visibility = object : AppVisibility {
         override fun isVisible(): Boolean = true
         override val starts: Flow<Unit> = MutableSharedFlow()
@@ -120,16 +140,19 @@ class WhistleTransfersLinksTest {
             .setTransactionExecutor(direct)
             .allowMainThreadQueries()
             .build()
-        store = TransferStore(database.attachmentDao(), database.messageDao(), database.transactionRunner(), { didOf(it) })
+        store = TransferStore(database.attachmentDao(), database.messageDao(), database.transactionRunner(), { conversation -> didOf(conversation).takeIf { conversation != MAIN_CHAT } })
         noBackupDir = folder.newFolder("no_backup")
-        whenever(tor.status).thenReturn(MutableStateFlow(TorStatus.Ready))
-        CHATS.forEach { chat ->
-            database.conversationDao().insertConversation(testConversation(id = chat))
-            database.messageDao().insertMessage(testMessage("message-$chat", conversationId = chat))
-            ciphertextFile(File(noBackupDir, "attachments"), "$chat.nyxb", NyxBlob.ciphertextSize(PADDED))
-            val item = testItem("item-$chat", "message-$chat", TransferState.ENCRYPTED, paddedSize = PADDED, localFile = "$chat.nyxb", blobKey = ByteArray(32) { 1 }, digest = ByteArray(32) { 2 })
-            database.attachmentDao().insertAttachments(listOf(item.copy(conversationId = chat)))
-        }
+        whenever(tor.status).thenReturn(torState)
+        CHATS.forEach { queue(it, TransferState.ENCRYPTED) }
+    }
+
+    /** A message of [chat] with one item in [state]. */
+    private suspend fun queue(chat: String, state: TransferState) {
+        database.conversationDao().insertConversation(testConversation(id = chat))
+        database.messageDao().insertMessage(testMessage("message-$chat", conversationId = chat))
+        ciphertextFile(File(noBackupDir, "attachments"), "$chat.nyxb", NyxBlob.ciphertextSize(PADDED))
+        val item = testItem("item-$chat", "message-$chat", state, paddedSize = PADDED, localFile = "$chat.nyxb", blobKey = ByteArray(32) { 1 }, digest = ByteArray(32) { 2 })
+        database.attachmentDao().insertAttachments(listOf(item.copy(conversationId = chat)))
     }
 
     @After
@@ -173,6 +196,7 @@ class WhistleTransfersLinksTest {
                 while (answered < sockets.sockets.size) {
                     val index = answered++
                     val box = sockets.dids[index]
+                    openedAt.getOrPut(box) { testScheduler.currentTime }
                     if (box !in unreachable) launch { authenticate(box, index) }
                 }
             }
@@ -199,7 +223,49 @@ class WhistleTransfersLinksTest {
         listener.onMessage(socket, ack)
     }
 
-    private fun TestScope.transfers(links: MailboxLinks): WhistleTransfers {
+    private fun TestScope.dispatch(links: MailboxLinks?) = object : AttachmentDispatch {
+        override suspend fun dispatchUploaded(messageId: String): Message? {
+            val chat = messageId.removePrefix("message-")
+            if (messageId in waitingForPeer || (descriptorNeedsLink && links != null && !links.isUp(didOf(chat)))) return null
+            database.messageDao().transitionStatus(messageId, listOf(MessageStatus.SENDING.name), MessageStatus.SENT.name)
+            sentAt[chat] = testScheduler.currentTime
+            return null
+        }
+
+        override suspend fun awaitsPeer(messageId: String): Boolean = messageId in waitingForPeer
+    }
+
+    /** The runner of the main account's lane, as the app wires it: it tells the turns when it has used the network. */
+    private fun TestScope.mainRunner(turns: DialTurns): TransferRunner {
+        val files = AttachmentFileStore({ emptyList() }, StandardTestDispatcher(testScheduler), { noBackupDir })
+        val grants = FakeBlobGrants().apply { grant() }
+        val uploads = FakeBlobUploads()
+        uploads.onPut = {
+            delay(UPLOAD_MS)
+            uploads.putAnswers += BlobPutResult.Complete
+        }
+        val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) } doReturn true }
+        return TransferRunner(
+            session = { true },
+            store = dagger.Lazy { store },
+            preparer = dagger.Lazy { error("nothing to prepare") },
+            uploader = dagger.Lazy { ItemUploader(store, grants, uploads, files, { true }, FakeWhistleAttachments()) { 1L } },
+            dispatch = dagger.Lazy { dispatch(null) },
+            webSocketRepository = dagger.Lazy { socket },
+            downloads = dagger.Lazy { DownloadStore(database.attachmentDao(), database.messageDao(), database.conversationDao(), database.transactionRunner()) },
+            downloader = dagger.Lazy { error("nothing to download") },
+            tapped = TappedDownloads(),
+            failures = TransferFailures(),
+            sleep = { delay(it) },
+            lane = TransferLane.MAIN,
+            networkReady = { true },
+            usedNetwork = turns::owe,
+        )
+    }
+
+    private fun TestScope.turns() = DialTurns(ChatSpacing({ true }, Random(1))) { testScheduler.currentTime }
+
+    private fun TestScope.transfers(links: MailboxLinks, turns: DialTurns = turns(), main: TransferRunner = mainRunner(turns)): WhistleTransfers {
         val files = AttachmentFileStore({ emptyList() }, StandardTestDispatcher(testScheduler), { noBackupDir })
         val lanes = object : WhistleBlobLanes {
             override suspend fun accountOf(conversationId: String) = BlobAccount(didOf(conversationId), mailbox = true)
@@ -221,19 +287,14 @@ class WhistleTransfersLinksTest {
                 uploads.onPut = {
                     val upload = Upload(conversationId, testScheduler.currentTime)
                     uploading += upload
-                    delay(UPLOAD_MS)
+                    delay(uploadMs)
                     upload.endedAt = testScheduler.currentTime
                     uploads.putAnswers += BlobPutResult.Complete
                 }
                 return BlobLane(grants, uploads, FakeBlobDownloads())
             }
         }
-        val dispatch = object : AttachmentDispatch {
-            override suspend fun dispatchUploaded(messageId: String): Message? {
-                database.messageDao().transitionStatus(messageId, listOf(MessageStatus.SENDING.name), MessageStatus.SENT.name)
-                return null
-            }
-        }
+        val dispatch = dispatch(links)
         val runner = TransferRunner(
             session = { true },
             store = dagger.Lazy { store },
@@ -265,8 +326,8 @@ class WhistleTransfersLinksTest {
             scope = backgroundScope,
             lanes = dagger.Lazy { lanes },
             spacing = spacing,
-            turns = DialTurns(spacing) { testScheduler.currentTime },
-            store = dagger.Lazy { store },
+            turns = turns,
+            main = dagger.Lazy { main },
         )
     }
 
@@ -351,5 +412,105 @@ class WhistleTransfersLinksTest {
         assertEquals("beside the first chat's upload", listOf("chat-a", "chat-c"), uploading.map { it.chat })
         letTime()
         assertEquals("and the second chat still has its turn", listOf("chat-a", "chat-c", "chat-b"), uploading.map { it.chat })
+    }
+
+    @Test
+    fun `a chat whose link does not come up pauses the whole line`() = runTest {
+        unreachable += didOf("chat-a")
+        val links = links()
+        mediator()
+        val transfers = transfers(links)
+
+        share(transfers)
+        letTime()
+
+        val after = openedAt.getValue(didOf("chat-b")) - openedAt.getValue(didOf("chat-a"))
+        assertTrue("the next chat was dialled $after ms after the failed one, with no pause", after >= DIAL_TIMEOUT_MS + PAUSE_MIN_MS)
+        assertTrue("the failed chat had another turn before the next one: $after ms", after <= DIAL_TIMEOUT_MS + PAUSE_MAX_MS + 1_000)
+        assertOneAtATime("chat-b", "chat-c")
+    }
+
+    @Test
+    fun `the first turn after Tor returns waits a gap, as the main account connects then`() = runTest {
+        val links = links()
+        mediator()
+        val transfers = transfers(links)
+        // The lane listens from here on
+        transfers.kickInTurn("no such chat")
+        letTime()
+        torState.value = TorStatus.Off
+        letTime()
+
+        torState.value = TorStatus.Ready
+        runCurrent()
+        transfers.kickInTurn("chat-a")
+        letTime(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+
+        assertEquals("dialled together with the main account", emptyList<String>(), sockets.dids)
+        letTime()
+        assertEquals(listOf("chat-a"), uploading.map { it.chat })
+    }
+
+    @Test
+    fun `a main upload that has just ended is followed by a gap before a mailbox is dialled`() = runTest {
+        queue(MAIN_CHAT, TransferState.ENCRYPTED)
+        val links = links()
+        mediator()
+        val turns = turns()
+        val main = mainRunner(turns)
+        val transfers = transfers(links, turns, main)
+
+        backgroundScope.launch { main.run(setOf(TransferPhase.UPLOAD), conversationId = MAIN_CHAT) }
+        letTime(UPLOAD_MS + 100)
+        assertTrue("the main upload went", MAIN_CHAT in sentAt)
+        transfers.kickInTurn("chat-a")
+        letTime(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 500)
+
+        assertEquals("dialled right behind the main account's upload", emptyList<String>(), sockets.dids)
+        letTime()
+        assertEquals(listOf("chat-a"), uploading.map { it.chat })
+    }
+
+    @Test
+    fun `a message that waits only for its peer's session takes one turn and no dial again`() = runTest {
+        waitingForPeer += "message-chat-a"
+        val links = links()
+        mediator()
+        val transfers = transfers(links)
+
+        transfers.kickInTurn("chat-a")
+        letTime(60 * 60_000L)
+
+        assertEquals("the link is dialled again for nothing", listOf(didOf("chat-a")), sockets.dids)
+    }
+
+    @Test
+    fun `a message of the main account that waits for its peer's session holds no mailbox turn`() = runTest {
+        queue(MAIN_CHAT, TransferState.UPLOADED)
+        waitingForPeer += "message-$MAIN_CHAT"
+        val links = links()
+        mediator()
+        val transfers = transfers(links)
+
+        transfers.kickInTurn("chat-a")
+        letTime(60_000)
+
+        assertEquals(listOf("chat-a"), uploading.map { it.chat })
+    }
+
+    @Test
+    fun `a link that closed under a long upload is brought up again inside the turn, before the next chat is dialled`() = runTest {
+        descriptorNeedsLink = true
+        uploadMs = 3 * 60_000L
+        val links = links()
+        mediator()
+        val transfers = transfers(links)
+
+        transfers.kickInTurn("chat-a")
+        transfers.kickInTurn("chat-b")
+        letTime(60 * 60_000L)
+
+        assertTrue("chat-a's message never went", "chat-a" in sentAt)
+        assertTrue("chat-b was dialled before chat-a's message had gone", sentAt.getValue("chat-a") < openedAt.getValue(didOf("chat-b")))
     }
 }

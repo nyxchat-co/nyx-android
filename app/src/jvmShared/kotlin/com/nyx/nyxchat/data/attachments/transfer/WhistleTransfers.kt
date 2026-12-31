@@ -22,9 +22,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +85,8 @@ internal class AccountLinks(
     val dial: suspend (BlobAccount) -> Boolean,
     /** Drops the dial of a link that did not come up; what the account owes stays queued. */
     val giveUp: (BlobAccount) -> Unit,
+    /** Whether the link of an account is authenticated now. */
+    val isUp: (BlobAccount) -> Boolean,
 )
 
 /**
@@ -109,12 +115,15 @@ internal class AccountLinks(
  * - **Everything else waits its turn** ([DialTurns]): a PIN, a foregrounding, an authentication, a retry, a replay, a
  *   scheduled send, an act on several chats ([kickInTurn]), and a whistle account at every level. One chat has its turn at
  *   a time, and the next follows a gap of 2 to 30 s after it ended. A turn starts only for a chat with something ready
- *   for the network; it dials the account's link and waits for it, then runs its passes to the end of their network work.
- *   A link that does not come up, and work a pass left, make the chat come again after a wait that doubles from 30 s to
- *   5 min, or at that link's next authentication. What is queued is found again from what is stored, so an app that
- *   closed between two turns takes the rest the same way at the next PIN.
+ *   for the network, which a message that waits only for its peer is not; it dials the account's link and waits for it,
+ *   then runs its passes to the end of their network work, bringing the link up again if it closed under them.
+ *   A link that does not come up, and work a pass left, pause the whole line ([DialTurns]), and the chat comes again
+ *   after a wait drawn from one that doubles from 30 s to 5 min, or at that link's next authentication. What is queued
+ *   is found again from what is stored, so an app that closed between two turns takes the rest the same way at the next
+ *   PIN.
  * - **The main account first.** A mailbox chat's turn waits while the main lane still has something to send, and then
- *   one gap more, so the two halves of an act on several chats do not go side by side.
+ *   one gap more, so the two halves of an act on several chats do not go side by side. An upload of the main lane that
+ *   has just ended, and Tor becoming ready, when the main account connects, are each followed by a gap too.
  * - **A mailbox chat's link is dialled by its turn, or by what the person just did there.** A turn's passes are under a
  *   [MailboxReach] of its DID, so no other link is woken.
  * - **One account's event runs that account's passes alone.** [kick] names the chat the work is in, and an
@@ -152,7 +161,7 @@ class WhistleTransfers internal constructor(
         lanes: Lazy<WhistleBlobLanes>,
         spacing: ChatSpacing,
         turns: DialTurns,
-        store: Lazy<TransferStore>,
+        main: Lazy<TransferRunner>,
     ) : this(
         runner,
         session,
@@ -165,9 +174,10 @@ class WhistleTransfers internal constructor(
         AccountLinks(
             dial = { if (it.mailbox) mailboxes.get().dial(it.did) else whistles.get().dial(it.did) },
             giveUp = { if (it.mailbox) mailboxes.get().giveUp(it.did) else whistles.get().giveUp(it.did) },
+            isUp = { if (it.mailbox) mailboxes.get().isUp(it.did) else whistles.get().isUp(it.did) },
         ),
         turns,
-        { store.get().unfinished(TransferLane.MAIN)?.sends == true },
+        { main.get().hasSends() },
     )
 
     /** One loop of passes over [phases] of the conversation [conversationId]: conflated, so one look at the queue answers any number of kicks that came before it. */
@@ -222,12 +232,16 @@ class WhistleTransfers internal constructor(
         private fun later(millis: Long) {
             retry?.cancel()
             retry = scope.launch {
-                delay(millis)
+                delay(turns.drawReturn(millis))
                 if (prepares) {
                     wake(this@Loop)
                 } else {
                     // Not before Tor is ready: a retry that ran while it was not would spend the item's passes on the outage
-                    torStatus.first { it == TorStatus.Ready }
+                    if (torStatus.value != TorStatus.Ready) {
+                        torStatus.first { it == TorStatus.Ready }
+                        // The main account connects the moment Tor is ready
+                        turns.owe()
+                    }
                     offer(conversationId, listOf(this@Loop))
                 }
             }
@@ -391,22 +405,55 @@ class WhistleTransfers internal constructor(
         val ready = waiting.filter { hasNetworkWork(it) }
         waiting.filterNot { it in ready }.forEach { it.settled() }
         if (ready.isEmpty()) return
-        val account = accountOf(ready.first().conversationId) ?: return
+        val conversationId = ready.first().conversationId
+        val account = accountOf(conversationId) ?: return
         if (account.mailbox) afterMainLane()
+        val phases = ready.flatMapTo(HashSet()) { it.phases }
         var retryAfterMs = 0L
+        var failed = false
         turns.take {
-            if (!mayRun()) return@take false
-            if (links.dial(account)) {
-                val results = coroutineScope { ready.map { async { it.pass(account, inTurn = true) } }.awaitAll() }
-                retryAfterMs = results.filterIsInstance<TransferPassResult.Retry>().maxOfOrNull { it.afterMs } ?: 0L
-            } else if (torStatus.value != TorStatus.Ready) {
+            if (!mayRun()) return@take TurnEnd.UNUSED
+            // The wait may have been long: what left meanwhile needs no link
+            val work = runner.get().workAtHand(conversationId, phases)
+            if (work.isEmpty()) return@take TurnEnd.UNUSED
+            if (!links.dial(account)) {
                 // Links left dialling through an outage would all come up in the second Tor returned
-                links.giveUp(account)
+                if (torStatus.value != TorStatus.Ready) links.giveUp(account)
+                failed = true
+                return@take TurnEnd.FAILED
             }
-            true
+            val results = passesInTurn(conversationId, phases, ready, account)
+            retryAfterMs = results.filterIsInstance<TransferPassResult.Retry>().maxOfOrNull { it.afterMs } ?: 0L
+            when {
+                results.any { it == TransferPassResult.Stopped || it == TransferPassResult.NoSession } -> TurnEnd.STOPPED
+                results.any { it is TransferPassResult.Retry || it == TransferPassResult.WaitForConnection } || runner.get().leftBehind(conversationId, phases, work) -> {
+                    failed = true
+                    TurnEnd.FAILED
+                }
+                else -> TurnEnd.MOVED
+            }
         }
+        // It comes again after its own wait, and not before the chats that waited behind it
+        if (failed) synchronized(due) { due -= ready.toSet() }
         if (!mayRun()) return
         ready.forEach { if (hasNetworkWork(it)) it.comeAgain(retryAfterMs) else it.settled() }
+    }
+
+    /**
+     * The passes of one turn. An upload can outlast the link's idle time, and what is left then, such as the descriptor,
+     * brings the link up again here: left for later, its dial would come in the middle of another chat's turn.
+     */
+    private suspend fun passesInTurn(conversationId: String, phases: Set<TransferPhase>, ready: List<Loop>, account: BlobAccount): List<TransferPassResult> {
+        var redials = 0
+        while (true) {
+            val results = coroutineScope { ready.map { async { it.pass(account, inTurn = true) } }.awaitAll() }
+            val again = results.none { it is TransferPassResult.Retry } &&
+                !links.isUp(account) &&
+                redials++ < MAX_REDIALS &&
+                runner.get().workAtHand(conversationId, phases).isNotEmpty() &&
+                links.dial(account)
+            if (!again) return results
+        }
     }
 
     /** Waits while the main lane has something to send, at most [MAIN_WAIT_MS], and then has the turn wait a gap. */
@@ -452,6 +499,8 @@ class WhistleTransfers internal constructor(
         if (!started.compareAndSet(false, true)) return
         scope.launch { visibility.starts.collect { takeAll() } }
         scope.launch { authentications.collect { wakeAccount(it) } }
+        // The main account connects the moment Tor is ready, so no turn's dial goes with it
+        scope.launch { torStatus.map { it == TorStatus.Ready }.distinctUntilChanged().drop(1).filter { it }.collect { turns.owe() } }
         scope.launch { visibility.stops.collect { pause() } }
         scope.launch {
             for (signal in waitingTurns) {
@@ -497,6 +546,9 @@ class WhistleTransfers internal constructor(
 
         /** The first wait before a chat whose turn left work has another. */
         const val COME_AGAIN_MS = 30_000L
+
+        /** How often a turn brings its link up again for what a closed link left. */
+        const val MAX_REDIALS = 5
 
         /** How long a mailbox chat's turn waits for the main lane to have nothing left to send, and how often it looks. */
         const val MAIN_WAIT_MS = 10L * 60 * 1000

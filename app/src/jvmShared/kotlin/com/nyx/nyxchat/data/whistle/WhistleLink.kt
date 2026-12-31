@@ -136,6 +136,9 @@ internal class WhistleLink(
 
     @Volatile private var demand = false
 
+    /** A dial asks for the link ([dialAsked]); [giveUp] drops this and nothing else. */
+    @Volatile private var dialDemand = false
+
     @Volatile private var pollOnce = false
 
     private val pins = AtomicInteger(0)
@@ -167,15 +170,22 @@ internal class WhistleLink(
         ring()
     }
 
-    /** A wake-log hit while the app is in the background and the stay-connected service runs: dials although the link was suspended. */
-    fun wakeInBackground() {
-        suspended = false
-        wake()
+    /** Something brings the link up and waits for it: it connects as for [wake], until [giveUp]. */
+    fun dialAsked() {
+        if (draining) return
+        dialDemand = true
+        ring()
     }
 
-    /** The dial that was asked for did not come up in time: it is no longer owed. A pin and a hold stay. */
+    /** A wake-log hit while the app is in the background and the stay-connected service runs: dials although the link was suspended. */
+    fun dialAskedInBackground() {
+        suspended = false
+        dialAsked()
+    }
+
+    /** The dial that was asked for did not come up in time: it is no longer owed. What is owed, a pin and a hold stay. */
     fun giveUp() {
-        demand = false
+        dialDemand = false
         ring()
     }
 
@@ -210,6 +220,7 @@ internal class WhistleLink(
         retireRequested = true
         draining = true
         demand = false
+        dialDemand = false
         pollOnce = false
         if (session?.authenticated == true) _state.value = WhistleLinkState.Draining
         ring()
@@ -226,7 +237,7 @@ internal class WhistleLink(
      * A pin that the background suspended still counts as asking. True when the link ended.
      */
     private fun retireIfIdle(): Boolean {
-        if (demand || pollOnce || pins.get() > 0 || holdUntil > clock() || session != null) return false
+        if (demand || dialDemand || pollOnce || pins.get() > 0 || holdUntil > clock() || session != null) return false
         endedIdle = true
         retire()
         return true
@@ -241,6 +252,7 @@ internal class WhistleLink(
         suspended = true
         pollOnce = false
         demand = false
+        dialDemand = false
         holdUntil = 0L
         session?.stop()
     }
@@ -248,6 +260,7 @@ internal class WhistleLink(
     /** Nothing asks for this link any more: it ends by the idle rule, and a later [wake] or [pin] brings it back. */
     fun release() {
         demand = false
+        dialDemand = false
         pollOnce = false
         holdUntil = 0L
         ring()
@@ -269,6 +282,7 @@ internal class WhistleLink(
     fun shutDown() {
         draining = true
         demand = false
+        dialDemand = false
         pollOnce = false
         session?.stop()
         ring()
@@ -382,7 +396,7 @@ internal class WhistleLink(
         }
     }
 
-    private fun hasReason(): Boolean = !suspended && (demand || pollOnce || pins.get() > 0 || holdUntil > clock())
+    private fun hasReason(): Boolean = !suspended && (demand || dialDemand || pollOnce || pins.get() > 0 || holdUntil > clock())
 
     private suspend fun run() {
         var failures = 0
@@ -397,7 +411,7 @@ internal class WhistleLink(
                 if (draining) break
                 if (torStatus.value != TorStatus.Ready) {
                     awaitTor()
-                    if (kind == LinkKind.MAILBOX) spreadAfterTor()
+                    spreadAfterTor()
                     continue
                 }
                 pollOnce = false
@@ -435,6 +449,7 @@ internal class WhistleLink(
                         retireRequested = true
                         draining = true
                         demand = false
+                        dialDemand = false
                         pollOnce = false
                     }
                 }
@@ -463,7 +478,7 @@ internal class WhistleLink(
         _state.value = WhistleLinkState.Idle
     }
 
-    /** Mailbox links that waited for Tor together do not dial together: each takes a gap of its own, unless its chat is on screen. */
+    /** Links that waited for Tor together do not dial together: each takes a gap of its own, unless its chat is on screen. */
     private suspend fun spreadAfterTor() {
         if (draining || !hasReason() || pins.get() > 0 || torStatus.value != TorStatus.Ready) return
         withTimeoutOrNull(catchUpGap(random)) { while (pins.get() == 0 && !draining) bell.receive() }
@@ -578,7 +593,7 @@ internal class WhistleLink(
         /** Whether the link has a reason to stay: work in hand, or, unless the whistle is over, a pin, a hold or a demand. */
         fun busy(): Boolean {
             val inHand = inFlight.get() > 0 || acksOwed.get() > 0 || ackTracker.pendingCount > 0 || flush?.isActive == true
-            return inHand || (!draining && (pins.get() > 0 || holdUntil > clock() || demand))
+            return inHand || (!draining && (pins.get() > 0 || holdUntil > clock() || demand || dialDemand))
         }
     }
 
@@ -729,6 +744,7 @@ internal class WhistleLink(
                     authDeadline = Long.MAX_VALUE
                     _state.value = if (draining) WhistleLinkState.Draining else WhistleLinkState.Authenticated
                     demand = false
+                    dialDemand = false
                     try {
                         account.setEstablished(whistleDid, true)
                     } catch (e: CancellationException) {

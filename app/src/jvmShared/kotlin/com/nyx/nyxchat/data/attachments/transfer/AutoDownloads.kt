@@ -9,7 +9,6 @@ import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.logging.Logger
@@ -40,6 +39,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 
 /** What automatic downloads wait on (`docs/protocols/attachments.md`, "On the device"): the app in the foreground, and a network. */
 interface DownloadConditions {
@@ -74,13 +74,12 @@ interface DownloadConditions {
  * - **Never dials.** A download whose grant finds no socket waits, and is tried again on the next
  *   authenticated connection or the next foregrounding.
  * - **A chat on a mailbox at Maximum** ([MailboxHold]) starts only for something of its own mailbox: a message of
- *   its that was just stored, or that mailbox's authentication, and only while its link is up. Its grant is asked
- *   under a [MailboxReach] of its DID, so no link is woken. A connection of the main account, a foregrounding and a
- *   change of network start nothing of it: one such event would otherwise ask on several mailboxes at once. One download
- *   of such a chat runs at a time, as a turn of its own ([DialTurns]), so it also waits for a transfer's turn to end. A
- *   mailbox whose link is up keeps its events, since it will not authenticate again, and a download whose tries were
- *   spent there is tried again after a wait that doubles from a minute. The sweep dials a mailbox that still has a
- *   download to finish.
+ *   its that was just stored, or that mailbox's authentication, and only while its link is up for reasons of its own. Its
+ *   grant is asked under a [MailboxReach] of its DID, so no link is woken: a download never dials. A connection of the main
+ *   account, a foregrounding and a change of network start nothing of it: one such event would otherwise ask on several
+ *   mailboxes at once. One download of such a chat runs at a time. A mailbox whose link is up keeps its events, since it
+ *   will not authenticate again, and a download whose tries were spent there is tried again after a wait drawn from one
+ *   that doubles from a minute. The sweep dials a mailbox that still has a download to finish.
  * - **Tapped items** belong to the download job ([TappedDownloads]); these leave them alone.
  * - **Whistle threads**: nothing in one is ever chosen here. An organisation's image
  *   downloads only when the source taps it, so its descriptor is never decided, and one left
@@ -107,7 +106,7 @@ class AutoDownloads internal constructor(
     private val mailboxChats: MailboxChats = NoMailboxChats,
     private val hold: MailboxHold = MailboxHold.None,
     private val authentications: Flow<String> = emptyFlow(),
-    private val turns: DialTurns = DialTurns(ChatSpacing.None),
+    private val random: Random = Random.Default,
 ) {
     @Inject
     constructor(
@@ -122,7 +121,6 @@ class AutoDownloads internal constructor(
         mailboxChats: MailboxChats,
         hold: MailboxHold,
         mailboxLinks: Lazy<MailboxLinks>,
-        turns: DialTurns,
     ) : this(
         session = session,
         store = store,
@@ -137,7 +135,6 @@ class AutoDownloads internal constructor(
         mailboxChats = mailboxChats,
         hold = hold,
         authentications = flow { emitAll(mailboxLinks.get().authentications) },
-        turns = turns,
     )
 
     /** Guards the sets below. */
@@ -163,8 +160,8 @@ class AutoDownloads internal constructor(
     private val stalledOn = HashMap<String, String>()
     private val mailboxWaits = HashMap<String, Long>()
 
-    /** Whether a download of a mailbox chat runs: one does at a time. */
-    private var askingMailbox = false
+    /** The mailboxes a download runs on: one does on each at a time. */
+    private val asking = HashSet<String>()
 
     /** Items downloading now. */
     private val running = HashSet<String>()
@@ -299,19 +296,12 @@ class AutoDownloads internal constructor(
             val job = launch(start = CoroutineStart.LAZY) {
                 try {
                     val mailbox = next.mailbox
-                    if (mailbox == null) {
-                        fetch(next)
-                    } else {
-                        turns.take(mailbox.did) {
-                            // The link may have gone down while another chat had its turn: nothing is dialled for it here
-                            hold.goesNow(mailbox.did).also { up -> if (up) withContext(MailboxReach(mailbox.did)) { fetch(next) } }
-                        }
-                    }
+                    if (mailbox == null) fetch(next) else withContext(MailboxReach(mailbox.did)) { fetch(next) }
                 } finally {
                     synchronized(lock) {
                         running -= next.itemId
                         jobs.remove(next.itemId)
-                        if (next.mailbox != null) askingMailbox = false
+                        next.mailbox?.let { asking -= it.did }
                     }
                     slots.release()
                     work.update { it + 1 }
@@ -452,11 +442,11 @@ class AutoDownloads internal constructor(
 
     private fun isLeftToTap(itemId: String): Boolean = synchronized(lock) { itemId in leftToTap }
 
-    /** Marks [itemId] running, unless it runs or is stalled already, or it is a mailbox chat's and another such runs. */
+    /** Marks [itemId] running, unless it runs or is stalled already, or it is a mailbox chat's and another of that chat runs. */
     private fun claim(itemId: String, mailbox: Mailbox?): Boolean = synchronized(lock) {
-        if (itemId in running || itemId in stalled || (mailbox != null && askingMailbox)) return false
+        if (itemId in running || itemId in stalled || (mailbox != null && mailbox.did in asking)) return false
         running += itemId
-        if (mailbox != null) askingMailbox = true
+        if (mailbox != null) asking += mailbox.did
         true
     }
 
@@ -513,7 +503,8 @@ class AutoDownloads internal constructor(
             ((mailboxWaits[itemId] ?: 0) * 2).coerceIn(MAILBOX_RETRY_MS, MAILBOX_RETRY_MAX_MS).also { mailboxWaits[itemId] = it }
         }
         scope.launch {
-            delay(wait)
+            // Drawn at random, so that no return keeps a beat
+            delay(wait + random.nextLong(wait + 1))
             synchronized(lock) {
                 stalled -= itemId
                 stalledOn.remove(itemId)

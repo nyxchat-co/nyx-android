@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import androidx.room.Room
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -10,7 +9,6 @@ import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.CancellationException
@@ -18,7 +16,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -122,7 +119,7 @@ class AutoDownloadsTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
-    private fun TestScope.autoDownloads(turns: DialTurns = DialTurns(ChatSpacing.None) { testScheduler.currentTime }) = AutoDownloads(
+    private fun TestScope.autoDownloads() = AutoDownloads(
         session = { usable },
         store = dagger.Lazy { store },
         downloader = dagger.Lazy { downloader() },
@@ -133,11 +130,11 @@ class AutoDownloadsTest {
         scope = backgroundScope,
         sleep = { },
         mailboxChats = object : MailboxChats {
-            override suspend fun mailboxDidOf(conversationId: String): String? = MAILBOX.takeIf { conversationId in onMailbox }
+            override suspend fun mailboxDidOf(conversationId: String): String? = mailboxOf(conversationId).takeIf { conversationId in onMailbox }
         },
-        hold = MailboxHold(linkUp = { it in up }) { it == MAILBOX },
+        hold = MailboxHold(linkUp = { it in up }) { it.startsWith(MAILBOX) },
         authentications = authentications,
-        turns = turns,
+        random = Random(1),
     )
 
     /** A received message [messageId] with one item of [kind] in [state], in [conversationId], of a blob of its own. */
@@ -151,9 +148,11 @@ class AutoDownloadsTest {
         database.messageDao().insertMessage(testReceivedMessage(messageId, conversationId = conversationId))
         val itemId = "$messageId-item"
         val blobId = messageId.padEnd(22, 'A')
-        database.attachmentDao().insertAttachments(listOf(testReceivedItem(itemId, messageId, state, sealed, kind = kind, blobId = blobId, localFile = localFile)))
+        database.attachmentDao().insertAttachments(listOf(testReceivedItem(itemId, messageId, state, sealed, kind = kind, blobId = blobId, localFile = localFile).copy(conversationId = conversationId)))
         return itemId
     }
+
+    private fun mailboxOf(conversationId: String) = if (conversationId == TEST_CONVERSATION_ID) MAILBOX else "$MAILBOX-$conversationId"
 
     private suspend fun state(itemId: String) = database.attachmentDao().getAttachment(itemId)!!.transferState
 
@@ -583,7 +582,6 @@ class AutoDownloadsTest {
             mailboxChats = NoMailboxChats,
             hold = MailboxHold.None,
             mailboxLinks = dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } },
-            turns = DialTurns(ChatSpacing.None),
         )
 
         // When
@@ -776,40 +774,42 @@ class AutoDownloadsTest {
         runCurrent()
         assertEquals(TransferState.DOWNLOADING.name, state(item))
 
+        // The wait is drawn between one minute and two
         answers(1)
         advanceTimeBy(59_000)
         runCurrent()
         assertEquals("not at once", 1, grants.downloadRequests.size)
-        advanceTimeBy(1_001)
+        advanceTimeBy(61_001)
         runCurrent()
 
         assertEquals(TransferState.AVAILABLE.name, state(item))
     }
 
     @Test
-    fun `should ask nothing on a mailbox while another chat has its turn`() = runTest {
+    fun `should run one download at a time in each mailbox chat, each on its own link that is up`() = runTest {
+        // Given - two voice notes in one mailbox chat and one in another, no GET answering
         onMailbox += TEST_CONVERSATION_ID
+        onMailbox += GROUP_ID
         up += MAILBOX
-        val item = received("arrived")
-        answers(1)
-        val turns = DialTurns(ChatSpacing.None) { testScheduler.currentTime }
-        val other = CompletableDeferred<Unit>()
-        backgroundScope.launch {
-            turns.take {
-                other.await()
-                true
+        up += mailboxOf(GROUP_ID)
+        received("first")
+        received("second")
+        received("other", conversationId = GROUP_ID)
+        val hang = CompletableDeferred<Unit>()
+        repeat(3) {
+            grants.grantDownload(sealed.ciphertextSize)
+            downloads.answers += { _, _ ->
+                hang.await()
+                BlobGetResult.Received(0)
             }
         }
-        runCurrent()
-        val auto = autoDownloads(turns)
+        val auto = autoDownloads()
 
-        auto.enqueue("arrived")
-        advanceTimeBy(60_000)
-        assertEquals(0, grants.downloadRequests.size)
-        other.complete(Unit)
-        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS + 1)
+        auto.enqueue("first")
+        auto.enqueue("second")
+        auto.enqueue("other")
         runCurrent()
 
-        assertEquals(TransferState.AVAILABLE.name, state(item))
+        assertEquals(listOf("first", "other"), grants.downloadRequests.map { it.first.trimEnd('A') })
     }
 }

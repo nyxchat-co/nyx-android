@@ -305,12 +305,12 @@ class WhistleLinks internal constructor(
         if (isUp(whistleDid)) return true
         if (!sessionOpen) return false
         return withTimeoutOrNull(DIAL_WAIT_MS) {
-            wake(whistleDid)
-            linkFor(whistleDid).state.first { it is WhistleLinkState.Authenticated }
+            askTor()
+            linkFor(whistleDid).also { it.dialAsked() }.state.first { it is WhistleLinkState.Authenticated }
         } != null
     }
 
-    /** Stops dialling the link of [whistleDid]; what it owes waits for its next wake. */
+    /** Drops the [dial] that did not bring the link of [whistleDid] up. What the link owes, as a send of the person's does, still dials it. */
     fun giveUp(whistleDid: String) {
         links[whistleDid]?.giveUp()
     }

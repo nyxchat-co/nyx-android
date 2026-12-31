@@ -168,7 +168,7 @@ class WhistleLinkTest {
     }
 
     @Test
-    fun `a waiting link dials the moment Tor is ready`() = runTest {
+    fun `a waiting link takes a gap of its own after Tor is ready, so that accounts never dial together`() = runTest {
         stubNavia()
         tor.value = TorStatus.Bootstrapping(40)
         val link = link()
@@ -177,10 +177,26 @@ class WhistleLinkTest {
         assertTrue(sockets.attempts.isEmpty())
 
         tor.value = TorStatus.Ready
-        runCurrent()
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        assertTrue("dialled the moment Tor was ready", sockets.attempts.isEmpty())
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
 
         assertEquals(listOf(0), sockets.attempts)
         assertEquals(WhistleLinkState.Connecting, link.state.value)
+    }
+
+    @Test
+    fun `a waiting link of a chat on screen dials the moment Tor is ready`() = runTest {
+        stubNavia()
+        tor.value = TorStatus.Bootstrapping(40)
+        val link = link()
+        link.pin()
+        runCurrent()
+
+        tor.value = TorStatus.Ready
+        runCurrent()
+
+        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test

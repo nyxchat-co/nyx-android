@@ -24,8 +24,9 @@ Anything queued while a link is up waits for the next of these. No timer sends i
 wait is added: the sweep already spreads the links.
 
 Links that were kept waiting must not all dial in the second Tor or the network returns. The sweep and the catch-up after a
-hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and a link that waited for Tor takes
-a gap of its own of 2 to 30 s after it, unless its chat is on screen or a call holds it.
+hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and a link that waited for Tor, a
+whistle thread's too, takes a gap of its own of 2 to 30 s after it, unless its chat is on screen or a call holds it. A dial
+that is given up leaves what the link owes, such as a send of the person's.
 
 A session that arrives on a mailbox is served whether or not the main socket is connected: an account whose DIDs are all
 mailboxes has none.
@@ -108,17 +109,24 @@ turns, one chat at a time:
   item. Nothing else that is queued goes with it;
 - everything else waits its turn: a share or a forward to several chats, a scheduled message, what is sent again after a
   reconnect, and what is left after a PIN, a foregrounding, a mailbox that authenticated or a retry;
-- a turn starts only for a chat with something ready for the network, a gap of 2 to 30 s after the one before ended. It
-  dials that chat's mailbox, waiting at most 90 s, then runs the upload and the tapped downloads to their end. A mailbox that
-  does not come up gives the turn to the next chat and has another after 30 s, doubling to 5 min, or when it authenticates.
-  Preparation uses no network and waits for no turn;
+- a turn starts only for a chat with something ready for the network, a gap of 2 to 30 s after the one before ended. A
+  message that waits only for the other side, for the keys of a session or for an invitee, starts none. The turn dials that
+  chat's mailbox, waiting at most 90 s, then runs the upload and the tapped downloads to their end, and brings the link up
+  again if it closed under them. Preparation uses no network and waits for no turn;
+- after a turn that failed, or whose mailbox did not come up, the whole line stands still for a time drawn at random between
+  30 and 120 s, doubling with each further failure up to 5 to 10 min, until a turn moves something. The chat of that turn
+  comes again after a wait drawn from one that doubles from 30 s to 5 min, or when its mailbox authenticates;
 - a mailbox chat's turn also waits while the main account still has attachments to send, up to 10 minutes, and then one gap
-  more, so the two halves of one act do not go side by side;
+  more, so the two halves of one act do not go side by side. An upload of the main account that has just ended, and Tor
+  becoming ready, when the main account connects, are each followed by a gap too;
 - a connection of the main account starts none of them;
-- an automatic download starts when its message arrives on the mailbox or when the mailbox authenticates, and at no
-  connection of the main account, foregrounding or change of network. One runs at a time, in the same turns. While the link
-  stays up, one that was cut goes on when the app is back, and one whose tries failed is tried again after 1 min, doubling to
-  15 min.
+- an automatic download takes no turn and never dials. It starts when its message arrives on the mailbox or when the
+  mailbox authenticates, and at no connection of the main account, foregrounding or change of network. It runs on its own
+  chat's link while that link is up, one at a time for each chat. While the link stays up, one that was cut goes on when the
+  app is back, and one whose tries failed is tried again after a wait drawn from one that doubles from 1 min to 15 min.
+
+What stays: a turn that ended well is followed by the next one 2 to 30 s later, so a mediator can still see that such
+accounts tend to follow one another.
 
 Below Maximum a mailbox chat's transfers run at once, as the main account's do.
 
@@ -126,8 +134,9 @@ What is left waits for its mailbox, which the sweep brings: a message still not 
 that was started and has not finished, once the mailbox has not authenticated for 5 minutes, unless it waits for an unmetered
 network.
 
-A whistle thread's account is taken in turn in the same way, at every level, and so are the deletes of its fetched blobs.
-Its turn may dial its link, since no sweep would.
+A whistle thread's account is taken in turn in the same way, at every level. Its turn may dial its link, since no sweep
+would. The deletes of its fetched blobs take turns of the same line: the turn brings the link up, asks once it is
+authenticated and ends if the app leaves the foreground, and a report of a fetched item asks its own account alone.
 
 ## What an act that could not go does
 
