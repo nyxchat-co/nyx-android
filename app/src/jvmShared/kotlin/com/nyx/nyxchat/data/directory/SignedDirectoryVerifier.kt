@@ -326,7 +326,7 @@ private val TIMESTAMP_SHAPE = Regex("^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}
  * hour 24 rolled over) is avoided by building the date from its fields. The mediator's
  * `parse_timestamp` applies the same rule; `DirectoryTimestampTest` holds the shared vectors.
  */
-internal fun parseDirectoryTimestamp(text: String): Long? {
+fun parseDirectoryTimestamp(text: String): Long? {
     val fields = TIMESTAMP_SHAPE.matchEntire(text)?.groupValues?.drop(1)?.map(String::toInt) ?: return null
     return try {
         LocalDateTime.of(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5])

@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx가 몇 분째 비공개 경로로 연결하지 못하고 있습니다. 메시지는 대기 중이며 연결되면 전송됩니다.</string>
     <string name="tor_offer_switch_body">표준으로 전환하면 지금 보낼 수 있습니다. 이 경우 당사 서버와 사용 중인 네트워크가 어디에서 접속하는지 볼 수 있습니다. 메시지는 계속 종단 간 암호화됩니다.</string>
     <string name="tor_offer_main_device">개인정보 보호 수준은 기본 기기에서 설정합니다.</string>
+    <string name="privacy_lower_on_main">먼저 기본 기기에서 개인정보 보호 수준을 낮추세요. 그러면 여기에서 선택할 수 있습니다.</string>
+    <string name="desktop_privacy_lower_on_phone">먼저 휴대폰에서 개인정보 보호 수준을 낮추세요. 그러면 여기에서 선택할 수 있습니다.</string>
     <string name="tor_offer_wait">기다리기</string>
     <string name="tor_offer_switch">표준으로 전환</string>
     <string name="tor_offer_privacy_settings">개인정보 보호 설정</string>

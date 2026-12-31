@@ -108,9 +108,13 @@ class RoomSyncStore @Inject constructor(
         if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
     }
 
-    override suspend fun rememberMainLevel(level: String, rev: Long) {
-        levelNamed(level)?.let { mainLevel.remember(it, rev) }
+    override suspend fun takeMainLevel(level: String, rev: Long) {
+        val told = levelNamed(level) ?: return
+        // The follower compares with our own level, where no change of the person's can land meanwhile
+        if (mainLevel.remember(told, rev)) privacyLevel.get().takeOver(told)
     }
+
+    override suspend fun tellLevel() = privacyLevel.get().tellInForce()
 
     private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
 

@@ -145,6 +145,24 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `the main device answers a linked device's level with its own, applied or dropped, and a linked device answers nothing`() = runTest {
+        fun settings(rev: Long, level: String?) = body(JSONObject().put("t", "settings").put("rev", rev).put("name", "Ana").apply { level?.let { put("level", it) } })
+        pairWith(otherIsMain = false)
+
+        applier.apply(PEER_LINK, OUR_LINK, settings(5, "tor"))
+        // Under a rename of ours made since, so the item is dropped and the raise it carries with it
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 1_000))
+        applier.apply(PEER_LINK, OUR_LINK, settings(6, "maximum"))
+        applier.apply(PEER_LINK, OUR_LINK, settings(2_000, null))
+        assertEquals(2, store.levelsTold)
+
+        database.deviceDao().deleteOwnDevice("d1")
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, settings(3_000, "maximum"))
+        assertEquals(2, store.levelsTold)
+    }
+
+    @Test
     fun `a member list is taken from the main device only`() = runTest {
         val roster = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_MEMBERS))
 

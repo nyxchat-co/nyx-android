@@ -24,6 +24,7 @@ internal suspend fun InAppNotifier.reportingLevelChange(change: suspend () -> Pr
     val title = when (result) {
         PrivacyLevelResult.NOT_SAVED -> R.string.tor_for_all_not_saved
         PrivacyLevelResult.NOT_CHANGED, PrivacyLevelResult.FAILED -> R.string.tor_for_all_not_changed
+        PrivacyLevelResult.BELOW_MAIN -> R.string.tor_offer_main_device
         PrivacyLevelResult.APPLIED, null -> return
     }
     // The banner stands above the login screen too

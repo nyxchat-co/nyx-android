@@ -1,6 +1,11 @@
 package com.nyx.nyxchat.ui.settings.tor
 
 import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
+import com.nyx.nyxchat.data.local.preferences.UserPreferences
+import com.nyx.nyxchat.data.tor.FakeKeyValueStore
+import com.nyx.nyxchat.domain.devices.AccountDevice
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.push.FakeBackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
@@ -32,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -73,6 +79,14 @@ class TorSettingsViewModelTest {
     @After
     fun tearDown() = appScope.cancel()
 
+    private var isMainDevice = true
+    private val mainLevel = StoredMainDeviceLevel(UserPreferences(FakeKeyValueStore()))
+    private val linkedDevices = object : LinkedDevices {
+        override fun observe() = emptyFlow<List<AccountDevice>>()
+
+        override suspend fun isMain() = isMainDevice
+    }
+
     private fun viewModel(scope: CoroutineScope = appScope) = TorSettingsViewModel(
         observeState = ObserveTorStateUseCase(repository),
         observeRoute = ObserveTorRouteUseCase(repository),
@@ -83,7 +97,7 @@ class TorSettingsViewModelTest {
         resetTor = ResetTorUseCase(repository),
         observePrivacyLevel = ObservePrivacyLevelUseCase(routes),
         isTorForAllAvailable = IsTorForAllAvailableUseCase(routes),
-        setPrivacyLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected)),
+        setPrivacyLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), devices = { linkedDevices }, mainLevel = { mainLevel }),
         getRebindProgress = GetRebindProgressUseCase(progress),
         getBackgroundDelivery = GetBackgroundDeliverySettingUseCase(deliveryChoice),
         observeDistributorInstalled = ObserveDistributorInstalledUseCase(deliveryChoice),
@@ -146,6 +160,26 @@ class TorSettingsViewModelTest {
             assertEquals("$case", case.prompt, viewModel.uiState.value.batteryPromptPending)
             viewModel.onBatteryPromptShown()
             assertFalse("$case", viewModel.uiState.value.batteryPromptPending)
+        }
+    }
+
+    @Test
+    fun `a linked device that picks a level below its main device is told where to lower it, and nothing changes`() = runTest {
+        isMainDevice = false
+        mainLevel.remember(PrivacyLevel.MAXIMUM, 1)
+        listOf(PrivacyLevel.MAXIMUM to PrivacyLevel.TOR, PrivacyLevel.TOR to PrivacyLevel.STANDARD).forEach { (from, to) ->
+            routes.startAt(from)
+            val viewModel = viewModel()
+
+            viewModel.onPrivacyLevelSelected(to)
+            advanceUntilIdle()
+
+            assertTrue("$from to $to", viewModel.uiState.value.showLowerOnMain)
+            assertNull("$from to $to", viewModel.uiState.value.pendingLevel)
+            assertNull("$from to $to", viewModel.uiState.value.notice)
+            assertEquals("$from to $to", from, routes.privacyLevel.value)
+            viewModel.onLowerOnMainDismissed()
+            assertFalse("$from to $to", viewModel.uiState.value.showLowerOnMain)
         }
     }
 

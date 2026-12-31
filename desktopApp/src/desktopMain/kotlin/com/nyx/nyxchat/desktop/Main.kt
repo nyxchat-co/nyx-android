@@ -146,6 +146,7 @@ fun main(args: Array<String>) {
     component.network.start()
     Thread({ VideoSupport.set(component.video.support()) }, "video-support").apply { isDaemon = true }.start()
     component.chatTimers.start()
+    component.desktopUpdates.start()
     val session = SystemSession.of(System.getProperty("os.name"))
     val holdsSession = {
         component.calls.state.value.holdsSession ||

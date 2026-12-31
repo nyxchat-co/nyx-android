@@ -309,6 +309,12 @@ compose.desktop.application {
         // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later.
         "-Xms64m",
         "-Xmx1g",
+        // The app holds some 40 MB of objects. The default collector keeps 60 MB of its own books for that and lets the garbage grow to
+        // several times the size before it looks.
+        "-XX:+UseSerialGC",
+        "-XX:MaxNewSize=48m",
+        // Skia keeps up to 256 MB of textures it no longer draws.
+        "-Dskiko.gpu.resourceCacheLimit=64M",
         // HeapTrim relies on these: a full collection gives what it freed back to the system instead of keeping the pages.
         "-XX:MinHeapFreeRatio=10",
         "-XX:MaxHeapFreeRatio=30",

@@ -1,10 +1,7 @@
 package com.nyx.nyxchat.ui.chat
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.content.ReceiveContentListener
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun rememberImageReceiver(onImagesReceived: ((() -> List<ReceivedImage?>) -> Unit)?): ReceiveContentListener = remember { ReceiveContentListener { it } }
+/** The window takes what is pasted or dropped, wherever the focus is. Compose for desktop has no `contentReceiver`: its node throws when it is made. */
+@Suppress("UnusedReceiverParameter")
+internal fun Modifier.receivesImages(onImagesReceived: (() -> List<ReceivedImage?>) -> Unit): Modifier = this

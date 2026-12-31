@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx چند دقیقه است که نتوانسته از مسیر خصوصی وصل شود. پیام‌های شما منتظرند و پس از اتصال ارسال می‌شوند.</string>
     <string name="tor_offer_switch_body">می‌توانید به استاندارد بروید و همین حالا آنها را بفرستید. در این حالت سرور ما و شبکه شما می‌توانند ببینند از کجا وصل می‌شوید. پیام‌ها همچنان رمزنگاری سرتاسری دارند.</string>
     <string name="tor_offer_main_device">سطح حریم خصوصی در دستگاه اصلی شما تنظیم می‌شود.</string>
+    <string name="privacy_lower_on_main">ابتدا سطح حریم خصوصی را در دستگاه اصلی خود پایین بیاورید. سپس می‌توانید آن را اینجا انتخاب کنید.</string>
+    <string name="desktop_privacy_lower_on_phone">ابتدا سطح حریم خصوصی را در گوشی خود پایین بیاورید. سپس می‌توانید آن را اینجا انتخاب کنید.</string>
     <string name="tor_offer_wait">منتظر بمانید</string>
     <string name="tor_offer_switch">رفتن به استاندارد</string>
     <string name="tor_offer_privacy_settings">تنظیمات حریم خصوصی</string>
