@@ -33,6 +33,9 @@ class FakeFacts(var lapsedNow: Boolean = false, var tokens: Int = 0, var keys: B
     var code = false
     override suspend fun hasCode() = code
 
+    var usedUp = false
+    override suspend fun monthUsedUp() = usedUp
+
     var familyCode = false
 
     override suspend fun hasFamilyCode() = familyCode

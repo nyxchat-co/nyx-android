@@ -36,8 +36,9 @@ fun interface PaySession {
  *
  * The blinding state is stored before the request goes out, together with the exact request, so a
  * crash or a lost answer repeats the same bytes, which the issuer signs again. An issuer that has
- * signed other bytes for the credential (`already_issued`) cannot be helped: the epoch is left alone
- * until the process restarts. `not_entitled` from every credential sets [PayStateStore.lapsed] and
+ * signed other bytes for the credential (`already_issued`) signs no more for that month: the month is
+ * remembered as used up and asked for again once a day, until a batch comes or a new purchase or code
+ * is there. `not_entitled` from every credential sets [PayStateStore.lapsed] and
  * stops issuing until [resume]; nothing in the wallet is deleted. Said of next month, asked early, it only
  * means nothing is paid into that month: the month is not asked again until it starts, and nothing lapses.
  */
@@ -86,7 +87,6 @@ class PayEngine internal constructor(
     private val fundLock = Mutex()
     private val giveLock = Mutex()
     private val catchUpLock = Mutex()
-    private val abandoned = HashSet<String>()
 
     /** Months not started yet that no credential is paid into. */
     private val unpaidAhead = HashSet<String>()
@@ -146,6 +146,7 @@ class PayEngine internal constructor(
         state.lapsed = false
         issueLock.withLock { unpaidAhead.clear() }
         PayEpoch.wanted(clock()).forEach { state.setNotBefore("$WAIT$it", 0) }
+        forgetUsedUp(PayEpoch.of(clock()))
         ensureIssued(immediate = true)
         catchUp()
     }
@@ -195,6 +196,9 @@ class PayEngine internal constructor(
         val wasLapsed = state.lapsed
         state.lapsed = false
         val now = clock()
+        // Nor do the batches used up under the others say anything of this code
+        val wasUsedUp = listOf(PayEpoch.of(now), PayEpoch.next(PayEpoch.of(now))).filter { state.usedUp(it) }
+        forgetUsedUp(PayEpoch.of(now))
         val epoch = PayEpoch.wanted(now).firstOrNull { wallet.tokenCount(it) == 0 } ?: PayEpoch.of(now)
         val pending = pendingFor(epoch, credential) ?: return@withLock IssueResult.UNKNOWN
         when (val reply = issuer.post(credential, epoch, pending.request)) {
@@ -204,10 +208,13 @@ class PayEngine internal constructor(
                 NOT_ENTITLED -> {
                     forgetLifetime(credential)
                     state.lapsed = wasLapsed
+                    wasUsedUp.forEach { state.setUsedUp(it, true) }
                     IssueResult.REFUSED
                 }
+                // Said of a code only once the issuer found it paid, so the old lapse stays lifted
                 ALREADY_ISSUED -> {
-                    state.lapsed = wasLapsed
+                    dropPending(epoch)
+                    markUsedUp(epoch)
                     IssueResult.ALREADY_ISSUED
                 }
                 TOO_EARLY -> IssueResult.NOT_YET
@@ -238,7 +245,7 @@ class PayEngine internal constructor(
             if (state.lapsed) return null
         }
         val current = PayEpoch.of(now)
-        val missing = PayEpoch.wanted(now).filter { it !in abandoned && (it == current || it !in unpaidAhead) && wallet.tokenCount(it) == 0 }
+        val missing = PayEpoch.wanted(now).filter { !heldAsUsedUp(it, now) && (it == current || it !in unpaidAhead) && wallet.tokenCount(it) == 0 }
         if (missing.isEmpty()) return null
         if (credentials.isEmpty()) return null
         val renewing = !renewalDue && wallet.hasAnyTokens()
@@ -314,6 +321,21 @@ class PayEngine internal constructor(
         return (step as? Step.Retry)?.let { Wait(it.millis, rateLimited = true) }
     }
 
+    /** A month used up is asked for again at most once a day, under a key of its own, so the next month's batch is not delayed. */
+    private fun heldAsUsedUp(epoch: String, now: Long): Boolean = (state.notBefore("$USED_UP$epoch") ?: 0L) - now in 1..DAY_MS
+
+    private fun markUsedUp(epoch: String) {
+        state.setUsedUp(epoch, true)
+        state.setNotBefore("$USED_UP$epoch", clock() + DAY_MS)
+        tokensChanged()
+    }
+
+    /** A new purchase or code may give a batch where the others had theirs. */
+    private fun forgetUsedUp(current: String) = listOf(current, PayEpoch.next(current)).forEach {
+        state.setUsedUp(it, false)
+        state.setNotBefore("$USED_UP$it", 0)
+    }
+
     /** Waits [holdMarks] out and says whether there was anything to wait for. Looks at the clock every [MONTH_CHECK_MS], like [followMonths]. */
     private suspend fun awaitHold(): Boolean {
         var waited = false
@@ -345,7 +367,9 @@ class PayEngine internal constructor(
     private fun heldFor(now: Long): Long = ((state.notBefore(HELD) ?: 0L) - now).takeIf { it in 1..RENEWAL_SPREAD_MS } ?: 0L
 
     private suspend fun issue(epoch: String, credentials: List<Credential>, lapseOnRefusal: Boolean = true): Step {
-        var alreadyIssued = false
+        var playUsedUp = false
+        var paidUsedUp = false
+        var notEntitled = false
         var notYet = false
         for (credential in inTurn(epoch, credentials)) {
             val pending = pendingFor(epoch, credential) ?: return Step.Halt
@@ -353,11 +377,14 @@ class PayEngine internal constructor(
                 is IssueReply.Signed -> return if (settle(epoch, pending, reply, credential)) Step.Next else Step.Halt
                 is IssueReply.Unreachable -> return Step.Halt
                 is IssueReply.Refused -> when (reply.code) {
-                    NOT_ENTITLED -> forgetLifetime(credential)
+                    NOT_ENTITLED -> {
+                        forgetLifetime(credential)
+                        notEntitled = true
+                    }
                     RATE_LIMITED -> return Step.Retry(RATE_LIMIT_WAIT_MS)
                     TOO_EARLY -> notYet = true
                     // The issuer signed other bytes for this credential: another credential may still be signed for these
-                    ALREADY_ISSUED -> alreadyIssued = true
+                    ALREADY_ISSUED -> if (credential.kind == PLAY_KIND) playUsedUp = true else paidUsedUp = true
                     else -> {
                         Logger.w(TAG, "The issuer refused a batch: ${reply.code}")
                         return Step.Halt
@@ -370,9 +397,13 @@ class PayEngine internal constructor(
             state.setNotBefore("$WAIT$epoch", clock() + wait)
             return Step.Later(wait)
         }
-        if (alreadyIssued) {
+        // The issuer says this of a code only once it found it paid, so no other credential's refusal is a lapse. Of a Play
+        // purchase it says so before it asks Google, so that proves no payment
+        if (paidUsedUp || (playUsedUp && !notEntitled)) {
             dropPending(epoch)
-            abandoned += epoch
+            if (paidUsedUp) state.lapsed = false
+            // Only purchases Play has not seen acknowledged were shown: the others were not asked
+            if (lapseOnRefusal) markUsedUp(epoch)
             return Step.Next
         }
         if (!lapseOnRefusal) return Step.Next
@@ -432,6 +463,7 @@ class PayEngine internal constructor(
         }
         wallet.settleIssue(epoch, tokens)
         state.clearPendingOwner(epoch)
+        state.setUsedUp(epoch, false)
         if (credential.kind == CODE && reply.paidThrough == LIFETIME_DAY) {
             state.lifetimeOwner = lifetimeTag(credential)
         } else {
@@ -777,6 +809,7 @@ class PayEngine internal constructor(
         private const val TOO_EARLY = "too_early"
         private const val CODE = "code"
         private const val WAIT = "wait-"
+        private const val USED_UP = "used-up-"
         private const val LAPSE_ASKED = "lapse-asked"
         private const val HELD = "marks-held"
     }

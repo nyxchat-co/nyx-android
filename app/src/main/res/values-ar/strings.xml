@@ -619,6 +619,7 @@
     <string name="redeem_refused">رمز التفعيل هذا غير صالح</string>
     <string name="redeem_unknown">تعذر الوصول إلى الخادم. رمز التفعيل محفوظ وستتم إعادة المحاولة.</string>
     <string name="redeem_already_issued">تم استخدام رمز التفعيل هذا بالفعل لهذا الشهر. يبقى محفوظًا للشهر التالي.</string>
+    <string name="subscription_month_used_up">استُهلكت عمليات تفعيل هذا الشهر. يعود بدء المحادثات وإنشاء المجموعات والاتصال إلى العمل اعتبارًا من %1$s.</string>
     <string name="redeem_not_yet">ليس جاهزًا بعد. سيعيد Nyx محاولة رمز التفعيل هذا من تلقاء نفسه.</string>
     <string name="subscription_section">الاشتراك</string>
     <string name="subscription_failed">لم تتم عملية الشراء. حاول مرة أخرى.</string>
@@ -627,7 +628,6 @@
     <string name="subscription_plan">الخطة</string>
     <string name="subscription_plan_free">مجاني</string>
     <string name="subscription_plan_solo">شخصي</string>
-    <string name="subscription_plan_lifetime">مدى الحياة</string>
     <string name="subscription_plan_family">العائلة</string>
     <string name="subscription_paid_by_code">رمز التفعيل</string>
     <string name="subscription_plan_trial">شهر مجاني</string>

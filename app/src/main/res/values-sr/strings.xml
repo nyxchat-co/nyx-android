@@ -602,6 +602,7 @@
     <string name="redeem_refused">Ovaj aktivacioni kod nije važeći</string>
     <string name="redeem_unknown">Server nije dostupan. Aktivacioni kod je sačuvan, pa će Nyx pokušati ponovo.</string>
     <string name="redeem_already_issued">Ovaj aktivacioni kod je već iskorišćen za ovaj mesec. Ostaje sačuvan za sledeći.</string>
+    <string name="subscription_month_used_up">Aktivacije za ovaj mesec su potrošene. Pokretanje razgovora, pravljenje grupa i pozivanje ponovo rade od %1$s.</string>
     <string name="redeem_not_yet">Još nije spremno. Nyx će sam ponovo pokušati ovaj aktivacioni kod.</string>
     <string name="subscription_section">Pretplata</string>
     <string name="subscription_failed">Kupovina nije uspela. Pokušajte ponovo.</string>
@@ -610,7 +611,6 @@
     <string name="subscription_plan">Paket</string>
     <string name="subscription_plan_free">Besplatno</string>
     <string name="subscription_plan_solo">Lični</string>
-    <string name="subscription_plan_lifetime">Doživotni</string>
     <string name="subscription_plan_family">Porodica</string>
     <string name="subscription_paid_by_code">Aktivacioni kod</string>
     <string name="subscription_plan_trial">Besplatan mesec</string>

@@ -197,6 +197,24 @@ class PayEngineCredentialsTest {
     }
 
     @Test
+    fun `a typed code forgets the used up month, a refused one puts it back, and one the month is used up for keeps the lapse off`() = runTest {
+        data class Case(val name: String, val reply: IssueReply, val before: Boolean, val remembered: Boolean, val lapsed: Boolean)
+        listOf(
+            Case("signed", IssueReply.Signed(ByteArray(8)), before = true, remembered = false, lapsed = false),
+            Case("unreachable", IssueReply.Unreachable, before = true, remembered = false, lapsed = false),
+            Case("refused", IssueReply.Refused("not_entitled"), before = true, remembered = true, lapsed = true),
+            Case("used up itself", IssueReply.Refused("already_issued"), before = false, remembered = true, lapsed = false),
+        ).forEach { case ->
+            val state = MemoryState(lapsed = true).apply { if (case.before) usedUps += "2026-12" }
+
+            engineOf(state = state, issuer = ScriptedIssuer(case.reply)).issueWith(Credential("code", "typed"))
+
+            assertEquals(case.name, case.remembered, "2026-12" in state.usedUps)
+            assertEquals(case.name, case.lapsed, state.lapsed)
+        }
+    }
+
+    @Test
     fun `too_early from one credential does not hide an activation code the issuer signs`() = runTest {
         val wallet = MemoryWallet()
         val state = MemoryState()

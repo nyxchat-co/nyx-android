@@ -37,12 +37,14 @@ import com.nyx.nyxchat.ui.components.PaywallLegalLinks
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.settings.RedeemCodeSheet
 import com.nyx.nyxchat.ui.settings.RedeemViewModel
 import com.nyx.nyxchat.ui.settings.components.ChoiceRow
 import com.nyx.nyxchat.ui.settings.components.SettingsCard
 import com.nyx.nyxchat.ui.settings.components.SettingsRow
 import com.nyx.nyxchat.ui.settings.components.SettingsSection
+import com.nyx.nyxchat.ui.settings.formatDay
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 
@@ -65,7 +67,7 @@ fun PaywallScreen(
     LaunchedEffect(viewModel) { viewModel.done.collect { leave() } }
     // The last setup step has no way back but Continue free, like the steps before it
     BackHandler(enabled = setup) {}
-    val showsBuy = !state.linked && state.choices.isNotEmpty()
+    val showsBuy = !state.linked && state.offered.isNotEmpty()
     val showsTrial = !state.linked && !state.loading && state.canStartTrial
     val canContinueFree = setup || state.reason == PaywallReason.ARRIVAL
     val redeemable = BuildConfig.PAY_CODE_ENTRY && canRedeem
@@ -126,8 +128,10 @@ fun PaywallScreen(
                 return@BackupActionScaffold
             }
             if (state.storeUnavailableCard) StoreUnavailableCard()
-            Text(text = stringResource(reasonText(if (state.linked) PaywallReason.LINKED else state.reason, codesOnly = !state.sells, trial = showsTrial)), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
-            if (!state.linked && state.reason == PaywallReason.FIRST_CONTACT) {
+            val reasonLine = state.usedUpLine?.let { stringResource(R.string.subscription_month_used_up, formatDay(it, currentLocale())) }
+                ?: stringResource(reasonText(if (state.linked) PaywallReason.LINKED else state.reason, codesOnly = !state.sells, trial = showsTrial))
+            Text(text = reasonLine, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
+            if (state.showsContactNote) {
                 Text(text = stringResource(R.string.paywall_reason_contact_note), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             }
             if (showsTrial && !canContinueFree && state.reason != PaywallReason.SETTINGS) {
@@ -137,16 +141,16 @@ fun PaywallScreen(
                 Text(text = stringResource(R.string.paywall_trial_starting), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
             }
             if (!state.linked) {
-                state.notice?.takeUnless { state.storeUnavailableCard }?.let { Text(text = stringResource(noticeText(it)), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium) }
+                state.shownNotice?.takeUnless { state.storeUnavailableCard }?.let { Text(text = stringResource(noticeText(it)), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium) }
                 // A tap on buy waits for the keys document, over Tor for a while
                 if (state.loading || (state.busy && !state.canBuy)) {
                     Text(text = stringResource(R.string.paywall_preparing), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (showsCompare(state.reason, state.linked)) PaywallCompare()
-                if (state.choices.isNotEmpty()) {
+                if (state.offered.isNotEmpty()) {
                     SettingsCard {
                         Column(modifier = Modifier.selectableGroup()) {
-                            state.choices.forEach { choice ->
+                            state.offered.forEach { choice ->
                                 ChoiceRow(
                                     label = "${stringResource(if (choice.family) R.string.paywall_plan_family else R.string.subscription_plan_solo)}  ${priceText(choice)}",
                                     description = if (choice.freeTrial && !change) stringResource(R.string.paywall_trial_note) else null,

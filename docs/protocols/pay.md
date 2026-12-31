@@ -188,6 +188,13 @@ The others wait, because their timing would say something:
 The month is the mediator's: the one its session named, and the next one once its time has come by the mediator's clock,
 which the app knows from the `Date` of the connection. Without that date the month of the session stands.
 
+A month the issuer answered `already_issued` is remembered as used up and asked for again at most once a day, until a
+batch comes or a new purchase, a restore or a typed code is there. While the device holds no batch of the current month
+and something held pays on the first of the next, the app says that new chats, groups and calls work again from that day.
+For a `code`, `family` or `apple` credential the issuer checks the entitlement before it answers so, so the answer lifts
+a lapse. For a `play` credential it answers before it asks Google, so that one lifts no lapse and outweighs no
+`not_entitled`.
+
 A device whose subscription lapsed asks the issuer about the store purchase and the codes it still holds once a day, as
 neither tells the app when it is paid again. The free month's code is not asked about. A code the issuer refused when it
 was typed is not kept, so that one has to be typed again.
@@ -261,7 +268,7 @@ windows opened, signals refused) with 1 to 4 shown as `<5`, and never a DID or a
   gets the same date while the issuer's reply cache still holds the reply. A family slot reply carries `"0000-00-00"`,
   which a client reads as absent, so a member never learns the organiser's date.
   The app keeps it in encrypted preferences only; it is never logged or sent on.
-  For a `code` credential the exact string `9999-12-31` means no end: the app remembers which kept code said it, not the date, and shows the plan as Lifetime while that code stays entitled.
+  For a `code` credential the exact string `9999-12-31` means no end: the app remembers which kept code said it, not the date, and names the plan Personal, with no end date, while that code stays entitled.
 - The issuer is idempotent: it stores the SHA-256 of the request for each (credential, epoch). The same bytes are signed
   again (blind signing is deterministic for a blinded message), other bytes are `already_issued`. A client stores its
   blinding state before it sends. A request belongs to the one credential it was sent under: it is reused only for that credential, and any other credential is shown freshly blinded bytes.

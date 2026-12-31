@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
 import javax.inject.Inject
 
 enum class PaywallNotice { PLAY_UNAVAILABLE, PENDING, NOTHING_TO_RESTORE, ALREADY_THIS_PLAN, FAILED }
@@ -63,15 +64,33 @@ data class PaywallUiState(
     val canStartTrial: Boolean = false,
     /** The free month was asked for and its tokens are not in yet. */
     val trialStarting: Boolean = false,
+    /** The day calls and new chats work again, while this month's activations are used up. */
+    val usedUpUntil: LocalDate? = null,
+    /** A store plan is held and its month is used up: buying another would give nothing. */
+    val sellsNothing: Boolean = false,
 ) {
+    /** Said in the place of the reason, which names a subscription this person has. Change plan keeps its own. */
+    val usedUpLine: LocalDate? get() = usedUpUntil.takeIf { reason != PaywallReason.CHANGE }
+
+    /** "You both use Nyx for free" is not true of a person who is told the month is used up. */
+    val showsContactNote: Boolean get() = !linked && reason == PaywallReason.FIRST_CONTACT && usedUpLine == null
+
+    private val offersNone: Boolean get() = sellsNothing && reason != PaywallReason.CHANGE
+
+    /** The plans on the screen. */
+    val offered: List<PlanChoice> get() = if (offersNone) emptyList() else choices
+
+    /** With nothing for sale, Play being out of reach is not worth a word. */
+    val shownNotice: PaywallNotice? get() = notice.takeUnless { it == PaywallNotice.PLAY_UNAVAILABLE && offersNone }
+
     /** The plan the buy button buys: the first one, the yearly plan, until another row is picked. */
-    val selected: PlanChoice? get() = choices.getOrNull(selectedIndex)
+    val selected: PlanChoice? get() = offered.getOrNull(selectedIndex)
 
     /** The setup step with Play out of reach: a modal over the screen says so. Only the plans arriving or Continue close it. */
-    val storeUnavailableModal: Boolean get() = reason == PaywallReason.SETUP && notice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
+    val storeUnavailableModal: Boolean get() = reason == PaywallReason.SETUP && shownNotice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
 
     /** Play out of reach on the screen opened after setup: a card at the top says so while Play is asked again. */
-    val storeUnavailableCard: Boolean get() = reason != PaywallReason.SETUP && notice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
+    val storeUnavailableCard: Boolean get() = reason != PaywallReason.SETUP && shownNotice == PaywallNotice.PLAY_UNAVAILABLE && choices.isEmpty() && !linked && !loading
 }
 
 /** The paywall: the store's own plans and prices, and the buying. Nothing is granted here; the purchase lets the engine issue and the issuer asks Play. */
@@ -146,13 +165,16 @@ class PaywallViewModel @Inject constructor(
         // A person whose purchase ended still has the month's tokens and comes here to subscribe again
         var endedPurchase: Boolean? = null
         status().collect { now ->
+            // Before the load hears of the status: it draws by these
+            _state.update { it.copy(usedUpUntil = now.monthUsedUpUntil, sellsNothing = now.sellsNothing) }
             firstStatus.complete(now)
             latest = now
             if (now.tier == Tier.ACTIVE || now.isLinked) plansBack.close()
             val active = now.enforced && now.tier == Tier.ACTIVE
             val stays = (endedPurchase ?: (active && now.canSubscribe).also { endedPurchase = it }) && now.canSubscribe
-            // The mediator said it does not enforce while the step was up: there is nothing to offer
-            if ((reason != PaywallReason.CHANGE && active && !stays) || (offersOnly() && !now.enforced)) leave()
+            // The mediator said it does not enforce while the step was up: there is nothing to offer. With the month used up
+            // this screen is what says why a call or a chat is refused, so a plan held does not close it
+            if ((reason != PaywallReason.CHANGE && active && !stays && now.monthUsedUpUntil == null) || (offersOnly() && !now.enforced)) leave()
             // A status that comes late, such as a linked device's, closes the step it has nothing for
             if (reason == PaywallReason.SETUP && !now.wantsOfferAtSetup(store.sells)) leave()
             _state.update { it.copy(linked = now.isLinked, canStartTrial = now.canStartTrial, trialStarting = now.trialStarting) }

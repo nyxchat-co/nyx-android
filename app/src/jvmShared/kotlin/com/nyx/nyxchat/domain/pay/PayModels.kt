@@ -114,6 +114,11 @@ interface PayStateStore {
 
     /** The tag (SHA-256 hex of the value) of the kept code the issuer said never ends, null when none does. */
     var lifetimeOwner: String?
+
+    /** Whether the issuer had given its share of batches for [epoch] and would sign no more (`already_issued`). */
+    fun usedUp(epoch: String): Boolean
+
+    fun setUsedUp(epoch: String, usedUp: Boolean)
 }
 
 /** What the issuer answered to one batch request. */
