@@ -28,7 +28,8 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
     override var isAvailable = true
     var lowerFails = false
     var raiseUnstored = false
-    var raiseUnderWay = false
+    override val raisePending = MutableStateFlow(false)
+    val raiseUnderWay: Boolean get() = raisePending.value
     val calls = mutableListOf<PrivacyLevel>()
 
     /** How many follow the level: a use case that does has taken it in. */
@@ -55,7 +56,7 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
     }
 
     override fun setRaisePending(pending: Boolean) {
-        raiseUnderWay = pending
+        raisePending.value = pending
     }
 
     fun startAt(start: PrivacyLevel) {

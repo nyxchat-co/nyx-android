@@ -29,6 +29,9 @@ interface MediatorRouteRepository {
      */
     suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean
 
+    /** Whether a raise of the level is under way, while [privacyLevel] still reads as before it. */
+    val raisePending: StateFlow<Boolean>
+
     /** Says that a raise of the level is under way, or over: until it is over nothing is said or sent that holds only below it. */
     fun setRaisePending(pending: Boolean)
 
