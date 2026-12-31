@@ -317,7 +317,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 join.onSnapshot(chunk)
                 if (index == 1) reach(Kill.CHUNK)
             }
-            while (book.thisDeviceRoots().size < 2) {
+            while (book.thisDeviceRoots().isEmpty()) {
                 check(progress.step.value != JoinStep.FAILED) { "The snapshot was not filed" }
                 delay(POLL_MS)
             }

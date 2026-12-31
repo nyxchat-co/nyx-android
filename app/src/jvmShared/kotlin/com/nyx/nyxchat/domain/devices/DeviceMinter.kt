@@ -32,9 +32,9 @@ class DeviceMinter @Inject constructor(
     /** How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. */
     suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
         val done = devices.thisDeviceRoots()
+        val maximum = mode.isLevelChosen && mode.isOn()
         var count = 0
-        // A group the account has left comes last: no list ever answers for it
-        for (chat in roots.all().filter { it.root !in done }.partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
+        for (chat in inOrder(roots.all().filter { it.root !in done }, smallestFirst = done.isEmpty() && !maximum)) {
             if (count >= limit) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
@@ -48,10 +48,20 @@ class DeviceMinter @Inject constructor(
                 }
             }
             // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
-            if (!(mode.isLevelChosen && mode.isOn())) outbox.flush()
+            if (!maximum) outbox.flush()
             count++
         }
         count
+    }
+
+    /**
+     * A group the account has left comes last: no list ever answers for it. With [smallestFirst] the chat with the fewest peers leads: the join
+     * waits for the answer to the first report, and the main device writes to every peer of its chat before it takes anything else from this device.
+     */
+    private suspend fun inOrder(chats: List<RootChat>, smallestFirst: Boolean): List<RootChat> {
+        val (listed, left) = chats.partition { roots.isListed(it.root) }
+        val first = if (smallestFirst) listed.minByOrNull { it.peers.size } else null
+        return listOfNotNull(first) + listed.filter { it !== first } + left
     }
 
     companion object {
