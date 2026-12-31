@@ -102,10 +102,11 @@ class UpdateDownloader internal constructor(
             try {
                 val range = have..<minOf(have + CHUNK_BYTES, file.size)
                 transport.get(FILES_PATH + file.name, range) { append(it, part, range, file.size) }
+                failures = 0
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
-                // A connection cut in the middle of a range kept what had arrived: only a try that brought nothing counts
-                failures = if (part.length() > have) 0 else failures + 1
+                // A connection cut in the middle of a range kept what had arrived. A try that brought next to nothing still counts
+                failures = if (part.length() - have >= MIN_PROGRESS_BYTES) 0 else failures + 1
                 if (failures > retryPausesMs.size) throw e
                 if (failures > 0) delay(retryPausesMs[failures - 1])
             }
@@ -125,15 +126,14 @@ class UpdateDownloader internal constructor(
         if (response.code != 206) throw UpdateRejectedException("the answer is not the range that was asked")
         val (first, last, total) = CONTENT_RANGE.matchEntire(response.header("Content-Range").orEmpty())?.destructured
             ?: throw UpdateRejectedException("the answer names no range")
-        val end = last.toLongOrNull()
-        if (first.toLongOrNull() != asked.first || total.toLongOrNull() != size || end == null || end !in asked) {
+        if (first.toLongOrNull() != asked.first || last.toLongOrNull() != asked.last || total.toLongOrNull() != size) {
             throw UpdateRejectedException("the answer is not the range that was asked")
         }
 
         val source = response.body.byteStream()
         FileChannel.open(part.toPath(), StandardOpenOption.WRITE, StandardOpenOption.APPEND).use { channel ->
             val buffer = ByteArray(BUFFER_BYTES)
-            var left = end - asked.first + 1
+            var left = asked.last - asked.first + 1
             while (left > 0) {
                 val read = source.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
                 if (read < 0) throw IOException("The answer was cut short")
@@ -200,6 +200,9 @@ class UpdateDownloader internal constructor(
 
         /** Small enough to arrive over Tor before the onion listener cuts the connection, after 60 s. */
         const val CHUNK_BYTES = 2L * 1024 * 1024
+
+        /** What a cut try has to bring so as not to count as failed: some 1 KB/s over the 60 s an onion connection lasts. */
+        const val MIN_PROGRESS_BYTES = 64L * 1024
 
         private const val BUFFER_BYTES = 64 * 1024
         private val RETRY_PAUSES_MS = listOf(5_000L, 30_000L, 60_000L)

@@ -248,6 +248,37 @@ class DesktopUpdateControllerTest {
     }
 
     @Test
+    fun `a try the end of the session cut is made again as soon as the build is announced again`() = runTest {
+        var cut = true
+        fetch = { _, _ -> if (cut) awaitCancellation() }
+        controller()
+        available(101)
+        after(WAIT)
+        soft.value = null
+        runCurrent()
+        cut = false
+
+        available(101)
+        runCurrent()
+
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun `the end of a session does not start the wait before the first try over`() = runTest {
+        controller()
+        available(101)
+        after(WAIT - 1)
+        soft.value = null
+        runCurrent()
+
+        available(101)
+        after(1)
+
+        assertEquals(listOf(101L), asked)
+    }
+
+    @Test
     fun `a release pins no update key, so an announced build is never fetched`() = runTest {
         val downloader = mock<UpdateDownloader>()
         val softUpdate = mock<ObserveSoftUpdateUseCase> { on { invoke() }.thenReturn(MutableStateFlow(SoftUpdate(UpdateLevel.URGENT, Long.MAX_VALUE))) }

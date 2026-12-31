@@ -28,9 +28,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * The desktop's updates, from what the mediator announces to the banner. A newer build is fetched in the background after a
@@ -78,13 +79,16 @@ class DesktopUpdateController internal constructor(
         runningBuild = BuildConfig.VERSION_CODE.toLong(),
         scope = scope,
         monotonicMs = { System.nanoTime() / 1_000_000 },
-        startDelayMs = { Random.nextLong(MIN_START_DELAY_MS, MAX_START_DELAY_MS) },
+        startDelayMs = { SecureRandom().asKotlinRandom().nextLong(MIN_START_DELAY_MS, MAX_START_DELAY_MS) },
     )
 
     private val progress = MutableStateFlow<FlexibleUpdate>(FlexibleUpdate.None)
     private val dismissed = MutableStateFlow(dismissals.dismissedVersionCode())
 
-    /** When each build was last asked for, unless that try succeeded. */
+    /** When each build's first try may start. Drawn once, so that the end of a session does not put it off again. */
+    private val startsAt = mutableMapOf<Long, Long>()
+
+    /** When each build was last asked for in a try that failed or is under way. */
     private val triedAt = mutableMapOf<Long, Long>()
 
     /** What the banner above the signed-in app shows. */
@@ -125,7 +129,7 @@ class DesktopUpdateController internal constructor(
     }
 
     private suspend fun fetchUntilDone(build: Long) {
-        delay(startDelayMs())
+        delay(startsAt.getOrPut(build) { monotonicMs() + startDelayMs() } - monotonicMs())
         val code = build.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         while (true) {
             triedAt[build]?.let { delay(it + RETRY_MS - monotonicMs()) }
@@ -136,6 +140,8 @@ class DesktopUpdateController internal constructor(
                 progress.value = FlexibleUpdate.Downloaded(code)
                 return
             } catch (e: CancellationException) {
+                // The session ended under the try: it did not fail
+                triedAt.remove(build)
                 throw e
             } catch (e: Exception) {
                 progress.value = FlexibleUpdate.None

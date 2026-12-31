@@ -32,6 +32,7 @@ class UpdateManifestVerifierTest {
             "the signing key is not trusted" to { verify(updates.manifest(content, keyId = "nyx-upd-other")) },
             "the manifest is not signed" to { verify("""{"type":"nyx-desktop-update/1"}""".toByteArray()) },
             "the manifest is not a JSON object" to { verify("[1]".toByteArray()) },
+            "the manifest is nested too deep" to { verify(("{\"a\":" + "[".repeat(MAX_MANIFEST_BYTES - 8)).toByteArray()) },
             "the manifest is too large" to { verify(updates.manifest(content) { put("note", "x".repeat(MAX_MANIFEST_BYTES)) }) },
             "the document is not an update manifest" to { verify(updates.manifest(content) { put("type", "nyx-directory/1") }) },
             "the build is not newer than this one" to { verify(signed, running = 101) },

@@ -42,12 +42,14 @@ class UpdateManifestVerifier @Inject constructor(
      */
     fun verify(body: ByteArray, system: String, runningBuild: Long, announcedBuild: Long, now: Long): UpdateManifest {
         if (body.size > MAX_MANIFEST_BYTES) reject("the manifest is too large")
+        // The parser and the canonical form both recurse, and both run before the signature holds
         val root = try {
-            JSONObject(String(body, Charsets.UTF_8))
+            JSONObject(String(body, Charsets.UTF_8)).also(::checkSignature)
         } catch (e: JSONException) {
             reject("the manifest is not a JSON object")
+        } catch (e: StackOverflowError) {
+            reject("the manifest is nested too deep")
         }
-        checkSignature(root)
 
         if (root.opt("type") != MANIFEST_TYPE) reject("the document is not an update manifest")
         val build = root.integer("build")

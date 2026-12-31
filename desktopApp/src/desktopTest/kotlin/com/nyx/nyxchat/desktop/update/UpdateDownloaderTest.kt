@@ -99,6 +99,7 @@ class UpdateDownloaderTest {
             Triple(206, "bytes 0-$CHUNK/${content.size}", content.copyOf(CHUNK + 1)),
             Triple(206, null, first),
             Triple(404, null, ByteArray(0)),
+            Triple(206, "bytes 0-0/${content.size}", content.copyOf(1)),
         )
         for ((code, contentRange, body) in answers) {
             mediator.instead = { exchange ->
@@ -141,6 +142,39 @@ class UpdateDownloaderTest {
         assertFailsWith<IOException> { downloader().fetch(101) }
 
         assertEquals(3, ranges().size)
+    }
+
+    @Test
+    fun `an answer cut after a byte time and again ends after the last pause`() = runTest {
+        mediator.instead = { exchange ->
+            val range = exchange.requestHeaders.getFirst("Range")
+            if (range != null && ranges().size <= 10) {
+                val (first, last) = range.removePrefix("bytes=").split('-').map(String::toInt)
+                mediator.answer(exchange, 206, content.copyOfRange(first, first + 1), "bytes $first-$last/${content.size}", declared = last - first + 1L)
+                true
+            } else {
+                false
+            }
+        }
+
+        assertFailsWith<IOException> { downloader().fetch(101) }
+
+        assertEquals(3, ranges().size)
+    }
+
+    @Test
+    fun `tries that brought nothing do not add up across the ranges that arrived`() = runTest {
+        var requests = 0
+        mediator.instead = { exchange ->
+            if (exchange.requestURI.path.endsWith(NAME) && requests++ % 2 == 0) {
+                exchange.sendResponseHeaders(503, -1)
+                true
+            } else {
+                false
+            }
+        }
+
+        assertContentEquals(content, downloader().fetch(101).readBytes())
     }
 
     @Test
