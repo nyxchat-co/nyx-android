@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.whistle
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.MailboxDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.local.database.dao.StartedDownload
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -107,7 +108,7 @@ class MailboxRegistry internal constructor(
     suspend fun quietMoves(): Set<String> = dao.get().quietMoves().toSet()
 
     /** The mailboxes that hold something the person did and have not authenticated since ([MailboxDao.owing]). */
-    suspend fun owing(now: Long): Set<String> = dao.get().owing(now).toSet()
+    suspend fun owing(now: Long, held: suspend (StartedDownload) -> Boolean = { false }): Set<String> = dao.get().owing(now).toSet() + dao.get().startedDownloads(now).filterNot { held(it) }.map { it.did }
 
     suspend fun owesSync(did: String): Boolean = dao.get().owesSync(did)
 

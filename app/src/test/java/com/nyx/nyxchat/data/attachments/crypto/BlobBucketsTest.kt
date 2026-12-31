@@ -146,4 +146,15 @@ class BlobBucketsTest {
     fun `should refuse a negative length`() {
         assertThrows(IllegalArgumentException::class.java) { BlobBuckets.pad(-1) }
     }
+
+    @Test
+    fun `the classes a copy may take are its own and the two above, none above the limit`() {
+        val mib = 1024L * 1024
+        listOf(
+            Triple(65_536L, 100 * mib, listOf(65_536L, 81_920L, 98_304L)),
+            Triple(8 * mib, 10 * mib, listOf(8 * mib, 10 * mib)),
+            Triple(10 * mib, 10 * mib, listOf(10 * mib)),
+            Triple(100 * mib, 100 * mib, listOf(100 * mib)),
+        ).forEach { (padded, limit, expected) -> assertEquals(expected, BlobBuckets.classesFrom(padded, limit)) }
+    }
 }

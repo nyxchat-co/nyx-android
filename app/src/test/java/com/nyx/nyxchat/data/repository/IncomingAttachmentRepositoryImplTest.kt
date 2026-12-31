@@ -77,8 +77,8 @@ class IncomingAttachmentRepositoryImplTest {
         database.close()
     }
 
-    /** How often the repository woke the deletes of fetched blobs. */
-    private var fetchedWakes = 0
+    /** The messages the repository woke the deletes of fetched blobs for, one entry for each wake. */
+    private val fetchedFor = mutableListOf<String>()
 
     private fun repository(transaction: DatabaseTransactionRunner = database.transactionRunner()) = IncomingAttachmentRepositoryImpl(
         messageDao = database.messageDao(),
@@ -86,7 +86,7 @@ class IncomingAttachmentRepositoryImplTest {
         attachmentDao = database.attachmentDao(),
         transaction = transaction,
         codec = AttachmentDescriptorCodec(),
-        onFetched = { fetchedWakes++ },
+        onFetched = { fetchedFor += it },
     )
 
     private suspend fun store(
@@ -447,13 +447,13 @@ class IncomingAttachmentRepositoryImplTest {
         assertEquals(PeerDeleteState.PENDING.name, database.attachmentDao().getAttachment("a")!!.peerDeleteState)
         assertNull(database.attachmentDao().getAttachment("b")!!.peerDeleteState)
         assertNull(database.attachmentDao().getAttachment("c")!!.peerDeleteState)
-        assertEquals(1, fetchedWakes)
+        assertEquals(listOf("sent"), fetchedFor)
 
         // When - the report again
         repository().applyFetchStatus("sent", mapOf(0 to PeerFetchState.FETCHED))
 
         // Then - nothing moved, so nothing is woken
-        assertEquals(1, fetchedWakes)
+        assertEquals(listOf("sent"), fetchedFor)
     }
 
     @Test
@@ -469,7 +469,7 @@ class IncomingAttachmentRepositoryImplTest {
 
         // Then
         assertEquals(PeerDeleteState.DONE.name, database.attachmentDao().getAttachment("a")!!.peerDeleteState)
-        assertEquals(0, fetchedWakes)
+        assertEquals(emptyList<String>(), fetchedFor)
     }
 
     @Test

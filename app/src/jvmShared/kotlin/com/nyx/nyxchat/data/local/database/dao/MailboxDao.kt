@@ -9,6 +9,9 @@ import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A download of a mailbox chat that was started and has not finished, as [MailboxDao.startedDownloads] lists it. */
+data class StartedDownload(val did: String, val conversationType: String, val kind: String, val paddedSize: Long, val itemId: String)
+
 /** Data Access Object for `mailboxes` (`docs/protocols/mailboxes.md`): one row per mailbox DID. */
 @Dao
 interface MailboxDao {
@@ -188,6 +191,18 @@ interface MailboxDao {
             "(i.created_at > m.last_auth_at OR i.created_at <= :now - $OWED_AGE_MS) AND i.created_at <= :now)",
     )
     suspend fun owing(now: Long): List<String>
+
+    /**
+     * The downloads that were started and have not finished, in the chats whose mailbox has not authenticated for
+     * [OWED_AGE_MS]: they start at that authentication and at nothing else. Listed one by one, since whether one is held for
+     * an unmetered network is not in its row.
+     */
+    @Query(
+        "SELECT m.did AS did, c.type AS conversationType, a.kind AS kind, a.padded_size AS paddedSize, a.id AS itemId FROM mailboxes m " +
+            "JOIN conversations c ON c.id = m.conversation JOIN attachments a ON a.conversation_id = m.conversation " +
+            "WHERE a.transfer_state = 'DOWNLOADING' AND m.last_auth_at <= :now - $OWED_AGE_MS",
+    )
+    suspend fun startedDownloads(now: Long): List<StartedDownload>
 
     /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
     @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.t') = 'sent' AND json_extract(item, '$.via[0]') = :did")

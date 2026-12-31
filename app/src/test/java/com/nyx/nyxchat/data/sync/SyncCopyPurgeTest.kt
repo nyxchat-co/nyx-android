@@ -79,7 +79,7 @@ class SyncCopyPurgeTest {
 
     private suspend fun queueChat() {
         queue("m1", SyncItem.Sent("c1", inner("w1", TEXT)))
-        queue("m1 relayed", SyncItem.Recv("c1", "did:peer:peer", NOW, inner("w1", TEXT)))
+        queue("m1 relayed", SyncItem.Recv("c1", "did:peer:me", NOW, inner("w1", TEXT)))
         queue("reaction to m1", SyncItem.Sent("c1", inner("r1", REACTION, JSONObject().put("id", "w1").toString())))
         queue("edit of m1", SyncItem.Sent("c1", inner("e1", EDIT, JSONObject().put("id", "w1").put("text", "changed").toString())))
         queue("m2", SyncItem.Sent("c1", inner("w2", TEXT, "not a document")))
@@ -161,6 +161,41 @@ class SyncCopyPurgeTest {
 
         val rewritten = database.deviceDao().syncItemsOf("d1").filter { "after" in it.item }.map { names.getValue(it.id) }
         assertEquals(listOf("w1 from the peer", "w2 from us"), rewritten)
+    }
+
+    /** A group where we, a peer and another each sent a message under the id `w1`, with what was done to two of them. */
+    private suspend fun queueSameIds(): MessageEntity {
+        val me = Participant("did:peer:me", "Me", null, ParticipantRole.MEMBER, 0L, isCurrentUser = true)
+        val chat = Conversation(id = "c1", name = "c1", participants = listOf(me), lastMessage = null, unreadCount = 0, isPinned = false, createdAt = 0L, updatedAt = 0L, type = ConversationType.GROUP, status = ConversationStatus.ACTIVE, avatarUrl = null)
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        val theirs = MessageEntity(id = "local-1", wireId = "w1", conversationId = "c1", senderId = "did:peer:peer", content = "x", timestamp = NOW, status = MessageStatus.DELIVERED.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:peer")
+        database.messageDao().insertNewMessage(theirs)
+        queue("theirs", SyncItem.Recv("c1", "did:peer:peer", NOW, inner("w1", TEXT)))
+        queue("another's", SyncItem.Recv("c1", "did:peer:other", NOW, inner("w1", TEXT)))
+        queue("ours", SyncItem.Sent("c1", inner("w1", TEXT)))
+        queue("our reaction to theirs", SyncItem.Sent("c1", inner("r1", REACTION, JSONObject().put("id", "w1").put("from", "did:peer:peer").toString())))
+        queue("our reaction to ours", SyncItem.Sent("c1", inner("r2", REACTION, JSONObject().put("id", "w1").put("from", "did:peer:me").toString())))
+        queue("their edit of theirs", SyncItem.Recv("c1", "did:peer:peer", NOW, inner("e1", EDIT, JSONObject().put("id", "w1").toString())))
+        queue("another's edit", SyncItem.Recv("c1", "did:peer:other", NOW, inner("e2", EDIT, JSONObject().put("id", "w1").toString())))
+        return theirs
+    }
+
+    @Test
+    fun `a removed message takes no queued copy of another author's message under the same id`() = runTest {
+        val theirs = queueSameIds()
+
+        MessageControlOps.removeRow(database.messageDao(), theirs, NOW)
+
+        assertEquals(listOf("another's", "ours", "our reaction to ours", "another's edit"), owed())
+    }
+
+    @Test
+    fun `a view once that is used up drops the copy of that message alone`() = runTest {
+        val theirs = queueSameIds()
+
+        MessageControlOps.removeSyncCopyOfMessage(database.messageDao(), theirs)
+
+        assertEquals(listOf("another's", "ours", "our reaction to theirs", "our reaction to ours", "their edit of theirs", "another's edit"), owed())
     }
 
     @Test
