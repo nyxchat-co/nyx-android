@@ -236,18 +236,30 @@ constructor(
      *
      * Runs as [NonCancellable] for the reason given at [onLoginSuccess].
      *
+     * [wanted] is asked once the unlock has succeeded. False, from a PIN pad that has gone meanwhile, starts no session and leaves a
+     * locked one locked; the keys the unlock loaded are dropped, unless a session still holds them.
+     *
      * @return what [unlock] returned
      */
     suspend fun <T> unlockAndStartSession(
         unlock: suspend () -> T,
         opened: (T) -> Boolean,
+        wanted: () -> Boolean = { true },
     ): T = withContext(NonCancellable) {
+        var started = false
         val outcome = sessionMutex.withLock {
             val result = unlock()
-            if (opened(result)) startSession(returning = true)
+            if (opened(result)) {
+                if (wanted()) {
+                    startSession(returning = true)
+                    started = true
+                } else if (!_isAuthenticated.value) {
+                    keyGate.close()
+                }
+            }
             result
         }
-        if (opened(outcome)) {
+        if (started) {
             Logger.d(TAG, "Login successful")
             initializeNaviaIfNeeded()
         }
