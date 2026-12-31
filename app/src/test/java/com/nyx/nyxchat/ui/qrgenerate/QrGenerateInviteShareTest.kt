@@ -63,6 +63,7 @@ class QrGenerateInviteShareTest {
     private suspend fun generatedViewModel(): QrGenerateViewModel {
         whenever(connection.invoke()).thenReturn(MutableStateFlow(true))
         whenever(connection.canSend()).thenReturn(false)
+        whenever(generate.mainDeviceOnly()).thenReturn(false)
         whenever(profile()).thenReturn(GetUserProfileUseCase.Result.Success(testUser("John")))
         whenever(generate("John")).thenReturn(
             GenerateInviteQrCodeWithRetryUseCase.Result.Success(QrMatrix(1, BitSet()), qrData),

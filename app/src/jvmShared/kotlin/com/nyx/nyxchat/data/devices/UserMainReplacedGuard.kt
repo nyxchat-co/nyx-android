@@ -25,6 +25,8 @@ class UserMainReplacedGuard @Inject constructor(
 
     override fun confirm() {
         preferences.removeValue(KEY)
+        // What the device before told of its level says nothing of the new one
+        preferences.removeValue(StoredMainDeviceLevel.KEY)
         state.value = false
     }
 

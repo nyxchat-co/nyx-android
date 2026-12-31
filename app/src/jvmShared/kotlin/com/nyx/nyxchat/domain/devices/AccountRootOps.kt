@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.utils.logging.Logger
@@ -32,6 +33,7 @@ class AccountRootOps @Inject constructor(
     private val requestWithCode: RequestWithCodeUseCase,
     private val requestWithQr: RequestWithQrUseCase,
     private val historyServer: HistoryServer,
+    private val groups: GroupRepository,
 ) : RootOps {
 
     override suspend fun showCode(): String? {
@@ -74,7 +76,13 @@ class AccountRootOps @Inject constructor(
         return all
     }
 
-    override suspend fun acceptGroup(groupId: String): Boolean = acceptGroupUseCase(groupId).isSuccess
+    override suspend fun acceptGroup(inviteId: String, groupId: String?, inviterDid: String?): Boolean {
+        if (groupId == null || inviterDid == null) return acceptGroupUseCase(inviteId).isSuccess
+        val ours = groups.findIncomingInviteId(groupId, inviterDid)
+        // Joined here with no invite of that member on this device: what was asked is done
+        if (ours == null && groups.getOurGroupDid(groupId) != null) return true
+        return acceptGroupUseCase(ours ?: inviteId).isSuccess
+    }
 
     override suspend fun history(): String? = historyServer.open()
 

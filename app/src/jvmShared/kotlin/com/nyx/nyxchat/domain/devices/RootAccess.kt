@@ -19,6 +19,9 @@ class RootAccess @Inject constructor(
 
     suspend fun ask(op: String, args: JSONObject = JSONObject()): RootRequests.Reply = requests.get().ask(op, args)
 
+    /** [RootRequests.refusedHere]. */
+    fun refusedHere(op: String): Boolean = requests.get().refusedHere(op)
+
     /** [RootRequests.askOnce]. */
     suspend fun askOnce(op: String, args: JSONObject): RootRequests.Reply = requests.get().askOnce(op, args)
 }
