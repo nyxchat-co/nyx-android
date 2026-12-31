@@ -7,15 +7,19 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.repository.MessageControlOps
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditFrame
+import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.test.runTest
@@ -125,7 +129,7 @@ class SyncCopyPurgeTest {
         val row = MessageEntity(id = "w1", wireId = "w1", conversationId = "c1", senderId = "did:peer:me", content = "before", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:me")
         database.messageDao().insertNewMessage(row)
         queue("plain", SyncItem.Sent("c1", inner("w1", TEXT, "before")))
-        queue("reply", SyncItem.Recv("c1", "did:peer:peer", NOW, inner("w1", TEXT, JSONObject().put("text", "before").put("reply_to", JSONObject().put("id", "w0")).toString())))
+        queue("reply", SyncItem.Sent("c1", inner("w1", TEXT, JSONObject().put("text", "before").put("reply_to", JSONObject().put("id", "w0")).toString())))
         queue("earlier edit", SyncItem.Sent("c1", inner("e1", EDIT, JSONObject().put("id", "w1").put("text", "before").toString())))
         queue("reaction", SyncItem.Sent("c1", inner("r1", REACTION, JSONObject().put("id", "w1").toString())))
 
@@ -135,6 +139,28 @@ class SyncCopyPurgeTest {
         assertEquals(4, items.size)
         assertTrue(items.none { "before" in it })
         assertEquals(3, items.count { "after" in it })
+    }
+
+    @Test
+    fun `an edit rewrites no queued copy of another author's message under the same id`() = runTest {
+        val me = Participant("did:peer:me", "Me", null, ParticipantRole.MEMBER, 0L, isCurrentUser = true)
+        val chat = Conversation(id = "c1", name = "c1", participants = listOf(me), lastMessage = null, unreadCount = 0, isPinned = false, createdAt = 0L, updatedAt = 0L, type = ConversationType.GROUP, status = ConversationStatus.ACTIVE, avatarUrl = null)
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        val theirs = MessageEntity(id = "local-1", wireId = "w1", conversationId = "c1", senderId = "did:peer:peer", content = "before", timestamp = NOW, status = MessageStatus.DELIVERED.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:peer")
+        // One another device of ours wrote: filed under our DID, with a local id of its own
+        val ours = MessageEntity(id = "local-2", wireId = "w2", conversationId = "c1", senderId = "did:peer:me", content = "before", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:me")
+        listOf(theirs, ours).forEach { database.messageDao().insertNewMessage(it) }
+        for (id in listOf("w1", "w2")) {
+            queue("$id from the peer", SyncItem.Recv("c1", "did:peer:peer", NOW, inner(id, TEXT, "before")))
+            queue("$id from another", SyncItem.Recv("c1", "did:peer:other", NOW, inner(id, TEXT, "before")))
+            queue("$id from us", SyncItem.Sent("c1", inner(id, TEXT, "before")))
+        }
+
+        assertTrue(MessageControlOps.applyEdit(database.messageDao(), theirs, "did:peer:peer", MessageEditFrame(id = "w1", at = NOW + 1, text = "after", linkPreview = null)))
+        assertTrue(MessageControlOps.applyEdit(database.messageDao(), ours, "did:peer:me", MessageEditFrame(id = "w2", at = NOW + 1, text = "after", linkPreview = null)))
+
+        val rewritten = database.deviceDao().syncItemsOf("d1").filter { "after" in it.item }.map { names.getValue(it.id) }
+        assertEquals(listOf("w1 from the peer", "w2 from us"), rewritten)
     }
 
     @Test

@@ -112,6 +112,14 @@ interface MessageLifetimeQueries {
     )
     suspend fun syncCopiesNaming(conversationId: String, wireId: String): List<SyncOutboxEntity>
 
+    /** The participants of [conversationId] as stored, to tell whether a message of it is one of ours. */
+    @Query("SELECT participants FROM conversations WHERE id = :conversationId")
+    suspend fun syncCopyParticipants(conversationId: String): String?
+
+    /** Our own DID in the group [groupId], to tell the same. */
+    @Query("SELECT group_did FROM group_members WHERE group_id = :groupId AND is_self = 1")
+    suspend fun syncCopyOwnGroupDid(groupId: String): String?
+
     @Query("UPDATE sync_outbox SET item = :item WHERE id = :id")
     suspend fun rewriteSyncCopy(id: Long, item: String): Int
 

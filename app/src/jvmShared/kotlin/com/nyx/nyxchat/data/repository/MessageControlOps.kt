@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
 import com.nyx.nyxchat.domain.model.ReplyToCodec
+import com.nyx.nyxchat.domain.sync.SyncItem
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
@@ -196,11 +197,18 @@ internal object MessageControlOps {
 
     /**
      * The queued copies of [target] and of its earlier edits carry [text], so the text before an edit goes to no other device
-     * after it. A link preview and mentions of the old text go with it.
+     * after it. A link preview and mentions of the old text go with it. Only the copies of this author's message: an id is
+     * its sender's choice, so another may have sent one with the same.
      */
     private suspend fun rewriteSyncCopies(dao: MessageDao, target: MessageEntity, text: String) {
-        for (row in dao.syncCopiesNaming(target.conversationId, target.wireId)) {
+        val copies = dao.syncCopiesNaming(target.conversationId, target.wireId)
+        if (copies.isEmpty()) return
+        val ours = isOurs(dao, target)
+        for (row in copies) {
             val item = JSONObject(row.item)
+            // A relayed copy names its author; a sent one is a message of ours
+            val ofAuthor = if (item.optString("t") == SyncItem.RECV) item.optString("from") == target.wireSenderId else ours
+            if (!ofAuthor) continue
             val inner = item.getJSONObject("inner")
             val original = inner.optString("id") == target.wireId
             if (!original && inner.optString("type") != MessageEditCodec.TYPE_MESSAGE_EDIT) continue
@@ -223,6 +231,11 @@ internal object MessageControlOps {
             dao.rewriteSyncCopy(row.id, item.put("inner", inner.put("body", rewritten)).toString())
         }
     }
+
+    /** Whether this account wrote [row]: it travels under its local id, or, written on another device of ours, it is filed under our DID in the chat. */
+    private suspend fun isOurs(dao: MessageDao, row: MessageEntity): Boolean = row.wireId == row.id ||
+        dao.syncCopyOwnGroupDid(row.conversationId) == row.wireSenderId ||
+        dao.syncCopyParticipants(row.conversationId)?.let { row.wireSenderId in ConversationMapper.currentUserIds(it) } == true
 
     /**
      * Rewrites the snippet of every quote of [target] in its conversation to [snippet], or removes
