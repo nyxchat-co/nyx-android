@@ -228,6 +228,10 @@ class GroupCallAnnouncerImplTest {
                 announcer.declineRing(call.callId)
                 announcer.onLocked()
             },
+            "locked, and declined after" to { announcer, _ ->
+                announcer.onLocked()
+                announcer.declineRing(call.callId)
+            },
             "locked" to { announcer, _ -> announcer.onLocked() },
         ).forEach { (case, action) ->
             runTest {

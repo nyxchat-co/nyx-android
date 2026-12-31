@@ -137,6 +137,46 @@ class CallLinkHoldsTest {
     }
 
     @Test
+    fun `only so many declined callers are kept, and the oldest goes first`() = runTest {
+        val device = CallHarness(this)
+        val peers = (1..5).map { CallPeer("conv-$it", "did:peer:2.box-$it", "did:peer:2.them-$it", mailbox = true) }
+        for ((index, peer) in peers.withIndex()) {
+            device.receive(offer(CallIds.id("2000000$index-0000-4000-8000-000000000001")), from = peer)
+            device.handle(CallEvent.Decline)
+        }
+        device.finishOwedEffects()
+
+        assertEquals(peers.drop(1).mapTo(HashSet()) { it.ourDid }, device.holds())
+    }
+
+    @Test
+    fun `a lock keeps no declined offer and no link`() = runTest {
+        val ways = listOf<Pair<String, suspend CallHarness.() -> Unit>>(
+            "locked after the decline" to {
+                handle(CallEvent.Decline)
+                handle(CallEvent.AppLocked)
+            },
+            // The ring outlives the lock, and what is declined there leaves nothing
+            "declined on the ring a lock left" to {
+                environment.closeKeys()
+                handle(CallEvent.SessionClosed)
+                handle(CallEvent.Decline)
+            },
+        )
+        for ((case, run) in ways) {
+            val device = CallHarness(this)
+            device.receive(offer(CallIds.MID_ID), from = mailboxBob)
+            device.run()
+            // What the lock holds back until the keys open
+            device.environment.openKeys()
+            device.handle(CallEvent.LockStateChanged)
+            device.finishOwedEffects()
+
+            assertEquals(case, emptySet<String>(), device.holds())
+        }
+    }
+
+    @Test
     fun `the holds print no DID`() {
         assertEquals("LinkHolds(…)", LinkHolds(setOf("did:peer:2.x")).toString())
     }

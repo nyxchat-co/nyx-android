@@ -142,6 +142,33 @@ class CallManagerIncomingTest {
     }
 
     @Test
+    fun `a call back that takes a kept offer asks for the IP once and shows the camera as it runs`() = runTest {
+        class Row(val theirs: CallMedia, val ours: CallMedia, val camera: Boolean)
+        val mailbox = BOB.copy(mailbox = true)
+        for (row in listOf(Row(CallMedia.VIDEO, CallMedia.VIDEO, true), Row(CallMedia.AUDIO, CallMedia.VIDEO, false), Row(CallMedia.VIDEO, CallMedia.AUDIO, false))) {
+            val case = "their ${row.theirs}, our ${row.ours}"
+            // Given their declined call
+            val device = CallHarness(this)
+            device.receive(offer(CallIds.LOW_ID, row.theirs), from = mailbox)
+            device.handle(CallEvent.Decline)
+            device.take()
+
+            // When the person calls back, past the warning
+            check(device.handle(CallEvent.StartCall(mailbox, row.ours, warned = true)))
+            device.effects.filterIsInstance<CallEffect.CheckPack>().lastOrNull()?.let { device.handle(CallEvent.PackChecked(it.token, packed = true)) }
+            device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+
+            // Then nothing asks about the address again
+            assertEquals(case, CallPhase.ACCEPTING, device.state.phase)
+            assertFalse(case, device.state.asksAddress)
+            assertTrue(case, device.effects.none { it == CallEffect.RaiseFullScreenRing })
+            // and the screen says what the camera does
+            assertEquals(case, row.camera, device.state.call?.cameraEnabled)
+            assertEquals(case, row.camera, device.effects.filterIsInstance<CallEffect.CreateAnswer>().single().cameraEnabled)
+        }
+    }
+
+    @Test
     fun `no candidate of this phone leaves before the answer does`() = runTest {
         // Given an answer being made, and a candidate the engine gathered for it already
         val device = CallHarness(this)
@@ -547,6 +574,7 @@ class CallManagerIncomingTest {
             Row("past their ring", answers = false, callAfterMs = CallConstants.OFFER_TTL_MS),
             Row("they gave up", answers = false, meanwhile = { receive(CallSignal.End(CallIds.LOW_ID, 3, CallEndReason.CANCELLED)) }),
             Row("the session closed", answers = false, meanwhile = { handle(CallEvent.SessionClosed) }),
+            Row("the app locked", answers = false, meanwhile = { handle(CallEvent.AppLocked) }),
         )
         for (row in rows) {
             // Given

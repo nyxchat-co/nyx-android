@@ -192,7 +192,8 @@ the next at once; those after it wait as always.
   here. Until the ring's deadline, 60 s once "Answer" was tapped, the callee keeps a declined offer it has read, with the caller's
   candidates, in memory: a call back
   meets it (see "Glare"), the same offer and its wake ring nothing and post no notice, and a mailbox link stays open as long as for
-  a missed ring. A closing session drops it. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
+  a missed ring. One offer is kept per chat and four in all, the oldest going first; a lock or a closed session drops them, and
+  nothing is kept of a decline made on a locked app. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
   was tapped and before the answer has gone out is filed as failed here, and the caller is told nothing either.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
   upgrading an audio call is a `renegotiate{media}` and the other side answers `recvonly` until its own user

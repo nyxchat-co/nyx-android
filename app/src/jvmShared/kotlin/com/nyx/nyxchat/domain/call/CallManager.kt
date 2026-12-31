@@ -136,6 +136,7 @@ class CallManager(
     /**
      * Offers whose ring is over here while their caller may still ring, by conversation: a declined call, or one whose ring was over when
      * its offer came. A call back to that caller meets theirs, and their mailbox link stays as long as it would have while ringing.
+     * A lock and a closed session drop them all, and past [MAX_FILED_OFFERS] the oldest goes.
      */
     private val filedOffers = LinkedHashMap<String, HeldOffer>()
     private val pendingWrites = ArrayDeque<PendingWrite>()
@@ -671,8 +672,7 @@ class CallManager(
     private suspend fun sessionClosed(): Boolean {
         val released = heldOffer != null
         releaseHeldOffer()
-        filedOffers.clear()
-        cancel(Timer.FILED_OFFER)
+        dropFiledOffers()
         takeBack()
         val record = current
         return when {
@@ -695,6 +695,7 @@ class CallManager(
     }
 
     private fun appLocked(): Boolean {
+        dropFiledOffers()
         takeBack(appLock = true)
         // The PIN that opened the app for that answer does not count for the next one
         rings.ended?.takeIf { it.end == GenericRing.CONSENTED }?.end = GenericRing.MISSED
@@ -838,9 +839,18 @@ class CallManager(
         }
     }
 
+    /** Keeps [held], latest last. Nothing is kept on a locked app: no offer and no link stays over a lock. */
     private fun file(held: HeldOffer) {
+        if (!environment.sessionUsable()) return
+        filedOffers.remove(held.peer.conversationId)
         filedOffers[held.peer.conversationId] = held
+        if (filedOffers.size > MAX_FILED_OFFERS) filedOffers.remove(filedOffers.keys.first())
         armFiledOffers()
+    }
+
+    private fun dropFiledOffers() {
+        filedOffers.clear()
+        cancel(Timer.FILED_OFFER)
     }
 
     /** [record] is declined before any answer of ours: its offer and the caller's candidates are filed [until] their ring is over. */
@@ -1786,6 +1796,9 @@ class CallManager(
         const val TAG = "CallManager"
 
         /** How much longer the caller rings than the callee. */
+        /** How many callers' offers are kept at once: more than ring within one ring's time by chance. */
+        const val MAX_FILED_OFFERS = 4
+
         const val ANSWERED_EXTRA_MS = CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS
 
         /** How often a timer re-reads the monotonic clock, so a deadline passed in deep sleep fires soon after waking. */
