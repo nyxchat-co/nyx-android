@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">Você pode mudar a qualquer momento em Configurações, em Nível de privacidade.</string>
     <string name="privacy_setup_continue">Continuar</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">Não é possível conectar com privacidade</string>
+    <string name="tor_offer_body">Há alguns minutos o Nyx não consegue se conectar de forma privada. Suas mensagens estão aguardando e serão enviadas quando ele se conectar.</string>
+    <string name="tor_offer_switch_body">Você pode mudar para Padrão e enviá-las agora. Assim, nosso servidor e sua rede poderão ver de onde você se conecta. As mensagens continuam criptografadas de ponta a ponta.</string>
+    <string name="tor_offer_main_device">O nível de privacidade é definido no seu dispositivo principal.</string>
+    <string name="tor_offer_wait">Continuar esperando</string>
+    <string name="tor_offer_switch">Mudar para Padrão</string>
+    <string name="tor_offer_privacy_settings">Privacidade</string>
+    <string name="tor_offer_return_row">Você está no Padrão. Voltar para Médio</string>
+
 </resources>

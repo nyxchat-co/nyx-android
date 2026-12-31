@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">언제든지 설정의 개인정보 보호 수준에서 바꿀 수 있습니다.</string>
     <string name="privacy_setup_continue">계속</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">비공개로 연결할 수 없음</string>
+    <string name="tor_offer_body">Nyx가 몇 분째 비공개 경로로 연결하지 못하고 있습니다. 메시지는 대기 중이며 연결되면 전송됩니다.</string>
+    <string name="tor_offer_switch_body">표준으로 전환하면 지금 보낼 수 있습니다. 이 경우 당사 서버와 사용 중인 네트워크가 어디에서 접속하는지 볼 수 있습니다. 메시지는 계속 종단 간 암호화됩니다.</string>
+    <string name="tor_offer_main_device">개인정보 보호 수준은 기본 기기에서 설정합니다.</string>
+    <string name="tor_offer_wait">기다리기</string>
+    <string name="tor_offer_switch">표준으로 전환</string>
+    <string name="tor_offer_privacy_settings">개인정보 보호 설정</string>
+    <string name="tor_offer_return_row">현재 표준 수준입니다. 중간으로 돌아가기</string>
+
 </resources>

@@ -156,8 +156,6 @@ class ObserveMainTorNoticeUseCase internal constructor(
 
     operator fun invoke(): StateFlow<MainTorNotice?> = notice
 
-    private fun AppVisibility.foreground(): Flow<Boolean> = merge(flowOf(Unit), starts, stops).map { isVisible() }
-
     /** What [wait] says now and, while its debt grows, at each point where that changes. */
     private suspend fun FlowCollector<MainTorNotice?>.words(wait: TorWait) {
         if (!wait.seeking) {
@@ -182,3 +180,6 @@ class ObserveMainTorNoticeUseCase internal constructor(
         const val NANOS_PER_MS = 1_000_000L
     }
 }
+
+/** Whether the app is visible, now and on each change. */
+internal fun AppVisibility.foreground(): Flow<Boolean> = merge(flowOf(Unit), starts, stops).map { isVisible() }

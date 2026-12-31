@@ -72,11 +72,20 @@ class SetPrivacyLevelUseCase @Inject constructor(
     val switching: Flow<Boolean> = waiting.map { it > 0 }.distinctUntilChanged()
 
     /** The person's own change of the level, from Settings. The account's other devices are told of it. */
-    suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult {
-        val from = level
+    suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target) { change(target) })
+
+    /**
+     * As [invoke], for a tap that was offered at [expected]: the level is compared once no other change can
+     * land, so one that did in between stands. Null when it did.
+     */
+    suspend fun ifStill(expected: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult? = changeByThePerson(expected, target) {
+        if (level == expected) change(target) else null
+    }
+
+    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, step: suspend () -> PrivacyLevelResult?): PrivacyLevelResult? {
         // The account's level is the floor of a linked device: it takes a raise, and the main device is where a lowering is made
         if (target.ordinal < from.ordinal && !devices.get().isMain()) return PrivacyLevelResult.NOT_CHANGED
-        val result = serialized { change(target) }
+        val result = serialized(step)
         if (from != target && (result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED)) sync.get().settingsChanged(level = target.name.lowercase(Locale.ROOT))
         return result
     }

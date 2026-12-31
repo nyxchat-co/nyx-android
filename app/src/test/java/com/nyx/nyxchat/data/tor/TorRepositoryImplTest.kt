@@ -34,7 +34,7 @@ class TorRepositoryImplTest {
     private fun repository(): TorRepositoryImpl {
         whenever(controller.status).thenReturn(status)
         whenever(controller.route).thenReturn(route)
-        return TorRepositoryImpl(controller, store)
+        return TorRepositoryImpl(controller, store, FakeTorNetwork())
     }
 
     private val screen = TorScreen()
