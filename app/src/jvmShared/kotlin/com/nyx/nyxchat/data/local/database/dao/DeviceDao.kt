@@ -205,6 +205,19 @@ abstract class DeviceDao {
     )
     abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
 
+    /**
+     * The note of a moved root ([MOVED_ROOT_SCOPE]) goes when the chat it leads to is gone: the one whose new DID no chat names and no
+     * later note starts from. So a chain goes from its end, one note at each call.
+     */
+    @Query(
+        "DELETE FROM sync_revs WHERE scope >= '$MOVED_ROOT_SCOPE' AND scope < 'moved-root;' " +
+            "AND NOT EXISTS (SELECT 1 FROM conversations WHERE instr(participants, substr(sync_revs.scope, instr(sync_revs.scope, ' ') + 1)) > 0) " +
+            "AND NOT EXISTS (SELECT 1 FROM group_members WHERE is_self = 1 AND group_did = substr(sync_revs.scope, instr(sync_revs.scope, ' ') + 1)) " +
+            "AND NOT EXISTS (SELECT 1 FROM sync_revs AS later WHERE later.scope >= '$MOVED_ROOT_SCOPE' || substr(sync_revs.scope, instr(sync_revs.scope, ' ') + 1) || ' ' " +
+            "AND later.scope < '$MOVED_ROOT_SCOPE' || substr(sync_revs.scope, instr(sync_revs.scope, ' ') + 1) || '!')",
+    )
+    abstract suspend fun removeMovedRootsOfGoneChats()
+
     /** The marks of new chats whose chat is gone go with it. */
     @Query("DELETE FROM sync_revs WHERE scope >= '$NEW_CHAT_SCOPE' AND scope < 'new-chat;' AND substr(scope, length('$NEW_CHAT_SCOPE') + 1) NOT IN (SELECT id FROM conversations)")
     abstract suspend fun removeMarksOfGoneChats()

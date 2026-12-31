@@ -493,6 +493,7 @@ class SyncOutbox internal constructor(
                 dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeMarksOfGoneChats()
+                dao.removeMovedRootsOfGoneChats()
                 for (device in dao.ownDevices()) {
                     if (only != null && device.id != only) continue
                     if (!deliver(device, taken, from = reach?.mailbox)) break
@@ -663,8 +664,10 @@ class SyncOutbox internal constructor(
 
     /** [report] is the row of the report among [rows] that keeps the rules, if there is one. */
     private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String, dial: Boolean = true, report: Long? = null): Boolean {
-        for (batch in batches(rows)) {
-            val body = JSONObject().put("items", org.json.JSONArray(batch.map(::wireItem)))
+        // A report under the rules is one that is stamped, or the one of them that leaves now, which this pass may only just have stamped
+        val filled = rows.filter { isKeysReport(it) && (it.id == report || JSONObject(it.item).has(NOT_BEFORE)) }.mapTo(HashSet()) { it.id }
+        for (batch in batches(rows, filled)) {
+            val body = JSONObject().put("items", org.json.JSONArray(batch.map { wireItem(it, it.id in filled) }))
             val envelope = DeviceFrames.frameOf(SyncWire.TYPE, body.toString(), ourDid, peerDid)
             val result = wire.send(envelope, ourDid, peerDid, dial)
             if (batch.any { it.id == report } && result in MAY_HAVE_LEFT) holdReports(ourDid)
@@ -677,10 +680,10 @@ class SyncOutbox internal constructor(
         return true
     }
 
-    /** The item of [row] as it is sent: without what is kept with it here, and a report filled to the size of a full one. */
-    private fun wireItem(row: SyncOutboxEntity): JSONObject {
+    /** The item of [row] as it is sent: without what is kept with it here, and with [filled] as large as a full report. */
+    private fun wireItem(row: SyncOutboxEntity, filled: Boolean): JSONObject {
         val item = JSONObject(row.item).apply { LOCAL_KEYS.forEach(::remove) }
-        return if (isKeysReport(row)) LinkItems.filled(item) else item
+        return if (filled) LinkItems.filled(item) else item
     }
 
     private fun isKeysReport(row: SyncOutboxEntity): Boolean = (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
@@ -701,11 +704,12 @@ class SyncOutbox internal constructor(
         return lists.lists.map { list -> LinkItems.lists(OwnLists(listOf(list), lists.spares.filter { it.root == list.root })) }
     }
 
-    private fun batches(rows: List<SyncOutboxEntity>): List<List<SyncOutboxEntity>> {
+    /** [filled] are the rows that leave as large as a full report. */
+    private fun batches(rows: List<SyncOutboxEntity>, filled: Set<Long>): List<List<SyncOutboxEntity>> {
         val batches = mutableListOf<MutableList<SyncOutboxEntity>>()
         var size = 0
         for (row in rows) {
-            val length = if (isKeysReport(row)) maxOf(row.item.length, LinkItems.FULL_REPORT_BYTES) else row.item.length
+            val length = if (row.id in filled) maxOf(row.item.length, LinkItems.FULL_REPORT_BYTES) else row.item.length
             if (batches.isEmpty() || size + length > BATCH_BYTES || batches.last().size >= SyncWire.MAX_ITEMS) {
                 batches += mutableListOf<SyncOutboxEntity>()
                 size = 0

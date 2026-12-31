@@ -88,7 +88,7 @@ class DidRebindScheduler @Inject constructor(
         var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
             val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0
-            if ((waiting == 0 || !mode.isOn()) && !preferences.getString(KEY_NEXT_MINT).isNullOrEmpty()) preferences.putString(KEY_NEXT_MINT, "")
+            if (waiting == 0 || !mode.isOn()) forgetMintWait()
             when {
                 waiting == 0 -> delay(SETTLE_EVERY_MS)
                 mode.isOn() -> mintOnSchedule(waiting)
@@ -101,18 +101,49 @@ class DidRebindScheduler @Inject constructor(
     }
 
     private suspend fun mintOnSchedule(waiting: Int) {
+        preferences.getString(KEY_MINT_OWED)?.toLongOrNull()?.let { return mintOwed(it) }
         val now = System.currentTimeMillis()
         val kept = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
-        val due = when {
-            kept == null -> now + gapMs(waiting, random.nextDouble()).coerceIn(MIN_MINT_GAP_MS, LONGEST_GAP_MS)
-            // Overdue: the session has just opened, and a mailbox made beside its first dials would be tied to them
-            kept <= now -> now + OVERDUE_MIN_MS + (OVERDUE_SPREAD_MS * random.nextDouble()).toLong()
-            else -> kept
+        // Overdue: the session has just opened, and a mailbox made beside its first dials would be tied to them
+        if (kept != null && kept <= now) {
+            val owed = OVERDUE_MIN_MS + (OVERDUE_SPREAD_MS * random.nextDouble()).toLong()
+            preferences.putString(KEY_NEXT_MINT, "")
+            return mintOwed(owed)
         }
-        if (due != kept) preferences.putString(KEY_NEXT_MINT, due.toString())
+        val due = kept ?: (now + gapMs(waiting, random.nextDouble()).coerceIn(MIN_MINT_GAP_MS, LONGEST_GAP_MS)).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
         delay(due - now)
+        mint()
+    }
+
+    /**
+     * Counts [owed], the time the app still has to be open, down while this session is, and mints shortly after it is used up. A session
+     * takes off at least [SESSION_TAKES_MS], so that short ones get there too.
+     */
+    private suspend fun mintOwed(owed: Long) {
+        val atStart = owed.coerceIn(0L, OVERDUE_MIN_MS + OVERDUE_SPREAD_MS)
+        fun left(open: Long) = (atStart - maxOf(open, SESSION_TAKES_MS)).coerceAtLeast(0L)
+        var open = 0L
+        preferences.putString(KEY_MINT_OWED, left(open).toString())
+        while (left(open) > 0L) {
+            val step = (atStart - open).coerceAtMost(SETTLE_EVERY_MS)
+            delay(step)
+            if (!mode.isOn()) return
+            open += step
+            preferences.putString(KEY_MINT_OWED, left(open).toString())
+        }
+        delay(AFTER_USED_MIN_MS + (AFTER_USED_SPREAD_MS * random.nextDouble()).toLong())
+        mint()
+    }
+
+    private suspend fun mint() {
         guarded { minter.mintAll(1) }
-        preferences.putString(KEY_NEXT_MINT, "")
+        forgetMintWait()
+    }
+
+    private fun forgetMintWait() {
+        for (key in listOf(KEY_NEXT_MINT, KEY_MINT_OWED)) {
+            if (!preferences.getString(key).isNullOrEmpty()) preferences.putString(key, "")
+        }
     }
 
     /** The due time kept under [key]; none when it lies further ahead than any gap is, which a clock set back leaves. */
@@ -148,12 +179,22 @@ class DidRebindScheduler @Inject constructor(
         const val KEY_NEXT_MINT = "device_next_new_mint_at"
         const val KEY_EARLIER_MINT = "device_next_mint_at"
 
+        /** The time the app still has to be open before a mint that was overdue is made. */
+        const val KEY_MINT_OWED = "device_new_mint_owed_ms"
+
         /** No wait for a new chat's mailbox is drawn shorter than this. */
         const val MIN_MINT_GAP_MS = 30L * 60 * 1000
 
-        /** How long a mint that was overdue when the session opened waits: at least this, and up to the spread more. */
+        /** The time the app has to be open before a mint that was overdue when a session opened: at least this, and up to the spread more. */
         const val OVERDUE_MIN_MS = 5L * 60 * 1000
         const val OVERDUE_SPREAD_MS = 35L * 60 * 1000
+
+        /** The least a session takes off the time owed. */
+        const val SESSION_TAKES_MS = 3L * 60 * 1000
+
+        /** How long after the time owed is used up, or after the session opened with it used up, the mint follows. */
+        const val AFTER_USED_MIN_MS = 30L * 1000
+        const val AFTER_USED_SPREAD_MS = 90L * 1000
         const val SETTLE_EVERY_MS = 15_000L
         const val MAX_MINT_WAIT_MS = 60L * 60 * 1000
         const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000

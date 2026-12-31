@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -95,5 +96,18 @@ class RoomChatSetupsTest {
 
         assertEquals(1L, database.deviceDao().revOf("${NEW_CHAT_SCOPE}kept"))
         assertEquals(null, database.deviceDao().revOf("${NEW_CHAT_SCOPE}gone"))
+    }
+
+    @Test
+    fun `the note of a moved root goes with the chat it leads to`() = runTest {
+        chat("kept")
+        val dao = database.deviceDao()
+        val notes = listOf("did:a did:b", "did:b did:peer:our-kept", "did:c did:d", "did:d did:gone")
+        notes.forEach { dao.putRev(SyncRevEntity("$MOVED_ROOT_SCOPE$it", 1)) }
+
+        // One link of a chain at a time, from its end
+        repeat(2) { dao.removeMovedRootsOfGoneChats() }
+
+        assertEquals(listOf(true, true, false, false), notes.map { dao.revOf("$MOVED_ROOT_SCOPE$it") != null })
     }
 }

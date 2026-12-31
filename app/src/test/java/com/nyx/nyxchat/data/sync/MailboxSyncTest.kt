@@ -659,15 +659,30 @@ class MailboxSyncTest {
     }
 
     @Test
-    fun `a report is filled to the size of a full one, and what is kept with it stays here`() = runTest {
+    fun `a report under the rules is filled to the size of a full one, and one under none goes as it is, beside the others`() = runTest {
         pairWith(otherIsMain = true)
-        val outbox = outbox(SyncRoutes.LinkPair)
+        val below = outbox(SyncRoutes.LinkPair)
+        fun sent() = wire.sent.map { frame ->
+            val items = JSONObject(frame.envelope).getString("body").let(::JSONObject).getJSONArray("items")
+            (0 until items.length()).map { items.getJSONObject(it) }
+        }.also { wire.sent.clear() }
 
-        outbox.queueFor("d1", listOf(LinkItems.deviceKeys(DeviceKeys("did:peer:r1", "did:peer:d1", ByteArray(32), emptyList()))))
+        below.queueFor("d1", listOf(report("did:peer:r1", "did:peer:d1"), report("did:peer:r2", "did:peer:d2")))
+        assertEquals(listOf(listOf(false, false)), sent().map { frame -> frame.map { it.has("pad") } })
 
-        val sent = JSONObject(wire.sent.single().envelope).getString("body").let(::JSONObject).getJSONArray("items").getJSONObject(0)
-        assertEquals(LinkItems.FULL_REPORT_BYTES, sent.toString().length)
-        assertEquals(setOf("t", "root", "did", "ik", "bundles", "pad"), sent.keys().asSequence().toSet())
+        // Of a mailbox, so under the rules below Maximum too
+        below.queueQuietFor("d1", listOf(report("did:peer:r3")))
+        now += DAY
+        below.flush()
+        // Queued under none, and leaving at Maximum by the pass that first stamps it
+        below.queueQuietFor("d1", listOf(report("did:peer:r4", "did:peer:d4")))
+        now += DAY
+        outbox(twoChats).flush()
+
+        for (item in sent().map { it.single() }) {
+            assertEquals(item.getString("root"), LinkItems.FULL_REPORT_BYTES, item.toString().length)
+            assertEquals(setOf("t", "root", "did", "ik", "bundles", "pad"), item.keys().asSequence().toSet())
+        }
     }
 
     @Test

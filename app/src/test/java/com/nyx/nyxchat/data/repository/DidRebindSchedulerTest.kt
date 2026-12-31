@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.devices.DeviceMinter
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -179,42 +180,113 @@ class DidRebindSchedulerTest {
         }
     }
 
+    private class Store(vararg kept: Pair<String, String>) : AutoDownloadPreferences {
+        val values = mutableMapOf(*kept)
+
+        override fun getString(key: String) = values[key]
+
+        override fun putString(key: String, value: String) {
+            values[key] = value
+        }
+
+        fun owed() = values[DidRebindScheduler.KEY_MINT_OWED]?.toLongOrNull()
+    }
+
+    private val atMaximum = object : MaxAnonymityMode {
+        override fun isOn() = true
+
+        override val isLevelChosen = true
+    }
+
+    /** A scheduler of a linked device with one new chat that waits for its mailbox. */
+    private suspend fun TestScope.linked(store: Store, minter: DeviceMinter): DidRebindScheduler {
+        val sender: DidRebindSender = mock()
+        whenever(sender.waiting()).thenReturn(0)
+        whenever(sender.arrivals()).thenReturn(emptyFlow())
+        return DidRebindScheduler(sender, store, minter, atMaximum, backgroundScope)
+    }
+
+    private suspend fun oneWaits(): DeviceMinter = mock<DeviceMinter>().also { whenever(it.pending()).thenReturn(1) }
+
+    private fun TestScope.open(scheduler: DidRebindScheduler, time: Long) {
+        scheduler.start()
+        testScheduler.advanceTimeBy(time)
+        testScheduler.runCurrent()
+    }
+
     @Test
-    fun `a mint overdue when the session opens waits some minutes more, and no wait is drawn under half an hour`() = runTest {
-        val minute = 60L * 1000
-        for ((kept, shortest, longest) in listOf(
-            Triple((System.currentTimeMillis() - 1).toString(), DidRebindScheduler.OVERDUE_MIN_MS, DidRebindScheduler.OVERDUE_MIN_MS + DidRebindScheduler.OVERDUE_SPREAD_MS),
-            Triple("", DidRebindScheduler.MIN_MINT_GAP_MS, DidRebindScheduler.LONGEST_GAP_MS),
-        )) {
-            val store = mutableMapOf(DidRebindScheduler.KEY_NEXT_MINT to kept, DidRebindScheduler.KEY_EARLIER_MINT to "1")
-            val preferences = object : AutoDownloadPreferences {
-                override fun getString(key: String) = store[key]
+    fun `no wait for a new chat's mailbox is drawn under half an hour, and an overdue one becomes time the app has to be open`() = runTest {
+        val fresh = Store(DidRebindScheduler.KEY_EARLIER_MINT to "1")
+        val before = System.currentTimeMillis()
+        linked(fresh, oneWaits()).also { open(it, 1) }.stop()
+        assertTrue(fresh.values.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong() - before >= 30 * MINUTE)
+        assertEquals("", fresh.values[DidRebindScheduler.KEY_EARLIER_MINT])
 
-                override fun putString(key: String, value: String) {
-                    store[key] = value
-                }
-            }
-            val mode = object : MaxAnonymityMode {
-                override fun isOn() = true
+        val overdue = Store(DidRebindScheduler.KEY_NEXT_MINT to (before - 1).toString())
+        val minter = oneWaits()
+        linked(overdue, minter).also { open(it, 1) }.stop()
+        // Drawn from 5 to 40 minutes, the 3 this session takes off at least already gone
+        assertTrue("${overdue.owed()}", overdue.owed()!! in 2 * MINUTE..37 * MINUTE)
+        assertEquals("", overdue.values[DidRebindScheduler.KEY_NEXT_MINT])
+        verify(minter, never()).mintAll(1)
+    }
 
-                override val isLevelChosen = true
-            }
-            val sender: DidRebindSender = mock()
-            whenever(sender.waiting()).thenReturn(0)
-            whenever(sender.arrivals()).thenReturn(emptyFlow())
-            val minter: DeviceMinter = mock()
-            whenever(minter.pending()).thenReturn(1)
-            val scheduler = DidRebindScheduler(sender, preferences, minter, mode, backgroundScope)
+    @Test
+    fun `the time owed is counted down while the session is open, and the mint follows half a minute to two after it is used up`() = runTest {
+        val store = Store(DidRebindScheduler.KEY_MINT_OWED to (10 * MINUTE).toString())
+        val minter = oneWaits()
+        val scheduler = linked(store, minter)
 
-            val before = System.currentTimeMillis()
-            scheduler.start()
-            runCurrent()
+        open(scheduler, 8 * MINUTE)
+        scheduler.stop()
+        assertEquals(2 * MINUTE, store.owed())
 
-            val due = store.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong()
-            assertTrue("kept '$kept': ${(due - before) / minute} min", due - before in shortest..longest + minute)
-            assertEquals("", store[DidRebindScheduler.KEY_EARLIER_MINT])
-            verify(minter, never()).mintAll(1)
+        // Less is left than a session takes off: used up as this one opens
+        open(scheduler, 29_000)
+        verify(minter, never()).mintAll(1)
+        testScheduler.advanceTimeBy(91_001)
+        verify(minter).mintAll(1)
+        assertEquals("", store.values[DidRebindScheduler.KEY_MINT_OWED])
+        scheduler.stop()
+    }
+
+    @Test
+    fun `short sessions get there too, each taking off at least three minutes`() = runTest {
+        val store = Store(DidRebindScheduler.KEY_MINT_OWED to (40 * MINUTE).toString())
+        val minter = oneWaits()
+        val scheduler = linked(store, minter)
+
+        repeat(13) {
+            open(scheduler, 1_000)
             scheduler.stop()
         }
+        assertEquals(1 * MINUTE, store.owed())
+        verify(minter, never()).mintAll(1)
+
+        open(scheduler, 121_000)
+        verify(minter).mintAll(1)
+        scheduler.stop()
+    }
+
+    @Test
+    fun `a time owed of more than forty minutes counts as forty, and it goes once no chat waits`() = runTest {
+        val long = Store(DidRebindScheduler.KEY_MINT_OWED to (600 * MINUTE).toString())
+        val minter = oneWaits()
+        val scheduler = linked(long, minter)
+        open(scheduler, 40 * MINUTE + 29_000)
+        verify(minter, never()).mintAll(1)
+        testScheduler.advanceTimeBy(91_001)
+        verify(minter).mintAll(1)
+        scheduler.stop()
+
+        val stale = Store(DidRebindScheduler.KEY_MINT_OWED to "1000")
+        val none: DeviceMinter = mock()
+        whenever(none.pending()).thenReturn(0)
+        linked(stale, none).also { open(it, 1) }.stop()
+        assertEquals("", stale.values[DidRebindScheduler.KEY_MINT_OWED])
+    }
+
+    private companion object {
+        const val MINUTE = 60L * 1000
     }
 }

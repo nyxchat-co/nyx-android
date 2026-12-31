@@ -123,8 +123,9 @@ ended if it cannot finish, when the pair's own link comes up.
 A linked device writes each chat from a DID of its own under the account's DID there, and at Maximum that DID is a mailbox. It
 makes one only for a chat made after the link (or a group joined again since), never because something arrived: not at the join
 and not when the main device's `contact` item comes. A direct chat that still waited for its acceptance at the link counts as
-made after it. Such chats are made one at a time on the schedule of the chat moves, with no gap drawn under 30 minutes; one that
-was already due when the session opened waits 5 to 40 minutes more. The chats the link brought get no mailbox there by
+made after it. Such chats are made one at a time on the schedule of the chat moves, with no gap drawn under 30 minutes. For one
+that was already due when the session opened, 5 to 40 minutes are drawn once, as time the app still has to be open: it is counted
+down across sessions, each taking off at least 3 minutes, and once it is used up the mint follows 30 to 120 seconds later. The chats the link brought get no mailbox there by
 themselves, and a mailbox already made stays. How a device tells the two apart is its own: the reference app keeps a mark beside
 each chat it was told of after the link.
 
@@ -138,16 +139,17 @@ these rules whatever the level is when it leaves:
 - it goes when the link of the pair comes up by itself (at a connection, where the pair is no mailbox): not on the first link-up
   since the app started, not on one a wake caused, and not on the first after the person had the link dialled.
 
-Every `device-keys` item is filled with a member `pad` to 32,768 bytes of JSON, so its size does not tell the size of a group; a
-receiver reads the members it knows. A group larger than one item holds is still reported in several. A report that waits keeps no
+A `device-keys` item that keeps these rules is filled with a member `pad` to 32,768 bytes of JSON, so its size does not tell the
+size of a group; a receiver reads the members it knows. A group larger than one item holds is still reported in several. A report
+under no rules, made and sent below Maximum, is not filled. A report that waits keeps no
 sign-out and no level change waiting.
 
 The session the main device's answer starts on a new mailbox writes nothing by itself: what waits for it leaves when that
 mailbox's link next authenticates, or behind a frame the person causes in the chat.
 
-A root that moved since the linked device took it is followed: the main device keeps, locally, where its roots moved while it has
-a linked device, files the reported DID under the chat's current root and owes its contacts the new list without writing any of
-their mailboxes for it.
+A root that moved since the linked device took it is followed: the main device keeps, locally and until the chat is deleted,
+where its roots moved while it has a linked device, files the reported DID under the chat's current root and owes its contacts the
+new list without writing any of their mailboxes for it.
 
 ### A chat that is not set up
 
