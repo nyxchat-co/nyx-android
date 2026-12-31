@@ -1420,6 +1420,7 @@ s settings_title=設定
 s share_error_cannot_share=これは共有できません
 s share_target_empty_subtitle=共有できるのは有効な会話だけです。先にチャットを始めてから、もう一度共有してください。
 s share_target_empty_title=共有できる会話がありません
+s share_target_select=選択
 s share_target_title=共有先
 s site_language=ja
 s storage_actions_title=空き容量を増やす

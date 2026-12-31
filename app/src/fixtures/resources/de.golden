@@ -1420,6 +1420,7 @@ s settings_title=Einstellungen
 s share_error_cannot_share=Das lässt sich nicht teilen
 s share_target_empty_subtitle=Nur aktive Unterhaltungen können Inhalte annehmen. Starte zuerst einen Chat und teile dann erneut.
 s share_target_empty_title=Keine Unterhaltungen zum Teilen
+s share_target_select=Auswählen
 s share_target_title=Teilen mit
 s site_language=de
 s storage_actions_title=Platz schaffen

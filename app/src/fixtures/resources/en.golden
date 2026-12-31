@@ -1420,6 +1420,7 @@ s settings_title=Settings
 s share_error_cannot_share=Can't share this
 s share_target_empty_subtitle=Only active conversations can take a share. Start a chat first, then share again.
 s share_target_empty_title=No conversations to share to
+s share_target_select=Select
 s share_target_title=Share to
 s site_language=en
 s storage_actions_title=Free up space

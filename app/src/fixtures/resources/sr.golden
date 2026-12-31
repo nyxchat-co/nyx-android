@@ -1420,6 +1420,7 @@ s settings_title=Podešavanja
 s share_error_cannot_share=Ovo se ne može podeliti
 s share_target_empty_subtitle=Sadržaj mogu da prime samo aktivni razgovori. Prvo započnite ćaskanje, pa podelite ponovo.
 s share_target_empty_title=Nema razgovora za deljenje
+s share_target_select=Izaberite
 s share_target_title=Podeli sa
 s site_language=sr
 s storage_actions_title=Oslobodite prostor

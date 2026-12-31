@@ -1420,6 +1420,7 @@ s settings_title=الإعدادات
 s share_error_cannot_share=تعذّرت مشاركة هذا
 s share_target_empty_subtitle=لا تقبل المشاركة إلا المحادثات النشطة. ابدأ محادثة أولًا، ثم شارك مرة أخرى.
 s share_target_empty_title=لا توجد محادثات للمشاركة إليها
+s share_target_select=تحديد
 s share_target_title=مشاركة إلى
 s site_language=en
 s storage_actions_title=تحرير مساحة
