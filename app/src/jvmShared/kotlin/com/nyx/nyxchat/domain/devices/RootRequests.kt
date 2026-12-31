@@ -112,8 +112,9 @@ class RootRequests @Inject constructor(
      * the link pair, and what it makes on a mailbox right after, would tie the account's devices to that chat for the mediator.
      * The history is not one of these: its transfer is on the local network and registers nothing.
      *
-     * A linked device goes by the level of its main device, as far as that one has told ([MainDeviceLevel]), and not by its own,
-     * which stays up after the main device's came down. Until it has told, the ask goes and the main device decides.
+     * A linked device goes by the level of its main device, as far as that one has told or this device's own raise has made it
+     * ([MainDeviceLevel]), and not by its own, which stays up after the main device's came down. Until either, the ask goes and the
+     * main device decides.
      */
     fun refusedHere(op: String): Boolean = op in MAKES_UNDER_A_ROOT && mainLevel.level == PrivacyLevel.MAXIMUM
 

@@ -108,7 +108,7 @@ class StandardReturnTest {
         listOf(
             Case("a tap that lands after a lock", null) { usable = false },
             Case("Maximum", null, PrivacyLevel.MAXIMUM) {},
-            Case("a linked device", PrivacyLevelResult.NOT_CHANGED) { main = false },
+            Case("a linked device", PrivacyLevelResult.BELOW_MAIN) { main = false },
             Case("an unwritten lowering", PrivacyLevelResult.NOT_CHANGED) { routes.lowerFails = true },
         ).forEach { case ->
             val rig = rig()

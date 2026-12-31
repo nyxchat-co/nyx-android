@@ -139,11 +139,18 @@ with the id and time it came with; a linked device passes nothing on.
   `accept-group`, `take-code` or `show-code`. The request would go on the link pair and what the main device does with it
   on a mailbox right after, and the mediator could tie the account's devices to that chat. A linked device goes by the
   level of the main one, not by its own, which does not come down by itself: it keeps what the main device's `settings`
-  item says, a lowering too, ordered by the item's `rev`, never in a backup, and forgets it when a replaced main device
-  is confirmed. It then refuses before it sends anything and says to do it on the main device. Until it has heard a level
-  it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main device
-  whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and registers
-  nothing with the mediator.
+  item says, a lowering too, ordered by the item's `rev`, and apart from it the level the person raised the linked
+  device itself to, with the `rev` of the item that carried it. The level is the told one when its `rev` is the higher,
+  else the higher of the two. A raise the main device tells is taken over even under a `rev` below one made here, unless
+  a newer level of the main device is held. Neither is in a backup, and both are forgotten when a replaced main device is
+  confirmed. At Maximum it then refuses before it sends anything and says to do it on the main device. Until it has a
+  level it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main
+  device whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and
+  registers nothing with the mediator.
+- The main device queues a `settings` item with its level for a device it links, beside the snapshot, and after a linked
+  device's `settings` item that carries a level, applied or not, it queues one with the level in force. Nothing answers
+  that one. A main device on an older app does neither: a linked device then goes by its own raise until the main device
+  changes its level.
 - A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking
   device, which is all 1.0 sends and reads, and `group` with `inviter` (the inviter's group DID) name the invite on the
   main device, since one that came after linking has a row id of its own there. The main device accepts its own invite of

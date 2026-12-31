@@ -4,6 +4,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
@@ -67,6 +69,7 @@ class LinkDeviceUseCase @Inject constructor(
     private val outbox: SyncQueue,
     private val roots: RootChats,
     private val lists: DeviceWithdrawal,
+    private val sync: SentSync,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
 
@@ -177,6 +180,8 @@ class LinkDeviceUseCase @Inject constructor(
         if (!devices.nameOwnDevice(device.id, accept.name.ifBlank { accept.platform }, accept.platform)) return Logger.d(TAG, "A link-accept for a pair that is gone dropped")
         if (current.get()?.id != device.id) return
         _stage.compareAndSet(LinkStage.WAITING, LinkStage.PREPARING)
+        // The new device may lower no further than this one, so it is told the level. Queued first: the snapshot's send takes it along
+        sync.settingsChanged(level = env.level().name.lowercase(Locale.ROOT))
         if (!snapshots.send(device.id)) {
             Logger.w(TAG, "The snapshot of a new device could not be made")
             current.get()?.let { fail(it) }

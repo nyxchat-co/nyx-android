@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.tor.usecase
 
 import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.sync.SentSync
@@ -9,6 +10,7 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,6 +38,9 @@ enum class PrivacyLevelResult {
 
     /** What the level carries along could not be done, so the level was put back as it was. */
     FAILED,
+
+    /** A linked device asked to go below its main device's level, or does not know that level: nothing was changed. */
+    BELOW_MAIN,
 }
 
 /**
@@ -50,7 +56,8 @@ enum class PrivacyLevelResult {
  * from reading the level it leaves to the last thing it carries along. [switching] is on while one
  * runs or waits.
  *
- * A linked device cannot lower the level: the account's level is its floor ([PrivacyLevelResult.NOT_CHANGED]).
+ * A linked device goes no lower than its main device, as far as that one has told ([MainDeviceLevel]); below it, or while it has
+ * told nothing, the answer is [PrivacyLevelResult.BELOW_MAIN]. Its raise is sent to the main device, its lowering to nobody.
  *
  * A call never goes through here: it neither reads nor writes the level, and never moves the push.
  */
@@ -61,6 +68,7 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private val setStayConnected: SetStayConnectedUseCase,
     private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     private val devices: dagger.Lazy<LinkedDevices> = dagger.Lazy { MainDevice },
+    private val mainLevel: dagger.Lazy<MainDeviceLevel> = dagger.Lazy { NothingTold },
 ) : PrivacyLevelFollower {
     private val lock = Mutex()
     private val waiting = MutableStateFlow(0)
@@ -71,7 +79,7 @@ class SetPrivacyLevelUseCase @Inject constructor(
     /** Whether a change of the level runs or waits for one that runs. */
     val switching: Flow<Boolean> = waiting.map { it > 0 }.distinctUntilChanged()
 
-    /** The person's own change of the level, from Settings. The account's other devices are told of it. */
+    /** The person's own change of the level, from Settings. The account's other devices are told of it, but not of a linked device's lowering. */
     suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target) { change(target) })
 
     /**
@@ -82,16 +90,35 @@ class SetPrivacyLevelUseCase @Inject constructor(
         if (level == expected) change(target) else null
     }
 
-    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, step: suspend () -> PrivacyLevelResult?): PrivacyLevelResult? {
-        // The account's level is the floor of a linked device: it takes a raise, and the main device is where a lowering is made
-        if (target.ordinal < from.ordinal && !devices.get().isMain()) return PrivacyLevelResult.NOT_CHANGED
-        val result = serialized(step)
-        if (from != target && (result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED)) sync.get().settingsChanged(level = target.name.lowercase(Locale.ROOT))
-        return result
+    /** Whether this is a linked device for which [target] is lower than both its level and what it may go down to. */
+    suspend fun isBelowMain(target: PrivacyLevel): Boolean = target < level && !devices.get().isMain() && !mainAllows(target)
+
+    private fun mainAllows(target: PrivacyLevel): Boolean = mainLevel.get().level?.let { target >= it } == true
+
+    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, step: suspend () -> PrivacyLevelResult?): PrivacyLevelResult? = serialized {
+        val main = devices.get().isMain()
+        if (!main && target < level && !mainAllows(target)) return@serialized PrivacyLevelResult.BELOW_MAIN
+        val raise = target > level
+        val result = step()
+        val inForce = result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED
+        // A linked device's lowering is its own matter: the main device takes raises only
+        if (inForce && (if (main) from != target else raise)) tell(target, main)
+        result
+    }
+
+    private suspend fun tell(target: PrivacyLevel, main: Boolean) = withContext(NonCancellable) {
+        val rev = send(target)
+        if (!main && rev != null) mainLevel.get().raisedHere(target, rev)
     }
 
     /** A raise another device of the account made, taken over here: it is not told back. */
-    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { change(target) }
+    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { if (target > level) change(target) else PrivacyLevelResult.APPLIED }
+
+    override suspend fun tellInForce() {
+        serialized { send(level) }
+    }
+
+    private suspend fun send(level: PrivacyLevel): Long? = sync.get().settingsChanged(level = level.name.lowercase(Locale.ROOT))
 
     private suspend fun <T> serialized(block: suspend () -> T): T {
         waiting.update { it + 1 }
@@ -129,6 +156,14 @@ class SetPrivacyLevelUseCase @Inject constructor(
         override fun observe() = emptyFlow<List<AccountDevice>>()
 
         override suspend fun isMain() = true
+    }
+
+    private object NothingTold : MainDeviceLevel {
+        override val level: PrivacyLevel? = null
+
+        override fun remember(level: PrivacyLevel, rev: Long) = false
+
+        override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit
     }
 
     private companion object {

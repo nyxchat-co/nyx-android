@@ -69,6 +69,7 @@ fun TorSettingsScreen(
         onPrivacyLevelSelected = viewModel::onPrivacyLevelSelected,
         onLevelConfirm = viewModel::onLevelConfirmed,
         onLevelDismiss = viewModel::onLevelDismissed,
+        onLowerOnMainDismiss = viewModel::onLowerOnMainDismissed,
         onAdvancedClick = onAdvancedClick,
         modifier = modifier,
     )
@@ -103,6 +104,7 @@ internal fun TorSettingsContent(
     modifier: Modifier = Modifier,
     onLevelConfirm: () -> Unit = {},
     onLevelDismiss: () -> Unit = {},
+    onLowerOnMainDismiss: () -> Unit = {},
 ) {
     BackupScaffold(
         modifier = modifier,
@@ -132,6 +134,12 @@ internal fun TorSettingsContent(
     state.pendingLevel?.let { level ->
         BottomSheetModal(title = stringResource(R.string.max_anonymity_title), onDismiss = onLevelDismiss) {
             MaxAnonymityOptions(entering = level.maxAnonymity, onConfirm = onLevelConfirm, onCancel = onLevelDismiss)
+        }
+    }
+
+    if (state.showLowerOnMain) {
+        BottomSheetModal(title = stringResource(R.string.privacy_level_title), onDismiss = onLowerOnMainDismiss) {
+            LowerOnMainNote(onClose = onLowerOnMainDismiss)
         }
     }
 }
@@ -275,6 +283,36 @@ internal fun MaxAnonymityOptions(
             text = stringResource(R.string.max_anonymity_cancel),
             onClick = onCancel,
             fillMaxWidth = true,
+            size = ButtonSize.Medium,
+        )
+    }
+}
+
+/** Why a linked device cannot take the level it picked, and the way out of the sheet. */
+@Composable
+internal fun LowerOnMainNote(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    // A computer's main device is a phone
+    @StringRes message: Int = R.string.privacy_lower_on_main,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimensions.spacingSmall),
+        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
+    ) {
+        Text(
+            text = stringResource(message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            modifier = Modifier.padding(bottom = Dimensions.sectionGap - Dimensions.spacingMedium),
+        )
+        GlassButton(
+            text = stringResource(R.string.button_close),
+            onClick = onClose,
+            fillMaxWidth = true,
+            icon = null,
             size = ButtonSize.Medium,
         )
     }

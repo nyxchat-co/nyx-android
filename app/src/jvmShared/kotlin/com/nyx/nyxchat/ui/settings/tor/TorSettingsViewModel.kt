@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.settings.tor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.push.usecase.GetBackgroundDeliverySettingUseCase
 import com.nyx.nyxchat.domain.push.usecase.ObserveDistributorInstalledUseCase
@@ -89,6 +90,8 @@ data class TorSettingsUiState(
     val isSwitchingRoute: Boolean = false,
     /** The level waiting for a confirmation: only a move into or out of maximum asks. */
     val pendingLevel: PrivacyLevel? = null,
+    /** A linked device picked a level below its main device's: the screen says where to lower it first. */
+    val showLowerOnMain: Boolean = false,
     /** The Maximum level was entered and the system may freeze the app: the screen sends the person to the app's settings once. */
     val batteryPromptPending: Boolean = false,
     /** How many of the existing direct chats have moved, how many there are, and how many wait for the contact to answer; [chatsQuiet] says the rest are tried on without one, [chatsBack] says the move is back to the main account. */
@@ -298,10 +301,30 @@ class TorSettingsViewModel @Inject constructor(
         if (state.isSwitchingRoute || level == state.privacyLevel) return
         if (level.torForAll && !state.torForAllAvailable) return
         if (level.maxAnonymity || state.privacyLevel.maxAnonymity) {
-            _uiState.update { it.copy(pendingLevel = level, notice = null) }
+            askToConfirm(level)
             return
         }
         applyLevel(level)
+    }
+
+    /** The sheet that asks before a move into or out of maximum; a linked device that may not go that low is told why instead. */
+    private fun askToConfirm(level: PrivacyLevel) {
+        viewModelScope.launch {
+            try {
+                val belowMain = setPrivacyLevel.isBelowMain(level)
+                _uiState.update { it.copy(pendingLevel = level.takeUnless { belowMain }, showLowerOnMain = belowMain, notice = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e.isLockRefusal()) return@launch
+                Logger.w(TAG, "The level of the main device was not read (${e.javaClass.simpleName})")
+                _uiState.update { it.copy(notice = TorSettingsNotice.FAILED) }
+            }
+        }
+    }
+
+    fun onLowerOnMainDismissed() {
+        _uiState.update { it.copy(showLowerOnMain = false) }
     }
 
     fun onLevelDismissed() {
@@ -322,14 +345,14 @@ class TorSettingsViewModel @Inject constructor(
             try {
                 val result = setPrivacyLevel(level)
                 val notice = when (result) {
-                    PrivacyLevelResult.APPLIED -> null
+                    PrivacyLevelResult.APPLIED, PrivacyLevelResult.BELOW_MAIN -> null
                     PrivacyLevelResult.NOT_SAVED -> TorSettingsNotice.ROUTE_NOT_SAVED
                     PrivacyLevelResult.NOT_CHANGED -> TorSettingsNotice.ROUTE_NOT_CHANGED
                     PrivacyLevelResult.FAILED -> TorSettingsNotice.FAILED
                 }
                 val entered = level.maxAnonymity && (result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED)
                 val promptBattery = entered && runCatching { getBackgroundDelivery().batteryRestricted }.getOrDefault(false)
-                _uiState.update { it.copy(notice = notice, batteryPromptPending = promptBattery) }
+                _uiState.update { it.copy(notice = notice, batteryPromptPending = promptBattery, showLowerOnMain = result == PrivacyLevelResult.BELOW_MAIN) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
