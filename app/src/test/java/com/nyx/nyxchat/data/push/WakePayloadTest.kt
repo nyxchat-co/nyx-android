@@ -217,6 +217,23 @@ class WakePayloadTest {
     }
 
     @Test
+    fun `should give the dismiss token of a ring with a secret, the ring id and the secret, and of nothing else`() {
+        val ringId = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        val secret = byteArrayOf(11, 12, 13, 14, 15, 16, 17, 18)
+        fun plaintext(kinds: Int, secretBytes: ByteArray = secret, format: Int = 0x01) = byteArrayOf(format.toByte(), kinds.toByte()) + ringId + secretBytes
+
+        assertArrayEquals(ringId + secret, WakePayload.dismissTokenOf(plaintext(0x04))?.bytes)
+        assertArrayEquals(ringId + secret, WakePayload.dismissTokenOf(plaintext(0x05))?.bytes)
+        listOf(
+            "a secret of zeros" to plaintext(0x04, ByteArray(8)),
+            "a message wake" to plaintext(0x01),
+            "a cancel wake" to plaintext(0x10),
+            "another format" to plaintext(0x04, format = 0x02),
+            "a short plaintext" to plaintext(0x04).copyOf(17),
+        ).forEach { (case, bytes) -> assertNull(case, WakePayload.dismissTokenOf(bytes)) }
+    }
+
+    @Test
     fun `should read only an 18-byte plaintext`() {
         assertNull(WakePayload.kindsOf(byteArrayOf(0x01, 0x01) + ByteArray(15)))
         assertNull(WakePayload.kindsOf(byteArrayOf(0x01, 0x01) + ByteArray(17)))

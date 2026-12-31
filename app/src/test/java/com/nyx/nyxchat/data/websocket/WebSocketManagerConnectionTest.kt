@@ -170,13 +170,13 @@ class WebSocketManagerConnectionTest {
     private fun directFrame(tag: String) = "{\"protected\":\"eyJ\",\"ciphertext\":\"$tag\"}"
 
     /** Stubs Navia to unpack [frame] to a frame of the mediator's own, sent to the socket DID. */
-    private suspend fun stubMediatorFrame(frame: String, type: String, body: String) {
+    private suspend fun stubMediatorFrame(frame: String, type: String, body: String, from: String = BuildConfig.FIXED_MEDIATOR_DID) {
         whenever(naviaManager.unpackIfOpen(frame)).thenReturn(
             unpackedOf(
                 id = "mediator-frame-$frame",
                 msgType = type,
                 body = body,
-                from = BuildConfig.FIXED_MEDIATOR_DID,
+                from = from,
                 to = listOf(SOCKET_DID),
             ),
         )
@@ -380,10 +380,11 @@ class WebSocketManagerConnectionTest {
     private suspend fun TestScope.authenticatedManager(
         session: String? = null,
         mediatorOrigin: MediatorOriginConfig = MediatorOriginConfig(MEDIATOR_ORIGIN),
+        callFrames: CallFrameSink? = null,
     ): WebSocketManager {
         stubDialing()
         stubProbe()
-        val manager = manager(mediatorOrigin = mediatorOrigin)
+        val manager = manager(mediatorOrigin = mediatorOrigin, callFrames = callFrames)
         manager.connect()
         runCurrent()
         openAndAuthenticate(listeners.firstValue, socketA, session = session)
@@ -407,6 +408,7 @@ class WebSocketManagerConnectionTest {
         elapsedRealtimeMs: () -> Long = { elapsedNowMs },
         // The middle of the jitter, so a delay is the plain 1 s, 2 s, 4 s the tests count in
         reconnectRandom: () -> Double = { 0.5 },
+        callFrames: CallFrameSink? = null,
     ) = WebSocketManager(
         okHttpClient = okHttpClient,
         userPreferences = userPreferences,
@@ -435,6 +437,7 @@ class WebSocketManagerConnectionTest {
         wallClockMs = wallClockMs,
         elapsedRealtimeMs = elapsedRealtimeMs,
         reconnectRandom = reconnectRandom,
+        callFrames = callFrames?.let { sink -> dagger.Lazy { sink } },
     )
 
     /** The wall clock the manager reads, set by hand by the tests that move it. */
@@ -4752,5 +4755,29 @@ class WebSocketManagerConnectionTest {
         listOf(NONCE, NEXT_NONCE, first.getString("id"), nackedId, repliedId, next.getString("id"), "grant-token-secret").forEach { secret ->
             assertTrue("$secret reached the log", lines.none { secret in it })
         }
+    }
+
+    @Test
+    fun `the mediator's ring dismiss reaches the call layer with its connection, and only as the mediator's direct frame`() = runTest {
+        val dismissed = mutableListOf<Pair<Int, String>>()
+        val sink = object : CallFrameSink {
+            override suspend fun onCallFrame(frame: String, origin: InboundOrigin?, ack: (String) -> Unit) = Unit
+
+            override suspend fun onRingDismissed(connectionId: Int, requestId: String) {
+                dismissed += connectionId to requestId
+            }
+        }
+        authenticatedManager(session = sessionJson(NONCE, "call/2"), callFrames = sink)
+        val type = "https://didcomm.org/navia/1.0/call-ring-dismissed"
+        val connection = currentConnection().id
+
+        // Anyone who can route to one of our DIDs can send such a type from a DID of their own
+        stubMediatorFrame(directFrame("forged"), type, "{\"request_id\":\"relay-0\"}", from = "did:peer:2.EzStranger")
+        listeners.firstValue.onMessage(socketA, directFrame("forged"))
+        runCurrent()
+        deliverDirect(listeners.firstValue, socketA, "dismiss-1", type, "{\"request_id\":\"relay-1\"}")
+        runCurrent()
+
+        assertEquals(listOf(connection to "relay-1"), dismissed)
     }
 }

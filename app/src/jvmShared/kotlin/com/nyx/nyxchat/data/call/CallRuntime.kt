@@ -22,6 +22,7 @@ import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.call.GenericRing
 import com.nyx.nyxchat.domain.call.GenericRingPort
+import com.nyx.nyxchat.domain.call.RingDismisser
 import com.nyx.nyxchat.domain.call.model.CallEndReason
 import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
@@ -92,6 +93,7 @@ class CallRuntime @Inject constructor(
     private val videoPictures: dagger.Lazy<com.nyx.nyxchat.domain.call.CallVideo>,
     private val deviceSignals: CallDeviceSignals,
     private val announcer: dagger.Lazy<GroupCallAnnouncer>,
+    private val dismisser: RingDismisser,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GenericRingPort,
     CallController {
@@ -225,6 +227,9 @@ class CallRuntime @Inject constructor(
 
     override suspend fun handle(event: CallEvent): Boolean = manager.handle(event)
 
+    /** For the notification's Decline, whose broadcast must not finish, and let the process be frozen, with the post under way. */
+    suspend fun awaitRingDismiss() = manager.awaitRingDismiss()
+
     override suspend fun claim(ringId: Long): GenericRingPort.Ring? = manager.claim(ringId)
 
     override suspend fun besideStart(): GenericRingPort.Ring? = manager.besideStart()
@@ -299,8 +304,10 @@ class CallRuntime @Inject constructor(
     }
 
     private suspend fun carryOut(effect: CallEffect) {
-        if (engine.get().accept(effect)) return
+        if (effect !is CallEffect.DismissRing && engine.get().accept(effect)) return
         when (effect) {
+            // It runs before the PIN: nothing else of the call layer is built for it
+            is CallEffect.DismissRing -> scope.launch { dismisser.dismiss(effect.token) }
             is CallEffect.SendSignal -> sendLanes.submit(effect)
             is CallEffect.CheckPack -> scope.launch { handle(CallEvent.PackChecked(effect.token, sender.canPack(effect.peer))) }
             is CallEffect.RequestIceServers -> scope.launch {

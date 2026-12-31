@@ -5,6 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.telecom.DisconnectCause
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
@@ -195,6 +196,7 @@ class TelecomCallAdapter @Inject constructor(
         job?.cancel()
         control = null
         val hooks = groupHooks
+        val addedAt = SystemClock.elapsedRealtime()
         job = scope.launch {
             try {
                 val manager = CallsManager(context)
@@ -219,7 +221,7 @@ class TelecomCallAdapter @Inject constructor(
                     { cause ->
                         Logger.w(TAG, "Telecom ended the call, cause ${cause.code}")
                         // The person's own refusal, on a car or a headset, declines; any other end of a ring says nothing to the caller
-                        if (hooks != null) hooks.hangUp() else runtime.get().handle(if (cause.code == DisconnectCause.REJECTED) CallEvent.HangUp else CallEvent.SystemEnded)
+                        if (hooks != null) hooks.hangUp() else runtime.get().handle(if (cause.code == DisconnectCause.REJECTED && personCouldRefuse(addedAt)) CallEvent.HangUp else CallEvent.SystemEnded)
                     },
                     // Not expected of a call registered without hold; one held all the same sends nothing until it is active again
                     { if (hooks != null) hooks.held(false) else runtime.get().setHeld(false) },
@@ -250,6 +252,16 @@ class TelecomCallAdapter @Inject constructor(
                 Logger.w(TAG, "Telecom call not added: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /**
+     * Whether a refusal of the call added at [addedAt] is read as the person's: not in the first moments of it, and not while the
+     * audio mode is a phone call's or another app's. The ringing mode counts as quiet, as this app's own ring sets it.
+     */
+    private fun personCouldRefuse(addedAt: Long): Boolean {
+        if (SystemClock.elapsedRealtime() - addedAt < PERSON_REFUSES_AFTER_MS) return false
+        val mode = context.getSystemService(AudioManager::class.java)?.mode ?: return false
+        return mode == AudioManager.MODE_NORMAL || mode == AudioManager.MODE_RINGTONE
     }
 
     /**
@@ -293,6 +305,9 @@ class TelecomCallAdapter @Inject constructor(
         const val PENDING_RING = "pending-ring"
 
         const val GROUP_PREFIX = "group:"
+
+        /** A refusal sooner than this after the call was added is not read as the person's. */
+        const val PERSON_REFUSES_AFTER_MS = 2_000L
 
         /** How long a group call waits for the routes it could start on before it starts on the default one. */
         const val STARTING_ENDPOINTS_MS = 1_500L
