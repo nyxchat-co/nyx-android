@@ -347,10 +347,7 @@ class TransferRunner internal constructor(
         // are prepared ahead of their time and kept, and their upload waits for the send that moves
         // them to `SENDING`
         val queue = if (sending) loggedRead { queueOf(phases, run.conversationId) } else emptyList()
-        // A pass that both prepares and uploads prepares all of it first: a source is read while its grant holds, and
-        // one source in several chats is read once for all of them, however long the first upload takes
-        val preparingFirst = if (TransferPhase.PREPARE in phases && TransferPhase.UPLOAD in phases) queue.map { (messageId, messagePhases) -> messageId to messagePhases - TransferPhase.UPLOAD } else emptyList()
-        for ((messageId, messagePhases) in preparingFirst + queue) {
+        for ((messageId, messagePhases) in ordered(queue, phases, run.conversationId)) {
             if (messageId in run.deferred) continue
             currentCoroutineContext().ensureActive()
             if (!session.checkSessionUsable()) return QueueOutcome.Ended(PassEnd.End(TransferPassResult.NoSession))
@@ -381,6 +378,18 @@ class TransferRunner internal constructor(
         }
         val waitsForPreparation = pendingPreparation && TransferPhase.PREPARE !in phases && preparations.value > 0
         return if (waitsForPreparation) QueueOutcome.PreparationPending else QueueOutcome.Ended(PassEnd.Done)
+    }
+
+    /**
+     * The order one pass works through [queue] in. A pass over the whole lane that both prepares and uploads sends what
+     * waits for no preparation first, then prepares all the rest before the first of those uploads. No source is read
+     * until what was ready has been sent. A pass of one conversation never holds two chats of a share, and keeps the order
+     * of the queue.
+     */
+    private suspend fun ordered(queue: List<Pair<String, Set<TransferPhase>>>, phases: Set<TransferPhase>, conversationId: String?): List<Pair<String, Set<TransferPhase>>> {
+        if (conversationId != null || TransferPhase.PREPARE !in phases || TransferPhase.UPLOAD !in phases) return queue
+        val (unprepared, ready) = queue.partition { (messageId) -> loggedRead { store.get().items(messageId) }.any { it.transferState == TransferState.PREPARING.name } }
+        return ready + unprepared.map { (messageId, messagePhases) -> messageId to messagePhases - TransferPhase.UPLOAD } + unprepared
     }
 
     /** The messages one read of the queue gives [phases], each with the phases that work on it. */
