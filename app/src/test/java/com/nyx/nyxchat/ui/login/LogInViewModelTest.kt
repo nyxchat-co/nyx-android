@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -433,6 +434,214 @@ class LogInViewModelTest {
         viewModel.requestBiometricAuthentication()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    // the one quiet second try after a refusal that can pass
+
+    @Test
+    fun `a refused fingerprint is tried once more by itself, and the prompt opens`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+        assertFalse(viewModel.uiState.value.showPinInput)
+        assertEquals(2, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `the second try happens once, and leaves the pad with the key and no word`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        advanceUntilIdle()
+
+        assertEquals(2, vault.prepareUnlockCalls)
+        assertTrue(viewModel.uiState.value.showPinInput)
+        assertTrue(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showError)
+    }
+
+    @Test
+    fun `the second try waits until the phone says it is unlocked`() = runTest {
+        phone.locked.value = true
+        val viewModel = refusedAtLoad()
+        advanceUntilIdle()
+        assertEquals(1, vault.prepareUnlockCalls)
+
+        vault.prepared = null
+        phone.locked.value = false
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(0, phone.locked.subscriptionCount.value)
+    }
+
+    @Test
+    fun `a PIN typed before the second try keeps its digits, and no prompt comes`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        viewModel.onPinChange("12")
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertNoSecondTry(viewModel)
+        assertEquals("12", viewModel.typedPin)
+    }
+
+    @Test
+    fun `a PIN typed while the second try makes its cipher keeps its digits, and no prompt comes`() = runTest {
+        val viewModel = refusedAtLoad()
+        vault.prepared = null
+        vault.held = CompletableDeferred()
+        advanceUntilIdle()
+        assertEquals(2, vault.prepareUnlockCalls)
+
+        viewModel.onPinChange("12")
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertTrue(viewModel.uiState.value.showPinInput)
+        assertEquals("12", viewModel.typedPin)
+    }
+
+    @Test
+    fun `the second try is dropped when the pad goes`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        viewModel.forgetTypedPin()
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertNoSecondTry(viewModel)
+    }
+
+    @Test
+    fun `the second try is dropped as the app is left, and the return has one of its own`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        viewModel.rearmBiometricPrompt()
+        advanceUntilIdle()
+        assertEquals(1, vault.prepareUnlockCalls)
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        assertEquals(3, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `the second try asks the vault nothing while a lockout runs`() = runTest {
+        val info = MutableStateFlow(PinAttemptInfo())
+        whenever(getPinAttemptInfoUseCase()).thenReturn(info)
+        val viewModel = refusedAtLoad()
+
+        info.value = PinAttemptInfo(isLockedOut = true, remainingLockoutSeconds = 30, remainingAttempts = 0)
+        runCurrent()
+        vault.prepared = null
+        advanceTimeBy(10_000)
+
+        assertNoSecondTry(viewModel)
+        // The countdown ends with the lockout, or the test would wait for it for good
+        info.value = PinAttemptInfo()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a fingerprint that opened meanwhile raises no second prompt once it is dismissed`() = runTest {
+        val viewModel = refusedAtLoad()
+        vault.prepared = null
+        viewModel.loadUserData()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+
+        viewModel.onBiometricCancelled()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(2, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `a tap before the second try takes its place, and says why when refused`() = runTest {
+        val viewModel = refusedAtLoad()
+
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertEquals(2, vault.prepareUnlockCalls)
+        assertEquals("string:${R.string.login_unlock_phone_first}", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a tap while the second try makes its cipher is answered by it, with words when refused`() = runTest {
+        val viewModel = refusedAtLoad()
+        vault.held = CompletableDeferred()
+        advanceUntilIdle()
+
+        viewModel.requestBiometricAuthentication()
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, vault.prepareUnlockCalls)
+        assertEquals("string:${R.string.login_unlock_phone_first}", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `the call's pad drops the second try as the phone locks`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        viewModel.loadUserData(onCallPad = true)
+        runCurrent()
+
+        phone.locked.value = true
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(1, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `a reload opens no prompt over digits already typed`() = runTest {
+        val viewModel = refusedAtLoad()
+        viewModel.onPinChange("12")
+
+        vault.prepared = null
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertTrue(viewModel.uiState.value.showPinInput)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals("12", viewModel.typedPin)
+    }
+
+    @Test
+    fun `a tap on the fingerprint over typed digits opens the prompt and lets the digits go`() = runTest {
+        val viewModel = refusedAtLoad()
+        viewModel.onPinChange("12")
+        vault.prepared = null
+
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals("", viewModel.typedPin)
+    }
+
+    /** A login screen whose first cipher the Keystore refused, with the second try still to come. */
+    private suspend fun TestScope.refusedAtLoad(): LogInViewModel = viewModel(profileWithBiometrics(enabled = true)).also {
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        it.loadUserData()
+        runCurrent()
+    }
+
+    private fun assertNoSecondTry(viewModel: LogInViewModel) {
+        assertEquals(1, vault.prepareUnlockCalls)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertTrue(viewModel.uiState.value.showPinInput)
     }
 
     // the PIN before the fingerprint

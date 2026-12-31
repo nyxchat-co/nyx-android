@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.crypto
 
 import android.os.Build
 import android.security.KeyStoreException
+import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.security.BiometricCipher
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
@@ -41,6 +42,7 @@ constructor(
     private companion object {
         val logger = Logger.taggedLogger<BiometricVaultImpl>()
         const val ENROL_REFUSALS_UNSUPPORTED = 2
+        const val REFUSAL_CAUSES = 3
 
         /** The move takes two PIN unlocks when nothing fails. */
         const val PIN_FIRST_UNLOCKS = 5
@@ -64,9 +66,21 @@ constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.security("Biometric unlock could not be prepared: ${e.javaClass.simpleName}")
+            logRefusal(e)
             BiometricVault.UnlockCipher.Unavailable
         }
+    }
+
+    /**
+     * The type of the refusal, the types under it and the Keystore's code, never a message. A release build keeps none of the line
+     * and takes the outermost type from the refusal itself, a platform's by name ([Logger.neutralText]).
+     */
+    private fun logRefusal(refusal: Exception) {
+        val chain = generateSequence<Throwable>(refusal) { it.cause }.take(REFUSAL_CAUSES).toList()
+        val types = chain.joinToString(" < ") { it.javaClass.simpleName }
+        val code = chain.firstNotNullOfOrNull(::keystoreErrorCode) ?: "none"
+        // A debug build would print the refusal's message and stack with it
+        logger.w("Biometric unlock could not be prepared: $types, Keystore code $code", refusal.takeUnless { BuildConfig.DEBUG })
     }
 
     override suspend fun unlock(cipher: Cipher): BiometricVault.UnlockResult = try {
