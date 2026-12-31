@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.DeviceFrames
@@ -541,7 +542,8 @@ class SyncOutbox internal constructor(
 
     /** A rev above the one this device last took or sent for [scope], and above the clock, so a change made later wins on every device. */
     private suspend fun nextRev(scope: String): Long = revLock.withLock {
-        val rev = maxOf(clock(), (dao.revOf(scope) ?: 0L) + 1)
+        val now = clock()
+        val rev = maxOf(now, Revisions.held(dao.revOf(scope) ?: 0L, now) + 1)
         dao.putRev(SyncRevEntity(scope, rev))
         rev
     }

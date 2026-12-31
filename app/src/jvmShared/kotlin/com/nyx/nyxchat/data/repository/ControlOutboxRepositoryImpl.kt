@@ -46,6 +46,7 @@ import com.nyx.nyxchat.domain.control.ProfileAvatar
 import com.nyx.nyxchat.domain.control.ProfileCodec
 import com.nyx.nyxchat.domain.control.ProfileName
 import com.nyx.nyxchat.domain.control.ReactionCodec
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.DeviceFrames
@@ -299,7 +300,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         transaction {
             val account = accountDao.get()
             if (account?.displayName == name) return@transaction true
-            val rev = ProfileCodec.nextRev(account?.nameRev ?: 0, clock()) ?: return@transaction false
+            val rev = nextProfileRev(account?.nameRev ?: 0) ?: return@transaction false
             accountDao.setDisplayName(name)
             accountDao.setNameRev(rev)
             // A roster lets its sender rename themselves with no revision, so a stale self row would revert the name at every member
@@ -328,7 +329,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val entity = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
             val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction false
             if (!weCreated(groupId) || entity.displayName == clean) return@transaction false
-            val rev = ProfileCodec.nextRev(entity.nameRev, clock()) ?: return@transaction false
+            val rev = nextProfileRev(entity.nameRev) ?: return@transaction false
 
             val now = clock()
             conversationDao.setGroupName(groupId, clean, rev)
@@ -461,7 +462,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val current = avatarDao.own()
             if (current == null && jpeg == null) return@transaction true
             if (current != null && jpeg != null && current.contentEquals(jpeg)) return@transaction true
-            val rev = ProfileCodec.nextRev(accountDao.get()?.avatarRev ?: 0, clock()) ?: return@transaction false
+            val rev = nextProfileRev(accountDao.get()?.avatarRev ?: 0) ?: return@transaction false
             if (jpeg == null) avatarDao.deleteOwn() else avatarDao.putOwn(AccountAvatarEntity(jpeg = jpeg))
             accountDao.setAvatarRev(rev)
 
@@ -482,7 +483,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             conversationDao.setShareAvatar(conversationId, share)
             if (avatarDao.own() == null) return@transaction true
             // The contact holds the picture under the old revision, so the change goes out under a new one
-            val rev = ProfileCodec.nextRev(accountDao.get()?.avatarRev ?: 0, clock()) ?: return@transaction false
+            val rev = nextProfileRev(accountDao.get()?.avatarRev ?: 0) ?: return@transaction false
             accountDao.setAvatarRev(rev)
             val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction true
             if (!entity.blocked) for (recipient in party.recipients) queue(ControlOutboxKind.PROFILE_AVATAR, conversationId, "", "", recipient, clock())
@@ -500,7 +501,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val current = avatarDao.of(groupId)
             if (current == null && jpeg == null) return@transaction false
             if (current != null && jpeg != null && current.contentEquals(jpeg)) return@transaction false
-            val rev = ProfileCodec.nextRev(entity.avatarRev, clock()) ?: return@transaction false
+            val rev = nextProfileRev(entity.avatarRev) ?: return@transaction false
 
             val now = clock()
             if (jpeg == null) avatarDao.delete(groupId) else avatarDao.put(ConversationAvatarEntity(groupId, jpeg))
@@ -1259,6 +1260,12 @@ class ControlOutboxRepositoryImpl internal constructor(
         fun done(row: MessageControlOutboxEntity) {
             if (row.kind in OWED_KINDS) owed--
         }
+    }
+
+    /** The revision of a change made here to a name or picture held under [stored]. */
+    private fun nextProfileRev(stored: Long): Long? {
+        val now = clock()
+        return ProfileCodec.nextRev(Revisions.held(stored, now), now)
     }
 
     companion object {

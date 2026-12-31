@@ -169,7 +169,7 @@ class ControlOutboxPictureTest {
     }
 
     @Test
-    fun `the same picture again, or removing none, changes nothing, and the ceiling refuses`() = runTest {
+    fun `the same picture again, or removing none, changes nothing, and a revision stored past our clock is not built on`() = runTest {
         repo.setAvatar(picture)
         now += 1
         assertTrue(repo.setAvatar(picture.copyOf()))
@@ -180,7 +180,8 @@ class ControlOutboxPictureTest {
         assertEquals(NOW, accountRev())
 
         database.accountDao().setAvatarRev(ProfileCodec.MAX_REV)
-        assertFalse(repo.setAvatar(picture))
+        assertTrue(repo.setAvatar(picture))
+        assertEquals(now, accountRev())
     }
 
     @Test
