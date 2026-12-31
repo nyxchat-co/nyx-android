@@ -304,6 +304,7 @@ class ClosedAppGroupRingTest {
             videoPictures = { mock() },
             deviceSignals = mock(),
             announcer = { announcer },
+            dismisser = com.nyx.nyxchat.domain.call.RingDismisser.None,
             scope = test.backgroundScope,
         )
 

@@ -106,6 +106,11 @@ class CallFrameHandler @Inject constructor(
         }
     }
 
+    override suspend fun onRingDismissed(connectionId: Int, requestId: String) {
+        val callId = routes.dismissedOffer(requestId, connectionId) ?: return
+        runtime.get().handle(CallEvent.RingDismissed(callId))
+    }
+
     /** An answer, a decline or a busy from one device of the callee: the callee's other devices stop ringing. */
     private fun settlesOurCall(signal: CallSignal): Boolean = when (signal) {
         is CallSignal.Answer -> signal.rev == 1L

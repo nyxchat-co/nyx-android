@@ -41,6 +41,17 @@ interface PushRegistrationRepository {
     suspend fun unregisterOnMediator()
 
     /**
+     * Before the privacy level is raised: no registration asks for a ring dismiss from here on, and one that may hold it is
+     * registered again without it, or, when that is not ACKed, taken off (`docs/protocols/push.md`, "Registration"). Without a
+     * connection it returns at once, and the withdrawal goes with the next one; it waits for the answer no longer than one control
+     * request does. Never throws but a cancellation. Every call is matched by one [endRingDismissWithdrawal].
+     */
+    suspend fun withdrawRingDismiss()
+
+    /** The raise that [withdrawRingDismiss] ran for is over, whether or not it happened. */
+    fun endRingDismissWithdrawal()
+
+    /**
      * Whether a `push-unregister "*"` is still owed to the mediator: one that was asked for and not
      * ACKed, or a registration held at a level that has no push. The main socket stays wanted until it is sent.
      */

@@ -114,6 +114,15 @@ class PrePinInjectionGraphTest {
     }
 
     @Test
+    fun `what a declined ring posts before the PIN reaches no Navia, database, DAO, key derivation, socket or registrar`() {
+        val graph = InjectionGraph.of(mainSources)
+        val dismiss = "$PACKAGE.data.call.RingDismissClient"
+
+        assertNull(graph.pathTo(dismiss, wakeForbidden(graph)))
+        assertNotNull(graph.pathTo(dismiss, setOf("$PACKAGE.data.push.AndroidPushKeystore")))
+    }
+
+    @Test
     fun `the wake roots reach the Tor controller, the log client, the wake store and the notifier, so the walk follows real edges`() {
         val graph = InjectionGraph.of(mainSources)
 

@@ -16,7 +16,8 @@ session lists `push/1`.
   key, in a constant-size payload.
 - The app never opens Navia or SQLCipher in the background and never dials from a push. A woken app decrypts the
   kind, posts a generic notification and does nothing else, whether it is locked, in the background or cold. The
-  messages stay on the mediator until the PIN.
+  messages stay on the mediator until the PIN. The one request a wake can lead to is a ring dismiss, which the
+  person's Decline of a ring sends without opening either (see [calls](calls.md), "Ring dismiss").
 - Background delivery is on by default once the PIN exists, and a Settings switch turns it off. Analytics is not
   part of the app, so no Firebase analytics terms apply.
 - A whistle account is never registered for push and never advertised on the main socket. A reply to a whistle
@@ -25,7 +26,8 @@ session lists `push/1`.
 ## Registration
 
 **`push-register`** body: `session`, `platform` (`fcm`, `apns`, `apns-voip` or `unifiedpush`), the transport's
-address, `push_key` and `wakes` (a non-empty subset of `message` and `ring`; `ring` only when `call/2` is listed).
+address, `push_key`, `wakes` (a non-empty subset of `message` and `ring`; `ring` only when `call/2` is listed) and an
+optional `dismiss`.
 
 - `push_key` is 32 random bytes the app generates for each registration and imports into the Android Keystore as
   an AES-256 decrypt-only key (GCM, no user authentication), then drops. It travels only in this frame, which is
@@ -48,6 +50,14 @@ address, `push_key` and `wakes` (a non-empty subset of `message` and `ring`; `ri
 - `wakes` contains `message` only while background delivery is on, notifications are allowed and the `messages`
   channel is not blocked, and `ring` only while background delivery is on and calls are listed and the app can post
   the ring notification.
+
+- `dismiss` says whether this phone takes the dismiss of a ring (see [calls](calls.md), "Ring dismiss"); absent means
+  no, and `true` needs `ring` in `wakes`. The app sends `true` only while unlocked at the Standard level. It sends
+  `false` only to withdraw an earlier `true`, which the mediator counts apart from other registrations. Before the
+  level is raised, the app sends the registration with `false` and waits for the ACK, at most as long as one control
+  request; where that is not ACKed, it sends `push-unregister "*"`. With no connection the raise does not wait: the
+  withdrawal goes with the next connection, and the phone posts no dismiss above Standard whatever the mediator holds.
+  The desktop app receives no wake and registers nothing.
 
 **`push-unregister`** body `session`, `platform`. `*` removes every registration and every wake type of the
 account; it leaves the advertised class and call attributes, so calls keep working in the foreground. A single
@@ -90,8 +100,9 @@ never block publishing, and a store that cannot be read means no wake. A ring wa
 An FCM HTTP v1 data message, never a `notification` block, so Google never sees display text. Every wake carries
 `{"v": "1", "p": "<62 base64url characters>"}`. `p` is `nonce (12) || AES-256-GCM ciphertext (18) || tag (16)`,
 always 46 bytes, under the registration's push key with the associated data `nyx-push/1`. The plaintext is the
-format byte `0x01`, a `kinds` bitmask, an 8-byte ring id and 8 bytes of padding. The ring id is random per ring
-relay and zero in a message wake. Bits: `0x01` chat, `0x04` call (a ring), `0x08` connection, `0x10` cancel (the
+format byte `0x01`, a `kinds` bitmask, an 8-byte ring id and an 8-byte dismiss secret. The ring id is random per ring
+relay and zero in a message wake. The secret is zero in every wake but a ring whose caller asked for a dismiss and whose
+callee takes one. Bits: `0x01` chat, `0x04` call (a ring), `0x08` connection, `0x10` cancel (the
 ring with that id has ended; the other bits are the kinds already woken in the offline period); `0x02` was whistle
 and reads as unknown.
 
@@ -117,7 +128,7 @@ the TTL, the topic and the urgency.
 no socket; `PrePinInjectionGraphTest` and `KeyFreeProcessStartTest` enforce it). The handler decrypts `p` under
 either key alias, then for each kind bit posts a notification: "New message" or "New connection", on the
 `messages` channel, one fixed id per kind, re-alerting at most once per 30 minutes. A payload that does not open,
-has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A ring wake rings and starts no connection, Tor included: only the person's Answer does (see [calls](calls.md)). A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. The start of a group call wakes the phone beside its ring, up to
+has an unknown format or sets an unknown bit posts the neutral "New message" and never rings. A ring wake rings and starts no connection, Tor included: only the person's Answer does, and their Decline may post the one ring dismiss (see [calls](calls.md)). A cancel hands its ring id to the ring hook, which ends a generic ring still waiting for its offer (see [calls](calls.md)); the kinds beside the cancel bit post as usual, and a bare cancel posts nothing. The start of a group call wakes the phone beside its ring, up to
 3 s before or after it. While the generic ring is up, a "New message" is withheld and every other kind posts without a sound, and one that a wake posted at most
 8 s before the ring is taken back; how old it is comes from the notification itself, as each push may start its own process. The mediator may send no other
 wake for a real message, so when the ring is over a withheld one is posted without a sound, unless the app is in front and connected by then, the call

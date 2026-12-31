@@ -34,6 +34,7 @@ import java.io.IOException
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -242,6 +243,9 @@ class PushRegistrar internal constructor(
     /** Held for the whole of a logout's removal, so a sync of the next account begins after it and not in it. */
     private val removal = Mutex()
 
+    /** Raises of the privacy level under way: while there is one, no registration says it takes a ring dismiss. */
+    private val raising = AtomicInteger()
+
     /** What one push frame says. */
     private sealed interface Frame {
         data class Register(val wakes: Set<PushWakeType>) : Frame
@@ -381,6 +385,39 @@ class PushRegistrar internal constructor(
         ).requestingRegister().copy(pendingUnregister = unregisterOwed)
     }
 
+    override suspend fun withdrawRingDismiss() {
+        raising.incrementAndGet()
+        withContext(ioDispatcher) {
+            try {
+                if (!control.listsPush()) return@withContext
+                withTimeoutOrNull(AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS) { sendMutex.withLock { withdrawHeldDismiss() } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Ring dismiss not withdrawn: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    override fun endRingDismissWithdrawal() {
+        raising.decrementAndGet()
+    }
+
+    /** Registers again without the dismiss; where that is not ACKed, or nothing can be registered, takes the registration off. */
+    private suspend fun withdrawHeldDismiss() {
+        val state = store.read()
+        if (!state.dismissHeld || !control.listsPush()) return
+        val wakes = computedWakes()
+        val registered = state.on &&
+            wakes.isNotEmpty() &&
+            try {
+                register(wakes, epoch) == ControlResult.Acked
+            } catch (e: IOException) {
+                false
+            }
+        if (!registered) unregister(PLATFORM_ALL)
+    }
+
     override suspend fun unregisterOnMediator() {
         withContext(ioDispatcher) {
             try {
@@ -501,7 +538,8 @@ class PushRegistrar internal constructor(
         val registeredDay = state.registeredDay
         val stale = registeredDay == null || today() !in registeredDay until registeredDay + REFRESH_DAYS
         val vapidChanged = kind == PushTransportKind.UNIFIED_PUSH && state.vapid != vapid
-        val due = state.pendingRegister || state.currentKey == null || state.registeredWakes != wakes || stale || vapidChanged
+        val dismissChanged = state.dismissHeld != asksDismiss(wakes)
+        val due = state.pendingRegister || state.currentKey == null || state.registeredWakes != wakes || stale || vapidChanged || dismissChanged
         return if (due) Frame.Register(wakes) else null
     }
 
@@ -510,6 +548,9 @@ class PushRegistrar internal constructor(
         if (wakeNotifier.canShowMessageWakes()) add(PushWakeType.MESSAGE)
         if (control.listsCall() && wakeNotifier.canShowRing()) add(PushWakeType.RING)
     }
+
+    /** Whether a registration of [wakes] made now says this phone takes a ring dismiss: a ring at the Standard level, and no raise under way. */
+    private fun asksDismiss(wakes: Set<PushWakeType>): Boolean = PushWakeType.RING in wakes && level() == PrivacyLevel.STANDARD && raising.get() == 0
 
     /**
      * Sends one `push-register` for [wakes] and applies its answer, which it returns; null when
@@ -540,6 +581,12 @@ class PushRegistrar internal constructor(
             key.fill(0)
         }
 
+        val dismiss = asksDismiss(wakes)
+        // Absent says no. `false` is said only to withdraw, which the mediator counts apart from other registrations
+        if (dismiss || owed.dismissHeld) members.put("dismiss", dismiss)
+        // Before the write: a frame whose answer is lost may still have been taken
+        if (dismiss) store.update { it.copy(dismissHeld = true) }
+
         val result = control.send(TYPE_REGISTER, members, newId(), unifiedPush = kind == PushTransportKind.UNIFIED_PUSH)
         DiagLog.event(DiagCode.PUSH_TOKEN, DiagKey.PROVIDER to kind.ordinal, DiagKey.OK to if (result == ControlResult.Acked) 1 else 0)
         if (result != ControlResult.Acked) {
@@ -559,6 +606,7 @@ class PushRegistrar internal constructor(
                     currentKey = slot,
                     registeredDay = today(),
                     registeredWakes = wakes,
+                    dismissHeld = dismiss,
                     endpointRefused = false,
                     endpointFailures = 0,
                     pendingRegister = state.pendingRegister && state.registerRequests != owed.registerRequests,
@@ -598,6 +646,8 @@ class PushRegistrar internal constructor(
                 registeredWakes = emptySet(),
                 currentKey = null,
                 previousTransport = if (platform == PLATFORM_ALL) null else state.previousTransport,
+                // The row of a transport that is being left may still hold it
+                dismissHeld = state.dismissHeld && platform != PLATFORM_ALL && state.previousTransport != null,
             )
         }
         keys.deleteAll()

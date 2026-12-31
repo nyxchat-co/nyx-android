@@ -105,6 +105,17 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private suspend fun change(target: PrivacyLevel): PrivacyLevelResult {
         val from = routes.privacyLevel.value
         if (from == target) return PrivacyLevelResult.APPLIED
+        if (target < from) return move(from, target)
+        // A mediator that was told this phone takes a ring dismiss is told otherwise before the level moves
+        return try {
+            pushRegistration.withdrawRingDismiss()
+            move(from, target)
+        } finally {
+            pushRegistration.endRingDismissWithdrawal()
+        }
+    }
+
+    private suspend fun move(from: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult {
         val stored = routes.setPrivacyLevel(target)
         // An unstored raise holds for this run of the app; any other unstored change left the level as it was
         if (!stored && routes.privacyLevel.value != target) return PrivacyLevelResult.NOT_CHANGED

@@ -78,6 +78,42 @@ class SetPrivacyLevelUseCaseTest {
     }
 
     @Test
+    fun `a raise withdraws the ring dismiss before the level moves and ends the withdrawal after, and a lowering does neither`() = runTest {
+        val order = mutableListOf<String>()
+        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { order += "withdraw at ${routes.privacyLevel.value}" }
+        whenever(push.endRingDismissWithdrawal()).thenAnswer { order.add("end at ${routes.privacyLevel.value}") }
+        routes.startAt(PrivacyLevel.STANDARD)
+
+        useCase()(PrivacyLevel.TOR)
+
+        assertEquals(listOf("withdraw at STANDARD", "end at TOR"), order)
+        order.clear()
+        useCase()(PrivacyLevel.STANDARD)
+        assertEquals(emptyList<String>(), order)
+    }
+
+    @Test
+    fun `a raise that fails or is left ends the withdrawal too`() = runTest {
+        // Given - the push cannot be moved
+        whenever(push.selectTransport()).thenThrow(IllegalStateException("no file"))
+        routes.startAt(PrivacyLevel.STANDARD)
+
+        assertEquals(PrivacyLevelResult.FAILED, useCase()(PrivacyLevel.TOR))
+        verify(push).endRingDismissWithdrawal()
+
+        // and - the screen is left while the withdrawal waits
+        org.mockito.kotlin.reset(push)
+        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { CompletableDeferred<Unit>().await() }
+        val change = launch { useCase()(PrivacyLevel.TOR) }
+        runCurrent()
+        change.cancel()
+        runCurrent()
+
+        verify(push).endRingDismissWithdrawal()
+        assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
+    }
+
+    @Test
     fun `a push that cannot be moved puts the level back`() = runTest {
         whenever(push.selectTransport()).thenThrow(IllegalStateException("no file"))
         routes.startAt(PrivacyLevel.TOR)
