@@ -41,7 +41,11 @@ class AcceptGroupInviteUseCase @Inject constructor(
         if (!requireConnection()) return Result.failure(GroupFailure.SocketNotConnected())
         // A linked device holds no root key: the main device accepts, and the group comes here by sync
         if (!roots.isMain()) {
-            val reply = roots.ask(LinkItems.OP_ACCEPT_GROUP, JSONObject().put("group_id", inviteId))
+            // The row id is this device's own: the group and the inviter are what the main device knows the invite by too. `group_id` is
+            // the row id, as a 1.0 main device reads it
+            val args = JSONObject().put("group_id", inviteId)
+            groupRepository.getIncomingInvite(inviteId)?.let { args.put("group", it.groupId).put("inviter", it.inviterGroupDid) }
+            val reply = roots.ask(LinkItems.OP_ACCEPT_GROUP, args)
             return Result.failure(
                 when {
                     reply is RootRequests.Reply.Done -> GroupFailure.DoneOnMainDevice()

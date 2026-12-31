@@ -30,8 +30,11 @@ interface RootOps {
     /** Invites the contacts [members] (their DIDs in our chats with them) into the group [groupId]; false when one of the invites did not go. */
     suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean
 
-    /** Accepts the invite of the group [groupId]. */
-    suspend fun acceptGroup(groupId: String): Boolean
+    /**
+     * Accepts the invite [inviteId], a row id of the device that asks. Where that one names the [groupId] and the [inviterDid] too
+     * (1.0 does not), our own invite of those is the one accepted, since an invite that came after linking has a row id of its own here.
+     */
+    suspend fun acceptGroup(inviteId: String, groupId: String?, inviterDid: String?): Boolean
 
     /** The QR text of a LAN transfer of the history, in link mode, or null when this device cannot listen. */
     suspend fun history(): String?
@@ -196,7 +199,7 @@ class RootRequests @Inject constructor(
         }
         LinkItems.OP_ACCEPT_GROUP -> {
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
-            if (id != null && ops.acceptGroup(id)) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
+            if (id != null && ops.acceptGroup(id, ask.args.optString("group").takeIf { it.isNotBlank() }, ask.args.optString("inviter").takeIf { it.isNotBlank() })) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
         }
         LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put("qr", it)) } ?: failed(ask.id, ERROR_FAILED)
         else -> failed(ask.id, ERROR_UNSUPPORTED)

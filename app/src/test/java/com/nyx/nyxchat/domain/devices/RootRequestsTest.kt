@@ -43,7 +43,7 @@ class RootRequestsTest {
     private val invited = mutableListOf<Pair<String, List<String>>>()
     private val created = mutableListOf<List<String>>()
     private var shown = 0
-    private val accepted = mutableListOf<String>()
+    private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
     private var told: PrivacyLevel? = null
     private val mainLevel = object : MainDeviceLevel {
@@ -76,8 +76,8 @@ class RootRequestsTest {
             return true
         }
 
-        override suspend fun acceptGroup(groupId: String): Boolean {
-            accepted += groupId
+        override suspend fun acceptGroup(inviteId: String, groupId: String?, inviterDid: String?): Boolean {
+            accepted += Triple(inviteId, groupId, inviterDid)
             return true
         }
 
@@ -275,6 +275,16 @@ class RootRequestsTest {
         requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_CREATE_GROUP, ask().put("at", now)), now)
         requests.take(linkedDevice.toDomain(), Ask("a3", LinkItems.OP_CREATE_GROUP, ask()), now)
         assertEquals(2, created.size)
+    }
+
+    @Test
+    fun `an accept reaches the main device with what names the invite there, and one from a 1_0 device with its row id alone`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_ACCEPT_GROUP, JSONObject().put("group_id", "row").put("group", "g1").put("inviter", "did:peer:ana")))
+        requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_ACCEPT_GROUP, JSONObject().put("group_id", "row")))
+
+        assertEquals(listOf(Triple("row", "g1", "did:peer:ana"), Triple("row", null, null)), accepted)
     }
 
     @Test

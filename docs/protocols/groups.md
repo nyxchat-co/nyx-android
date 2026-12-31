@@ -144,6 +144,10 @@ with the id and time it came with; a linked device passes nothing on.
   it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main device
   whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and registers
   nothing with the mediator.
+- A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking
+  device, which is all 1.0 sends and reads, and `group` with `inviter` (the inviter's group DID) name the invite on the
+  main device, since one that came after linking has a row id of its own there. The main device accepts its own invite of
+  that group and member, a waiting one before the newest; with none, and already a member, it answers done.
 - An invite the person took on the main device is done on the linked one too: when the `contact` item files the group,
   the invites to it that still wait there become accepted.
 - The main device sends the others its member list once a member got it, and they add the members it names under the

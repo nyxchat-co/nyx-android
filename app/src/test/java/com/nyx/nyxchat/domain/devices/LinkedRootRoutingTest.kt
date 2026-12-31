@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
+import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.qr.QrCodeRenderer
 import com.nyx.nyxchat.domain.qr.QrMatrix
 import com.nyx.nyxchat.domain.repository.GroupRepository
@@ -80,7 +81,9 @@ class LinkedRootRoutingTest {
         assertTrue(AcceptGroupInviteUseCase(groups, users, connection, linked)("invite-1").exceptionOrNull() is GroupFailure.MainDeviceOnly)
         assertEquals(GenerateInviteQrCodeWithRetryUseCase.Result.MainDeviceOnly, GenerateInviteQrCodeWithRetryUseCase(invites, renderer, connection, linked)("Ana"))
         verify(requests).ask(eq("show-code"), any(), any())
-        verifyNoInteractions(groups, invites)
+        verify(groups, never()).createGroup(any())
+        verify(groups, never()).acceptIncomingInvite(any(), any())
+        verifyNoInteractions(invites)
     }
 
     @Test
@@ -101,15 +104,16 @@ class LinkedRootRoutingTest {
     }
 
     @Test
-    fun `a linked device asks the main device to accept a group invite and mints no group DID`() = runTest {
+    fun `a linked device asks the main device to accept a group invite, naming it by group and inviter, and mints no group DID`() = runTest {
         val args = argumentCaptor<JSONObject>()
+        whenever(groups.getIncomingInvite("invite-1")).thenReturn(IncomingGroupInvite("g1", "did:peer:ana-in-g1", "did:peer:ana", "Ana", "nonce", 1, id = "invite-1"))
         whenever(requests.ask(eq("accept-group"), args.capture(), any())).thenReturn(RootRequests.Reply.Done(JSONObject()))
 
         val result = AcceptGroupInviteUseCase(groups, users, connection, linked)("invite-1")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
-        assertEquals("invite-1", args.firstValue.getString("group_id"))
-        verifyNoInteractions(groups)
+        assertEquals(listOf("invite-1", "g1", "did:peer:ana-in-g1"), listOf("group_id", "group", "inviter").map { args.firstValue.optString(it) })
+        verify(groups, never()).acceptIncomingInvite(any(), any())
     }
 
     @Test
@@ -177,7 +181,7 @@ class LinkedRootRoutingTest {
         val result = AcceptGroupInviteUseCase(groups, users, connection, desktop)("invite-1")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
-        verifyNoInteractions(groups)
+        verify(groups, never()).acceptIncomingInvite(any(), any())
     }
 
     @Test
