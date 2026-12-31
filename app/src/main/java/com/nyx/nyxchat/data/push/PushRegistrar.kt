@@ -43,7 +43,8 @@ import javax.inject.Singleton
  *
  * **Two transports, one selected by the privacy level.** [selectTransport] derives off, Google (FCM)
  * or UnifiedPush ([PushState.on], [PushState.transport]) from the level and from what the phone has:
- * the Maximum level has no push; the standard level uses Google where it works; elsewhere UnifiedPush
+ * the Maximum level has no push; the standard level uses Google where it works, unless it was taken from the
+ * offer of Standard, which keeps the transport of the level below for as long as the way back is stored; elsewhere UnifiedPush
  * is used only through a distributor the person approved ([PushState.approvedDistributor]) and whose
  * signing certificate is still the one approved. While an installed distributor has not been answered
  * for, nothing is selected and [request] asks the person once; "not now" declines it, and Google is
@@ -139,6 +140,8 @@ class PushRegistrar internal constructor(
     private val googlePush: () -> GooglePush,
     /** The privacy level in force; the Maximum level lets no push wake the phone, whatever the push state says. */
     private val level: () -> PrivacyLevel = { PrivacyLevel.STANDARD },
+    /** Whether the Standard in force came through the offer of Standard: the way back is still stored. */
+    private val wayBackStored: () -> Boolean = { false },
 ) : PushRegistrationRepository,
     DistributorConsentRepository {
     @Inject
@@ -171,6 +174,7 @@ class PushRegistrar internal constructor(
         today = { TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis()) },
         googlePush = availability::googlePush,
         level = { routes.level.value },
+        wayBackStored = { routes.returnLevel() != null },
     )
 
     internal companion object {
@@ -300,7 +304,8 @@ class PushRegistrar internal constructor(
         val level = level()
         val googlePush = googlePush()
         val google = googlePush == GooglePush.AVAILABLE
-        val standardOnGoogle = level == PrivacyLevel.STANDARD && google
+        // A Standard taken from the offer keeps the transport of Medium: the way back is a tap, and Google hears nothing of this phone meanwhile
+        val standardOnGoogle = level == PrivacyLevel.STANDARD && google && !wayBackStored()
         val asking = level.pushAllowed && !standardOnGoogle && approved == null && eligible.isNotEmpty()
         consentRequest.value = if (asking) eligible.min().let { DistributorConsentRequest(it, gateway.label(it), googlePush) } else null
         val target = when {

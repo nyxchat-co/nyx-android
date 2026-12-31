@@ -892,6 +892,26 @@ class TorControllerTest {
     }
 
     @Test
+    fun `a round that lost the network after a route was judged does not say unreachable, and the next one does`() = runTest {
+        val controller = controller(scope = backgroundScope)
+        controller.start({ TorBridgeChoice() }, TorHold.WHISTLES)
+        runCurrent()
+        advance(41_000)
+        network.onlineFlow.value = false
+        runCurrent()
+        network.onlineFlow.value = true
+        runCurrent()
+        advance(121_000)
+
+        assertEquals("the round is over", listOf(true, false, true), started)
+        assertFalse(controller.route.value.unreachable)
+
+        // The next round has twice the patience
+        advance(330_000)
+        assertTrue("a round with the network all along", controller.route.value.unreachable)
+    }
+
+    @Test
     fun `start with the same choice while an automatic bridge runs changes nothing`() = runTest {
         val controller = controller(scope = backgroundScope)
         controller.start({ TorBridgeChoice() }, TorHold.WHISTLES)

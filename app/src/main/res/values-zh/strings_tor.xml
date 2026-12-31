@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">您可以随时在“设置”的“隐私级别”中更改。</string>
     <string name="privacy_setup_continue">继续</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">无法以私密方式连接</string>
+    <string name="tor_offer_body">Nyx 已有几分钟无法通过私密线路连接。你的消息正在等待，连接后会立即发送。</string>
+    <string name="tor_offer_switch_body">你可以切换到标准，现在就发送。此后，我们的服务器和你的网络将能看到你从哪里连接。消息仍然是端到端加密的。</string>
+    <string name="tor_offer_main_device">隐私级别在你的主设备上设置。</string>
+    <string name="tor_offer_wait">继续等待</string>
+    <string name="tor_offer_switch">切换到标准</string>
+    <string name="tor_offer_privacy_settings">隐私设置</string>
+    <string name="tor_offer_return_row">当前为标准级别。返回中等级别</string>
+
 </resources>

@@ -36,4 +36,17 @@ interface MediatorRouteRepository {
      * @return whether the choice is stored
      */
     fun chooseInitialLevel(level: PrivacyLevel): Boolean
+
+    /**
+     * The level the person left through the offer of Standard, while the level is still Standard, or
+     * null. Reads the encrypted preferences: ask only past the PIN.
+     */
+    fun returnLevel(): PrivacyLevel?
+
+    /**
+     * Runs [change], made by the offer of Standard or by its way back: a move from [level] to
+     * Standard while it runs stores [level] as the way back, together with the level itself. Any
+     * later change of the level forgets it.
+     */
+    suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T
 }

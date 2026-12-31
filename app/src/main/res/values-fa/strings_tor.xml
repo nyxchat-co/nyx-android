@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">هر زمان بخواهید می‌توانید آن را از تنظیمات، بخش سطح حریم خصوصی تغییر دهید.</string>
     <string name="privacy_setup_continue">ادامه</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">اتصال خصوصی برقرار نمی‌شود</string>
+    <string name="tor_offer_body">Nyx چند دقیقه است که نتوانسته از مسیر خصوصی وصل شود. پیام‌های شما منتظرند و پس از اتصال ارسال می‌شوند.</string>
+    <string name="tor_offer_switch_body">می‌توانید به استاندارد بروید و همین حالا آنها را بفرستید. در این حالت سرور ما و شبکه شما می‌توانند ببینند از کجا وصل می‌شوید. پیام‌ها همچنان رمزنگاری سرتاسری دارند.</string>
+    <string name="tor_offer_main_device">سطح حریم خصوصی در دستگاه اصلی شما تنظیم می‌شود.</string>
+    <string name="tor_offer_wait">منتظر بمانید</string>
+    <string name="tor_offer_switch">رفتن به استاندارد</string>
+    <string name="tor_offer_privacy_settings">تنظیمات حریم خصوصی</string>
+    <string name="tor_offer_return_row">اکنون روی استاندارد هستید. بازگشت به متوسط</string>
+
 </resources>

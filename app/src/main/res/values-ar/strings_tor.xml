@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">يمكنك تغييره في أي وقت من الإعدادات، ضمن مستوى الخصوصية.</string>
     <string name="privacy_setup_continue">متابعة</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">تعذّر الاتصال الخاص</string>
+    <string name="tor_offer_body">لم يتمكن Nyx من الاتصال عبر مسار خاص منذ بضع دقائق. رسائلك في الانتظار وسترسل عند الاتصال.</string>
+    <string name="tor_offer_switch_body">يمكنك التبديل إلى المستوى القياسي وإرسالها الآن. عندها يمكن لخادمنا ولشبكتك معرفة المكان الذي تتصل منه. تبقى الرسائل مشفرة من طرف إلى طرف.</string>
+    <string name="tor_offer_main_device">يُضبط مستوى الخصوصية على جهازك الرئيسي.</string>
+    <string name="tor_offer_wait">مواصلة الانتظار</string>
+    <string name="tor_offer_switch">التبديل إلى قياسي</string>
+    <string name="tor_offer_privacy_settings">إعدادات الخصوصية</string>
+    <string name="tor_offer_return_row">أنت على المستوى القياسي. ارجع إلى المتوسط</string>
+
 </resources>
