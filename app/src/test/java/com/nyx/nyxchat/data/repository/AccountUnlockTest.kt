@@ -58,7 +58,7 @@ class AccountUnlockTest {
     private val mediatorDids = MediatorDidRepositoryImpl(accountDao, naviaManager)
 
     // Built per call: its constructor takes the DAO, which a closed gate refuses
-    private val backupSettings: suspend () -> BackupPrefs = { UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore()).read() }
+    private val backupSettings: suspend () -> BackupPrefs = { UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore(), { mock() }).read() }
 
     private val readers: Map<String, suspend () -> Any?> = mapOf(
         "the user" to { users.getCurrentUser() },
@@ -88,7 +88,7 @@ class AccountUnlockTest {
     private suspend fun unlockAndStoreAccount() {
         keyGate.openWithTestKeys()
         users.saveOnboardingProfile(NAME, AVATAR, biometricsEnabled = false)
-        UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore()).write(BackupPrefs(strings = mapOf(BackupPrefKeys.MEDIATOR_DID to DID)))
+        UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore(), { mock() }).write(BackupPrefs(strings = mapOf(BackupPrefKeys.MEDIATOR_DID to DID)))
     }
 
     private suspend fun lock() {
@@ -144,7 +144,7 @@ class AccountUnlockTest {
     fun `undoing a restore takes back the mediator DID and leaves the profile`() = runBlocking {
         unlockAndStoreAccount()
 
-        UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore()).remove(listOf(BackupPrefKeys.MEDIATOR_DID))
+        UserBackupPrefsStore(preferences, openDatabase().accountDao(), com.nyx.nyxchat.data.tor.routeStore(), { mock() }).remove(listOf(BackupPrefKeys.MEDIATOR_DID))
 
         assertNull(mediatorDids.getOwnMediatorDid())
         assertEquals(NAME, users.getCurrentUser()?.displayName)

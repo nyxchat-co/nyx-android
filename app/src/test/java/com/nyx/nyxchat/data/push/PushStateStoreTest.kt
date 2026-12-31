@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.push
 
 import com.nyx.nyxchat.TestNyxChatApplication
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -74,6 +75,7 @@ class PushStateStoreTest {
             approvedDistributorCert = "ab12",
             quietUntilMs = 1_700_000_000_000,
             soleChat = "chat-1",
+            dismissHeld = true,
         )
 
         // When
@@ -81,6 +83,21 @@ class PushStateStoreTest {
 
         // Then - a store of a later process reads it all back
         assertEquals(written, store().read())
+    }
+
+    @Test
+    fun `should read a state written before the ring dismiss as one the mediator was not told of`() {
+        store().update { it.copy(token = "fcm-token", dismissHeld = true) }
+        val file = File(noBackupDir, "push/state")
+        val aad = "nyx-push-state/1".toByteArray(Charsets.US_ASCII)
+        val json = JSONObject(String(keystore.openState(file.readBytes(), aad), Charsets.UTF_8))
+        json.remove("dismiss_held")
+        file.writeBytes(keystore.sealState(json.toString().toByteArray(Charsets.UTF_8), aad))
+
+        val read = store().read()
+
+        assertEquals("fcm-token", read.token)
+        assertFalse(read.dismissHeld)
     }
 
     @Test

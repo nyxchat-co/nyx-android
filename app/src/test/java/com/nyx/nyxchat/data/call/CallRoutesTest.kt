@@ -22,4 +22,15 @@ class CallRoutesTest {
 
         assertEquals("did:peer:2.EzPhone", routes.settledWith(callId))
     }
+
+    @Test
+    fun `an offer relay answers a dismiss once, and only on the connection it went out on`() {
+        val routes = CallRoutes()
+        routes.offerRelayed("relay-1", callId, connectionId = 3)
+
+        assertNull(routes.dismissedOffer("relay-1", connectionId = 4))
+        assertNull(routes.dismissedOffer("relay-2", connectionId = 3))
+        assertEquals(callId, routes.dismissedOffer("relay-1", connectionId = 3))
+        assertNull(routes.dismissedOffer("relay-1", connectionId = 3))
+    }
 }
