@@ -7,7 +7,7 @@ this document applies.
 ## Nothing on two mailboxes at once
 
 No single event writes on, or dials, the mailboxes of several chats. A connection of the main socket, a frame in another
-chat and a session that arrives say nothing about a chat, so none of them sends what that chat owes.
+chat and a session that arrives elsewhere say nothing about a chat, so none of them sends what that chat owes.
 
 What a chat owes (its `sync` items, and the control frames from a mailbox: reactions, edits, pins, deletes, timers, names,
 pictures, blocks) leaves on these triggers:
@@ -38,24 +38,34 @@ control frames that waited for that session. It never dials and writes on no oth
 owed waits for the next time it is up. `sync` items are not part of this: they keep rules 1 and 3.
 
 The mailbox that caused the work travels with it (`MailboxReach`): whatever a frame, a session or a link coming up leads to
-may write that mailbox only, and dials and wakes none. A frame of the main socket writes no mailbox. A pass over an outbox
+may write that mailbox only, and dials and wakes none. A frame of the main socket writes no mailbox. The other way round, a
+frame of a mailbox sends nothing on the main socket: a link pair that is not a mailbox is heard only behind a frame of its
+own. A leave another device made, once heard, is passed on by the same rule, and advertises no mailbox of the group. A pass over an outbox
 keeps to the rules above instead, and the making of a new mailbox, such as one a linked device asks for, brings it up. A
 resend that is put off is not sent by a timer: it waits for the mailbox's next link-up.
 
 A chat deleted for everyone loses its route with its rows, so the routes are read before the rows go. The `chat-delete`
-for the other devices is sent as part of the delete, and its queued row keeps the two mailboxes, which are never sent, until
-it goes. A closed mailbox is not told to the mediator to close while such a row waits on it. A linking action that a frame
+for the other devices is sent as part of the delete, and its queued row keeps the two DIDs of the chat, which are never
+sent, until it goes. A row for a chat that had not moved yet goes as an ordinary message between them; one whose mailbox has
+closed since is dropped. A closed mailbox is not told to the mediator to close while such a row waits on it. A linking action that a frame
 of one mailbox led to writes that link pair only, and dials nothing.
 
 A leave the app died in is finished when the group's mailbox link is next up.
 
+Which account may be asked to delete the blobs of a chat that goes is also read while the chat's row stands, and a blob is
+only ever named to the account that uploaded it: one uploaded before a chat moved, or moved back, and one whose chat is
+already gone, is left to expire.
+
 Chats moving to mailboxes are sent again one mailbox at a time, minutes apart, and never as the answer to a frame. The
 linked devices of a contact hear of a move in such a turn too, so chats that are answered together are not written together.
+A kept due time that lies further ahead than any gap is long was left by a clock set back, and is drawn again.
 
 Items that belong to no chat (settings, contacts, device lists, tokens) go on the link pair. A link pair that is a mailbox
 is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
 linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
-its answer). A removed device is told to leave when its own pair authenticates.
+its answer). A removed device is told to leave when its own pair authenticates. The report of a new mailbox (`device-keys`)
+is the exception: it leaves only when the link pair's own link comes up, never behind a frame or the mint itself. A note to
+self that goes to several devices writes the first pair at once and each further one after a gap.
 
 ### The price
 
@@ -67,19 +77,39 @@ that failed on a mailbox is retried when that link next authenticates.
 
 Ordinary messages and calls are not held: what the person sends dials that chat's link at once.
 
+A wake hit stays stored until its mailbox has authenticated, so a hit taken while Tor is down, or whose dial failed, is
+tried again, also after the app was closed.
+
 ## One act on several chats
 
-A forward to several chats, a delete of several chats that tells the other side or leaves a group, and a round of group
-invites (from this device or asked for by a linked one) take the chats one by one, 2 to 30 s apart. The wait is in memory:
-if the app is closed or locked during it, the chats not yet reached are not sent to, or not deleted.
+A forward to several chats (share to several is the same path), a delete of several chats that tells the other side or leaves
+a group, and a round of group invites (from this device or asked for by a linked one) are stored for all the chats first and
+then sent one chat at a time:
+
+- a forward stores every message and attachment copy as waiting;
+- a delete does its local part, with the rows that have something to tell kept queued;
+- invites are kept in `group_invites` as `QUEUED`, shown as waiting, and become `PENDING` just before each is sent.
+
+So an app that closes or locks in between loses nothing: what was not sent is owed, and goes when the chat's link next comes
+up, which the sweep brings. Two kinds of delete are done whole at their turn instead, and are not done if the app ends before
+it: a whistle thread, and a group that still has changes of ours queued.
+
+The first chat on a mailbox goes at once and each further one 2 to 30 s after the one before it ran, so turns held up by a
+suspension do not end together. Chats of the main account go together; when the act has one of them, every mailbox waits a
+gap. Scheduled messages that fall due together in several chats are spread the same way, and the alarm is armed for the rest
+in case the process ends.
 
 ## What an act that could not go does
 
-A mailbox that holds something the person did since its last authentication is due at once: a deleted chat, a leave, a
-removal, an invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still
-not sent, or the `chat-delete` owed to another device. The sweep takes those first, at random, still one mailbox at a time
-and 30 to 90 s apart. One that did not come up is not put first again for 10 minutes. Nothing else dials for them. A link
-pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox waits there.
+A mailbox that holds something of the person's that is still queued is due at once: a deleted chat, a leave, a removal, an
+invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not sent, or the
+`chat-delete` owed to another device. It counts when it was queued after the mailbox last authenticated, or has been queued
+for more than 5 minutes. The sweep takes such mailboxes at random, still one mailbox at a time and 30 to 90 s apart, in turns
+with the mailboxes that are due by their age. One that did not come up is not put first again for 10 minutes. Nothing else
+dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox
+waits there.
+
+A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 
 ## Copies queued for other devices
 
