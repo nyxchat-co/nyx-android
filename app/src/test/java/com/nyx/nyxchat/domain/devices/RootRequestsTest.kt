@@ -28,6 +28,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -291,6 +292,18 @@ class RootRequestsTest {
         val answer = requests.historyAnswer(100) as RootRequests.Reply.Done
         assertEquals("the-qr" to 0L, answer.result.getString("qr") to answer.atMs)
         assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `a code nobody waited for ends its ask, so the next run of the app asks for another`() = runTest {
+        asLinked()
+        requests.askForHistory(byPerson = false)
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+
+        requests.onAnswer(Answer(ask.id, ok = true, result = JSONObject().put("qr", "the-qr")))
+
+        assertNull(arrival.ask)
+        assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Done)
     }
 
     @Test

@@ -223,6 +223,8 @@ class RootRequests @Inject constructor(
         if (asked != null) {
             asked.complete(answer)
         } else if (answer.id == leaving || answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
+            // It lies only in memory: were the ask to stand and the app to end before a try reads it, no other would go for hours
+            if (answer.ok && answer.id == arrival.ask?.id) arrival.ask = null
             historyAnswers.trySend(Kept(answer, clock.elapsedMs()))
         }
     }
