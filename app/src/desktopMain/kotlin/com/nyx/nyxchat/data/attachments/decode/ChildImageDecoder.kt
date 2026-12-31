@@ -67,13 +67,13 @@ class ChildImageDecoder internal constructor(
 
     private fun transfer(child: Process, encoded: ByteArray, request: DecodeRequest): PictureDecode {
         try {
-            child.outputStream.use { pipe ->
-                try {
+            try {
+                child.outputStream.use { pipe ->
                     request.writeTo(pipe)
                     pipe.write(encoded)
-                } catch (e: IOException) {
-                    // The child stopped reading at a cap or died; its reply, or the lack of one, says which.
                 }
+            } catch (e: IOException) {
+                // The child stopped reading at a cap or died; its reply, or the lack of one, says which.
             }
             val header = ReplyHeader.readFrom(child.inputStream) ?: return PictureDecode.Failed(DecodeFailure.SERVICE_DIED)
             header.failureFor(request)?.let { return PictureDecode.Failed(it) }
