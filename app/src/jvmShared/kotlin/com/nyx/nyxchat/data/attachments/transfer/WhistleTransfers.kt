@@ -46,6 +46,9 @@ interface WhistleTransferDriver {
      */
     fun kick(conversationId: String, asked: Boolean = true)
 
+    /** [kick] for a chat whose turn of an act on several chats has come: at Maximum its upload waits for the chats before it. */
+    fun kickInTurn(conversationId: String) = kick(conversationId)
+
     /** Stops the pass working on [messageId], or the pass in flight when it is null. */
     fun cancelRunning(messageId: String? = null)
 
@@ -89,8 +92,11 @@ internal object NoWhistleTransfers : WhistleTransferDriver {
  *   authentication of a whistle link or a mailbox link, which is what a descriptor, a grant or a delete that found
  *   no link was waiting for, wakes the loops of the conversations of that DID. One pass at a
  *   time in each loop: a kick during a pass makes it go over the queue once more.
- * - **The PIN, a foregrounding and a retry take the conversations in turn** ([ChatSpacing], at Maximum): one runs its
- *   network passes to their end, and the next that can use the network follows a gap of 2 to 30 s. A whistle account takes that gap at every level.
+ * - **The PIN, a foregrounding, a retry and an act on several chats ([kickInTurn]) take the conversations in turn**
+ *   ([ChatSpacing], at Maximum): one runs its network passes to their end, and the next that can use the network follows a gap of
+ *   2 to 30 s. So no two of those chats upload at the same time, however long one takes or whenever their source was
+ *   prepared. It is found again from what is stored: an app that closed between two turns takes the rest the same way at
+ *   the next PIN. A whistle account takes that gap at every level.
  * - **A mailbox chat's link is dialled only for what the person did in that chat.** Every other pass of it is under a
  *   [MailboxReach] of its DID, so its grant is asked on a link that is up and no link is woken; the sweep dials the
  *   mailbox that still owes something, and its authentication runs the passes. A whistle account's pass wakes its link,
@@ -214,6 +220,19 @@ class WhistleTransfers internal constructor(
         }
     }
 
+    override fun kickInTurn(conversationId: String) {
+        if (!spacing.isMaximum) return kick(conversationId)
+        start()
+        scope.launch {
+            if (conversationId !in working()) return@launch
+            val (preparing, sending) = loopsOf(conversationId).filter { it.phases != DOWNLOAD_PHASES }.partition { it.prepares }
+            preparing.forEach(::wake)
+            // The person shared to this chat, so its turn may dial its mailbox
+            sending.forEach { it.asked.set(true) }
+            takeInTurn(*sending.toTypedArray())
+        }
+    }
+
     override fun cancelRunning(messageId: String?) {
         if (started.get()) runner.get().cancelRunning(messageId)
     }
@@ -288,7 +307,7 @@ class WhistleTransfers internal constructor(
     private suspend fun takeTurn(waiting: List<Loop>) {
         val account = accountOf(waiting.first().conversationId)
         // A mailbox whose link is down is not dialled, so its turn needs no gap and owes none
-        val onNetwork = account != null && (!account.mailbox || isUp(account.did))
+        val onNetwork = account != null && (!account.mailbox || isUp(account.did) || waiting.any { it.asked.get() })
         if (onNetwork && gapOwed.getAndSet(false)) {
             if (account.mailbox) spacing.next() else spacing.gap()
         }

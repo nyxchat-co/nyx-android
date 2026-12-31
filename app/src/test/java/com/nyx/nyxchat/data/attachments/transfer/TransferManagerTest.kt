@@ -246,6 +246,13 @@ class TransferManagerTest {
         var resumed = 0
         val cancelled = mutableListOf<String?>()
 
+        /** The chats whose turn of an act on several came. */
+        val inTurn = mutableListOf<String>()
+
+        override fun kickInTurn(conversationId: String) {
+            inTurn += conversationId
+        }
+
         override fun kick(conversationId: String, asked: Boolean) {
             kicked += conversationId to asked
         }
@@ -1858,6 +1865,20 @@ class TransferManagerTest {
         assertEquals(emptyList<Scheduled>(), scheduler.scheduled)
         assertEquals(0, scheduler.localScheduled)
         assertEquals(listOf("whistle-1" to true), whistleDriver.kicked)
+    }
+
+    @Test
+    fun `should hand a message released from a turn of an act on several chats to the whistle lane's turns`() = runTest {
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.PREPARING, size = 10_000, sourceUri = "content://x/1").copy(conversationId = "whistle-1")))
+        val manager = manager()
+        manager.holdSend(MESSAGE_ID)
+
+        manager.enqueueSend(MESSAGE_ID)
+
+        assertEquals(listOf("whistle-1"), whistleDriver.inTurn)
+        assertEquals(emptyList<Pair<String, Boolean>>(), whistleDriver.kicked)
     }
 
     @Test

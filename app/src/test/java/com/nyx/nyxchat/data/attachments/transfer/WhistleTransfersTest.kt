@@ -519,4 +519,41 @@ class WhistleTransfersTest {
         // Then
         assertEquals(2, passesOf(send).size)
     }
+
+    @Test
+    fun `should upload the chats of a spread act one at a time, however long the first takes`() = runTest {
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        accounts[ACCOUNT_B] = BlobAccount(DID_B, mailbox = true)
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        // When - the share's turns came for both, and the first upload goes on
+        transfers.kickInTurn(ACCOUNT_A)
+        transfers.kickInTurn(ACCOUNT_B)
+        turn()
+
+        // Then - both are prepared, the second is not uploaded beside the first
+        assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), preparations.toSet())
+        assertEquals(listOf<String?>(ACCOUNT_A), conversations)
+        assertEquals("the share may dial the mailbox", listOf<String?>(null), reaches.map { it?.mailbox })
+
+        passes.single().complete(TransferPassResult.Done)
+        runCurrent()
+        assertEquals("a gap first", 1, passes.size)
+        turn()
+        assertEquals(listOf<String?>(ACCOUNT_A, ACCOUNT_B), conversations)
+    }
+
+    @Test
+    fun `should run a spread act's passes at once below Maximum`() = runTest {
+        maximum = false
+        working += ACCOUNT_B
+        val transfers = transfers()
+
+        transfers.kickInTurn(ACCOUNT_A)
+        transfers.kickInTurn(ACCOUNT_B)
+        runCurrent()
+
+        assertEquals(setOf<String?>(ACCOUNT_A, ACCOUNT_B), conversations.toSet())
+    }
 }

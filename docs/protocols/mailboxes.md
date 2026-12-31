@@ -109,6 +109,8 @@ hold for them:
 - a mailbox that authenticates runs the transfers of its own chat;
 - the PIN, a foregrounding and a retry take the chats with work one at a time, each after the one before has ended and a
   gap of 2 to 30 s, and dial no mailbox: a grant is asked only on a link that is up;
+- a share or a forward to several chats is prepared at once and uploaded in the same turns, one chat at a time, and a chat's
+  turn may dial its mailbox. An app that closes between two turns takes the rest one at a time at the next PIN;
 - a connection of the main account starts none of them;
 - an automatic download starts when its message arrives on the mailbox or when the mailbox authenticates, and at no
   connection of the main account, foregrounding or change of network.

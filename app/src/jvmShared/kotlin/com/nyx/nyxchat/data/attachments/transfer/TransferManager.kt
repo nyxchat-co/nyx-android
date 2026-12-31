@@ -209,6 +209,7 @@ class TransferManager internal constructor(
     }
 
     override suspend fun enqueueSend(messageId: String) {
+        val inTurn = store.get().isHeld(messageId)
         releaseSend(messageId)
         failures.clear(messageId)
         restartWatchdog()
@@ -217,7 +218,7 @@ class TransferManager internal constructor(
         // Read before the queue is handed over: what follows may arm a timer
         val conversationId = store.get().message(messageId)?.conversationId
         reschedule()
-        kickWhistle(conversationId)
+        if (inTurn && conversationId != null) whistleTransfers.get().kickInTurn(conversationId) else kickWhistle(conversationId)
     }
 
     /**

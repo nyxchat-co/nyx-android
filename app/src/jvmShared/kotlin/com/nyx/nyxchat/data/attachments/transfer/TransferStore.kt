@@ -87,6 +87,8 @@ class TransferStore @Inject constructor(
         held += messageId
     }
 
+    fun isHeld(messageId: String): Boolean = messageId in held
+
     fun release(messageId: String) {
         held -= messageId
     }
