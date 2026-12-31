@@ -94,7 +94,7 @@ class SyncOutboxTest {
         val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { NOW }
         val item = SyncItem.LocalDelete(CONV, listOf("w1"))
         val calls = listOf<Pair<Boolean, suspend () -> Unit>>(
-            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString()) },
+            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString(), database.deviceDao().ownDevices()) },
             true to { outbox.queueQuiet(item) },
             true to { outbox.queueQuietFor("d1", listOf(item)) },
             false to { outbox.queue(item) },
@@ -262,12 +262,12 @@ class SyncOutboxTest {
     fun `a linked device queues no item the main device alone sends, and the main device does`() = runTest {
         pairWith(otherIsMain = true)
 
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
         assertTrue(wire.sent.isEmpty())
         assertTrue(owed().isEmpty())
 
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
         outbox.flush()
 
         assertEquals(listOf("recv"), wire.sent.single().items.map { it.t })
@@ -295,6 +295,28 @@ class SyncOutboxTest {
         val item = wire.sent.single().items.single() as SyncItem.Settings
         assertEquals("Ana", item.name)
         assertEquals(null, item.level)
+    }
+
+    @Test
+    fun `a level told by itself is one above the rev held, without the clock, and is noted as told`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+        val dao = database.deviceDao()
+        assertEquals(null, outbox.toldLevel())
+
+        assertEquals(1L, outbox.levelByItself("tor"))
+        assertEquals("tor", outbox.toldLevel())
+        dao.putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 40))
+        assertEquals(41L, outbox.levelByItself("maximum"))
+        assertEquals("maximum", outbox.toldLevel())
+        // A change the person makes takes the clock, and is told as well
+        val byPerson = checkNotNull(outbox.settingsChanged(level = "standard"))
+        assertTrue(byPerson >= NOW)
+        assertEquals("standard", outbox.toldLevel())
+        assertEquals(byPerson + 1, outbox.levelByItself("standard"))
+        // A rev held past the ceiling counts for nothing, and the clock is taken
+        dao.putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, NOW + 400L * 24 * 60 * 60 * 1000))
+        assertTrue(checkNotNull(outbox.levelByItself("tor")) in NOW..NOW + 1_000)
     }
 
     @Test
@@ -416,7 +438,7 @@ class SyncOutboxTest {
     fun `a relayed message waits behind the inbound frame that brought it`() = runTest {
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
 
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
 
         assertTrue(wire.sent.isEmpty())
         assertEquals(listOf("recv"), owed())

@@ -135,6 +135,9 @@ with the id and time it came with; a linked device passes nothing on.
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
   told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
   active yet, is answered like a contact it does not have.
+- An ask that makes something (`take-code`, `create-group`, `invite-group`, `accept-group`) runs once. A frame that runs again brings its asks with it, so the main device keeps the ids of the last 64 asks it served, with how each ended, while its process runs: for one it has had it sends that again, naming nothing (no linked device reads a chat or group id from an answer), or nothing where the first run is still under way. `show-code` and `history` run again, so no code and no transfer secret is kept.
+  served, with their answers, while its process runs: for one it has had it sends the answer again, or nothing where the
+  first run is still under way.
 - While the main device is at Maximum a linked device asks it for nothing under a root: `invite-group`, `create-group`,
   `accept-group`, `take-code` or `show-code`. The request would go on the link pair and what the main device does with it
   on a mailbox right after, and the mediator could tie the account's devices to that chat. A linked device goes by the
@@ -147,10 +150,24 @@ with the id and time it came with; a linked device passes nothing on.
   level it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main
   device whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and
   registers nothing with the mediator.
-- The main device queues a `settings` item with its level for a device it links, beside the snapshot, and after a linked
-  device's `settings` item that carries a level, applied or not, it queues one with the level in force. Nothing answers
-  that one. A main device on an older app does neither: a linked device then goes by its own raise until the main device
-  changes its level.
+- The main device queues a `settings` item with its level for a device it links, beside the snapshot; after a linked
+  device's `settings` item that carries a level, applied or not, one with the level in force; and as a session opens,
+  one when the level it last told is missing or another. Nothing answers these. A main device on an older app does none
+  of this: a linked device then goes by its own raise until the main device changes its level. A level it could not read
+  at start counts as Maximum and is not told by itself, neither as an answer nor as a session opens.
+- Only a change the person makes takes the clock as its `rev`, or one more than the `rev` held where that is higher. A
+  level the main device sends by itself, in the three cases above, takes one more than the `rev` it holds, without the
+  clock, and holds that from then on: a change a linked device made meanwhile and the main device has not had yet stays
+  the newer one. A held one more than 366 days past its clock counts for nothing, and the clock is taken then. Where the
+  main device takes a name from a linked device, a `settings` item still queued gets that name.
+- A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
+  frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
+  when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
+  The main device also keeps a linked device's raise that it could not take over or store, and tries it again as a
+  session opens. A level that is only a guess, or a raise that was never written, holds none of it. It is let go once it
+  holds, before a change the person makes on the main device is carried out, and with the last linked device.
+- The level is `standard`, `maximum`, or for the middle one `tor` as Android and the desktop app send it and `medium` as
+  the iOS app does; each app keeps the name it sends and reads both, and refuses any other. A link code says `medium`.
 - A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking
   device, which is all 1.0 sends and reads, and `group` with `inviter` (the inviter's group DID) name the invite on the
   main device, since one that came after linking has a row id of its own there. The main device accepts its own invite of

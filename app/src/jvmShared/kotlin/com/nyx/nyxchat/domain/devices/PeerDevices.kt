@@ -18,6 +18,9 @@ interface PeerDevices {
     /** The root of [did]: [did] itself unless it is a live device of another DID. */
     suspend fun rootOf(did: String): String
 
+    /** Our root this linked device made [did] under, once that root's own signed list names [did]; null on the main device. */
+    suspend fun rootNaming(did: String): String? = null
+
     companion object {
         /** No peer has a linked device. */
         val None: PeerDevices = object : PeerDevices {

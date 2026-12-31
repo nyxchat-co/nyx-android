@@ -24,4 +24,10 @@ interface IncomingNotifier {
      * another chat waits beside it.
      */
     fun notifyChatIncoming(chat: String) = notifyIncoming(NotificationKind.CHAT)
+
+    /**
+     * Messages of [kind] that are old by now were stored: posts that kind's notification without sound or vibration while the
+     * app is not in the foreground, and nothing otherwise. Never throws.
+     */
+    fun notifyLate(kind: NotificationKind)
 }

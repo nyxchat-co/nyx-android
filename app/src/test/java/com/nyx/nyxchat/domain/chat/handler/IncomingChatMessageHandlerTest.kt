@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.chat.handler
 
 import android.util.Log
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.Conversation
@@ -587,6 +588,17 @@ class IncomingChatMessageHandlerTest {
         handler.handleMessage(chatMessage(from = PEER_PAIRWISE_DID, body = "hi"))
 
         // Then - stored all the same
+        verify(messageRepository).saveIncomingMessage(any())
+        verifyNoInteractions(incomingNotifier)
+    }
+
+    @Test
+    fun `should not notify for a message marked late, which is stored all the same`() = runTest {
+        whenever(messageRepository.findConversationByParticipantDid(PEER_PAIRWISE_DID))
+            .thenReturn(conversation(DIRECT_CONVERSATION_ID, ConversationType.DIRECT))
+
+        handler.handleMessage(InboundSync.markLate(JSONObject(chatMessage(from = PEER_PAIRWISE_DID, body = "hi"))).toString())
+
         verify(messageRepository).saveIncomingMessage(any())
         verifyNoInteractions(incomingNotifier)
     }

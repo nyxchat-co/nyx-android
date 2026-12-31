@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.message.usecase.RetryFailedMessagesUseCase
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.usecase.SyncPushRegistrationUseCase
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.websocket.usecase.ConnectWebSocketUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ReadvertiseReceiveDidsUseCase
@@ -85,6 +86,7 @@ class WebSocketInitializerSessionTest {
     }
 
     private val authStateManager: AuthenticationStateManager = mock()
+    private val privacyLevel: PrivacyLevelFollower = mock()
     private val webSocketRepository: WebSocketRepository = mock()
     private val connectWebSocketUseCase: ConnectWebSocketUseCase = mock()
     private val disconnectWebSocketUseCase: DisconnectWebSocketUseCase = mock()
@@ -243,6 +245,30 @@ class WebSocketInitializerSessionTest {
     }
 
     @Test
+    fun `should settle the level as a session opens, before the socket connects, and not while nobody is signed in`() = runTest {
+        startInitializer()
+        verify(privacyLevel, never()).settle()
+
+        isAuthenticated.value = true
+        runCurrent()
+
+        val order = inOrder(webSocketRepository, privacyLevel, connectWebSocketUseCase)
+        order.verify(webSocketRepository).replayInbox()
+        order.verify(privacyLevel).settle()
+        order.verify(connectWebSocketUseCase).invoke()
+    }
+
+    @Test
+    fun `should connect although the level could not be settled`() = runTest {
+        whenever(privacyLevel.settle()).thenThrow(IllegalStateException("broken"))
+
+        isAuthenticated.value = true
+        startInitializer()
+
+        verify(connectWebSocketUseCase).invoke()
+    }
+
+    @Test
     fun `should end the whistle links and Tor before the main socket disconnects`() = runTest {
         // Given - a live session
         isAuthenticated.value = true
@@ -328,6 +354,7 @@ class WebSocketInitializerSessionTest {
             paySession = dagger.Lazy { com.nyx.nyxchat.domain.pay.PaySession { } },
             freeMonth = dagger.Lazy { com.nyx.nyxchat.domain.pay.FreeMonth.None },
             notificationPermissionPrompter = NotificationPermissionRequester(),
+            privacyLevel = dagger.Lazy { privacyLevel },
             coroutineScope = scope,
         )
         // Let the collectors subscribe and act on the initial state

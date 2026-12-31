@@ -1,17 +1,27 @@
 package com.nyx.nyxchat.data.repository
 
 import android.util.Log
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.local.database.AppDatabase
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.sync.RecordingStore
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.PeerFrameFollower
+import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -23,10 +33,20 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.routed
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -100,7 +120,10 @@ class MessageRepositoryImplSendWritesTest {
         whistleWire = wire,
         receipts = receipts,
         followers = dagger.Lazy { follower },
+        sync = dagger.Lazy { sentSync },
     )
+
+    private var sentSync: SentSync = SentSync.None
 
     @Before
     fun setUp() = runBlocking {
@@ -136,6 +159,40 @@ class MessageRepositoryImplSendWritesTest {
         assertEquals(MessageStatus.SENT, sent.status)
         verify(webSocketRepository).sendRouted(routed("forward:$BOB_DID"))
         verify(naviaManager, never()).packDirect(any(), any(), any())
+    }
+
+    @Test
+    fun `a message settles as sent while a hand-over to a linked device holds the sync pass`() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dao = database.deviceDao()
+        dao.putOwnDevice(OwnDeviceEntity("desktop", "Mac", "desktop", main = false, "did:peer:2.ourLink", "did:peer:2.theirLink"))
+        dao.enqueueSync(SyncOutboxEntity(ownDeviceId = "desktop", item = """{"t":"read","conv":"other","until":1}""", queuedAt = 1L))
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val wire = object : ControlWire {
+            override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+                holding.complete(Unit)
+                release.await()
+                return WireResult.ACKED
+            }
+        }
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), RecordingStore(), wire, scope = scope) { 2L }
+        sentSync = outbox
+        try {
+            scope.launch { outbox.flush() }
+            holding.await()
+
+            val sent = withTimeoutOrNull(5_000) { repository.sendMessage(message(DIRECT_ID)) }
+
+            assertEquals(MessageStatus.SENT, sent?.status)
+            assertEquals(listOf("read", "sent"), dao.syncItemsOf("desktop").map { JSONObject(it.item).getString("t") })
+        } finally {
+            release.complete(Unit)
+            scope.coroutineContext.job.children.forEach { it.join() }
+            scope.cancel()
+            database.close()
+        }
     }
 
     @Test
