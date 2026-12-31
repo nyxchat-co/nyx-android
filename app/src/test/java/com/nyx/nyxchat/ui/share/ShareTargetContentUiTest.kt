@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.ui.share
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -96,6 +98,38 @@ class ShareTargetContentUiTest {
         }.use { host ->
             assertTrue(host.hasText("No results found"))
             assertFalse(host.hasText("No conversations to share to"))
+        }
+    }
+
+    // Tall enough for the whistle row to stay above the bar under the list
+    @Test
+    @Config(application = TestNyxChatApplication::class, qualifiers = "h1000dp")
+    fun `should pick by a long press or the screen reader's Select, and keep a whistle out of a selection`() {
+        val tapped = mutableListOf<String>()
+        val picked = mutableListOf<String>()
+        val targets = ShareTargets(listOf(conversation("a", "Family"), conversation("b", "Work")), listOf(conversation("w", "Daily Post", ConversationType.WHISTLE)))
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                ShareTargetContent(
+                    state = ShareTargetUiState(isLoading = false, targets = targets, selectedIds = setOf("a")),
+                    onQueryChange = {},
+                    onTargetClick = { tapped += it },
+                    onCancel = {},
+                    onTargetSelect = { picked += it },
+                )
+            }
+        }.use { host ->
+            assertTrue("one picked chat is opened", host.hasText("Open chat"))
+
+            host.longClick(host.nodeWithText("Work"))
+            host.nodeWithText("Work").config[SemanticsActions.CustomActions].single { it.label == "Select" }.action()
+            val whistle = host.nodeWithText("Daily Post")
+            host.click(whistle)
+            host.longClick(whistle)
+
+            assertEquals(listOf("b", "b"), picked)
+            assertEquals(emptyList<String>(), tapped)
+            assertTrue("dimmed for a screen reader too", SemanticsProperties.Disabled in whistle.config)
         }
     }
 }

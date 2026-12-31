@@ -15,8 +15,8 @@ import javax.inject.Singleton
  * a process death drops it and the sender has to share again. It survives the PIN, which is the
  * point: a share that arrives while the app is locked waits here until the picker can open.
  *
- * Two stages. A share is *awaiting a target* from [offer] until [chooseTarget]; the main screen
- * opens the picker whenever one is. After [chooseTarget] the chat of that conversation takes it
+ * Two stages. A share is *awaiting a target* from [offer] until [chooseTarget] or [take]; the main screen
+ * opens the picker whenever one is. A send to several chats takes it at once with [take]. After [chooseTarget] the chat of that conversation takes it
  * once with [claim], which also drops it; a claim that comes late (see [TARGET_TTL_NANOS]) finds
  * nothing, so a conversation opened by hand much later never receives an old share. A share nobody
  * places within [AWAITING_TTL_NANOS] is dropped at the next pick; a newer [offer] replaces it at once.
@@ -47,16 +47,31 @@ class PendingShareStore internal constructor(
         state.value = Pending(content, nanoTime())
     }
 
-    /** The user picked [conversationId]; its chat claims the share next. False when none waits. */
-    fun chooseTarget(conversationId: String): Boolean {
-        val current = state.value ?: return false
-        if (current.targetConversationId != null) return false
+    /**
+     * The user picked [conversationId]; its chat claims the share next, with [text] in place of the shared one when
+     * the user edited it on the picker (empty: no text). False when none waits.
+     */
+    fun chooseTarget(conversationId: String, text: String? = null): Boolean {
+        val current = waiting() ?: return false
+        val content = if (text == null) current.content else current.content.copy(text = text.takeUnless { it.isEmpty() })
+        return state.compareAndSet(current, Pending(content, current.offeredAtNanos, conversationId, nanoTime()))
+    }
+
+    /** Takes the share the picker shows, to send it to several chats: true once, and only while [content] is still the one waiting. */
+    fun take(content: SharedContent): Boolean {
+        val current = waiting() ?: return false
+        return current.content == content && state.compareAndSet(current, null)
+    }
+
+    /** The share that still waits for a pick. One that waited too long is forgotten here, like a share that never came. */
+    private fun waiting(): Pending? {
+        val current = state.value ?: return null
+        if (current.targetConversationId != null) return null
         if (nanoTime() - current.offeredAtNanos > AWAITING_TTL_NANOS) {
-            // Waited too long for a pick: forgotten, like a share that never came
             state.compareAndSet(current, null)
-            return false
+            return null
         }
-        return state.compareAndSet(current, Pending(current.content, current.offeredAtNanos, conversationId, nanoTime()))
+        return current
     }
 
     /** The share [chooseTarget] aimed at [conversationId], handed over once; null for any other chat. */

@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="share_target_title">Podeli sa</string>
+    <string name="share_target_select">Izaberite</string>
     <string name="share_target_empty_title">Nema razgovora za deljenje</string>
     <string name="share_target_empty_subtitle">Sadržaj mogu da prime samo aktivni razgovori. Prvo započnite ćaskanje, pa podelite ponovo.</string>
     <string name="share_error_cannot_share">Ovo se ne može podeliti</string>

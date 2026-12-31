@@ -118,4 +118,28 @@ class PendingShareStoreTest {
         assertEquals(newer, awaiting())
         assertNull(store.claim("c1"))
     }
+
+    @Test
+    fun `should give the share to a send once, and not one that was replaced meanwhile`() {
+        store.offer(content)
+        store.offer(SharedContent(text = "newer"))
+        assertFalse("the picker showed the older one", store.take(content))
+
+        store.offer(content)
+
+        assertTrue(store.take(content))
+        assertFalse(store.take(content))
+        assertNull(awaiting())
+    }
+
+    @Test
+    fun `should hand a chat the text as edited on the picker`() {
+        listOf("changed" to "changed", "" to null).forEach { (typed, expected) ->
+            store.offer(content)
+
+            store.chooseTarget("c1", typed)
+
+            assertEquals(content.copy(text = expected), store.claim("c1"))
+        }
+    }
 }
