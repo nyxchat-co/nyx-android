@@ -59,7 +59,9 @@ private class BackdropBlurNode(var state: HazeState) :
     private var window = Rect.Zero
     private var layer: GraphicsLayer? = null
 
+    // While a list scrolls, Compose can place and draw a node it has detached: https://github.com/chrisbanes/haze/issues/665
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        if (!isAttached) return
         val newBounds = coordinates.boundsOnWindow()
         val newWindow = coordinates.findRootCoordinates().boundsOnWindow()
         if (newBounds == bounds && newWindow == window) return
@@ -74,6 +76,7 @@ private class BackdropBlurNode(var state: HazeState) :
     }
 
     override fun ContentDrawScope.draw() {
+        if (!isAttached) return
         val areas = areasBehind()
         if (areas.isNotEmpty()) drawBlurred(areas)
         drawContent()
