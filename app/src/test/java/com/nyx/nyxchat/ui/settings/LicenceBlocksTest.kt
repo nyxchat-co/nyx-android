@@ -42,6 +42,19 @@ class LicenceBlocksTest {
     }
 
     @Test
+    fun `every Go module of the library has its licence text on the screen, at its version`() {
+        val go = shown.dropWhile { it != LicenceBlock.Heading(2, "Go modules of go-pt") }.drop(1).takeWhile { it !is LicenceBlock.Heading }
+        val modules = go.filterIsInstance<LicenceBlock.TableRow>().filterNot { it.isHeader }.map { it.cells }
+        val texts = shown.dropWhile { it != LicenceBlock.Heading(2, "Licence texts of the Go modules") }
+            .filterIsInstance<LicenceBlock.Code>()
+            .joinToString("\n") { it.text }
+
+        assertTrue("no Go module table", modules.isNotEmpty())
+        val missing = modules.map { (path, version, licence) -> "$path $version ($licence)" }.filterNot { "\n$it\n" in texts }
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test
     fun `no copyright line and no notice a licence asks for is left out`() {
         val screen = shown.joinToString("\n") { textOf(it) }
         val leftOut = notices.filterNot { it in shown }.joinToString("\n") { textOf(it) }

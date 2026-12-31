@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.attachments.export
 
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.attachments.crypto.FilenameSanitizer
 import com.nyx.nyxchat.data.attachments.crypto.MediaSniffer
 import com.nyx.nyxchat.data.attachments.crypto.SniffedType
@@ -26,8 +27,8 @@ import java.util.Locale
  *   after the name's last dot when it is 1 to 16 ASCII letters and digits, a letter among them; a
  *   dot inside a name otherwise stays (`minutes.v2.pdf`, `Meeting 10.30`). The part before the
  *   first dot always stays, as the gateway keeps it. An item without a name takes its kind's word
- *   (`photo`, `video`, `voice-message`, `file`), and so does a name stripping would leave empty,
- *   which a sanitised name never is.
+ *   in the app's language ([wordOf], `Nyx photo`), as a shared copy of it does, and so does a name
+ *   stripping would leave empty, which a sanitised name never is.
  * - **A name that already says its type** stays as sent: one whose only extension, in any case, is
  *   the type's own (`REPORT.PDF` and `photo.jpeg` holding what they say).
  *
@@ -91,11 +92,20 @@ object SavedDocuments {
         "vbs", "vbe", "jse", "wsf", "wsh", "ps1", "psm1", "sh", "deb", "rpm",
     )
 
+    /** The string an item without a file name is named by, shared or saved: the kind's word, "Nyx photo" in English. */
+    fun wordOf(kind: AttachmentKind): Int = when (kind) {
+        AttachmentKind.IMAGE -> R.string.attachment_share_name_photo
+        AttachmentKind.VIDEO -> R.string.attachment_share_name_video
+        AttachmentKind.VOICE -> R.string.attachment_share_name_voice
+        AttachmentKind.FILE -> R.string.attachment_share_name_file
+    }
+
     /**
-     * The document a save of an item of [kind], claimed as [claimedType], whose bytes sniffed as
-     * [sniffedType] and which is named [filename] (null or blank for none), creates.
+     * The document a save of an item claimed as [claimedType], whose bytes sniffed as [sniffedType]
+     * and which is named [filename] (null or blank for none), creates. [kindWord] is the text of
+     * [wordOf] its kind, which names it when its own name cannot.
      */
-    fun of(kind: AttachmentKind, claimedType: String, sniffedType: SniffedType, filename: String?): SaveDocument {
+    fun of(claimedType: String, sniffedType: SniffedType, filename: String?, kindWord: String): SaveDocument {
         val type = typeOf(claimedType, sniffedType)
         val extension = EXTENSIONS[type]
         val mediaType = if (extension == null) UNKNOWN_MEDIA_TYPE else type.mediaType
@@ -103,11 +113,11 @@ object SavedDocuments {
 
         val name = filename?.takeIf { it.isNotBlank() }?.let(FilenameSanitizer::sanitize)
         if (name != null && saysType(name, savedExtension)) return SaveDocument(name, mediaType)
-        val stem = name?.let(::stem)?.takeIf { it.isNotEmpty() } ?: kindWord(kind)
+        val stem = name?.let(::stem)?.takeIf { it.isNotEmpty() } ?: kindWord
         // The sanitiser keeps the extension and cuts the stem, and the cut can end it on a
         // borrowed extension stripping had looked past (`….exebc` cut to `….exe`): strip again.
         val cut = FilenameSanitizer.sanitize("$stem.$savedExtension").substringBeforeLast('.')
-        val kept = withoutBorrowedExtensions(cut).ifEmpty { kindWord(kind) }
+        val kept = withoutBorrowedExtensions(cut).ifEmpty { kindWord }
         return SaveDocument("$kept.$savedExtension", mediaType)
     }
 
@@ -152,11 +162,4 @@ object SavedDocuments {
     private fun isExtension(text: String): Boolean = text.length in 1..FilenameSanitizer.MAX_KEPT_EXTENSION &&
         text.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } &&
         text.any { it in 'a'..'z' || it in 'A'..'Z' }
-
-    private fun kindWord(kind: AttachmentKind): String = when (kind) {
-        AttachmentKind.IMAGE -> "photo"
-        AttachmentKind.VIDEO -> "video"
-        AttachmentKind.VOICE -> "voice-message"
-        AttachmentKind.FILE -> FilenameSanitizer.FALLBACK
-    }
 }

@@ -76,6 +76,7 @@ class AttachmentExporter internal constructor(
     private val directory: ExportDirectory,
     private val uriFor: (File) -> Uri,
     private val shareName: (AttachmentEntity, AttachmentKind, extension: String?) -> String,
+    private val kindWord: (AttachmentKind) -> String,
     private val openDocument: (Uri) -> OutputStream?,
     private val discardDocument: (Uri) -> Unit,
     private val ioDispatcher: CoroutineDispatcher,
@@ -104,6 +105,7 @@ class AttachmentExporter internal constructor(
         directory = directory,
         uriFor = { file -> FileProvider.getUriForFile(context, ExportFileProvider.authority(context), file) },
         shareName = { row, kind, extension -> ShareFileName.inAppLanguage(strings, row.filename, kind, extension, Instant.now(), ZoneId.systemDefault()) },
+        kindWord = { kind -> strings.getString(SavedDocuments.wordOf(kind)) },
         // "wt": a provider that does not truncate on "w" would keep the tail of what was there
         openDocument = { uri -> context.contentResolver.openOutputStream(uri, "wt") },
         discardDocument = { uri -> DocumentsContract.deleteDocument(context.contentResolver, uri) },
@@ -124,7 +126,7 @@ class AttachmentExporter internal constructor(
         val options = decide(item, sniffed)
         if (ExportAction.SAVE !in options.actions) return@withContext options
         val saved = sniffed ?: item.storedSniffedType ?: sniffNow(item)
-        options.copy(save = SavedDocuments.of(item.kind, item.row.mediaType, saved, item.row.filename))
+        options.copy(save = SavedDocuments.of(item.row.mediaType, saved, item.row.filename, kindWord(item.kind)))
     }
 
     /**

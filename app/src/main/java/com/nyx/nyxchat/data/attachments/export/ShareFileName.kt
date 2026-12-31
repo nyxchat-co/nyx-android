@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.data.attachments.export
 
 import android.text.format.DateFormat
-import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.attachments.crypto.FilenameSanitizer
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
@@ -23,13 +22,7 @@ internal object ShareFileName {
      */
     fun inAppLanguage(strings: AppLanguageStrings, filename: String?, kind: AttachmentKind, extension: String?, now: Instant, zone: ZoneId): String {
         val locale = strings.locale()
-        val kindWord = when (kind) {
-            AttachmentKind.IMAGE -> R.string.attachment_share_name_photo
-            AttachmentKind.VIDEO -> R.string.attachment_share_name_video
-            AttachmentKind.VOICE -> R.string.attachment_share_name_voice
-            AttachmentKind.FILE -> R.string.attachment_share_name_file
-        }
-        return of(filename, extension, strings.getString(kindWord), now, zone, locale, DateFormat.getBestDateTimePattern(locale, "yyyyMMdd HHmm"))
+        return of(filename, extension, strings.getString(SavedDocuments.wordOf(kind)), now, zone, locale, DateFormat.getBestDateTimePattern(locale, "yyyyMMdd HHmm"))
     }
 
     /**

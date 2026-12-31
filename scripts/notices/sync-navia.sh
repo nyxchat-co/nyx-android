@@ -4,11 +4,14 @@
 #
 # navia publishes THIRD_PARTY_NOTICES.md with every release. The text of it from "Rust crates of
 # navia" to the end of "Go modules of go-pt" is copied into THIRD_PARTY_NOTICES.md between
-# <!-- navia:begin --> and <!-- navia:end -->; the rest of the file is written by hand.
+# <!-- navia:begin --> and <!-- navia:end -->. The licence texts of those Go modules, which BSD, MIT and
+# Apache-2.0 ask for with every copy of the binary, are the release's go-pt-LICENSE-TEXTS.txt: they go
+# between <!-- navia-go-texts:begin --> and <!-- navia-go-texts:end -->, with the spaces at line ends
+# cut as spotless cuts them. The rest of the file is written by hand.
 # The pin is `navia` in gradle/libs.versions.toml; the release is the tag v<pin> of NAVIA_REPO.
 #
 # Modes:
-#   --write   replace the text between the markers
+#   --write   replace the text between each pair of markers
 #   --check   fail when the text between the markers differs from the release (CI)
 #
 # Usage: scripts/notices/sync-navia.sh --write|--check
@@ -68,13 +71,13 @@ download() {
 }
 
 download THIRD_PARTY_NOTICES.md "$WORK/navia.md"
+download go-pt-LICENSE-TEXTS.txt "$WORK/go-texts.txt"
 
-python3 -I - "$MODE" "$ROOT/THIRD_PARTY_NOTICES.md" "$WORK/navia.md" "$TAG" <<'PY'
+python3 -I - "$MODE" "$ROOT/THIRD_PARTY_NOTICES.md" "$WORK/navia.md" "$WORK/go-texts.txt" "$TAG" <<'PY'
 import re
 import sys
 
-mode, target, source, tag = sys.argv[1:5]
-begin, end = "<!-- navia:begin -->\n", "<!-- navia:end -->\n"
+mode, target, source, go_texts, tag = sys.argv[1:6]
 
 src = open(source, encoding="utf-8").read()
 start = src.index("## Rust crates of navia\n")
@@ -82,16 +85,26 @@ go = src.index("## Go modules of go-pt\n")
 nxt = re.compile(r"^## ", re.M).search(src, go + 1)
 block = src[start:nxt.start() if nxt else len(src)].rstrip("\n") + "\n\n"
 
-text = open(target, encoding="utf-8").read()
-if text.count(begin) != 1 or text.count(end) != 1:
-    sys.exit("sync-navia: THIRD_PARTY_NOTICES.md needs one <!-- navia:begin --> and one <!-- navia:end -->")
-head, rest = text.split(begin)
-old, tail = rest.split(end)
+lines = [line.rstrip() for line in open(go_texts, encoding="utf-8").read().rstrip().split("\n")]
+if any(line.lstrip().startswith("```") for line in lines):
+    sys.exit("sync-navia: the licence texts of the Go modules hold a code fence")
+texts = "## Licence texts of the Go modules\n\n```text\n" + "\n".join(lines) + "\n```\n"
+
+old = open(target, encoding="utf-8").read()
+new = old
+for name, content in (("navia", block), ("navia-go-texts", texts)):
+    begin, end = f"<!-- {name}:begin -->\n", f"<!-- {name}:end -->\n"
+    if new.count(begin) != 1 or new.count(end) != 1:
+        sys.exit(f"sync-navia: THIRD_PARTY_NOTICES.md needs one <!-- {name}:begin --> and one <!-- {name}:end -->")
+    head, rest = new.split(begin)
+    _, tail = rest.split(end)
+    new = head + begin + content + end + tail
+
 if mode == "check":
-    if old != block:
+    if old != new:
         sys.exit(f"sync-navia: THIRD_PARTY_NOTICES.md differs from the notices of navia {tag}; run scripts/notices/sync-navia.sh --write")
     print(f"sync-navia: THIRD_PARTY_NOTICES.md matches navia {tag}")
 else:
-    open(target, "w", encoding="utf-8").write(head + begin + block + end + tail)
+    open(target, "w", encoding="utf-8").write(new)
     print(f"sync-navia: THIRD_PARTY_NOTICES.md written from navia {tag}")
 PY

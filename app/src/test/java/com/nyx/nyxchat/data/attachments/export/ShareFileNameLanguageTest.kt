@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.attachments.crypto.SniffedType
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import org.junit.After
@@ -25,11 +26,14 @@ class ShareFileNameLanguageTest {
     fun tearDown() = AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
 
     @Test
-    fun `below API 33 a shared file is named in the app's language, not the phone's`() {
+    fun `below API 33 a shared or saved file is named in the app's language, not the phone's`() {
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("de"))
 
         val name = ShareFileName.inAppLanguage(AppLanguageStrings(context), null, AttachmentKind.IMAGE, "jpg", Instant.parse("2026-12-31T19:58:00Z"), ZoneOffset.UTC)
 
+        val saved = SavedDocuments.of("image/jpeg", SniffedType.JPEG, null, AppLanguageStrings(context).getString(SavedDocuments.wordOf(AttachmentKind.IMAGE)))
+
         assertEquals("Nyx Foto 31.12.2026 19.58.jpg", name)
+        assertEquals("Nyx Foto.jpg", saved.fileName)
     }
 }

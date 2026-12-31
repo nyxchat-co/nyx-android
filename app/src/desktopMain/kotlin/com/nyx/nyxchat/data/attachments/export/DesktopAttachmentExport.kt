@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.attachment.model.ExportRefusal
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentExportRepository
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
@@ -49,6 +50,7 @@ class DesktopAttachmentExport @Inject constructor(
     private val cipher: BlobCipher,
     private val messages: Lazy<MessageDao>,
     private val conversations: Lazy<ConversationDao>,
+    private val strings: AppLanguageStrings,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : AttachmentExportRepository {
 
@@ -63,7 +65,7 @@ class DesktopAttachmentExport @Inject constructor(
         val options = item.decide(sniffed = null)
         if (ExportAction.SAVE !in options.actions) return ExportOptions.NONE
         val sniffed = item.storedSniffedType ?: open(item.row).use { sniff(it, item.row.size) }
-        return ExportOptions(setOf(ExportAction.SAVE), options.warning, SavedDocuments.of(item.kind, item.row.mediaType, sniffed, item.row.filename))
+        return ExportOptions(setOf(ExportAction.SAVE), options.warning, SavedDocuments.of(item.row.mediaType, sniffed, item.row.filename, strings.getString(SavedDocuments.wordOf(item.kind))))
     }
 
     override suspend fun handOver(attachmentId: String, action: ExportAction): ExportAttachmentResult = ExportAttachmentResult.Refused(ExportRefusal.NOT_OFFERED)

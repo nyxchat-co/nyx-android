@@ -106,6 +106,7 @@ class AttachmentExporterTest {
         directory = directory,
         uriFor = { file -> Uri.parse("content://$AUTHORITY/export/${file.parentFile!!.name}/${file.name}") },
         shareName = { row, _, extension -> ShareFileName.of(row.filename, extension, "Nyx file", Instant.EPOCH, ZoneOffset.UTC, Locale.ROOT, "yyyy-MM-dd HH:mm") },
+        kindWord = { "Nyx file" },
         openDocument = { uri -> documents[uri] },
         discardDocument = { uri -> discarded += uri },
         ioDispatcher = Dispatchers.Unconfined,
