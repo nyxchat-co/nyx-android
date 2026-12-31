@@ -164,7 +164,8 @@ with the id and time it came with; a linked device passes nothing on.
   frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
   when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
   The main device also keeps a linked device's raise that it could not take over or store, and tries it again as a
-  session opens, until it holds or the person picks a level on the main device.
+  session opens. A level that is only a guess, or a raise that was never written, holds none of it. It is let go once it
+  holds, before a change the person makes on the main device is carried out, and with the last linked device.
 - The level is `standard`, `maximum`, or for the middle one `tor` as Android and the desktop app send it and `medium` as
   the iOS app does; each app keeps the name it sends and reads both, and refuses any other. A link code says `medium`.
 - A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking

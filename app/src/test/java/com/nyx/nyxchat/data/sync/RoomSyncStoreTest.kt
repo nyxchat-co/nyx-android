@@ -288,13 +288,16 @@ class RoomSyncStoreTest {
     }
 
     @Test
-    fun `a name is taken without owing it to peers, and a level only when it is higher`() = runTest {
-        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
-        verify(level, never()).takeOver(any())
-        assertEquals("Bea", database.accountDao().get()?.displayName)
+    fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.applySettings(SyncItem.Settings(2, null, "maximum"))
-        verify(level).takeOver(eq(PrivacyLevel.MAXIMUM))
+        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
+        assertEquals("Bea", database.accountDao().get()?.displayName)
+        // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
+        verify(level).takeOver(eq(PrivacyLevel.STANDARD))
+        store.applySettings(SyncItem.Settings(2, null, null))
+
+        verifyNoMoreInteractions(level)
     }
 
     @Test

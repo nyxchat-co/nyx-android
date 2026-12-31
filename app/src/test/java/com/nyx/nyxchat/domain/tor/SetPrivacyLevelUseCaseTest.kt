@@ -227,6 +227,32 @@ class SetPrivacyLevelUseCaseTest {
     }
 
     @Test
+    fun `the person's choice on the main device lets a raise still owed go before it is carried along, and a tap that no longer stands keeps it`() = runTest {
+        routes.startAt(PrivacyLevel.TOR)
+        mainLevel.untaken = PrivacyLevel.MAXIMUM
+        val useCase = mainUseCase()
+
+        assertEquals(null, useCase.ifStill(PrivacyLevel.MAXIMUM, PrivacyLevel.STANDARD))
+        assertEquals(PrivacyLevel.MAXIMUM, mainLevel.untaken)
+
+        // The process may end here: what is still owed then is taken as the next session opens
+        var owed: PrivacyLevel? = null
+        whenever(push.selectTransport()).doSuspendableAnswer { owed = mainLevel.untaken }
+        useCase(PrivacyLevel.STANDARD)
+
+        assertEquals(null, owed)
+    }
+
+    @Test
+    fun `a main device whose level is only a guess keeps the raise of a linked device`() = runTest {
+        routes.startAt(PrivacyLevel.MAXIMUM)
+        routes.isLevelGuessed = true
+
+        assertEquals(PrivacyLevelResult.NOT_SAVED, mainUseCase().takeOver(PrivacyLevel.TOR))
+        assertEquals(PrivacyLevel.TOR, mainLevel.untaken)
+    }
+
+    @Test
     fun `a level that could not be read is told to nobody`() = runTest {
         routes.isLevelGuessed = true
 

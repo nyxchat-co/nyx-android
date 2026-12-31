@@ -104,9 +104,8 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun applySettings(item: SyncItem.Settings) {
         item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
-        val wanted = levelNamed(item.level) ?: return
-        val use = privacyLevel.get()
-        if (wanted.ordinal > use.level.ordinal) takeOver(wanted)
+        // Also one no higher than ours: the follower raises nothing for it, and keeps it where ours is a guess or was never written
+        levelNamed(item.level)?.let { takeOver(it) }
     }
 
     override suspend fun takeMainLevel(level: String, rev: Long) {

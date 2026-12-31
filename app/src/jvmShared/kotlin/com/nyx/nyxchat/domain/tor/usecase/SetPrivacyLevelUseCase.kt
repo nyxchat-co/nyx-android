@@ -84,26 +84,29 @@ class SetPrivacyLevelUseCase @Inject constructor(
     val switching: Flow<Boolean> = waiting.map { it > 0 }.distinctUntilChanged()
 
     /** The person's own change of the level, from Settings. The account's other devices are told of it, but not of a linked device's lowering. */
-    suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target) { change(target) })
+    suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target))
 
     /**
      * As [invoke], for a tap that was offered at [expected]: the level is compared once no other change can
      * land, so one that did in between stands. Null when it did.
      */
-    suspend fun ifStill(expected: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult? = changeByThePerson(expected, target) {
-        if (level == expected) change(target) else null
-    }
+    suspend fun ifStill(expected: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult? = changeByThePerson(expected, target) { level == expected }
 
     /** Whether this is a linked device for which [target] is lower than both its level and what it may go down to. */
     suspend fun isBelowMain(target: PrivacyLevel): Boolean = target < level && !devices.get().isMain() && !mainAllows(target)
 
     private fun mainAllows(target: PrivacyLevel): Boolean = mainLevel.get().level?.let { target >= it } == true
 
-    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, step: suspend () -> PrivacyLevelResult?): PrivacyLevelResult? = serialized {
+    /** Null when the change no longer [stands] once no other one can land. */
+    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, stands: () -> Boolean = { true }): PrivacyLevelResult? = serialized {
         val main = devices.get().isMain()
         if (!main && target < level && !mainAllows(target)) return@serialized PrivacyLevelResult.BELOW_MAIN
+        if (!stands()) return@serialized null
         val raise = target > level
-        val result = step()
+        // The person's choice on the main device is the later word than a raise still owed to a linked device. Let go before the change:
+        // a process that ends while it is carried along must not leave the raise to the next settle
+        if (main && from != target) mainLevel.get().untaken = null
+        val result = change(target)
         val inForce = result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED
         // A linked device's lowering is its own matter: the main device takes raises only
         if (inForce && (if (main) from != target else raise)) tell(target, main)
@@ -111,8 +114,6 @@ class SetPrivacyLevelUseCase @Inject constructor(
     }
 
     private suspend fun tell(target: PrivacyLevel, main: Boolean) = withContext(NonCancellable) {
-        // The person's choice on the main device is the later word: a raise still owed to a linked device is let go
-        if (main) mainLevel.get().untaken = null
         val rev = send(target)
         if (!main && rev != null) mainLevel.get().raisedHere(target, rev)
     }
@@ -139,6 +140,8 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private suspend fun taken(target: PrivacyLevel): PrivacyLevelResult {
         val result = when {
             target > level -> change(target)
+            // A guess is held by nothing: the stored level may read as a lower one at the next start
+            routes.isLevelGuessed -> PrivacyLevelResult.NOT_SAVED
             // In force already, perhaps by a raise that could not be written
             routes.storeRaise() -> PrivacyLevelResult.APPLIED
             else -> PrivacyLevelResult.NOT_SAVED
