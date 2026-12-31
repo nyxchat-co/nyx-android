@@ -15,4 +15,6 @@ class MemoryJoinMarker(private var stage: JoinStage? = null) : JoinMarker {
         if (writable) stage = null
         return writable
     }
+
+    override fun finish() = clear()
 }

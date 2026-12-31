@@ -58,8 +58,7 @@
     <string name="desktop_double_click">Double click on a message</string>
     <string name="desktop_double_click_description">What a double click on a message bubble does</string>
     <string name="desktop_computer_linked">This is a linked device. Devices are added and removed on your phone.</string>
-    <string name="desktop_history_title">Message history</string>
-    <string name="desktop_history_note">This computer has your contacts but no message history yet. To get it, put this computer and your phone on the same Wi-Fi network.</string>
+    <string name="desktop_history_banner">Your messages arrive when your phone and this computer are on the same Wi-Fi network.</string>
     <string name="desktop_unlink_computer">Unlink this computer</string>
     <string name="desktop_unlink_description">Nyx leaves your account and erases itself here. Your phone keeps everything.</string>
     <string name="desktop_unlink_title">Unlink this computer?</string>

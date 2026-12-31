@@ -6,8 +6,10 @@ import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.OwnRoots
 import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
+import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.local.preferences.asKeyValueStore
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.PinProtector
 import com.nyx.nyxchat.domain.backup.BackupProgress
 import com.nyx.nyxchat.domain.backup.BackupResult
@@ -18,6 +20,8 @@ import com.nyx.nyxchat.domain.backup.RestoreRecovery
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceMinter
+import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinConfirmation
 import com.nyx.nyxchat.domain.devices.JoinProgress
@@ -30,6 +34,7 @@ import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.LinkKeys
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.OwedUnlinks
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
@@ -53,6 +58,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -60,14 +67,17 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -88,6 +98,7 @@ enum class Kill {
     FIRST_MINT,
     KEYS_SENT,
     LISTED,
+    HISTORY,
 }
 
 /** What a person finds after the restart. */
@@ -121,6 +132,8 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val store = RuntimeEnvironment.getApplication().getSharedPreferences("join-kill", Context.MODE_PRIVATE).asKeyValueStore()
         store.edit().clear().commit()
         preferences = UserPreferences(store)
+        // An account this install had before
+        StoredHistoryArrival(preferences).markArrived()
     }
 
     @After
@@ -236,6 +249,26 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             disk.beforeSave = { reach(Kill.SETTINGS_WRITTEN) }
         }
 
+        private val auth: AuthenticationStateManager = mock {
+            on { isAuthenticated } doReturn MutableStateFlow(true)
+            on { isLocked } doReturn MutableStateFlow(false)
+        }
+        private val arrival = StoredHistoryArrival(preferences)
+        private val fetch: FetchHistoryUseCase = mock {
+            onBlocking { invoke(any(), any()) } doSuspendableAnswer {
+                reach(Kill.HISTORY)
+                arrival.markArrived()
+                FetchHistoryUseCase.Outcome.Done
+            }
+        }
+        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { emptyFlow() }, BackupWorkHold(), scope)
+
+        /** The stage after the join; what is left of it goes on in every open session. */
+        suspend fun bringHistory() {
+            history.start()
+            history.state.first { it == HistoryState.SETTLED }
+        }
+
         suspend fun reach(step: Kill) {
             if (step != end) return
             ended.complete(Unit)
@@ -262,6 +295,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             join.onLists(OwnLists(listOf(OwnList(root, listNaming(root, checkNotNull(book.thisDeviceDid(root))))), emptyList()))
             progress.step.first { it == JoinStep.DONE }
             reach(Kill.LISTED)
+            bringHistory()
         }
 
         suspend fun open(): Found {
@@ -295,6 +329,10 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             if (found == Found.HOME) {
                 assertTrue(left.isEmpty())
                 assertEquals(MAIN_LINK, restarted.book.ownDevices().single().linkPeerDid)
+                assertEquals(2L, disk.count("conversations"))
+                assertFalse("the history is still owed", StoredHistoryArrival(preferences).arrived)
+                restarted.bringHistory()
+                assertTrue(StoredHistoryArrival(preferences).arrived)
                 return@withTimeout
             }
             assertEquals("no chat of the account is left", 0L, disk.count("conversations"))
@@ -330,6 +368,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             arrayOf(Kill.FIRST_MINT, Found.WELCOME),
             arrayOf(Kill.KEYS_SENT, Found.WELCOME),
             arrayOf(Kill.LISTED, Found.HOME),
+            arrayOf(Kill.HISTORY, Found.HOME),
         )
     }
 }

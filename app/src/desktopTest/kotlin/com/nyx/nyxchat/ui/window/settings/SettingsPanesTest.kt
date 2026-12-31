@@ -27,9 +27,9 @@ import com.nyx.nyxchat.ui.duress.DuressPinViewModel
 import com.nyx.nyxchat.ui.hidden.HiddenCodeUiState
 import com.nyx.nyxchat.ui.hidden.HiddenCodeViewModel
 import com.nyx.nyxchat.ui.security.PinStepUp
-import com.nyx.nyxchat.ui.settings.LinkedHistoryViewModel
 import com.nyx.nyxchat.ui.settings.SettingsUiState
 import com.nyx.nyxchat.ui.settings.SettingsViewModel
+import com.nyx.nyxchat.ui.settings.UnlinkDeviceViewModel
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsUiState
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsViewModel
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
@@ -216,15 +216,14 @@ class SettingsPanesTest {
     @Test
     fun `unlinking asks for the PIN and then whether to unlink`() {
         val leaver = mock<DeviceLeaver>()
-        val history = LinkedHistoryViewModel(
-            fetchHistory = mock(),
+        val unlink = UnlinkDeviceViewModel(
             leaver = Lazy { leaver },
             left = LeftNotice.None,
             pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
             appScope = CoroutineScope(Dispatchers.Main),
         )
 
-        window({ ComputerPage(history, back = null) }) {
+        window({ ComputerPage(unlink, back = null) }) {
             onNodeWithText("Unlink this computer").performClick()
             onNodeWithText("Unlink this computer?").assertDoesNotExist()
 

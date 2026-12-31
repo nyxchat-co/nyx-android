@@ -247,9 +247,22 @@ class RootRequestsTest {
         maximum = true
         told = PrivacyLevel.MAXIMUM
 
-        assertEquals(RootRequests.Reply.TimedOut, requests.ask(LinkItems.OP_HISTORY, timeoutMs = 100))
+        assertTrue(requests.askForHistory())
 
         assertEquals(LinkItems.OP_HISTORY, LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!.op)
+    }
+
+    @Test
+    fun `the code for the history is taken whenever it comes, from an ask before a restart too, and spares another ask`() = runTest {
+        asLinked()
+        requests.askForHistory()
+        assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
+
+        requests.onAnswer(Answer("asked-before-the-restart", ok = true, result = JSONObject().put("qr", "the-qr")))
+        requests.askForHistory()
+
+        assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
+        assertEquals(1, wire.sent.size)
     }
 
     @Test

@@ -58,8 +58,7 @@
     <string name="desktop_double_click">Двойной щелчок по сообщению</string>
     <string name="desktop_double_click_description">Что делает двойной щелчок по сообщению</string>
     <string name="desktop_computer_linked">Это связанное устройство. Устройства добавляются и удаляются на телефоне.</string>
-    <string name="desktop_history_title">История сообщений</string>
-    <string name="desktop_history_note">На этом компьютере есть ваши контакты, но пока нет истории сообщений. Чтобы получить её, подключите этот компьютер и телефон к одной сети Wi-Fi.</string>
+    <string name="desktop_history_banner">Сообщения придут, когда телефон и этот компьютер будут в одной сети Wi-Fi.</string>
     <string name="desktop_unlink_computer">Отвязать этот компьютер</string>
     <string name="desktop_unlink_description">Nyx выйдет из вашей учётной записи и сотрёт себя здесь. На телефоне всё останется.</string>
     <string name="desktop_unlink_title">Отвязать этот компьютер?</string>

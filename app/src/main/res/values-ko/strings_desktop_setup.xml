@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">휴대폰과 이 컴퓨터에서 Nyx를 열어 두세요.</string>
     <string name="desktop_setup_receiving">계정을 받는 중</string>
     <string name="desktop_setup_preparing">채팅을 준비하는 중</string>
+    <string name="desktop_history_hint">휴대폰에서 Nyx를 열고 휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결하세요.</string>
     <string name="desktop_setup_no_subscription_title">계정에 구독이 필요합니다</string>
     <string name="desktop_setup_no_subscription">컴퓨터 연결은 구독에 포함됩니다. 휴대폰의 Nyx에서 구독한 뒤 다시 시도하세요.</string>
     <string name="desktop_setup_level_below_title">휴대폰이 더 높은 수준을 사용합니다</string>

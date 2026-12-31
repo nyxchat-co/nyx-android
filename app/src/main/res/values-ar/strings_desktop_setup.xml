@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">أبقِ Nyx مفتوحًا على هاتفك وعلى هذا الكمبيوتر.</string>
     <string name="desktop_setup_receiving">جارٍ استلام حسابك</string>
     <string name="desktop_setup_preparing">جارٍ تجهيز محادثاتك</string>
+    <string name="desktop_history_hint">افتح Nyx على هاتفك وصِل الهاتف وهذا الكمبيوتر بشبكة Wi-Fi نفسها.</string>
     <string name="desktop_setup_no_subscription_title">يحتاج حسابك إلى اشتراك</string>
     <string name="desktop_setup_no_subscription">ربط الكمبيوتر جزء منه. اشترك في Nyx على هاتفك، ثم حاول مرة أخرى.</string>
     <string name="desktop_setup_level_below_title">يستخدم هاتفك مستوى أعلى</string>

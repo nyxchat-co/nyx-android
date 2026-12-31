@@ -25,6 +25,12 @@ interface JoinMarker {
     /** False when [stage] did not reach the disk: the step it announces must not be taken. */
     fun mark(stage: JoinStage): Boolean
 
-    /** False when the mark is still on the disk: the join is not complete. */
+    /** Nothing of a join is left here. False when the mark is still on the disk. */
     fun clear(): Boolean
+
+    /**
+     * The join is complete: the mark goes, and the message history of the account is owed from the same write on ([HistoryArrival]).
+     * False when that did not reach the disk: the join is still pending.
+     */
+    fun finish(): Boolean
 }

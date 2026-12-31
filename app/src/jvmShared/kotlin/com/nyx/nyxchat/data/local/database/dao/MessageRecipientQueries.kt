@@ -100,7 +100,7 @@ interface MessageRecipientQueries {
      */
     @Query(
         "SELECT r.* FROM message_recipients r JOIN messages m ON m.id = r.message_id " +
-            "WHERE r.recipient_did = :recipientDid " +
+            "WHERE r.recipient_did = :recipientDid AND m.from_sync = 0 " +
             "AND ((r.status IN (:statuses) AND COALESCE(r.sent_at, m.timestamp) > :after) OR (r.status IN (:heldStatuses) AND COALESCE(r.sent_at, m.timestamp) > :heldAfter)) " +
             "AND NOT (m.view_once = 1 AND NOT EXISTS (SELECT 1 FROM attachments WHERE attachments.message_id = m.id)) " +
             "ORDER BY m.timestamp ASC LIMIT :limit",

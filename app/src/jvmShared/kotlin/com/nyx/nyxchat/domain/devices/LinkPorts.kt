@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.transfer.WipeNotice
+import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -94,4 +95,23 @@ interface LinkFrameHandler {
             override suspend fun take(type: String, from: String, to: String, body: JSONObject?) = Unit
         }
     }
+}
+
+/**
+ * Whether the message history of the main device has reached this linked one. Only its arrival is kept: a device that joined, or was
+ * linked by an app that knew nothing of this, owes it across a restart with no record. A join that completes ([JoinMarker.finish]), a
+ * sign-out and a wipe forget it.
+ */
+interface HistoryArrival {
+    val arrived: Boolean
+
+    /** When the main device was asked for it, by our clock, while that ask has no answer; null when none is out. */
+    var askedAtMs: Long?
+
+    fun markArrived()
+}
+
+/** Tells that this device is on another network now. */
+fun interface NetworkChanges {
+    fun observe(): Flow<Unit>
 }

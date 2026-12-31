@@ -56,8 +56,7 @@
     <string name="desktop_double_click">Double-clic sur un message</string>
     <string name="desktop_double_click_description">Ce que fait un double-clic sur la bulle d\'un message</string>
     <string name="desktop_computer_linked">Ceci est un appareil lié. Les appareils s\'ajoutent et se retirent sur votre téléphone.</string>
-    <string name="desktop_history_title">Historique des messages</string>
-    <string name="desktop_history_note">Cet ordinateur a vos contacts, mais pas encore l\'historique des messages. Pour l\'obtenir, mettez cet ordinateur et votre téléphone sur le même réseau Wi-Fi.</string>
+    <string name="desktop_history_banner">Vos messages arriveront quand votre téléphone et cet ordinateur seront sur le même réseau Wi-Fi.</string>
     <string name="desktop_unlink_computer">Dissocier cet ordinateur</string>
     <string name="desktop_unlink_description">Nyx quitte votre compte et s\'efface ici. Votre téléphone garde tout.</string>
     <string name="desktop_unlink_title">Dissocier cet ordinateur ?</string>

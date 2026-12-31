@@ -140,7 +140,7 @@ object LinkItems {
     /** Invites contacts into a group that exists. An older main device answers `unsupported`. */
     const val OP_INVITE_GROUP = "invite-group"
 
-    /** Not in the fixed table of protocol 7.7: the optional history transfer, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
+    /** Not in the fixed table of protocol 7.7: the history transfer after a link, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
     const val OP_HISTORY = "history"
 
     /** Bytes of the archive in one chunk: 32 KiB, which crosses three base64 layers and stays far from the onion limit (protocol 7.7). */

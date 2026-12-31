@@ -6,6 +6,11 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -79,6 +84,12 @@ class RootRequests @Inject constructor(
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
+    /** The id of the last [askForHistory] this process sent. */
+    @Volatile private var historyAsk: String? = null
+
+    /** The answers for [historyAnswer]: one that nobody waits for is kept for the next that does. */
+    private val historyAnswers = Channel<Answer>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
+
     /**
      * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [refusedHere] names is not sent:
      * the answer here is the main device's own [ERROR_MAIN_ONLY].
@@ -105,6 +116,34 @@ class RootRequests @Inject constructor(
         val what = "$op $args"
         val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
         return sent.reply(timeoutMs).also { if (it != Reply.TimedOut) forget(what) }
+    }
+
+    /**
+     * Asks the main device for its history; false when there is none to ask. The answer is for [historyAnswer]: the ask lies at the mediator
+     * until the main device is opened, which can be long after this app was closed.
+     */
+    suspend fun askForHistory(): Boolean {
+        val main = mainDevice() ?: return false
+        val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.ok }
+        if (late != null) {
+            // A code that came late is dialled before another is asked for; a refusal says nothing of now
+            historyAnswers.trySend(late)
+            return true
+        }
+        val id = UUID.randomUUID().toString()
+        historyAsk = id
+        outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(id, LinkItems.OP_HISTORY, JSONObject()))))
+        return true
+    }
+
+    /**
+     * The answer to [askForHistory], waited for up to [timeoutMs]. A code to dial is taken from the answer to any ask of this device, one
+     * it sent before it restarted included: each opens the same transfer.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun historyAnswer(timeoutMs: Long): Reply = select {
+        historyAnswers.onReceive { replyOf(it) }
+        onTimeout(timeoutMs) { Reply.TimedOut }
     }
 
     /**
@@ -136,8 +175,10 @@ class RootRequests @Inject constructor(
 
     private suspend fun Sent.reply(timeoutMs: Long): Reply {
         val answer = withTimeoutOrNull(timeoutMs) { answer.await() } ?: return Reply.TimedOut
-        return if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
+        return replyOf(answer)
     }
+
+    private fun replyOf(answer: Answer) = if (answer.ok) Reply.Done(answer.result) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
 
     private fun forget(what: String) {
         unanswered.remove(what)?.let { waiting.remove(it.id) }
@@ -145,7 +186,12 @@ class RootRequests @Inject constructor(
 
     /** The main device answered. */
     fun onAnswer(answer: Answer) {
-        waiting[answer.id]?.complete(answer)
+        val asked = waiting[answer.id]
+        if (asked != null) {
+            asked.complete(answer)
+        } else if (answer.id == historyAsk || (answer.ok && answer.result.has(FIELD_QR))) {
+            historyAnswers.trySend(answer)
+        }
     }
 
     /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
@@ -201,7 +247,7 @@ class RootRequests @Inject constructor(
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
             if (id != null && ops.acceptGroup(id, ask.args.optString("group").takeIf { it.isNotBlank() }, ask.args.optString("inviter").takeIf { it.isNotBlank() })) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
         }
-        LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put("qr", it)) } ?: failed(ask.id, ERROR_FAILED)
+        LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put(FIELD_QR, it)) } ?: failed(ask.id, ERROR_FAILED)
         else -> failed(ask.id, ERROR_UNSUPPORTED)
     }
 
@@ -227,6 +273,10 @@ class RootRequests @Inject constructor(
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
+
+        /** In the answer to a `history` ask: the code to dial. */
+        const val FIELD_QR = "qr"
+        private const val HISTORY_ANSWERS_KEPT = 8
         private const val MAX_MEMBERS = 100
         private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"

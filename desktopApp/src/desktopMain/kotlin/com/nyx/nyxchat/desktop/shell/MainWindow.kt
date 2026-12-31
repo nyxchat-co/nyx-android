@@ -124,7 +124,7 @@ internal fun MainWindow(
                         else -> if (archive) {
                             ArchivedListPane(chatId, hiltViewModel(), closesOnEscape = isListRoute(route), onBack = { archive = false })
                         } else {
-                            ChatListPane(chatId, hiltViewModel(), hiltViewModel(), onArchive = { archive = true }, onHasChats = { hasChats = it })
+                            ChatListPane(chatId, hiltViewModel(), hiltViewModel(), hiltViewModel(), onArchive = { archive = true }, onHasChats = { hasChats = it })
                         }
                     }
                 }

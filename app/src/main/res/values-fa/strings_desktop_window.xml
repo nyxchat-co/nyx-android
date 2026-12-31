@@ -56,8 +56,7 @@
     <string name="desktop_double_click">دوبار کلیک روی پیام</string>
     <string name="desktop_double_click_description">کاری که دوبار کلیک روی حباب پیام انجام می‌دهد</string>
     <string name="desktop_computer_linked">این یک دستگاه پیوندشده است. دستگاه‌ها روی گوشی شما اضافه و حذف می‌شوند.</string>
-    <string name="desktop_history_title">تاریخچهٔ پیام‌ها</string>
-    <string name="desktop_history_note">این رایانه مخاطبان شما را دارد اما هنوز تاریخچهٔ پیام‌ها را ندارد. برای دریافت آن، این رایانه و گوشی خود را به یک شبکهٔ Wi-Fi وصل کنید.</string>
+    <string name="desktop_history_banner">پیام‌های شما وقتی می‌رسند که گوشی و این رایانه در یک شبکهٔ Wi-Fi باشند.</string>
     <string name="desktop_unlink_computer">جدا کردن این رایانه</string>
     <string name="desktop_unlink_description">Nyx از حساب شما خارج و از اینجا پاک می‌شود. گوشی شما همه چیز را نگه می‌دارد.</string>
     <string name="desktop_unlink_title">این رایانه جدا شود؟</string>

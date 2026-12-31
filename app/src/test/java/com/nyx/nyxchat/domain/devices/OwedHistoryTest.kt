@@ -1,0 +1,186 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
+import com.nyx.nyxchat.domain.auth.KeyGate
+import com.nyx.nyxchat.domain.auth.KeyGateClosedException
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase.Outcome
+import com.nyx.nyxchat.domain.repository.UserRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.wheneverBlocking
+
+/** When a linked device tries to bring the history of its main device. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class OwedHistoryTest {
+
+    private val authenticated = MutableStateFlow(true)
+    private val locked = MutableStateFlow(false)
+    private val auth: AuthenticationStateManager = mock {
+        on { isAuthenticated } doReturn authenticated
+        on { isLocked } doReturn locked
+    }
+    private val users: UserRepository = mock { onBlocking { isSetupComplete() } doReturn true }
+    private val phone = OwnDevice("d-main", "Phone", "android", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
+    private var others = listOf(phone)
+    private val devices: DeviceBook = mock { onBlocking { ownDevices() } doSuspendableAnswer { others } }
+    private val arrival = FakeHistoryArrival()
+    private val moved = MutableSharedFlow<Unit>()
+    private lateinit var join: JoinProgress
+
+    /** When each try began, in seconds of the test clock. */
+    private val tries = mutableListOf<Long>()
+    private var outcome: suspend (onReceiving: () -> Unit) -> Outcome = { Outcome.NotOnNetwork }
+    private val fetch: FetchHistoryUseCase = mock()
+
+    private fun TestScope.owed(): OwedHistory {
+        wheneverBlocking { fetch.invoke(any(), any()) }.doSuspendableAnswer {
+            tries += currentTime / 1_000
+            outcome(it.getArgument(1))
+        }
+        join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
+        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { moved }, BackupWorkHold(), backgroundScope).apply { start() }
+    }
+
+    @Test
+    fun `a failed try is repeated after growing pauses until the history is here, and then never again`() = runTest {
+        val owed = owed()
+        advanceTimeBy(82 * 60_000L)
+        assertEquals(listOf(0L, 60L, 6 * 60L, 21 * 60L, 81 * 60L), tries)
+        assertEquals(HistoryState.WAITING, owed.state.value)
+
+        outcome = {
+            arrival.markArrived()
+            Outcome.Done
+        }
+        advanceTimeBy(60 * 60_000L)
+        assertEquals(HistoryState.SETTLED, owed.state.value)
+
+        val count = tries.size
+        locked.value = true
+        runCurrent()
+        locked.value = false
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(count, tries.size)
+    }
+
+    @Test
+    fun `the tries follow each other closely while the setup waits, and start over with the long pauses after it`() = runTest {
+        val owed = owed()
+        owed.awaited = true
+        advanceTimeBy(131_000)
+        assertEquals(listOf(0L, 10L, 30L, 70L, 130L), tries)
+
+        owed.awaited = false
+        advanceTimeBy(60_000 + 60_000L)
+
+        assertEquals(listOf(190L, 250L), tries.drop(5))
+    }
+
+    @Test
+    fun `another network ends the pause, and one that comes and goes does not make a storm of tries`() = runTest {
+        owed()
+        runCurrent()
+        repeat(5) {
+            advanceTimeBy(1_000)
+            moved.emit(Unit)
+        }
+        advanceTimeBy(5_500)
+
+        assertEquals(listOf(0L, 10L), tries)
+    }
+
+    @Test
+    fun `a main device that has not answered is only waited for`() = runTest {
+        outcome = {
+            delay(20_000)
+            Outcome.MainAway
+        }
+        val owed = owed()
+        advanceTimeBy(41_000)
+
+        assertEquals(listOf(0L, 20L, 40L), tries)
+        assertEquals(HistoryState.WAITING, owed.state.value)
+    }
+
+    @Test
+    fun `a lock ends the try and nothing runs until the next PIN`() = runTest {
+        var ended = false
+        outcome = { onReceiving ->
+            onReceiving()
+            try {
+                awaitCancellation()
+            } finally {
+                ended = true
+            }
+        }
+        val owed = owed()
+        runCurrent()
+        assertEquals(HistoryState.RECEIVING, owed.state.value)
+
+        locked.value = true
+        runCurrent()
+        assertTrue(ended)
+        assertNull(owed.state.value)
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(1, tries.size)
+
+        locked.value = false
+        runCurrent()
+        assertEquals(2, tries.size)
+    }
+
+    @Test
+    fun `a try the closed gate refuses ends quietly`() = runTest {
+        outcome = { throw KeyGateClosedException(KeyGate.Site.entries.first()) }
+        owed()
+        advanceTimeBy(24 * 60 * 60_000L)
+
+        assertEquals(1, tries.size)
+    }
+
+    @Test
+    fun `the history follows a join at once, and nothing is tried while it is under way`() = runTest {
+        others = emptyList()
+        val owed = owed()
+        runCurrent()
+        assertEquals(HistoryState.SETTLED, owed.state.value)
+
+        join.set(JoinStep.MINTING)
+        others = listOf(phone)
+        runCurrent()
+        assertNull(owed.state.value)
+        assertTrue(tries.isEmpty())
+
+        join.set(JoinStep.DONE)
+        runCurrent()
+        assertEquals(1, tries.size)
+    }
+
+    @Test
+    fun `a main device owes itself nothing`() = runTest {
+        others = listOf(phone.copy(main = false))
+
+        val owed = owed()
+        runCurrent()
+
+        assertEquals(HistoryState.SETTLED, owed.state.value)
+        assertTrue(tries.isEmpty())
+    }
+}

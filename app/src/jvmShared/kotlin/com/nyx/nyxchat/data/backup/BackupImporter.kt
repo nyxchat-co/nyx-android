@@ -61,6 +61,9 @@ internal class BackupImporter(
     private val stagingRoot: () -> File,
     private val now: () -> Long,
     private val ioDispatcher: CoroutineDispatcher,
+    /** Keeps the sweep of the files no row names away from a file until [releaseFile]. */
+    private val holdFile: (String) -> Unit,
+    private val releaseFile: (String) -> Unit,
 ) {
     /**
      * Wipes what an interrupted restore left, if one did: the `restore_pending` flag is set and
@@ -97,15 +100,18 @@ internal class BackupImporter(
 
     /**
      * Files the history a main device hands over after linking: messages, reactions, recipients, previews and attachments, into a
-     * device that is already set up. A message this device already holds (the same id or the same sender and wire id) or one of a
-     * chat it does not know is left out with what hangs off it; nothing else of this device changes, and an archive that holds
-     * anything but those rows is refused whole.
+     * device that is already set up. [HistoryFiling] says which of them it takes, so a history filed twice changes nothing; nothing
+     * else of this device changes, and an archive that holds anything but those rows is refused whole.
+     *
+     * The files are in place before the rows commit, so a committed item has its file. A run that ends before the commit leaves
+     * files no row names: they go here, or with the sweep after the next PIN where the process died.
      */
     suspend fun restoreHistory(input: InputStream, source: BackupKeySource, progress: (BackupProgress) -> Unit): BackupSummary = withContext(ioDispatcher) {
         if (!userRepository.isSetupComplete()) throw BackupException(BackupFailure.Io(IllegalStateException("No account to file the history under")))
         val tracking = TrackingInputStream(input)
         val staging = File(stagingRoot(), "history-${UUID.randomUUID()}")
         val collected = Collected()
+        val placed = ArrayList<String>()
         try {
             val opened = try {
                 crypto.decryptingStream(tracking, source)
@@ -121,7 +127,7 @@ internal class BackupImporter(
             database.transaction {
                 val db = this
                 val inserter = RowInserter(db)
-                val skipped = HistorySkips(db)
+                val filing = HistoryFiling.into(db, now())
                 while (true) {
                     val record = try {
                         reader.next()
@@ -135,61 +141,38 @@ internal class BackupImporter(
                             if (record.type != RecordType.ROWS) throw ArchiveCorruptException("A history archive holds more than rows")
                             val decoded = RowCodec.decodeRecord(record.payload)
                             if (ExportScope.HISTORY_TABLES.none { it.name == decoded.table }) throw ArchiveCorruptException("A history archive holds a table it should not")
-                            collected.rows += inserter.insert(RowCodec.Decoded(decoded.table, skipped.keep(decoded)))
+                            collected.rows += inserter.insert(RowCodec.Decoded(decoded.table, filing.take(decoded)))
                             record.payload.fill(0)
                         }
                     }
                     progress(BackupProgress(tracking.count, reader.recordCount))
                 }
-                settleHistoryItems(db, collected.stagedNames, skipped)
+                filing.settle(collected.stagedNames)
+                for (name in collected.stagedNames) {
+                    if (!filing.needs(name, exists = fileFor(name).exists())) continue
+                    placed += name
+                    holdFile(name)
+                    place(File(staging, name), fileFor(name))
+                }
             }
-            placeMedia(collected, staging, journaled = false)
             BackupSummary(reader.recordCount, collected.rows, collected.stagedNames.size, tracking.count)
         } catch (e: Throwable) {
+            withContext(NonCancellable) { dropUnnamed(placed) }
             if (e is CancellationException) throw e
             throw BackupException(classify(e, tracking, source))
         } finally {
+            placed.forEach(releaseFile)
             staging.deleteRecursively()
         }
     }
 
-    /** Which messages and items of a history archive this device takes: the ones it does not hold and has a chat for. */
-    private class HistorySkips(private val db: RawSql) {
-        private val messages = HashSet<String>()
-        private val items = HashSet<String>()
-        private val taken = HashSet<String>()
-
-        /** The ids of the attachments this device took. */
-        val takenItems: Set<String> get() = taken
-
-        suspend fun keep(decoded: RowCodec.Decoded): List<Map<String, Any?>> = decoded.rows.filter { row ->
-            when (decoded.table) {
-                "messages" -> (hasChat(row["conversation_id"]) && !holds(row)).also { if (!it) messages += row["id"] as String }
-                "attachments" -> (row["message_id"] !in messages).also { if (it) taken += row["id"] as String else items += row["id"] as String }
-                "attachment_previews" -> row["attachment_id"] !in items
-                else -> row["message_id"] !in messages
-            }
-        }
-
-        private suspend fun hasChat(id: Any?): Boolean = exists("SELECT 1 FROM conversations WHERE id = ?", id)
-
-        private suspend fun holds(row: Map<String, Any?>): Boolean = exists("SELECT 1 FROM messages WHERE id = ? OR (wire_sender_id = ? AND wire_id = ?)", row["id"], row["wire_sender_id"], row["wire_id"])
-
-        private suspend fun exists(sql: String, vararg args: Any?): Boolean = db.query(sql, args.toList()) { it.next() }
-    }
-
-    /** An item of the history whose file did not come is fetched again, or ends as expired when it has no blob to fetch. */
-    private suspend fun settleHistoryItems(db: RawSql, restoredFiles: Set<String>, skipped: HistorySkips) {
-        for (id in skipped.takenItems) {
-            val settled = db.query("SELECT transfer_state, local_file, blob_id FROM attachments WHERE id = ?", listOf(id)) { c ->
-                when {
-                    !c.next() || c.text(0) != "AVAILABLE" -> null
-                    !c.isNull(1) && c.text(1) in restoredFiles -> null
-                    c.isNull(2) -> "EXPIRED"
-                    else -> "REMOTE"
-                }
-            }
-            if (settled != null) db.execute("UPDATE attachments SET transfer_state = ?, transferred_bytes = 0, local_file = NULL WHERE id = ?", listOf(settled, id))
+    /** Takes back the files of a history whose rows did not commit; the rows decide, since a cancellation can also come right after the commit. */
+    private suspend fun dropUnnamed(names: List<String>) {
+        if (names.isEmpty()) return
+        try {
+            database.transaction { names.filterNot { HistoryFiling.isNamed(this, it) } }.forEach { fileFor(it).delete() }
+        } catch (e: Exception) {
+            Logger.w(TAG, "Files of a cut history are left to the sweep: ${e.javaClass.simpleName}")
         }
     }
 
@@ -561,17 +544,19 @@ internal class BackupImporter(
         }
     }
 
-    private fun placeMedia(collected: Collected, staging: File, journaled: Boolean = true) {
+    private fun placeMedia(collected: Collected, staging: File) {
         for (name in collected.stagedNames) {
-            val from = File(staging, name)
-            val to = fileFor(name)
-            to.parentFile?.mkdirs()
-            if (to.exists()) to.delete()
-            if (journaled) journal("F", name)
-            if (!from.renameTo(to)) {
-                from.copyTo(to, overwrite = true)
-                from.delete()
-            }
+            journal("F", name)
+            place(File(staging, name), fileFor(name))
+        }
+    }
+
+    private fun place(from: File, to: File) {
+        to.parentFile?.mkdirs()
+        if (to.exists()) to.delete()
+        if (!from.renameTo(to)) {
+            from.copyTo(to, overwrite = true)
+            from.delete()
         }
     }
 

@@ -56,8 +56,7 @@
     <string name="desktop_double_click">Doppelklick auf eine Nachricht</string>
     <string name="desktop_double_click_description">Was ein Doppelklick auf eine Nachrichtenblase bewirkt</string>
     <string name="desktop_computer_linked">Das ist ein verknüpftes Gerät. Geräte werden auf deinem Telefon hinzugefügt und entfernt.</string>
-    <string name="desktop_history_title">Nachrichtenverlauf</string>
-    <string name="desktop_history_note">Dieser Computer hat deine Kontakte, aber noch keinen Nachrichtenverlauf. Verbinde dafür diesen Computer und dein Telefon mit demselben WLAN.</string>
+    <string name="desktop_history_banner">Deine Nachrichten kommen an, wenn dein Telefon und dieser Computer im selben WLAN sind.</string>
     <string name="desktop_unlink_computer">Diesen Computer trennen</string>
     <string name="desktop_unlink_description">Nyx verlässt dein Konto und löscht sich hier. Auf deinem Telefon bleibt alles erhalten.</string>
     <string name="desktop_unlink_title">Diesen Computer trennen?</string>

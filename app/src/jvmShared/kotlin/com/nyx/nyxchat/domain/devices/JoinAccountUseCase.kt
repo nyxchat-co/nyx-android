@@ -359,7 +359,7 @@ class JoinAccountUseCase @Inject constructor(
         if (!progress.set(JoinStep.MINTING)) return
         withTimeoutOrNull(LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
             confirmation.await()
-            while (!marker.clear()) delay(MARK_RETRY_MS)
+            while (!marker.finish()) delay(MARK_RETRY_MS)
         }
         if (marker.stage() != null) return startOver()
         progress.set(JoinStep.DONE)

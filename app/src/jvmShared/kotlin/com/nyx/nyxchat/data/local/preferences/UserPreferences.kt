@@ -292,12 +292,12 @@ class UserPreferences(
     }
 
     /**
-     * Stores [value] under [key], or removes the key for null. False when that did not reach the disk; the value before is then
+     * Stores [value] under [key], or removes the key for null, and removes the [forgotten] keys in the same write. False when that did not reach the disk; the value before is then
      * read again, so what this process goes on with is what the next one finds.
      */
-    fun commitString(key: String, value: String?): Boolean {
+    fun commitString(key: String, value: String?, forgotten: Set<String> = emptySet()): Boolean {
         val before = sharedPreferences.getString(key, null)
-        val written = put(key, value).commit()
+        val written = forgotten.fold(put(key, value)) { editor, other -> editor.remove(other) }.commit()
         if (!written) put(key, before).apply()
         return written
     }

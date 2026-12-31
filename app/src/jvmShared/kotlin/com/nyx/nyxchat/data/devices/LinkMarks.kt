@@ -23,6 +23,9 @@ class PreferenceJoinMarker @Inject constructor(private val preferences: UserPref
 
     override fun clear(): Boolean = preferences.getString(KEY) == null || preferences.commitString(KEY, null)
 
+    // What an account before this one left would say that the history is here
+    override fun finish(): Boolean = preferences.commitString(KEY, null, forgotten = StoredHistoryArrival.KEYS)
+
     private companion object {
         const val KEY = "join_pending"
     }

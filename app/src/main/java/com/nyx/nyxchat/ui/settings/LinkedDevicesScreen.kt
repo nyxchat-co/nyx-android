@@ -56,7 +56,7 @@ fun LinkedDevicesScreen(
         },
     ) {
         if (!state.isMain) {
-            LinkedHistorySection()
+            UnlinkDeviceSection()
             return@BackupActionScaffold
         }
 

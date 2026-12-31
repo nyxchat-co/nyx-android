@@ -214,8 +214,9 @@ class LinkJoinFlowTest {
         runCurrent()
 
         assertNull(marker.stage())
-        assertEquals(JoinStep.DONE, progress.step.value)
         assertFalse(File(cache, "link-snapshot.part").exists())
+        advanceTimeBy(2 * LinkCodec.JOIN_CONFIRM_SECONDS * 1000)
+        assertEquals("no limit runs over what follows a join", JoinStep.DONE, progress.step.value)
     }
 
     @Test

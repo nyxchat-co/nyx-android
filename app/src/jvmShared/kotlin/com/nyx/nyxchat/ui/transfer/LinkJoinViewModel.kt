@@ -6,11 +6,13 @@ import com.nyx.nyxchat.di.DefaultDispatcher
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
 import com.nyx.nyxchat.domain.backup.RestoreMode
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.LinkRefusal
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.common.QrBitmap
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -41,6 +44,8 @@ data class LinkJoinUiState(
 
     /** A join ended before it was complete, and the code on show is for the next one. */
     val startedOver: Boolean = false,
+    /** Where the messages of the account are, once the join is [JoinStep.DONE]. */
+    val history: HistoryState? = null,
 )
 
 /** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */
@@ -58,6 +63,7 @@ class LinkJoinViewModel @Inject constructor(
     private val renderQr: RenderQrCodeUseCase,
     private val flow: RestoreFlowStore,
     private val authState: AuthenticationStateManager,
+    private val owed: OwedHistory,
     @DefaultDispatcher private val bitmapDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -71,6 +77,7 @@ class LinkJoinViewModel @Inject constructor(
     private var sessionOpened = authState.isAuthenticated.value
     private var cancelling = false
     private var coding: Job? = null
+    private var gone = false
     private var renewal: Job? = null
 
     init {
@@ -81,16 +88,37 @@ class LinkJoinViewModel @Inject constructor(
             val startedOver = step == JoinStep.FAILED || step == JoinStep.STARTING_OVER || _uiState.value.startedOver && !step.arriving
             _uiState.value = _uiState.value.copy(step = step, refusal = progress.refusal.value, startedOver = startedOver)
             when (step) {
-                JoinStep.DONE -> {
-                    flow.clear()
-                    _events.trySend(LinkJoinEvent.GoHome)
-                }
+                JoinStep.DONE -> flow.clear()
                 JoinStep.FAILED -> if (!cancelling) showCode()
                 else -> Unit
             }
         }.launchIn(viewModelScope)
+        followHistory()
         // A lock and its PIN bring a new screen to a join that went on meanwhile
-        if (!found.arriving && found != JoinStep.FAILED) showCode()
+        if (!found.arriving && found != JoinStep.FAILED && found != JoinStep.DONE) showCode()
+    }
+
+    /** The join goes on to the messages by itself, and the app opens once they are here. */
+    private fun followHistory() {
+        combine(progress.step, owed.state) { step, history -> history.takeIf { step == JoinStep.DONE } to step }.onEach { (history, step) ->
+            _uiState.value = _uiState.value.copy(history = history)
+            owed.awaited = step == JoinStep.DONE && !gone
+            if (history == HistoryState.SETTLED) goHome()
+        }.launchIn(viewModelScope)
+    }
+
+    /** Into the app without the messages; [OwedHistory] goes on by itself. */
+    fun onLaterClicked() = goHome()
+
+    private fun goHome() {
+        if (gone) return
+        gone = true
+        owed.awaited = false
+        _events.trySend(LinkJoinEvent.GoHome)
+    }
+
+    override fun onCleared() {
+        owed.awaited = false
     }
 
     /** A new code: the first, the one after a join that failed, or after a code that lapsed or could not be made. */
@@ -146,8 +174,8 @@ class LinkJoinViewModel @Inject constructor(
     fun onChangeLevelClicked() = leave(LinkJoinEvent.GoPrivacyLevel)
 
     private fun leave(event: LinkJoinEvent) {
-        // A join that is being undone needs the session, and ends in Welcome by itself
-        if (cancelling || progress.step.value == JoinStep.STARTING_OVER) return
+        // A join that is complete has nothing to cancel; one that is being undone needs the session, and ends in Welcome by itself
+        if (cancelling || progress.step.value == JoinStep.DONE || progress.step.value == JoinStep.STARTING_OVER) return
         cancelling = true
         renewal?.cancel()
         coding?.cancel()

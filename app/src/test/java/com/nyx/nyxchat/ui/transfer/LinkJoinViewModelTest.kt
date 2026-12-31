@@ -5,11 +5,13 @@ import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.backup.RestoreFlowStore
 import com.nyx.nyxchat.domain.backup.RestoreMode
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.MemoryJoinMarker
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.qr.RenderQrCodeUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +27,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +50,8 @@ class LinkJoinViewModelTest {
     private val sessionOpen = MutableStateFlow(false)
     private val authState: AuthenticationStateManager = mock { on { isAuthenticated } doReturn sessionOpen }
     private val flow = RestoreFlowStore()
+    private val history = MutableStateFlow<HistoryState?>(null)
+    private val owed: OwedHistory = mock { on { state } doReturn history }
 
     @Before
     fun setUp() {
@@ -62,7 +68,7 @@ class LinkJoinViewModelTest {
 
     private val viewModels = mutableListOf<LinkJoinViewModel>()
 
-    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), flow, authState, dispatcher).also { viewModels += it }
+    private fun viewModel() = LinkJoinViewModel(join, progress, mock<RenderQrCodeUseCase>(), flow, authState, owed, dispatcher).also { viewModels += it }
 
     /** Closes the view models with the test: one with a code on show asks for its age for ever. */
     private fun test(body: suspend TestScope.() -> Unit) = runTest(dispatcher) {
@@ -131,6 +137,49 @@ class LinkJoinViewModelTest {
         viewModel()
         advanceUntilIdle()
         verify(authState, times(1)).onSetupCompleted()
+    }
+
+    @Test
+    fun `the app opens once the messages of the account are here`() = test {
+        val viewModel = viewModel()
+        progress.set(JoinStep.DONE)
+        history.value = HistoryState.RECEIVING
+        advanceUntilIdle()
+        verify(owed).awaited = true
+        assertEquals(HistoryState.RECEIVING, viewModel.uiState.value.history)
+        assertNull(withTimeoutOrNull(1) { viewModel.events.first() })
+
+        history.value = HistoryState.SETTLED
+
+        assertEquals(LinkJoinEvent.GoHome, viewModel.events.first())
+    }
+
+    @Test
+    fun `a new screen over a join that is complete waits for the messages and makes no code`() = test {
+        progress.set(JoinStep.DONE)
+        history.value = HistoryState.RECEIVING
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        verify(join, never()).showCode()
+        assertFalse(viewModel.uiState.value.codeFailed)
+    }
+
+    @Test
+    fun `the person can go on without the messages, and Cancel no longer undoes the join`() = test {
+        val viewModel = viewModel()
+        progress.set(JoinStep.DONE)
+        history.value = HistoryState.WAITING
+        advanceUntilIdle()
+
+        viewModel.onCancelClicked()
+        advanceUntilIdle()
+        verify(join, never()).cancel()
+
+        viewModel.onLaterClicked()
+        assertEquals(LinkJoinEvent.GoHome, viewModel.events.first())
+        verify(owed).awaited = false
     }
 
     @Test

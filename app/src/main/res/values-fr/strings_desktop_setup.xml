@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Gardez Nyx ouvert sur votre téléphone et sur cet ordinateur.</string>
     <string name="desktop_setup_receiving">Réception de votre compte</string>
     <string name="desktop_setup_preparing">Préparation de vos discussions</string>
+    <string name="desktop_history_hint">Ouvrez Nyx sur votre téléphone et connectez-le au même réseau Wi-Fi que cet ordinateur.</string>
     <string name="desktop_setup_no_subscription_title">Votre compte a besoin d\'un abonnement</string>
     <string name="desktop_setup_no_subscription">Lier un ordinateur en fait partie. Abonnez-vous dans Nyx sur votre téléphone, puis réessayez.</string>
     <string name="desktop_setup_level_below_title">Votre téléphone utilise un niveau plus élevé</string>

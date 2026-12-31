@@ -99,6 +99,7 @@ class FakeReceiver : TransferReceiver {
 
     var scanned: String? = null
     var connectError: TransferException? = null
+    var importedError: TransferException? = null
     val channel = CompletableDeferred<TransferLink<InputStream>>()
     var acknowledged = false
     var cancelled = false
@@ -123,6 +124,7 @@ class FakeReceiver : TransferReceiver {
 
     override suspend fun sendImported() {
         events += "acknowledged"
+        importedError?.let { throw it }
         acknowledged = true
     }
 

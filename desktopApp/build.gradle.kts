@@ -350,6 +350,8 @@ compose.desktop.application {
                     <string>Nyx uses the camera for video calls.</string>
                     <key>NSMicrophoneUsageDescription</key>
                     <string>Nyx uses the microphone for calls and voice messages.</string>
+                    <key>NSLocalNetworkUsageDescription</key>
+                    <string>Nyx uses your local network to receive your messages from your phone.</string>
                 """.trimIndent()
             }
         }
