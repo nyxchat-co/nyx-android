@@ -119,6 +119,12 @@ class GroupCallRuntime @Inject constructor(
         .map { it?.lists(MediatorFeature.GCALL) == true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    private class Heard {
+        var muted: Boolean? = null
+        var camera: Boolean? = null
+        var sharing = false
+    }
+
     /**
      * @property root our DID in the group
      * @property seat the DID we sit under in the room: [root] on the main device, this device's own DID on a linked one
@@ -147,6 +153,9 @@ class GroupCallRuntime @Inject constructor(
         /** The seats our own account may take besides ours. */
         @Volatile
         var siblings: Set<String> = emptySet()
+
+        /** What each participant last said of its microphone, camera and screen, for a seat that is shown only later or again. */
+        val heard = HashMap<String, Heard>()
 
         /** The participants that are seats of our own account, ours of an earlier run included: never keyed, never shown. */
         val own = LinkedHashSet<String>()
@@ -284,7 +293,7 @@ class GroupCallRuntime @Inject constructor(
 
     override suspend fun needsWarning(groupId: String): Boolean {
         val seat = groups.get().getOurGroupDid(groupId)?.let { seats.get().ours(it) ?: it }
-        return routeStore.isTor || (seat != null && mailboxes.get().owns(seat))
+        return routeStore.isTor || (seat != null && mailboxes.get().mustStayOffMain(seat))
     }
 
     override suspend fun canCall(groupId: String): Boolean = groups.get().getOurGroupDid(groupId) != null && groups.get().getOtherMemberDids(groupId).isNotEmpty()
@@ -328,6 +337,8 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun begin(next: Live, event: GroupCallEvent, goesOn: Boolean): GroupCallFailure? {
         // The last call's Disconnect may still be on its way: its room closes before this one opens
         live?.let { disconnect(it) }
+        // A pair of an earlier call that still waits to be released waits for this one as well
+        pairCipher?.keepHeld()
         // Read here, where every way in passes: a lock can come while the person is asked, and a close it holds back keeps the keys open
         if (!goesOn && !session.get().checkSessionUsable()) return GroupCallFailure.UNAVAILABLE
         live = next
@@ -482,8 +493,8 @@ class GroupCallRuntime @Inject constructor(
                     ending?.join()
                     // Another call may have begun, which holds the session until its own end
                     if (manager.state.value.isEngaged) return@launch
-                    // Only now may what is owed to a pair that met in the room leave
-                    pairCipher?.announceHeld()
+                    // Only from now, and after a wait of its own, may what is owed to a pair that met in the room leave
+                    pairCipher?.let { scope.launch { it.releaseHeld() } }
                     engagement.groupFinished()
                 }
             }
@@ -540,6 +551,8 @@ class GroupCallRuntime @Inject constructor(
         current.unmapped.clear()
         current.own.clear()
         current.keyed.clear()
+        // A new room says it all again
+        current.heard.clear()
         media.frameKeys.setKey(pid, keys.ownKey)
         val sends = Channel<Outgoing>(Channel.UNLIMITED)
         current.sends = sends
@@ -591,7 +604,10 @@ class GroupCallRuntime @Inject constructor(
                 DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to DiagGroupJoin.MEDIA, DiagKey.ICE to 0)
             }
             is GroupCallMediaEvent.RemotePresent -> appeared(current, keys, event.pid, event.existing)
-            is GroupCallMediaEvent.RemoteLeft -> departed(current, keys, event.pid)
+            is GroupCallMediaEvent.RemoteLeft -> {
+                current.heard.remove(event.pid)
+                departed(current, keys, event.pid)
+            }
             is GroupCallMediaEvent.Data -> when (val result = keys.receive(event.pid, event.payload)) {
                 is GroupCallKeys.Result.Proven -> {
                     proved(current, event.pid, result.memberDid, result.seatDid)
@@ -604,8 +620,17 @@ class GroupCallRuntime @Inject constructor(
                 GroupCallKeys.Result.Dropped -> Unit
             }
             is GroupCallMediaEvent.Speakers -> manager.handle(GroupCallEvent.Speakers(event.pids))
-            is GroupCallMediaEvent.RemoteState -> manager.handle(GroupCallEvent.RemoteState(event.pid, event.muted, event.camera))
-            is GroupCallMediaEvent.RemoteScreen -> manager.handle(GroupCallEvent.RemoteScreen(event.pid, event.sharing))
+            is GroupCallMediaEvent.RemoteState -> {
+                current.heard.getOrPut(event.pid, ::Heard).let {
+                    it.muted = event.muted ?: it.muted
+                    it.camera = event.camera ?: it.camera
+                }
+                manager.handle(GroupCallEvent.RemoteState(event.pid, event.muted, event.camera))
+            }
+            is GroupCallMediaEvent.RemoteScreen -> {
+                current.heard.getOrPut(event.pid, ::Heard).sharing = event.sharing
+                manager.handle(GroupCallEvent.RemoteScreen(event.pid, event.sharing))
+            }
             GroupCallMediaEvent.ScreenShareEnded -> manager.handle(GroupCallEvent.ScreenShareEnded)
             is GroupCallMediaEvent.FrameFailure -> if (event.failing) step(current, keys, GroupCallKeyPlan.Event.KeyMissing(event.pid, monotonic.elapsedRealtimeMs()))
         }
@@ -641,6 +666,10 @@ class GroupCallRuntime @Inject constructor(
     private fun seen(current: Live, pid: String) {
         current.present.add(pid)
         manager.handle(GroupCallEvent.RemoteJoined(pid))
+        current.heard[pid]?.let {
+            manager.handle(GroupCallEvent.RemoteState(pid, it.muted, it.camera))
+            if (it.sharing) manager.handle(GroupCallEvent.RemoteScreen(pid, sharing = true))
+        }
         current.keyed[pid]?.let { (member, seat) -> manager.handle(GroupCallEvent.Proven(pid, member, seat)) }
     }
 
@@ -664,7 +693,10 @@ class GroupCallRuntime @Inject constructor(
         val keys = current.keys ?: return
         current.keysLock.withLock {
             val room = media.participants() - current.leftPids
-            (current.present + current.unmapped.keys + current.own).filter { it !in room }.forEach { departed(current, keys, it) }
+            (current.present + current.unmapped.keys + current.own).filter { it !in room }.forEach {
+                current.heard.remove(it)
+                departed(current, keys, it)
+            }
             room.filter { it !in current.present && it !in current.unmapped && it !in current.own }.forEach { appeared(current, keys, it, existing = false) }
             step(current, keys, GroupCallKeyPlan.Event.Resend(monotonic.elapsedRealtimeMs()))
         }

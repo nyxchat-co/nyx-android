@@ -129,10 +129,13 @@ internal class GroupCallKeys(
         if (synchronized(gone) { pid in gone }) return Result.Dropped
         val (seat, member) = seatOf(pid) ?: return Result.Dropped
         val body = GroupCallEnvelope.open(dcKey, pid, ownPid, packet)?.takeIf { it.isNotEmpty() } ?: return Result.Dropped
-        val plain = cipher.open(ourDid, seat, body) ?: return Result.Dropped
-        val message = JsonText.objectOf(String(plain, Charsets.UTF_8)) ?: return Result.Dropped
-        if (message.optString("call") != callId || message.optString("pid") != pid) return Result.Dropped
-        if (seat != member && message.optString("root") != member) return Result.Dropped
+
+        // Checked where the pair session is stored, so a message for another call, pseudonym or root leaves nothing behind
+        fun ofThisSeat(plain: ByteArray): JSONObject? = JsonText.objectOf(String(plain, Charsets.UTF_8))?.takeIf {
+            it.optString("call") == callId && it.optString("pid") == pid && (seat == member || it.optString("root") == member)
+        }
+        val plain = cipher.open(ourDid, seat, body) { ofThisSeat(it) != null } ?: return Result.Dropped
+        val message = ofThisSeat(plain) ?: return Result.Dropped
         return when (message.optString("t")) {
             "key" -> {
                 val index = message.optInt("i", -1)

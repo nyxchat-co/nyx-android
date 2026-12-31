@@ -222,16 +222,21 @@ class GroupCallRuntimeTest {
         override fun changes(ours: String) = combine(devices, keys) { _, pinned -> pinned }
     }
 
-    /** How often the sessions the cipher holds back were announced. */
-    private var announced = 0
+    /** How often the pairs the cipher holds back were released, and kept held by a call that began. */
+    private var released = 0
+    private var kept = 0
 
     /** The pair ratchet as the identity: what is sealed is what opens. */
     private val clearCipher = object : GroupCallPairCipher {
         override suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray): ByteArray = plaintext
-        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray): ByteArray = ciphertext
+        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray, accept: (ByteArray) -> Boolean): ByteArray? = ciphertext.takeIf(accept)
 
-        override fun announceHeld() {
-            announced++
+        override fun keepHeld() {
+            kept++
+        }
+
+        override suspend fun releaseHeld() {
+            released++
         }
     }
 
@@ -265,9 +270,14 @@ class GroupCallRuntimeTest {
         usable: () -> Boolean = { true },
         seats: GroupCallSeats = Seats(),
         mailbox: String? = null,
+        /** A DID of ours that cannot be told from a mailbox. */
+        unknown: String? = null,
     ): GroupCallRuntime {
         val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
-        val mailboxes: MailboxLinks = mock { onBlocking { owns(any()) } doAnswer { it.getArgument<String>(0) == mailbox } }
+        val mailboxes: MailboxLinks = mock {
+            onBlocking { owns(any()) } doAnswer { it.getArgument<String>(0) == mailbox }
+            onBlocking { mustStayOffMain(any()) } doAnswer { it.getArgument<String>(0) == mailbox || it.getArgument<String>(0) == unknown }
+        }
         return GroupCallRuntime(
             gate = gate,
             calls = calls,
@@ -1149,6 +1159,11 @@ class GroupCallRuntimeTest {
             scope.runCurrent()
         }
 
+        suspend fun says(event: GroupCallMediaEvent) {
+            room.emitted.emit(event)
+            scope.runCurrent()
+        }
+
         fun kinds(pid: String) = room.kindsSentTo(pid, secret)
 
         fun pass(ms: Long) {
@@ -1232,16 +1247,49 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a session made in the room is announced only once the call is left`() = runTest {
+    fun `a session made in the room is released only once the call is left, and the next call keeps it held`() = runTest {
         val call = Joined(this, Seats()).join()
         call.sends(call.appears(MEMBER_DID))
         call.pass(5_000)
-        assertEquals(0, announced)
+        assertEquals(0, released)
 
         call.runtime.hangUp()
         runCurrent()
 
-        assertEquals(1, announced)
+        assertEquals(1, released)
+        val before = kept
+
+        call.join()
+
+        assertEquals(before + 1, kept)
+    }
+
+    @Test
+    fun `what a seat said of its microphone, camera and screen is shown once it is mapped, and kept when it is looked at again`() = runTest {
+        val seats = Seats().apply { keys.value = mapOf(MEMBER_DID to "before") }
+        val call = Joined(this, seats).join()
+        fun shown() = call.runtime.state.value.participants.map { Triple(it.muted, it.camera, call.runtime.state.value.screenSharer == it.pid) }
+        val desktop = call.appears(MEMBER_DEVICE)
+        call.says(GroupCallMediaEvent.RemoteState(desktop, muted = true, camera = null))
+        call.says(GroupCallMediaEvent.RemoteState(desktop, muted = null, camera = true))
+        call.says(GroupCallMediaEvent.RemoteScreen(desktop, sharing = true))
+
+        seats.devices.value = mapOf(MEMBER_DEVICE to MEMBER_DID)
+        runCurrent()
+        call.sends(desktop, root = MEMBER_DID)
+
+        assertEquals("mapped late", listOf(Triple(true, true, true)), shown())
+
+        seats.keys.value = mapOf(MEMBER_DID to "after")
+        runCurrent()
+        call.sends(desktop, root = MEMBER_DID)
+
+        assertEquals("looked at again", listOf(Triple(true, true, true)), shown())
+
+        call.leaves(desktop)
+        call.appears(MEMBER_DEVICE).let { call.sends(it, root = MEMBER_DID) }
+
+        assertEquals("a seat that left takes it along", listOf(Triple(false, false, false)), shown())
     }
 
     @Test
@@ -1267,11 +1315,12 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `the sheet is asked for by the DID the device sits under`() = runTest {
-        for ((mailbox, warned) in listOf(OUR_DEVICE to true, OUR_GROUP_DID to false)) {
-            val runtime = runtime(RecordingOutbox(), seats = Seats(own = OUR_DEVICE), mailbox = mailbox)
+    fun `the sheet is asked for by the DID the device sits under, and for one that cannot be told from a mailbox`() = runTest {
+        class Case(val name: String, val mailbox: String?, val unknown: String?, val warned: Boolean)
+        for (case in listOf(Case("the seat is a mailbox", OUR_DEVICE, null, true), Case("the root is, which the seat is not", OUR_GROUP_DID, null, false), Case("the seat cannot be told", null, OUR_DEVICE, true))) {
+            val runtime = runtime(RecordingOutbox(), seats = Seats(own = OUR_DEVICE), mailbox = case.mailbox, unknown = case.unknown)
 
-            assertEquals(mailbox, warned, runtime.needsWarning(GROUP_ID))
+            assertEquals(case.name, case.warned, runtime.needsWarning(GROUP_ID))
         }
     }
 }

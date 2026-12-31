@@ -32,8 +32,11 @@ class GroupCallKeysTest {
 
     /** A pair channel that does not encrypt: the plaintext is the ciphertext, and a missing session is a null. */
     private class FakeCipher(var sessions: Set<String>) : GroupCallPairCipher {
+        /** What the last opening's check said of the plaintext, so what it refuses is not stored. */
+        var accepted: Boolean? = null
+
         override suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray) = plaintext.takeIf { peerDid in sessions }
-        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray) = ciphertext.takeIf { peerDid in sessions }
+        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray, accept: (ByteArray) -> Boolean): ByteArray? = ciphertext.takeIf { peerDid in sessions && accept(it).also { said -> accepted = said } }
     }
 
     private class FakeFrameKeys : GroupCallFrameKeys {
@@ -122,6 +125,17 @@ class GroupCallKeysTest {
     }
 
     @Test
+    fun `should have the pair session keep nothing of a message for another call or pseudonym`() = runTest {
+        listOf("fits" to message(), "another call" to message(call = "call-2"), "a pid that is not the sender's" to message(pid = carolPid), "not json" to "no".toByteArray()).forEach { (why, body) ->
+            val cipher = FakeCipher(setOf(bobDid))
+
+            keys(cipher, FakeFrameKeys()).receive(bobPid, packet(bobPid, body))
+
+            assertEquals(why, why == "fits", cipher.accepted)
+        }
+    }
+
+    @Test
     fun `should drop a key or a need that is still on its way from a pseudonym that left, until it is back`() = runTest {
         // Given
         val frames = FakeFrameKeys()
@@ -156,7 +170,7 @@ class GroupCallKeysTest {
 
         override suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray) = ByteArray(ENVELOPE + PRE_KEY_MESSAGE + MESSAGE + (plaintext.size / 16 + 1) * 16)
 
-        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray) = null
+        override suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray, accept: (ByteArray) -> Boolean) = null
     }
 
     @Test
@@ -268,13 +282,16 @@ class GroupCallKeysTest {
             Row("in bob's main device's session", bobDid, bobDid, proven = false),
         ).forEach { row ->
             val frames = FakeFrameKeys()
-            val ours = GroupCallKeys(secret, ourDid, callId, ourPid, { mapOf(bobDid to bobDid, device to bobDid) }, FakeCipher(setOf(row.session)), frames)
+            val cipher = FakeCipher(setOf(row.session))
+            val ours = GroupCallKeys(secret, ourDid, callId, ourPid, { mapOf(bobDid to bobDid, device to bobDid) }, cipher, frames)
             val body = JSONObject(String(message(pid = devicePid))).apply { row.named?.let { put("root", it) } }.toString().toByteArray()
 
             val result = ours.receive(devicePid, packet(devicePid, body))
 
             assertEquals(row.case, if (row.proven) GroupCallKeys.Result.Proven(devicePid, bobDid, device) else GroupCallKeys.Result.Dropped, result)
             assertEquals(row.case, row.proven, devicePid in frames.keys)
+            // Judged only where the session opened it, which bob's main device's does not
+            assertEquals(row.case, row.proven.takeIf { row.session == device }, cipher.accepted)
         }
     }
 

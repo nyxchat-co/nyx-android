@@ -13,15 +13,20 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import uniffi.navia_core.DiagCode
 import uniffi.navia_core.DiagKey
 import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 
 /** A send that found no session for the pair: the copy waits (`AWAITING_SESSION`), it does not fail. */
 class RatchetNoSessionException : Exception("no ratchet session")
@@ -51,7 +56,7 @@ enum class InitReason(val wire: String) {
  * what is owed: what the session still owes the peer is in the database ([OwedWork]), so a nudge
  * nobody collected costs nothing.
  */
-class SessionReady(val ourDid: String, val peerDid: String) {
+class SessionReady(val ourDid: String, val peerDid: String, val wasHeld: Boolean = false) {
     override fun toString(): String = "SessionReady"
 }
 
@@ -348,6 +353,7 @@ class RatchetService internal constructor(
             dao.deleteAccount(ourDid)
         }
         initTakenAt.keys.removeAll { it.first == ourDid }
+        heldUntil.keys.removeAll { it.first == ourDid }
     }
 
     /**
@@ -361,6 +367,7 @@ class RatchetService internal constructor(
             dao.deletePeer(ourDid, peerDid)
         }
         initTakenAt.remove(ourDid to peerDid)
+        heldUntil.remove(ourDid to peerDid)
     }
 
     // receive
@@ -403,7 +410,12 @@ class RatchetService internal constructor(
         }
         // After the commit: a collector that reads the outbox on the nudge finds the session
         made?.let(ready::tryEmit)
-        if (outcome is Step.Done) arrivedFrames.tryEmit(SessionReady(frame.ourDid, frame.peerDid))
+        if (outcome is Step.Done) {
+            // A frame from a held pair releases it, once the call is over: what goes back answers that frame
+            val pair = frame.ourDid to frame.peerDid
+            heldUntil[pair]?.takeIf { it != Long.MAX_VALUE }?.let { release(pair, it) }
+            arrivedFrames.tryEmit(SessionReady(frame.ourDid, frame.peerDid))
+        }
         if (outcome is Step.Failed) {
             // Only a peer of ours is answered: a frame from a DID we know nothing about must not
             // make this device mint a one-time key and write to an address of the sender's choosing
@@ -414,6 +426,9 @@ class RatchetService internal constructor(
     }
 
     private class Undone(val step: Step.Failed) : RuntimeException(null, null, false, false)
+
+    /** The plaintext of a frame [openLive] opened was refused: thrown to undo its write. */
+    private class Refused : RuntimeException(null, null, false, false)
 
     private sealed interface Step {
         class Done(val outcome: ReceiveOutcome) : Step
@@ -463,43 +478,88 @@ class RatchetService internal constructor(
      * The first message of a session that has only sent so far is a pre-key message. It is taken only for a pair whose
      * identity key is already pinned, so that the key of someone else's pseudonym cannot become the pair's.
      *
-     * A session made here is handed to [made] and not to [sessionReady]: the caller [announce]s it when what is owed to the pair
-     * may leave.
+     * [accept] judges the plaintext in the same write: a refused one leaves no new session, spends no key and moves no
+     * session on. With [held] a session made here is held ([isHeld]) and not announced until [releaseHeld] or a frame of
+     * the pair releases it, and [held] writes what goes with that in the same write.
      */
-    suspend fun openLive(ourDid: String, peerDid: String, ct: ByteArray, made: ((SessionReady) -> Unit)? = null): ByteArray? {
+    suspend fun openLive(ourDid: String, peerDid: String, ct: ByteArray, accept: (ByteArray) -> Boolean = { true }, held: (suspend (SessionReady) -> Unit)? = null): ByteArray? {
         var created = false
-        val opened = transaction {
-            val crypto = cryptoProvider.get()
-            val sessions = dao.sessionsOf(ourDid, peerDid)
-            if (crypto.isPreKey(ct)) {
-                val peer = dao.getPeer(ourDid, peerDid)
-                if (peer?.peerIk == null) return@transaction null
-                try {
-                    val existing = sessions.firstOrNull { it.sessionId == crypto.preKeySessionId(ct) }
-                    if (existing != null) return@transaction decryptOn(crypto, existing, ct)
-                    val frame = RatchetFrame(ourDid, peerDid, emptyList(), ct, "", 0)
-                    return@transaction acceptPreKey(crypto, frame, peer) { created = true }
-                } catch (e: RatchetCryptoException) {
-                    return@transaction null
+        val opened = try {
+            transaction {
+                val plain = openOnPair(ourDid, peerDid, ct) { created = true }
+                // Thrown, so the write is undone
+                if (plain != null && !accept(plain)) throw Refused()
+                if (created && held != null) {
+                    // Before the commit: nothing may find the session without its hold
+                    heldUntil[ourDid to peerDid] = Long.MAX_VALUE
+                    held(SessionReady(ourDid, peerDid))
                 }
+                plain
             }
-            for (session in sessions) {
-                try {
-                    return@transaction decryptOn(crypto, session, ct)
-                } catch (e: RatchetCryptoException) {
-                    // Not this session's frame, or a spent one: the next session may own it
-                    if (e.failure == RatchetFailure.DUPLICATE) return@transaction null
-                }
-            }
-            null
+        } catch (e: Refused) {
+            return null
         }
-        if (created) SessionReady(ourDid, peerDid).let { made?.invoke(it) ?: announce(it) }
+        if (created && held == null) ready.tryEmit(SessionReady(ourDid, peerDid))
         return opened
     }
 
-    /** Tells [sessionReady] of a session that [openLive] handed to its caller. */
-    fun announce(session: SessionReady) {
-        ready.tryEmit(session)
+    private suspend fun openOnPair(ourDid: String, peerDid: String, ct: ByteArray, made: () -> Unit): ByteArray? {
+        val crypto = cryptoProvider.get()
+        val sessions = dao.sessionsOf(ourDid, peerDid)
+        if (crypto.isPreKey(ct)) {
+            val peer = dao.getPeer(ourDid, peerDid)
+            if (peer?.peerIk == null) return null
+            return try {
+                val existing = sessions.firstOrNull { it.sessionId == crypto.preKeySessionId(ct) }
+                if (existing != null) return decryptOn(crypto, existing, ct)
+                acceptPreKey(crypto, RatchetFrame(ourDid, peerDid, emptyList(), ct, "", 0), peer) { made() }
+            } catch (e: RatchetCryptoException) {
+                null
+            }
+        }
+        for (session in sessions) {
+            try {
+                return decryptOn(crypto, session, ct)
+            } catch (e: RatchetCryptoException) {
+                // Not this session's frame, or a spent one: the next session may own it
+                if (e.failure == RatchetFailure.DUPLICATE) return null
+            }
+        }
+        return null
+    }
+
+    // held pairs
+
+    /**
+     * The pairs whose session was made in a group call's room, by the time until which nothing is sealed or served for them:
+     * what leaves for such a pair while its seat is new in the room tells the mediator whose seat it is. In memory only, so
+     * an app that is killed serves them at its next connect.
+     */
+    private val heldUntil = ConcurrentHashMap<Pair<String, String>, Long>()
+
+    fun isHeld(ourDid: String, peerDid: String): Boolean = heldUntil[ourDid to peerDid]?.let { now() < it } == true
+
+    /** A call is on: what is held stays held however long it lasts. */
+    fun keepHeld() {
+        heldUntil.replaceAll { _, _ -> Long.MAX_VALUE }
+    }
+
+    /** The call is over: each held pair is released after a random wait of its own. Returns once all the waits are over. */
+    suspend fun releaseHeld() = coroutineScope {
+        for (pair in heldUntil.keys.toList()) {
+            val wait = Random.nextLong(HELD_MIN_MS, HELD_MAX_MS + 1)
+            val until = now() + wait
+            heldUntil[pair] = until
+            launch {
+                delay(wait)
+                release(pair, until)
+            }
+        }
+    }
+
+    /** Releases [pair] if it is still held until [until], and tells [sessionReady]. */
+    private fun release(pair: Pair<String, String>, until: Long) {
+        if (heldUntil.remove(pair, until)) ready.tryEmit(SessionReady(pair.first, pair.second, wasHeld = true))
     }
 
     /** Decrypts [frame] on the right session, stores what changed, and returns the plaintext. */
@@ -848,5 +908,9 @@ class RatchetService internal constructor(
 
         /** A roster of a full group makes up to 99 sessions at once. */
         const val READY_BUFFER = 256
+
+        /** The wait after a call before what is owed to a pair made in its room may leave. */
+        const val HELD_MIN_MS = 30_000L
+        const val HELD_MAX_MS = 300_000L
     }
 }
