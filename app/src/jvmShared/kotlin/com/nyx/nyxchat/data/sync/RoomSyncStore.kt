@@ -105,13 +105,18 @@ class RoomSyncStore @Inject constructor(
         item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
         val wanted = levelNamed(item.level) ?: return
         val use = privacyLevel.get()
-        if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
+        if (wanted.ordinal > use.level.ordinal) takeOver(wanted)
     }
 
     override suspend fun takeMainLevel(level: String, rev: Long) {
         val told = levelNamed(level) ?: return
         // The follower compares with our own level, where no change of the person's can land meanwhile
-        if (mainLevel.remember(told, rev)) privacyLevel.get().takeOver(told)
+        if (mainLevel.remember(told, rev)) takeOver(told)
+    }
+
+    /** Takes [level] over; [LevelNotTaken] when it is not in force and stored, so the item that carried it does not count as applied. */
+    private suspend fun takeOver(level: PrivacyLevel) {
+        if (privacyLevel.get().takeOver(level).leftUndone) throw LevelNotTaken()
     }
 
     override suspend fun tellLevel() = privacyLevel.get().tellInForce()

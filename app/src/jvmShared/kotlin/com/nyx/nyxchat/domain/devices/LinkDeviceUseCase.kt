@@ -181,7 +181,7 @@ class LinkDeviceUseCase @Inject constructor(
         if (current.get()?.id != device.id) return
         _stage.compareAndSet(LinkStage.WAITING, LinkStage.PREPARING)
         // The new device may lower no further than this one, so it is told the level. Queued first: the snapshot's send takes it along
-        sync.settingsChanged(level = env.level().name.lowercase(Locale.ROOT))
+        sync.levelByItself(env.level().name.lowercase(Locale.ROOT))
         if (!snapshots.send(device.id)) {
             Logger.w(TAG, "The snapshot of a new device could not be made")
             current.get()?.let { fail(it) }

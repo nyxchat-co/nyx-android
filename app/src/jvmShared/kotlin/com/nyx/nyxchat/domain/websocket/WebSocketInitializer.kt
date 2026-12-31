@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.pay.FreeMonth
 import com.nyx.nyxchat.domain.pay.PaySession
 import com.nyx.nyxchat.domain.push.usecase.SyncPushRegistrationUseCase
 import com.nyx.nyxchat.domain.ratchet.RatchetSessions
+import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.websocket.usecase.ConnectWebSocketUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.DisconnectWebSocketUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ReadvertiseReceiveDidsUseCase
@@ -77,6 +78,7 @@ constructor(
     private val freeMonth: dagger.Lazy<FreeMonth>,
     private val notificationPermissionPrompter: NotificationPermissionPrompter,
     @com.nyx.nyxchat.di.WebSocketScope private val coroutineScope: CoroutineScope,
+    private val privacyLevel: dagger.Lazy<PrivacyLevelFollower> = dagger.Lazy { PrivacyLevelFollower.None },
 ) {
     companion object {
         private const val TAG = "WebSocketInitializer"
@@ -554,6 +556,17 @@ constructor(
         webSocketRepository.addMessageHandler(RATCHET_INIT_HANDLER_ID, ratchetInitHandler)
     }
 
+    /** [PrivacyLevelFollower.settle], which must not keep the session from connecting. */
+    private suspend fun settleLevel() {
+        try {
+            privacyLevel.get().settle()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The level was not settled: ${e.javaClass.simpleName}")
+        }
+    }
+
     /**
      * Connect to WebSocket server
      */
@@ -571,6 +584,9 @@ constructor(
             // this connection. A failure leaves the rows PENDING for the next session.
             Logger.d(TAG, "Replaying pending inbound messages")
             webSocketRepository.replayInbox()
+
+            // A level not taken over or not told, before anything dials
+            settleLevel()
 
             // The whistle links follow the session: they take frames into the same pipeline, so
             // they start after the handlers are in place

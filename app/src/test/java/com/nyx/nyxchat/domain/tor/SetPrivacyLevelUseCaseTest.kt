@@ -22,11 +22,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -43,6 +46,7 @@ class SetPrivacyLevelUseCaseTest {
         routes,
         push,
         SetStayConnectedUseCase(stayConnected),
+        sync = { sync },
     )
 
     @Test
@@ -137,7 +141,42 @@ class SetPrivacyLevelUseCaseTest {
         assertEquals(PrivacyLevel.TOR, routes.privacyLevel.value)
         useCase.tellInForce()
 
-        verify(sync).settingsChanged(level = "tor")
+        verify(sync).levelByItself("tor")
+        verifyNoMoreInteractions(sync)
+    }
+
+    @Test
+    fun `at session open a linked device takes over a higher level of its main device, and nothing lower`() = runTest {
+        data class Case(val told: PrivacyLevel?, val after: PrivacyLevel)
+        listOf(
+            Case(PrivacyLevel.MAXIMUM, PrivacyLevel.MAXIMUM),
+            Case(PrivacyLevel.TOR, PrivacyLevel.TOR),
+            Case(PrivacyLevel.STANDARD, PrivacyLevel.TOR),
+            Case(null, PrivacyLevel.TOR),
+        ).forEach { case ->
+            preferences.removeValue(StoredMainDeviceLevel.KEY)
+            case.told?.let { mainLevel.remember(it, 1) }
+            routes.startAt(PrivacyLevel.TOR)
+
+            linkedUseCase().settle()
+
+            assertEquals("$case", case.after, routes.privacyLevel.value)
+        }
+        verifyNoInteractions(sync)
+    }
+
+    @Test
+    fun `at session open a main device tells its level when the one last told is missing or another`() = runTest {
+        for ((told, tells) in listOf(null to true, "standard" to true, "tor" to false)) {
+            org.mockito.kotlin.reset(sync)
+            whenever(sync.toldLevel()).thenReturn(told)
+            routes.startAt(PrivacyLevel.TOR)
+
+            useCase().settle()
+
+            verify(sync, times(if (tells) 1 else 0)).levelByItself("tor")
+            verify(sync, never()).settingsChanged(anyOrNull(), anyOrNull())
+        }
     }
 
     @Test

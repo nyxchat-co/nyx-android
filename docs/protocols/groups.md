@@ -147,10 +147,18 @@ with the id and time it came with; a linked device passes nothing on.
   level it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main
   device whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and
   registers nothing with the mediator.
-- The main device queues a `settings` item with its level for a device it links, beside the snapshot, and after a linked
-  device's `settings` item that carries a level, applied or not, it queues one with the level in force. Nothing answers
-  that one. A main device on an older app does neither: a linked device then goes by its own raise until the main device
-  changes its level.
+- The main device queues a `settings` item with its level for a device it links, beside the snapshot; after a linked
+  device's `settings` item that carries a level, applied or not, one with the level in force; and as a session opens, one
+  when the level it last told is missing or another. Nothing answers these. A main device on an older app does none of
+  this: a linked device then goes by its own raise until the main device changes its level.
+- Only a change the person makes takes the clock as its `rev`, or one more than the `rev` held where that is higher. A
+  level the main device sends by itself, in the three cases above, takes one more than the `rev` it holds, without the
+  clock, and holds that from then on: a change a linked device made meanwhile and the main device has not had yet stays
+  the newer one. A held one more than 366 days past its clock counts for nothing, and the clock is taken then. Where the
+  main device takes a name from a linked device, a `settings` item still queued gets that name.
+- A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
+  frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
+  when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
 - A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking
   device, which is all 1.0 sends and reads, and `group` with `inviter` (the inviter's group DID) name the invite on the
   main device, since one that came after linking has a row id of its own there. The main device accepts its own invite of

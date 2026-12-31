@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import javax.inject.Inject
@@ -20,6 +21,8 @@ class StoredMainDeviceLevel @Inject constructor(
 
     @Synchronized
     override fun remember(level: PrivacyLevel, rev: Long): Boolean {
+        // One far ahead of the clock would outrank every level told after it
+        if (!Revisions.isSound(rev, System.currentTimeMillis())) return false
         val (told, raised) = held()
         if (told != null && rev < told.rev) return false
         store(Entry(rev, level), raised)
@@ -47,7 +50,8 @@ class StoredMainDeviceLevel @Inject constructor(
     private fun entry(stored: String): Entry? {
         val rev = stored.substringBefore(' ').toLongOrNull() ?: return null
         val level = PrivacyLevel.entries.firstOrNull { it.name == stored.substringAfter(' ') } ?: return null
-        return Entry(rev, level)
+        // One stored past the ceiling counts as the oldest, so the next level told replaces it
+        return Entry(Revisions.held(rev, System.currentTimeMillis()), level)
     }
 
     private fun store(told: Entry?, raised: Entry?) {

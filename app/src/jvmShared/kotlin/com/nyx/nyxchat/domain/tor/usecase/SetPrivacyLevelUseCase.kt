@@ -41,6 +41,10 @@ enum class PrivacyLevelResult {
 
     /** A linked device asked to go below its main device's level, or does not know that level: nothing was changed. */
     BELOW_MAIN,
+    ;
+
+    /** A takeover that ended so has yet to be made: the level is not in force, or a restart would not keep it. */
+    val leftUndone: Boolean get() = this == NOT_SAVED || this == NOT_CHANGED || this == FAILED
 }
 
 /**
@@ -115,10 +119,22 @@ class SetPrivacyLevelUseCase @Inject constructor(
     override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { if (target > level) change(target) else PrivacyLevelResult.APPLIED }
 
     override suspend fun tellInForce() {
-        serialized { send(level) }
+        serialized { sync.get().levelByItself(nameOf(level)) }
     }
 
-    private suspend fun send(level: PrivacyLevel): Long? = sync.get().settingsChanged(level = level.name.lowercase(Locale.ROOT))
+    override suspend fun settle() {
+        serialized {
+            if (devices.get().isMain()) {
+                if (sync.get().toldLevel() != nameOf(level)) sync.get().levelByItself(nameOf(level))
+            } else {
+                mainLevel.get().level?.takeIf { it > level }?.let { change(it) }
+            }
+        }
+    }
+
+    private suspend fun send(level: PrivacyLevel): Long? = sync.get().settingsChanged(level = nameOf(level))
+
+    private fun nameOf(level: PrivacyLevel) = level.name.lowercase(Locale.ROOT)
 
     private suspend fun <T> serialized(block: suspend () -> T): T {
         waiting.update { it + 1 }

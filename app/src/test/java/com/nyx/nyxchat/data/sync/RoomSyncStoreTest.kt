@@ -110,6 +110,7 @@ class RoomSyncStoreTest {
             .build()
         database.conversationDao().insertConversation(ConversationMapper.toEntity(conversation))
         whenever(level.level).thenReturn(PrivacyLevel.TOR)
+        whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
         store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
@@ -308,6 +309,22 @@ class RoomSyncStoreTest {
         verifyNoMoreInteractions(mainLevel)
         verify(level).takeOver(PrivacyLevel.MAXIMUM)
         verify(level, never()).takeOver(PrivacyLevel.TOR)
+    }
+
+    @Test
+    fun `a takeover that did not put the level in force and store it is said, so the frame runs again`() = runTest {
+        whenever(mainLevel.remember(PrivacyLevel.MAXIMUM, 2)).thenReturn(true)
+        for (result in PrivacyLevelResult.entries) {
+            whenever(level.takeOver(PrivacyLevel.MAXIMUM)).thenReturn(result)
+            val untaken = result != PrivacyLevelResult.APPLIED && result != PrivacyLevelResult.BELOW_MAIN
+
+            val byItem = runCatching { store.applySettings(SyncItem.Settings(1, "Bea", "maximum")) }.exceptionOrNull()
+            val byMain = runCatching { store.takeMainLevel("maximum", 2) }.exceptionOrNull()
+
+            assertEquals("$result", untaken, byItem is LevelNotTaken)
+            assertEquals("$result", untaken, byMain is LevelNotTaken)
+        }
+        assertEquals("Bea", database.accountDao().get()?.displayName)
     }
 
     @Test
