@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -45,7 +46,7 @@ class DeviceMinterTest {
         }
         for ((done, maximum, order) in listOf(
             Triple(emptySet<String>(), false, listOf("recent", "group", "old", "left")),
-            Triple(emptySet(), true, listOf("group", "recent", "old", "left")),
+            Triple(emptySet(), true, listOf("group")),
             Triple(setOf("root-recent"), false, listOf("group", "old", "left")),
         )) {
             val made = mutableListOf<String>()
@@ -59,5 +60,33 @@ class DeviceMinterTest {
 
             assertEquals(order, made)
         }
+    }
+
+    @Test
+    fun `a level raised during a pass ends it, so no mailbox follows another`() = runTest {
+        var maximum = false
+        val made = mutableListOf<String>()
+        val devices: DeviceBook = mock {
+            onBlocking { isMain() } doReturn false
+            onBlocking { thisDeviceRoots() } doReturn emptySet()
+        }
+        val transport: LinkTransport = mock {
+            onBlocking { mintDeviceDid(any()) } doAnswer { call ->
+                made += call.arguments[0] as String
+                // The person raises the level while the first DID is made
+                maximum = true
+                "did:peer:mine-${call.arguments[0]}"
+            }
+            onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+        }
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+
+            override val isLevelChosen = true
+        }
+        val roots = RootChats { listOf("c1", "c2", "c3").map { RootChat("did:peer:root-$it", it, emptyList()) } }
+
+        assertEquals(1, DeviceMinter(roots, transport, devices, mock(), mode).mintAll())
+        assertEquals(listOf("c1"), made)
     }
 }
