@@ -1,9 +1,9 @@
 package com.nyx.nyxchat.domain.devices
 
-internal class FakeHistoryArrival(override var arrived: Boolean = false) : HistoryArrival {
+internal class FakeHistoryArrival(override var owed: Boolean = true) : HistoryArrival {
     override var ask: HistoryAsk? = null
 
     override fun markArrived() {
-        arrived = true
+        owed = false
     }
 }

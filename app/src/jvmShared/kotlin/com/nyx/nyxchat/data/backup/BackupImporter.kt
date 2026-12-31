@@ -13,9 +13,11 @@ import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.memberNames
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -123,6 +125,7 @@ internal class BackupImporter(
         val archive = File(staging, "archive")
         val collected = Collected()
         val placed = ArrayList<String>()
+        var filed = false
         var tracking = TrackingInputStream(input)
 
         suspend fun <T> readArchive(block: suspend (ArchiveReader) -> T): T = archive.inputStream().use { file ->
@@ -149,15 +152,20 @@ internal class BackupImporter(
                 holdFile(name)
                 place(File(staging, name), file)
             }
+            val run = currentCoroutineContext().job
             readArchive { reader ->
-                database.transaction { collected.rows = fileRows(this, reader, rowRecords, collected.stagedNames) }
+                // Ended by [run] only between two rows, or the rows could be in with nobody here to know it
+                withContext(NonCancellable) {
+                    database.transaction { collected.rows = fileRows(this, reader, rowRecords, collected.stagedNames, run) }
+                    filed = true
+                }
             }
             BackupSummary(records, collected.rows, collected.stagedNames.size, archive.length())
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             throw BackupException(classify(e, tracking, source))
         } finally {
-            withContext(NonCancellable) { dropUnnamed(placed) }
+            withContext(NonCancellable) { if (filed) dropUnnamed(placed) else placed.forEach { fileFor(it).delete() } }
             placed.forEach(releaseFile)
             staging.deleteRecursively()
             historiesUnderway -= staging.name
@@ -220,14 +228,15 @@ internal class BackupImporter(
         }
     }
 
-    /** Files the [rowRecords] records of rows of a history, whose files [stagedNames] are in place; how many rows were taken. */
-    private suspend fun fileRows(db: RawSql, reader: ArchiveReader, rowRecords: Int, stagedNames: Set<String>): Long {
+    /** Files the [rowRecords] records of rows of a history, whose files [stagedNames] are in place, for as long as [run] goes on; how many rows were taken. */
+    private suspend fun fileRows(db: RawSql, reader: ArchiveReader, rowRecords: Int, stagedNames: Set<String>, run: Job): Long {
         val inserter = RowInserter(db)
         val filing = HistoryFiling.into(db, now())
         var rows = 0L
         var left = rowRecords
         // The files follow the rows, and are not read again
         while (left > 0) {
+            run.ensureActive()
             val record = nextRecord(reader) as? ArchiveReader.Record.Data ?: continue
             val decoded = RowCodec.decodeRecord(record.payload)
             if (ExportScope.HISTORY_TABLES.none { it.name == decoded.table }) throw ArchiveCorruptException("A history archive holds a table it should not")
@@ -245,7 +254,7 @@ internal class BackupImporter(
         throw StreamFailure(e)
     }
 
-    /** Takes back the files of a history that no row names: those of messages it did not take, and all of them when its rows did not commit. */
+    /** Takes back the files of a history that no row names: those of messages it did not take. */
     private suspend fun dropUnnamed(names: List<String>) {
         if (names.isEmpty()) return
         try {

@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.HistoryState
@@ -54,11 +55,15 @@ fun LinkJoinScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val busy = state.step in BUSY
-    val waiting = state.history == HistoryState.WAITING
+    val waiting = state.history?.stalled == true
     val problem = state.problem
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown(true)
+        onStopOrDispose { viewModel.onShown(false) }
     }
     // The main device can be away for hours, and the messages come without this screen too
     KeepScreenOn(enabled = !waiting)
@@ -98,14 +103,18 @@ fun LinkJoinScreen(
             state.step == JoinStep.MINTING -> ProgressPanel(stringResource(R.string.link_join_minting))
 
             state.step == JoinStep.DONE -> {
-                ProgressPanel(stringResource(R.string.linked_history_receiving))
-                if (waiting) {
+                val lines = linkedHistoryLines(state.history)
+                if (state.history?.isLeftToPerson == true) ErrorLine(stringResource(lines.stage)) else ProgressPanel(stringResource(lines.stage))
+                lines.hint?.let { hint ->
                     Text(
-                        text = stringResource(R.string.linked_history_hint),
+                        text = stringResource(hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                }
+                if (state.history?.isLeftToPerson == true) {
+                    GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::onMessagesClicked, fillMaxWidth = true, size = ButtonSize.Medium)
                 }
                 if (state.canGoOn) {
                     FlatButton(text = stringResource(R.string.linked_history_later), onClick = viewModel::onLaterClicked, fillMaxWidth = true, size = ButtonSize.Medium)
@@ -150,6 +159,18 @@ fun LinkJoinScreen(
             FlatButton(text = stringResource(R.string.backup_action_cancel), onClick = viewModel::onCancelClicked, fillMaxWidth = true, size = ButtonSize.Medium)
         }
     }
+}
+
+/** What the last stage of a join waits for, and what the person can do about it. */
+internal data class HistoryLines(val stage: Int, val hint: Int?)
+
+internal fun linkedHistoryLines(history: HistoryState?): HistoryLines = when (history) {
+    null, HistoryState.TRYING, HistoryState.ASKING, HistoryState.WAITING -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
+    HistoryState.UNREACHABLE, HistoryState.BLOCKED -> HistoryLines(R.string.linked_history_unreachable, R.string.linked_history_hint)
+    HistoryState.ON_TAP -> HistoryLines(R.string.linked_history_still_there, R.string.linked_history_hint)
+    HistoryState.FAILED -> HistoryLines(R.string.linked_history_failed, R.string.linked_history_open)
+    HistoryState.NO_SPACE -> HistoryLines(R.string.linked_history_failed, R.string.backup_error_no_space)
+    HistoryState.RECEIVING, HistoryState.SETTLED -> HistoryLines(R.string.linked_history_receiving, null)
 }
 
 private fun JoinProblem.messageRes(): Int = when (this) {
