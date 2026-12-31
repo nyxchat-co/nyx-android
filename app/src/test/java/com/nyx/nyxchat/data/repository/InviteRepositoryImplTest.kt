@@ -55,6 +55,7 @@ import com.nyx.nyxchat.domain.websocket.model.FrameTooLargeException
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.routed
 import com.nyx.nyxchat.testUser
 import com.nyx.nyxchat.utils.Base64Url
@@ -210,6 +211,7 @@ class InviteRepositoryImplTest {
         mediatorOrigin: MediatorOriginConfig = MediatorOriginConfig("https://mediator.example.org"),
         pay: com.nyx.nyxchat.domain.pay.PayFunding = com.nyx.nyxchat.domain.pay.PayFunding.None,
         webSocketRepository: WebSocketRepository = this.webSocketRepository,
+        mailboxes: MailboxHold = MailboxHold.None,
     ) = InviteRepositoryImpl(
         keyDirectory = keyDirectory,
         webSocketRepository = webSocketRepository,
@@ -230,6 +232,7 @@ class InviteRepositoryImplTest {
         pay = pay,
         mainSocket = { settler },
         scope = CoroutineScope(Dispatchers.Unconfined),
+        mailboxes = mailboxes,
     )
 
     private suspend fun stubConnectedAndPacking() {
@@ -1763,6 +1766,20 @@ class InviteRepositoryImplTest {
         assertTrue(world.conversations.isEmpty())
         assertTrue(repository.observePendingInvitations().first().isEmpty())
         verify(advertiser).advertiseLater(myDid)
+    }
+
+    @Test
+    fun `should leave an accept sent from a held mailbox to that mailbox's link`() = runTest {
+        stubAcceptable(storedRecord())
+        val world = AcceptWorld(recordWithAccept()).apply { install() }
+        world.index(nonce to System.currentTimeMillis())
+        whenever(webSocketRepository.sendRoutedAndConfirm(any(), any())).thenReturn(AckResult.Acked)
+        val repository = repository(mailboxes = MailboxHold { it == myDid })
+
+        assertEquals(0, repository.resumeUnconfirmedAccepts { activated += it })
+        verify(webSocketRepository, never()).sendRoutedAndConfirm(any(), any())
+
+        assertEquals(1, repository.resumeUnconfirmedAcceptsFrom(myDid) { activated += it })
     }
 
     @Test

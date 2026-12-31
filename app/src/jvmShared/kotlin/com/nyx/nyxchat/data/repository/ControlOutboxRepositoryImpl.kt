@@ -67,9 +67,12 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.TimerChange
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.DisplayNameSanitizer
 import com.nyx.nyxchat.utils.logging.Logger
@@ -140,6 +143,11 @@ import javax.inject.Singleton
  * the chat's next message carries the timer anyway. A name or picture row is the exception: it
  * waits as long as it takes for a frame to its recipient.
  *
+ * ## One mailbox at a time
+ * At Maximum a chat that speaks from a mailbox has its rows held ([MailboxHold]): a pass writes them only behind a user frame
+ * of that chat ([releaseBehind]), when the person did something in it ([FlushCause]), which may dial its link, or when the
+ * link comes up ([flushFrom]), and then only what was queued by then. A held link that is down holds its own chat only.
+ *
  * ## Why it never sleeps
  * A mediator that rate-limits ends the pass. Waiting out its `retry_after` here would hold every
  * other row behind one, and the next connect or session-ready runs the pass again.
@@ -162,6 +170,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     private val devices: PeerDevices = PeerDevices.None,
     private val removePacked: suspend (String) -> Unit,
     private val rings: dagger.Lazy<GroupStartRings> = dagger.Lazy { GroupStartRings.None },
+    private val mailboxes: MailboxHold = MailboxHold.None,
     private val clock: () -> Long,
 ) : ControlOutboxRepository {
 
@@ -184,6 +193,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         sync: Lazy<SentSync>,
         devices: PeerDevices,
         rings: Lazy<GroupRingSender>,
+        mailboxes: MailboxHold,
     ) : this(
         conversationDao,
         messageDao,
@@ -202,6 +212,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         clock = clock::nowMillis,
         devices = devices,
         rings = { rings.get() },
+        mailboxes = mailboxes,
     )
 
     private val passLock = Mutex()
@@ -219,6 +230,12 @@ class ControlOutboxRepositoryImpl internal constructor(
      */
     private val released = ConcurrentHashMap<String, Long>()
     private val generation = AtomicLong()
+
+    /** Recipients a user frame has just gone to, as [released] holds them: every held row of their chats may go behind it. */
+    private val framed = ConcurrentHashMap<String, Long>()
+
+    /** Our DIDs the person has just done something from, until a full pass takes them: their held rows may dial. */
+    private val caused = ConcurrentHashMap<String, Long>()
 
     /** [keyOf] the quiet rows owed at once (a handshake profile, a new member's group-info, a session reset's profile): they stay here until ACKed, refused or moot. */
     private val immediate: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -600,6 +617,7 @@ class ControlOutboxRepositoryImpl internal constructor(
     }
 
     override fun releaseBehind(recipientDid: String) {
+        framed[recipientDid] = generation.incrementAndGet()
         release(recipientDid)
         scope.launch { drain() }
     }
@@ -609,25 +627,47 @@ class ControlOutboxRepositoryImpl internal constructor(
         releaseRequested.set(true)
     }
 
-    override suspend fun flush(): ControlFlushSummary {
+    override suspend fun flush(cause: FlushCause?): ControlFlushSummary {
+        if (cause != null) ourDidOf(cause)?.let { caused[it] = generation.incrementAndGet() }
         requested.set(true)
         return drain()
     }
 
-    override suspend fun flushFrom(ourDid: String): ControlFlushSummary {
+    /** Our DID in the chat [cause] is about, or null when there is none to send from. */
+    private suspend fun ourDidOf(cause: FlushCause): String? = when (cause) {
+        is FlushCause.Chat -> partyOf(cause.conversationId)?.ourDid
+        is FlushCause.Message -> messageDao.getMessageById(cause.messageId)?.let { partyOf(it.conversationId)?.ourDid }
+        is FlushCause.ChatDeleted -> cause.ourDid
+    }
+
+    private suspend fun partyOf(conversationId: String): ControlParty? {
+        val chat = conversationDao.getConversationById(conversationId) ?: return null
+        return ControlParty.of(ConversationMapper.toDomainModel(chat), groupMemberDao, devices)
+    }
+
+    override suspend fun flushFrom(ourDid: String, queuedBy: Long): ControlFlushSummary = passFrom(ourDid, queuedBy, peerDid = null)
+
+    // A DID on the main connection is the ordinary pass's
+    override suspend fun flushSession(ourDid: String, peerDid: String): ControlFlushSummary = if (mailboxes.holds(ourDid)) {
+        passFrom(ourDid, queuedBy = Long.MAX_VALUE, peerDid = peerDid)
+    } else {
+        ControlFlushSummary(sent = 0, dropped = 0, owed = 0)
+    }
+
+    /** A pass for what was owed from [ourDid] by [queuedBy], to [peerDid] only when it is given. */
+    private suspend fun passFrom(ourDid: String, queuedBy: Long, peerDid: String?): ControlFlushSummary {
         val summary = passLock.withLock {
-            val rows = outboxDao.getAll().groupBy { it.conversationId }.filterKeys { speaksFrom(it, ourDid) }.values.flatten()
-            runPass(clock(), rows, released.keys.toSet(), chatDeletes.getAll().filter { it.ourDid == ourDid })
+            val owed = outboxDao.getAll().filter { peerDid == null || it.recipientDid == peerDid }
+            val rows = owed.groupBy { it.conversationId }.filterKeys { speaksFrom(it, ourDid) }.values.flatten()
+            val deletes = chatDeletes.getAll().filter { (peerDid == null || it.peerDid == peerDid) && mailboxes.takes(it.ourDid, ourDid) }
+            runPass(clock(), rows, released.keys.toSet(), deletes, Turn(up = ourDid, queuedBy = queuedBy))
         }
         // The quiet rows behind what just went, and a request that found this pass running
         drain()
         return summary
     }
 
-    private suspend fun speaksFrom(conversationId: String, ourDid: String): Boolean {
-        val chat = conversationDao.getConversationById(conversationId) ?: return false
-        return ControlParty.of(ConversationMapper.toDomainModel(chat), groupMemberDao, devices)?.ourDid == ourDid
-    }
+    private suspend fun speaksFrom(conversationId: String, ourDid: String): Boolean = partyOf(conversationId)?.let { mailboxes.takes(it.ourDid, ourDid) } == true
 
     override suspend fun releaseDevices(conversationId: String, recipient: String) {
         immediate += keyOf(ControlOutboxKind.DEVICES.name, conversationId, "", "", recipient)
@@ -665,21 +705,70 @@ class ControlOutboxRepositoryImpl internal constructor(
         val now = clock()
         // Before the rows are read: a release that lands after this stays for the next pass
         val open = released.toMap()
+        val behind = framed.toMap()
+        val dialled = if (full) caused.toMap() else emptyMap()
         val rows = outboxDao.getAll()
         try {
-            return if (full) runPass(now, rows, open.keys, chatDeletes.getAll()) else runReleasePass(now, rows, open.keys)
+            val turn = Turn(dialled = dialled.keys, framed = behind.keys)
+            return if (full) runPass(now, rows, open.keys, chatDeletes.getAll(), turn) else runReleasePass(now, rows, open.keys, turn)
         } finally {
             for ((did, gen) in open) released.remove(did, gen)
+            for ((did, gen) in behind) framed.remove(did, gen)
+            for ((did, gen) in dialled) caused.remove(did, gen)
         }
     }
 
-    /** A pass for the quiet rows of the [open] recipients alone: no other row is read, so no frame leaves for anyone else. */
-    private suspend fun runReleasePass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>): ControlFlushSummary {
-        val tally = Tally(owed = 0, quiet = emptySet())
-        for (row in rows.filter { it.kind in QUIET_KINDS && it.recipientDid in open }.sortedBy { SINGLE_FRAME_KINDS.indexOf(it.kind) }) {
-            if (!flushRow(row, now, tally)) break
+    /**
+     * A pass for what goes behind a frame: the quiet rows of the [open] recipients, and every held row of a chat a user frame
+     * of which has just gone. No other row is read, so no frame leaves for anyone else.
+     */
+    private suspend fun runReleasePass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>, turn: Turn): ControlFlushSummary {
+        val admission = admissionOf(rows, emptyList(), turn)
+        val behind = rows.filter { (it.kind in QUIET_KINDS && it.recipientDid in open) || admission.isBehind(it) }
+        return runPass(now, behind, open, emptyList(), turn)
+    }
+
+    /** What made a pass, for the rows it may write out of a held mailbox of ours. */
+    private class Turn(
+        /** Our DIDs the person just did something from. */
+        val dialled: Set<String> = emptySet(),
+        /** The recipients a user frame just went to. */
+        val framed: Set<String> = emptySet(),
+        /** The mailbox whose link just came up, and when. */
+        val up: String? = null,
+        val queuedBy: Long = 0,
+    )
+
+    /** Which rows of one pass [turn] may write: all of those that go on the main connection, and of the held ones what it names. */
+    private class Admission(
+        private val turn: Turn,
+        private val parties: Map<String, ControlParty?>,
+        /** Our DIDs among the rows that are held. */
+        val held: Set<String>,
+        /** Those of them written from the mailbox whose link came up. */
+        private val up: Set<String>,
+    ) {
+        private val behind = parties.values.filterNotNull().filter { party -> party.ourDid in held && party.recipients.any { it in turn.framed } }.mapTo(HashSet()) { it.ourDid }
+
+        fun isBehind(row: MessageControlOutboxEntity): Boolean = parties[row.conversationId]?.ourDid in behind
+
+        /** A row of a chat with no party goes: it is dropped without a frame. A quiet row of an [open] recipient goes behind the frame that opened it. */
+        fun takes(row: MessageControlOutboxEntity, open: Set<String>): Boolean {
+            val ourDid = parties[row.conversationId]?.ourDid ?: return true
+            return (row.kind in QUIET_KINDS && row.recipientDid in open) || takes(ourDid, row.queuedAt)
         }
-        return summarise(tally)
+
+        fun takes(ourDid: String, queuedAt: Long): Boolean = ourDid !in held || ourDid in turn.dialled || ourDid in behind || (ourDid in up && queuedAt <= turn.queuedBy)
+    }
+
+    private suspend fun admissionOf(rows: List<MessageControlOutboxEntity>, chatDeleteRows: List<ChatDeleteOutboxEntity>, turn: Turn): Admission {
+        val parties = HashMap<String, ControlParty?>()
+        for (conversationId in rows.mapTo(HashSet()) { it.conversationId }) parties[conversationId] = partyOf(conversationId)
+        val ours = parties.values.mapNotNullTo(HashSet()) { it?.ourDid } + chatDeleteRows.map { it.ourDid }
+        val held = HashSet<String>()
+        for (did in ours) if (mailboxes.holds(did)) held += did
+        val up = turn.up?.let { link -> held.filterTo(HashSet()) { mailboxes.takes(it, link) } }.orEmpty()
+        return Admission(turn, parties, held, up)
     }
 
     private fun summarise(tally: Tally): ControlFlushSummary {
@@ -687,16 +776,23 @@ class ControlOutboxRepositoryImpl internal constructor(
         return ControlFlushSummary(sent = tally.sent, dropped = tally.dropped, owed = tally.owed.coerceAtLeast(0))
     }
 
-    private suspend fun runPass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>, chatDeleteRows: List<ChatDeleteOutboxEntity>): ControlFlushSummary {
-        val tally = Tally(owed = rows.count { it.kind in OWED_KINDS } + chatDeleteRows.size, quiet = rows.filter { it.kind in QUIET_KINDS }.map { it.recipientDid }.toSet())
+    // What a pass may send is what its own rules admit, whoever happens to run it
+    private suspend fun runPass(now: Long, rows: List<MessageControlOutboxEntity>, open: Set<String>, chatDeleteRows: List<ChatDeleteOutboxEntity>, turn: Turn): ControlFlushSummary = withContext(MailboxReach.Unbound) {
+        val admission = admissionOf(rows, chatDeleteRows, turn)
+        val tally = Tally(
+            owed = rows.count { it.kind in OWED_KINDS } + chatDeleteRows.size,
+            quiet = rows.filter { it.kind in QUIET_KINDS }.map { it.recipientDid }.toSet(),
+            mailboxes = admission.held,
+            dialled = turn.dialled,
+        )
 
         // A deleted chat's request first: nothing else for that chat is owed once it is gone
-        for (row in chatDeleteRows) {
+        for (row in chatDeleteRows.filter { admission.takes(it.ourDid, it.queuedAt) }) {
             if (!flushChatDelete(row, now, tally)) break
         }
 
         // Deletes next: a message deleted for everyone should reach the peer before a lifetime change does
-        val deletes = rows.filter { it.kind == ControlOutboxKind.DELETE.name }.groupBy { it.conversationId to it.recipientDid }
+        val deletes = rows.filter { it.kind == ControlOutboxKind.DELETE.name && admission.takes(it, open) }.groupBy { it.conversationId to it.recipientDid }
         if (!tally.held) {
             for ((group, owedRows) in deletes) {
                 if (!flushDeletes(group.first, group.second, owedRows, now, tally)) break
@@ -704,19 +800,19 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         if (!tally.held) {
             // An edit before a reaction before a lifetime: what a person wrote matters more than what they added to it
-            val (due, held) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || endsFreshStart(it, now) }
+            val (due, waiting) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { admission.takes(it, open) && (it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || endsFreshStart(it, now)) }
             for (row in due.sortedBy { SINGLE_FRAME_KINDS.indexOf(it.kind) }) {
                 if (!flushRow(row, now, tally)) break
             }
-            // A held row nobody can be sent any more (a chat gone, a member who left) goes without a frame
-            for (row in held) {
+            // A waiting row nobody can be sent any more (a chat gone, a member who left) goes without a frame
+            for (row in waiting) {
                 if (frameFor(row) == null) {
                     tally.dropped += drop(row)
                     tally.done(row)
                 }
             }
         }
-        return summarise(tally)
+        return@withContext summarise(tally)
     }
 
     /**
@@ -739,13 +835,13 @@ class ControlOutboxRepositoryImpl internal constructor(
             val key = chatDeleteKey(row, to)
             if (key in chatDeletesDelivered) continue
             val spent = attempts[key] ?: 0
-            if (spent >= MAX_ATTEMPTS || to in tally.unpaid) {
+            if (spent >= MAX_ATTEMPTS || to in tally.unpaid || row.ourDid in tally.down) {
                 owed = true
                 continue
             }
             attempts[key] = spent + 1
             val frame = Frame(ChatDeleteCodec.frameOf(row.ourDid, to), row.ourDid)
-            when (send(frame, to, key, spent)) {
+            when (send(frame, to, key, spent, tally)) {
                 WireResult.ACKED -> {
                     attempts.remove(key)
                     chatDeletesDelivered += key
@@ -767,8 +863,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                 }
                 WireResult.HELD -> {
                     attempts[key] = spent
-                    tally.held = true
-                    return false
+                    return tally.blocked(row.ourDid)
                 }
             }
         }
@@ -804,13 +899,14 @@ class ControlOutboxRepositoryImpl internal constructor(
             return true
         }
 
+        if (frame.from in tally.down) return true
         attempts[key] = spent + 1
         // The pass read its rows before an end could drop this start: one that is gone stays unsent
         if (row.kind == ControlOutboxKind.GCALL_START.name && outboxDao.queuedAt(row.kind, row.conversationId, row.targetSenderDid, row.targetWireId, row.recipientDid) != row.queuedAt) {
             attempts.remove(key)
             return true
         }
-        val result = send(frame, row.recipientDid, key, spent)
+        val result = send(frame, row.recipientDid, key, spent, tally)
         when (result) {
             WireResult.ACKED -> {
                 attempts.remove(key)
@@ -841,8 +937,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             }
             WireResult.HELD -> {
                 attempts[key] = spent
-                tally.held = true
-                return false
+                return tally.blocked(frame.from)
             }
         }
         return true
@@ -893,7 +988,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             tally.dropped += drop(row, key)
             tally.owed--
         }
-        if (party == null || sendable.isEmpty()) return true
+        if (party == null || sendable.isEmpty() || party.ourDid in tally.down) return true
 
         // Oldest first, so a message is told about in the order it was deleted in
         for (chunk in sendable.sortedBy { it.queuedAt }.chunked(MessageDeleteCodec.MAX_IDS)) {
@@ -901,7 +996,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             if (spentNow >= MAX_ATTEMPTS) return true
             attempts[key] = spentNow + 1
             val envelope = MessageDeleteCodec.frameOf(chunk.map { it.targetWireId }, party.ourDid, recipient)
-            when (send(Frame(envelope, party.ourDid), recipient, key, spentNow)) {
+            when (send(Frame(envelope, party.ourDid), recipient, key, spentNow, tally)) {
                 WireResult.ACKED -> {
                     attempts.remove(key)
                     for (row in chunk) if (remove(row) > 0) tally.owed--
@@ -926,8 +1021,7 @@ class ControlOutboxRepositoryImpl internal constructor(
                 }
                 WireResult.HELD -> {
                     attempts[key] = spentNow
-                    tally.held = true
-                    return false
+                    return tally.blocked(party.ourDid)
                 }
             }
         }
@@ -950,8 +1044,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     }
 
     /** Sends [frame] to [to]; a send that never ended (a cancellation) spends nothing of the budget under [key], which stood at [spent]. */
-    private suspend fun send(frame: Frame, to: String, key: String, spent: Int): WireResult = try {
-        wire.send(frame.envelope, frame.from, to)
+    /** From a held mailbox the link is dialled only for what the person did there. */
+    private suspend fun send(frame: Frame, to: String, key: String, spent: Int, tally: Tally): WireResult = try {
+        wire.send(frame.envelope, frame.from, to, dial = frame.from !in tally.mailboxes || frame.from in tally.dialled)
     } catch (e: CancellationException) {
         attempts[key] = spent
         throw e
@@ -1142,13 +1237,23 @@ class ControlOutboxRepositoryImpl internal constructor(
     private class Frame(val envelope: String, val from: String, val rev: Long? = null)
 
     /** What one pass has done so far; [held] ends it. */
-    private class Tally(var owed: Int, val quiet: Set<String>) {
+    private class Tally(var owed: Int, val quiet: Set<String>, val mailboxes: Set<String>, val dialled: Set<String>) {
         var sent = 0
         var dropped = 0
         var held = false
 
         /** The recipients nobody pays for: asked once in a pass, and their other rows wait without a frame. */
         val unpaid = mutableSetOf<String>()
+
+        /** Held mailboxes of ours whose link is down: the rest they owe waits, without a frame. */
+        val down = mutableSetOf<String>()
+
+        /** A frame from [ourDid] was held. False when the pass is to end; a held mailbox holds its own chat only. */
+        fun blocked(ourDid: String): Boolean {
+            if (ourDid in mailboxes) return down.add(ourDid) || true
+            held = true
+            return false
+        }
 
         /** [row] is gone from the outbox. */
         fun done(row: MessageControlOutboxEntity) {

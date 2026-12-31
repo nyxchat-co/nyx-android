@@ -80,7 +80,7 @@ class ControlOutboxProfileTest {
     private val sync: SentSync = mock()
     private val sent = mutableListOf<Triple<JSONObject, String, String>>()
     private val wire = object : ControlWire {
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += Triple(JSONObject(envelope), from, to)
             return WireResult.ACKED
         }

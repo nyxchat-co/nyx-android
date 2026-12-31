@@ -41,6 +41,7 @@ import com.nyx.nyxchat.domain.repository.IncomingStore
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.search.SearchText
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -112,6 +113,7 @@ class MessageRepositoryImpl internal constructor(
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val devices: PeerDevices = PeerDevices.None,
     internal val inFlight: SendsInFlight = SendsInFlight(),
+    internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : MessageRepository,
     AttachmentDispatch,
     ScheduledMessageRepository {
@@ -139,10 +141,11 @@ class MessageRepositoryImpl internal constructor(
         sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
         devices: PeerDevices = PeerDevices.None,
         inFlight: SendsInFlight = SendsInFlight(),
+        mailboxes: MailboxHold = MailboxHold.None,
     ) : this(
         messageDao, conversationDao, groupMemberDao, groupInviteDao, groupRosterOutboxDao, contactDao, naviaManager,
         webSocketRepository, groupRepository, transaction, mediatorAuthAdvertiser, outgoingAttachments, whistleWire, chatDeleteOutboxDao, { System.currentTimeMillis() }, pay, receiveDids, receipts,
-        followers, sync, devices, inFlight,
+        followers, sync, devices, inFlight, mailboxes,
     )
 
     companion object {
@@ -563,8 +566,13 @@ class MessageRepositoryImpl internal constructor(
             settled += when (outgoingAttachments.staleState(entity.id)) {
                 StaleAttachments.IN_TRANSFER -> 0
                 StaleAttachments.SOURCE_LOST -> if (outgoingAttachments.failForLostSource(entity.id)) 1 else 0
-                StaleAttachments.NONE -> messageDao.transitionStatus(entity.id, SETTLE_FROM, MessageStatus.FAILED.name).also { moved ->
-                    if (moved > 0) messageDao.failSendingRecipients(entity.id, clock())
+                // From a held mailbox it is queued for that mailbox's link, not stranded
+                StaleAttachments.NONE -> if (mailboxes.holds(entity.senderId)) {
+                    0
+                } else {
+                    messageDao.transitionStatus(entity.id, SETTLE_FROM, MessageStatus.FAILED.name).also { moved ->
+                        if (moved > 0) messageDao.failSendingRecipients(entity.id, clock())
+                    }
                 }
             }
         }

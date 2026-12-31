@@ -145,8 +145,9 @@ with the id and time it came with; a linked device passes nothing on.
   group, and none for a DID in use here.
 - At Maximum the items of a group travel on the group's own mailbox, which closes with a leave. The other devices are
   told first, for up to 5 seconds; what has not gone by then is dropped. An app that died in between finishes the leave
-  at the next connection.
+  when the group's mailbox link is next up.
 - An item of linking (a request, an answer, a device list) sends nothing that waits for a chat's mailbox at Maximum.
+  What may leave on which mailbox, and when, is in [mailboxes.md](mailboxes.md).
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.

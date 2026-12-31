@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
 import com.nyx.nyxchat.domain.websocket.model.DidClass
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.unpackedOf
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,9 +32,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
@@ -162,6 +165,7 @@ class MailboxLinksTest {
         visibility: AppVisibility = Foreground(),
         attributes: ReceiveDidAttributesReader = mock(),
         openSession: Boolean = true,
+        maximum: suspend () -> Boolean = { false },
     ): MailboxLinks {
         whenever(tor.status).thenReturn(torStatus)
         val none = DeliveredReceiptQueue.None
@@ -180,6 +184,7 @@ class MailboxLinksTest {
             scope = backgroundScope,
             clock = { testScheduler.currentTime },
             random = Random(7),
+            maximum = maximum,
         ).also { if (openSession) it.onSessionOpen() }
     }
 
@@ -268,6 +273,40 @@ class MailboxLinksTest {
         assertEquals("only the mailbox that was sent from dials", listOf(BOX_A), sockets.dids)
         assertTrue(sockets.sockets.all { it.sent.isEmpty() })
         verify(navia, never()).packWhistleRoutedIfOpen(any(), any(), any())
+    }
+
+    @Test
+    fun `a send that may not dial leaves a link that is down alone and tells the scheduler nothing`() = runTest {
+        val links = links()
+        val told = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { links.sends.collect { told += it } }
+        runCurrent()
+
+        assertEquals(AckResult.NotConnected, links.send(BOX_A, PEER, ENVELOPE, openNavia = false, dial = false))
+        runCurrent()
+
+        assertTrue(sockets.dids.isEmpty())
+        assertTrue(told.isEmpty())
+    }
+
+    @Test
+    fun `at the maximum level what one mailbox caused writes that one alone and brings no link up`() = runTest {
+        var maximum = true
+        val links = links(maximum = { maximum })
+        runCurrent()
+
+        withContext(MailboxReach(BOX_A)) {
+            assertEquals(AckResult.NotConnected, links.send(BOX_B, PEER, ENVELOPE, openNavia = false))
+            assertFalse(links.dial(BOX_A))
+        }
+        runCurrent()
+        assertTrue(sockets.dids.isEmpty())
+
+        // Below the maximum level nothing is bound
+        maximum = false
+        backgroundScope.launch(MailboxReach(null)) { links.dial(BOX_A) }
+        runCurrent()
+        assertEquals(listOf(BOX_A), sockets.dids)
     }
 
     @Test
@@ -440,11 +479,11 @@ class MailboxLinksTest {
 
         val whistles: WhistleLinks = mock()
         val mailboxes: MailboxLinks = mock()
-        whenever(mailboxes.send(any(), any(), any(), any())).thenReturn(AckResult.Acked)
+        whenever(mailboxes.send(any(), any(), any(), any(), any())).thenReturn(AckResult.Acked)
         AccountWire(navia, whistles, mailboxes).send(BOX_A, PEER, ENVELOPE, openNavia = false)
 
-        verify(mailboxes).send(BOX_A, PEER, ENVELOPE, false)
-        verify(whistles, never()).send(any(), any(), any(), any())
+        verify(mailboxes).send(BOX_A, PEER, ENVELOPE, false, true)
+        verify(whistles, never()).send(any(), any(), any(), any(), any())
     }
 
     // call-auth

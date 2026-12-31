@@ -73,7 +73,7 @@ class NaviaControlWirePaymentTest {
     @Test
     fun `a mailbox's link that asks for payment leaves the recipient unpaid`() = runTest {
         whenever(whistles.carries(any())).thenReturn(true)
-        whenever(whistles.send(any(), any(), any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null))
+        whenever(whistles.send(any(), any(), any(), any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null))
 
         assertEquals(WireResult.UNPAID, NaviaControlWire(navia, socket, whistles, Funding(::paid)).send("{}", "did:mailbox", "did:peer"))
     }

@@ -20,6 +20,9 @@ import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
+import com.nyx.nyxchat.domain.whistle.MailboxLinkState
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.model.WhistleLinkState
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
@@ -79,8 +82,11 @@ class MailboxLinks internal constructor(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
+    /** Whether the phone is at Maximum, where a [MailboxReach] binds what is written. */
+    private val maximum: suspend () -> Boolean = { false },
 ) : WhistleWire,
-    WhistleControl {
+    WhistleControl,
+    MailboxLinkState {
 
     @Inject
     internal constructor(
@@ -96,9 +102,10 @@ class MailboxLinks internal constructor(
         receipts: dagger.Lazy<DeliveredReceiptQueue>,
         lockDeadline: dagger.Lazy<LockDeadlineCheck>,
         @WebSocketScope scope: CoroutineScope,
+        mode: dagger.Lazy<MaxAnonymityMode>,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, registry, attributes, receipts, lockDeadline, scope,
-        System::currentTimeMillis, Random.Default,
+        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } },
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -302,11 +309,16 @@ class MailboxLinks internal constructor(
         withLink(whistleDid) { it.wake() }
     }
 
-    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult {
-        sent.tryEmit(whistleDid)
+    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
+        val reach = reach()
+        // Work that another mailbox caused, or none, writes nothing here
+        if (reach != null && reach.mailbox != whistleDid) return AckResult.NotConnected
+        val mayDial = dial && reach == null
+        // A send that may not dial tells the scheduler nothing: a send it hears of dials
+        if (mayDial) sent.tryEmit(whistleDid)
         val link = links[whistleDid]?.takeIf { it.isAuthenticated }
         if (link == null) {
-            wake(whistleDid)
+            if (mayDial) wake(whistleDid)
             return AckResult.NotConnected
         }
         val packed = if (openNavia) navia.packWhistleRouted(envelope, whistleDid, to) else navia.packWhistleRoutedIfOpen(envelope, whistleDid, to)
@@ -314,6 +326,7 @@ class MailboxLinks internal constructor(
     }
 
     override suspend fun sendUnconfirmed(whistleDid: String, to: String, envelope: String, openNavia: Boolean): Boolean {
+        if (excluded(whistleDid)) return false
         val link = links[whistleDid]?.takeIf { it.isAuthenticated } ?: return false
         val packed = if (openNavia) navia.packWhistleRouted(envelope, whistleDid, to) else navia.packWhistleRoutedIfOpen(envelope, whistleDid, to)
         return link.sendUnconfirmed(packed)
@@ -327,7 +340,8 @@ class MailboxLinks internal constructor(
      * another socket.
      */
     suspend fun sendVia(mailboxDid: String, frame: RoutedFrame, timeoutMs: Long = AppConstants.Whistle.SEND_CONFIRM_TIMEOUT_MS): AckResult {
-        sent.tryEmit(mailboxDid)
+        if (excluded(mailboxDid)) return AckResult.NotConnected
+        if (reach() == null) sent.tryEmit(mailboxDid)
         if (!dial(mailboxDid)) return AckResult.NotConnected
         val link = links[mailboxDid]?.takeIf { it.isAuthenticated } ?: return AckResult.NotConnected
         return link.sendRouted(frame, timeoutMs)
@@ -355,9 +369,10 @@ class MailboxLinks internal constructor(
      * for its answer, as [WhistleControl.request] does for a whistle. Never on another socket.
      */
     override suspend fun request(whistleDid: String, type: String, requires: Set<MediatorFeature>, members: JSONObject, timeoutMs: Long): ControlReply {
-        val link = links[whistleDid]?.takeIf { it.isAuthenticated }
+        val reach = reach()
+        val link = links[whistleDid]?.takeIf { it.isAuthenticated && (reach == null || reach.mailbox == whistleDid) }
         if (link == null) {
-            wake(whistleDid)
+            if (reach == null) wake(whistleDid)
             return ControlReply(ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), 0)
         }
         return link.request(type, requires, members, timeoutMs)
@@ -368,6 +383,8 @@ class MailboxLinks internal constructor(
      * A wake-log hit ([forHit]) dials in the background too, while the stay-connected service runs; any other dial waits for the app to be on screen.
      */
     suspend fun dial(mailboxDid: String, forHit: Boolean = false): Boolean {
+        // Work the person did not ask for brings no link up
+        reach()?.let { return it.mailbox == mailboxDid && isUp(mailboxDid) }
         if (isUp(mailboxDid)) return true
         if (forHit && !visibility.isVisible()) {
             if (!stayConnected || !sessionOpen.value) return false
@@ -392,7 +409,7 @@ class MailboxLinks internal constructor(
      * sends it; it is woken when the change clears the verifier (a block), so a ring token never outlives the block while the link is down.
      */
     suspend fun syncCallAuth(mailboxDid: String) {
-        if (registry.isGone(mailboxDid)) return
+        if (registry.isGone(mailboxDid) || excluded(mailboxDid)) return
         if (!isUp(mailboxDid)) {
             val clears = try {
                 attributes.get().attributesFor(mailboxDid, AdvertiseRequest.Changed)?.call != true
@@ -402,7 +419,7 @@ class MailboxLinks internal constructor(
                 true
             }
             // The authentication that follows reads the same attributes and sends call-auth null
-            if (clears) wake(mailboxDid)
+            if (clears && reach() == null) wake(mailboxDid)
             return
         }
         callAuthLocks.computeIfAbsent(mailboxDid) { Mutex() }.withLock {
@@ -427,6 +444,11 @@ class MailboxLinks internal constructor(
             }
         }
     }
+
+    private suspend fun reach(): MailboxReach? = MailboxReach.current()?.takeIf { maximum() }
+
+    /** Whether the work in hand may not write [mailboxDid] ([MailboxReach]). */
+    private suspend fun excluded(mailboxDid: String): Boolean = reach()?.let { it.mailbox != mailboxDid } == true
 
     /** Stops asking for the link of [mailboxDid]; it closes once idle. */
     fun hangUp(mailboxDid: String) {

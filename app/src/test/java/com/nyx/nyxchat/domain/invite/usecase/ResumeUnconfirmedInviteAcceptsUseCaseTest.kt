@@ -69,8 +69,8 @@ class ResumeUnconfirmedInviteAcceptsUseCaseTest {
         useCase()
 
         // Then
-        verify(applyDefaultChatTimer).invoke("conversation-1")
-        verify(applyDefaultChatTimer).invoke("conversation-2")
+        verify(applyDefaultChatTimer).invoke("conversation-1", byPerson = false)
+        verify(applyDefaultChatTimer).invoke("conversation-2", byPerson = false)
         verify(owePeerProfile).invoke("conversation-1", true)
         verify(owePeerProfile).invoke("conversation-2", true)
     }

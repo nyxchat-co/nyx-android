@@ -25,7 +25,7 @@ interface RatchetSessions {
      * outboxes, whose frames wait in their queues for a session the same way. Never returns except
      * by cancellation.
      */
-    suspend fun flushUntilCancelled(onSessionReady: suspend () -> Unit)
+    suspend fun flushUntilCancelled(onSessionReady: suspend (session: Pair<String, String>?) -> Unit)
 
     /**
      * Sends what the sessions of [ourDid] owe and what waits for them, as [flushUntilCancelled] does
@@ -43,5 +43,5 @@ interface RatchetSessions {
      * reconnect does not repeat it. Best effort: a peer that is not reachable is asked again at the
      * next connect. The `init` names the newest message the restored archive held as `have_until`.
      */
-    suspend fun announceRestored()
+    suspend fun announceRestored(ourDid: String? = null)
 }

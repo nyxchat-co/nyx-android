@@ -281,7 +281,7 @@ internal suspend fun GroupRepositoryImpl.settleInviteAccepted(
             // The accepter joined through a group DID of ours we have since left, and their
             // side now lists it as a member. They get the leave every member got.
             Logger.i(GROUP_FLOW_TAG, "Invite accepted after we left the group; telling the accepter we left")
-            groupInviteDao.findInviteByNonce(nonce)?.let { deliverLeave(it.groupId) }
+            groupInviteDao.findInviteByNonce(nonce)?.let { invite -> deliverLeave(invite.groupId) { mailboxes.goesNow(it) } }
             Result.failure(GroupFailure.InviteCancelledByLeave())
         }
         InviteAcceptOutcome.INVITE_NOT_FOUND -> Result.failure(GroupFailure.InviteNotFound())
@@ -482,8 +482,8 @@ private suspend fun GroupRepositoryImpl.queueRefusal(invite: GroupInviteEntity, 
 /** Sends what [queueRefusal] queued for the invite of [nonce]; what cannot go out now stays queued for the reconnect sweep. */
 private suspend fun GroupRepositoryImpl.deliverRefusal(nonce: String) {
     val groupId = groupInviteDao.findInviteByNonce(nonce)?.groupId ?: return
-    deliverRemove(groupId)
-    deliverLeave(groupId)
+    deliverRemove(groupId) { mailboxes.goesNow(it) }
+    deliverLeave(groupId) { mailboxes.goesNow(it) }
 }
 
 /**

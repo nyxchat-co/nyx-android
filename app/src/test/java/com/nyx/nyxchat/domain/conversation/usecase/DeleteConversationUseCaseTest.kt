@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -187,6 +188,22 @@ class DeleteConversationUseCaseTest {
     }
 
     // For everyone
+
+    @Test
+    fun `should tell our other devices of a delete for everyone before the chat's rows go`() = runTest {
+        val sync: SentSync = mock()
+        val telling = DeleteConversationUseCase(messageRepository, groupRepository, whistleRepository, messageDeletion, flush, TestScope(UnconfinedTestDispatcher()), sync = dagger.Lazy { sync })
+        whenever(messageRepository.getConversationById("direct-1")).thenReturn(conversation("direct-1", ConversationType.DIRECT, ConversationStatus.ACTIVE))
+        whenever(messageDeletion.leftoversOf("direct-1")).thenReturn(leftovers)
+
+        telling("direct-1", forEveryone = true)
+
+        inOrder(sync, messageRepository) {
+            verify(sync).chatDeleting("direct-1")
+            verify(messageRepository).deleteConversation("direct-1", true)
+            verify(sync).chatDeleted("direct-1")
+        }
+    }
 
     @Test
     fun `should queue the peer's delete with an active direct chat's delete and flush the outbox`() = runTest {

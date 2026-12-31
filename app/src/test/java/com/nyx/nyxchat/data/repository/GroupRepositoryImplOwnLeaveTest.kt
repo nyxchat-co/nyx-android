@@ -32,6 +32,7 @@ import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,6 +112,9 @@ class GroupRepositoryImplOwnLeaveTest {
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser = mock()
     private val connected = MutableStateFlow(true)
     private val sync: SentSync = mock()
+
+    /** Our DIDs that are mailboxes at Maximum, their links down. */
+    private val held = mutableSetOf<String>()
     private var moves: com.nyx.nyxchat.domain.rebind.GroupMoveLeave = com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None
 
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
@@ -146,6 +150,7 @@ class GroupRepositoryImplOwnLeaveTest {
             receiveDids = NaviaReceiveDids(naviaManager),
             groupMoves = dagger.Lazy { moves },
             sync = dagger.Lazy { sync },
+            mailboxes = MailboxHold { it in held },
         )
 
         whenever(webSocketRepository.isConnected).thenReturn(connected)
@@ -322,6 +327,33 @@ class GroupRepositoryImplOwnLeaveTest {
         assertEquals(ConversationStatus.CLOSED, conversation().status)
         verify(sync).leaving(GROUP_ID, true, null)
         verify(sync).groupLeft(GROUP_ID, true, null)
+    }
+
+    @Test
+    fun `should finish a leave of a held mailbox only at that mailbox's link`() = runTest {
+        held += OUR_GROUP_DID
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+        whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = false, at = joinedAt)))
+
+        repository.finishLeaves()
+        repository.finishLeaves("did:mb:another")
+        assertEquals(ConversationStatus.ACTIVE, conversation().status)
+
+        repository.finishLeaves(OUR_GROUP_DID)
+
+        assertEquals(ConversationStatus.CLOSED, conversation().status)
+    }
+
+    @Test
+    fun `should not dial a held mailbox for a leave another device made`() = runTest {
+        held += OUR_GROUP_DID
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+
+        repository.leaveGroup(GROUP_ID, heard = HeardAction("new", joinedAt)).getOrThrow()
+
+        // The members are told when the group's link comes up
+        verify(webSocketRepository, never()).sendRouted(any())
+        assertEquals(2, database.groupLeaveOutboxDao().getQueued(GROUP_ID).size)
     }
 
     @Test

@@ -16,6 +16,9 @@ interface SentSync {
     /** A user frame that is not a send went out (a receipt, a reaction, a control frame): the owed items may leave behind it where that links no chats. */
     suspend fun userFrame()
 
+    /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
+    suspend fun fromMailbox(did: String, queuedBy: Long)
+
     /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
     suspend fun read(conversationId: String, until: Long)
 
@@ -33,6 +36,12 @@ interface SentSync {
 
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
+
+    /**
+     * Called before the rows of a chat deleted for everyone go. At Maximum the chat's mailbox route goes with them, so the
+     * other devices are told now, as part of the person's act; elsewhere [chatDeleted] tells them.
+     */
+    suspend fun chatDeleting(conversationId: String)
 
     /**
      * We removed [memberDid] from our group [groupId]: the other devices remove the member too. Called in the transaction of the removal,
@@ -66,12 +75,14 @@ interface SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
+        override suspend fun fromMailbox(did: String, queuedBy: Long) = Unit
         override suspend fun read(conversationId: String, until: Long) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?) = Unit
         override suspend fun chatDeleted(conversationId: String) = Unit
+        override suspend fun chatDeleting(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
         override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = Unit

@@ -96,7 +96,10 @@ class DidRebindSenderTest {
     private var linkDids = emptyList<String>()
     private var backupMarks = 0
 
-    private val sender = DidRebindSender(
+    private var sender = newSender()
+
+    /** A sender that remembers no earlier pass. */
+    private fun newSender() = DidRebindSender(
         conversationDao,
         messageDao,
         naviaRepository,
@@ -291,6 +294,36 @@ class DidRebindSenderTest {
         whenever(naviaManager.awaitsRatchetSession(MAIN, PEER)).thenReturn(false)
         sender.settle()
         verify(registry).setQuietMove(CHAT, false)
+    }
+
+    /** Two chats whose rebinds have had no answer for longer than the resend waits. */
+    private suspend fun givenTwoUnanswered() {
+        givenRebinding(confirmedAt = 0L, closeAt = 0L)
+        now = START + 15 * DAY
+        whenever(registry.rebinding()).thenReturn(
+            listOf(NEW to CHAT, "$NEW-2" to "$CHAT-2").map { (did, chat) -> MailboxEntity(did = did, conversation = chat, wakeKey = "k", state = "ACTIVE", replaces = OLD, rebindSentAt = START) },
+        )
+        whenever(conversationDao.getConversationById("$CHAT-2")).thenReturn(chat(OLD, id = "$CHAT-2"))
+        whenever(naviaManager.awaitsRatchetSession(any(), eq(PEER))).thenReturn(true)
+        whenever(naviaRepository.mintRatchetBundle(any())).thenReturn(Result.Success(TEST_PEER_BUNDLE))
+        whenever(naviaRepository.packRouted(any(), eq(OLD), eq(PEER))).thenReturn(Result.Success(RoutedFrame("frame", "ack")))
+        whenever(links.sendVia(any(), any(), any())).thenReturn(AckResult.Acked)
+    }
+
+    @Test
+    fun `resends that fall due together leave one mailbox at a time, and an arriving frame sends none`() = runTest {
+        givenTwoUnanswered()
+
+        sender.onArrival(NEW, PEER)
+        verify(links, never()).sendVia(any(), any(), any())
+
+        sender.settle()
+        sender.settle()
+        verify(links, times(1)).sendVia(any(), any(), any())
+
+        now += 2 * DAY
+        sender.settle()
+        verify(links, times(2)).sendVia(any(), any(), any())
     }
 
     @Test
@@ -1128,6 +1161,8 @@ class DidRebindSenderTest {
             Flip("back, sent 36 days ago, maximum: undone", boxRow(sentAt = START - 36 * DAY), maximum = true, Outcome.UNDONE),
         )
         for (flip in flips) {
+            // Each row on its own: at the maximum level one sender writes a single mailbox at a time
+            sender = newSender()
             val forward = flip.row.replaces != null
             givenMovingBack(flip.row, ours = if (forward) OLD else BOX, maximum = flip.maximum)
             if (forward) {

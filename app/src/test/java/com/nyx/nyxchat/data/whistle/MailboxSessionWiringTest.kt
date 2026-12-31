@@ -14,10 +14,14 @@ import com.nyx.nyxchat.data.wake.WakeState
 import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
+import com.nyx.nyxchat.domain.ratchet.RatchetSessions
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.whistle.MailboxOutbox
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,7 +35,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -77,6 +83,8 @@ class MailboxSessionWiringTest {
     private val unlinks: UnlinkRetry = mock()
     private val invites: InviteRepository = mock()
     private val outbox: MailboxOutbox = mock()
+    private val retries: MailboxRetries = mock()
+    private val ratchet: RatchetSessions = mock()
     private var maximum = false
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
@@ -96,22 +104,44 @@ class MailboxSessionWiringTest {
 
                 override val isLevelChosen = true
             },
-            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler),
+            stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler), dagger.Lazy { retries }, dagger.Lazy { ratchet },
+            StorageClock { testScheduler.currentTime },
         )
             .also { it.start() }
     }
 
     @Test
-    fun `a message written while the mailbox link was down is sent when that link authenticates`() = runTest {
+    fun `a link that authenticates sends what its chat owed by then, the chat's messages before its outbox`() = runTest {
         whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
         wiring()
-        runCurrent()
+        advanceTimeBy(40L)
 
         authentications.emit(BOX_A)
         runCurrent()
 
-        verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
-        verify(outbox).flush(BOX_A)
+        inOrder(ratchet, retries, messages, outbox) {
+            verify(ratchet).announceRestored(BOX_A)
+            verify(ratchet).serveAccount(BOX_A)
+            verify(retries).fromMailbox(BOX_A)
+            verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
+            verify(outbox).flush(BOX_A, 40L)
+        }
+    }
+
+    @Test
+    fun `what a link sends as it authenticates is bound to its own mailbox`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        val reaches = mutableListOf<String?>()
+        whenever(ratchet.serveAccount(BOX_A)).doSuspendableAnswer {
+            reaches += MailboxReach.current()?.mailbox
+            Unit
+        }
+        wiring()
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        assertEquals(listOf<String?>(BOX_A), reaches)
     }
 
     @Test
@@ -123,7 +153,7 @@ class MailboxSessionWiringTest {
         authentications.emit(BOX_A)
         runCurrent()
 
-        verify(unlinks).run()
+        verify(unlinks).run(BOX_A)
     }
 
     @Test

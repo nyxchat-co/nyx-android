@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.group.usecase.RetryPendingGroupFramesUseCase.Compa
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -107,6 +108,22 @@ class RetryPendingGroupFramesUseCaseTest {
         running.join()
 
         assertEquals(2, reads)
+    }
+
+    @Test
+    fun `a session on a held mailbox sends what the group owes from it while its link is up`() = runTest {
+        var up = false
+        val useCase = RetryPendingGroupFramesUseCase(groupRepository, webSocketRepository, mailboxes = MailboxHold(linkUp = { up }) { it == "did:mb:group" })
+        groupRepository.pendingGroups = { listOf("group-1") }
+
+        useCase.sessionArrived("did:mb:group")
+        useCase.sessionArrived("did:peer:main")
+        assertEquals(emptyList<String>(), groupRepository.calls)
+
+        up = true
+        useCase.sessionArrived("did:mb:group")
+
+        assertEquals(listOf("roster:group-1"), groupRepository.calls)
     }
 
     private fun sweepingAt(dueAt: Long) = RetryPendingGroupFramesUseCase(
@@ -663,7 +680,7 @@ class RetryPendingGroupFramesUseCaseTest {
             return replayAnswer(groupId)
         }
 
-        override suspend fun finishLeaves() {
+        override suspend fun finishLeaves(from: String?) {
             replaysBeforeLeaves = calls.size
         }
 

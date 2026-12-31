@@ -7,6 +7,8 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.pay.PayParking
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -65,6 +67,10 @@ import javax.inject.Singleton
  *   [Result.expired] and not charged. The outbox never sends it again: only the user's Resend
  *   does, as a new message.
  *
+ * ## Mailboxes at Maximum
+ * A sweep sends nothing from a held mailbox ([MailboxHold]): its failed messages are replayed by [fromMailbox], when that
+ * mailbox's own link comes up, so that one connection does not dial the mailboxes of several chats.
+ *
  * ## Why this is a singleton
  * A flapping connection can ask for a sweep several times in a few seconds. A request while a
  * sweep is running starts no second sweep; it makes the running one do one more pass when it
@@ -80,7 +86,8 @@ class RetryFailedMessagesUseCase @Inject constructor(
     private val transfers: AttachmentTransferRepository,
     private val visibility: AppVisibility,
     private val parking: PayParking = PayParking(),
-) {
+    private val mailboxes: MailboxHold = MailboxHold.None,
+) : MailboxRetries {
 
     companion object {
         private const val TAG = "CHAT_MESSAGE_FLOW"
@@ -186,6 +193,11 @@ class RetryFailedMessagesUseCase @Inject constructor(
         sweepRequested.set(false)
     }
 
+    /** Replays what failed from our mailbox [did], whose link has just come up. Messages still `SENDING` are its own queue's. */
+    override suspend fun fromMailbox(did: String) {
+        sweepLock.withLock { guarded { sweep(onlyDeferred = false, link = did) } }
+    }
+
     /**
      * Replays what a pass left for the app to be visible ([Result.deferred]) each time the app
      * becomes visible, until cancelled: WebSocketInitializer runs it beside each connection's
@@ -285,16 +297,16 @@ class RetryFailedMessagesUseCase @Inject constructor(
     }
 
     /**
-     * One pass over the outbox; with [onlyDeferred], over the messages the last pass left for the app to be visible.
-     * A row counts as stranded in `SENDING` once it is [staleAfterMs] old.
+     * One pass over the outbox; with [onlyDeferred], over the messages the last pass left for the app to be visible; with
+     * [link], over what failed from that mailbox. A row counts as stranded in `SENDING` once it is [staleAfterMs] old.
      */
-    private suspend fun sweep(onlyDeferred: Boolean, staleAfterMs: Long = STALE_SENDING_TIMEOUT_MS): Result {
+    private suspend fun sweep(onlyDeferred: Boolean, staleAfterMs: Long = STALE_SENDING_TIMEOUT_MS, link: String? = null): Result {
         // First, rows nothing is going to settle. They are not FAILED, so the outbox cannot see
         // them, and they show a spinner in the chat forever. Done before the read below so they
         // join this pass rather than waiting for the next reconnect.
         // Guarded separately: a reconcile that cannot run is a reason to log, not a reason to
         // leave every genuinely failed message sitting in the outbox for another reconnect.
-        val recovered = if (onlyDeferred) {
+        val recovered = if (onlyDeferred || link != null) {
             0
         } else {
             try {
@@ -329,7 +341,7 @@ class RetryFailedMessagesUseCase @Inject constructor(
         // again much later.
         attempts.keys.retainAll(failedIds + handedToTransfer)
         deferred.retainAll(failedIds + heldIds)
-        val outbox = (failed + held).sortedBy { it.timestamp }
+        val outbox = (if (link == null) failed + held else failed).filter { mailboxes.takes(it.senderId, link) }.sortedBy { it.timestamp }
         var replaying = if (onlyDeferred) outbox.filter { it.id in deferred } else outbox
 
         if (replaying.isEmpty()) {
@@ -415,7 +427,7 @@ class RetryFailedMessagesUseCase @Inject constructor(
                     null -> if (messageRepository.getMessage(message.id)?.status == MessageStatus.FAILED) stalled += message.conversationId
                 }
 
-                if (!webSocketRepository.isConnected.value) {
+                if (link == null && !webSocketRepository.isConnected.value) {
                     // The connection went away underneath this pass. This message and every one after
                     // it failed for that reason rather than their own, so the charge is rolled back
                     // and the rest are left untouched for the next reconnect.
@@ -427,8 +439,8 @@ class RetryFailedMessagesUseCase @Inject constructor(
 
             // A message held after the first read of them, while the pass ran, is replayed in this
             // pass too: the sweep that follows its hold may be this one, or none
-            if (onlyDeferred) break
-            replaying = messageRepository.heldOfflineMessages().filter { it.id !in tried }
+            if (onlyDeferred || link != null) break
+            replaying = messageRepository.heldOfflineMessages().filter { it.id !in tried && mailboxes.takes(it.senderId, null) }
             if (replaying.isEmpty()) break
         }
 

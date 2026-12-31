@@ -49,6 +49,7 @@ import com.nyx.nyxchat.domain.gcall.firstOnOf
 import com.nyx.nyxchat.domain.gcall.openCalls
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.utils.Base64Url
@@ -411,7 +412,7 @@ class GroupCallRuntime @Inject constructor(
                 // A start is a waking frame: it leaves now, not with whatever next flushes the outbox. One that does not
                 // leave stays owed, and the next connect sends it.
                 if (outbox.get().startGroupCall(effect.start)) {
-                    scope.launch { guarded("Group call start not sent yet", failed = Unit) { outbox.get().flush() } }
+                    scope.launch { guarded("Group call start not sent yet", failed = Unit) { outbox.get().flush(FlushCause.Chat(effect.start.groupId)) } }
                 }
             }
             is GroupCallEffect.AnnounceEnd -> {
@@ -419,7 +420,7 @@ class GroupCallRuntime @Inject constructor(
                 calls.end(effect.callId, now())
                 // Right after the start this stops the ring of every member; later the end waits for another frame to each of them
                 endJob = scope.launch {
-                    guarded("Group call end not sent yet", failed = Unit) { outbox.get().flush() }
+                    guarded("Group call end not sent yet", failed = Unit) { outbox.get().flush(FlushCause.Chat(effect.groupId)) }
                     // They wait a moment of their own, and need the session as the end does
                     rings.get().awaitCancels(effect.callId)
                 }

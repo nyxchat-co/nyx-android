@@ -537,9 +537,9 @@ interface GroupRepository {
     /**
      * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group
      * is left, one of them may have left it on this device's word, or will. A leave that is running is not touched, nor is a group we
-     * joined after the leave.
+     * joined after the leave. One of a held mailbox waits for that mailbox's link: [from], as in [resendPendingLeave].
      */
-    suspend fun finishLeaves()
+    suspend fun finishLeaves(from: String? = null)
 
     /**
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.

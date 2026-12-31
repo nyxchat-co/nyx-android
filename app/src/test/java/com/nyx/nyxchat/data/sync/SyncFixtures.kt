@@ -8,15 +8,18 @@ import org.json.JSONObject
 
 /** A wire that records what it was asked to send and answers [result]. */
 class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
-    class Sent(val envelope: String, val from: String, val to: String) {
+    class Sent(val envelope: String, val from: String, val to: String, val dial: Boolean) {
         val items: List<SyncItem> get() = SyncWire.parse(JSONObject(envelope).get("body"))
     }
 
     val sent = mutableListOf<Sent>()
 
-    override suspend fun send(envelope: String, from: String, to: String): WireResult {
-        sent += Sent(envelope, from, to)
-        return result
+    /** The recipients whose link is down: a send to one is held. */
+    val held = mutableSetOf<String>()
+
+    override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+        sent += Sent(envelope, from, to, dial)
+        return if (to in held) WireResult.HELD else result
     }
 }
 

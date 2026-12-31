@@ -1,5 +1,9 @@
 package com.nyx.nyxchat.desktop.di
 
+import com.nyx.nyxchat.domain.whistle.MailboxLinkState
+import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
+import com.nyx.nyxchat.domain.message.usecase.RetryFailedMessagesUseCase
 import com.nyx.nyxchat.data.pay.RoomActiveChats
 import com.nyx.nyxchat.data.repository.DidRebindReceiver
 import com.nyx.nyxchat.data.whistle.AccountSession
@@ -458,6 +462,10 @@ interface SharedBindingsModule {
     @Binds fun mainSocketSettler(impl: SettleMainSocketUseCase): MainSocketSettler
 
     @Binds fun mailboxOutbox(impl: FlushMailboxOutboxUseCase): MailboxOutbox
+
+    @Binds fun mailboxRetries(impl: RetryFailedMessagesUseCase): MailboxRetries
+
+    @Binds fun mailboxLinkState(impl: MailboxLinks): MailboxLinkState
 
     @Binds fun linkFrameHandler(impl: LinkFrameTaker): LinkFrameHandler
 

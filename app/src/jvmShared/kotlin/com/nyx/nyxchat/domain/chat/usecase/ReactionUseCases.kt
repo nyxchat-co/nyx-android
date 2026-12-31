@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.chat.ReactionUsage
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.model.MessageReaction
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.MessageReactionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -38,7 +39,7 @@ class ReactToMessageUseCase @Inject constructor(
     suspend operator fun invoke(messageId: String, emoji: String): ReactionOutcome {
         val outcome = repository.react(messageId, emoji)
         if (outcome == ReactionOutcome.SET) usage.record(emoji)
-        if (outcome != ReactionOutcome.REFUSED) scope.launch { flush() }
+        if (outcome != ReactionOutcome.REFUSED) scope.launch { flush(FlushCause.Message(messageId)) }
         return outcome
     }
 }

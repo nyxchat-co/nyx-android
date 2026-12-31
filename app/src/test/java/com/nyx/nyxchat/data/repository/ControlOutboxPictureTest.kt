@@ -71,7 +71,7 @@ class ControlOutboxPictureTest {
     private var now = NOW
     private val sent = mutableListOf<Triple<JSONObject, String, String>>()
     private val wire = object : ControlWire {
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += Triple(JSONObject(envelope), from, to)
             return WireResult.ACKED
         }

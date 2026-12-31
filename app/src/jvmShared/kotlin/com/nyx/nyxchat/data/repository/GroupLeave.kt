@@ -190,11 +190,13 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     left.otherDids.forEach { mediatorAuthAdvertiser.advertiseLater(it) }
     // A removal we still owe goes first: a member who applies our leave before it no longer
     // takes a removal from us
-    deliverRemove(groupId)
+    // A leave another device of ours made is an event here: it goes on the group's link while that is up
+    val goes: suspend (String) -> Boolean = { heard == null || mailboxes.goesNow(it) }
+    deliverRemove(groupId, goes)
     // The leave has committed whatever this delivery does: a failure here leaves the rows
     // queued for the reconnect sweep, which is what the outbox is for.
-    val delivered = deliverLeave(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
-    sync.get().flushChat(groupId)
+    val delivered = deliverLeave(groupId, goes).getOrElse { GroupFanOutResult(sent = 0, queued = left.recipients) }
+    if (heard == null) sync.get().flushChat(groupId)
     return Result.success(delivered)
 }
 

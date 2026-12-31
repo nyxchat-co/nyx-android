@@ -191,7 +191,7 @@ class ProcessInviteAcceptUseCase @Inject constructor(
         receiveDids.bind(myDid, conversation.id)
         newContactRings.contactActive(conversation.id)
         owePeerProfile(conversation.id, handshake = true)
-        applyDefaultChatTimer(conversation.id)
+        applyDefaultChatTimer(conversation.id, byPerson = false)
 
         removeSiblingPendingConversations(
             siblings = candidates.filter { it.id != conversation.id },

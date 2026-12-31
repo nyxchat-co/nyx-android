@@ -50,6 +50,7 @@ import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.DidClass
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -116,6 +117,7 @@ class GroupRepositoryImpl @Inject constructor(
     internal val devices: PeerDevices = PeerDevices.None,
     private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
+    internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : GroupRepository {
 
     companion object {
@@ -244,7 +246,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingInviteAnswer(): List<String> = groupInviteAnswerOutboxDao.getGroupsWithQueuedAnswer()
 
-    override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> = deliverInviteAnswers(groupId, from)
+    override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> = deliverInviteAnswers(groupId) { mailboxes.takes(it, from) }
 
     override fun getPendingIncomingInvites(): Flow<List<IncomingGroupInvite>> = combine(groupInviteDao.getPendingIncomingInvites().endOnLock(), conversationDao.observeKnownContacts()) { entities, contacts ->
         GroupMapper.toIncomingDomainModels(entities).map { it.copy(inviterNickname = contacts[it.inviterPairwiseDid]?.nickname) }
@@ -311,12 +313,12 @@ class GroupRepositoryImpl @Inject constructor(
                 if (applied.added.isNotEmpty()) controlOutbox.get().sendGroupInfoNow(groupId, applied.added)
                 // What the roster left owed goes out now; whatever does not waits for the
                 // reconnect sweep
-                if (applied.rosterOwed) deliverRoster(groupId) { Result.success(GroupFanOutResult(sent = 0, queued = 0)) }
-                if (applied.removalsOwed) deliverRemove(groupId)
+                if (applied.rosterOwed) deliverRoster(groupId, { mailboxes.goesNow(it) }) { Result.success(GroupFanOutResult(sent = 0, queued = 0)) }
+                if (applied.removalsOwed) deliverRemove(groupId) { mailboxes.goesNow(it) }
                 // A kept removal of us closed the group: the DID's closing advertise, then the
                 // leave owed to the members who joined through us, as after any removal of us
                 applied.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
-                if (applied.leaveOwed) deliverLeave(groupId)
+                if (applied.leaveOwed) deliverLeave(groupId) { mailboxes.goesNow(it) }
                 Result.success(Unit)
             }
         }
@@ -383,7 +385,7 @@ class GroupRepositoryImpl @Inject constructor(
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us
         applied.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
-        if (applied.leaveOwed) deliverLeave(groupId)
+        if (applied.leaveOwed) deliverLeave(groupId) { mailboxes.goesNow(it) }
         Result.success(applied.outcome)
     } catch (e: CancellationException) {
         throw e
@@ -420,8 +422,9 @@ class GroupRepositoryImpl @Inject constructor(
         Logger.i(GROUP_FLOW_TAG, "Removed a group member; telling $recipients member(s)")
         // The removal has committed whatever this delivery does: a failure leaves the rows queued
         // for the reconnect sweep
-        val delivered = deliverRemove(groupId).getOrElse { GroupFanOutResult(sent = 0, queued = recipients) }
-        sync.get().flushChat(groupId)
+        // One another device of ours made is an event here: it goes on the group's link while that is up
+        val delivered = deliverRemove(groupId) { heard == null || mailboxes.goesNow(it) }.getOrElse { GroupFanOutResult(sent = 0, queued = recipients) }
+        if (heard == null) sync.get().flushChat(groupId)
         return Result.success(delivered)
     }
 
@@ -510,7 +513,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingRemove(): List<String> = groupRemoveOutboxDao.getGroupsWithQueuedRemove()
 
-    override suspend fun resendPendingRemove(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRemove(groupId, from)
+    override suspend fun resendPendingRemove(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRemove(groupId) { mailboxes.takes(it, from) }
 
     // Keys of Ended Memberships
 
@@ -540,10 +543,13 @@ class GroupRepositoryImpl @Inject constructor(
         Result.failure(e)
     }
 
-    override suspend fun finishLeaves() {
+    override suspend fun finishLeaves(from: String?) {
         try {
             for (leave in sync.get().queuedLeaves()) {
-                val joinedAt = groupMemberDao.getSelfMember(leave.groupId)?.addedAt ?: continue
+                val self = groupMemberDao.getSelfMember(leave.groupId) ?: continue
+                // A leave dials the group's mailbox, so one of a held mailbox is finished when its link is up
+                if (!mailboxes.takes(self.groupDid, from)) continue
+                val joinedAt = self.addedAt
                 if (joinedAt <= leave.at && leave.groupId !in leavesUnderWay) leaveGroup(leave.groupId, leave.erase)
             }
         } catch (e: CancellationException) {
@@ -555,17 +561,18 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingLeave(): List<String> = groupLeaveOutboxDao.getGroupsWithQueuedLeave()
 
-    override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> = deliverLeave(groupId, from)
+    override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> = deliverLeave(groupId) { mailboxes.takes(it, from) }
 
     // Roster Outbox
 
-    override suspend fun broadcastMemberList(groupId: String): Result<GroupFanOutResult> = deliverRoster(groupId) {
+    // What an accept calls for: it arrived on the group's own link, and nothing is dialled for it
+    override suspend fun broadcastMemberList(groupId: String): Result<GroupFanOutResult> = deliverRoster(groupId, { mailboxes.goesNow(it) }) {
         Result.failure(GroupFailure.NotGroupMember())
     }
 
     override suspend fun getGroupsWithPendingRoster(): List<String> = groupRosterOutboxDao.getGroupsWithQueuedRoster()
 
-    override suspend fun resendPendingRoster(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRoster(groupId, from) {
+    override suspend fun resendPendingRoster(groupId: String, from: String?): Result<GroupFanOutResult> = deliverRoster(groupId, { mailboxes.takes(it, from) }) {
         Result.success(GroupFanOutResult(sent = 0, queued = 0))
     }
 

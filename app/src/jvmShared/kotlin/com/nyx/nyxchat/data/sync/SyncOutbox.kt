@@ -24,6 +24,8 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
@@ -66,8 +69,9 @@ interface ContactSource {
  *
  * Items travel over the link pair of the device, which never wakes, and never alone: they leave
  * behind a user frame ([sent], and [userFrame] for the frames that are not a send) or when the connection comes up ([flush]).
- * At Maximum a user frame of one chat carries the items of that chat only: a frame that flushed the mailboxes of every chat together
- * would link them in time. The other change items ([conversationsChanged], [localDelete], [settingsChanged]) are queued and wait for one of those.
+ * The other change items ([conversationsChanged], [localDelete], [settingsChanged]) are queued and wait for one of those.
+ * At Maximum a chat's items go between that chat's own mailboxes, and a pass writes out of a held mailbox ([MailboxHold]) only
+ * what its trigger takes there ([Trigger]): a connection that wrote to the mailboxes of several chats would link them in time.
  * A `read` waits in the queue for one of those, since a frame of its own would tell the mediator
  * when a chat was opened. An item is removed once the mediator ACKed the frame that carried it, or
  * refused it for good; an item that cannot go stays.
@@ -83,6 +87,7 @@ class SyncOutbox internal constructor(
     private val contacts: ContactSource = ContactSource.None,
     private val scope: CoroutineScope? = null,
     private val joining: () -> Boolean = { false },
+    private val mailboxes: MailboxHold = MailboxHold.None,
     private val clock: () -> Long,
 ) : SentSync {
 
@@ -98,7 +103,8 @@ class SyncOutbox internal constructor(
         @ApplicationScope scope: CoroutineScope,
         progress: JoinProgress,
         clock: StorageClock,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, clock::nowMillis)
+        mailboxes: MailboxHold,
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, clock::nowMillis)
 
     private val passLock = Mutex()
     private val revLock = Mutex()
@@ -115,8 +121,15 @@ class SyncOutbox internal constructor(
     }
 
     /** The chat [conversationId] was deleted for everyone here: the other devices delete it as the peer's own `chat-delete` would. */
+    override suspend fun chatDeleting(conversationId: String) = guarded {
+        if (!routes.perConversation()) return@guarded
+        gone[conversationId] = dao.ownDevices().mapNotNull { device -> routes.pairOf(device, conversationId)?.let { device.id to it } }.toMap()
+    }
+
     override suspend fun chatDeleted(conversationId: String) = guarded {
-        if (enqueue(act(conversationId, ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject()))) passChat(conversationId)
+        if (!enqueue(act(conversationId, ChatDeleteCodec.TYPE_CHAT_DELETE, JSONObject()))) return@guarded
+        // The person's own delete, and nothing names the chat's mailboxes after this process: its link is dialled
+        if (gone.containsKey(conversationId)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(conversationId, dial = true)) } else passChat(conversationId)
     }
 
     override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) {
@@ -133,7 +146,8 @@ class SyncOutbox internal constructor(
         if (!routes.perConversation()) return@guarded
         // One queued by a leave that was cut off is replaced
         dropLeavesOf(groupId)
-        if (queueLeave(groupId, erase, heard)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass { it == groupId } }
+        // The person's own leave, which closes the mailbox behind it: its link is dialled
+        if (queueLeave(groupId, erase, heard)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(groupId, dial = true)) }
     }
 
     private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?): Boolean {
@@ -213,16 +227,27 @@ class SyncOutbox internal constructor(
     }
 
     /** [item] of linking, calls or payments, owed to every device that may take it, and sent now. */
-    suspend fun queue(item: SyncItem) = guarded {
+    suspend fun queue(item: SyncItem) = guarded { if (queueAll(item)) flushLinking() }
+
+    /** [queue] for what the person just asked for: at Maximum it may dial a link pair that is a mailbox. */
+    suspend fun queueByPerson(item: SyncItem) = guarded { if (queueAll(item)) linking(Trigger.Person(null)) }
+
+    private suspend fun queueAll(item: SyncItem): Boolean {
         var queued = false
         for (piece in pieces(item)) if (enqueue(piece)) queued = true
-        if (queued) flushLinking()
+        return queued
     }
 
     /** [items], in order, owed to the one device [ownDeviceId] only, and sent now: the snapshot of a new device is for it alone. */
     suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = guarded {
         queueQuietFor(ownDeviceId, items)
         flushLinking()
+    }
+
+    /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. */
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>) = guarded {
+        queueQuietFor(ownDeviceId, items)
+        linking(Trigger.Person(ownDeviceId))
     }
 
     /** Queues [items] for [ownDeviceId] without sending them, for a caller that writes more with them. Fails when they cannot be queued. */
@@ -274,17 +299,21 @@ class SyncOutbox internal constructor(
         if (!routes.perConversation()) flush()
     }
 
-    /** Sends every owed item to every device that is owed any. Called behind a user frame and when the connection comes up. */
+    override suspend fun fromMailbox(did: String, queuedBy: Long) = guarded { pass(Trigger.LinkUp(did, queuedBy)) }
+
+    /** Sends every owed item that no held mailbox carries. Called behind a user frame and when the connection comes up. */
     override suspend fun flush() = guarded {
         if (dao.ownDevices().isEmpty()) return@guarded
         announceContacts(null)
-        pass { true }
+        pass(Trigger.Owed(linkingOnly = false))
     }
 
     /** Sends the items of linking; those of the chats go with them only where all share the link pair. A request at Maximum would otherwise write to the mailbox of every chat at once. */
-    suspend fun flushLinking() = guarded {
+    suspend fun flushLinking() = guarded { linking(Trigger.Owed(linkingOnly = true)) }
+
+    private suspend fun linking(trigger: Trigger) {
         announceContacts(null)
-        pass { it == null }
+        pass(trigger)
     }
 
     /**
@@ -302,15 +331,59 @@ class SyncOutbox internal constructor(
 
     /** A user frame of [conversationId] went out: at Maximum only the items of that chat leave with it. */
     private suspend fun passChat(conversationId: String) {
-        pass { it == conversationId }
+        pass(Trigger.Frame(conversationId, dial = false))
     }
 
-    /** One pass over the devices. At Maximum it sends the items of the chats [admits] takes, null for those of no chat. Nothing leaves while the main device is thought replaced. */
-    private suspend fun pass(admits: (String?) -> Boolean) {
+    /** The mailboxes of the chats being deleted, by chat and device, read while the chats stood. */
+    private val gone = java.util.concurrent.ConcurrentHashMap<String, Map<String, Pair<String, String>>>()
+
+    /** What made a pass, which says what it may write out of a held mailbox of ours. */
+    private sealed interface Trigger {
+        /** Whether the pass takes the items of [conversation], null for those of no chat, where they go out on the main connection. */
+        fun takes(conversation: String?): Boolean
+
+        /** A connection or a change: nothing goes out of a held mailbox. */
+        class Owed(val linkingOnly: Boolean) : Trigger {
+            override fun takes(conversation: String?) = !linkingOnly || conversation == null
+        }
+
+        /** A frame of [conversation] went out, or with [dial] is about to close its mailbox. */
+        class Frame(val conversation: String, val dial: Boolean) : Trigger {
+            override fun takes(conversation: String?) = conversation == this.conversation
+        }
+
+        /** The link of our mailbox [did] came up: what was queued by [queuedBy] and goes out from it. */
+        class LinkUp(val did: String, val queuedBy: Long) : Trigger {
+            override fun takes(conversation: String?) = false
+        }
+
+        /** The person linked, unlinked, signed out or asked for something: the link pair of [deviceId], every one when null. */
+        class Person(val deviceId: String?) : Trigger {
+            override fun takes(conversation: String?) = conversation == null
+        }
+    }
+
+    /**
+     * Whether a pass of [trigger] writes the items of [conversation] to [device] out of the held mailbox [ourDid]: null when it
+     * does not, else whether it may dial the link. Only what the person does dials.
+     */
+    private fun heldDial(trigger: Trigger, device: OwnDeviceEntity, conversation: String?, ourDid: String): Boolean? = when (trigger) {
+        is Trigger.Owed -> null
+        // A note to self is the person's own message, and no other frame goes to the link pair for it
+        is Trigger.Frame -> (trigger.dial || conversation == Conversation.NOTE_TO_SELF_SYNC_ID).takeIf { trigger.takes(conversation) }
+        is Trigger.LinkUp -> false.takeIf { ourDid == trigger.did }
+        is Trigger.Person -> true.takeIf { conversation == null && (trigger.deviceId == null || trigger.deviceId == device.id) }
+    }
+
+    /** One pass over the devices. Nothing leaves while the main device is thought replaced. */
+    private suspend fun pass(trigger: Trigger) {
         if (mainReplaced.isReplaced.value) return
-        passLock.withLock {
-            for (device in dao.ownDevices()) {
-                if (!deliver(device, admits)) return
+        // What a pass may send is what its trigger takes, whoever happens to run it
+        withContext(MailboxReach.Unbound) {
+            passLock.withLock {
+                for (device in dao.ownDevices()) {
+                    if (!deliver(device, trigger)) break
+                }
             }
         }
     }
@@ -345,30 +418,37 @@ class SyncOutbox internal constructor(
 
     /**
      * False when the pass is to end: nothing can be sent now. At Maximum the rows of each chat go between that chat's mailboxes
-     * of the two devices, one chat to a frame; the rest goes on the link pair, one root to a frame.
+     * of the two devices, one chat to a frame; the rest goes on the link pair, one root to a frame. A held mailbox that is down
+     * holds its own items only, and the pass goes on.
      */
-    private suspend fun deliver(device: OwnDeviceEntity, admits: (String?) -> Boolean): Boolean {
+    private suspend fun deliver(device: OwnDeviceEntity, trigger: Trigger): Boolean {
         val rows = dao.syncItemsOf(device.id)
-        if (!routes.perConversation()) return sendRows(rows, device.linkOurDid, device.linkPeerDid)
+        if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(rows, device.linkOurDid, device.linkPeerDid)
         for ((scope, group) in rows.groupBy(::scopeOf)) {
-            if (!admits(scope.conversation)) continue
+            val conversation = scope.conversation
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
-            val pair = if (scope.conversation == null || scope.conversation == Conversation.NOTE_TO_SELF_SYNC_ID) device.linkOurDid to device.linkPeerDid else routes.pairOf(device, scope.conversation)
+            val pair = if (conversation == null || conversation == Conversation.NOTE_TO_SELF_SYNC_ID) device.linkOurDid to device.linkPeerDid else routes.pairOf(device, conversation) ?: gone[conversation]?.get(device.id)
             if (pair == null) {
                 // A message a stale sender missed is not relayed before the chat's mailbox exists; the rest waits for it
                 group.filter { SyncWire.parseItem(it.item) is SyncItem.Recv }.forEach { dao.removeSyncItem(it.id) }
                 continue
             }
-            if (!sendRows(group, pair.first, pair.second)) return false
+            if (!mailboxes.holds(pair.first)) {
+                if (trigger.takes(conversation) && !sendRows(group, pair.first, pair.second)) return false
+                continue
+            }
+            val dial = heldDial(trigger, device, conversation, pair.first) ?: continue
+            val due = if (trigger is Trigger.LinkUp) group.filter { it.queuedAt <= trigger.queuedBy } else group
+            sendRows(due, pair.first, pair.second, dial)
         }
         return true
     }
 
-    private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String): Boolean {
+    private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String, dial: Boolean = true): Boolean {
         for (batch in batches(rows)) {
             val body = JSONObject().put("items", org.json.JSONArray(batch.map { JSONObject(it.item) }))
             val envelope = DeviceFrames.frameOf(SyncWire.TYPE, body.toString(), ourDid, peerDid)
-            when (wire.send(envelope, ourDid, peerDid)) {
+            when (wire.send(envelope, ourDid, peerDid, dial)) {
                 WireResult.ACKED, WireResult.REFUSED -> batch.forEach { dao.removeSyncItem(it.id) }
                 WireResult.NO_SESSION, WireResult.UNCONFIRMED, WireResult.UNPAID -> return true
                 WireResult.HELD -> return false

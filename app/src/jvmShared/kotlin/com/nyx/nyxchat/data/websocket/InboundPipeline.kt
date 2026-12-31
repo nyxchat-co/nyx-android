@@ -20,6 +20,7 @@ import com.nyx.nyxchat.domain.auth.chatsDamage
 import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.MessageId
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import uniffi.navia_core.DiagCode
 import uniffi.navia_core.DiagKey
 import java.util.concurrent.ConcurrentHashMap
@@ -412,7 +414,10 @@ internal class InboundPipeline(
      * Each handler is isolated, so one that throws still lets the others see the message.
      */
     private suspend fun dispatch(message: DecodedMessage) {
-        dispatchMutex.withLock { dispatchLocked(message) }
+        // What a frame calls for may go only on the mailbox it came on
+        withContext(MailboxReach(message.origin?.takeIf { it.isMailbox }?.whistleDid)) {
+            dispatchMutex.withLock { dispatchLocked(message) }
+        }
     }
 
     /** The body of [dispatch]. The caller holds [dispatchMutex]. */
@@ -756,7 +761,8 @@ internal class InboundPipeline(
                             return@runIsolated
                         }
                         val payload = row.payload ?: return@runIsolated
-                        settle(row, runHandlers(handlers, row.frameDigest, payload, message = null))
+                        // A replay came on no link: what it calls for on a mailbox waits for that mailbox's next one
+                        settle(row, withContext(MailboxReach(null)) { runHandlers(handlers, row.frameDigest, payload, message = null) })
                     }
                 }
             }

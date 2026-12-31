@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -121,11 +122,13 @@ class DeleteConversationUseCase @Inject constructor(
                 scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
             }
             else -> {
+                val ourDid = conversation.participants.firstOrNull { it.isCurrentUser }?.userId
+                sync.get().chatDeleting(id)
                 messageRepository.deleteConversation(id, forEveryone = true)
                 sync.get().chatDeleted(id)
                 // Leaving the screen right after the tap must not cancel the send or the blob deletes
                 scope.launch { messageDeletion.clearLeftovers(id, leftovers) }
-                scope.launch { flush() }
+                scope.launch { flush(ourDid?.let { FlushCause.ChatDeleted(it) }) }
             }
         }
         return Result.Asked(name)

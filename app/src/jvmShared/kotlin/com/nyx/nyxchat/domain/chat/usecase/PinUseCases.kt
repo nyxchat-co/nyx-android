@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.chat.PinDuration
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.model.PinnedMessage
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.MessagePinRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +52,7 @@ class SetPinUseCase @Inject constructor(
     /** @return whether the pin changed. */
     suspend operator fun invoke(messageId: String, duration: PinDuration?): Boolean {
         val changed = repository.setPin(messageId, duration)
-        if (changed) scope.launch { flush() }
+        if (changed) scope.launch { flush(FlushCause.Message(messageId)) }
         return changed
     }
 }

@@ -269,10 +269,10 @@ class WhistleLinks internal constructor(
         linkFor(whistleDid).wake()
     }
 
-    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult {
+    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
         val link = links[whistleDid]?.takeIf { it.isAuthenticated }
         if (link == null) {
-            wake(whistleDid)
+            if (dial) wake(whistleDid)
             return AckResult.NotConnected
         }
         val packed = if (openNavia) navia.packWhistleRouted(envelope, whistleDid, to) else navia.packWhistleRoutedIfOpen(envelope, whistleDid, to)

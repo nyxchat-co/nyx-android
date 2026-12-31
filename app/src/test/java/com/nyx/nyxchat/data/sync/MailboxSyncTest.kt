@@ -12,6 +12,7 @@ import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,13 +38,14 @@ class MailboxSyncTest {
     }
 
     /** Chats [pairs] have a mailbox on each device; any other chat has none yet. [own] is the root a frame names when it is one of our devices talking. */
-    private class Routes(val pairs: Map<String, Pair<String, String>>, val own: Map<String, String> = emptyMap()) : SyncRoutes {
+    private class Routes(val pairs: Map<String, Pair<String, String>>, val own: Map<String, String> = emptyMap(), val perDevice: Boolean = false) : SyncRoutes {
         override fun perConversation() = true
-        override suspend fun pairOf(device: OwnDeviceEntity, conversationId: String) = pairs[conversationId]
+        override suspend fun pairOf(device: OwnDeviceEntity, conversationId: String) = pairs[conversationId]?.let { (ours, theirs) -> ours to if (perDevice) "$theirs-${device.id}" else theirs }
         override suspend fun conversationOf(from: String, to: String) = own[from]?.takeIf { from == to }
     }
 
     private lateinit var database: TestAppDatabase
+    private var now = 1L
     private val wire = RecordingWire()
     private val store = RecordingStore()
 
@@ -62,11 +64,32 @@ class MailboxSyncTest {
         database.close()
     }
 
-    private suspend fun pairWith(otherIsMain: Boolean) {
-        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = otherIsMain, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
+    private suspend fun pairWith(otherIsMain: Boolean, ourLink: String = OUR_LINK) {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = otherIsMain, linkOurDid = ourLink, linkPeerDid = PEER_LINK))
     }
 
-    private fun outbox(routes: SyncRoutes) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes) { 1L }
+    /** Every `did:mb:` DID of ours is a mailbox at Maximum. */
+    private fun outbox(routes: SyncRoutes) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, mailboxes = MailboxHold { it.startsWith("did:mb:") }) { now }
+
+    private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
+
+    @Test
+    fun `a chat deleted for everyone at Maximum tells the other device while its route can still be read`() = runTest {
+        pairWith(otherIsMain = false)
+
+        val mapped = mutableMapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))
+        val outbox = outbox(Routes(mapped))
+        outbox.chatDeleting("c1")
+        assertTrue(wire.sent.isEmpty())
+        // The chat is gone, and its route with it
+        mapped.clear()
+        outbox.chatDeleted("c1")
+
+        assertEquals(listOf(Triple("did:mb:ours1", listOf("sent"), true)), wire.sent.map { Triple(it.from, it.items.map { item -> item.t }, it.dial) })
+        assertTrue(owedTypes("d1").isEmpty())
+    }
+
+    private suspend fun owedTypes(device: String = "d1") = database.deviceDao().syncItemsOf(device).map { JSONObject(it.item).let { item -> item.getString("t") + item.optString("conv").let { conv -> if (conv.isEmpty()) "" else " $conv" } } }
 
     private fun applier(routes: SyncRoutes) = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, routes) { _, _ -> }
 
@@ -84,31 +107,114 @@ class MailboxSyncTest {
     }
 
     @Test
-    fun `a chat's items leave on that chat's own mailboxes, one chat to a frame`() = runTest {
+    fun `a connection writes on no chat's mailbox at Maximum`() = runTest {
         pairWith(otherIsMain = false)
-        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2"))))
-
-        outbox.sent("c1", ENVELOPE, 1L)
+        val outbox = outbox(twoChats)
+        outbox.read("c1", 5L)
         outbox.read("c2", 5L)
-        outbox.flush()
 
-        assertEquals(listOf("did:mb:ours1" to "did:mb:theirs1", "did:mb:ours2" to "did:mb:theirs2"), wire.sent.map { it.from to it.to })
-        assertTrue(wire.sent.none { frame -> frame.from == OUR_LINK || frame.items.map { (it as? SyncItem.Sent)?.conv ?: (it as? SyncItem.Read)?.conv }.distinct().size > 1 })
+        outbox.flush()
+        outbox.flushLinking()
+
+        assertTrue(wire.sent.isEmpty())
+        assertEquals(listOf("read c1", "read c2"), owedTypes())
     }
 
     @Test
-    fun `a user frame of one chat carries that chat only, so the mailboxes of two chats are not linked in time`() = runTest {
+    fun `a user frame of one chat carries that chat only and dials nothing`() = runTest {
         pairWith(otherIsMain = false)
-        val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2"))))
+        val outbox = outbox(twoChats)
         outbox.read("c2", 5L)
 
         outbox.sent("c1", ENVELOPE, 1L)
 
-        assertEquals(listOf("did:mb:ours1" to "did:mb:theirs1"), wire.sent.map { it.from to it.to })
-        assertEquals(listOf("read"), database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") })
+        assertEquals(listOf(Triple("did:mb:ours1", "did:mb:theirs1", false)), wire.sent.map { Triple(it.from, it.to, it.dial) })
+        assertEquals(listOf("read c2"), owedTypes())
+    }
+
+    @Test
+    fun `a mailbox that comes up sends what its chat owed, on its own pair and without a dial`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(twoChats)
+        outbox.read("c1", 5L)
+        outbox.read("c2", 5L)
+
+        outbox.fromMailbox("did:mb:ours2", queuedBy = now)
+
+        assertEquals(listOf(Triple("did:mb:ours2", "did:mb:theirs2", false)), wire.sent.map { Triple(it.from, it.to, it.dial) })
+        assertEquals(listOf("read c1"), owedTypes())
+    }
+
+    @Test
+    fun `what is queued while a link is up waits for the next trigger`() = runTest {
+        pairWith(otherIsMain = false)
+        val outbox = outbox(twoChats)
+        outbox.read("c2", 5L)
+        val up = now
+        now = up + 1
+        outbox.localDelete("c2", listOf("w1"))
+
+        outbox.fromMailbox("did:mb:ours2", queuedBy = up)
+
+        assertEquals(listOf("read"), wire.sent.single().items.map { it.t })
+        assertEquals(listOf("local-delete c2"), owedTypes())
+    }
+
+    @Test
+    fun `a send into a link that is down is held, dials nothing and the pass goes on`() = runTest {
+        pairWith(otherIsMain = false)
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Desk", "desktop", main = false, linkOurDid = "did:peer:link-2", linkPeerDid = "did:peer:link-2b"))
+        val outbox = outbox(Routes(twoChats.pairs, perDevice = true))
+        wire.held += "did:mb:theirs1-d1"
+
+        outbox.sent("c1", ENVELOPE, 1L)
+
+        assertEquals(listOf("did:mb:theirs1-d1" to false, "did:mb:theirs1-d2" to false), wire.sent.map { it.to to it.dial })
+        assertEquals(listOf("sent c1"), owedTypes("d1"))
+        assertTrue(owedTypes("d2").isEmpty())
+    }
+
+    @Test
+    fun `a link pair that is a mailbox is written by the person's own linking action or its own link, and never by a connection`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.read("c1", 5L)
+        outbox.queueQuietFor("d1", listOf(LinkItems.bare(LinkItems.UNLINK)))
 
         outbox.flush()
-        assertEquals("did:mb:ours2" to "did:mb:theirs2", wire.sent.last().let { it.from to it.to })
+        outbox.flushLinking()
+        outbox.queue(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
+        assertTrue(wire.sent.isEmpty())
+
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(listOf(Triple("did:mb:link", listOf("unlink", "account-delete"), false)), wire.sent.map { Triple(it.from, it.items.map { item -> item.t }, it.dial) })
+
+        wire.sent.clear()
+        outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.UNLINK)))
+        assertEquals(listOf(Triple("did:mb:link", listOf("unlink"), true)), wire.sent.map { Triple(it.from, it.items.map { item -> item.t }, it.dial) })
+        assertEquals(listOf("read c1"), owedTypes())
+    }
+
+    @Test
+    fun `an account delete the person asked for reaches the second device when the first one's link is down`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Desk", "desktop", main = false, linkOurDid = "did:mb:link2", linkPeerDid = "did:peer:link-2b"))
+        wire.held += PEER_LINK
+
+        outbox(twoChats).queueByPerson(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
+
+        assertEquals(listOf("did:mb:link" to true, "did:mb:link2" to true), wire.sent.map { it.from to it.dial })
+    }
+
+    @Test
+    fun `a note to self is the person's own message, so it may dial the link pair`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        store.notes += "note"
+        val outbox = outbox(twoChats)
+
+        outbox.sent("note", ENVELOPE, 1L)
+
+        assertEquals(listOf("did:mb:link" to true), wire.sent.map { it.from to it.dial })
     }
 
     @Test

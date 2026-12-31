@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.repository.canSendFrom
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -60,6 +61,7 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val webSocketRepository: WebSocketRepository,
     private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
+    private val mailboxes: MailboxHold = MailboxHold.None,
 ) {
 
     companion object {
@@ -194,7 +196,13 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
      * Replays once what is owed from the mailbox [did], whose link has just come up, and nothing owed from
      * another DID of ours. It charges no budget: a mailbox link comes up a few times a day.
      */
+    /** A session arrived on [ourDid]: a held mailbox sends what its group owes while its link is up, and nothing is dialled. */
+    suspend fun sessionArrived(ourDid: String) {
+        if (mailboxes.holds(ourDid) && mailboxes.goesNow(ourDid)) fromMailbox(ourDid)
+    }
+
     suspend fun fromMailbox(did: String) {
+        groupRepository.finishLeaves(did)
         groupRepository.getGroupsWithPendingRoster().forEach { groupRepository.resendPendingRoster(it, did) }
         groupRepository.getGroupsWithPendingInviteAnswer().forEach { groupRepository.resendPendingInviteAnswer(it, did) }
         groupRepository.getGroupsWithPendingRemove().forEach { groupRepository.resendPendingRemove(it, did) }

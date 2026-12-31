@@ -165,7 +165,7 @@ class ControlOutboxReactionEditTest {
         var result: (Sent) -> WireResult = { WireResult.ACKED }
         var beforeAnswer: suspend (Sent) -> Unit = {}
 
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             val frame = Sent(envelope, from, to)
             sent += frame
             beforeAnswer(frame)

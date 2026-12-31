@@ -15,10 +15,14 @@ import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
+import com.nyx.nyxchat.domain.ratchet.RatchetSessions
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.wake.repository.StayConnectedRepository
 import com.nyx.nyxchat.domain.whistle.MailboxOutbox
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.MailboxRetries
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -29,6 +33,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.security.SecureRandom
@@ -65,14 +71,26 @@ class MailboxSessionWiring @Inject internal constructor(
     private val mainDial: DailyMainDial,
     @WebSocketScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val retries: dagger.Lazy<MailboxRetries>,
+    private val ratchet: dagger.Lazy<RatchetSessions>,
+    private val clock: StorageClock,
 ) {
     private var jobs: List<Job> = emptyList()
 
     fun start() {
         if (jobs.any { it.isActive }) return
         jobs = listOf(
-            scope.launch { links.authentications.collect { did -> flushQueue(did) } },
-            scope.launch { links.authentications.collect { did -> launch { flushOutbox(did) } } },
+            scope.launch {
+                // One chat's queue at a time, and each mailbox's outbox behind its own queue
+                val queue = Mutex()
+                links.authentications.collect { did ->
+                    val at = clock.nowMillis()
+                    launch {
+                        queue.withLock { flushQueue(did) }
+                        flushOutbox(did, at)
+                    }
+                }
+            },
             scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
@@ -121,11 +139,26 @@ class MailboxSessionWiring @Inject internal constructor(
         if (keys.isNotEmpty()) scheduler.onHits(keys)
     }
 
-    private suspend fun flushQueue(did: String) {
+    /** What no pass over every chat sends for [did] (`MailboxHold`): its sessions, then its messages, oldest first. */
+    private suspend fun flushQueue(did: String) = withContext(MailboxReach(did)) {
+        // The sessions first, so that what follows can be sealed
+        attempt { ratchet.get().announceRestored(did) }
+        attempt { ratchet.get().serveAccount(did) }
+        attempt {
+            val conversation = registry.conversationOf(did)
+            if (conversation == null) {
+                // A mailbox that is no chat's is a link pair's: a device removed while it was out of reach is told to leave when its pair connects
+                unlinks.get().run(did)
+            } else {
+                retries.get().fromMailbox(did)
+                messages.get().flushMailboxQueue(conversation, did)
+            }
+        }
+    }
+
+    private suspend fun attempt(send: suspend () -> Unit) {
         try {
-            // A mailbox that is no chat's is a link pair's: a device removed while it was out of reach is told to leave when its pair connects
-            val conversation = registry.conversationOf(did) ?: return unlinks.get().run()
-            messages.get().flushMailboxQueue(conversation, did)
+            send()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -133,9 +166,9 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
-    private suspend fun flushOutbox(did: String) {
+    private suspend fun flushOutbox(did: String, queuedBy: Long) {
         try {
-            outbox.get().flush(did)
+            outbox.get().flush(did, queuedBy)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

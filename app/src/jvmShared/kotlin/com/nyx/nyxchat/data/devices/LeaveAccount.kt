@@ -49,7 +49,7 @@ class LeftSync @Inject constructor(
     override suspend fun send() {
         if (directory.isMain()) return
         val main = dao.ownDevices().firstOrNull { it.main } ?: return
-        outbox.queueFor(main.id, listOf(LinkItems.bare(LinkItems.LEFT)))
+        outbox.queueForByPerson(main.id, listOf(LinkItems.bare(LinkItems.LEFT)))
         repeat(WAIT_STEPS) {
             if (outbox.nothingOwedTo(main.id)) return
             delay(WAIT_STEP_MS)
@@ -75,7 +75,7 @@ class AccountDeleteSync @Inject constructor(
 
     override suspend fun send() {
         if (!directory.isMain() || dao.ownDevices().isEmpty()) return
-        outbox.queue(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
+        outbox.queueByPerson(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
         // Only an ACKed item leaves the queue; the wipe that follows takes the rest with it
         repeat(WAIT_STEPS) {
             if (dao.ownDevices().all { outbox.nothingOwedTo(it.id) }) return
