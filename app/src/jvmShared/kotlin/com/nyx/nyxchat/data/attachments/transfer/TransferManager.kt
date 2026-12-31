@@ -316,7 +316,8 @@ class TransferManager internal constructor(
     private suspend fun sourceOf(item: AttachmentEntity): String? {
         val copy = item.localFile?.takeIf { item.blobKey != null && item.digest != null && item.paddedSize > 0 }
         if (copy != null) return copy.takeIf { files.exists(it) }
-        return item.sourceUri?.takeIf { !AttachmentFileStore.isLocalFileName(it) && sources.isGranted(it) }
+        // Or a copy it was given and was not yet encrypted from: a forwarded item, or one of a share
+        return item.sourceUri?.takeIf { if (AttachmentFileStore.isLocalFileName(it)) files.exists(it) else sources.isGranted(it) }
     }
 
     /**

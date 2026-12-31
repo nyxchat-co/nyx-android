@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.repository.MessageRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -102,6 +103,28 @@ class SendAttachmentsUseCaseTest {
     }
 
     @Test
+    fun `should store the messages of several chats in one step before any is handed over, and refuse a whistle thread`() = runTest {
+        // Given
+        whenever(outgoing.createMessages(any(), any(), any())).thenAnswer { it.getArgument<List<Message>>(0) }
+        val two = listOf(params(), params().copy(conversationId = "other"))
+
+        // When
+        val sent = useCase.toSeveral(two)
+
+        // Then
+        assertEquals(listOf(CONVERSATION_ID, "other"), sent.map { it.conversationId })
+        inOrder(outgoing, transfers) {
+            verify(outgoing).createMessages(eq(sent), eq(two.first().items), eq(OutgoingNames.PICKED))
+            sent.forEach { verify(transfers).enqueueSend(it.id) }
+        }
+
+        // ...and one whistle thread refuses all, storing nothing
+        whenever(messageRepository.getConversationById("other")).thenReturn(conversation(ConversationType.WHISTLE))
+        assertThrows(AppError.ValidationError::class.java) { runBlocking { useCase.toSeveral(two) } }
+        verify(outgoing).createMessages(any(), any(), any())
+    }
+
+    @Test
     fun `should hand a note-to-self message over without a permission request`() = runTest {
         // Given
         whenever(messageRepository.getConversationById(any())).thenReturn(Conversation.noteToSelf(id = CONVERSATION_ID))
@@ -133,6 +156,8 @@ class SendAttachmentsUseCaseTest {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val slow = object : OutgoingAttachmentRepository {
+            override suspend fun createMessages(messages: List<Message>, items: List<OutgoingAttachment>, names: OutgoingNames): List<Message> = error("one message")
+
             override suspend fun createMessage(message: Message, items: List<OutgoingAttachment>, names: OutgoingNames): Message {
                 started.complete(Unit)
                 release.await()
@@ -420,6 +445,8 @@ class SendAttachmentsUseCaseTest {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val slow = object : OutgoingAttachmentRepository {
+            override suspend fun createMessages(messages: List<Message>, items: List<OutgoingAttachment>, names: OutgoingNames): List<Message> = error("one message")
+
             override suspend fun createMessage(message: Message, items: List<OutgoingAttachment>, names: OutgoingNames): Message = error("not a file")
 
             override suspend fun paddedSizeOf(item: OutgoingAttachment): Long? = null

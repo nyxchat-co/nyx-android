@@ -57,17 +57,24 @@ class OutgoingAttachmentRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : OutgoingAttachmentRepository {
 
-    override suspend fun createMessage(message: Message, items: List<OutgoingAttachment>, names: OutgoingNames): Message {
-        val sending = stored(message)
-        // Provider calls are IPC: off the caller's thread, and before the transaction
-        val rows = withContext(ioDispatcher) {
-            items.mapIndexed { index, item -> rowOf(sending, index, item, names) }
+    override suspend fun createMessage(message: Message, items: List<OutgoingAttachment>, names: OutgoingNames): Message = createMessages(listOf(message), items, names).single()
+
+    override suspend fun createMessages(messages: List<Message>, items: List<OutgoingAttachment>, names: OutgoingNames): List<Message> {
+        val sending = messages.map { stored(it) }
+        // Provider calls are IPC: off the caller's thread, once for all the messages, and before the transaction
+        val picked = withContext(ioDispatcher) {
+            items.mapIndexed { index, item -> rowOf(sending.first(), index, item, names) }
+        }
+        val rows = sending.map { message ->
+            picked.map { it.copy(id = UUID.randomUUID().toString(), messageId = message.id, conversationId = message.conversationId, messageTimestamp = message.timestamp) }
         }
         transaction {
-            messageDao.insertMessage(MessageMapper.toEntity(sending))
-            // A scheduled message has not been sent: the chat's own time moves when it is
-            if (sending.status == MessageStatus.SENDING) conversationDao.updateTimestamp(sending.conversationId, sending.timestamp, System.currentTimeMillis())
-            attachmentDao.insertAttachments(rows)
+            sending.zip(rows).forEach { (message, its) ->
+                messageDao.insertMessage(MessageMapper.toEntity(message))
+                // A scheduled message has not been sent: the chat's own time moves when it is
+                if (message.status == MessageStatus.SENDING) conversationDao.updateTimestamp(message.conversationId, message.timestamp, System.currentTimeMillis())
+                attachmentDao.insertAttachments(its)
+            }
         }
         return sending
     }

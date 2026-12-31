@@ -1424,6 +1424,7 @@ s settings_title=Ajustes
 s share_error_cannot_share=No se puede compartir esto
 s share_target_empty_subtitle=Solo las conversaciones activas pueden recibir contenido. Inicia un chat y vuelve a compartir.
 s share_target_empty_title=No hay conversaciones para compartir
+s share_target_select=Seleccionar
 s share_target_title=Compartir con
 s site_language=es
 s storage_actions_title=Liberar espacio

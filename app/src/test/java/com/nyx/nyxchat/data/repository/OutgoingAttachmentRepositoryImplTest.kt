@@ -136,6 +136,17 @@ class OutgoingAttachmentRepositoryImplTest {
     }
 
     @Test
+    fun `should write every chat's message and items in the one transaction`() = runTest {
+        // When
+        repository.createMessages(listOf(message(), message().copy(id = "m-2", conversationId = "other")), listOf(OutgoingAttachment(FIRST, AttachmentKind.FILE)), OutgoingNames.PICKED)
+
+        // Then
+        assertEquals(listOf("begin", "message", "timestamp", "items", "message", "timestamp", "items", "commit"), events)
+        assertEquals("other", storedItems.single().conversationId)
+        assertEquals("m-2", storedItems.single().messageId)
+    }
+
+    @Test
     fun `should claim octet-stream when the provider names no type a file may claim`() = runTest {
         // Given
         sources.descriptions[FIRST] = SourceDescription("x", null, 1)
