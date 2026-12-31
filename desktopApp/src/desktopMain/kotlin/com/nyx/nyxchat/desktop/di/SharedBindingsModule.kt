@@ -50,6 +50,7 @@ import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
+import com.nyx.nyxchat.data.devices.RoomChatSetups
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
 import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
@@ -165,6 +166,7 @@ import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.call.CallLogRepository
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.PeerFrameFollower
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
 import com.nyx.nyxchat.domain.devices.LeftNotice
@@ -378,6 +380,8 @@ interface SharedBindingsModule {
     @Binds fun deviceBook(impl: RoomDeviceBook): DeviceBook
 
     @Binds fun linkedDevices(impl: RoomLinkedDevices): LinkedDevices
+
+    @Binds fun chatSetups(impl: RoomChatSetups): ChatSetups
 
     @Binds fun historyArrival(impl: StoredHistoryArrival): HistoryArrival
 

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.chat
 
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.control.usecase.SetChatTimerUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
@@ -48,6 +49,7 @@ internal class ChatConversationActions(
     private val getGroupSendersUseCase: GetGroupSendersUseCase,
     private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
+    private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     private val profilePictures: ProfilePictureRepository,
     private val setChatTimerUseCase: SetChatTimerUseCase,
     private val globalModalManager: GlobalModalManager,
@@ -100,6 +102,16 @@ internal class ChatConversationActions(
                 }
                 .collect { isCreator ->
                     chat.state.update { it.copy(isGroupCreator = isCreator) }
+                }
+        }
+        chat.scope.launch {
+            observeChatSetupUseCase(chat.conversationId)
+                .catch { throwable ->
+                    Logger.w(TAG, "Chat setup stream failed: ${throwable.javaClass.simpleName}")
+                    emit(null)
+                }
+                .collect { setup ->
+                    chat.state.update { it.copy(chatSetup = setup) }
                 }
         }
         chat.scope.launch {

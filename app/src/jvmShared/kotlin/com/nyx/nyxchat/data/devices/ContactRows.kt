@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.backup.BackupDatabase
 import com.nyx.nyxchat.data.backup.RawSql
 import com.nyx.nyxchat.data.backup.RowCodec
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.ContactSource
@@ -24,6 +25,9 @@ import javax.inject.Singleton
  * The `contact` item of protocol 7.7: a chat made after linking, as the rows of the tables it lives in. [rows] reads them on the
  * device that made the chat, [file] writes them on the other. A chat that is already there is left as it is, so an item that comes twice
  * or after the snapshot changes nothing; only a group we left and joined again is taken over ([rejoin]). No secret of the chat travels: the pairing secret, the scan intake and nonce and the draft are blanked.
+ *
+ * What [file] adds or takes over is marked as new on this device ([NEW_CHAT_SCOPE]), in the transaction that writes it: the chats the link
+ * brought carry no mark.
  */
 @Singleton
 class ContactRows @Inject constructor(
@@ -97,6 +101,7 @@ class ContactRows @Inject constructor(
                 }
                 database.transaction {
                     for (table in ALLOWED) byTable[table]?.rows?.forEach { insert(table, it) }
+                    markNew(item.conv)
                     settleInvites(item.conv, byTable)
                 }
             } catch (e: CancellationException) {
@@ -111,6 +116,8 @@ class ContactRows @Inject constructor(
         }
         return filed
     }
+
+    private suspend fun RawSql.markNew(conversation: String) = execute("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES (?, 1)", listOf("$NEW_CHAT_SCOPE$conversation"))
 
     /** A group the item says we are in was joined on the device that sent it: the invites to it that still wait here are done. */
     private suspend fun RawSql.settleInvites(conversation: String, byTable: Map<String, RowCodec.Decoded>) {
@@ -144,6 +151,7 @@ class ContactRows @Inject constructor(
                 insert(MEMBERS, row)
             }
             execute("UPDATE conversations SET status = ?, participants = ? WHERE id = ?", listOf(ConversationStatus.ACTIVE.name, participants, known.id))
+            markNew(known.id)
             settleInvites(known.id, byTable)
             for (old in before.map { it.userId } - ours) {
                 execute(

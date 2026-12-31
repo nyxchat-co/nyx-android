@@ -28,6 +28,9 @@ data class WaitingChat(val conv: String, val oldest: Long)
 data class QueuedSize(val id: Long, val sender: String?, val bytes: Long)
 
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
+/** The scope prefix in `sync_revs` that marks a chat a linked device learned of after the link: `new-chat:<conversation id>`. */
+const val NEW_CHAT_SCOPE = "new-chat:"
+
 @Dao
 abstract class DeviceDao {
 
@@ -268,6 +271,17 @@ abstract class DeviceDao {
 
     @Query("SELECT * FROM devices WHERE this_device = 1")
     abstract suspend fun thisDevices(): List<DeviceEntity>
+
+    @Query("SELECT root_did FROM devices WHERE this_device = 1")
+    abstract fun observeThisDeviceRoots(): kotlinx.coroutines.flow.Flow<List<String>>
+
+    /** The chats this device learned of after the link ([NEW_CHAT_SCOPE]). */
+    @Query("SELECT id FROM conversations WHERE '$NEW_CHAT_SCOPE' || id IN (SELECT scope FROM sync_revs)")
+    abstract suspend fun newChats(): List<String>
+
+    /** Whether [conversationId] is one of [newChats], null when there is no such chat. It emits anew at every change of the chat and of its mark. */
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_revs WHERE scope = '$NEW_CHAT_SCOPE' || :conversationId) FROM conversations WHERE id = :conversationId")
+    abstract fun observeIsNewChat(conversationId: String): kotlinx.coroutines.flow.Flow<Boolean?>
 
     @Query("SELECT root_did FROM devices WHERE device_did = :deviceDid AND this_device = 1")
     abstract suspend fun thisDeviceRootOf(deviceDid: String): String?

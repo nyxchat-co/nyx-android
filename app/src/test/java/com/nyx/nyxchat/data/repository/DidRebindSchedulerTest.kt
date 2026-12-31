@@ -144,4 +144,38 @@ class DidRebindSchedulerTest {
         assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong() < latest)
         scheduler.stop()
     }
+
+    @Test
+    fun `a linked device draws a new wait for a new chat, not the one that was drawn when other chats waited`() = runTest {
+        // What an earlier version kept its wait under, with the old chats in the queue, and what is kept now, drawn before the queue emptied
+        for ((key, waiting) in listOf("device_next_mint_at" to listOf(1), DidRebindScheduler.KEY_NEXT_MINT to listOf(0, 1))) {
+            val past = (System.currentTimeMillis() - 1).toString()
+            val store = mutableMapOf(key to past)
+            val preferences = object : AutoDownloadPreferences {
+                override fun getString(key: String) = store[key]
+
+                override fun putString(key: String, value: String) {
+                    store[key] = value
+                }
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = true
+
+                override val isLevelChosen = true
+            }
+            val sender: DidRebindSender = mock()
+            whenever(sender.waiting()).thenReturn(0)
+            whenever(sender.arrivals()).thenReturn(emptyFlow())
+            val minter: DeviceMinter = mock()
+            whenever(minter.pending()).thenReturn(waiting.first(), *waiting.drop(1).toTypedArray())
+            val scheduler = DidRebindScheduler(sender, preferences, minter, mode, backgroundScope)
+
+            scheduler.start()
+            testScheduler.advanceTimeBy(DidRebindScheduler.SETTLE_EVERY_MS * (waiting.size - 1) + 1)
+
+            verify(minter, never()).mintAll(1)
+            assertTrue(key, store.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong() > past.toLong())
+            scheduler.stop()
+        }
+    }
 }

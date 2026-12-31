@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.ui.chat
 
+import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.Player
@@ -237,6 +239,7 @@ class ChatViewModelTest {
     private lateinit var errorHandler: ErrorHandler
 
     private lateinit var chatViewModel: ChatViewModel
+    private val chatSetup = kotlinx.coroutines.flow.MutableStateFlow<ChatSetup?>(null)
     private val testDispatcher = StandardTestDispatcher()
     private val conversationId = "test_conversation_123"
 
@@ -295,6 +298,7 @@ class ChatViewModelTest {
         profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
+        ObserveChatSetupUseCase { chatSetup },
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,
@@ -1165,6 +1169,25 @@ class ChatViewModelTest {
         assertEquals(ChatDraft("unsent", null), draft.firstValue)
         whenever(getConversationByIdUseCase(any())).thenReturn(flowOf(createTestConversation().copy(draftText = draft.firstValue.text)))
         assertEquals("unsent", replyViewModel().uiState.value.messageInput)
+    }
+
+    @Test
+    fun `a chat that is not set up on this device keeps the stored draft, and the composer comes back with it`() = runTest {
+        chatSetup.value = ChatSetup.BEING_SET_UP
+        whenever(getConversationByIdUseCase(any())).thenReturn(flowOf(createTestConversation().copy(draftText = "saved")))
+
+        val vm = replyViewModel()
+
+        assertFalse(vm.uiState.value.showsComposer)
+        vm.onCleared()
+        advanceUntilIdle()
+        verify(saveDraftUseCase, never()).invoke(any(), any())
+
+        chatSetup.value = null
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showsComposer)
+        assertEquals("saved", vm.uiState.value.messageInput)
     }
 
     @Test

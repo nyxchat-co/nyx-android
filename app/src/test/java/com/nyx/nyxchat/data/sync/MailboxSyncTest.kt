@@ -579,6 +579,53 @@ class MailboxSyncTest {
         assertEquals(listOf(listOf(LinkItems.DEVICE_KEYS)), wire.sent.map { it.items.map { item -> item.t } })
     }
 
+    private fun report(root: String) = LinkItems.deviceKeys(DeviceKeys(root, "did:mb:$root", ByteArray(32), emptyList()))
+
+    private fun reportedRoots() = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Other>().mapNotNull { LinkItems.parseDeviceKeys(it)?.root }
+
+    @Test
+    fun `at Maximum a report leaves no sooner than three hours after it was made, one root at each link-up of the pair`() = runTest {
+        // The link pair as a mailbox, which its own link-up writes, and as one that is none, which the pass at a connection writes
+        for (ourLink in listOf("did:mb:link", OUR_LINK)) {
+            pairWith(otherIsMain = true, ourLink = ourLink)
+            val outbox = outbox(twoChats)
+            val connect: suspend () -> Unit = { if (ourLink == OUR_LINK) outbox.flush() else outbox.fromMailbox(ourLink, queuedBy = now) }
+            now = 1_000
+            outbox.queueQuietFor("d1", listOf(report("did:peer:r1"), report("did:peer:r2")))
+
+            now += 3 * 60 * 60_000 - 1
+            connect()
+            assertEquals("$ourLink, too soon", emptyList<String>(), reportedRoots())
+
+            now += 1
+            connect()
+            assertEquals("$ourLink, first link-up", listOf("did:peer:r1"), reportedRoots())
+
+            now += 24 * 60 * 60_000
+            connect()
+            assertEquals("$ourLink, second link-up", listOf("did:peer:r1", "did:peer:r2"), reportedRoots())
+            wire.sent.clear()
+        }
+    }
+
+    @Test
+    fun `a report does not leave on a link-up that a note to self dialled the pair for`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        store.notes += "note"
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+        now += 4 * 60 * 60_000
+
+        outbox.sent("note", ENVELOPE, 1L)
+        now += 60_000
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(emptyList<String>(), reportedRoots())
+
+        now += 24 * 60 * 60_000
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(listOf("did:peer:r1"), reportedRoots())
+    }
+
     @Test
     fun `a note to self reaches the mailboxes of two link pairs a gap apart at Maximum`() = runTest {
         pairWith(otherIsMain = false, ourLink = "did:mb:link")

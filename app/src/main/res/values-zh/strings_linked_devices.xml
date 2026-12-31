@@ -60,4 +60,6 @@
     <string name="main_replaced_unlink_message">此设备将退出您的账户并被清除。它已持有的消息无法收回。</string>
     <string name="main_replaced_unlink_action">取消关联</string>
     <string name="backup_restore_relink_note">在此备份之后关联的设备不会被恢复。请重新关联它们。</string>
+    <string name="linked_chat_not_set_up">此聊天尚未在本设备上设置。要发消息，请使用主设备。</string>
+    <string name="linked_chat_being_set_up">正在本设备上设置此聊天。需要一到三天。在此之前请使用主设备。</string>
 </resources>

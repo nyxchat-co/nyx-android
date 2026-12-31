@@ -16,9 +16,8 @@ import javax.inject.Singleton
 /**
  * The last step of a join: the main device answers the first DID this device made with a signed list that names it, and only then is
  * this device a part of the account. A main device signs no list for a group the account has left, and has nothing to sign for an
- * account with no chats: those ask for no answer, only that the reports have left. At Maximum the report of a new mailbox waits until the
- * link of the pair next comes up by itself, which can be a day (`docs/protocols/mailboxes.md`), so there the join is complete once the first
- * mailbox is made and its report is queued with it.
+ * account with no chats: those ask for no answer, only that the reports have left. At Maximum the join makes no DID: the mailboxes of a
+ * linked device follow later and one at a time ([DeviceMinter]), so there the join is complete once the account is filed.
  */
 @Singleton
 class JoinConfirmation @Inject constructor(
@@ -88,9 +87,8 @@ class JoinConfirmation @Inject constructor(
 
     private suspend fun isComplete(): Boolean = guarded(false) {
         when {
-            named.value || roots.all().isEmpty() -> true
+            named.value || roots.all().isEmpty() || atMaximum() -> true
             devices.thisDeviceRoots().isEmpty() -> false
-            atMaximum() -> true
             roots.all().any { roots.isListed(it.root) } -> false
             else -> devices.ownDevices().filter { it.main }.all { queue.nothingOwedTo(it.id) }
         }
@@ -100,10 +98,10 @@ class JoinConfirmation @Inject constructor(
      * [isComplete] for a device that a process before this one filed the account on. The mark of a join can outlast it: the process ends between
      * the list and the mark.
      */
-    suspend fun wasComplete(): Boolean = devices.isThisDeviceListed() || roots.all().isEmpty() || atMaximum() && devices.thisDeviceRoots().isNotEmpty()
+    suspend fun wasComplete(): Boolean = devices.isThisDeviceListed() || roots.all().isEmpty() || atMaximum()
 
-    /** At Maximum one, a mailbox: several at once would tie them together, and the rest follow on the schedule of the chat moves. */
-    private suspend fun mint(): Int = guarded(0) { minter.mintAll(if (atMaximum()) DeviceMinter.CHATS_AT_MAXIMUM else DeviceMinter.MAX_PER_PASS) }
+    /** None at Maximum, where no mailbox is made because something arrived, the account included. */
+    private suspend fun mint(): Int = guarded(0) { if (atMaximum()) 0 else minter.mintAll() }
 
     private suspend fun atMaximum() = env.level() == PrivacyLevel.MAXIMUM
 

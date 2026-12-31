@@ -113,9 +113,12 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 }
 
 @Singleton
-class OwnRootChats @Inject constructor(private val roots: OwnRoots) : RootChats {
+class OwnRootChats @Inject constructor(private val roots: OwnRoots, private val devices: DeviceDao) : RootChats {
 
-    override suspend fun all() = roots.all().map { RootChat(it.root, it.conversationId, it.peers) }
+    override suspend fun all(): List<RootChat> {
+        val new = devices.newChats().toSet()
+        return roots.all().map { RootChat(it.root, it.conversationId, it.peers, isNew = it.conversationId in new) }
+    }
 
     override suspend fun isListed(root: String) = roots.of(root) != null
 }

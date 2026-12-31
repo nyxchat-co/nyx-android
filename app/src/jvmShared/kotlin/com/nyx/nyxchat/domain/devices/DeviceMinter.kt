@@ -10,6 +10,10 @@ import javax.inject.Singleton
  * Makes a DID of its own under each of our roots on a linked device, most recent chat first, and tells the main device
  * the DID, its identity key and the bundles the peers of the root start a session from (`sync device-keys`, protocol 7.7).
  * The mediator allows 500 new bindings a day, so one pass makes at most [MAX_PER_PASS]; a later pass goes on with the rest.
+ *
+ * At Maximum each DID is a mailbox, and mailboxes made in a burst, or one for every chat the account has, would tie the
+ * chats of the account together for the mediator. There only a chat made after the link gets one ([RootChat.isNew]), one
+ * at a time on the schedule of the chat moves; the chats the link brought get none by themselves.
  */
 @Singleton
 class DeviceMinter @Inject constructor(
@@ -23,18 +27,22 @@ class DeviceMinter @Inject constructor(
     /** How many of our roots a linked device has no DID of its own under yet; none on the main device. */
     suspend fun pending(): Int {
         if (devices.isMain()) return 0
-        val done = devices.thisDeviceRoots()
-        return roots.all().count { it.root !in done }
+        return waiting(devices.thisDeviceRoots()).size
+    }
+
+    /** The chats this device still makes a DID for, of those not in [done]. */
+    private suspend fun waiting(done: Set<String>): List<RootChat> {
+        val onlyNew = mode.isLevelChosen && mode.isOn()
+        return roots.all().filter { it.root !in done && (!onlyNew || it.isNew) }
     }
 
     private val pass = Mutex()
 
     /** How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. */
     suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
-        val done = devices.thisDeviceRoots()
         var count = 0
         // A group the account has left comes last: no list ever answers for it
-        for (chat in roots.all().filter { it.root !in done }.partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
+        for (chat in waiting(devices.thisDeviceRoots()).partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
             if (count >= limit) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
@@ -56,8 +64,5 @@ class DeviceMinter @Inject constructor(
 
     companion object {
         const val MAX_PER_PASS = 400
-
-        /** How many mailboxes a Maximum device makes in one go: ten in a burst would tie them together in time for the mediator. */
-        const val CHATS_AT_MAXIMUM = 1
     }
 }

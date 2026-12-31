@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.model.PendingConnectionState
 import com.nyx.nyxchat.domain.whistle.model.WhistleNotice
 import com.nyx.nyxchat.ui.whistles.components.WhistleBanner
@@ -13,8 +14,8 @@ import com.nyx.nyxchat.ui.whistles.components.WhistleBannerAction
 /**
  * What the chat says under its header about a conversation that takes no new messages, or none
  * yet: a whistle still waiting for the organisation, a closed whistle, a group we left or were
- * removed from, or a connection the other person has not accepted ([pendingConnection]), waiting
- * or expired. A whistle whose message waits says why ([whistleNotice]): Tor is not ready, or the
+ * removed from, a connection the other person has not accepted ([pendingConnection]), waiting
+ * or expired, or a chat this linked device cannot write in yet ([chatSetup]). A whistle whose message waits says why ([whistleNotice]): Tor is not ready, or the
  * newsroom is busy and will be asked again at a time. Nothing otherwise.
  *
  * It sits above the messages because it explains the composer below: a pending whistle's and a
@@ -32,6 +33,7 @@ fun ChatStatusBanner(
     isGroupRemoved: Boolean = false,
     pendingConnection: PendingConnectionState? = null,
     whistleNotice: WhistleNotice? = null,
+    chatSetup: ChatSetup? = null,
     onOpenTorSettings: (() -> Unit)? = null,
 ) {
     when {
@@ -69,6 +71,10 @@ fun ChatStatusBanner(
         )
         isGroupLeft -> WhistleBanner(
             message = stringResource(if (isGroupRemoved) R.string.group_removed_banner else R.string.group_left_banner),
+            modifier = modifier,
+        )
+        chatSetup != null -> WhistleBanner(
+            message = stringResource(if (chatSetup == ChatSetup.BEING_SET_UP) R.string.linked_chat_being_set_up else R.string.linked_chat_not_set_up),
             modifier = modifier,
         )
     }

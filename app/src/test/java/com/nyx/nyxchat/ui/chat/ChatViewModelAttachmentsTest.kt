@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.nyx.nyxchat.R
@@ -206,6 +207,7 @@ class ChatViewModelAttachmentsTest {
         profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
+        ObserveChatSetupUseCase { flowOf(null) },
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,

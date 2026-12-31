@@ -99,8 +99,11 @@ interface SyncQueue {
     suspend fun owedTo(ownDeviceId: String): Int
 }
 
-/** One of our roots: our DID in a direct chat or a group, the chat it belongs to and the peer roots there. */
-class RootChat(val root: String, val conversationId: String, val peers: List<String>) {
+/**
+ * One of our roots: our DID in a direct chat or a group, the chat it belongs to and the peer roots there. [isNew] is set on a linked device for
+ * a chat it learned of after the link, or a group it learned was joined again; the chats the link brought are not new.
+ */
+class RootChat(val root: String, val conversationId: String, val peers: List<String>, val isNew: Boolean = false) {
     override fun toString() = "RootChat(peers=${peers.size})"
 }
 

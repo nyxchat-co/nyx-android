@@ -146,6 +146,8 @@ internal class ChatComposer(
     }
 
     private fun composerDraft(state: ChatUiState): ChatDraft {
+        // A chat that is not set up here yet gets its composer later: the draft it holds stays
+        if (state.chatSetup != null) return savedDraft
         if (!state.showsComposer) return ChatDraft(null, null)
         val held = draftBeforeEdit.takeIf { state.isEditing }
         if (state.isEditing && held == null) return savedDraft

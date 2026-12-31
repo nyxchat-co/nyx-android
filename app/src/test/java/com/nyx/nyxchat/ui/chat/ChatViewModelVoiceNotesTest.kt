@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.media3.common.Player
@@ -218,6 +219,7 @@ class ChatViewModelVoiceNotesTest {
         profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
+        ObserveChatSetupUseCase { flowOf(null) },
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,

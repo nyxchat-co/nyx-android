@@ -114,9 +114,23 @@ with the mailboxes that are due by their age. One that did not come up is not pu
 dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox
 waits there.
 
-Two parts of linking a device follow from this. A join is complete at Maximum once the new device has made its first mailbox and
-queued the report of it; below Maximum it is complete once a list of the main device names it. And a link the main device's app
-died in is taken up, and ended if it cannot finish, when the pair's own link comes up.
+Two parts of linking a device follow from this. A join is complete at Maximum once the account is filed, with no mailbox made;
+below Maximum it is complete once a list of the main device names it. And a link the main device's app died in is taken up, and
+ended if it cannot finish, when the pair's own link comes up.
+
+## Mailboxes of a linked device
+
+A linked device writes each chat from a DID of its own under the account's DID there, and at Maximum that DID is a mailbox. It
+makes one only for a chat made after the link (or a group joined again since), never because something arrived: not at the join
+and not when the main device's `contact` item comes. Such chats are made one at a time on the schedule of the chat moves. The
+chats the link brought get no mailbox there by themselves, and a mailbox already made stays. How a device tells the two apart is
+its own: the reference app keeps a mark beside each chat it was told of after the link.
+
+The report of such a mailbox (`device-keys`) leaves the link pair no sooner than 3 hours after it was queued, one chat's report
+each time the pair's own link comes up (each pass, where the pair is no mailbox), and not on a link-up that the person had
+dialled.
+
+Until the chat has its DID, the device writes nothing in it and says so in place of the composer.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

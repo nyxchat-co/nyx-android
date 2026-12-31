@@ -277,20 +277,18 @@ class LinkJoinFlowTest {
     }
 
     @Test
-    fun `at Maximum a join is complete with its first mailbox, whose report waits for the link of the pair, and the schedule makes the rest`() = runTest {
+    fun `at Maximum neither the join nor a chat filed later makes a mailbox, and the join is complete with the account filed`() = runTest {
         whenever(env.level()).thenReturn(PrivacyLevel.MAXIMUM)
         val code = showCode()
         join.onLink(LINK_DID, MAIN_DID, LinkFrames.Link(code.nonce, "Phone"))
 
         fileSnapshot()
-        advanceTimeBy(60_000L)
-        assertEquals("no mailbox could be made yet", JoinStep.MINTING, progress.step.value)
-
-        book.mine = setOf(ROOT)
-        advanceTimeBy(16_000L)
+        runCurrent()
 
         assertEquals(JoinStep.DONE, progress.step.value)
-        verifyBlocking(minter, never()) { mintAll(DeviceMinter.MAX_PER_PASS) }
+        assertTrue("a process that starts over finds the join whole", confirmation.wasComplete())
+        join.mintNew()
+        verifyBlocking(minter, never()) { mintAll(any()) }
     }
 
     @Test

@@ -60,4 +60,6 @@
     <string name="main_replaced_unlink_message">Este dispositivo sale de tu cuenta y se borra. Los mensajes que ya tiene no se pueden recuperar.</string>
     <string name="main_replaced_unlink_action">Desvincular</string>
     <string name="backup_restore_relink_note">Los dispositivos que vinculaste después de esta copia no se restauran. Vincúlalos de nuevo.</string>
+    <string name="linked_chat_not_set_up">Este chat no está preparado en este dispositivo. Para escribir, usa tu dispositivo principal.</string>
+    <string name="linked_chat_being_set_up">Este chat se está preparando en este dispositivo. Tarda de uno a tres días. Mientras tanto, usa tu dispositivo principal.</string>
 </resources>

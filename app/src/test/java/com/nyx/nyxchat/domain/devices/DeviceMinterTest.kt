@@ -3,7 +3,10 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
@@ -26,9 +29,33 @@ class DeviceMinterTest {
                 override val isLevelChosen = true
             }
 
-            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList())) }, transport, devices, outbox, mode).mintAll()
+            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode).mintAll()
 
             verify(outbox, times(if (maximum) 0 else 1)).flush()
+        }
+    }
+
+    @Test
+    fun `at Maximum only a chat made after the link gets a mailbox by itself, below it every chat does`() = runTest {
+        // level chosen and Maximum, level not stored yet, below Maximum
+        for ((maximum, chosen, expected) in listOf(Triple(true, true, listOf("new")), Triple(true, false, listOf("old", "new")), Triple(false, true, listOf("old", "new")))) {
+            val made = mutableListOf<String>()
+            val devices: DeviceBook = mock { onBlocking { thisDeviceRoots() } doReturn emptySet() }
+            val transport: LinkTransport = mock {
+                onBlocking { mintDeviceDid(any()) } doAnswer { call -> "did:peer:mine-${call.arguments[0]}".also { made += call.arguments[0] as String } }
+                onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = maximum
+
+                override val isLevelChosen = chosen
+            }
+            val roots = RootChats { listOf(RootChat("did:peer:root-old", "old", emptyList()), RootChat("did:peer:root-new", "new", emptyList(), isNew = true)) }
+            val minter = DeviceMinter(roots, transport, devices, mock(), mode)
+
+            assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.pending())
+            assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.mintAll())
+            assertEquals("maximum=$maximum chosen=$chosen", expected, made)
         }
     }
 }

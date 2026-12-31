@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.attachment.usecase.CancelAttachmentDownloadUseCase
 import com.nyx.nyxchat.domain.attachment.usecase.CancelAttachmentSendUseCase
 import com.nyx.nyxchat.domain.attachment.usecase.ClassifyPickedAttachmentsUseCase
@@ -115,6 +116,7 @@ class ChatViewModel @Inject constructor(
     profilePictures: ProfilePictureRepository,
     observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
+    observeChatSetupUseCase: ObserveChatSetupUseCase,
     sendAttachmentsUseCase: SendAttachmentsUseCase,
     observeWhistleAttachmentSupportUseCase: ObserveWhistleAttachmentSupportUseCase,
     hasSentWhistleImageUseCase: HasSentWhistleImageUseCase,
@@ -277,6 +279,7 @@ class ChatViewModel @Inject constructor(
         getGroupSendersUseCase = getGroupSendersUseCase,
         observeIsGroupCreatorUseCase = observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase = getGroupsWeWereRemovedFromUseCase,
+        observeChatSetupUseCase = observeChatSetupUseCase,
         setChatTimerUseCase = setChatTimerUseCase,
     )
 

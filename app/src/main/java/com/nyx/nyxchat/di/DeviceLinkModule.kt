@@ -20,6 +20,7 @@ import com.nyx.nyxchat.data.devices.PreferencePendingLink
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
+import com.nyx.nyxchat.data.devices.RoomChatSetups
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
@@ -29,6 +30,7 @@ import com.nyx.nyxchat.data.sync.OtherSyncItems
 import com.nyx.nyxchat.data.sync.StaleListRelay
 import com.nyx.nyxchat.data.sync.SyncApplier
 import com.nyx.nyxchat.data.sync.SyncRoutes
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
 import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
@@ -169,6 +171,10 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindLinkedDevices(impl: RoomLinkedDevices): LinkedDevices
+
+    @Binds
+    @Singleton
+    abstract fun bindChatSetups(impl: RoomChatSetups): ChatSetups
 
     @Binds
     @Singleton

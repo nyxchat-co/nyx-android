@@ -60,4 +60,6 @@
     <string name="main_replaced_unlink_message">این دستگاه از حساب شما خارج و پاک می‌شود. پیام‌هایی که از قبل دارد قابل پس‌گرفتن نیستند.</string>
     <string name="main_replaced_unlink_action">جدا کردن</string>
     <string name="backup_restore_relink_note">دستگاه‌هایی که پس از تهیه این پشتیبان متصل کرده‌اید بازیابی نمی‌شوند. دوباره آن‌ها را متصل کنید.</string>
+    <string name="linked_chat_not_set_up">این چت در این دستگاه راه‌اندازی نشده است. برای نوشتن از دستگاه اصلی خود استفاده کنید.</string>
+    <string name="linked_chat_being_set_up">این چت در حال راه‌اندازی در این دستگاه است. این کار یک تا سه روز طول می‌کشد. تا آن زمان از دستگاه اصلی خود استفاده کنید.</string>
 </resources>

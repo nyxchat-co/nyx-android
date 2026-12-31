@@ -513,6 +513,8 @@ class SyncOutbox internal constructor(
         if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(dao.syncItemsOf(device.id), device.linkOurDid, device.linkPeerDid)
         // Read once, and only when a chat has no mailboxes of its own any more
         var kept: Map<String, Via>? = null
+        // A report names a mailbox just made: one chat's leaves at a time, so that no frame names two, and no two follow each other
+        var reported = false
         for (waiting in waitingOn(device.id)) {
             val conversation = waiting.conversation
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
@@ -530,9 +532,12 @@ class SyncOutbox internal constructor(
             // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
             if (!held && (from != null || !trigger.takes(conversation))) continue
             val dial = if (held) heldDial(trigger, device, conversation, pair.first) ?: continue else true
-            if (held && trigger is Trigger.Person) dialledForPerson[pair.first] = clock()
+            // A note to self dials the pair too, which is the person's doing as much as an ask of linking
+            if (held && dial) dialledForPerson[pair.first] = clock()
             var rows = waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))
-            if (!carriesReports(trigger, pair.first)) rows = rows.filterNot(::isKeysReport)
+            val reportsBy = if (!reported && carriesReports(trigger, pair.first)) reportsMadeBy(trigger) else null
+            rows = rows.filterNot { isKeysReport(it) && (reportsBy == null || it.queuedAt > reportsBy) }
+            reported = reported || rows.any(::isKeysReport)
             if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy }
             // A held mailbox that is down holds its own items only
             if (!sendRows(rows, pair.first, pair.second, dial) && !held) return false
@@ -556,6 +561,9 @@ class SyncOutbox internal constructor(
         val item = JSONObject(row.item)
         item.optJSONArray(VIA)?.let { item.optString("conv") to Via(it.getString(0), it.getString(1), mailbox = it.optBoolean(2, true)) }
     }.toMap()
+
+    /** The latest a report may have been made for a pass of [trigger] to take it: sent sooner after its mailbox, it would tie the two in time. */
+    private fun reportsMadeBy(trigger: Trigger): Long = (if (trigger is Trigger.LinkUp) trigger.queuedBy else clock()) - REPORT_AFTER_MS
 
     /**
      * Whether a pass of [trigger] may take the reports of this device's keys that wait for the pair of [ourDid]. A report names a mailbox just
@@ -735,6 +743,9 @@ class SyncOutbox internal constructor(
         const val CONTACT_SCOPE = "contact:"
         const val CONTACT_SEEDED = "contact-seeded"
         const val FLUSH_DEBOUNCE_MS = 2_000L
+
+        /** At Maximum, how long a report of this device's keys waits after its mailbox is made. */
+        private const val REPORT_AFTER_MS = 3L * 60 * 60 * 1000
 
         /** How long a leave waits for the other devices to be told of it first. */
         const val LEAVE_WAIT_MS = 5_000L

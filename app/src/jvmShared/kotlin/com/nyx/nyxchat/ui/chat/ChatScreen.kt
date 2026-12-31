@@ -531,6 +531,7 @@ fun ChatScreen(
                         isWhistleClosed = uiState.isWhistleClosed,
                         isGroupLeft = uiState.isGroupLeft,
                         isGroupRemoved = uiState.isGroupRemoved,
+                        chatSetup = uiState.chatSetup.takeUnless { uiState.isBlocked },
                         pendingConnection = uiState.pendingConnection,
                         whistleNotice = uiState.whistleNotice,
                         onOpenTorSettings = { navigationHandler.navigate(Destinations.TOR_SETTINGS) { launchSingleTop = true } },

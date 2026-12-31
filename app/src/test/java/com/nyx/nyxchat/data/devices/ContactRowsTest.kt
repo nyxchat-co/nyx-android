@@ -81,4 +81,26 @@ class ContactRowsTest {
             assertEquals("held before: $heldBefore", listOf("ACCEPTED", "ACCEPTED", "REJECTED", "PENDING"), statuses)
         }
     }
+
+    @Test
+    fun `a chat learned of after the link is new, one the link brought is not, and a group joined again is new`() = runTest {
+        val (main, mainRows) = device()
+        main.group("did:peer:our-new-group-did", joinedAt = 20)
+        val item = mainRows.rows("g1")!!
+
+        // What the linked device holds before the item: nothing, the same membership (the snapshot of the link), or an earlier one we left
+        for ((held, isNew) in listOf<Pair<Pair<String, ConversationStatus>?, Boolean>>(
+            null to true,
+            ("did:peer:our-new-group-did" to ConversationStatus.ACTIVE) to false,
+            ("did:peer:our-old-group-did" to ConversationStatus.CLOSED) to true,
+        )) {
+            val (linked, linkedRows) = device()
+            held?.let { (did, status) -> linked.group(did, joinedAt = if (status == ConversationStatus.ACTIVE) 20 else 10, status = status) }
+
+            linkedRows.file(listOf(item))
+
+            val chats = OwnRootChats(OwnRoots(linked.conversationDao(), linked.groupMemberDao()), linked.deviceDao()).all()
+            assertEquals("held: $held", listOf("g1" to isNew), chats.map { it.conversationId to it.isNew })
+        }
+    }
 }

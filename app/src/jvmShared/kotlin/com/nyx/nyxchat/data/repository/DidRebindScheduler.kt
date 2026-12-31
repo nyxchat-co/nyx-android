@@ -77,14 +77,16 @@ class DidRebindScheduler @Inject constructor(
     }
 
     /**
-     * Makes the DIDs a linked device still has to make. At Maximum that is the mailbox of one chat at a time, on the same exponential gaps
-     * as the chat moves. Below it the join left them only when it could not make them all, or the mediator refused more that day: they are
+     * Makes the DIDs a linked device still has to make. At Maximum that is the mailbox of one new chat at a time, on the same exponential gaps
+     * as the chat moves, and a wait drawn is kept only while a chat waits: one left over would make the next new chat's mailbox as soon as
+     * the chat came. Below it the join left them only when it could not make them all, or the mediator refused more that day: they are
      * made at once, and a pass that got nowhere waits longer each time.
      */
     private suspend fun mintDeviceDids() {
         var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
             val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0
+            if ((waiting == 0 || !mode.isOn()) && !preferences.getString(KEY_NEXT_MINT).isNullOrEmpty()) preferences.putString(KEY_NEXT_MINT, "")
             when {
                 waiting == 0 -> delay(SETTLE_EVERY_MS)
                 mode.isOn() -> mintOnSchedule(waiting)
@@ -135,7 +137,7 @@ class DidRebindScheduler @Inject constructor(
         const val TAG = "DidRebindScheduler"
         const val KEY_NEXT_MOVE = "rebind_next_move_at"
         const val KEY_NEXT_MOVE_BACK = "rebind_next_move_back_at"
-        const val KEY_NEXT_MINT = "device_next_mint_at"
+        const val KEY_NEXT_MINT = "device_next_new_mint_at"
         const val SETTLE_EVERY_MS = 15_000L
         const val MAX_MINT_WAIT_MS = 60L * 60 * 1000
         const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000
