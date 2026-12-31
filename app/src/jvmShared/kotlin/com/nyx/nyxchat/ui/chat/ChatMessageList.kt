@@ -163,7 +163,7 @@ internal fun MessagesContent(
             CompositionLocalProvider(LocalTextBubbleMaxWidth provides textBubbleMax) {
                 ScrollbarOverlay(listState) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().then(LocalChatLook.current.messageList),
                         state = listState,
                         contentPadding = PaddingValues(
                             top = Dimensions.chatListTopPadding + topPadding,

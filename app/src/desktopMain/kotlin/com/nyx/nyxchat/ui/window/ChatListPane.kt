@@ -82,6 +82,7 @@ import com.nyx.nyxchat.ui.platform.LocalChatListSearches
 import com.nyx.nyxchat.ui.platform.LocalVisibleChats
 import com.nyx.nyxchat.ui.platform.OpenableChat
 import com.nyx.nyxchat.ui.selection.ConversationActionBar
+import com.nyx.nyxchat.ui.selection.ConversationSelection
 import com.nyx.nyxchat.ui.selection.ConversationSelectionDialogs
 import com.nyx.nyxchat.ui.selection.SelectionTopBar
 import com.nyx.nyxchat.ui.selection.icon
@@ -106,6 +107,7 @@ private val ChipText = TextStyle(fontFamily = BricolageGrotesque, fontWeight = F
  * The list of the chats at the start of the window, with its search and its menus.
  *
  * @param openChatId the chat on the right, whose row is marked
+ * @param onArchive the row of the archive is pressed
  * @param onHasChats told whether the account has any chat, each time that changes
  */
 @Composable
@@ -113,6 +115,7 @@ fun ChatListPane(
     openChatId: String?,
     viewModel: ChatsViewModel,
     moveBanner: ChatMoveBannerViewModel,
+    onArchive: () -> Unit,
     modifier: Modifier = Modifier,
     onHasChats: (Boolean) -> Unit = {},
 ) {
@@ -190,7 +193,7 @@ fun ChatListPane(
                 else -> Column {
                     MoveBanner(moveBanner)
                     if (state.shouldShowFilters) Filters(state.currentFilter, viewModel::onFilterSelected)
-                    Chats(state, selection.selectedIds, openChatId, viewModel)
+                    Chats(state, selection.selectedIds, openChatId, viewModel, onArchive)
                 }
             }
         }
@@ -313,12 +316,9 @@ private fun MoveBanner(viewModel: ChatMoveBannerViewModel) {
 }
 
 @Composable
-private fun Chats(state: ChatsUiState, selectedIds: Set<String>, openChatId: String?, viewModel: ChatsViewModel) {
-    val openMenu = rememberRowMenu(viewModel)
-    val window = LocalWindowInfo.current
-    val mac = remember { System.getProperty("os.name").startsWith("Mac") }
-    // A click with Cmd or Ctrl picks the row for an action on several chats
-    val picks = { window.keyboardModifiers.let { if (mac) it.isMetaPressed else it.isCtrlPressed } }
+private fun Chats(state: ChatsUiState, selectedIds: Set<String>, openChatId: String?, viewModel: ChatsViewModel, onArchive: () -> Unit) {
+    val openMenu = rememberRowMenu(viewModel.selection, viewModel::onConversationLongPressed)
+    val picks = rememberRowPicks()
     RowList {
         state.noteToSelf?.let { note ->
             item(key = NOTE_KEY) {
@@ -359,22 +359,30 @@ private fun Chats(state: ChatsUiState, selectedIds: Set<String>, openChatId: Str
                 ListEntryRow(
                     icon = NyxIcons.Archive,
                     label = stringResource(R.string.archived_row_title, state.archivedCount),
-                    onClick = viewModel::onArchivedChatsRowClicked,
+                    onClick = onArchive,
                 )
             }
         }
     }
 }
 
-/** The menu of one row: the actions the selection offers for that row alone. */
+/** Whether the click being handled came with Cmd or Ctrl, which picks the row for an action on several chats. */
 @Composable
-private fun rememberRowMenu(viewModel: ChatsViewModel): (Conversation, MenuAnchor, Offset) -> Unit {
+internal fun rememberRowPicks(): () -> Boolean {
+    val window = LocalWindowInfo.current
+    val mac = remember { System.getProperty("os.name").startsWith("Mac") }
+    return { window.keyboardModifiers.let { if (mac) it.isMetaPressed else it.isCtrlPressed } }
+}
+
+/** The menu of one row: the actions the selection offers for that row alone. While selecting, the row is [pick]ed instead. */
+@Composable
+internal fun rememberRowMenu(selection: ConversationSelection, pick: (Conversation) -> Unit): (Conversation, MenuAnchor, Offset?) -> Unit {
     val menu = LocalWindowMenu.current
-    return remember(menu, viewModel) {
+    return remember(menu, selection) {
         { chat, anchor, at ->
             // Picking several chats has its own bar of actions
-            if (viewModel.selection.state.value.isSelecting) {
-                viewModel.onConversationLongPressed(chat)
+            if (selection.state.value.isSelecting) {
+                pick(chat)
             } else {
                 menu.show(chat.displayName, anchor, width = 208.dp, at = at) {
                     ConversationActions.available(listOf(chat)).forEach { action ->
@@ -383,7 +391,7 @@ private fun rememberRowMenu(viewModel: ChatsViewModel): (Conversation, MenuAncho
                             icon = action.icon(),
                             text = stringResource(action.labelRes()),
                             destructive = action.isDestructive,
-                            onClick = { viewModel.selection.actOn(chat, action) },
+                            onClick = { selection.actOn(chat, action) },
                         )
                     }
                 }
@@ -465,7 +473,7 @@ internal fun RowList(content: LazyListScope.() -> Unit) {
 
 /** A short text in the middle of the list, a little above its centre. */
 @Composable
-private fun Said(title: String, text: String) {
+internal fun Said(title: String, text: String? = null) {
     Column(
         modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, bottom = 100.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -482,6 +490,6 @@ private fun Said(title: String, text: String) {
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        Text(text = text, style = BodyText, color = NyxTheme.colors.contentSecondary, textAlign = TextAlign.Center)
+        if (text != null) Text(text = text, style = BodyText, color = NyxTheme.colors.contentSecondary, textAlign = TextAlign.Center)
     }
 }

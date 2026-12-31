@@ -101,6 +101,7 @@ fun GlassTextField(
     isError: Boolean = false,
     supportingText: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    enabled: Boolean = true,
     multiLine: Boolean = false,
     minLines: Int = 3,
     maxLines: Int = 6,
@@ -115,6 +116,7 @@ fun GlassTextField(
         BasicTextField(
             state = state,
             modifier = fieldModifier.fillMaxWidth().semantics { contentDescription = label },
+            enabled = enabled,
             textStyle = glassFieldTextStyle(),
             cursorBrush = SolidColor(NyxTheme.colors.content),
             keyboardOptions = keyboardOptions,

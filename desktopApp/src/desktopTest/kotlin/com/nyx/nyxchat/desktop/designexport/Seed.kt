@@ -89,6 +89,15 @@ internal class World(label: String) {
         contacts.insertContacts(Fake.contacts())
     }
 
+    /** Three pictures in one message, a video and two links in Alex's chat, for the media page and the viewer. */
+    fun seedMedia() = runBlocking {
+        val messages = dao<MessageDao>()
+        val attachments = dao<AttachmentDao>()
+        Fake.mediaMessages().forEach { messages.insertNewMessage(MessageMapper.toEntity(it)) }
+        attachments.insertAttachments(Fake.mediaAttachments())
+        Fake.mediaPreviews().forEach { attachments.insertPreview(it) }
+    }
+
     /** A call log of its own, with a mediator that offers calls, so the buttons to call show. */
     fun seedCalls() = runBlocking {
         val conversations = dao<ConversationDao>()
@@ -236,6 +245,26 @@ internal object Fake {
             mediaType = "application/pdf", filename = "Project brief.pdf", size = 1_240_000, paddedSize = 1_310_720, transferState = "UPLOADED",
         ),
     )
+
+    fun mediaMessages() = listOf(
+        Message("m-album", alexChat, person("Alex"), "", now - 50 * MINUTE, MessageStatus.DELIVERED, MessageType.IMAGE),
+        Message("m-video", alexChat, person("Alex"), "", now - 40 * DAY, MessageStatus.DELIVERED, MessageType.VIDEO),
+        text("m-link1", alexChat, person("Alex"), "https://example.org/reports/line-3-inspection", 30 * MINUTE),
+        text("m-link2", alexChat, ME, "The form is at https://example.net/forms/notice", 45 * DAY),
+    )
+
+    fun mediaAttachments(): List<AttachmentEntity> = List(3) { index ->
+        AttachmentEntity(
+            id = "att-album-$index", messageId = "m-album", conversationId = alexChat, messageTimestamp = now - 50 * MINUTE, itemIndex = index, kind = "IMAGE",
+            mediaType = "image/jpeg", filename = "site-$index.jpg", size = 482_113, paddedSize = 524_288, width = 1600, height = 1000, transferState = "REMOTE",
+        )
+    } + AttachmentEntity(
+        id = "att-video", messageId = "m-video", conversationId = alexChat, messageTimestamp = now - 40 * DAY, itemIndex = 0, kind = "VIDEO",
+        mediaType = "video/mp4", filename = "walkthrough.mp4", size = 4_200_000, paddedSize = 4_456_448, width = 1280, height = 720, durationMs = 42_000,
+        transferState = "REMOTE",
+    )
+
+    fun mediaPreviews() = List(3) { AttachmentPreviewEntity("att-album-$it", thumb = gradientJpeg()) } + AttachmentPreviewEntity("att-video", thumb = gradientJpeg())
 
     fun previews() = listOf(
         AttachmentPreviewEntity("att-image", thumb = gradientJpeg()),

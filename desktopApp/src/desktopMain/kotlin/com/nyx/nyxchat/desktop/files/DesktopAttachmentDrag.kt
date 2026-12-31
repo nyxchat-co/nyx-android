@@ -38,12 +38,21 @@ class DesktopAttachmentDrag @Inject constructor(
     }
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "attachment-drag").apply { isDaemon = true } }
 
+    /** A drag of ours is under way: held over the window, it is not something to send. */
+    @Volatile
+    var dragging = false
+        private set
+
     override fun begin(attachmentId: String): AttachmentDrag {
+        dragging = true
         val written = worker.submit<File> {
             root.listFiles()?.forEach { it.deleteRecursively() }
             write(attachmentId)
         }
-        return AttachmentDrag(Drop(written)) { written.cancel(true) }
+        return AttachmentDrag(Drop(written)) {
+            dragging = false
+            written.cancel(true)
+        }
     }
 
     private fun write(attachmentId: String): File {

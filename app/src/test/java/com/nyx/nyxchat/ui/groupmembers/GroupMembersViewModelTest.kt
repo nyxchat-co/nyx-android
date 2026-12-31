@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -360,6 +361,10 @@ class GroupMembersViewModelTest {
                 verify(sendGroupInviteUseCase, never())(any(), eq(BOB_DID), any())
                 assertEquals(setOf(ALICE_DID, BOB_DID), vm.uiState.first().failedDids)
                 assertEquals(text, (vm.error.value as AppError.ActionFailed).messageResId)
+                // The window's panel covers the banner and says it itself
+                assertEquals(text, vm.uiState.first().stoppedBecause)
+                vm.onCandidateToggled(BOB_DID)
+                assertNull(vm.uiState.first().stoppedBecause)
             }
         }
     }

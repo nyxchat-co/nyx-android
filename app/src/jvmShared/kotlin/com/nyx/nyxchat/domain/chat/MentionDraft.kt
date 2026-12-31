@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.chat
 
+import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.Mention
 import com.nyx.nyxchat.domain.model.MentionsCodec
 
@@ -47,6 +48,11 @@ object MentionDraft {
 
     /** Whether the member called [name] is offered for [typed]: [typed] starts the name or one of its words. */
     fun matches(name: String, typed: String): Boolean = name.startsWith(typed, ignoreCase = true) || name.contains(" $typed", ignoreCase = true)
+
+    /** The members offered for [typed], by their name in the group or their nickname. */
+    fun matching(members: List<GroupMember>, typed: String): List<GroupMember> = members.filter { member ->
+        matches(member.name, typed) || member.nickname?.let { matches(it, typed) } == true
+    }
 
     /**
      * The mentions in [text], the text that is sent: every `@` + a picked name, at the start or after

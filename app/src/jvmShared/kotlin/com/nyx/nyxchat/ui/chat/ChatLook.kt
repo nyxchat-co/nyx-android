@@ -3,6 +3,8 @@ package com.nyx.nyxchat.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -38,13 +40,19 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param searchHeader holds the whole search, so the composer stays; without it the arrows take the place of the composer
  * @param listEndsAtComposer the messages end above the composer instead of scrolling behind it
  * @param selectionHeader holds the whole selection, its actions included; without it they stand in a panel where the composer is
+ * @param checkedEdit the bar of a message being edited carries the quote's mark, and a check saves the edit
  * @param chatMenu the menu of the chat, in place of the phone's sheet
  * @param attachMenu the choice of what to attach, in place of the phone's sheet
  * @param attachButton goes on the composer's attach button, so [attachMenu] knows where to stand
  * @param messageFrame holds one message and gives it a menu of its own, which is null while it has none; [content] opens that
  *   menu with [onMenu] on a press of the secondary button
+ * @param messageList goes on the list of messages, so a look can lead the keyboard into it
+ * @param belowList goes on what stands under the messages
  * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
  * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
+ * @param sendWindow holds what waits to be sent, with its caption, in place of the strip over the composer
+ * @param dropHint is told the chat's name, to say where files dragged over the window would go
+ * @param lockedRecording what a hands-free voice recording shows in the composer, in place of the phone's time and Cancel
  */
 @Immutable
 internal class ChatLook(
@@ -62,12 +70,18 @@ internal class ChatLook(
     val header: (@Composable (ChatHeaderUi) -> Unit)? = null,
     val searchHeader: (@Composable (ChatSearchUi) -> Unit)? = null,
     val selectionHeader: (@Composable (ChatSelectionUi) -> Unit)? = null,
+    val checkedEdit: Boolean = false,
     val chatMenu: (@Composable (ChatMenuUi) -> Unit)? = null,
     val attachMenu: (@Composable (AttachMenuUi) -> Unit)? = null,
     val attachButton: Modifier = Modifier,
     val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
+    val messageList: Modifier = Modifier,
+    val belowList: Modifier = Modifier,
     val marksOnOwnSide: Boolean = false,
     val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
+    val sendWindow: (@Composable (SendUi) -> Unit)? = null,
+    val dropHint: (@Composable (chat: String) -> Unit)? = null,
+    val lockedRecording: (@Composable RowScope.(elapsedMs: Long, levels: List<Int>, onDiscard: () -> Unit) -> Unit)? = null,
 )
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
@@ -166,6 +180,21 @@ internal class ChatMenuUi(
     val onLeaveGroup: (() -> Unit)?,
     val onAction: (ChatMenuAction) -> Unit,
     val onDismiss: () -> Unit,
+)
+
+/** What a window shows of the items held to send, and does with them. The caption is the composer's [field]. */
+internal class SendUi(
+    val state: ChatUiState,
+    val field: TextFieldState,
+    val onRemove: (PendingAttachment) -> Unit,
+    val onSendAsFile: (PendingAttachment, Boolean) -> Unit,
+    val onViewOnce: (Boolean) -> Unit,
+    val onPhotos: (List<String>) -> Unit,
+    val onDocuments: (List<String>) -> Unit,
+    val onMentionPicked: (did: String, name: String) -> Unit,
+    val onSend: () -> Unit,
+    /** Null where the draft cannot be sent later. */
+    val onSchedule: (() -> Unit)?,
 )
 
 /** What can be attached; an entry with a null callback is left out. */

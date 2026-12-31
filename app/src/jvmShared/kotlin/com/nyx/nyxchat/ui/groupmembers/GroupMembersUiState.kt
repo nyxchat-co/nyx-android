@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.groupmembers
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
@@ -87,6 +88,8 @@ data class GroupMembersUiState(
     val failedDids: Set<String> = emptySet(),
     /** True when every invite in the last attempt failed, so nothing reached the group. */
     val allInvitesFailed: Boolean = false,
+    /** Why the last attempt stopped before its end, for the window: the banner that says it lies under the panel's blur. */
+    @StringRes val stoppedBecause: Int? = null,
 ) {
     /** Candidates matching the current search query. */
     val visibleCandidates: List<MemberCandidate>

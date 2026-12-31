@@ -71,6 +71,17 @@ class DesktopAttachmentDragTest {
     }
 
     @Test
+    fun `a drag of ours is known while it lasts, so the window does not offer to take it`() {
+        val drag = DesktopAttachmentDrag(FakeExport(), dirs)
+        val started = drag.begin("a")
+        assertTrue(drag.dragging)
+
+        started.finish()
+
+        assertFalse(drag.dragging)
+    }
+
+    @Test
     fun `the file is still there when the drag ends and goes with the next drag`() {
         val drag = DesktopAttachmentDrag(FakeExport(), dirs)
         val first = drag.begin("a")

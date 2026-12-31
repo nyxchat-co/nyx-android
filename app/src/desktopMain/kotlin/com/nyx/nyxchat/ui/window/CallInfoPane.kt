@@ -115,7 +115,8 @@ private fun Page(conversationId: String, state: CallInfoUiState, callViewModel: 
     val entry = callViewModel.entry(contact?.canBeCalled() == true, listed, tor, mailbox)
     val name = contact?.displayName ?: stringResource(R.string.chat_unknown_user)
     val locale = currentLocale()
-    val days = remember(state.calls, locale) { groupByDay(state.calls, System.currentTimeMillis(), ZoneId.systemDefault(), locale) }
+    val today = rememberToday()
+    val days = remember(state.calls, locale, today) { groupByDay(state.calls, System.currentTimeMillis(), ZoneId.systemDefault(), locale) }
     val list = rememberLazyListState()
 
     ScrollbarOverlay(list, Modifier.fillMaxSize()) {

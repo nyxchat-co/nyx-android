@@ -690,6 +690,7 @@ class AttachmentViewerViewModelTest {
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.item)
+        assertTrue(viewModel.uiState.value.refusedHere)
         assertEquals(listOf(R.string.attachment_viewer_view_once_capture), notices)
         viewModel.onCleared()
         advanceUntilIdle()

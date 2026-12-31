@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">搜索</string>
+    <string name="desktop_phone_changed_title">你的手机已更换</string>
+    <string name="desktop_phone_changed_message">请在此确认是你本人所为。在你确认之前，此电脑不接受来自手机的任何内容。</string>
+    <string name="desktop_update_required_message">此版本已无法发送或接收消息。你的旧聊天记录仍可打开。</string>
+    <plurals name="desktop_messages_selected_count">
+        <item quantity="other">已选择 %d 条</item>
+    </plurals>
     <string name="desktop_search_clear">清除搜索</string>
     <string name="desktop_search_nothing">没有包含“%1$s”的聊天或消息</string>
     <string name="desktop_new_person">要与新联系人聊天，请在手机上的 Nyx 中添加对方。聊天随后会显示在这里。</string>
@@ -56,4 +62,19 @@
     <string name="desktop_unlink_title">取消关联这台电脑？</string>
     <string name="desktop_unlink_message">这台电脑将退出你的账户，Nyx 会从这里清除。它已持有的消息无法收回。</string>
     <string name="desktop_version">版本 %1$s</string>
+    <string name="desktop_lock_subtitle">输入 PIN 以打开 Nyx。</string>
+    <string name="desktop_lock_wait">PIN 错误次数过多。请在以下时间后重试</string>
+    <string name="desktop_lock_warning_title">还剩一次机会</string>
+    <string name="desktop_lock_warning_message">再输错一次 PIN，Nyx 将锁定一段时间。请慢慢输入。</string>
+    <string name="desktop_view_once_title">请在手机上打开</string>
+    <string name="desktop_view_once_message">一次性查看的内容无法在此打开，因为此窗口无法阻止截屏和录屏。</string>
+    <string name="desktop_video_position">视频进度</string>
+    <string name="desktop_drop_title">松开即可发送给 %1$s</string>
+    <string name="desktop_drop_note">发送前可以添加说明。</string>
+    <plurals name="desktop_send_photos">
+        <item quantity="other">发送 %d 张照片</item>
+    </plurals>
+    <plurals name="desktop_send_items">
+        <item quantity="other">发送 %d 个项目</item>
+    </plurals>
 </resources>

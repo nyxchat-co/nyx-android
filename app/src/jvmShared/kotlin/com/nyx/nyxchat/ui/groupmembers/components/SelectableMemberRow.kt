@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -22,9 +23,12 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.components.AvatarImage
+import com.nyx.nyxchat.ui.components.CheckBox
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.components.SelectionMark
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -33,7 +37,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * One selectable person in the group member picker: avatar, name, and a check indicator.
  *
  * The whole row is the toggle target, so the hit area is the full width and at least
- * [Dimensions.minTouchTarget] tall.
+ * [Dimensions.minTouchTarget] tall. Over a desktop window a picking row is smaller and its mark is a square.
  *
  * @param leading replaces the avatar, for a row whose picture is not a person's (the Note to self).
  * @param inviteFailed marks someone whose invite failed on the last attempt.
@@ -83,10 +87,15 @@ fun SelectableMemberRow(
         else -> stringResource(R.string.content_desc_member_not_selected)
     }
 
+    // A row of a window's panel; the plain picks above the composer stay as they are
+    val inWindow = showsSelection && LocalModalLook.current.isWindow
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.minTouchTarget)
+            // Before the click, so that the highlight under the pointer is rounded
+            .then(if (inWindow) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier)
             .then(
                 if (showsSelection) {
                     Modifier
@@ -107,7 +116,7 @@ fun SelectableMemberRow(
                 },
             )
             .background(
-                color = if (isSelected) {
+                color = if (isSelected && !inWindow) {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
                 } else {
                     Color.Transparent
@@ -115,10 +124,10 @@ fun SelectableMemberRow(
                 shape = RoundedCornerShape(Dimensions.cornerRadiusXLarge),
             )
             .padding(
-                horizontal = Dimensions.contentPaddingHorizontal,
-                vertical = Dimensions.listItemVerticalPadding,
+                horizontal = if (inWindow) 8.dp else Dimensions.contentPaddingHorizontal,
+                vertical = if (inWindow) 8.dp else Dimensions.listItemVerticalPadding,
             ),
-        horizontalArrangement = Arrangement.spacedBy(Dimensions.listItemSpacing),
+        horizontalArrangement = Arrangement.spacedBy(if (inWindow) 12.dp else Dimensions.listItemSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -129,7 +138,8 @@ fun SelectableMemberRow(
                 seed = seed,
                 imageUrl = avatarUrl,
                 avatar = avatar,
-                size = Dimensions.avatarSizeListItem,
+                size = if (inWindow) WindowPickAvatarSize else Dimensions.avatarSizeListItem,
+                cornerRadius = if (inWindow) WindowPickAvatarCorner else Dimensions.avatarCornerRadiusListItem,
                 // The row already announces the person's name.
                 contentDescription = null,
             )
@@ -167,7 +177,10 @@ fun SelectableMemberRow(
         }
 
         if (selectable && showsSelection) {
-            SelectionMark(selected = isSelected)
+            if (inWindow) CheckBox(isSelected) else SelectionMark(selected = isSelected)
         }
     }
 }
+
+internal val WindowPickAvatarSize = 36.dp
+internal val WindowPickAvatarCorner = 11.dp

@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -149,17 +151,25 @@ fun ConversationMediaScreen(
     val exportUi by viewModel.attachmentExport.state.collectAsStateWithLifecycle()
     val isModalVisible = exportUi.menu != null || exportUi.confirmation != null || linkToConfirm != null
 
-    ConversationMediaContent(
-        state = state,
-        onBack = viewModel::onBack,
-        onTabSelected = viewModel::onTabSelected,
-        onAttachmentAction = viewModel::onAttachmentAction,
-        onFileClick = viewModel::onFileClicked,
-        onLinkClick = onLinkClick,
-        onLinkLongClick = onLinkLongClick,
-        onLoadMore = viewModel::onLoadMore,
-        modifier = modifier.then(if (isModalVisible) Modifier.hazeSource(hazeState) else Modifier),
-    )
+    val pageModifier = modifier.then(if (isModalVisible) Modifier.hazeSource(hazeState) else Modifier)
+    val window = LocalMediaWindow.current
+    if (window != null) {
+        window(
+            MediaPageUi(state, viewModel::onBack, viewModel::onTabSelected, viewModel::onAttachmentAction, viewModel::onFileClicked, onLinkClick, onLinkLongClick, viewModel::onLoadMore, pageModifier),
+        )
+    } else {
+        ConversationMediaContent(
+            state = state,
+            onBack = viewModel::onBack,
+            onTabSelected = viewModel::onTabSelected,
+            onAttachmentAction = viewModel::onAttachmentAction,
+            onFileClick = viewModel::onFileClicked,
+            onLinkClick = onLinkClick,
+            onLinkLongClick = onLinkLongClick,
+            onLoadMore = viewModel::onLoadMore,
+            modifier = pageModifier,
+        )
+    }
 
     AttachmentExportHost(export = viewModel.attachmentExport, hazeState = hazeState)
 
@@ -175,6 +185,21 @@ fun ConversationMediaScreen(
         )
     }
 }
+
+/** What a window draws the page from; the phone draws it with [ConversationMediaContent]. */
+internal class MediaPageUi(
+    val state: ConversationMediaUiState,
+    val onBack: () -> Unit,
+    val onTabSelected: (MediaTab) -> Unit,
+    val onAttachmentAction: (AttachmentUi, AttachmentAction) -> Unit,
+    val onFileClick: (AttachmentUi) -> Unit,
+    val onLinkClick: (String) -> Unit,
+    val onCopyLink: (String) -> Unit,
+    val onLoadMore: (MediaTab) -> Unit,
+    val modifier: Modifier,
+)
+
+internal val LocalMediaWindow = staticCompositionLocalOf<(@Composable (MediaPageUi) -> Unit)?> { null }
 
 /** The screen's content for [state]: the header, the three tabs, and the chosen tab's list. */
 @Composable
@@ -262,14 +287,13 @@ private fun MediaHeader(
 
 /** The three tabs, styled as the chat list's filter chips: the chosen one glass, the others flat. */
 @Composable
-private fun MediaTabs(
+internal fun MediaTabs(
     selected: MediaTab,
     onSelect: (MediaTab) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall),
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -331,7 +355,7 @@ private fun MediaTabChip(
  * counts messages) stays drawn, under the spinner, since it is what asks for the next page.
  */
 @Composable
-private fun <T> TabBody(
+internal fun <T> TabBody(
     content: TabContent<T>,
     tab: MediaTab,
     list: @Composable () -> Unit,
@@ -360,7 +384,7 @@ private fun <T> TabBody(
  * moves even when it adds no row), so a list that is still short of the screen's end asks again.
  */
 @Composable
-private fun LoadMoreEffect(
+internal fun LoadMoreEffect(
     lastVisibleIndex: () -> Int,
     total: Int,
     rowsRead: Int,
@@ -413,9 +437,10 @@ private fun MediaGrid(
  * An item that is not here downloads on a tap anywhere on it, not only on its control.
  */
 @Composable
-private fun MediaCell(
+internal fun MediaCell(
     entry: MediaEntry,
     onAction: (AttachmentUi, AttachmentAction) -> Unit,
+    corner: Dp = Dimensions.cornerRadiusSmall,
 ) {
     val item = entry.item
     val date = formatDate(entry.timestamp)
@@ -425,7 +450,7 @@ private fun MediaCell(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(Dimensions.cornerRadiusSmall))
+            .clip(RoundedCornerShape(corner))
             .then(
                 if (AttachmentAction.DOWNLOAD in item.actions) {
                     Modifier.clickable(onClickLabel = download, role = Role.Button) { onAction(item, AttachmentAction.DOWNLOAD) }
@@ -667,7 +692,7 @@ private fun FileRow(
 
 /** [timestamp] as a short date in the user's language and the order it uses ("12 Mar 2026"). */
 @Composable
-private fun formatDate(timestamp: Long): String {
+internal fun formatDate(timestamp: Long): String {
     val context = rememberPlatformContext()
     return remember(timestamp, context) { formatShortDateWithYear(context, timestamp) }
 }
@@ -676,7 +701,7 @@ private const val GRID_COLUMNS = 3
 
 /** Rows from the end at which the next page is asked for: four rows of the grid, and a few of a list. */
 private const val GRID_LOAD_AHEAD = GRID_COLUMNS * 4
-private const val LIST_LOAD_AHEAD = 6
+internal const val LIST_LOAD_AHEAD = 6
 
 private const val TAB_META_ALPHA = 0.75f
 private const val TAB_TEXT_ALPHA = 0.75f

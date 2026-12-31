@@ -215,6 +215,7 @@ internal fun MessageInputSection(
     showsVoiceRecorder: Boolean = false,
     voiceRecordingMs: Long? = null,
     voiceCapture: VoiceCapture = VoiceCapture.IDLE,
+    voiceLevels: List<Int> = emptyList(),
     onVoicePress: () -> Unit = {},
     onVoiceRelease: () -> Unit = {},
     onVoiceCancel: () -> Unit = {},
@@ -287,11 +288,7 @@ internal fun MessageInputSection(
     } else {
         null
     }
-    val mentionMatches = mentionQuery?.let { query ->
-        mentionCandidates.filter { member ->
-            MentionDraft.matches(member.name, query.text) || member.nickname?.let { MentionDraft.matches(it, query.text) } == true
-        }
-    }
+    val mentionMatches = mentionQuery?.let { MentionDraft.matching(mentionCandidates, it.text) }
     // With nothing typed after the `@` every member fits; with a word typed and nobody fitting, the list says so.
     // Past a space the text is most likely a sentence, so the list shows only while somebody still fits.
     val hasMentionList = mentionQuery != null &&
@@ -428,6 +425,8 @@ internal fun MessageInputSection(
                 // passes input through untouched when `enabled` is false, so the field keeps its state.
                 val asksIncognito = ComposerKeyboard.asksIncognito(isWhistle, incognitoKeyboard)
                 NoPersonalizedLearning(enabled = asksIncognito) {
+                    // A window draws its own hands-free recording, whose first button stands at the field's edge
+                    val windowRecording = LocalChatLook.current.lockedRecording.takeIf { voiceLocked }
                     Row(
                         modifier = Modifier
                             .graphicsLayer { alpha = 1f - holdHint.value }
@@ -440,7 +439,7 @@ internal fun MessageInputSection(
                                 // (docs/protocols/attachments.md, "On the device"). The control is a 48dp target around that
                                 // glyph, so the pill pads only what the target does not; without the
                                 // control the text input starts at a text field's usual inset.
-                                start = if (showsAttach && !isRecording) {
+                                start = if ((showsAttach && !isRecording) || (isRecording && windowRecording != null)) {
                                     Dimensions.composerAttachInset - (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2
                                 } else {
                                     Dimensions.paddingMedium
@@ -452,7 +451,9 @@ internal fun MessageInputSection(
                     ) {
                         // While a voice note records, the pill shows its time and the cancel cue
                         // instead of the field (docs/protocols/attachments.md, "On the device")
-                        if (isRecording && voiceRecordingMs != null) {
+                        if (isRecording && voiceRecordingMs != null && windowRecording != null) {
+                            windowRecording(voiceRecordingMs, voiceLevels, onVoiceCancel)
+                        } else if (isRecording && voiceRecordingMs != null) {
                             VoiceRecordingIndicator(
                                 elapsedMs = voiceRecordingMs,
                                 slideProgress = voiceSlide,
@@ -600,7 +601,7 @@ internal fun MessageInputSection(
                         text = "",
                         onClick = onSendMessage,
                         isRound = true,
-                        icon = NyxIcons.Send,
+                        icon = if (editingOriginal != null && LocalChatLook.current.checkedEdit) NyxIcons.Check else NyxIcons.Send,
                         contentDescription = stringResource(R.string.content_desc_send_message),
                         onLongClick = onScheduleClick,
                         onLongClickLabel = stringResource(R.string.schedule_send_action),

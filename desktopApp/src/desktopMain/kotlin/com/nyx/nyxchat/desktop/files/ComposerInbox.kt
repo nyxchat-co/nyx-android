@@ -3,13 +3,15 @@ package com.nyx.nyxchat.desktop.files
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.storage.AppDirs
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Where drops and pastes leave what they brought. Only an open chat takes them: the composer of the chat on screen collects
@@ -21,6 +23,14 @@ class ComposerInbox(private val inApp: InAppNotifier, private val ownExports: Fi
     @Inject constructor(inApp: InAppNotifier, dirs: AppDirs) : this(inApp, DesktopAttachmentDrag.folder(dirs))
 
     private val open = AtomicReference<Channel<List<IncomingMedia>>?>(null)
+
+    private val dragged = MutableStateFlow(false)
+
+    /** Files or a picture are being dragged over the window. */
+    val dragOver: StateFlow<Boolean> = dragged
+    fun onDragOver(over: Boolean) {
+        dragged.value = over
+    }
 
     /** What is dropped or pasted while the collecting chat is open; the chat is open for as long as it collects. */
     fun incoming(): Flow<List<IncomingMedia>> = flow {
