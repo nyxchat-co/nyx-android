@@ -540,7 +540,7 @@ class WhistleLinksTest {
     }
 
     @Test
-    fun `a delayed wake that fires in the background opens no socket, and the demand is kept for the foreground`() = runTest {
+    fun `a delayed wake that fires in the background opens no socket, and nothing dials for it at the return before the poll`() = runTest {
         givenWhistles(WHISTLE_A)
         torStatus.value = TorStatus.Ready
         visibility.visible = false
@@ -555,9 +555,11 @@ class WhistleLinksTest {
 
         visibility.visible = true
         visibility.startEvents.emit(Unit)
-        runCurrent()
+        advanceTimeBy(AppConstants.Whistle.POLL_FIRST_MIN_MS - 1)
+        assertTrue("dialled at the return, when the main account connects", sockets.attempts.isEmpty())
+        advanceTimeBy(AppConstants.Whistle.POLL_FIRST_MAX_MS)
 
-        assertEquals(1, sockets.attempts.size)
+        assertEquals("the poll of the return takes what is owed", 1, sockets.attempts.size)
     }
 
     @Test

@@ -33,6 +33,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.Base64
 import kotlin.math.abs
 import kotlin.random.Random
@@ -521,23 +522,27 @@ class WhistleLinkTest {
     }
 
     @Test
-    fun `a wake in the background is kept and dials at the foreground, not before`() = runTest {
+    fun `a wake or a poll in the background opens no socket, there or at the return, and a wake with the app back does`() = runTest {
         stubNavia()
         val link = link()
         link.suspendForBackground()
 
         link.wake()
         link.poll()
-        runCurrent()
         advanceTimeBy(AppConstants.Whistle.REDIAL_MAX_MS * 2)
-        runCurrent()
         assertTrue("A suspended link opens no socket", sockets.attempts.isEmpty())
         assertEquals("Nor does it ask Tor", 0, torAsks)
 
         link.resume()
+        advanceTimeBy(60_000L)
+        assertTrue("dialled at the return for a wake from the background", sockets.attempts.isEmpty())
+
+        link.suspendForBackground()
+        link.wake(onScreen = true)
+        link.resume()
         runCurrent()
 
-        assertEquals(1, sockets.attempts.size)
+        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test
@@ -897,6 +902,7 @@ class WhistleLinkTest {
         val link = linkWithSendAndRequestInFlight()
 
         link.suspendForBackground()
+        cancelledSocketEnds()
         runCurrent()
         link.resume()
         advanceTimeBy(60_000L)
@@ -911,10 +917,14 @@ class WhistleLinkTest {
         // Back before either of the two has heard that the socket is gone
         link.suspendForBackground()
         link.resume()
+        cancelledSocketEnds()
         advanceTimeBy(60_000L)
 
         assertEquals(1, sockets.attempts.size)
     }
+
+    /** What a cancelled socket reports to its listener, which the fake does not do by itself. */
+    private fun cancelledSocketEnds() = sockets.listeners[0].onFailure(sockets.sockets[0], IOException("Canceled"), null)
 
     private suspend fun TestScope.linkWithSendAndRequestInFlight(): WhistleLink {
         stubNavia()
@@ -926,25 +936,6 @@ class WhistleLinkTest {
         runCurrent()
         assertEquals("both are in flight", written + 2, sockets.sockets[0].sent.size)
         return link
-    }
-
-    @Test
-    fun `a wake while the background holds the link is kept only once the app is back on screen`() = runTest {
-        stubNavia()
-        val link = link()
-        link.suspendForBackground()
-
-        link.wake()
-        link.resume()
-        advanceTimeBy(60_000L)
-        assertTrue("dialled at the return for a wake from the background", sockets.attempts.isEmpty())
-
-        link.suspendForBackground()
-        link.wake(onScreen = true)
-        link.resume()
-        runCurrent()
-
-        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test
