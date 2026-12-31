@@ -263,7 +263,8 @@ class PayEngineIssueTest {
             Case("a code over a refused one", listOf("code", "code"), listOf(usedUp, refused), false, lapsed = false, remembered = true),
             Case("a code lifts a lapse", listOf("code"), listOf(usedUp), true, lapsed = false, remembered = true),
             Case("a Play purchase alone", listOf("play"), listOf(usedUp), false, lapsed = false, remembered = true),
-            Case("a Play purchase beside a refused code lapses", listOf("play", "code"), listOf(usedUp, refused), false, lapsed = true, remembered = false),
+            Case("a Play purchase beside a code that ended is not lapsed", listOf("play", "code"), listOf(usedUp, refused), false, lapsed = false, remembered = true),
+            Case("a Play purchase beside a refused code lifts no lapse", listOf("play", "code"), listOf(usedUp, refused), true, lapsed = true, remembered = true),
             Case("a Play purchase lifts no lapse", listOf("play"), listOf(usedUp), true, lapsed = true, remembered = true),
         ).forEach { case ->
             val state = MemoryState(lapsed = case.lapsedBefore)

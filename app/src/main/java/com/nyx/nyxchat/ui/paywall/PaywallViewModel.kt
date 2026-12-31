@@ -165,16 +165,21 @@ class PaywallViewModel @Inject constructor(
         // A person whose purchase ended still has the month's tokens and comes here to subscribe again
         var endedPurchase: Boolean? = null
         status().collect { now ->
+            val active = now.enforced && now.tier == Tier.ACTIVE
+            // A restore forgets the used up month before the issuer has answered it again: a store plan's line stays until
+            // a batch or that answer is there
+            val shown = _state.value
+            val unanswered = shown.sellsNothing && active && now.managedInPlay && !now.hasBatch && !now.monthUsedUp
+            val usedUpUntil = if (unanswered) shown.usedUpUntil else now.monthUsedUpUntil
             // Before the load hears of the status: it draws by these
-            _state.update { it.copy(usedUpUntil = now.monthUsedUpUntil, sellsNothing = now.sellsNothing) }
+            _state.update { it.copy(usedUpUntil = usedUpUntil, sellsNothing = unanswered || now.sellsNothing) }
             firstStatus.complete(now)
             latest = now
             if (now.tier == Tier.ACTIVE || now.isLinked) plansBack.close()
-            val active = now.enforced && now.tier == Tier.ACTIVE
             val stays = (endedPurchase ?: (active && now.canSubscribe).also { endedPurchase = it }) && now.canSubscribe
             // The mediator said it does not enforce while the step was up: there is nothing to offer. With the month used up
             // this screen is what says why a call or a chat is refused, so a plan held does not close it
-            if ((reason != PaywallReason.CHANGE && active && !stays && now.monthUsedUpUntil == null) || (offersOnly() && !now.enforced)) leave()
+            if ((reason != PaywallReason.CHANGE && active && !stays && usedUpUntil == null) || (offersOnly() && !now.enforced)) leave()
             // A status that comes late, such as a linked device's, closes the step it has nothing for
             if (reason == PaywallReason.SETUP && !now.wantsOfferAtSetup(store.sells)) leave()
             _state.update { it.copy(linked = now.isLinked, canStartTrial = now.canStartTrial, trialStarting = now.trialStarting) }

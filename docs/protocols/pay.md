@@ -192,8 +192,8 @@ A month the issuer answered `already_issued` is remembered as used up and asked 
 batch comes or a new purchase, a restore or a typed code is there. While the device holds no batch of the current month
 and something held pays on the first of the next, the app says that new chats, groups and calls work again from that day.
 For a `code`, `family` or `apple` credential the issuer checks the entitlement before it answers so, so the answer lifts
-a lapse. For a `play` credential it answers before it asks Google, so that one lifts no lapse and outweighs no
-`not_entitled`.
+a lapse. For a `play` credential it answers before it asks Google, so that one lifts no lapse. It does keep an account
+from lapsing when another credential is answered `not_entitled` beside it: a person who pays is never called lapsed.
 
 A device whose subscription lapsed asks the issuer about the store purchase and the codes it still holds once a day, as
 neither tells the app when it is paid again. The free month's code is not asked about. A code the issuer refused when it

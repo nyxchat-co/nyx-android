@@ -200,15 +200,19 @@ class PayEngine internal constructor(
         val wasUsedUp = listOf(PayEpoch.of(now), PayEpoch.next(PayEpoch.of(now))).filter { state.usedUp(it) }
         forgetUsedUp(PayEpoch.of(now))
         val epoch = PayEpoch.wanted(now).firstOrNull { wallet.tokenCount(it) == 0 } ?: PayEpoch.of(now)
-        val pending = pendingFor(epoch, credential) ?: return@withLock IssueResult.UNKNOWN
-        when (val reply = issuer.post(credential, epoch, pending.request)) {
+        fun putBack() = wasUsedUp.forEach { state.setUsedUp(it, true) }
+        val pending = pendingFor(epoch, credential)
+        if (pending == null) {
+            putBack()
+            return@withLock IssueResult.UNKNOWN
+        }
+        val result = when (val reply = issuer.post(credential, epoch, pending.request)) {
             is IssueReply.Signed -> if (settle(epoch, pending, reply, credential)) IssueResult.ISSUED else IssueResult.UNKNOWN
             is IssueReply.Unreachable -> IssueResult.UNKNOWN
             is IssueReply.Refused -> when (reply.code) {
                 NOT_ENTITLED -> {
                     forgetLifetime(credential)
                     state.lapsed = wasLapsed
-                    wasUsedUp.forEach { state.setUsedUp(it, true) }
                     IssueResult.REFUSED
                 }
                 // Said of a code only once the issuer found it paid, so the old lapse stays lifted
@@ -221,6 +225,9 @@ class PayEngine internal constructor(
                 else -> IssueResult.UNKNOWN
             }
         }
+        // A code that was refused, or not answered at all, says nothing of the batches used up
+        if (result == IssueResult.REFUSED || result == IssueResult.UNKNOWN) putBack()
+        result
     }
 
     private class Wait(val millis: Long, val rateLimited: Boolean, val held: Boolean = false)
@@ -326,7 +333,6 @@ class PayEngine internal constructor(
 
     private fun markUsedUp(epoch: String) {
         state.setUsedUp(epoch, true)
-        state.setNotBefore("$USED_UP$epoch", clock() + DAY_MS)
         tokensChanged()
     }
 
@@ -369,7 +375,6 @@ class PayEngine internal constructor(
     private suspend fun issue(epoch: String, credentials: List<Credential>, lapseOnRefusal: Boolean = true): Step {
         var playUsedUp = false
         var paidUsedUp = false
-        var notEntitled = false
         var notYet = false
         for (credential in inTurn(epoch, credentials)) {
             val pending = pendingFor(epoch, credential) ?: return Step.Halt
@@ -377,10 +382,7 @@ class PayEngine internal constructor(
                 is IssueReply.Signed -> return if (settle(epoch, pending, reply, credential)) Step.Next else Step.Halt
                 is IssueReply.Unreachable -> return Step.Halt
                 is IssueReply.Refused -> when (reply.code) {
-                    NOT_ENTITLED -> {
-                        forgetLifetime(credential)
-                        notEntitled = true
-                    }
+                    NOT_ENTITLED -> forgetLifetime(credential)
                     RATE_LIMITED -> return Step.Retry(RATE_LIMIT_WAIT_MS)
                     TOO_EARLY -> notYet = true
                     // The issuer signed other bytes for this credential: another credential may still be signed for these
@@ -397,13 +399,16 @@ class PayEngine internal constructor(
             state.setNotBefore("$WAIT$epoch", clock() + wait)
             return Step.Later(wait)
         }
-        // The issuer says this of a code only once it found it paid, so no other credential's refusal is a lapse. Of a Play
-        // purchase it says so before it asks Google, so that proves no payment
-        if (paidUsedUp || (playUsedUp && !notEntitled)) {
+        // No other credential's refusal is a lapse then, as a person who pays is never called lapsed. Only a code's answer lifts
+        // one: the issuer says this of a Play purchase before it asks Google
+        if (paidUsedUp || playUsedUp) {
             dropPending(epoch)
             if (paidUsedUp) state.lapsed = false
             // Only purchases Play has not seen acknowledged were shown: the others were not asked
-            if (lapseOnRefusal) markUsedUp(epoch)
+            if (lapseOnRefusal) {
+                markUsedUp(epoch)
+                state.setNotBefore("$USED_UP$epoch", clock() + DAY_MS)
+            }
             return Step.Next
         }
         if (!lapseOnRefusal) return Step.Next
