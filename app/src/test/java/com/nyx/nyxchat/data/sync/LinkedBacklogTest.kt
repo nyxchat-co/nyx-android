@@ -222,7 +222,7 @@ class LinkedBacklogTest {
             val transaction = object : DatabaseTransactionRunner {
                 override suspend fun <R> invoke(block: suspend () -> R): R = block()
             }
-            val unlink = UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { emptyList() }, OutboxSyncQueue(outbox), mock())
+            val unlink = UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { emptyList() }, OutboxSyncQueue(outbox), mock(), mock())
 
             assertEquals(case, outcome, unlink("d2"))
 
