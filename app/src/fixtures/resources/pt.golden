@@ -991,6 +991,7 @@ s max_anonymity_progress_quiet=As demais são movidas sozinhas. Você não preci
 s max_anonymity_progress_waiting=Aguardando a outra pessoa abrir o Nyx.
 s max_anonymity_title=Anonimato máximo
 s max_anonymity_turn_on=Ativar
+s maximum_from_main_device=No nível Máximo, faz isto no teu dispositivo principal.
 s media_action_copy_link=Copiar link
 s media_action_open_link=Abrir link
 s media_cell_photo=Fotografia, %1$s
