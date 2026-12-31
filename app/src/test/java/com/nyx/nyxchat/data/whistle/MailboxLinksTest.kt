@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.CallTokenKat
 import com.nyx.nyxchat.constants.AppConstants
@@ -86,6 +87,11 @@ class MailboxLinksTest {
         val rows = mutableMapOf<String, MailboxEntity>()
         override suspend fun get(did: String): MailboxEntity? = rows[did]
         override suspend fun allDids(): List<String> = rows.keys.toList()
+        override suspend fun owing(now: Long): List<String> = emptyList()
+        override suspend fun owesSync(did: String): Boolean = false
+        override suspend fun markOwedTell(conversation: String) = Unit
+        override suspend fun clearOwedTell(conversation: String) = Unit
+        override suspend fun owesTell(conversation: String): Boolean = false
         override suspend fun insert(row: MailboxEntity) {
             rows[row.did] = row
         }
@@ -307,6 +313,20 @@ class MailboxLinksTest {
         backgroundScope.launch(MailboxReach(null)) { links.dial(BOX_A) }
         runCurrent()
         assertEquals(listOf(BOX_A), sockets.dids)
+    }
+
+    @Test
+    fun `at the maximum level what one mailbox caused writes no other whose link is up`() = runTest {
+        val links = links(maximum = { true })
+        authenticate(links, BOX_B)
+        val socket = sockets.sockets.single()
+        val written = socket.sent.size
+
+        withContext(MailboxReach(BOX_A)) {
+            assertEquals(AckResult.NotConnected, links.sendVia(BOX_B, RoutedFrame("frame", "ack")))
+        }
+
+        assertEquals(written, socket.sent.size)
     }
 
     @Test

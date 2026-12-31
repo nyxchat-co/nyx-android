@@ -107,26 +107,40 @@ class RatchetSessionsImpl internal constructor(
             // nudged to the collector rather than lost, and one made before it is in the database
             .onSubscription { sweep(ratchet, onSessionReady, later) }
             .collect { ready ->
-                try {
-                    val held = mailboxes.holds(ready.ourDid)
-                    // The session of a held mailbox is something of that mailbox: it writes no other
-                    withContext(if (held) MailboxReach(mailboxes.wireDidOf(ready.ourDid)) else MailboxReach.Unbound) {
-                        if (!held) {
-                            later.after(ready.ourDid, ready.peerDid, serve(ratchet, ready.ourDid, ready.peerDid))
-                        } else if (mailboxes.goesNow(ready.ourDid)) {
-                            // No timer writes a held mailbox: a resend put off stays owed until its link is next up
-                            serve(ratchet, ready.ourDid, ready.peerDid)
-                        }
-                        directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
-                        onSessionReady(ready.ourDid to ready.peerDid)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The type only; what stays owed is in the database and the next connect's sweep sends it
-                    Logger.e(TAG, "Flush after a session failed: ${e.javaClass.simpleName}")
+                flushing {
+                    if (mailboxes.holds(ready.ourDid)) return@flushing
+                    later.after(ready.ourDid, ready.peerDid, serve(ratchet, ready.ourDid, ready.peerDid))
+                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    onSessionReady(ready.ourDid to ready.peerDid)
                 }
             }
+    }
+
+    override suspend fun serveHeldSessions(onSessionReady: suspend (Pair<String, String>) -> Unit) {
+        val ratchet = service.get()
+        ratchet.sessionReady.collect { ready ->
+            flushing {
+                if (!mailboxes.holds(ready.ourDid)) return@flushing
+                // The session is something of that mailbox: it writes no other
+                withContext(MailboxReach(mailboxes.wireDidOf(ready.ourDid))) {
+                    // No timer writes a held mailbox: a resend put off stays owed until its link is next up
+                    if (mailboxes.goesNow(ready.ourDid)) serve(ratchet, ready.ourDid, ready.peerDid)
+                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    onSessionReady(ready.ourDid to ready.peerDid)
+                }
+            }
+        }
+    }
+
+    private suspend fun flushing(flush: suspend () -> Unit) {
+        try {
+            flush()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only; what stays owed is in the database and the next connect's sweep sends it
+            Logger.e(TAG, "Flush after a session failed: ${e.javaClass.simpleName}")
+        }
     }
 
     /**

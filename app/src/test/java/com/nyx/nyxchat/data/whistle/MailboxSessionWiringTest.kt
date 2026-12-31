@@ -137,6 +137,7 @@ class MailboxSessionWiringTest {
             Unit
         }
         wiring()
+        runCurrent()
 
         authentications.emit(BOX_A)
         runCurrent()

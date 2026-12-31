@@ -1,7 +1,10 @@
 package com.nyx.nyxchat.data.wake
 
-/** What the scheduler knows of one mailbox of this phone: when its link last came up and when it last carried a frame, epoch milliseconds. */
-data class MailboxActivity(val did: String, val lastConnectedAtMs: Long, val lastTrafficAtMs: Long)
+/**
+ * What the scheduler knows of one mailbox of this phone: when its link last came up and when it last carried a frame, epoch
+ * milliseconds, and whether it [owes] something the person did since it last came up.
+ */
+data class MailboxActivity(val did: String, val lastConnectedAtMs: Long, val lastTrafficAtMs: Long, val owes: Boolean = false)
 
 /**
  * How [MailboxScheduler] brings a mailbox link up and down. The mailbox links implement it

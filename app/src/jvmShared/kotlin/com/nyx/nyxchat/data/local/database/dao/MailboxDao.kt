@@ -116,7 +116,45 @@ interface MailboxDao {
     @Query("UPDATE mailboxes SET established = 1, last_auth_at = :at WHERE did = :did")
     suspend fun markAuthenticated(did: String, at: Long)
 
+    /**
+     * The mailboxes that hold something the person did, or a message of theirs not sent, newer than their last authentication:
+     * a deleted chat, a leave, a removal, an invite or its answer, a control frame of their chat that goes alone. One dated
+     * after [now] does not count, since a clock set back would keep it new for good.
+     */
+    @Query(
+        "SELECT m.did FROM mailboxes m WHERE " +
+            "EXISTS (SELECT 1 FROM chat_delete_outbox o WHERE o.our_did = m.did AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_leave_outbox o WHERE o.our_group_did = m.did AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_remove_outbox o WHERE o.our_group_did = m.did AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_invite_answer_outbox o WHERE o.our_group_did = m.did AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM group_roster_outbox o WHERE o.group_id = m.conversation AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND o.kind IN ($KINDS_SENT_ALONE) " +
+            "AND o.queued_at > m.last_auth_at AND o.queued_at <= :now) " +
+            "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') " +
+            "AND x.deleted_at IS NULL AND x.timestamp > m.last_auth_at AND x.timestamp <= :now) " +
+            "OR EXISTS (SELECT 1 FROM sync_outbox s WHERE json_extract(s.item, '$.via[0]') = m.did AND s.queued_at > m.last_auth_at AND s.queued_at <= :now)",
+    )
+    suspend fun owing(now: Long): List<String>
+
+    /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
+    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.via[0]') = :did")
+    suspend fun owesSync(did: String): Boolean
+
+    /** The linked devices of the contact of [conversation] still have to hear of its move. A row of `sync_revs`, as [markQuietMove] is. */
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('$OWED_TELL' || :conversation, 1)")
+    suspend fun markOwedTell(conversation: String)
+
+    @Query("DELETE FROM sync_revs WHERE scope = '$OWED_TELL' || :conversation")
+    suspend fun clearOwedTell(conversation: String)
+
+    @Query("SELECT COUNT(*) > 0 FROM sync_revs WHERE scope = '$OWED_TELL' || :conversation")
+    suspend fun owesTell(conversation: String): Boolean
+
     companion object {
+        const val OWED_TELL = "tell-devices:"
+
+        /** The kinds of the control outbox that are the person's own act and ride on no other frame. */
+        private const val KINDS_SENT_ALONE = "'DELETE', 'EDIT', 'REACTION', 'PIN', 'TIMER', 'CONFIRM', 'MERGE'"
         const val QUIET_MOVE = "quiet-move:"
     }
 }

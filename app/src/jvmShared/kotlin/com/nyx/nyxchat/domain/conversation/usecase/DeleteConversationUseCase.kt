@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
+import kotlinx.coroutines.withTimeoutOrNull
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
@@ -79,6 +80,7 @@ class DeleteConversationUseCase @Inject constructor(
                 return deleteForEveryone(conversation)
             }
             if (isActiveGroupOfOurs(conversationId)) {
+                flushBeforeLeaving(conversationId)
                 val left = groupRepository.leaveGroup(conversationId)
                 // A leave that failed may still have committed before its delivery failed; only a
                 // group we are still in keeps its history
@@ -112,6 +114,7 @@ class DeleteConversationUseCase @Inject constructor(
             }
             ConversationType.GROUP -> {
                 if (isActiveGroupOfOurs(id)) {
+                    flushBeforeLeaving(id)
                     val left = groupRepository.leaveGroup(id, eraseMine = true)
                     if (left.isFailure && isActiveGroupOfOurs(id)) {
                         return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
@@ -134,6 +137,11 @@ class DeleteConversationUseCase @Inject constructor(
         return Result.Asked(name)
     }
 
+    /** What the person did in the group and is still queued goes first, on its own link: the leave drops it. */
+    private suspend fun flushBeforeLeaving(conversationId: String) {
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flush(FlushCause.Chat(conversationId)) }
+    }
+
     /** An ACTIVE group conversation we hold our own member record for. */
     private suspend fun isActiveGroupOfOurs(conversationId: String): Boolean {
         val conversation = messageRepository.getConversationById(conversationId) ?: return false
@@ -145,5 +153,8 @@ class DeleteConversationUseCase @Inject constructor(
     private companion object {
         const val BLANK_CONVERSATION_ID = "BlankConversationId"
         const val LEAVE_GROUP_FAILED = "LeaveGroupFailed"
+
+        /** How long a leave waits for the control outbox to go out. */
+        const val FLUSH_TIMEOUT_MS = 5_000L
     }
 }

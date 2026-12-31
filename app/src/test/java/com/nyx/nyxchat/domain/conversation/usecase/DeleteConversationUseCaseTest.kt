@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
+import com.nyx.nyxchat.domain.repository.FlushCause
+import org.mockito.kotlin.argThat
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.AppError
@@ -102,9 +104,10 @@ class DeleteConversationUseCaseTest {
         // When
         val result = useCase("group-1")
 
-        // Then - The leave, with its outbox, goes first, and only then the local delete
+        // Then - What is queued goes, then the leave with its outbox, and only then the local delete
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        inOrder(groupRepository, messageRepository) {
+        inOrder(flush, groupRepository, messageRepository) {
+            verify(flush).invoke(argThat { this is FlushCause.Chat && conversationId == "group-1" })
             verify(groupRepository).leaveGroup("group-1")
             verify(messageRepository).deleteConversation("group-1")
         }

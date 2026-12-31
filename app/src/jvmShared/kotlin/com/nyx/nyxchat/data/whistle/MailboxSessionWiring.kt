@@ -91,6 +91,8 @@ class MailboxSessionWiring @Inject internal constructor(
                     }
                 }
             },
+            // A session can arrive on a mailbox with no main socket up, which is what the other collector of sessions runs under
+            scope.launch { attempt { ratchet.get().serveHeldSessions { (our, peer) -> attempt { outbox.get().sessionArrived(our, peer) } } } },
             scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },

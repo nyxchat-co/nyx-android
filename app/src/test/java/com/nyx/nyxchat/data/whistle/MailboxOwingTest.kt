@@ -1,0 +1,81 @@
+package com.nyx.nyxchat.data.whistle
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.model.MessageType
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Which mailboxes hold something the person did that no link of theirs has carried yet. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class MailboxOwingTest {
+
+    private companion object {
+        const val AUTH = 1_000L
+        const val NOW = 9_000L
+    }
+
+    private lateinit var database: TestAppDatabase
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java).allowMainThreadQueries().build()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private suspend fun mailbox(name: String) {
+        database.conversationDao().insertConversation(ConversationEntity(id = name, displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = name, state = "ACTIVE", lastAuthAt = AUTH))
+    }
+
+    private fun sql(statement: String) = database.openHelper.writableDatabase.execSQL(statement)
+
+    private suspend fun message(chat: String, status: MessageStatus, at: Long, ours: Boolean = true) = database.messageDao().insertNewMessage(
+        MessageEntity(id = "$chat-m", wireId = if (ours) "$chat-m" else "w-$chat", conversationId = chat, senderId = "did:mb:$chat", content = "x", timestamp = at, status = status.name, type = MessageType.TEXT.name, wireSenderId = "did:mb:$chat"),
+    )
+
+    @Test
+    fun `a mailbox owes what the person did since its link last authenticated`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
+        for (name in listOf("deleted", "failed", "control", "gone", "older", "future", "received", "profile", "quiet")) mailbox(name)
+
+        sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:deleted', 'did:peer:p', 2000)")
+        message("failed", MessageStatus.FAILED, 2000L)
+        sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at) VALUES ('DELETE', 'control', 'a', 'b', 'c', 2000)")
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = """{"t":"sent","conv":"x","via":["did:mb:gone","did:mb:theirs"]}""", queuedAt = 2000L))
+        // Its link came up since, or the date is one a clock set back left behind, or it is nothing of the person's
+        sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:older', 'did:peer:p', 500)")
+        sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:future', 'did:peer:p', 90000)")
+        message("received", MessageStatus.FAILED, 2000L, ours = false)
+        sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at) VALUES ('PROFILE_NAME', 'profile', 'a', 'b', 'c', 2000)")
+
+        assertEquals(setOf("did:mb:deleted", "did:mb:failed", "did:mb:control", "did:mb:gone"), database.mailboxDao().owing(NOW).toSet())
+        assertEquals(true, database.mailboxDao().owesSync("did:mb:gone"))
+        assertEquals(false, database.mailboxDao().owesSync("did:mb:quiet"))
+
+        database.mailboxDao().markOwedTell("quiet")
+        assertEquals(true, database.mailboxDao().owesTell("quiet"))
+        database.mailboxDao().clearOwedTell("quiet")
+        assertEquals(false, database.mailboxDao().owesTell("quiet"))
+    }
+}

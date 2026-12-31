@@ -23,9 +23,16 @@ interface RatchetSessions {
      * the database, so a session made while no collector ran, or whose flush failed or was cut off
      * by a kill, is served by the first pass. [onSessionReady] runs after each, for the group and the chat-timer
      * outboxes, whose frames wait in their queues for a session the same way. Never returns except
-     * by cancellation.
+     * by cancellation. A session of a held mailbox is [serveHeldSessions]'s.
      */
     suspend fun flushUntilCancelled(onSessionReady: suspend (session: Pair<String, String>?) -> Unit)
+
+    /**
+     * Sends what each session that becomes ready on a held mailbox owes, on that mailbox's link while it is up, for as long as the
+     * account is open: a mailbox hears a session whether or not the main socket is connected, and an account whose DIDs are all
+     * mailboxes has no main socket. [onSessionReady] runs after each. Never returns except by cancellation.
+     */
+    suspend fun serveHeldSessions(onSessionReady: suspend (session: Pair<String, String>) -> Unit)
 
     /**
      * Sends what the sessions of [ourDid] owe and what waits for them, as [flushUntilCancelled] does

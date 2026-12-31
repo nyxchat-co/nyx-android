@@ -41,6 +41,7 @@ import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -76,7 +77,12 @@ class DidRebindSenderTest {
     private val naviaRepository: NaviaRepository = mock()
     private val naviaManager: NaviaManager = mock()
     private val receiveDids: ReceiveDidFactory = mock()
-    private val registry: MailboxRegistry = mock()
+    private val registry: MailboxRegistry = mock<MailboxRegistry>().also {
+        runBlocking {
+            whenever(it.owesTell(any())).thenReturn(false)
+            whenever(it.owesSync(any())).thenReturn(false)
+        }
+    }
     private val links: MailboxLinks = mock()
     private val advertiser: MediatorAuthAdvertiser = mock()
     private val settle: MainSocketSettler = mock()
@@ -424,6 +430,28 @@ class DidRebindSenderTest {
 
         verify(naviaRepository).packRouted(any(), eq(OLD), eq(PEER_DEVICE))
         verify(links).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+    }
+
+    @Test
+    fun `at the maximum level the contact's devices hear of a move in a turn of its own, not as the answer arrives`() = runTest {
+        givenRebinding(confirmedAt = 0L, closeAt = 0L)
+        peerDevices = listOf(PEER_DEVICE)
+        whenever(naviaRepository.mintRatchetBundle(NEW)).thenReturn(Result.Success(TEST_PEER_BUNDLE))
+        whenever(naviaManager.awaitsRatchetSession(NEW, PEER)).thenReturn(false)
+        whenever(naviaManager.awaitsRatchetSession(OLD, PEER_DEVICE)).thenReturn(false)
+        whenever(naviaRepository.packRouted(any(), eq(OLD), eq(PEER_DEVICE))).thenReturn(Result.Success(RoutedFrame("copy", "ack")))
+
+        sender.settle(onArrival = true)
+
+        verify(links, never()).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+        verify(registry).setOwedTell(CHAT, true)
+
+        givenRebinding(confirmedAt = now, closeAt = now + 3 * 24 * 60 * 60 * 1000L)
+        whenever(registry.owesTell(CHAT)).thenReturn(true)
+        sender.settle()
+
+        verify(links).sendVia(eq(NEW), eq(RoutedFrame("copy", "ack")), any())
+        verify(registry).setOwedTell(CHAT, false)
     }
 
     @Test

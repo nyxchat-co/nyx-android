@@ -280,6 +280,15 @@ class MailboxSchedulerTest {
     }
 
     @Test
+    fun `a mailbox that owes something the person did is swept first, however recent, and then waits its turn`() {
+        val boxes = listOf(box("old", 9 * day, day), box("owing", 1L, day).copy(owes = true))
+
+        assertEquals("owing", MailboxScheduler.nextSweep(boxes, emptySet(), now, Random(1)))
+        assertEquals("old", MailboxScheduler.nextSweep(boxes, emptySet(), now, Random(1), tried = setOf("owing")))
+        assertNull(MailboxScheduler.nextSweep(boxes.drop(1), setOf("owing"), now, Random(1)))
+    }
+
+    @Test
     fun `the sweep dials one mailbox at a time with a gap of 30 to 90 seconds`() = runTest {
         val dialer = FakeDialer(boxes = (1..3).map { MailboxActivity("m$it", -10 * day, -10 * day) })
         val scheduler = scheduler(dialer)

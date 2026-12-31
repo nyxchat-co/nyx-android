@@ -1108,7 +1108,9 @@ class RatchetServiceTest {
             reaches += MailboxReach.current()?.mailbox
             true
         }
-        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { pair -> pair?.let { ready += it } } }
+        // The collector of the main connection runs too, and takes none of these
+        val main = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { pair -> pair?.let { ready += it } } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.serveHeldSessions { ready += it } }
         runCurrent()
 
         b.service.acceptInit(B, A, NOW / 1000 + 1, init("new", Device("a2", setOf(A to B)).service.mintBundle(A)))
@@ -1123,6 +1125,7 @@ class RatchetServiceTest {
         assertEquals(listOf(B to A, B to C), ready)
         assertEquals(listOf<String?>(B), reaches)
         job.cancelAndJoin()
+        main.cancelAndJoin()
     }
 
     @Test

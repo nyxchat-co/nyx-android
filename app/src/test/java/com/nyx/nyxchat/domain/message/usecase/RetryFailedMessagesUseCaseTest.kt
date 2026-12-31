@@ -128,6 +128,8 @@ class RetryFailedMessagesUseCaseTest {
 
         verify(messageRepository).resendMessage(OLDEST_ID)
         verify(messageRepository, times(1)).resendMessage(NEWEST_ID)
+        // An account on mailboxes alone has no other pass that settles what a killed process left in SENDING
+        verify(messageRepository, times(2)).failStaleSendingMessages(any())
     }
 
     @Test

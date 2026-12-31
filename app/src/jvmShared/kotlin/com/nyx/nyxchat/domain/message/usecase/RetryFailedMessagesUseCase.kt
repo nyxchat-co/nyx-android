@@ -306,7 +306,9 @@ class RetryFailedMessagesUseCase @Inject constructor(
         // join this pass rather than waiting for the next reconnect.
         // Guarded separately: a reconcile that cannot run is a reason to log, not a reason to
         // leave every genuinely failed message sitting in the outbox for another reconnect.
-        val recovered = if (onlyDeferred || link != null) {
+        // The pass of a mailbox link does it too: an account whose DIDs are all mailboxes has no other, and a group copy
+        // that a killed process left in SENDING would stay there
+        val recovered = if (onlyDeferred) {
             0
         } else {
             try {

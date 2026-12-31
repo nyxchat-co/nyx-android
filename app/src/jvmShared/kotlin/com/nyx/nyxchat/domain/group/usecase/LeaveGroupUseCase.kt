@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.group.usecase
 
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.withTimeoutOrNull
@@ -25,7 +26,8 @@ class LeaveGroupUseCase @Inject constructor(
         if (groupId.isBlank()) {
             return Result.failure(IllegalArgumentException("Group ID cannot be empty"))
         }
-        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flushControlOutbox() }
+        // What the person did here and is still queued goes first, on the group's own link: the leave drops it
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flushControlOutbox(FlushCause.Chat(groupId)) }
         return groupRepository.leaveGroup(groupId).map { }
     }
 

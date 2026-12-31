@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import kotlinx.coroutines.withContext
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
@@ -92,6 +94,37 @@ class MailboxSyncTest {
     private suspend fun owedTypes(device: String = "d1") = database.deviceDao().syncItemsOf(device).map { JSONObject(it.item).let { item -> item.getString("t") + item.optString("conv").let { conv -> if (conv.isEmpty()) "" else " $conv" } } }
 
     private fun applier(routes: SyncRoutes) = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, routes) { _, _ -> }
+
+    @Test
+    fun `the delete of a chat that did not go leaves from its mailbox after a restart`() = runTest {
+        pairWith(otherIsMain = false)
+        val mapped = mutableMapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))
+        wire.held += "did:mb:theirs1"
+        val before = outbox(Routes(mapped))
+        before.chatDeleting("c1")
+        mapped.clear()
+        before.chatDeleted("c1")
+        wire.sent.clear()
+        wire.held.clear()
+
+        outbox(Routes(mapped)).fromMailbox("did:mb:ours1", queuedBy = now)
+
+        assertEquals(listOf(Triple("did:mb:ours1", "did:mb:theirs1", false)), wire.sent.map { Triple(it.from, it.to, it.dial) })
+        assertTrue("\"via\"" !in JSONObject(wire.sent.single().envelope).get("body").toString())
+        assertTrue(owedTypes().isEmpty())
+    }
+
+    @Test
+    fun `what a frame of another mailbox caused writes no link pair, and dials none`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+
+        withContext(MailboxReach("did:mb:ours1")) { outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.UNLINK))) }
+        assertTrue(wire.sent.isEmpty())
+
+        withContext(MailboxReach("did:mb:link")) { outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.LEFT))) }
+        assertEquals(listOf("did:mb:link" to false), wire.sent.map { it.from to it.dial })
+    }
 
     @Test
     fun `at Maximum a chat's item waiting for its mailbox is not owed over the link pair`() = runTest {

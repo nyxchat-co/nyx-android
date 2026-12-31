@@ -578,10 +578,12 @@ class DidRebindSender @Inject constructor(
                     row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
                     now >= row.oldCloseAt -> if (mayWrite() && sendToContact(conversation.id, move, peer)) markSent(move, now, group = false)
                 }
-                row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now)
+                row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now, mayWrite)
                 row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (mayWrite() && sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
                 row.confirmedAt == 0L && !wanted && now - row.rebindSentAt >= ABANDON_AFTER_MS -> undo(move)
                 // A chat that moved to a mailbox while the level fell is moved back in its turn, so its old DID is not kept open for days
+                // The old DID keeps its sessions until the contact's linked devices heard of the move, for so long
+                row.confirmedAt != 0L && now - row.confirmedAt < HOLD_OLD_MS && registry.owesTell(conversation.id) -> if (mayWrite()) tellOwed(conversation.id, move, peer)
                 row.confirmedAt != 0L && !move.back && !maximum && row.oldCloseAt > now + HASTEN_MAX_MS -> registry.setCloseAt(move.link, now + spreadMs(HASTEN_MIN_MS, HASTEN_MAX_MS))
                 row.confirmedAt != 0L && now >= row.oldCloseAt && !(move.back && owesFrames(move.link)) -> closeOld(move)
             }
@@ -662,7 +664,8 @@ class DidRebindSender @Inject constructor(
     }
 
     /** Whether a frame is still owed from [did]: a chat delete, a group leave or a group remove must leave on its link first. */
-    private suspend fun owesFrames(did: String): Boolean = chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did)
+    private suspend fun owesFrames(did: String): Boolean =
+        chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did) || registry.owesSync(did)
 
     /** A rebind mailbox that stayed unfinished for a day is no rebind: its chat stays on the old DID and the mailbox is closed. */
     private suspend fun letGoWhenStuck(row: MailboxEntity, now: Long) {
@@ -676,7 +679,14 @@ class DidRebindSender @Inject constructor(
         }
     }
 
-    private suspend fun confirm(conversation: Conversation, move: Move, now: Long) {
+    /** Sends the contact's linked devices the rebind [confirm] put off. */
+    private suspend fun tellOwed(conversationId: String, move: Move, peer: String) {
+        val envelope = rebindEnvelope(move.old, peer, move.new) ?: return
+        tellDevices(move, peer, envelope)
+        registry.setOwedTell(conversationId, false)
+    }
+
+    private suspend fun confirm(conversation: Conversation, move: Move, now: Long, mayWrite: () -> Boolean) {
         val (old, new) = move.old to move.new
         val peer = conversation.peerDid() ?: return
         // Built before the lists move on, so the copies carry the list of this move
@@ -691,8 +701,11 @@ class DidRebindSender @Inject constructor(
         pay.moveMarks(peer, old, if (move.back) null else new)
         // What we sent from the old DID after the contact moved was dropped there; the new session carries it again
         naviaRepository.oweRatchetResend(new, peer)
-        // The move can no longer be given up, so the contact's linked devices follow it now, while the old DID still has its sessions
-        envelope?.let { tellDevices(move, peer, it) }
+        // The move can no longer be given up, so the contact's linked devices follow it now, while the old DID still has its sessions.
+        // At Maximum that writes a mailbox, so it takes a turn: several chats answered at once would be written in one beat
+        if (devices.linkedOf(peer).isNotEmpty()) {
+            if (mayWrite()) envelope?.let { tellDevices(move, peer, it) } else registry.setOwedTell(conversation.id, true)
+        }
         settleMainSocket.get()()
         Logger.i(TAG, if (move.back) "A chat moved back to the main account" else "A chat moved to its mailbox")
     }
