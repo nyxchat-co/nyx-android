@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
-import kotlinx.coroutines.withTimeoutOrNull
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
@@ -17,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import com.nyx.nyxchat.domain.model.Result as DomainResult

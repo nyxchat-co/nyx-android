@@ -1,9 +1,8 @@
 package com.nyx.nyxchat.ui.selection
 
-import kotlinx.coroutines.test.advanceTimeBy
-import com.nyx.nyxchat.constants.AppConstants
 import android.util.Log
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
@@ -22,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest

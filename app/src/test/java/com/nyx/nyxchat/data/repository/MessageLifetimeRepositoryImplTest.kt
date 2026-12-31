@@ -1,10 +1,5 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.domain.sync.SyncWire
-import com.nyx.nyxchat.domain.sync.SyncItem
-import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
-import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
-import org.json.JSONObject
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -16,6 +11,8 @@ import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageReactionEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -28,8 +25,11 @@ import com.nyx.nyxchat.domain.repository.ControlOutcome
 import com.nyx.nyxchat.domain.repository.ExpiryResult
 import com.nyx.nyxchat.domain.repository.ViewOnceOpen
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

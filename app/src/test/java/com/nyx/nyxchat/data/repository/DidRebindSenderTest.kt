@@ -41,9 +41,9 @@ import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest

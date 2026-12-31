@@ -1,8 +1,5 @@
 package com.nyx.nyxchat.ui.groupmembers
 
-import kotlinx.coroutines.CoroutineScope
-import kotlin.random.Random
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import com.nyx.nyxchat.R
@@ -21,12 +18,14 @@ import com.nyx.nyxchat.domain.model.GroupInviteStatus
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.util.LogCapture
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -47,6 +46,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /**
  * Tests for the group member picker: who shows up as a candidate, how selection and search

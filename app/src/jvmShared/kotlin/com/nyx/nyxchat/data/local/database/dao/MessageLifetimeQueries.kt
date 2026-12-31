@@ -1,9 +1,9 @@
 package com.nyx.nyxchat.data.local.database.dao
 
-import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import androidx.room.Query
 import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.domain.model.Conversation
 import kotlinx.coroutines.flow.Flow
 

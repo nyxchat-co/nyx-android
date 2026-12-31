@@ -1,11 +1,11 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
-import org.mockito.kotlin.inOrder
-import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.control.usecase.OwePeerProfileUseCase
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify

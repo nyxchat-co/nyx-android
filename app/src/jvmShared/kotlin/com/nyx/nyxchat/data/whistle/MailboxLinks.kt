@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.whistle
 
-import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.call.CallControlTypes
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -10,6 +9,7 @@ import com.nyx.nyxchat.data.tor.PowSolver
 import com.nyx.nyxchat.data.tor.TorBridgeStore
 import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorHold
+import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.websocket.InboundDeliveries
 import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.di.WebSocketScope
@@ -17,13 +17,13 @@ import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.RoutedFrame
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.whistle.MailboxLinkState
 import com.nyx.nyxchat.domain.whistle.MailboxReach
-import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.model.WhistleLinkState
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger

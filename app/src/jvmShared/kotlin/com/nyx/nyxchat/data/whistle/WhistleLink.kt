@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.whistle
 
-import com.nyx.nyxchat.domain.whistle.catchUpGap
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -23,6 +22,7 @@ import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.ControlResult.NotSent.Reason
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
+import com.nyx.nyxchat.domain.whistle.catchUpGap
 import com.nyx.nyxchat.domain.whistle.model.WhistleLinkState
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException

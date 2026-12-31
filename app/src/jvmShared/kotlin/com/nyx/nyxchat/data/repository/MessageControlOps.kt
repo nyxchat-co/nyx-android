@@ -46,7 +46,6 @@ internal object MessageControlOps {
     /** How many wire ids one read of the queued copies names: each is bound twice, and SQLite takes 999 variables. */
     private const val COPY_CHUNK = 400
 
-
     /** How long a parked op waits for its message, matching the journal's retention window. */
     const val PARKED_RETENTION_MS = 31L * 24 * 60 * 60 * 1000
 

@@ -1,13 +1,10 @@
 package com.nyx.nyxchat.ui.groupmembers
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.CoroutineScope
-import com.nyx.nyxchat.di.ApplicationScope
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
@@ -15,6 +12,7 @@ import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.GroupInviteStanding
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
@@ -22,7 +20,9 @@ import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

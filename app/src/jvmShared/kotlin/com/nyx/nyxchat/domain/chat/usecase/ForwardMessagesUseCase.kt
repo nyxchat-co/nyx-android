@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
@@ -16,6 +15,7 @@ import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

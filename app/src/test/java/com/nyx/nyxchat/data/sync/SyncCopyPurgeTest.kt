@@ -1,7 +1,5 @@
 package com.nyx.nyxchat.data.sync
 
-import org.junit.Assert.assertTrue
-import com.nyx.nyxchat.domain.control.MessageEditFrame
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -12,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.repository.MessageControlOps
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
+import com.nyx.nyxchat.domain.control.MessageEditFrame
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -23,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith

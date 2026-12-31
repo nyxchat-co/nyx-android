@@ -1,11 +1,6 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlin.random.Random
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.ForwardAttachmentRepository
 import com.nyx.nyxchat.domain.chat.ForwardRules
@@ -21,8 +16,12 @@ import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +39,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /**
  * [ForwardMessagesUseCase]: what is refused before anything is sent, and what each chat gets: new

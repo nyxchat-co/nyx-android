@@ -1,8 +1,8 @@
 package com.nyx.nyxchat.domain.control.handler
 
-import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkFrames
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncFrameApplier
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.utils.logging.Logger

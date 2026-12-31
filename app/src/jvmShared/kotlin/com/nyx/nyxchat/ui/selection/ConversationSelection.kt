@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.ui.selection
 
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.annotation.StringRes
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.di.ApplicationScope
@@ -20,6 +19,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.hidden.SecretCodeError

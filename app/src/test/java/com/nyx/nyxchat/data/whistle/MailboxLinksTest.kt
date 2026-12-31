@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.whistle
 
-import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.CallTokenKat
 import com.nyx.nyxchat.constants.AppConstants
@@ -19,6 +18,7 @@ import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
+import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
 import com.nyx.nyxchat.domain.websocket.model.DidClass

@@ -664,8 +664,7 @@ class DidRebindSender @Inject constructor(
     }
 
     /** Whether a frame is still owed from [did]: a chat delete, a group leave or a group remove must leave on its link first. */
-    private suspend fun owesFrames(did: String): Boolean =
-        chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did) || registry.owesSync(did)
+    private suspend fun owesFrames(did: String): Boolean = chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did) || registry.owesSync(did)
 
     /** A rebind mailbox that stayed unfinished for a day is no rebind: its chat stays on the old DID and the mailbox is closed. */
     private suspend fun letGoWhenStuck(row: MailboxEntity, now: Long) {

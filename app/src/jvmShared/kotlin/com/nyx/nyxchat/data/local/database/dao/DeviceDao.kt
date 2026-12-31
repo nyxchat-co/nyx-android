@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.local.database.dao
 
-import com.nyx.nyxchat.domain.model.Conversation
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -15,6 +14,7 @@ import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.domain.model.Conversation
 
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
 @Dao

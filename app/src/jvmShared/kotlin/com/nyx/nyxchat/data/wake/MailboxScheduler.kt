@@ -1,7 +1,7 @@
 package com.nyx.nyxchat.data.wake
 
-import com.nyx.nyxchat.domain.whistle.catchUpGap
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.whistle.catchUpGap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

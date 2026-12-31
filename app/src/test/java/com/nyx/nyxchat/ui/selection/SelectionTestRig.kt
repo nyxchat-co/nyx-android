@@ -1,7 +1,5 @@
 package com.nyx.nyxchat.ui.selection
 
-import kotlin.random.Random
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
@@ -13,6 +11,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.Result
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
@@ -22,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.random.Random
 
 /**
  * The collaborators of a list's [ConversationSelection], mocked, and a real

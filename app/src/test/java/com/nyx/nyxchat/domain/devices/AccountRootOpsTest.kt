@@ -1,7 +1,5 @@
 package com.nyx.nyxchat.domain.devices
 
-import kotlin.random.Random
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
@@ -14,6 +12,7 @@ import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.User
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +27,7 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.random.Random
 
 /** What the main device does for a linked one: the code it takes (a word code, or the text of a contact's QR code or invite link) and the group invites it sends. */
 @RunWith(RobolectricTestRunner::class)

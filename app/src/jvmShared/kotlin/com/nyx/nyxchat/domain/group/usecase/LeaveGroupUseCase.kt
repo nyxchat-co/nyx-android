@@ -1,7 +1,7 @@
 package com.nyx.nyxchat.domain.group.usecase
 
-import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject

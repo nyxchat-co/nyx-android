@@ -1,8 +1,8 @@
 package com.nyx.nyxchat.data.whistle
 
-import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.data.wake.MailboxActivity
 import com.nyx.nyxchat.data.wake.MailboxDialer
+import com.nyx.nyxchat.domain.storage.StorageClock
 import javax.inject.Inject
 import javax.inject.Singleton
 
