@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.local.database.mapper
 
+import com.google.gson.annotations.SerializedName
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.lang.reflect.Modifier
 
 /**
  * Unit tests for [ConversationMapper].
@@ -155,6 +157,33 @@ class ConversationMapperTest {
 
         // Then
         assertEquals(ConversationMapper.toEntity(conversation).participants, serialized)
+    }
+
+    @Test
+    fun `should write the names every platform reads, spelled out on each field so a release build keeps them`() {
+        assertEquals(
+            """[{"userId":"$WHISTLE_DID","displayName":"","role":"MEMBER","joinedAt":0,"isCurrentUser":true},""" +
+                """{"userId":"$OPENER_DID","displayName":"Demo News","avatarUrl":"$LOGO_URL","role":"MEMBER","joinedAt":0,"isCurrentUser":false}]""",
+            ConversationMapper.serializeParticipants(whistle().participants),
+        )
+        for (field in ConversationMapper.ParticipantData::class.java.declaredFields.filterNot { it.isSynthetic || Modifier.isStatic(it.modifiers) }) {
+            assertEquals(field.name, field.getAnnotation(SerializedName::class.java)?.value)
+        }
+    }
+
+    @Test
+    fun `should read the rows a release build wrote under the letters R8 gave the fields`() {
+        // As 1.0.2 wrote them, then as a build that had kept the avatar does, without one and with one
+        val dropped = """[{"a":"$WHISTLE_DID","b":"","c":"OWNER","d":7,"e":true},{"a":"$OPENER_DID","b":"Ana","c":"MEMBER","d":8,"e":false}]"""
+        val kept = """[{"a":"$WHISTLE_DID","b":"","d":"OWNER","e":7,"f":true},{"a":"$OPENER_DID","b":"Ana","c":"$LOGO_URL","d":"MEMBER","e":8,"f":false}]"""
+        val us = Participant(WHISTLE_DID, "", null, ParticipantRole.OWNER, 7L, true)
+        val ana = Participant(OPENER_DID, "Ana", null, ParticipantRole.MEMBER, 8L, false)
+
+        fun read(column: String) = ConversationMapper.toDomainModel(ConversationMapper.toEntity(whistle()).copy(participants = column)).participants
+
+        assertEquals(listOf(us, ana), read(dropped))
+        assertEquals(listOf(us, ana.copy(avatarUrl = LOGO_URL)), read(kept))
+        assertEquals(listOf(WHISTLE_DID), ConversationMapper.currentUserIds(dropped))
     }
 
     private fun whistle() = Conversation(
