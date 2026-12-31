@@ -227,6 +227,9 @@ class CallRuntime @Inject constructor(
 
     override suspend fun handle(event: CallEvent): Boolean = manager.handle(event)
 
+    /** For the notification's Decline, whose broadcast must not finish, and let the process be frozen, with the post under way. */
+    suspend fun awaitRingDismiss() = manager.awaitRingDismiss()
+
     override suspend fun claim(ringId: Long): GenericRingPort.Ring? = manager.claim(ringId)
 
     override suspend fun besideStart(): GenericRingPort.Ring? = manager.besideStart()

@@ -286,18 +286,31 @@ class CallManager(
             else -> return false
         }
         if (record == null) return false
-        // Sent only while the keys are open: a decline from the generic ring without keys sends nothing.
+        // A signed decline needs the offer: a decline from the generic ring sends no call signal.
         return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = CallEndReason.DECLINED)
     }
 
     /**
-     * Tells the caller whose wake rang that it was declined, which no signed decline can while the keys are closed
-     * (`docs/protocols/calls.md`, "Ring dismiss"). Only for a ring that was not answered, and once.
+     * Tells the caller whose wake rang that it was declined, which no signed decline can before the offer is read
+     * (`docs/protocols/calls.md`, "Ring dismiss"), whether the keys are still open or not. Only for a ring that was not
+     * answered, and once.
      */
     private fun dismissRing() {
         val ring = rings.up ?: return
-        if (environment.keysOpen() || ring.claimed || ring.consent.answered) return
-        ring.takeDismiss()?.let { emit(CallEffect.DismissRing(it)) }
+        if (ring.claimed || ring.consent.answered) return
+        ring.takeDismiss()?.let {
+            dismissing = it
+            emit(CallEffect.DismissRing(it))
+        }
+    }
+
+    /** The token of the last dismiss asked for, which whoever posts it wipes. */
+    @Volatile
+    private var dismissing: DismissToken? = null
+
+    /** Suspends until the dismiss asked for has been posted or given up; returns at once when none was asked for. */
+    suspend fun awaitRingDismiss() {
+        dismissing?.awaitWiped()
     }
 
     /** Someone who could open our ring's wake dismissed it. The peer did not sign that, so it is a ring timeout and never a decline. */

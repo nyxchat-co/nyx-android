@@ -41,15 +41,13 @@ interface PushRegistrationRepository {
     suspend fun unregisterOnMediator()
 
     /**
-     * Before the privacy level is raised: no registration asks for a ring dismiss from here on, and one that may hold it is
-     * registered again without it, or, when that is not ACKed, taken off (`docs/protocols/push.md`, "Registration"). Without a
-     * connection it returns at once, and the withdrawal goes with the next one; it waits for the answer no longer than one control
-     * request does. Never throws but a cancellation. Every call is matched by one [endRingDismissWithdrawal].
+     * Before the privacy level is raised, with the raise already said to be under way: a registration that may hold the ring
+     * dismiss is registered again without it, with the token or endpoint on record (`docs/protocols/push.md`, "Registration").
+     * It is taken off only where nothing could wake the phone or the mediator refuses the frame or the credential; any other
+     * failure leaves it owed. Without a connection it returns at once, and the withdrawal goes with the next one; it waits
+     * 3 s at most. Never throws but a cancellation.
      */
     suspend fun withdrawRingDismiss()
-
-    /** The raise that [withdrawRingDismiss] ran for is over, whether or not it happened. */
-    fun endRingDismissWithdrawal()
 
     /**
      * Whether a `push-unregister "*"` is still owed to the mediator: one that was asked for and not

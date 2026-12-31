@@ -12,6 +12,8 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.call.model.GroupHandOver
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1848,13 +1850,45 @@ class CallManagerPushRingTest {
     }
 
     @Test
+    fun `a decline of the generic ring posts the token while the keys are still open and no offer was read`() = runTest {
+        // Given - between leaving the app and the lock deadline, with no socket to read the offer over
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        device.environment.openKeys()
+        val token = token(1)
+        device.handle(wake(dismiss = token))
+
+        // When
+        device.handle(CallEvent.Decline)
+
+        // Then
+        assertEquals(listOf(token), device.dismissed())
+    }
+
+    @Test
+    fun `the wait for a dismiss ends only once whoever posts it has wiped the token`() = runTest {
+        // Given
+        val device = CallHarness(this)
+        lockedWithoutKeys(device)
+        val token = token(1)
+        device.handle(wake(dismiss = token))
+
+        // When
+        device.handle(CallEvent.Decline)
+        val wait = backgroundScope.launch { device.manager.awaitRingDismiss() }
+        runCurrent()
+
+        // Then
+        assertFalse(wait.isCompleted)
+        token.wipe()
+        runCurrent()
+        assertTrue(wait.isCompleted)
+    }
+
+    @Test
     fun `no other end of the ring posts a dismiss, and the token is wiped`() = runTest {
         data class Case(val name: String, val act: suspend CallHarness.() -> Unit)
         val cases = listOf(
-            Case("declined while the keys are open") {
-                environment.openKeys()
-                handle(CallEvent.Decline)
-            },
             Case("a hang-up, as the system and the app make one") { handle(CallEvent.HangUp) },
             Case("the system ended it") { handle(CallEvent.SystemEnded) },
             Case("it ran out") { advance(60_000) },

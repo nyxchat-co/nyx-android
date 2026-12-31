@@ -78,38 +78,43 @@ class SetPrivacyLevelUseCaseTest {
     }
 
     @Test
-    fun `a raise withdraws the ring dismiss before the level moves and ends the withdrawal after, and a lowering does neither`() = runTest {
-        val order = mutableListOf<String>()
-        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { order += "withdraw at ${routes.privacyLevel.value}" }
-        whenever(push.endRingDismissWithdrawal()).thenAnswer { order.add("end at ${routes.privacyLevel.value}") }
+    fun `a raise is under way from before the ring dismiss is withdrawn until the level has moved, and a lowering never is`() = runTest {
+        val seen = mutableListOf<String>()
+        fun note(step: String) {
+            seen += "$step at ${routes.privacyLevel.value}, under way ${routes.raiseUnderWay}"
+        }
+        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { note("withdraw") }
+        whenever(push.selectTransport()).doSuspendableAnswer { note("move") }
         routes.startAt(PrivacyLevel.STANDARD)
 
         useCase()(PrivacyLevel.TOR)
 
-        assertEquals(listOf("withdraw at STANDARD", "end at TOR"), order)
-        order.clear()
+        assertEquals(listOf("withdraw at STANDARD, under way true", "move at TOR, under way true"), seen)
+        assertFalse(routes.raiseUnderWay)
+        seen.clear()
         useCase()(PrivacyLevel.STANDARD)
-        assertEquals(emptyList<String>(), order)
+        assertEquals(listOf("move at STANDARD, under way false"), seen)
     }
 
     @Test
-    fun `a raise that fails or is left ends the withdrawal too`() = runTest {
+    fun `a raise that fails or is left is under way no longer`() = runTest {
         // Given - the push cannot be moved
         whenever(push.selectTransport()).thenThrow(IllegalStateException("no file"))
         routes.startAt(PrivacyLevel.STANDARD)
 
         assertEquals(PrivacyLevelResult.FAILED, useCase()(PrivacyLevel.TOR))
-        verify(push).endRingDismissWithdrawal()
+        assertFalse(routes.raiseUnderWay)
 
         // and - the screen is left while the withdrawal waits
         org.mockito.kotlin.reset(push)
         whenever(push.withdrawRingDismiss()).doSuspendableAnswer { CompletableDeferred<Unit>().await() }
         val change = launch { useCase()(PrivacyLevel.TOR) }
         runCurrent()
+        assertTrue(routes.raiseUnderWay)
         change.cancel()
         runCurrent()
 
-        verify(push).endRingDismissWithdrawal()
+        assertFalse(routes.raiseUnderWay)
         assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
     }
 

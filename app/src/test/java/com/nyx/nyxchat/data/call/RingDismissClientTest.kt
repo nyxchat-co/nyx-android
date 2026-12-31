@@ -115,6 +115,7 @@ class RingDismissClientTest {
             "Tor" to install(PrivacyLevel.TOR),
             "Maximum" to install(PrivacyLevel.MAXIMUM),
             "raised after the ring began" to install().also { it.route.setLevel(PrivacyLevel.TOR) },
+            "a raise under way" to install().also { it.route.isRaisePending = true },
             "push off" to install().also { install -> install.push.update { it.copy(on = false) } },
             "signing out" to install().also { install -> install.push.update { it.copy(currentKey = null, registeredDay = null, pendingLogoutCleanUp = true) } },
             "a logout's deletion owed" to install().also { install -> install.push.update { it.copy(pendingLogoutCleanUp = true) } },

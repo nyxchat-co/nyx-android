@@ -25,12 +25,12 @@ import javax.inject.Singleton
 
 /**
  * `POST /ring/v1/dismiss` on the mediator origin (`docs/protocols/calls.md`, "Ring dismiss"): the token of a ring that was declined
- * while the keys were closed, and nothing else. It runs before the PIN, so it is built from the pinned client, the level and the push
+ * before its offer was read, and nothing else. It runs before the PIN, so it is built from the pinned client, the level and the push
  * state alone: no database, no Navia, no socket.
  *
- * Nothing is looked up or sent unless, at that moment, the level reads as Standard, chosen, and this install still holds its push
- * registration: a sign-out and an erase drop it first. The request goes on a connection of its own, follows no redirect, is never
- * sent again and its answer is not read.
+ * Nothing is looked up or sent unless, at that moment, the level reads as Standard, chosen, with no raise under way, and this
+ * install still holds its push registration: a sign-out and an erase drop it first. The request goes on a connection of its own,
+ * follows no redirect, is never sent again and its answer is not read.
  */
 @Singleton
 class RingDismissClient @Inject constructor(
@@ -64,7 +64,7 @@ class RingDismissClient @Inject constructor(
     }
 
     private fun mayPost(): Boolean {
-        if (!route.isLevelChosen || route.level.value != PrivacyLevel.STANDARD) return false
+        if (!route.isLevelChosen || route.level.value != PrivacyLevel.STANDARD || route.isRaisePending) return false
         val state = push.read()
         return state.on && !state.pendingLogoutCleanUp && state.currentKey != null
     }

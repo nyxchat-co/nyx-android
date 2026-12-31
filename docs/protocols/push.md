@@ -54,9 +54,12 @@ optional `dismiss`.
 - `dismiss` says whether this phone takes the dismiss of a ring (see [calls](calls.md), "Ring dismiss"); absent means
   no, and `true` needs `ring` in `wakes`. The app sends `true` only while unlocked at the Standard level. It sends
   `false` only to withdraw an earlier `true`, which the mediator counts apart from other registrations. Before the
-  level is raised, the app sends the registration with `false` and waits for the ACK, at most as long as one control
-  request; where that is not ACKed, it sends `push-unregister "*"`. With no connection the raise does not wait: the
-  withdrawal goes with the next connection, and the phone posts no dismiss above Standard whatever the mediator holds.
+  level is raised, the app sends the registration with `false`, with the token or endpoint on record so that neither Google
+  nor the push app is asked for one, and waits for the ACK for 3 s at most; a restore that raises the level does the same.
+  Where the mediator refuses the frame or the credential (`invalid`, `forbidden`), or nothing could wake the phone, it sends
+  `push-unregister "*"`. Any other failure leaves the registration as it is and the withdrawal owed, to go with the next
+  registration; with no connection the raise does not wait at all. The phone posts no dismiss once a raise has begun,
+  whatever the mediator holds.
   The desktop app receives no wake and registers nothing.
 
 **`push-unregister`** body `session`, `platform`. `*` removes every registration and every wake type of the

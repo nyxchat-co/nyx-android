@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.data.push
 
 import com.nyx.nyxchat.TestNyxChatApplication
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
@@ -80,6 +79,7 @@ class PushRegistrarTest {
     private val appScope = CoroutineScope(dispatcher + SupervisorJob())
     private var today = DAY
     private var level = PrivacyLevel.STANDARD
+    private var raisePending = false
 
     private fun TestScope.registrar() = newPushRegistrar(
         control = control,
@@ -95,6 +95,7 @@ class PushRegistrarTest {
         gateway = gateway,
         endpointSignal = endpointSignal,
         level = { level },
+        raisePending = { raisePending },
     )
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
@@ -1190,6 +1191,7 @@ class PushRegistrarTest {
         control.pending = answer
 
         // When
+        raisePending = true
         val withdrawal = async { registrar.withdrawRingDismiss() }
         runCurrent()
 
@@ -1210,22 +1212,116 @@ class PushRegistrarTest {
 
         // and it did not happen after all: the registration says it takes one again
         control.sent.clear()
-        registrar.endRingDismissWithdrawal()
+        raisePending = false
         registrar.syncOnConnection()
         assertEquals(true, control.sent.single().members.get("dismiss"))
     }
 
     @Test
-    fun `should take the registration off when the mediator refuses the withdrawal`() = test {
-        val registrar = registeredWithDismiss()
-        control.answers += ControlResult.Nacked(NackCode.RATE_LIMITED, 60)
+    fun `should take the registration off when the mediator refuses the frame or the token`() = test {
+        for (code in listOf(NackCode.INVALID, NackCode.FORBIDDEN)) {
+            store.clear()
+            val registrar = registeredWithDismiss()
+            control.answers += ControlResult.Nacked(code, null)
 
+            raisePending = true
+            registrar.withdrawRingDismiss()
+            raisePending = false
+
+            assertEquals("$code", listOf(PushRegistrar.TYPE_REGISTER, PushRegistrar.TYPE_UNREGISTER), control.sent.map { it.type })
+            assertEquals("*", control.sent[1].members.getString("platform"))
+            assertFalse("$code", store.read().dismissHeld)
+            assertNull("$code", store.read().currentKey)
+        }
+    }
+
+    @Test
+    fun `should keep the registration and owe the withdrawal when it could not be made`() = test {
+        val failures: List<Pair<String, () -> Unit>> = listOf(
+            "rate limited" to { control.answers += ControlResult.Nacked(NackCode.RATE_LIMITED, 60) },
+            "unavailable" to { control.answers += ControlResult.Nacked(NackCode.UNAVAILABLE, 5) },
+            "stale session" to { control.answers += ControlResult.Nacked(NackCode.STALE_SESSION, null) },
+            "not answered" to { control.answers += ControlResult.TimedOut },
+            "connection lost" to { control.answers += ControlResult.ConnectionLost },
+            "not sent" to { control.answers += ControlResult.NotSent(ControlResult.NotSent.Reason.NAVIA_CLOSED) },
+            "any other exception" to { control.onSend = { throw IllegalStateException("broken") } },
+        )
+        for ((case, fail) in failures) {
+            store.clear()
+            control.onSend = {}
+            val registrar = registeredWithDismiss()
+            fail()
+
+            raisePending = true
+            registrar.withdrawRingDismiss()
+            raisePending = false
+
+            assertEquals(case, listOf(PushRegistrar.TYPE_REGISTER), control.sent.map { it.type })
+            assertTrue(case, store.read().dismissHeld)
+            assertEquals(case, DAY, store.read().registeredDay)
+            assertNotNull(case, store.read().currentKey)
+        }
+    }
+
+    @Test
+    fun `should withdraw with the token on record and ask Google nothing`() = test {
+        // Given - Google cannot be reached, and a fetch would delete the token first
+        val registrar = registeredWithDismiss()
+        val onRecord = store.read().token
+        tokenClient.calls.clear()
+        tokenClient.deleteFailure = IOException("blocked")
+        tokenClient.onFetch = { throw IOException("blocked") }
+        File(noBackupDir, "push/install_marker").delete()
+
+        // When
+        raisePending = true
         registrar.withdrawRingDismiss()
 
-        assertEquals(listOf(PushRegistrar.TYPE_REGISTER, PushRegistrar.TYPE_UNREGISTER), control.sent.map { it.type })
-        assertEquals("*", control.sent[1].members.getString("platform"))
+        // Then
+        val frame = control.sent.single()
+        assertEquals(PushRegistrar.TYPE_REGISTER, frame.type)
+        assertEquals(onRecord, frame.members.getString("token"))
+        assertEquals(false, frame.members.get("dismiss"))
+        assertEquals(emptyList<String>(), tokenClient.calls)
         assertFalse(store.read().dismissHeld)
-        assertNull(store.read().currentKey)
+    }
+
+    @Test
+    fun `should withdraw with the endpoint on record and ask the push app nothing`() = test {
+        // Given
+        control.listsCall = true
+        control.listsUnifiedPush = true
+        control.vapid = "vapid"
+        keystore.importDeviceKey(DevicePushKeySlot.A.alias, ByteArray(32) { 9 })
+        store.update {
+            it.copy(
+                transport = PushTransportKind.UNIFIED_PUSH,
+                token = "https://push.example/endpoint",
+                webPush = WebPushKeys("p256dh", "auth"),
+                vapid = "vapid",
+                currentKey = DevicePushKeySlot.A,
+                registeredDay = DAY,
+                registeredWakes = setOf(PushWakeType.MESSAGE, PushWakeType.RING),
+                dismissHeld = true,
+            )
+        }
+        gateway.failure = IllegalStateException("the push app is not asked")
+        val registrar = registrar()
+        advanceUntilIdle()
+        control.sent.clear()
+        gateway.calls.clear()
+
+        // When
+        raisePending = true
+        registrar.withdrawRingDismiss()
+
+        // Then
+        val frame = control.sent.single()
+        assertEquals("unifiedpush", frame.members.getString("platform"))
+        assertEquals("https://push.example/endpoint", frame.members.getString("endpoint"))
+        assertEquals(false, frame.members.get("dismiss"))
+        assertEquals(emptyList<String>(), gateway.calls)
+        assertFalse(store.read().dismissHeld)
     }
 
     @Test
@@ -1257,7 +1353,6 @@ class PushRegistrarTest {
 
         // and at the new level, the next connection withdraws it
         level = PrivacyLevel.TOR
-        registrar.endRingDismissWithdrawal()
         control.listsPush = true
         registrar.syncOnConnection()
         assertEquals(false, control.sent.single().members.get("dismiss"))
@@ -1265,15 +1360,16 @@ class PushRegistrarTest {
     }
 
     @Test
-    fun `should give up on a withdrawal nobody answers after the time of one control request, and keep it owed`() = test {
+    fun `should hold a raise back three seconds at most for a silent socket, and keep the withdrawal owed`() = test {
         val registrar = registeredWithDismiss()
         control.pending = CompletableDeferred()
         val start = testScheduler.currentTime
 
         registrar.withdrawRingDismiss()
 
-        assertEquals(AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS, testScheduler.currentTime - start)
+        assertEquals(3_000L, testScheduler.currentTime - start)
         assertTrue(store.read().dismissHeld)
+        assertNotNull(store.read().registeredDay)
     }
 
     @Test

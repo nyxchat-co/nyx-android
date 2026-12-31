@@ -59,8 +59,6 @@ class NoPush @Inject constructor() : PushRegistrationRepository, DistributorCons
     // A desktop is woken by no ring, so it never asks for a dismiss
     override suspend fun withdrawRingDismiss() = Unit
 
-    override fun endRingDismissWithdrawal() = Unit
-
     override suspend fun unregisterOnMediator() = Unit
 
     override suspend fun isUnregisterOwed(): Boolean = false

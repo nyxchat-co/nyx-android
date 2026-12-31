@@ -106,12 +106,13 @@ class SetPrivacyLevelUseCase @Inject constructor(
         val from = routes.privacyLevel.value
         if (from == target) return PrivacyLevelResult.APPLIED
         if (target < from) return move(from, target)
-        // A mediator that was told this phone takes a ring dismiss is told otherwise before the level moves
+        // Under way from here, so no ring dismiss is posted or asked for; a mediator told this phone takes one is told otherwise first
+        routes.setRaisePending(true)
         return try {
             pushRegistration.withdrawRingDismiss()
             move(from, target)
         } finally {
-            pushRegistration.endRingDismissWithdrawal()
+            routes.setRaisePending(false)
         }
     }
 
