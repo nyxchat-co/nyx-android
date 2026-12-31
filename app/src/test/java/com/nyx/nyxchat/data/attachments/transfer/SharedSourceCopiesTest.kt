@@ -11,7 +11,10 @@ import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -31,6 +34,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
@@ -164,6 +170,30 @@ class SharedSourceCopiesTest {
         assertEquals("a photo is re-encoded, a file is not", SOURCE, stored(SECOND).sourceUri)
         assertEquals("a whistle thread has its own geometry", SOURCE, stored(THIRD).sourceUri)
         assertEquals(setOf(stored(FIRST).localFile), filesOnDisk())
+    }
+
+    @Test
+    fun `should read the source once when two chats are prepared side by side`() = runBlocking {
+        val rows = listOf(picked(FIRST), picked(SECOND))
+        val opens = AtomicInteger()
+        val another = CountDownLatch(1)
+        // The first read is held until another one starts, or for long enough for one to have
+        sources.onOpen = { _, stream ->
+            if (opens.incrementAndGet() == 1) another.await(2, TimeUnit.SECONDS) else another.countDown()
+            stream
+        }
+        val files = AttachmentFileStore({ emptyList() }, Dispatchers.IO, { noBackupDir })
+
+        // Two lanes at once, as at Maximum, each with a preparer of its own
+        val outcomes = rows.map { row ->
+            async(Dispatchers.IO) { ItemPreparer(store, sources, files, cipher, ImageReencoder(), Thumbnailer(), FakeVideoTranscoder(), { true }, FixedMediaQuality(), Dispatchers.IO).prepare(row) }
+        }.awaitAll()
+
+        outcomes.forEach { assertTrue("$it", it is PrepareOutcome.Prepared) }
+        assertEquals(1, opens.get())
+        val prepared = listOf(stored(FIRST), stored(SECOND))
+        prepared.forEach { assertArrayEquals(it.id, content, decrypt(it)) }
+        assertEquals(prepared.map { it.localFile!! }.toSet(), filesOnDisk())
     }
 
     @Test

@@ -12,6 +12,8 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +32,23 @@ class TransferStore @Inject constructor(
     private val mailboxChats: MailboxChats = NoMailboxChats,
     private val linked: LinkedAccount = NoLinkedAccount,
 ) {
+    private class HeldSource {
+        val mutex = Mutex()
+        var holders = 0
+    }
+
+    /** The picked sources that preparations of this process hold or wait for; a source leaves with its last one. */
+    private val heldSources = mutableMapOf<String, HeldSource>()
+
+    /** Runs [block] once no other preparation holds the picked source [source]. */
+    suspend fun <T> holdingSource(source: String, block: suspend () -> T): T {
+        val held = synchronized(heldSources) { heldSources.getOrPut(source) { HeldSource() }.also { it.holders++ } }
+        try {
+            return held.mutex.withLock { block() }
+        } finally {
+            synchronized(heldSources) { if (--held.holders == 0) heldSources.remove(source) }
+        }
+    }
 
     /**
      * What is left to do for the `SENDING` messages, from [unfinished]. The note to self is counted
