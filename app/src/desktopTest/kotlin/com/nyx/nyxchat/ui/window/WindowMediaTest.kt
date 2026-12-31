@@ -25,6 +25,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
+import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -366,6 +368,32 @@ class WindowMediaTest {
             waitForIdle()
 
             onNodeWithText("Drop to send to Alex").assertExists()
+        }
+    }
+
+    @Test
+    fun `the composer of an open chat, which takes pictures, can be typed in`() {
+        val field = TextFieldState()
+        window({
+            WindowChatLook(alone = false) {
+                MessageInputSection(
+                    fieldState = field,
+                    onImagesReceived = {},
+                    onSendMessage = {},
+                    onEditLast = {},
+                    onScheduleClick = null,
+                    canSendDraft = false,
+                    characterLimit = null,
+                    isOverLimit = false,
+                    showTooLong = false,
+                    onFooterHeightChange = {},
+                    attachAvailability = AttachmentSendAvailability.Available,
+                )
+            }
+        }) {
+            onNode(hasSetTextAction()).performTextInput("Hello")
+
+            assertEquals("Hello", field.text.toString())
         }
     }
 
