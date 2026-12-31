@@ -381,6 +381,8 @@ class SyncOutbox internal constructor(
         if (scope == null || routes.perConversation() || flushJob?.isActive == true) return
         flushJob = scope.launch {
             delay(FLUSH_DEBOUNCE_MS)
+            // What is queued once this pass has read the queue needs a pass of its own
+            flushJob = null
             flush()
         }
     }

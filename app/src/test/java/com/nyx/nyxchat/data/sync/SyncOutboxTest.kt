@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
@@ -16,6 +17,7 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -187,6 +189,25 @@ class SyncOutboxTest {
         advanceTimeBy(2)
 
         assertEquals(listOf("read"), wire.sent.single().items.map { it.t })
+    }
+
+    @Test
+    fun `a read made while a frame is on its way leaves after a debounce of its own`() = runTest {
+        pairWith(otherIsMain = false)
+        val slow = object : ControlWire {
+            override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+                delay(SyncOutbox.FLUSH_DEBOUNCE_MS)
+                return wire.send(envelope, from, to, dial)
+            }
+        }
+        val prompt = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, slow, scope = backgroundScope) { now++ }
+
+        prompt.read(CONV, NOW)
+        advanceTimeBy(SyncOutbox.FLUSH_DEBOUNCE_MS + 1)
+        prompt.read("other", NOW)
+        advanceTimeBy(SyncOutbox.FLUSH_DEBOUNCE_MS * 3)
+
+        assertEquals(listOf(CONV, "other"), wire.sent.flatMap { it.items }.map { (it as SyncItem.Read).conv })
     }
 
     @Test
