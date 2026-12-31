@@ -119,7 +119,7 @@ class CallRuntime @Inject constructor(
     /** When each call was first written to the log, for the length `call.end` records. */
     private val callStarts = ConcurrentHashMap<CallId, Long>()
 
-    private val sendLanes = CallSendLanes(scope, { sender.send(it.peer, it.signal) }, ::reportSignal)
+    private val sendLanes = CallSendLanes(scope, { effect, mayBeOut -> sender.send(effect.peer, effect.signal, mayBeOut) }, ::reportSignal)
 
     init {
         scope.launch { manager.effects.collect(::carryOut) }

@@ -116,6 +116,14 @@ internal class CallRecord(
     var remoteUfrag: String? = null
     val remoteIceBuffer = ArrayDeque<CallSignal.Ice>()
 
+    /** The call is over: its offer and every candidate leave memory. A declined call that may still be answered has a copy filed. */
+    fun forgetOffer() {
+        offerSdp = null
+        callerIce.clear()
+        remoteIceBuffer.clear()
+        localCandidateBuffer.clear()
+    }
+
     // Renegotiation.
     /** Our own description counter: the offer and its answer were description 1. */
     var localRev: Long = 1L

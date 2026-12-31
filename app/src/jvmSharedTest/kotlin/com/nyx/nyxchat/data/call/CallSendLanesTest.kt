@@ -34,7 +34,7 @@ class CallSendLanesTest {
         val reports = mutableListOf<Pair<CallSignal, RelayOutcome>>()
         val lanes = CallSendLanes(
             TestScope(StandardTestDispatcher(testScheduler)),
-            send = { effect ->
+            send = { effect, _ ->
                 log += "send ${effect.signal.seq}"
                 try {
                     if (effect === offer) held.await() else RelayOutcome.Acked
@@ -59,13 +59,15 @@ class CallSendLanesTest {
     @Test
     fun `no end goes behind an answer the relay did not take`() = runTest {
         val answer = CallEffect.SendSignal(BOB, CallSignal.Answer(CallIds.LOW_ID, 1, 1L, CallMedia.AUDIO, "sdp"), answersRing = true)
-        class Row(val case: String, val outcome: RelayOutcome?, val hungUpWhileItGoes: Boolean, val sent: List<CallEffect.SendSignal>)
+        class Row(val case: String, val outcome: RelayOutcome?, val hungUpWhileItGoes: Boolean, val sent: List<CallEffect.SendSignal>, val written: Boolean = true)
         for (row in listOf(
             Row("taken, hung up while it goes", RelayOutcome.Acked, true, listOf(answer, end)),
             Row("perhaps taken, hung up while it goes", cancelled, true, listOf(answer, end)),
             Row("refused, hung up while it goes", skipped, true, listOf(answer)),
-            Row("no word from the relay, hung up while it goes", null, true, listOf(answer)),
+            Row("written, no word from the relay yet, hung up while it goes", null, true, listOf(answer, end)),
+            Row("never written, hung up while it goes", null, true, listOf(answer), written = false),
             Row("taken, hung up after", RelayOutcome.Acked, false, listOf(answer, ice, end)),
+            Row("perhaps taken, ended after", cancelled, false, listOf(answer, end)),
             Row("refused, ended after", skipped, false, listOf(answer)),
         )) {
             val held = CompletableDeferred<RelayOutcome>()
@@ -73,9 +75,11 @@ class CallSendLanesTest {
             val reports = mutableListOf<CallSignal>()
             val lanes = CallSendLanes(
                 TestScope(StandardTestDispatcher(testScheduler)),
-                send = { effect ->
+                send = { effect, mayBeOut ->
                     sent += effect
-                    if (effect === answer) held.await() else RelayOutcome.Acked
+                    if (effect !== answer) return@CallSendLanes RelayOutcome.Acked
+                    if (row.written) mayBeOut(true)
+                    held.await().also { if (it == skipped) mayBeOut(false) }
                 },
                 report = { effect, _ -> reports += effect.signal },
             )
@@ -105,7 +109,7 @@ class CallSendLanesTest {
         val sent = mutableListOf<CallEffect.SendSignal>()
         val lanes = CallSendLanes(
             TestScope(StandardTestDispatcher(testScheduler)),
-            send = { effect ->
+            send = { effect, _ ->
                 sent += effect
                 if (effect === answer) CompletableDeferred<RelayOutcome>().await() else RelayOutcome.Acked
             },
@@ -115,7 +119,6 @@ class CallSendLanesTest {
         lanes.submit(answer)
         runCurrent()
         lanes.submit(hangUp)
-        advanceTimeBy(5_001)
         runCurrent()
 
         assertEquals(listOf(answer, hangUp), sent)
@@ -128,7 +131,7 @@ class CallSendLanesTest {
         val sent = mutableListOf<CallEffect.SendSignal>()
         val lanes = CallSendLanes(
             TestScope(StandardTestDispatcher(testScheduler)),
-            send = { effect ->
+            send = { effect, _ ->
                 sent += effect
                 if (effect === otherOffer) held.await() else RelayOutcome.Acked
             },
@@ -153,7 +156,7 @@ class CallSendLanesTest {
         val reports = mutableListOf<CallSignal>()
         val lanes = CallSendLanes(
             TestScope(StandardTestDispatcher(testScheduler)),
-            send = { effect ->
+            send = { effect, _ ->
                 sent += effect.signal
                 if (effect === otherOffer) held.await() else RelayOutcome.Acked
             },

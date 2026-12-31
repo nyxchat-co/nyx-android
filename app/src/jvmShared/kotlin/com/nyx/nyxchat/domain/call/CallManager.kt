@@ -919,6 +919,8 @@ class CallManager(
             return true
         }
         if (record.peer.isSame(peer)) return offerFromCurrentPeer(record, peer, offer, deadline)
+        // Their newer call takes the place of a kept offer of this chat
+        filedOffers.remove(peer.conversationId)
         if (!ringSpam.admit(peer.conversationId, now)) return fileOffer(peer, offer, CallOutcome.MISSED, notify = false)
         // A waiting caller who calls again supersedes its own waiting ring, silently.
         waiting?.takeIf { it.peer.isSame(peer) }?.let { endWaiting(it, CallOutcome.MISSED, notify = false) }
@@ -1178,6 +1180,8 @@ class CallManager(
             DescriptionKind.ANSWER -> {
                 val seq = record.nextSeq()
                 record.answerSeq = seq
+                // Kept for a decline only, and there is none past here
+                record.callerIce.clear()
                 send(record, CallSignal.Answer(record.callId, seq, 1L, record.localMedia ?: CallMedia.AUDIO, sdp), answersRing = true)
             }
             DescriptionKind.RENEGOTIATION -> {
@@ -1433,7 +1437,8 @@ class CallManager(
      * media and every TURN username, marks `call_seen` and files the log row. A call-waiting ring
      * then becomes the ringing call when [promoteWaiting].
      *
-     * Whatever ends an incoming call before its answer has gone out, its caller is told nothing: [send] is dropped.
+     * Whatever ends an incoming call before its answer has gone out, its caller is told nothing: [send] is dropped. So is the
+     * `end` of a call that fails while the relay has not taken its answer; a hang-up of the person still goes out then.
      */
     private suspend fun endCall(
         record: CallRecord,
@@ -1445,8 +1450,9 @@ class CallManager(
         promoteWaiting: Boolean = true,
         logged: Boolean = true,
     ): Boolean {
-        val unanswered = record.direction == CallDirection.INCOMING && record.answerSeq == null
-        if (send != null && !unanswered) send(record, CallSignal.End(record.callId, record.nextSeq(), send))
+        val untold = record.direction == CallDirection.INCOMING &&
+            (record.answerSeq == null || (phase == CallPhase.ACCEPTING && send == CallEndReason.FAILED))
+        if (send != null && !untold) send(record, CallSignal.End(record.callId, record.nextSeq(), send))
         if (record.mediaStarted) emit(CallEffect.CloseMedia(record.callId))
         record.mintedUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.ourDid)) }
         record.mintedUsernames.clear()
@@ -1462,6 +1468,7 @@ class CallManager(
         ended = CallEnded(outcome, reason, failure)
         endedRecord = record
         lingering += record
+        record.forgetOffer()
         enter(CallPhase.ENDED, null)
         val next = waiting
         if (promoteWaiting && next != null) {
@@ -1485,6 +1492,7 @@ class CallManager(
         if (notify && !call.peer.muted) emit(CallEffect.NotifyMissedCall)
         waiting = null
         lingering += call
+        call.forgetOffer()
         cancel(Timer.WAITING)
     }
 
@@ -1795,10 +1803,10 @@ class CallManager(
     private companion object {
         const val TAG = "CallManager"
 
-        /** How much longer the caller rings than the callee. */
         /** How many callers' offers are kept at once: more than ring within one ring's time by chance. */
         const val MAX_FILED_OFFERS = 4
 
+        /** How much longer the caller rings than the callee. */
         const val ANSWERED_EXTRA_MS = CallConstants.CALLER_RING_TIMEOUT_MS - CallConstants.ANSWERABLE_OFFER_AGE_MS
 
         /** How often a timer re-reads the monotonic clock, so a deadline passed in deep sleep fires soon after waking. */

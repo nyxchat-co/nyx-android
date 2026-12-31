@@ -140,6 +140,38 @@ class CallSignalSenderTest {
     }
 
     @Test
+    fun `should say a signal may be with the relay from before its request is written until it is known not to be`() = runTest {
+        val offline = ControlResult.NotSent(ControlResult.NotSent.Reason.FEATURE_NOT_LISTED)
+        val refused = ControlResult.Nacked(NackCode.RATE_LIMITED, null)
+        class Case(val name: String, val answers: List<ControlResult>, val mayBeOut: Boolean)
+        for (case in listOf(
+            Case("taken", listOf(ControlResult.Acked), mayBeOut = true),
+            Case("never left", listOf(offline), mayBeOut = false),
+            Case("refused", listOf(refused), mayBeOut = false),
+            Case("no answer, then no way to send", listOf(ControlResult.TimedOut, offline), mayBeOut = true),
+            Case("no answer, then refused", listOf(ControlResult.ConnectionLost, refused), mayBeOut = true),
+        )) {
+            val control: MediatorControlClient = mock { on { connection } doReturn MutableStateFlow(null) }
+            val answers = ArrayDeque(case.answers)
+            val said = mutableListOf<Boolean>()
+            val whileWritten = mutableListOf<Boolean?>()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
+                whileWritten += said.lastOrNull()
+                answers.removeFirst()
+            }
+            whenever(links.owns(any())).thenReturn(false)
+            val navia: NaviaManager = mock()
+            whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+            whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+
+            CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, signal) { said += it }
+
+            assertEquals(case.name, List(case.answers.size) { true }, whileWritten)
+            assertEquals(case.name, case.mayBeOut, said.last())
+        }
+    }
+
+    @Test
     fun `should settle each answer of the mediator as the design says`() = runTest {
         assertEquals(RelayOutcome.Acked, outcomeOf(ControlResult.Acked).first)
         assertEquals("replayed means the first attempt went through", RelayOutcome.Acked, outcomeOf(ControlResult.Nacked(NackCode.REPLAYED, null)).first)

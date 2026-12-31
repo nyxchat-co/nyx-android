@@ -21,14 +21,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * awaited first, which cuts a dial, a funding or a backoff at once; a frame it already wrote stays ahead of the `end` on the
  * same socket. What is still queued for the call is never sent.
  *
- * The answer to a ring is not cut at once: its `end` goes only behind an answer the relay took, so that a caller whose
- * answer never got there is told nothing. The `end` waits [ANSWER_WAIT_MS] for it at most, beside the lane.
+ * The answer to a ring is not cut at once: its `end` waits [ANSWER_WAIT_MS] for the relay's word on it, beside the lane, and
+ * goes unless the answer never left or was refused, so that a caller whose answer never got there is told nothing. An
+ * answer may be with the relay from just before its request is written until the relay or the socket says it was not taken.
+ * The `end` of a call that connected does not wait.
  *
  * Every submitted signal is reported exactly once: with its outcome, or as failed when it was cancelled or skipped.
  */
 class CallSendLanes(
     scope: CoroutineScope,
-    private val send: suspend (CallEffect.SendSignal) -> RelayOutcome,
+    private val send: suspend (CallEffect.SendSignal, mayBeOut: (Boolean) -> Unit) -> RelayOutcome,
     private val report: suspend (CallEffect.SendSignal, RelayOutcome) -> Unit,
 ) {
     private val endEffects = Channel<CallEffect.SendSignal>(Channel.UNLIMITED)
@@ -37,8 +39,11 @@ class CallSendLanes(
     private val lock = Any()
     private val endedCalls = LinkedHashSet<CallId>()
 
-    /** Calls whose answer to the ring the relay has not taken, so far. */
+    /** Calls whose answer to the ring is not with the relay, as far as is known. */
     private val unanswered = LinkedHashSet<CallId>()
+
+    /** Calls whose answer to the ring the relay has not acknowledged: nothing follows it until the call connected. */
+    private val unacked = LinkedHashSet<CallId>()
     private var inFlight: InFlight? = null
 
     private class InFlight(val callId: CallId, val job: Job, val answersRing: Boolean)
@@ -46,7 +51,7 @@ class CallSendLanes(
     init {
         scope.launch {
             for (effect in endEffects) {
-                val answering = stopSending(effect.signal.callId)
+                val answering = stopSending(effect)
                 if (answering == null) {
                     deliver(effect)
                 } else {
@@ -62,11 +67,12 @@ class CallSendLanes(
                 var outcome: RelayOutcome = RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = true)
                 val job = synchronized(lock) {
                     val callId = effect.signal.callId
-                    // Behind a refused answer nothing goes either
-                    if (callId in endedCalls || (!effect.answersRing && callId in unanswered)) return@synchronized null
+                    // Behind an answer that may not be there nothing goes either, but for the `end` of a hang-up
+                    if (callId in endedCalls || (!effect.answersRing && !effect.connected && callId in unacked)) return@synchronized null
                     launch {
-                        outcome = send(effect)
-                        if (effect.answersRing && outcome.mayHaveArrived) synchronized(lock) { unanswered.remove(callId) }
+                        outcome = send(effect) { mayBeOut -> if (effect.answersRing) noteAnswer(callId, mayBeOut) }
+                        if (effect.answersRing && outcome.mayHaveArrived) noteAnswer(callId, mayBeOut = true)
+                        if (effect.answersRing && outcome == RelayOutcome.Acked) synchronized(lock) { unacked.remove(callId) }
                     }.also { inFlight = InFlight(callId, it, effect.answersRing) }
                 }
                 if (job == null) {
@@ -84,17 +90,26 @@ class CallSendLanes(
     }
 
     fun submit(effect: CallEffect.SendSignal) {
-        if (effect.answersRing) synchronized(lock) { unanswered.remember(effect.signal.callId) }
+        if (effect.answersRing) {
+            synchronized(lock) {
+                unanswered.remember(effect.signal.callId)
+                unacked.remember(effect.signal.callId)
+            }
+        }
         (if (effect.signal is CallSignal.End) endEffects else otherEffects).trySend(effect)
     }
 
-    /** Drops what is queued for [callId] and cuts what is going out, but for the answer to its ring, which is returned. */
-    private suspend fun stopSending(callId: CallId): Job? {
+    /**
+     * Drops what is queued for the call of [end] and cuts what is going out, but for the answer to its ring where the call
+     * never connected: that one is returned, to be waited for.
+     */
+    private suspend fun stopSending(end: CallEffect.SendSignal): Job? {
+        val callId = end.signal.callId
         val sending = synchronized(lock) {
             endedCalls.remember(callId)
             inFlight?.takeIf { it.callId == callId }
         }
-        if (sending?.answersRing == true) return sending.job
+        if (sending?.answersRing == true && !end.connected) return sending.job
         sending?.job?.cancelAndJoin()
         return null
     }
@@ -105,6 +120,10 @@ class CallSendLanes(
         if (size > MAX_KEPT_CALLS) remove(first())
     }
 
+    private fun noteAnswer(callId: CallId, mayBeOut: Boolean) {
+        synchronized(lock) { if (mayBeOut) unanswered.remove(callId) else unanswered.remember(callId) }
+    }
+
     private val RelayOutcome.mayHaveArrived: Boolean get() = this !is RelayOutcome.Failed || mayHaveBeenQueued
 
     private suspend fun deliver(effect: CallEffect.SendSignal) {
@@ -113,7 +132,7 @@ class CallSendLanes(
         }
         var outcome: RelayOutcome = RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = true)
         try {
-            outcome = send(effect)
+            outcome = send(effect) {}
         } finally {
             reportFinally(effect, outcome)
         }
@@ -122,10 +141,10 @@ class CallSendLanes(
     private suspend fun reportFinally(effect: CallEffect.SendSignal, outcome: RelayOutcome) = withContext(NonCancellable) { report(effect, outcome) }
 
     private companion object {
-        /** How many calls each of the two sets remembers; a call is seldom ended twice in a row of this length. */
+        /** How many calls each of these sets remembers; a call is seldom ended twice in a row of this length. */
         const val MAX_KEPT_CALLS = 16
 
-        /** An answer the relay takes is acknowledged well within this; one that is not holds no session any longer. */
+        /** An answer the relay takes is acknowledged well within this as a rule; a slower one holds no session any longer. */
         const val ANSWER_WAIT_MS = 5_000L
     }
 }

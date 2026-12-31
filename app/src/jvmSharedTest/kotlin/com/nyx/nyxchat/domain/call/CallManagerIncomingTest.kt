@@ -569,6 +569,12 @@ class CallManagerIncomingTest {
                 handle(CallEvent.IceServersGranted(lastGrantToken(), grant()))
                 handle(CallEvent.HangUp)
             },
+            Row("they called again since, as a second caller", answers = false, meanwhile = {
+                answerUntilActive(CallIds.OTHER_ID, CAROL)
+                receive(offer(CallIds.FOURTH_ID))
+                receive(CallSignal.End(CallIds.FOURTH_ID, 3, CallEndReason.CANCELLED))
+                handle(CallEvent.HangUp)
+            }),
             Row("another caller declined since", answers = true, meanwhile = {
                 receive(offer(CallIds.OTHER_ID), from = CAROL)
                 handle(CallEvent.Decline)
@@ -628,6 +634,70 @@ class CallManagerIncomingTest {
             val row = device.effects.filterIsInstance<CallEffect.LogCall>().last { it.entry.callId == callId }.entry
             assertEquals(case, CallOutcome.FAILED, row.outcome)
         }
+    }
+
+    @Test
+    fun `a call that fails while the relay has not taken its answer says nothing, a hang-up does`() = runTest {
+        class Row(val case: String, val told: List<CallEndReason>, val end: suspend CallHarness.() -> Unit)
+        val rows = listOf(
+            Row("no word from the relay", emptyList()) { handle(CallEvent.RelayFailed(callId, 1, CallFailure.NO_REPLY, mayHaveBeenQueued = true)) },
+            Row("refused", emptyList()) { handle(CallEvent.RelayFailed(callId, 1, CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)) },
+            Row("no ack in time", emptyList()) { advance(CallConstants.ANSWERABLE_OFFER_AGE_MS + CallConstants.CALLER_RING_TIMEOUT_MS) },
+            Row("the media fails", emptyList()) { handle(CallEvent.MediaFailed(callId)) },
+            Row("the caller offers again", emptyList()) { receive(offer(CallIds.OTHER_ID)) },
+            Row("hung up", listOf(CallEndReason.HANGUP)) { handle(CallEvent.HangUp) },
+        )
+        for (row in rows) {
+            // Given an answer handed to the relay
+            val device = CallHarness(this)
+            device.receive(offer(callId))
+            device.handle(CallEvent.Accept(CallMedia.AUDIO))
+            device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+            device.handle(CallEvent.LocalDescriptionReady(callId, device.lastOp(), sdp("ours")))
+
+            // When
+            row.end(device)
+
+            // Then
+            assertEquals(row.case, row.told, device.sent().filterIsInstance<CallSignal.End>().map { it.reason })
+        }
+    }
+
+    @Test
+    fun `no offer and no candidate stays in memory with a call that is over`() = runTest {
+        fun CallManager.ended(): List<CallRecord> {
+            fun field(name: String): Any? = CallManager::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this)
+            return listOfNotNull(field("endedRecord") as CallRecord?) + (field("lingering") as Collection<*>).filterIsInstance<CallRecord>()
+        }
+        val theirs = CallSignal.Ice(callId, 2, "peer", listOf(candidate(1)), complete = false)
+        val overs = listOf<Pair<String, suspend CallHarness.() -> Unit>>(
+            "declined" to { handle(CallEvent.Decline) },
+            "declined as a second caller" to {
+                handle(CallEvent.DeclineWaiting)
+            },
+        )
+        for ((case, over) in overs) {
+            val device = CallHarness(this)
+            if (case != "declined") device.answerUntilActive(CallIds.OTHER_ID, CAROL)
+            device.receive(offer(callId))
+            device.receive(theirs)
+
+            device.over()
+
+            val records = device.manager.ended().filter { it.callId == callId }
+            check(records.isNotEmpty()) { case }
+            assertTrue(case, records.all { it.offerSdp == null && it.callerIce.isEmpty() && it.remoteIceBuffer.isEmpty() })
+        }
+
+        // Nor with the one that is on: the caller's candidates were only kept for a decline
+        val device = CallHarness(this)
+        device.receive(offer(callId))
+        device.receive(theirs)
+        device.handle(CallEvent.Accept(CallMedia.AUDIO))
+        device.handle(CallEvent.IceServersGranted(device.lastGrantToken(), grant()))
+        device.handle(CallEvent.LocalDescriptionReady(callId, device.lastOp(), sdp("ours")))
+        val current = CallManager::class.java.getDeclaredField("current").apply { isAccessible = true }.get(device.manager) as CallRecord
+        assertEquals(emptyList<CallSignal.Ice>(), current.callerIce)
     }
 
     @Test

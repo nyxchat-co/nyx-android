@@ -192,9 +192,10 @@ the next at once; those after it wait as always.
   here. Until the ring's deadline, 60 s once "Answer" was tapped, the callee keeps a declined offer it has read, with the caller's
   candidates, in memory: a call back
   meets it (see "Glare"), the same offer and its wake ring nothing and post no notice, and a mailbox link stays open as long as for
-  a missed ring. One offer is kept per chat and four in all, the oldest going first; a lock or a closed session drops them, and
-  nothing is kept of a decline made on a locked app. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
-  was tapped and before the answer has gone out is filed as failed here, and the caller is told nothing either. A decline is
+  a missed ring. One offer is kept per chat and four in all, the oldest going first; a newer offer of the chat takes its
+  place, a lock or a closed session drops them, and nothing is kept of a decline made on a locked app. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
+  was tapped and before the relay has taken the answer is filed as failed here, and the caller is told nothing either; only a
+  hang-up of the person sends its `end` then. No candidate follows an answer the relay has not acknowledged. A decline is
   not told to the caller or to a group. The server that carries the connection may still infer it from when the phone goes
   offline.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
@@ -314,9 +315,9 @@ The desktop app shares a screen or one window; the phones only view it.
   once (`CallSendLanes`). An `end` never overtakes a signal of its own call, as the mediator refuses a non-ring relay
   before the callee took the ring and the offer would then ring with its `end` lost: the send of that call still going
   out is cancelled and awaited first, and what is still queued for it is dropped. A frame already written stays ahead of
-  the `end` on the same socket. The answer to a ring is the exception: the `end` behind it waits up to 5 s and goes only
-  if the relay took the answer, or may have, or the call had connected, so that a caller whose answer never got there is told
-  nothing.
+  the `end` on the same socket. The answer to a ring is the exception: the `end` behind it waits up to 5 s for the relay's
+  word, and goes unless the answer never left or was refused, so that a caller whose answer never got there is told nothing.
+  The `end` of a call that had connected does not wait.
 - A ring wake in the foreground with a usable session and no offer redials after 5 s. During an engaged call the
   app may redial in the background, under the foreground service; outside a call nothing dials in the background.
 - Do Not Disturb and a chat mute are absolute: nothing makes a sound through them, whatever exceptions the user
