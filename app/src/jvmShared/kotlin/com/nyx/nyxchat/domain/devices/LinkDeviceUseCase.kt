@@ -240,7 +240,7 @@ class LinkDeviceUseCase @Inject constructor(
         if (current.get()?.id != device.id) return
         _stage.compareAndSet(LinkStage.WAITING, LinkStage.PREPARING)
         // The new device may lower no further than this one, so it is told the level. Queued first: the snapshot's send takes it along
-        sync.settingsChanged(level = env.level().name.lowercase(Locale.ROOT))
+        sync.levelByItself(env.level().name.lowercase(Locale.ROOT))
         // A mark that stays as it was only costs the link when the process ends before the device is on a list
         val queued = snapshots.send(device.id) { if (current.get()?.id == device.id) mark(device, sent = true) }
         if (!queued) {

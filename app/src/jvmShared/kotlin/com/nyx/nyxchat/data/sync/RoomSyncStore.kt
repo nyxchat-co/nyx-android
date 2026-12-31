@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
@@ -103,20 +104,25 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun applySettings(item: SyncItem.Settings) {
         item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
-        val wanted = levelNamed(item.level) ?: return
-        val use = privacyLevel.get()
-        if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
+        // Also one no higher than ours: the follower raises nothing for it, and keeps it where ours is a guess or was never written
+        levelNamed(item.level)?.let { takeOver(it) }
     }
 
     override suspend fun takeMainLevel(level: String, rev: Long) {
         val told = levelNamed(level) ?: return
         // The follower compares with our own level, where no change of the person's can land meanwhile
-        if (mainLevel.remember(told, rev)) privacyLevel.get().takeOver(told)
+        if (mainLevel.remember(told, rev)) takeOver(told)
+    }
+
+    /** Takes [level] over; [LevelNotTaken] when it is not in force and stored, so the item that carried it does not count as applied. */
+    private suspend fun takeOver(level: PrivacyLevel) {
+        if (privacyLevel.get().takeOver(level).leftUndone) throw LevelNotTaken()
     }
 
     override suspend fun tellLevel() = privacyLevel.get().tellInForce()
 
-    private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    /** An iPhone says "medium" for what this app says "tor", as both do in a link code, so both are read. */
+    private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LinkCodec.levelOf(name)
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
         val type = inner.optString("type")
