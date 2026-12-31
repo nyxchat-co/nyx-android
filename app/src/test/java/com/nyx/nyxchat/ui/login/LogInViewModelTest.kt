@@ -631,6 +631,191 @@ class LogInViewModelTest {
         assertEquals("", viewModel.typedPin)
     }
 
+    @Test
+    fun `a tap's cipher that comes while the PIN is checked raises no prompt`() = runTest {
+        val check = CompletableDeferred<ValidatePinUseCase.Result>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer { check.await() }
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.held = CompletableDeferred()
+        viewModel.requestBiometricAuthentication()
+        runCurrent()
+
+        viewModel.onPinChange(PIN)
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        check.complete(ValidatePinUseCase.Result.InvalidPin)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a tap's cipher that comes while a PIN waits for the phone's own raises no prompt`() = runTest {
+        whenever(validatePinUseCase.invoke(any())).thenReturn(ValidatePinUseCase.Result.Error(ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED))
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.held = CompletableDeferred()
+        viewModel.requestBiometricAuthentication()
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phoneUnlockDue)
+
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a tap's cipher that comes after the PIN opened Nyx raises no prompt`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.held = CompletableDeferred()
+        viewModel.requestBiometricAuthentication()
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a refusal that comes after the PIN opened Nyx brings no second try`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.held = CompletableDeferred()
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        viewModel.loadUserData(onCallPad = true)
+        runCurrent()
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loginSuccess)
+
+        vault.held?.complete(Unit)
+        runCurrent()
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(1, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `the prompt that follows an expired one stays off a PIN being checked`() = runTest {
+        val check = CompletableDeferred<ValidatePinUseCase.Result>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer { check.await() }
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(onCallPad = true)
+        advanceUntilIdle()
+        vault.unlockResult = BiometricVault.UnlockResult.EXPIRED
+        val opening = CompletableDeferred<Unit>()
+        vault.held = opening
+        viewModel.onBiometricSuccess(vault.cipher)
+        runCurrent()
+        val nextCipher = CompletableDeferred<Unit>()
+        vault.held = nextCipher
+        opening.complete(Unit)
+        runCurrent()
+
+        viewModel.onPinChange(PIN)
+        runCurrent()
+        nextCipher.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, vault.prepareUnlockCalls)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertFalse(viewModel.uiState.value.biometricRetry)
+        check.complete(ValidatePinUseCase.Result.InvalidPin)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a dismissed prompt of the second try does not open again as the screen loads again`() = runTest {
+        val viewModel = refusedAtLoad()
+        vault.prepared = null
+        advanceUntilIdle()
+        viewModel.onBiometricCancelled()
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a dismissed prompt of the second try does not open again as the call pad's phone locks and unlocks`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        viewModel.loadUserData(onCallPad = true)
+        runCurrent()
+        vault.prepared = null
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+        viewModel.onBiometricCancelled()
+
+        phone.locked.value = true
+        advanceUntilIdle()
+        phone.locked.value = false
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `the call's pad has a second try again after the phone was locked`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        viewModel.loadUserData(onCallPad = true)
+        advanceUntilIdle()
+        assertEquals(2, vault.prepareUnlockCalls)
+
+        phone.locked.value = true
+        advanceUntilIdle()
+        phone.locked.value = false
+        advanceUntilIdle()
+
+        assertEquals(4, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `an invalidated key is put away whole, whatever drops the second try that found it`() = runTest {
+        val turningOff = CompletableDeferred<Unit>()
+        whenever(setBiometricsEnabled.invoke(any())).doSuspendableAnswer {
+            turningOff.await()
+            SetBiometricsEnabledUseCase.Result.Success
+        }
+        val viewModel = refusedAtLoad()
+        vault.prepared = BiometricVault.UnlockCipher.Invalidated
+        advanceUntilIdle()
+
+        viewModel.onPinChange("1")
+        turningOff.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, vault.removed)
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        assertEquals(INVALIDATED_NOTICE, viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a key that has to be made again is not offered, on this screen or as it loads again`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        vault.unlockResult = BiometricVault.UnlockResult.NOT_AUTHENTICATED
+        viewModel.onBiometricSuccess(vault.cipher)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+
+        viewModel.rearmBiometricPrompt()
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(1, vault.prepareUnlockCalls)
+    }
+
     /** A login screen whose first cipher the Keystore refused, with the second try still to come. */
     private suspend fun TestScope.refusedAtLoad(): LogInViewModel = viewModel(profileWithBiometrics(enabled = true)).also {
         vault.prepared = BiometricVault.UnlockCipher.Unavailable

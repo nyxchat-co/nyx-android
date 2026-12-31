@@ -29,6 +29,7 @@ import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.crypto.Cipher
 import javax.inject.Inject
 
@@ -152,8 +154,8 @@ constructor(
     /** A second prompt beside the first would take both down. */
     private val isPromptUnderWay: Boolean get() = preparation?.isActive == true || _uiState.value.showBiometricPrompt
 
-    /** Digits are typed, or a PIN is being checked or waits for the phone's own. */
-    private val isPinUnderWay: Boolean get() = typedPin.isNotEmpty() || isValidating || pinOnHold != null
+    /** A PIN is being checked, waits for the phone's own or has opened Nyx. */
+    private val isPinSettling: Boolean get() = isValidating || pinOnHold != null || _uiState.value.loginSuccess
 
     private val isFingerprintBarred: Boolean get() = onCallPad && deviceLockState.isKeyguardLocked()
 
@@ -338,7 +340,8 @@ constructor(
      * the page the user was on, as [pinShown] says.
      */
     private suspend fun prepareBiometricLogin(pinShown: Boolean) {
-        if (!hasBiometricBlock()) {
+        // A key that has to be made again is not offered either; the PIN login enrols the new one
+        if (biometricEnrolDue || !hasBiometricBlock()) {
             biometricEnrolDue = true
             return
         }
@@ -372,6 +375,9 @@ constructor(
     }
 
     private fun withdrawFingerprint() {
+        // The pad that comes back has a second try of its own
+        secondTry?.cancel()
+        isSecondTrySpent = false
         _uiState.value =
             _uiState.value.copy(
                 offersFingerprint = false,
@@ -397,7 +403,8 @@ constructor(
 
     /**
      * Prepares a decrypt cipher and shows the fingerprint screen, with the prompt when [promptNow] or the fingerprint button was
-     * tapped. An offer made [byItself] stays off a PIN that is under way, and leaves it the pad with the button.
+     * tapped. No prompt is raised over a PIN that is settling; an offer made [byItself] stays off typed digits too, and leaves them
+     * the pad with the button.
      */
     private suspend fun preparePrompt(promptNow: Boolean, byItself: Boolean) {
         if (isFingerprintBarred) return withdrawFingerprint()
@@ -416,9 +423,15 @@ constructor(
             is BiometricVault.UnlockCipher.Ready -> {
                 // The refusal has passed
                 secondTry?.cancel()
-                if (byItself && !tapped && isPinUnderWay) return
+                if (isPinSettling) {
+                    _uiState.value = _uiState.value.copy(biometricRetry = false)
+                    return
+                }
+                if (byItself && !tapped && typedPin.isNotEmpty()) return
                 // The pad gives way to the fingerprint screen, and its digits go with it; the call's pad stays
                 if (tapped && !onCallPad) typedPin = ""
+                // A prompt shown is the one of this visit: dismissed, it does not open again by itself
+                if (promptNow || tapped) biometricPromptOffered = true
                 _uiState.value = _uiState.value.copy(
                     showPinInput = false,
                     showBiometricPrompt = promptNow || tapped,
@@ -447,12 +460,16 @@ constructor(
         secondTry = launchWithErrorHandling(showGlobalBanner = false) {
             deviceLockState.keyguardLocked().first { !it }
             delay(AppConstants.UI.BIOMETRIC_SECOND_TRY_DELAY_MS)
-            if (_uiState.value.offersFingerprint && !isPromptUnderWay) offerPrompt(promptNow, byItself = true)
+            val state = _uiState.value
+            if (state.offersFingerprint && !state.loginSuccess && !isPromptUnderWay) offerPrompt(promptNow, byItself = true)
         }
     }
 
-    /** The biometric key is gone: biometrics go off, the block goes, and the PIN pad says why. */
-    private suspend fun onBiometricInvalidated() {
+    /**
+     * The biometric key is gone: biometrics go off, the block goes, and the PIN pad says why. All of it or nothing: the second
+     * try that found the key is dropped by a digit typed meanwhile.
+     */
+    private suspend fun onBiometricInvalidated() = withContext(NonCancellable) {
         setBiometricsEnabled(SetBiometricsEnabledUseCase.Params(false))
         removeBiometricBlock()
         _uiState.value =
@@ -722,6 +739,7 @@ constructor(
                 scheduleBiometricRekey()
                 biometricEnrolDue = true
                 fallBackToPin()
+                _uiState.value = _uiState.value.copy(offersFingerprint = false)
             }
             UnlockWithBiometricUseCase.Result.Error -> fallBackToPin()
         }

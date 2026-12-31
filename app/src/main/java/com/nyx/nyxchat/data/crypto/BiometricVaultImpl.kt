@@ -42,7 +42,6 @@ constructor(
     private companion object {
         val logger = Logger.taggedLogger<BiometricVaultImpl>()
         const val ENROL_REFUSALS_UNSUPPORTED = 2
-        const val REFUSAL_CAUSES = 3
 
         /** The move takes two PIN unlocks when nothing fails. */
         const val PIN_FIRST_UNLOCKS = 5
@@ -73,14 +72,14 @@ constructor(
 
     /**
      * The type of the refusal, the types under it and the Keystore's code, never a message. A release build keeps none of the line
-     * and takes the outermost type from the refusal itself, a platform's by name ([Logger.neutralText]).
+     * and takes a name from the throwable handed over, so that is the first platform one ([platformCause]).
      */
     private fun logRefusal(refusal: Exception) {
-        val chain = generateSequence<Throwable>(refusal) { it.cause }.take(REFUSAL_CAUSES).toList()
+        val chain = causesOf(refusal)
         val types = chain.joinToString(" < ") { it.javaClass.simpleName }
         val code = chain.firstNotNullOfOrNull(::keystoreErrorCode) ?: "none"
         // A debug build would print the refusal's message and stack with it
-        logger.w("Biometric unlock could not be prepared: $types, Keystore code $code", refusal.takeUnless { BuildConfig.DEBUG })
+        logger.w("Biometric unlock could not be prepared: $types, Keystore code $code", platformCause(refusal).takeUnless { BuildConfig.DEBUG })
     }
 
     override suspend fun unlock(cipher: Cipher): BiometricVault.UnlockResult = try {
@@ -151,6 +150,13 @@ constructor(
 
     override suspend fun removeBlock() = keyVault.removeBiometricBlock()
 }
+
+private const val REFUSAL_CAUSES = 3
+
+private fun causesOf(refusal: Throwable): List<Throwable> = generateSequence(refusal) { it.cause }.take(REFUSAL_CAUSES).toList()
+
+/** The first platform type of the chain, which a release build may name; one of our own it calls only a failure. */
+internal fun platformCause(refusal: Throwable): Throwable = causesOf(refusal).firstOrNull(Logger::isPlatformType) ?: refusal
 
 @Module
 @InstallIn(SingletonComponent::class)

@@ -2,8 +2,10 @@ package com.nyx.nyxchat.data.crypto
 
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.security.BiometricKeyWrap
+import com.nyx.nyxchat.data.security.KeystoreLockStateStaleException
 import com.nyx.nyxchat.data.security.PinAttemptManager
 import com.nyx.nyxchat.domain.auth.BiometricVault
+import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,5 +39,12 @@ class BiometricVaultRefusalLogTest {
 
         val line = ShadowLog.getLogs().single { "InvalidKeyException < ProviderException, Keystore code none" in it.msg }
         assertNull(line.throwable)
+    }
+
+    @Test
+    fun `a release build's line names the first platform type under one of our own`() {
+        val refusal = KeystoreLockStateStaleException(InvalidKeyException("refused"))
+
+        assertEquals("InvalidKeyException", Logger.neutralText(platformCause(refusal)))
     }
 }
